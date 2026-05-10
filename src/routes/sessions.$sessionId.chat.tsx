@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Send, Loader2, Lock, Trash2 } from "lucide-react";
+import { ArrowLeft, Send, Loader2, Lock, Trash2, ArrowDown } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AttachmentMenu } from "@/components/chat/AttachmentMenu";
