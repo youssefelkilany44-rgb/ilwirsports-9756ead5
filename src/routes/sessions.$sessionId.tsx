@@ -107,6 +107,7 @@ function SessionDetailPage() {
       await leave({ data: { id: sessionId } });
       toast.success("Left the session");
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
+      navigate({ to: "/sessions" });
     } catch (e: any) {
       toast.error(e.message);
     } finally {
