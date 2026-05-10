@@ -104,8 +104,10 @@ function SponsorsPage() {
     let cancelled = false;
     (async () => {
       for (const kind of ["logo", "banner"] as const) {
-        const file = await loadPendingFile(pendingKey(kind));
+        const key = pendingKey(kind);
+        const file = await loadPendingFile(key);
         if (cancelled || !file) continue;
+        const fingerprint = `${key}:${file.name}:${file.size}:${file.lastModified}`;
         const previewUrl = URL.createObjectURL(file);
         let shouldResume = false;
         setPending((p) => {
@@ -121,8 +123,9 @@ function SponsorsPage() {
             },
           };
         });
-        if (shouldResume) {
-          // Auto-resume — no manual retry needed.
+        // Only auto-resume once per restored file per page load.
+        if (shouldResume && !resumedRef.current.has(fingerprint)) {
+          resumedRef.current.add(fingerprint);
           uploadAsset(kind, file);
         }
       }
