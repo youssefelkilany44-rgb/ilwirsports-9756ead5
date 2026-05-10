@@ -34,8 +34,8 @@ export const getDeenFeed = createServerFn({ method: "POST" })
         .gte("prayer_date", since),
       supabase
         .from("duas")
-        .select("id,slug,title,arabic,transliteration,meaning,category")
-        .order("title", { ascending: true }),
+        .select("id,slug,title,arabic,transliteration,meaning,category,created_at")
+        .order("created_at", { ascending: false }),
       supabase
         .from("quran_cards")
         .select("id,ayah_ref,arabic,translation,reflection,theme")
