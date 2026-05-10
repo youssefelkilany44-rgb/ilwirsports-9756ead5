@@ -760,3 +760,164 @@ export const getAdminAnalytics = createServerFn({ method: "GET" })
       pending_payments: pendingPayments.count ?? 0,
     };
   });
+
+// ============ SHIPPING RATES ============
+
+export const listShippingRates = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    const { data, error } = await supabaseAdmin
+      .from("shipping_rates")
+      .select("*")
+      .order("region", { ascending: true });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const upsertShippingRate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: {
+    id?: string;
+    region: string;
+    rate_cents: number;
+    free_above_cents?: number | null;
+    currency?: string;
+  }) =>
+    z
+      .object({
+        id: z.string().uuid().optional(),
+        region: z.string().min(1).max(8),
+        rate_cents: z.number().int().min(0),
+        free_above_cents: z.number().int().min(0).nullable().optional(),
+        currency: z.string().min(3).max(8).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    const row: any = {
+      region: data.region.toUpperCase(),
+      rate_cents: data.rate_cents,
+      free_above_cents: data.free_above_cents ?? null,
+      currency: data.currency ?? "MYR",
+    };
+    if (data.id) row.id = data.id;
+    const { data: out, error } = await supabaseAdmin
+      .from("shipping_rates")
+      .upsert(row)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return out;
+  });
+
+export const deleteShippingRate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    const { error } = await supabaseAdmin.from("shipping_rates").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ============ PAYMENT STATUS ============
+
+export const listOrderPayments = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { order_id: string }) => z.object({ order_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    const { data: rows, error } = await supabaseAdmin
+      .from("payments")
+      .select("*")
+      .eq("order_id", data.order_id)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const updatePaymentStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; status: string; provider_ref?: string }) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        status: z.enum(["pending", "succeeded", "failed", "refunded", "pending_review"]),
+        provider_ref: z.string().max(200).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    const update: any = { status: data.status };
+    if (data.provider_ref !== undefined) update.provider_ref = data.provider_ref;
+    const { data: payment, error } = await supabaseAdmin
+      .from("payments")
+      .update(update)
+      .eq("id", data.id)
+      .select("order_id, user_id")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    // auto-sync order status when payment succeeds/refunds
+    if (payment?.order_id) {
+      if (data.status === "succeeded") {
+        await supabaseAdmin.from("orders").update({ status: "paid" }).eq("id", payment.order_id);
+      } else if (data.status === "refunded") {
+        await supabaseAdmin.from("orders").update({ status: "refunded" }).eq("id", payment.order_id);
+      }
+    }
+    if (payment?.user_id) {
+      await supabaseAdmin.rpc("create_notification", {
+        _user_id: payment.user_id,
+        _type: "payment_update",
+        _title: `Payment ${data.status}`,
+        _body: `Your payment was marked as ${data.status}.`,
+        _link: "/orders",
+      });
+    }
+    return { ok: true };
+  });
+
+// ============ INVENTORY ADJUST ============
+
+export const adjustVariantStock = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { variant_id: string; delta?: number; set?: number }) =>
+    z
+      .object({
+        variant_id: z.string().uuid(),
+        delta: z.number().int().optional(),
+        set: z.number().int().min(0).optional(),
+      })
+      .refine((v) => v.delta !== undefined || v.set !== undefined, {
+        message: "Provide delta or set",
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    let next = data.set;
+    if (next === undefined) {
+      const { data: cur, error: e1 } = await supabaseAdmin
+        .from("product_variants")
+        .select("stock")
+        .eq("id", data.variant_id)
+        .single();
+      if (e1) throw new Error(e1.message);
+      next = Math.max(0, (cur?.stock ?? 0) + (data.delta ?? 0));
+    }
+    const { error } = await supabaseAdmin
+      .from("product_variants")
+      .update({ stock: next })
+      .eq("id", data.variant_id);
+    if (error) throw new Error(error.message);
+    return { ok: true, stock: next };
+  });
