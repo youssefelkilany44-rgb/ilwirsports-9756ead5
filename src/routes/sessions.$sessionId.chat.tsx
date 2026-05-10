@@ -290,7 +290,9 @@ function ChatPage() {
 
   const didInitialScrollRef = useRef(false);
   const atBottomRef = useRef(true);
-  const lastMsgIdRef = useRef<string | null>(null);
+  // Track every message id we've already accounted for so refetches/re-renders
+  // never double-count, and so deletions/edits don't trip the unread badge.
+  const seenIdsRef = useRef<Set<string>>(new Set());
   const [atBottom, setAtBottom] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -300,49 +302,43 @@ function ChatPage() {
     el.scrollTo({ top: el.scrollHeight, behavior });
     setUnreadCount(0);
   }
-
-  // Track scroll position to know if user is pinned to the latest message
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el || loading) return;
-    function onScroll() {
-      if (!el) return;
-      const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
-      const near = distance < 80;
-      atBottomRef.current = near;
-      setAtBottom(near);
-      if (near) setUnreadCount(0);
-    }
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
-  }, [loading]);
-
-  // Initial open: instant snap. New messages: smooth scroll only if pinned to bottom (or it's mine).
-  useEffect(() => {
-    if (loading) return;
-    const el = scrollRef.current;
-    if (!el) return;
+...
+    const currentIds = new Set(messages.map((m) => m.id));
 
     if (!didInitialScrollRef.current) {
       requestAnimationFrame(() => {
         el.scrollTo({ top: el.scrollHeight, behavior: "auto" });
         didInitialScrollRef.current = true;
-        lastMsgIdRef.current = messages[messages.length - 1]?.id ?? null;
+        seenIdsRef.current = currentIds;
       });
       return;
     }
 
-    const newest = messages[messages.length - 1];
-    if (!newest || newest.id === lastMsgIdRef.current) return;
-    lastMsgIdRef.current = newest.id;
+    // Prune ids that no longer exist (deletes) — never count them as unread.
+    for (const id of seenIdsRef.current) {
+      if (!currentIds.has(id)) seenIdsRef.current.delete(id);
+    }
 
+    // Find genuinely new messages (not previously seen). Edits keep the same id
+    // so they are naturally ignored here.
+    const newMessages = messages.filter((m) => !seenIdsRef.current.has(m.id));
+    if (newMessages.length === 0) return;
+
+    for (const m of newMessages) seenIdsRef.current.add(m.id);
+
+    const newest = newMessages[newMessages.length - 1];
     const mine = newest.user_id === meId;
+
     if (mine || atBottomRef.current) {
       requestAnimationFrame(() =>
         el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }),
       );
+      // Pinned to bottom — treat as read.
+      setUnreadCount(0);
     } else {
-      setUnreadCount((n) => n + 1);
+      // Only count messages from other users toward the unread badge.
+      const incoming = newMessages.filter((m) => m.user_id !== meId).length;
+      if (incoming > 0) setUnreadCount((n) => n + incoming);
     }
   }, [loading, messages, meId]);
 
