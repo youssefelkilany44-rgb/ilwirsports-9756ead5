@@ -206,6 +206,11 @@ export function VenueMapPicker({
 
   const hasQuery = query.trim().length > 0;
   const showEmpty = !loading && hasQuery && suggestions.length === 0 && debounced.length > 0;
+
+  useEffect(() => {
+    if (showEmpty) track("venue_empty_state_shown", { query: debounced });
+  }, [showEmpty, debounced]);
+
   const showDropdown = useMemo(
     () => open && hasQuery && (loading || suggestions.length > 0 || showEmpty),
     [open, hasQuery, loading, suggestions.length, showEmpty],
