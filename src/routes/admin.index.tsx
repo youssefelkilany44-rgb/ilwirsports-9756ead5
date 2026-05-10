@@ -1,7 +1,21 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getAdminAnalytics } from "@/lib/admin.functions";
+import {
+  Users,
+  Building2,
+  CalendarDays,
+  Trophy,
+  ShoppingBag,
+  TrendingUp,
+  Flag,
+  CreditCard,
+  ArrowUpRight,
+  Plus,
+  Megaphone,
+  Receipt,
+} from "lucide-react";
 
 export const Route = createFileRoute("/admin/")({
   component: AdminDashboard,
@@ -20,43 +34,167 @@ function AdminDashboard() {
 
   const cards = data
     ? [
-        { label: "Total users", value: fmt(data.total_users) },
-        { label: "Total clubs", value: fmt(data.total_clubs) },
-        { label: "Sessions (7d)", value: fmt(data.sessions_7d) },
-        { label: "Tournaments", value: fmt(data.total_tournaments) },
-        { label: "Orders today", value: fmt(data.orders_today) },
-        { label: "GMV (7d)", value: money(data.gmv_7d_cents) },
-        { label: "Open reports", value: fmt(data.open_reports), accent: data.open_reports > 0 },
+        { label: "Total users", value: fmt(data.total_users), icon: Users, hint: "All-time" },
+        { label: "Clubs", value: fmt(data.total_clubs), icon: Building2, hint: "Active" },
+        { label: "Sessions", value: fmt(data.sessions_7d), icon: CalendarDays, hint: "Last 7 days" },
+        { label: "Tournaments", value: fmt(data.total_tournaments), icon: Trophy, hint: "All-time" },
+        { label: "Orders today", value: fmt(data.orders_today), icon: ShoppingBag, hint: "Past 24h" },
+        { label: "GMV", value: money(data.gmv_7d_cents), icon: TrendingUp, hint: "Last 7 days" },
+        {
+          label: "Open reports",
+          value: fmt(data.open_reports),
+          icon: Flag,
+          hint: "Needs review",
+          accent: data.open_reports > 0,
+        },
         {
           label: "Pending payments",
           value: fmt(data.pending_payments),
+          icon: CreditCard,
+          hint: "Awaiting approval",
           accent: data.pending_payments > 0,
         },
       ]
     : [];
 
+  const quickActions = [
+    { to: "/admin/store", label: "New product", icon: Plus },
+    { to: "/admin/announcements", label: "Announcement", icon: Megaphone },
+    { to: "/admin/payments", label: "Review payments", icon: Receipt },
+    { to: "/admin/reports", label: "Open reports", icon: Flag },
+  ];
+
   return (
-    <div className="p-6 md:p-10">
-      <h1 className="font-display text-3xl font-bold text-emerald-50">Dashboard</h1>
-      <p className="mt-1 text-sm text-emerald-200/60">Platform overview</p>
+    <div className="p-5 md:p-8 lg:p-10">
+      {/* Page header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">
+            Operations
+          </p>
+          <h1 className="mt-1 font-display text-2xl font-bold text-emerald-50 md:text-3xl">
+            Dashboard
+          </h1>
+          <p className="mt-1 text-sm text-emerald-200/50">
+            A calm overview of the ILWIR platform.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {quickActions.map((q) => (
+            <Link
+              key={q.to}
+              to={q.to as any}
+              className="inline-flex items-center gap-2 rounded-lg border border-emerald-900/40 bg-black/40 px-3 py-2 text-xs font-medium text-emerald-100/80 transition hover:-translate-y-0.5 hover:border-emerald-400/40 hover:bg-emerald-500/10 hover:text-emerald-50"
+            >
+              <q.icon className="h-3.5 w-3.5" />
+              {q.label}
+            </Link>
+          ))}
+        </div>
+      </div>
 
-      {isLoading && <p className="mt-10 text-emerald-200/50">Loading…</p>}
-      {error && <p className="mt-10 text-rose-400">{(error as any).message}</p>}
+      {/* States */}
+      {isLoading && (
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-28 animate-pulse rounded-2xl border border-emerald-900/30 bg-emerald-500/[0.02]"
+            />
+          ))}
+        </div>
+      )}
+      {error && (
+        <p className="mt-10 rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-300">
+          {(error as any).message}
+        </p>
+      )}
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((c) => (
-          <div
-            key={c.label}
-            className={`rounded-2xl border p-5 ${
-              c.accent
-                ? "border-amber-500/40 bg-amber-500/5"
-                : "border-emerald-900/40 bg-black/40"
-            }`}
-          >
-            <p className="text-[11px] uppercase tracking-widest text-emerald-200/50">{c.label}</p>
-            <p className="mt-2 font-display text-3xl font-bold text-emerald-50">{c.value}</p>
+      {/* Metric cards */}
+      {!isLoading && !error && (
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {cards.map((c) => (
+            <div
+              key={c.label}
+              className={`group relative overflow-hidden rounded-2xl border p-5 transition hover:-translate-y-0.5 hover:border-emerald-400/30 ${
+                c.accent
+                  ? "border-amber-500/30 bg-amber-500/[0.04]"
+                  : "border-emerald-900/40 bg-gradient-to-br from-black/60 to-emerald-950/10"
+              }`}
+            >
+              <div className="flex items-start justify-between">
+                <div
+                  className={`grid h-9 w-9 place-items-center rounded-lg ring-1 ${
+                    c.accent
+                      ? "bg-amber-500/10 text-amber-200 ring-amber-400/20"
+                      : "bg-emerald-500/10 text-emerald-200 ring-emerald-400/20"
+                  }`}
+                >
+                  <c.icon className="h-4 w-4" />
+                </div>
+                <span className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/40">
+                  {c.hint}
+                </span>
+              </div>
+              <p className="mt-4 text-[11px] uppercase tracking-widest text-emerald-200/50">
+                {c.label}
+              </p>
+              <p className="mt-1 font-display text-2xl font-bold text-emerald-50 md:text-3xl">
+                {c.value}
+              </p>
+              <div className="pointer-events-none absolute -bottom-12 -right-12 h-32 w-32 rounded-full bg-emerald-500/[0.04] blur-2xl transition group-hover:bg-emerald-400/10" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Secondary panels */}
+      <div className="mt-8 grid gap-4 lg:grid-cols-3">
+        <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-6 lg:col-span-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300/60">
+                Activity
+              </p>
+              <h2 className="mt-1 font-display text-lg font-bold text-emerald-50">
+                Recent platform pulse
+              </h2>
+            </div>
+            <Link
+              to={"/admin/analytics" as any}
+              className="inline-flex items-center gap-1 text-xs text-emerald-300 hover:text-emerald-200"
+            >
+              View analytics <ArrowUpRight className="h-3 w-3" />
+            </Link>
           </div>
-        ))}
+          <div className="mt-6 grid h-32 place-items-center rounded-xl border border-dashed border-emerald-900/40 text-xs text-emerald-200/40">
+            Activity timeline placeholder
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-6">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300/60">
+            Shortcuts
+          </p>
+          <h2 className="mt-1 font-display text-lg font-bold text-emerald-50">Jump in</h2>
+          <div className="mt-4 flex flex-col gap-2">
+            {[
+              { to: "/admin/users", label: "Manage users" },
+              { to: "/admin/sponsors", label: "Sponsors" },
+              { to: "/admin/orders", label: "Orders queue" },
+              { to: "/admin/roles", label: "Staff roles" },
+            ].map((s) => (
+              <Link
+                key={s.to}
+                to={s.to as any}
+                className="flex items-center justify-between rounded-lg border border-emerald-900/30 bg-emerald-500/[0.02] px-3 py-2 text-sm text-emerald-100/80 transition hover:border-emerald-400/30 hover:bg-emerald-500/10 hover:text-emerald-50"
+              >
+                {s.label}
+                <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
+              </Link>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
