@@ -372,30 +372,42 @@ function SponsorsPage() {
               </Field>
               <Field label="Logo">
                 <ImageUploader
+                  kind="logo"
                   url={editing.logo_url}
                   uploading={uploading.logo}
                   progress={progress.logo}
                   aspect="square"
                   pending={pending.logo}
+                  succeeded={succeeded.logo}
+                  serverError={serverErrors.logo}
                   onPick={(file) => uploadAsset("logo", file)}
                   onRetry={() => retryUpload("logo")}
                   onCancelUpload={() => cancelUpload("logo")}
                   onCancelPending={() => cancelPending("logo")}
-                  onClear={() => setEditing({ ...editing, logo_url: null })}
+                  onClear={() => {
+                    setEditing({ ...editing, logo_url: null });
+                    setServerErrors((s) => ({ ...s, logo: null }));
+                  }}
                 />
               </Field>
               <Field label="Banner">
                 <ImageUploader
+                  kind="banner"
                   url={editing.banner_url}
                   uploading={uploading.banner}
                   progress={progress.banner}
                   aspect="wide"
                   pending={pending.banner}
+                  succeeded={succeeded.banner}
+                  serverError={serverErrors.banner}
                   onPick={(file) => uploadAsset("banner", file)}
                   onRetry={() => retryUpload("banner")}
                   onCancelUpload={() => cancelUpload("banner")}
                   onCancelPending={() => cancelPending("banner")}
-                  onClear={() => setEditing({ ...editing, banner_url: null })}
+                  onClear={() => {
+                    setEditing({ ...editing, banner_url: null });
+                    setServerErrors((s) => ({ ...s, banner: null }));
+                  }}
                 />
               </Field>
               <Toggle label="Active" value={editing.active} onChange={(v) => setEditing({ ...editing, active: v })} />
