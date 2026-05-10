@@ -21,7 +21,7 @@ export const Route = createFileRoute("/tournaments/$tournamentId")({
   component: TournamentDetail,
 });
 
-type Tab = "overview" | "teams" | "bracket" | "standings";
+type Tab = "overview" | "teams" | "bracket" | "standings" | "leaderboard";
 
 function TournamentDetail() {
   const { tournamentId } = Route.useParams();
