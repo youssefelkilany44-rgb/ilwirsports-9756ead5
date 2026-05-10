@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, isRedirect, redirect, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { getStaffRole } from "@/lib/admin.functions";
 import {
@@ -19,17 +19,41 @@ import {
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
   beforeLoad: async () => {
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/admin/login" as any });
+    // Never run auth checks during SSR — Supabase session lives in localStorage
+    // on the client. Letting SSR throw a redirect here is what produces the
+    // ERR_TOO_MANY_REDIRECTS chain.
+    if (typeof window === "undefined") return;
+
+    const { data: sessionRes } = await supabase.auth.getSession();
+    if (!sessionRes.session) {
+      throw redirect({ to: "/admin/login" as any });
+    }
+
     try {
       const res = await getStaffRole();
-      if (!res.isStaff) throw redirect({ to: "/admin/login" as any });
+      if (!res?.isStaff) {
+        throw redirect({ to: "/admin/login" as any });
+      }
     } catch (e: any) {
-      if (e?.isRedirect) throw e;
-      throw redirect({ to: "/admin/login" as any });
+      if (isRedirect(e)) throw e;
+      // Network / transient errors: do NOT redirect (that causes the loop).
+      // Surface the error in the route's errorComponent instead.
+      console.error("[admin] staff check failed", e);
+      throw new Error(e?.message ?? "Failed to verify admin access");
     }
   },
   component: AdminShell,
+  errorComponent: ({ error }) => (
+    <div className="min-h-dvh flex items-center justify-center bg-[#02080a] text-emerald-50 p-6">
+      <div className="max-w-md text-center">
+        <h1 className="text-xl font-semibold">Admin unavailable</h1>
+        <p className="mt-2 text-sm text-emerald-200/60">{error.message}</p>
+        <Link to={"/admin/login" as any} className="mt-4 inline-block text-emerald-300 underline">
+          Back to admin sign-in
+        </Link>
+      </div>
+    </div>
+  ),
 });
 
 const NAV = [
