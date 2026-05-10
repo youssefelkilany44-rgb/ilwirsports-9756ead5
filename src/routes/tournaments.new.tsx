@@ -52,7 +52,7 @@ function NewTournament() {
   }
 
   return (
-    <div className="min-h-screen pb-32">
+    <div className="min-h-screen pb-[calc(var(--bottom-nav-h)+7.5rem)]">
       <div className="px-4 pt-6 flex items-center gap-3">
         <button onClick={() => history.back()} className="p-2 -ml-2">
           <ArrowLeft className="size-5" />
