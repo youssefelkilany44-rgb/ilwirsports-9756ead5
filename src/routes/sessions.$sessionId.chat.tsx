@@ -14,6 +14,7 @@ import {
   useReactionPicker,
 } from "@/components/chat/ReactionBar";
 import { TypingDots } from "@/components/chat/TypingDots";
+import { reconcileUnread, seedSeen } from "@/lib/chat-unread";
 
 export const Route = createFileRoute("/sessions/$sessionId/chat")({
   beforeLoad: async () => {
