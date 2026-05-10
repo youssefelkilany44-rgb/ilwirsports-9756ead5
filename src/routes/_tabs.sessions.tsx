@@ -179,7 +179,12 @@ function SessionsPage() {
           </div>
         )}
         {list.map((s: any) => (
-          <SessionRow key={s.id} s={s} />
+          <SessionRow
+            key={s.id}
+            s={s}
+            highlighted={highlight === s.id}
+            innerRef={highlight === s.id ? highlightRef : undefined}
+          />
         ))}
       </section>
 
