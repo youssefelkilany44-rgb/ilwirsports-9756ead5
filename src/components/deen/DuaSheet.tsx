@@ -22,13 +22,10 @@ import { cn } from "@/lib/utils";
 
 function haptic(pattern: number | number[] = 10) {
   if (typeof navigator === "undefined") return;
-  const v = (navigator as Navigator & { vibrate?: (p: number | number[]) => boolean }).vibrate;
-  if (typeof v === "function") {
-    try {
-      v.call(navigator, pattern as number);
-    } catch {
-      /* noop */
-    }
+  try {
+    (navigator as unknown as { vibrate?: (p: number | number[]) => boolean }).vibrate?.(pattern);
+  } catch {
+    /* noop */
   }
 }
 
