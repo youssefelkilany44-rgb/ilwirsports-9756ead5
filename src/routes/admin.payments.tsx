@@ -64,7 +64,7 @@ function AdminPaymentsPage() {
       </div>
     );
 
-  const items = (data ?? []) as any[];
+  const items = Array.isArray(data) ? (data as any[]) : [];
   return (
     <div className="mx-auto max-w-3xl p-5 pb-24">
       <h1 className="font-display text-3xl font-bold text-pearl">Pending receipts</h1>
