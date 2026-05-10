@@ -71,6 +71,12 @@ function ShippingPage() {
         </h2>
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-5">
           <input
+            placeholder="Label (e.g. Standard)"
+            value={draft.label ?? ""}
+            onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+            className="rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-2 text-sm text-emerald-50"
+          />
+          <input
             placeholder="Region"
             value={draft.region}
             onChange={(e) => setDraft({ ...draft, region: e.target.value.toUpperCase() })}
