@@ -59,25 +59,25 @@ function HomePage() {
       </div>
 
       {/* Tournament highlight */}
-      <section className="mx-5 mt-6 overflow-hidden rounded-3xl border border-gold/30 bg-card shadow-gold-soft">
+      <Link to="/tournaments" className="mx-5 mt-6 block overflow-hidden rounded-3xl border border-gold/30 bg-card shadow-gold-soft">
         <div className="flex items-center gap-3 p-5">
           <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
             <Trophy className="h-6 w-6 text-onyx" />
           </div>
           <div className="flex-1">
             <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-              Featured tournament
+              Tournaments
             </p>
             <p className="font-display text-base font-bold text-pearl">
-              ILWIR Cup '26 · Group Stage
+              Brackets · Live scoring · MVP voting
             </p>
-            <p className="text-[11px] text-mist">Registration closes Friday · 16 clubs</p>
+            <p className="text-[11px] text-mist">Host or join a tournament</p>
           </div>
-          <button className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx">
+          <span className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx">
             Enter
-          </button>
+          </span>
         </div>
-      </section>
+      </Link>
 
       {/* Recommended clubs */}
       <SectionHeader eyebrow="Brotherhood" title="Recommended clubs" />
