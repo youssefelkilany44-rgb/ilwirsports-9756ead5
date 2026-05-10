@@ -1,80 +1,136 @@
-# Phase 9 — Tournament System
+## Phase 10 — Store & Ecommerce
 
-Build the tournament module on top of the existing `tournaments` and `tournament_matches` tables (already in DB) and the `trg_match_settle` trigger that updates `club_rankings` on completion.
+Scope for this loop: full storefront, cart, wishlist, reviews, checkout, HitPay online payments, manual DuitNow QR + receipt upload + WhatsApp handoff, and order management. Phases 11–17 follow in later loops.
 
-## Schema additions (migration)
+### ⚠️ Security first — must do before any code
 
-- Add to `tournaments`: `format` enum (`single_elim`, `round_robin`), `status` enum (`draft`, `open`, `live`, `completed`), `max_teams INT`, `bracket_size INT`.
-- New `tournament_teams(tournament_id, club_id?, name, seed, captain_id, created_at)` — registered teams (use `club_id` when a club enters, else free-text name).
-- New `tournament_mvp_votes(match_id, voter_id, candidate_user_id, created_at, UNIQUE(match_id, voter_id))` — RLS: voter must be a participant of the match's clubs; one vote per match per user. A trigger sets `tournament_matches.mvp_user_id` to the highest-voted user once the match is completed and voting closes.
-- Extend `tournament_matches`: add `bracket_slot INT`, `next_match_id UUID` (winner advances), `home_team_id`/`away_team_id` UUID refs to `tournament_teams` (kept alongside existing `home_club`/`away_club` for back-compat).
-- Indexes on `(tournament_id, round)`, `(tournament_id, completed_at)`.
-- Enable realtime for `tournament_matches` and `tournament_mvp_votes` (`REPLICA IDENTITY FULL` + add to `supabase_realtime`).
+The HitPay API key and salt were pasted in chat as plain text. They are now considered exposed.
 
-## Server functions (`src/lib/tournaments.functions.ts`)
+1. You will be prompted to **re-enter** them through the secret form so they go into the secret store, never the codebase.
+2. After this phase ships, **rotate both values in the HitPay dashboard** and update the secrets — treat the originals as compromised.
+3. Secret names used in code: `HITPAY_API_KEY`, `HITPAY_SALT`, `HITPAY_MODE` (`sandbox`/`live`), `WHATSAPP_ORDER_NUMBER` (your receiving WA number, e.g. `60123456789`).
 
-- `createTournament` — name, club_id?, format, max_teams, dates, fee.
-- `registerTeam` / `withdrawTeam` — captain or club admin.
-- `seedAndGenerateBracket({ tournamentId })` — host/admin only. For `single_elim`: pad to next power of 2 with byes, create round-1 matches with `next_match_id` chain. For `round_robin`: circle-method round generation. Sets tournament `status = 'live'`.
-- `updateMatchScore({ matchId, homeScore, awayScore, completed })` — host/club admin. When `completed`, sets `completed_at` (trigger handles ranking + winner propagation via separate trigger to fill `next_match_id`'s home/away slot).
-- `castMvpVote({ matchId, candidateUserId })` — participant-only.
-- `listTournaments({ filter })`, `getTournamentDetail(id)` (teams, matches by round, standings).
-- `getStandings(id)` — round-robin: aggregate W/D/L/GF/GA/pts from matches; single-elim: derive current round + remaining teams.
+Note on Lovable's stance: the recommended path for physical goods is Shopify (built-in, no keys, handles inventory + shipping + tax). You've chosen HitPay primary now and Shopify later — this plan respects that, and a future loop can layer Shopify on top without throwing away the catalog.
 
-## Triggers
+---
 
-- `tournament_match_advance_winner` (AFTER UPDATE on `tournament_matches`): when `completed_at` set and `next_match_id` not null, write winner's team into the next match's empty home/away slot.
-- Reuse existing `tournament_match_settle` for club rankings.
-- `tournament_mvp_resolve` (AFTER INSERT on `tournament_mvp_votes`): if match is completed, recompute top vote and set `tournament_matches.mvp_user_id`.
+### What already exists
 
-## Routes
+- DB tables: `products`, `product_variants`, `product_images`, `carts`, `cart_items`, `orders`, `order_items`, `payments`, `reviews` — all with RLS.
+- `payments.provider` enum + `payment_status` enum already in place.
+- `src/routes/_tabs.store.tsx` uses mock data and needs to be wired to the DB.
 
-- `src/routes/tournaments.index.tsx` — discovery: live / upcoming / completed tabs, filters by sport/club/region.
-- `src/routes/tournaments.new.tsx` — multi-step create (basics → format → schedule → review). Club admins can attach to a club.
-- `src/routes/tournaments.$tournamentId.tsx` — tabbed detail:
-  - **Overview** — banner, dates, fee, host, register button.
-  - **Teams** — list + captain controls; "Register team" CTA when `status='open'`.
-  - **Bracket** (single-elim) — visual bracket using `src/components/tournaments/Bracket.tsx`; horizontally scrollable rounds with connector SVG lines.
-  - **Schedule / Matches** — grouped by round; each row shows score input for admins (live).
-  - **Standings** (round-robin) — table with rank, P/W/D/L/GF/GA/GD/Pts.
-  - **Leaderboard** — top scorers and MVP votes aggregated across the tournament.
-- `src/routes/tournaments.$tournamentId.matches.$matchId.tsx` — match detail with realtime score, MVP voting panel (open after `completed_at`), goal log.
+### What this phase builds
 
-## Components (`src/components/tournaments/`)
+**1. Catalog**
+- `src/lib/store.functions.ts` — `listProducts`, `getProduct(slug)`, `listFeatured`, `searchProducts({ q, club_id, sort })`.
+- Routes:
+  - `_tabs.store.tsx` — rewrite: hero, search, category chips (Jerseys / Shorts / Hoodies / Socks / Accessories), featured drops, sponsor strip, club-jersey strip, infinite list.
+  - `store.$slug.tsx` — PDP: image carousel (front/back/detail) with mobile swipe + pinch zoom, variant picker (size/color), stock indicator, size chart drawer, add-to-cart, add-to-wishlist, reviews block, related items.
+- Components: `ProductCard`, `ImageGallery`, `VariantPicker`, `SizeChart`, `Price`, `StockBadge`, `ReviewsList`, `ReviewForm`.
 
-- `Bracket.tsx` — derives layout from matches list, renders rounds → matches → connectors with framer-motion fade-in.
-- `MatchCard.tsx` — team rows, score, status pill, tap-through.
-- `LiveScoreEditor.tsx` — admin-only inline +/- score controls with optimistic updates and Supabase realtime sync.
-- `StandingsTable.tsx`, `LeaderboardList.tsx`, `MvpVotePanel.tsx`, `TeamRegistrationSheet.tsx`.
+**2. Cart & Wishlist**
+- `wishlists` table (new): `user_id`, `product_id`, unique pair, RLS = own.
+- `src/lib/cart.functions.ts` — `getOrCreateCart`, `addToCart`, `updateQuantity`, `removeItem`, `clearCart`, `getCartSummary` (subtotal + shipping estimate).
+- Realtime cart count badge in tab bar via Supabase channel on `cart_items`.
+- Routes: `cart.tsx` (line items, qty steppers, promo input stub, totals, "Checkout"), `wishlist.tsx`.
 
-## Realtime
+**3. Reviews**
+- Allow review only if user has an `orders.status = 'paid'` row containing the product. Validated server-side in `submitReview`.
+- 5-star rating with body, edit/delete own.
 
-- Subscribe to `tournament_matches` filtered by `tournament_id` for bracket/standings live updates.
-- Subscribe to `tournament_mvp_votes` for live vote tallies in `MvpVotePanel`.
+**4. Checkout flow** (`checkout.tsx`, single page, 3 collapsible steps)
+1. **Shipping** — name, phone, address, city, postcode, country (default Malaysia), notes. Saves to `orders` on draft create.
+2. **Payment method** — choice card:
+   - **Pay online (HitPay)** — cards, FPX, GrabPay, Apple/Google Pay (whatever the merchant has enabled).
+   - **DuitNow QR (manual)** — download QR, transfer, upload receipt, send to WhatsApp.
+3. **Review & confirm** — itemized totals, place order.
 
-## Integrations
+Server functions:
+- `createDraftOrder({ items, shipping })` → returns `order_id` with `status='pending'`.
+- `startHitpayCheckout({ order_id })` → server route at `/api/public/checkout/hitpay/create` that calls HitPay's `/payment-requests` API with `redirect_url`, `webhook` and `reference_number = order.id`. Returns hosted checkout URL.
+- `/api/public/webhooks/hitpay` (server route) — verifies HMAC using `HITPAY_SALT` (HitPay docs: HMAC-SHA256 over sorted body params), then upserts `payments` row, marks `orders.status='paid'` on success, `failed` otherwise. Idempotent on `provider_ref`.
+- DuitNow path:
+  - `manual-payments` storage bucket (private). Receipt upload via signed URL.
+  - `submitDuitNowProof({ order_id, receipt_path })` → inserts `payments` row with `provider='duitnow'`, `status='pending_review'` (extend enum), order stays `pending`.
+  - WhatsApp handoff: `wa.me/${WHATSAPP_ORDER_NUMBER}?text=...` prefilled with order id, items, sizes, qty, customer name, total, receipt URL. Opens in new tab after submission.
+  - Admin (Phase 14) confirms receipt → flips order to `paid` + payment to `succeeded`.
 
-- Sessions tab: tournament matches with `scheduled_at` show in user's upcoming list when their club is involved.
-- Club detail "Match History" tab: reuse `tournament_matches` query filtered by `club_id`.
-- Notifications (`create_notification`): registration confirmed, bracket published, match scheduled, score finalized, MVP awarded.
+**5. Shipping**
+- Flat-rate config table `shipping_rates` (region, rate_cents, free_above_cents). Shown on cart and checkout. Country-defaulted to MY.
 
-## Cuts (deferred)
+**6. Orders & customer order history**
+- `account.orders.tsx` (list) and `account.orders.$id.tsx` (detail with status timeline, tracking number field, reorder).
+- Status enum extended: `pending → paid → packed → shipped → delivered → cancelled`. `pending_review` for DuitNow.
 
-- Group stage → knockout hybrid format (only single-elim + round-robin in v1).
-- Per-player stat tracking beyond MVP/goals (assists, cards) → Phase 10+.
-- Live commentary feed → later.
-- Paid registration via Stripe → ties into Phase 10 payments.
-- Public spectator share link → use existing session share utility on completion.
+**7. UI/UX**
+- Matte black + emerald + gold tokens already present; PDP uses gold accents on price + CTA, emerald on stock, subtle hover zoom on gallery, swipe gestures on mobile (390px target viewport).
+- Empty states, skeletons on list/PDP/cart.
 
-## Files (new)
+### Database migrations (one migration)
 
-- `supabase/migrations/<ts>_phase9_tournaments.sql`
-- `src/lib/tournaments.functions.ts`
-- `src/components/tournaments/{Bracket,MatchCard,LiveScoreEditor,StandingsTable,LeaderboardList,MvpVotePanel,TeamRegistrationSheet}.tsx`
-- `src/routes/tournaments.index.tsx`, `tournaments.new.tsx`, `tournaments.$tournamentId.tsx`, `tournaments.$tournamentId.matches.$matchId.tsx`
+- `wishlists` table + RLS (own).
+- `shipping_rates` table + RLS (read all, write admin).
+- `manual-payments` storage bucket (private) + RLS (owner upload/read, admin read all).
+- Extend `payment_status` enum with `pending_review`.
+- Extend `payment_provider` enum with `hitpay`, `duitnow` if missing.
+- Extend `order_status` enum with `packed`, `shipped`, `delivered`, `cancelled` if missing.
+- Trigger `orders_set_total` to recompute totals on `order_items` change while order is `pending`.
+- Trigger `wishlist_unique` (unique constraint).
+- Index `products(is_active, created_at)`, `cart_items(cart_id)`, `orders(user_id, created_at)`.
 
-## Open questions
+### Server-side architecture
 
-1. Tournament formats v1 — confirm **single elimination + round robin** only? (Skip groups+knockout, double elim.)
-2. Team model — allow **non-club teams** (free-text name + captain) in addition to club teams, or club-only?
-3. MVP voting — vote opens **after match completion** for a fixed window (e.g., 24 h), or stays open until tournament ends?
+- `src/lib/store.functions.ts`, `src/lib/cart.functions.ts`, `src/lib/orders.functions.ts` — `createServerFn` + `requireSupabaseAuth` for all user-scoped reads/writes (RLS-respecting).
+- `src/routes/api/public/checkout/hitpay/create.ts` — POST, creates HitPay payment request server-side using `HITPAY_API_KEY`. Returns `{ url, reference }`.
+- `src/routes/api/public/webhooks/hitpay.ts` — POST, HMAC verify with `HITPAY_SALT`, then `supabaseAdmin` updates. Always responds 200 after signature validation to prevent retry storms; logs errors.
+- All HitPay calls happen **server-side only**. The browser only ever sees the redirect URL.
+
+### File map (new)
+
+```
+src/lib/store.functions.ts
+src/lib/cart.functions.ts
+src/lib/orders.functions.ts
+src/lib/hitpay.server.ts            (HMAC + API client, server-only)
+src/components/store/ProductCard.tsx
+src/components/store/ImageGallery.tsx
+src/components/store/VariantPicker.tsx
+src/components/store/SizeChart.tsx
+src/components/store/Price.tsx
+src/components/store/StockBadge.tsx
+src/components/store/ReviewsList.tsx
+src/components/store/ReviewForm.tsx
+src/components/store/CartLineItem.tsx
+src/components/store/OrderStatusBadge.tsx
+src/components/checkout/ShippingForm.tsx
+src/components/checkout/PaymentMethodPicker.tsx
+src/components/checkout/DuitNowFlow.tsx
+src/components/checkout/OrderSummary.tsx
+src/routes/store.$slug.tsx
+src/routes/cart.tsx
+src/routes/wishlist.tsx
+src/routes/checkout.tsx
+src/routes/checkout.success.tsx
+src/routes/account.orders.tsx
+src/routes/account.orders.$id.tsx
+src/routes/api/public/checkout/hitpay/create.ts
+src/routes/api/public/webhooks/hitpay.ts
+public/duitnow-qr.png               (you upload via the chat)
+supabase/migrations/<ts>_phase_10_store.sql
+```
+
+### What I need from you before building
+
+1. Approve this plan.
+2. Provide via the secret form (do not paste in chat): `HITPAY_API_KEY`, `HITPAY_SALT`, `HITPAY_MODE` (`sandbox` for testing, `live` later), `WHATSAPP_ORDER_NUMBER` (international format, no `+`).
+3. Upload your **DuitNow QR image** (drag into chat) — it'll be saved to `public/duitnow-qr.png` and shown on the manual-payment screen.
+4. Confirm: shipping flat-rate Malaysia (e.g. `RM 10`, free above `RM 200`) or different?
+
+### Out of scope this loop (intentional)
+
+- Promo codes (UI placeholder only)
+- Tax handling (HitPay/manual only at this stage)
+- Shopify migration (separate later loop)
+- Admin order moderation panel (Phase 14)
+- Push notifications on order status (Phase 13)
