@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { Radar, MapPin } from "lucide-react";
 
 /**
@@ -7,12 +6,7 @@ import { Radar, MapPin } from "lucide-react";
  */
 export function LiveNearYou({ count = 4, city = "Kuala Lumpur" }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-      className="sweep relative mx-5 mt-5 overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant"
-    >
+    <div className="sweep animate-fade-in relative mx-5 mt-5 overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="relative grid h-10 w-10 place-items-center rounded-2xl bg-emerald-core/10">
