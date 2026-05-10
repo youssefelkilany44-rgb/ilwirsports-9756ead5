@@ -1,19 +1,82 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { SessionCard } from "@/components/cards/SessionCard";
-import { sessions } from "@/lib/mock";
-import { Search, SlidersHorizontal, Plus, MapPinned } from "lucide-react";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Search, Plus, MapPinned, Loader2, MapPin, Users, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { listNearbySessions } from "@/lib/sessions.functions";
+import { useGeoStore } from "@/lib/geo";
+import { supabase } from "@/integrations/supabase/client";
+import { SessionMapView } from "@/components/sessions/SessionMapView";
 
 export const Route = createFileRoute("/_tabs/sessions")({
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/login" });
+  },
   head: () => ({ meta: [{ title: "Sessions — ILWIR" }] }),
   component: SessionsPage,
 });
 
-const sports = ["All", "Football", "Futsal", "Padel", "Basketball", "Cricket"];
+const FEE_OPTIONS = [
+  { v: "any", label: "All" },
+  { v: "free", label: "Free" },
+  { v: "paid", label: "Paid" },
+] as const;
+const WHEN_OPTIONS = [
+  { v: "any", label: "Anytime" },
+  { v: "today", label: "Today" },
+  { v: "tomorrow", label: "Tomorrow" },
+  { v: "week", label: "This week" },
+] as const;
 
 function SessionsPage() {
-  const [active, setActive] = useState("All");
+  const geo = useGeoStore();
+  const [sportId, setSportId] = useState<string | null>(null);
+  const [fee, setFee] = useState<"any" | "free" | "paid">("any");
+  const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">("any");
+  const [query, setQuery] = useState("");
+  const [showMap, setShowMap] = useState(false);
+
+  useEffect(() => {
+    if (geo.status === "idle") geo.request();
+  }, [geo]);
+
+  const { data: sports } = useQuery({
+    queryKey: ["sports"],
+    queryFn: async () => {
+      const { data } = await supabase.from("sports").select("id,name,slug").order("name");
+      return data ?? [];
+    },
+  });
+
+  const fetchNearby = useServerFn(listNearbySessions);
+  const { data: sessions, isLoading } = useQuery({
+    queryKey: ["nearby-sessions", { sportId, fee, when, query, lat: geo.lat, lng: geo.lng }],
+    queryFn: () =>
+      fetchNearby({
+        data: {
+          lat: geo.lat,
+          lng: geo.lng,
+          radius_km: 100,
+          sport_id: sportId,
+          fee,
+          when,
+          query: query || null,
+          limit: 60,
+        },
+      }),
+  });
+
+  const list = sessions ?? [];
+  const mapMarkers = useMemo(
+    () =>
+      list
+        .filter((s: any) => s.lat != null && s.lng != null)
+        .map((s: any) => ({ id: s.id, lat: s.lat, lng: s.lng, title: s.title })),
+    [list],
+  );
 
   return (
     <div className="pb-24">
@@ -25,57 +88,174 @@ function SessionsPage() {
           <div className="flex flex-1 items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5">
             <Search className="h-4 w-4 text-mist" />
             <input
-              placeholder="Search venue, sport, host…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search title…"
               className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
             />
           </div>
-          <button className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist">
-            <SlidersHorizontal className="h-4 w-4" />
+          <button
+            onClick={() => setShowMap((v) => !v)}
+            className={cn(
+              "grid h-10 w-10 place-items-center rounded-full border transition",
+              showMap
+                ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
+                : "border-border bg-card text-mist",
+            )}
+            aria-label="Toggle map"
+          >
+            <MapPinned className="h-4 w-4" />
           </button>
         </div>
 
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-          {sports.map((s) => (
-            <button
-              key={s}
-              onClick={() => setActive(s)}
-              className={cn(
-                "shrink-0 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition",
-                active === s
-                  ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
-                  : "border-border bg-card text-mist hover:text-pearl"
-              )}
-            >
-              {s}
-            </button>
+          <Pill active={!sportId} onClick={() => setSportId(null)}>
+            All
+          </Pill>
+          {sports?.map((s: any) => (
+            <Pill key={s.id} active={sportId === s.id} onClick={() => setSportId(s.id)}>
+              {s.name}
+            </Pill>
           ))}
         </div>
 
-        {/* Map preview placeholder */}
-        <div className="mt-4 flex items-center gap-3 overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-4 shadow-elegant">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-core/15">
-            <MapPinned className="h-5 w-5 text-emerald-glow" />
-          </div>
-          <div className="flex-1">
-            <p className="font-display text-sm font-bold text-pearl">View on map</p>
-            <p className="text-[11px] text-mist">12 sessions within 10 km</p>
-          </div>
-          <button className="rounded-full bg-pearl px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx">
-            Open
-          </button>
+        <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+          {FEE_OPTIONS.map((o) => (
+            <Pill key={o.v} active={fee === o.v} onClick={() => setFee(o.v)}>
+              {o.label}
+            </Pill>
+          ))}
+          <span className="mx-1 w-px self-stretch bg-border" />
+          {WHEN_OPTIONS.map((o) => (
+            <Pill key={o.v} active={when === o.v} onClick={() => setWhen(o.v)}>
+              {o.label}
+            </Pill>
+          ))}
         </div>
+
+        {showMap && geo.lat != null && geo.lng != null && (
+          <div className="mt-4">
+            <SessionMapView
+              center={{ lat: geo.lat, lng: geo.lng }}
+              markers={mapMarkers}
+              height={280}
+            />
+          </div>
+        )}
       </section>
 
       <section className="mt-6 space-y-3 px-5">
-        {sessions.map((s) => (
-          <SessionCard key={s.id} s={s} />
+        {isLoading && (
+          <div className="flex items-center justify-center py-10 text-mist">
+            <Loader2 className="h-5 w-5 animate-spin" />
+          </div>
+        )}
+        {!isLoading && list.length === 0 && (
+          <div className="rounded-3xl border border-border bg-card p-8 text-center">
+            <p className="font-display text-lg font-bold text-pearl">No sessions yet</p>
+            <p className="mt-1 text-sm text-mist">
+              Be the first to host one in your area.
+            </p>
+            <Link
+              to="/sessions/new"
+              className="mt-4 inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+            >
+              Host a session
+            </Link>
+          </div>
+        )}
+        {list.map((s: any) => (
+          <SessionRow key={s.id} s={s} />
         ))}
       </section>
 
-      {/* FAB */}
-      <button className="fixed bottom-24 right-5 z-40 grid h-14 w-14 place-items-center rounded-full bg-gradient-emerald text-primary-foreground shadow-emerald-soft">
+      <Link
+        to="/sessions/new"
+        className="fixed bottom-24 right-5 z-40 grid h-14 w-14 place-items-center rounded-full bg-gradient-emerald text-primary-foreground shadow-emerald-soft"
+        aria-label="Create session"
+      >
         <Plus className="h-6 w-6" />
-      </button>
+      </Link>
     </div>
+  );
+}
+
+function Pill({
+  children,
+  active,
+  onClick,
+}: {
+  children: React.ReactNode;
+  active?: boolean;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        "shrink-0 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition",
+        active
+          ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
+          : "border-border bg-card text-mist hover:text-pearl",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function SessionRow({ s }: { s: any }) {
+  const start = new Date(s.start_at);
+  return (
+    <Link
+      to="/sessions/$sessionId"
+      params={{ sessionId: s.id }}
+      className="block rounded-3xl border border-border bg-card p-4 transition hover:border-emerald-core/40"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="rounded-full bg-emerald-core/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow">
+              {s.sports?.name ?? "Sport"}
+            </span>
+            {s.fee_cents > 0 ? (
+              <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+                {(s.currency ?? "MYR")} {(s.fee_cents / 100).toFixed(0)}
+              </span>
+            ) : (
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
+                Free
+              </span>
+            )}
+          </div>
+          <h3 className="mt-2 font-display text-base font-bold leading-tight text-pearl">
+            {s.title}
+          </h3>
+          <div className="mt-2 grid grid-cols-2 gap-y-1 text-[11px] text-mist">
+            <span className="flex items-center gap-1.5">
+              <MapPin className="h-3 w-3 text-emerald-core" />
+              {s.venue_name ?? s.venue_address?.split(",")[0] ?? "TBD"}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Clock className="h-3 w-3 text-emerald-core" />
+              {start.toLocaleString(undefined, {
+                weekday: "short",
+                hour: "numeric",
+                minute: "2-digit",
+              })}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Users className="h-3 w-3 text-emerald-core" />
+              cap {s.capacity}
+            </span>
+            {s.distance_km != null && (
+              <span className="text-right text-[10px] uppercase tracking-[0.2em] text-emerald-glow">
+                {s.distance_km.toFixed(1)} km
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    </Link>
   );
 }
