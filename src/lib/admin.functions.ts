@@ -431,6 +431,48 @@ export const listSponsors = createServerFn({ method: "GET" })
     return data ?? [];
   });
 
+const ALLOWED_ASSET_MIME = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/svg+xml",
+]);
+const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+const MAX_BANNER_BYTES = 4 * 1024 * 1024;
+
+async function validateSponsorAsset(
+  url: string | null | undefined,
+  kind: "logo" | "banner",
+) {
+  if (!url) return;
+  const base = `${process.env.SUPABASE_URL}/storage/v1/object/public/store-assets/sponsors/`;
+  if (!url.startsWith(base)) {
+    throw new Error(
+      `${kind}_url must be uploaded through the sponsor uploader (untrusted host)`,
+    );
+  }
+  let res: Response;
+  try {
+    res = await fetch(url, { method: "HEAD" });
+  } catch (e: any) {
+    throw new Error(`${kind} asset is not reachable: ${e?.message ?? "network error"}`);
+  }
+  if (!res.ok) throw new Error(`${kind} asset not reachable (HTTP ${res.status})`);
+  const type = (res.headers.get("content-type") ?? "").split(";")[0].trim();
+  if (!ALLOWED_ASSET_MIME.has(type)) {
+    throw new Error(
+      `${kind} must be PNG, JPG, WEBP, or SVG (got "${type || "unknown"}")`,
+    );
+  }
+  const len = Number(res.headers.get("content-length") ?? "0");
+  const max = kind === "logo" ? MAX_LOGO_BYTES : MAX_BANNER_BYTES;
+  if (len > max) {
+    throw new Error(
+      `${kind} is too large: ${(len / 1024 / 1024).toFixed(2)}MB exceeds ${(max / 1024 / 1024).toFixed(0)}MB limit`,
+    );
+  }
+}
+
 export const upsertSponsor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) => parseSponsorInput(d))
@@ -439,6 +481,12 @@ export const upsertSponsor = createServerFn({ method: "POST" })
     await assertAdmin(supabase, userId);
     const payload: any = { ...data };
     if (!payload.id) delete payload.id;
+
+    await Promise.all([
+      validateSponsorAsset(payload.logo_url, "logo"),
+      validateSponsorAsset(payload.banner_url, "banner"),
+    ]);
+
     const { data: row, error } = await supabaseAdmin
       .from("sponsors")
       .upsert(payload)
