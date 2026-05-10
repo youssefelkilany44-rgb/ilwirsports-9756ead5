@@ -1,0 +1,132 @@
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { acceptAdminInvite } from "@/lib/admin.functions";
+import { Button } from "@/components/ui/button";
+import { Shield } from "lucide-react";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/admin/invite/$token")({
+  head: () => ({
+    meta: [
+      { title: "Admin invite · ILWIR" },
+      { name: "robots", content: "noindex,nofollow" },
+    ],
+  }),
+  component: AcceptInvitePage,
+});
+
+function AcceptInvitePage() {
+  const { token } = Route.useParams();
+  const navigate = useNavigate();
+  const acceptFn = useServerFn(acceptAdminInvite);
+  const [status, setStatus] = useState<"checking" | "need-auth" | "ready" | "accepting" | "done" | "error">("checking");
+  const [error, setError] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) {
+        setStatus("need-auth");
+        return;
+      }
+      setEmail(data.session.user.email ?? null);
+      setStatus("ready");
+    })();
+  }, []);
+
+  async function accept() {
+    setStatus("accepting");
+    try {
+      await acceptFn({ data: { token } });
+      toast.success("You're now an admin");
+      setStatus("done");
+      setTimeout(() => navigate({ to: "/admin" as any }), 800);
+    } catch (e: any) {
+      setError(e.message ?? "Failed to accept invite");
+      setStatus("error");
+    }
+  }
+
+  return (
+    <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-[#04140d] via-[#03110b] to-[#02080a] p-6">
+      <div className="w-full max-w-md rounded-3xl border border-emerald-900/40 bg-black/60 p-8 shadow-[0_0_60px_-20px_rgba(16,185,129,0.4)] backdrop-blur">
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 ring-1 ring-emerald-400/30">
+            <Shield className="h-6 w-6 text-emerald-300" />
+          </div>
+          <div>
+            <h1 className="font-display text-2xl font-bold text-emerald-50">Admin invite</h1>
+            <p className="text-xs text-emerald-200/60">Restricted · staff only</p>
+          </div>
+        </div>
+
+        <div className="mt-7 space-y-4">
+          {status === "checking" && (
+            <p className="text-sm text-emerald-200/60">Checking your session…</p>
+          )}
+
+          {status === "need-auth" && (
+            <>
+              <p className="text-sm text-emerald-200/70">
+                Sign in with the email this invite was sent to, then return here to accept.
+              </p>
+              <Link
+                to={"/admin/login" as any}
+                search={{ return: `/admin/invite/${token}` } as any}
+              >
+                <Button className="w-full bg-emerald-500 text-black hover:bg-emerald-400 font-semibold">
+                  Sign in to accept
+                </Button>
+              </Link>
+            </>
+          )}
+
+          {status === "ready" && (
+            <>
+              <p className="text-sm text-emerald-200/70">
+                Signed in as <span className="text-emerald-50">{email}</span>. Accept this invite to
+                grant your account admin access.
+              </p>
+              <Button
+                onClick={accept}
+                className="w-full bg-emerald-500 text-black hover:bg-emerald-400 font-semibold"
+              >
+                Accept invite
+              </Button>
+            </>
+          )}
+
+          {status === "accepting" && (
+            <p className="text-sm text-emerald-200/60">Accepting…</p>
+          )}
+
+          {status === "done" && (
+            <p className="text-sm text-emerald-300">
+              Admin access granted. Redirecting to the console…
+            </p>
+          )}
+
+          {status === "error" && (
+            <>
+              <p className="text-sm text-rose-300">{error}</p>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setError(null);
+                  setStatus("ready");
+                }}
+                className="w-full border-emerald-900/40 bg-black/30 text-emerald-50 hover:bg-emerald-500/10"
+              >
+                Try again
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

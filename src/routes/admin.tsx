@@ -14,6 +14,7 @@ import {
   QrCode,
   Truck,
   LineChart,
+  ShieldCheck,
   LogOut,
 } from "lucide-react";
 
@@ -62,6 +63,7 @@ const NAV = [
   { to: "/admin/analytics", label: "Analytics", icon: LineChart },
   { to: "/admin/reports", label: "Reports", icon: Flag },
   { to: "/admin/users", label: "Users", icon: Users },
+  { to: "/admin/roles", label: "Roles", icon: ShieldCheck },
   { to: "/admin/sponsors", label: "Sponsors", icon: Building2 },
   { to: "/admin/store", label: "Store", icon: ShoppingBag },
   { to: "/admin/orders", label: "Orders", icon: Receipt },
