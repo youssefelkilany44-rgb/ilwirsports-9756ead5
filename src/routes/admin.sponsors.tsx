@@ -77,6 +77,14 @@ function SponsorsPage() {
     logo: null,
     banner: null,
   });
+  const [succeeded, setSucceeded] = useState<{ logo: boolean; banner: boolean }>({
+    logo: false,
+    banner: false,
+  });
+  const [serverErrors, setServerErrors] = useState<{ logo: string | null; banner: string | null }>({
+    logo: null,
+    banner: null,
+  });
   const abortRef = useRef<{ logo: AbortController | null; banner: AbortController | null }>({
     logo: null,
     banner: null,
