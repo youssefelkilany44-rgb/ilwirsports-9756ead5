@@ -1,0 +1,88 @@
+// Client-side image resize/compression. Keeps SVGs untouched.
+// Returns a new File (or the original if compression is unnecessary / unsupported).
+
+export type CompressOptions = {
+  maxWidth?: number;
+  maxHeight?: number;
+  quality?: number; // 0..1
+  mimeType?: "image/webp" | "image/jpeg" | "image/png";
+};
+
+export async function compressImage(
+  file: File,
+  opts: CompressOptions = {},
+): Promise<File> {
+  // Don't touch vector or tiny files.
+  if (file.type === "image/svg+xml") return file;
+  if (!file.type.startsWith("image/")) return file;
+  if (file.size < 80 * 1024) return file; // <80kb already fine
+
+  const {
+    maxWidth = 1600,
+    maxHeight = 1600,
+    quality = 0.82,
+    mimeType = "image/webp",
+  } = opts;
+
+  try {
+    const bitmap = await loadBitmap(file);
+    const { width, height } = fit(bitmap.width, bitmap.height, maxWidth, maxHeight);
+
+    if (width === bitmap.width && height === bitmap.height && file.size < 400 * 1024) {
+      return file;
+    }
+
+    const canvas =
+      typeof OffscreenCanvas !== "undefined"
+        ? new OffscreenCanvas(width, height)
+        : Object.assign(document.createElement("canvas"), { width, height });
+    // @ts-expect-error - OffscreenCanvas/HTMLCanvas share 2d API
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    // @ts-expect-error - drawImage accepts ImageBitmap
+    ctx.drawImage(bitmap, 0, 0, width, height);
+
+    const blob: Blob | null =
+      "convertToBlob" in canvas
+        ? await (canvas as OffscreenCanvas).convertToBlob({ type: mimeType, quality })
+        : await new Promise((res) =>
+            (canvas as HTMLCanvasElement).toBlob(res, mimeType, quality),
+          );
+
+    if (!blob || blob.size >= file.size) return file;
+
+    const ext = mimeType === "image/webp" ? "webp" : mimeType === "image/png" ? "png" : "jpg";
+    const base = file.name.replace(/\.[^.]+$/, "");
+    return new File([blob], `${base}.${ext}`, { type: mimeType, lastModified: Date.now() });
+  } catch {
+    return file;
+  }
+}
+
+async function loadBitmap(file: File): Promise<ImageBitmap | HTMLImageElement> {
+  if (typeof createImageBitmap === "function") {
+    try {
+      return await createImageBitmap(file);
+    } catch {
+      // fall through
+    }
+  }
+  return await new Promise<HTMLImageElement>((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = (e) => {
+      URL.revokeObjectURL(url);
+      reject(e);
+    };
+    img.src = url;
+  });
+}
+
+function fit(w: number, h: number, maxW: number, maxH: number) {
+  const r = Math.min(1, maxW / w, maxH / h);
+  return { width: Math.round(w * r), height: Math.round(h * r) };
+}
