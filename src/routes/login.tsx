@@ -4,15 +4,9 @@ import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { toast } from "sonner";
-import {
-  signInSchema,
-  signUpSchema,
-  otpEmailSchema,
-  otpCodeSchema,
-} from "@/lib/validators/auth";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { signInSchema, signUpSchema } from "@/lib/validators/auth";
 
-type Tab = "signin" | "signup" | "otp";
+type Tab = "signin" | "signup";
 
 export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Sign in — ILWIR" }] }),
@@ -29,9 +23,7 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
 
-  // otp
-  const [otpStage, setOtpStage] = useState<"email" | "code">("email");
-  const [otpCode, setOtpCode] = useState("");
+  const [displayName, setDisplayName] = useState("");
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
