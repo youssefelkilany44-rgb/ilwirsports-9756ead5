@@ -89,6 +89,9 @@ function SponsorsPage() {
     logo: null,
     banner: null,
   });
+  // Guards auto-resume to once per restored file per page load.
+  const resumedRef = useRef<Set<string>>(new Set());
+  const [liveMessage, setLiveMessage] = useState<string>("");
   const busy = uploading.logo || uploading.banner;
 
   // Scope persisted pending files to whichever sponsor draft we're editing.
