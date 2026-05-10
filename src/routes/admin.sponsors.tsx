@@ -301,6 +301,15 @@ function SponsorsPage() {
 
   return (
     <div className="p-6 md:p-10">
+      {/* Global aria-live region for screen-reader announcements of upload status. */}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {liveMessage}
+      </div>
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Building2 className="h-6 w-6 text-emerald-300" />
