@@ -288,12 +288,18 @@ function ChatPage() {
     };
   }, [sessionId]);
 
+  const didInitialScrollRef = useRef(false);
   useEffect(() => {
-    scrollRef.current?.scrollTo({
-      top: scrollRef.current.scrollHeight,
-      behavior: "smooth",
+    if (loading) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    const behavior: ScrollBehavior = didInitialScrollRef.current ? "smooth" : "auto";
+    // Wait for layout/images so scrollHeight is accurate on first paint
+    requestAnimationFrame(() => {
+      el.scrollTo({ top: el.scrollHeight, behavior });
+      didInitialScrollRef.current = true;
     });
-  }, [messages.length]);
+  }, [loading, messages.length]);
 
   // Mark read when window regains focus
   useEffect(() => {
