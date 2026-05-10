@@ -59,6 +59,11 @@
 :root {
   --radius: 1rem;
 
+  /* Height of the global persistent bottom navigation, including safe-area inset.
+     Used by pages with fixed bottom bars/FABs so they sit above the nav. */
+  --bottom-nav-h: calc(68px + env(safe-area-inset-bottom));
+
+
   /* Surfaces */
   --onyx: oklch(0.13 0 0);              /* #0A0A0A */
   --obsidian: oklch(0.18 0 0);          /* #141414 */
