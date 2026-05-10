@@ -1,6 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type * as LeafletNS from "leaflet";
-import { Search } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Loader2, MapPin, Navigation, Search } from "lucide-react";
+
+type Suggestion = {
+  id: string;
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  distanceKm: number | null;
+};
 
 export function VenueMapPicker({
   value,
@@ -13,9 +23,18 @@ export function VenueMapPicker({
   const mapRef = useRef<LeafletNS.Map | null>(null);
   const markerRef = useRef<LeafletNS.Marker | null>(null);
   const LRef = useRef<typeof LeafletNS | null>(null);
-  const [query, setQuery] = useState("");
-  const [searching, setSearching] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
 
+  const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [highlight, setHighlight] = useState(0);
+  const [userLoc, setUserLoc] = useState<{ lat: number; lng: number } | null>(null);
+
+  // Map init
   useEffect(() => {
     if (typeof window === "undefined") return;
     let cancelled = false;
@@ -54,6 +73,78 @@ export function VenueMapPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Try to capture user location once for distance hints (silently fails)
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (p) => setUserLoc({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => {},
+      { maximumAge: 60_000, timeout: 5_000 },
+    );
+  }, []);
+
+  // Debounce the query
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query.trim()), 180);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  // Fetch suggestions whenever the debounced query changes (≥1 char)
+  useEffect(() => {
+    if (debounced.length === 0) {
+      setSuggestions([]);
+      setLoading(false);
+      return;
+    }
+    const ctrl = new AbortController();
+    setLoading(true);
+    const center = mapRef.current?.getCenter();
+    const viewbox = center
+      ? `${center.lng - 1},${center.lat + 1},${center.lng + 1},${center.lat - 1}`
+      : "";
+    const url =
+      `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6` +
+      `&q=${encodeURIComponent(debounced)}` +
+      (viewbox ? `&viewbox=${viewbox}&bounded=0` : "");
+
+    fetch(url, { signal: ctrl.signal, headers: { "Accept-Language": "en" } })
+      .then((r) => r.json())
+      .then((data: Array<Record<string, unknown>>) => {
+        const origin = userLoc ?? (center ? { lat: center.lat, lng: center.lng } : null);
+        const mapped: Suggestion[] = (data ?? []).map((d, i) => {
+          const lat = parseFloat(String(d.lat));
+          const lng = parseFloat(String(d.lon));
+          const display = String(d.display_name ?? "");
+          const [first, ...rest] = display.split(", ");
+          return {
+            id: String(d.place_id ?? `${lat},${lng},${i}`),
+            name: first || display,
+            address: rest.join(", ") || display,
+            lat,
+            lng,
+            distanceKm: origin ? haversineKm(origin.lat, origin.lng, lat, lng) : null,
+          };
+        });
+        setSuggestions(mapped);
+        setHighlight(0);
+      })
+      .catch((e) => {
+        if (e?.name !== "AbortError") setSuggestions([]);
+      })
+      .finally(() => setLoading(false));
+
+    return () => ctrl.abort();
+  }, [debounced, userLoc]);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    function onDoc(e: MouseEvent) {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
   function placeMarker(lat: number, lng: number) {
     const map = mapRef.current;
     const L = LRef.current;
@@ -63,50 +154,156 @@ export function VenueMapPicker({
     map.panTo([lat, lng]);
   }
 
-  async function search() {
-    if (!query.trim()) return;
-    setSearching(true);
-    try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`,
-      );
-      const data = await res.json();
-      if (data?.[0]) {
-        const lat = parseFloat(data[0].lat);
-        const lng = parseFloat(data[0].lon);
-        placeMarker(lat, lng);
-        mapRef.current?.setView([lat, lng], 15);
-        onChange({ lat, lng, address: data[0].display_name });
-      }
-    } finally {
-      setSearching(false);
+  function pick(s: Suggestion) {
+    placeMarker(s.lat, s.lng);
+    mapRef.current?.setView([s.lat, s.lng], 15);
+    onChange({ lat: s.lat, lng: s.lng, address: `${s.name}, ${s.address}` });
+    setQuery(s.name);
+    setOpen(false);
+    inputRef.current?.blur();
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!open || suggestions.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setHighlight((h) => (h + 1) % suggestions.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setHighlight((h) => (h - 1 + suggestions.length) % suggestions.length);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const s = suggestions[highlight];
+      if (s) pick(s);
+    } else if (e.key === "Escape") {
+      setOpen(false);
     }
   }
 
+  const showDropdown = useMemo(
+    () => open && query.trim().length > 0 && (loading || suggestions.length > 0),
+    [open, query, loading, suggestions.length],
+  );
+
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5">
-        <Search className="h-4 w-4 text-mist" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), search())}
-          placeholder="Search venue or address…"
-          className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
-        />
-        <button
-          type="button"
-          onClick={search}
-          disabled={searching}
-          className="rounded-full bg-emerald-core/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
+      <div ref={wrapRef} className="relative">
+        <div
+          className={
+            "flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 transition " +
+            (open ? "border-emerald-core/60 shadow-emerald-soft" : "")
+          }
         >
-          {searching ? "…" : "Find"}
-        </button>
+          <Search className="h-4 w-4 shrink-0 text-mist" />
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpen(true);
+            }}
+            onFocus={() => setOpen(true)}
+            onKeyDown={onKeyDown}
+            placeholder="Search venue or address…"
+            autoComplete="off"
+            className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
+          />
+          {loading ? (
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-emerald-glow" />
+          ) : null}
+        </div>
+
+        <AnimatePresence>
+          {showDropdown && (
+            <motion.div
+              initial={{ opacity: 0, y: -6, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4, scale: 0.99 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              className="absolute inset-x-0 top-[calc(100%+6px)] z-30 overflow-hidden rounded-2xl border border-emerald-core/20 bg-card/95 shadow-emerald-soft backdrop-blur-xl"
+            >
+              {loading && suggestions.length === 0 ? (
+                <div className="flex items-center gap-2 px-4 py-3 text-[12px] text-mist">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-glow" />
+                  Searching nearby venues…
+                </div>
+              ) : (
+                <ul className="max-h-72 divide-y divide-border/60 overflow-y-auto">
+                  {suggestions.map((s, i) => {
+                    const active = i === highlight;
+                    return (
+                      <motion.li
+                        key={s.id}
+                        initial={{ opacity: 0, x: -4 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: i * 0.025, duration: 0.18 }}
+                      >
+                        <button
+                          type="button"
+                          onMouseEnter={() => setHighlight(i)}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => pick(s)}
+                          className={
+                            "group flex w-full items-center gap-3 px-4 py-3 text-left transition " +
+                            (active
+                              ? "bg-gradient-to-r from-emerald-core/15 via-emerald-core/5 to-transparent"
+                              : "hover:bg-white/[0.03]")
+                          }
+                        >
+                          <span
+                            className={
+                              "grid h-9 w-9 shrink-0 place-items-center rounded-xl border transition " +
+                              (active
+                                ? "border-emerald-core/60 bg-gradient-emerald text-primary-foreground shadow-emerald-soft"
+                                : "border-border bg-background/60 text-mist")
+                            }
+                          >
+                            <MapPin className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[13px] font-semibold text-pearl">
+                              {s.name}
+                            </p>
+                            <p className="truncate text-[11px] text-mist">{s.address}</p>
+                          </div>
+                          {s.distanceKm != null && (
+                            <span className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-glow">
+                              <Navigation className="h-3 w-3" />
+                              {formatDistance(s.distanceKm)}
+                            </span>
+                          )}
+                        </button>
+                      </motion.li>
+                    );
+                  })}
+                </ul>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
+
       <div ref={ref} className="h-72 w-full overflow-hidden rounded-3xl border border-border" />
       <p className="text-[11px] text-mist">Tap on the map to drop a pin.</p>
     </div>
   );
+}
+
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function formatDistance(km: number): string {
+  if (km < 1) return `${Math.round(km * 1000)} m`;
+  if (km < 10) return `${km.toFixed(1)} km`;
+  return `${Math.round(km)} km`;
 }
 
 async function reverseGeocode(lat: number, lng: number): Promise<string | null> {
