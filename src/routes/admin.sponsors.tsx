@@ -1,0 +1,262 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import {
+  listSponsors,
+  upsertSponsor,
+  deleteSponsor,
+  getSponsorAssetUploadUrl,
+} from "@/lib/admin.functions";
+import { Building2, Trash2, Plus } from "lucide-react";
+
+export const Route = createFileRoute("/admin/sponsors")({ component: SponsorsPage });
+
+type SponsorForm = {
+  id?: string;
+  name: string;
+  description?: string | null;
+  logo_url?: string | null;
+  banner_url?: string | null;
+  website?: string | null;
+  tier?: string | null;
+  active: boolean;
+  featured: boolean;
+  homepage_visible: boolean;
+  sort_order: number;
+};
+
+const blank: SponsorForm = {
+  name: "",
+  description: "",
+  logo_url: "",
+  banner_url: "",
+  website: "",
+  tier: "",
+  active: true,
+  featured: false,
+  homepage_visible: true,
+  sort_order: 0,
+};
+
+function SponsorsPage() {
+  const list = useServerFn(listSponsors);
+  const upsert = useServerFn(upsertSponsor);
+  const del = useServerFn(deleteSponsor);
+  const getUpload = useServerFn(getSponsorAssetUploadUrl);
+  const qc = useQueryClient();
+
+  const { data, isLoading } = useQuery({ queryKey: ["admin-sponsors"], queryFn: () => list() });
+  const [editing, setEditing] = useState<SponsorForm | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const save = useMutation({
+    mutationFn: (v: SponsorForm) => upsert({ data: clean(v) as any }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-sponsors"] });
+      setEditing(null);
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => del({ data: { id } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-sponsors"] }),
+  });
+
+  async function uploadAsset(kind: "logo" | "banner", file: File) {
+    setBusy(true);
+    try {
+      const ext = (file.name.split(".").pop() || "png").toLowerCase();
+      const { signedUrl, publicUrl } = await getUpload({ data: { kind, ext } });
+      const res = await fetch(signedUrl, { method: "PUT", body: file });
+      if (!res.ok) throw new Error("Upload failed");
+      setEditing((e) => (e ? { ...e, [kind === "logo" ? "logo_url" : "banner_url"]: publicUrl } : e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="p-6 md:p-10">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Building2 className="h-6 w-6 text-emerald-300" />
+          <h1 className="font-display text-3xl font-bold text-emerald-50">Sponsors</h1>
+        </div>
+        <button
+          onClick={() => setEditing({ ...blank })}
+          className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-2 text-sm text-emerald-50 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+        >
+          <Plus className="h-4 w-4" /> New sponsor
+        </button>
+      </div>
+
+      <div className="mt-8 grid gap-3">
+        {isLoading && <p className="text-emerald-200/50">Loading…</p>}
+        {(data ?? []).map((s: any) => (
+          <div
+            key={s.id}
+            className="flex items-center justify-between gap-4 rounded-2xl border border-emerald-900/40 bg-black/40 p-4"
+          >
+            <div className="flex min-w-0 items-center gap-4">
+              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-emerald-950/40 ring-1 ring-emerald-900/40">
+                {s.logo_url && (
+                  <img src={s.logo_url} alt="" className="h-full w-full object-cover" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate font-display text-base text-emerald-50">{s.name}</p>
+                <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] uppercase tracking-wider">
+                  {s.tier && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-200">{s.tier}</span>}
+                  {s.featured && <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-emerald-200">featured</span>}
+                  {!s.active && <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-rose-200">inactive</span>}
+                  {!s.homepage_visible && <span className="rounded-full bg-stone-500/15 px-2 py-0.5 text-stone-200">hidden</span>}
+                </div>
+              </div>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <button
+                onClick={() => setEditing({ ...blank, ...s })}
+                className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
+              >
+                Edit
+              </button>
+              <button
+                onClick={() => confirm(`Delete ${s.name}?`) && remove.mutate(s.id)}
+                className="rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-2xl rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6 shadow-2xl">
+            <h2 className="font-display text-xl font-bold text-emerald-50">
+              {editing.id ? "Edit sponsor" : "New sponsor"}
+            </h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <Field label="Name">
+                <input
+                  value={editing.name}
+                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="Tier">
+                <input
+                  value={editing.tier ?? ""}
+                  onChange={(e) => setEditing({ ...editing, tier: e.target.value })}
+                  placeholder="gold / silver / partner"
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="Website">
+                <input
+                  value={editing.website ?? ""}
+                  onChange={(e) => setEditing({ ...editing, website: e.target.value })}
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="Sort order">
+                <input
+                  type="number"
+                  value={editing.sort_order}
+                  onChange={(e) => setEditing({ ...editing, sort_order: Number(e.target.value) || 0 })}
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="Description" full>
+                <textarea
+                  rows={3}
+                  value={editing.description ?? ""}
+                  onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="Logo URL">
+                <input
+                  value={editing.logo_url ?? ""}
+                  onChange={(e) => setEditing({ ...editing, logo_url: e.target.value })}
+                  className={inputCls}
+                />
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => e.target.files?.[0] && uploadAsset("logo", e.target.files[0])}
+                  className="mt-1 block text-xs text-emerald-200/60"
+                />
+              </Field>
+              <Field label="Banner URL">
+                <input
+                  value={editing.banner_url ?? ""}
+                  onChange={(e) => setEditing({ ...editing, banner_url: e.target.value })}
+                  className={inputCls}
+                />
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => e.target.files?.[0] && uploadAsset("banner", e.target.files[0])}
+                  className="mt-1 block text-xs text-emerald-200/60"
+                />
+              </Field>
+              <Toggle label="Active" value={editing.active} onChange={(v) => setEditing({ ...editing, active: v })} />
+              <Toggle label="Featured" value={editing.featured} onChange={(v) => setEditing({ ...editing, featured: v })} />
+              <Toggle
+                label="Homepage visible"
+                value={editing.homepage_visible}
+                onChange={(v) => setEditing({ ...editing, homepage_visible: v })}
+              />
+            </div>
+            <div className="mt-6 flex justify-end gap-2">
+              <button onClick={() => setEditing(null)} className="rounded-full px-4 py-2 text-sm text-emerald-200/60">
+                Cancel
+              </button>
+              <button
+                onClick={() => save.mutate(editing)}
+                disabled={save.isPending || busy || !editing.name.trim()}
+                className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
+              >
+                {save.isPending ? "Saving…" : "Save"}
+              </button>
+            </div>
+            {save.error && <p className="mt-2 text-xs text-rose-400">{(save.error as any).message}</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const inputCls =
+  "w-full rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-500/50";
+
+function Field({ label, children, full }: { label: string; children: React.ReactNode; full?: boolean }) {
+  return (
+    <label className={`block ${full ? "sm:col-span-2" : ""}`}>
+      <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2">
+      <span className="text-sm text-emerald-100">{label}</span>
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="accent-emerald-500" />
+    </label>
+  );
+}
+
+function clean<T extends Record<string, any>>(v: T): T {
+  const out: any = { ...v };
+  for (const k of Object.keys(out)) {
+    if (out[k] === "") out[k] = null;
+  }
+  if (!out.id) delete out.id;
+  return out;
+}
