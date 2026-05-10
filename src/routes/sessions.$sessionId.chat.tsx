@@ -693,6 +693,20 @@ function ChatPage() {
             <TypingDots names={typingNow} />
           </div>
 
+          {!atBottom && (
+            <button
+              type="button"
+              onClick={() => scrollToBottom("smooth")}
+              className="fixed bottom-[calc(env(safe-area-inset-bottom)+88px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-core/40 bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft transition active:scale-95"
+              aria-label="Scroll to newest message"
+            >
+              <ArrowDown className="h-3.5 w-3.5" />
+              {unreadCount > 0
+                ? `${unreadCount} new message${unreadCount > 1 ? "s" : ""}`
+                : "Jump to latest"}
+            </button>
+          )}
+
           <form
             onSubmit={(e) => {
               e.preventDefault();
