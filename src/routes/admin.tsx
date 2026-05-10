@@ -1,6 +1,8 @@
 import { createFileRoute, Link, Outlet, isRedirect, redirect, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getStaffRole } from "@/lib/admin.functions";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import {
   LayoutDashboard,
   Flag,
@@ -16,6 +18,10 @@ import {
   LineChart,
   ShieldCheck,
   LogOut,
+  Menu,
+  Search,
+  Bell,
+  Command,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin")({
