@@ -325,28 +325,24 @@ function ChatPage() {
     const el = scrollRef.current;
     if (!el) return;
 
-    const currentIds = new Set(messages.map((m) => m.id));
-
     if (!didInitialScrollRef.current) {
+      // Treat cached messages as the baseline so reopening the chat (or an
+      // immediate refetch that replays the same rows) doesn't inflate unread.
+      seedSeen(seenIdsRef.current, messages);
+      setUnreadCount(0);
       requestAnimationFrame(() => {
         el.scrollTo({ top: el.scrollHeight, behavior: "auto" });
         didInitialScrollRef.current = true;
-        seenIdsRef.current = currentIds;
       });
       return;
     }
 
-    // Prune ids that no longer exist (deletes) — never count them as unread.
-    for (const id of seenIdsRef.current) {
-      if (!currentIds.has(id)) seenIdsRef.current.delete(id);
-    }
-
-    // Find genuinely new messages (not previously seen). Edits keep the same id
-    // so they are naturally ignored here.
-    const newMessages = messages.filter((m) => !seenIdsRef.current.has(m.id));
+    const { newMessages, unreadDelta } = reconcileUnread(
+      seenIdsRef.current,
+      messages,
+      meId,
+    );
     if (newMessages.length === 0) return;
-
-    for (const m of newMessages) seenIdsRef.current.add(m.id);
 
     const newest = newMessages[newMessages.length - 1];
     const mine = newest.user_id === meId;
@@ -355,12 +351,9 @@ function ChatPage() {
       requestAnimationFrame(() =>
         el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }),
       );
-      // Pinned to bottom — treat as read.
       setUnreadCount(0);
-    } else {
-      // Only count messages from other users toward the unread badge.
-      const incoming = newMessages.filter((m) => m.user_id !== meId).length;
-      if (incoming > 0) setUnreadCount((n) => n + incoming);
+    } else if (unreadDelta > 0) {
+      setUnreadCount((n) => n + unreadDelta);
     }
   }, [loading, messages, meId]);
 
