@@ -1,5 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -14,6 +15,10 @@ import { Check, X, ExternalLink } from "lucide-react";
 
 export const Route = createFileRoute("/admin/payments")({
   head: () => ({ meta: [{ title: "Admin · Payments — ILWIR" }] }),
+  beforeLoad: async () => {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) throw redirect({ to: "/login" as any });
+  },
   component: AdminPaymentsPage,
 });
 
