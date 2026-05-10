@@ -84,6 +84,14 @@ function SessionsPage() {
     [list],
   );
 
+  useEffect(() => {
+    if (!highlight || !list.length) return;
+    const t = setTimeout(() => {
+      highlightRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 80);
+    return () => clearTimeout(t);
+  }, [highlight, list.length]);
+
   return (
     <div className="pb-24">
       <section className="px-5 pt-5">
