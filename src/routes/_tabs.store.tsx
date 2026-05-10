@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ProductCard } from "@/components/cards/ProductCard";
 import { products } from "@/lib/mock";
 import { Search, ShoppingBag, Heart } from "lucide-react";
@@ -21,10 +21,9 @@ function StorePage() {
             <button className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist">
               <Heart className="h-4 w-4" />
             </button>
-            <button className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist">
+            <Link to="/cart" className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist">
               <ShoppingBag className="h-4 w-4" />
-              <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-gold text-[9px] font-bold text-onyx">2</span>
-            </button>
+            </Link>
           </div>
         </div>
 
