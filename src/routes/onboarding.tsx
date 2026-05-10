@@ -1,10 +1,16 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, Check, Loader2 } from "lucide-react";
+import {
+  ArrowRight, Check, Loader2,
+  Trophy, Goal, CircleDot, Target, Dribbble, Hand,
+  Footprints, Bike, Volleyball, Dumbbell, Mountain,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/onboarding")({
   beforeLoad: async () => {
@@ -16,7 +22,20 @@ export const Route = createFileRoute("/onboarding")({
   component: OnboardingPage,
 });
 
-const sportsList = ["Football", "Futsal", "Badminton", "Pickleball", "Basketball", "Netball", "Running", "Cycling", "Volleyball", "Gym/Fitness", "Hiking"];
+type SportMeta = { name: string; icon: LucideIcon; desc: string };
+const sportsList: SportMeta[] = [
+  { name: "Football",    icon: Trophy,     desc: "11-a-side. The beautiful game." },
+  { name: "Futsal",      icon: Goal,       desc: "Fast 5-a-side indoor." },
+  { name: "Badminton",   icon: CircleDot,  desc: "Smashes & rallies." },
+  { name: "Pickleball",  icon: Target,     desc: "Paddle court craze." },
+  { name: "Basketball",  icon: Dribbble,   desc: "Hoops & fastbreaks." },
+  { name: "Netball",     icon: Hand,       desc: "Pass, pivot, shoot." },
+  { name: "Running",     icon: Footprints, desc: "Roads, parks, dawns." },
+  { name: "Cycling",     icon: Bike,       desc: "Long rides & sprints." },
+  { name: "Volleyball",  icon: Volleyball, desc: "Sets, spikes, blocks." },
+  { name: "Gym/Fitness", icon: Dumbbell,   desc: "Lift, train, recover." },
+  { name: "Hiking",      icon: Mountain,   desc: "Trails & summits." },
+];
 const skills = ["beginner", "intermediate", "advanced", "pro"] as const;
 const positions = ["GK", "DF", "MF", "FW", "Any"];
 const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
