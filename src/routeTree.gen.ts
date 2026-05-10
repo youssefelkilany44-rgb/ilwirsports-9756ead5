@@ -25,6 +25,7 @@ import { Route as TabsDeenRouteImport } from './routes/_tabs.deen'
 import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
+import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions.$sessionId.chat'
 
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
@@ -106,6 +107,11 @@ const SessionsSessionIdCheckinRoute =
     path: '/checkin',
     getParentRoute: () => SessionsSessionIdRoute,
   } as any)
+const SessionsSessionIdChatRoute = SessionsSessionIdChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => SessionsSessionIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof TabsIndexRoute
@@ -121,6 +127,7 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/new': typeof SessionsNewRoute
+  '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
 }
@@ -138,6 +145,7 @@ export interface FileRoutesByTo {
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/new': typeof SessionsNewRoute
   '/': typeof TabsIndexRoute
+  '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
 }
@@ -157,6 +165,7 @@ export interface FileRoutesById {
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/new': typeof SessionsNewRoute
   '/_tabs/': typeof TabsIndexRoute
+  '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
 }
@@ -176,6 +185,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/sessions/$sessionId'
     | '/sessions/new'
+    | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
   fileRoutesByTo: FileRoutesByTo
@@ -193,6 +203,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId'
     | '/sessions/new'
     | '/'
+    | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
   id:
@@ -211,6 +222,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId'
     | '/sessions/new'
     | '/_tabs/'
+    | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
   fileRoutesById: FileRoutesById
@@ -340,6 +352,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdCheckinRouteImport
       parentRoute: typeof SessionsSessionIdRoute
     }
+    '/sessions/$sessionId/chat': {
+      id: '/sessions/$sessionId/chat'
+      path: '/chat'
+      fullPath: '/sessions/$sessionId/chat'
+      preLoaderRoute: typeof SessionsSessionIdChatRouteImport
+      parentRoute: typeof SessionsSessionIdRoute
+    }
   }
 }
 
@@ -364,11 +383,13 @@ const TabsRouteChildren: TabsRouteChildren = {
 const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
 
 interface SessionsSessionIdRouteChildren {
+  SessionsSessionIdChatRoute: typeof SessionsSessionIdChatRoute
   SessionsSessionIdCheckinRoute: typeof SessionsSessionIdCheckinRoute
   SessionsSessionIdQrRoute: typeof SessionsSessionIdQrRoute
 }
 
 const SessionsSessionIdRouteChildren: SessionsSessionIdRouteChildren = {
+  SessionsSessionIdChatRoute: SessionsSessionIdChatRoute,
   SessionsSessionIdCheckinRoute: SessionsSessionIdCheckinRoute,
   SessionsSessionIdQrRoute: SessionsSessionIdQrRoute,
 }
