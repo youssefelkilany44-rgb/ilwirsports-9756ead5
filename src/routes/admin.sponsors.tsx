@@ -50,6 +50,18 @@ function SponsorsPage() {
   const [editing, setEditing] = useState<SponsorForm | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const websiteError = (() => {
+    const v = editing?.website?.trim();
+    if (!v) return null;
+    try {
+      const u = new URL(v);
+      if (!/^https?:$/.test(u.protocol)) return "Use http:// or https://";
+      return null;
+    } catch {
+      return "Enter a valid URL (e.g. https://example.com)";
+    }
+  })();
+
   const save = useMutation({
     mutationFn: (v: SponsorForm) => upsert({ data: clean(v) as any }),
     onSuccess: () => {
@@ -156,10 +168,17 @@ function SponsorsPage() {
               </Field>
               <Field label="Website">
                 <input
+                  type="url"
+                  inputMode="url"
+                  placeholder="https://example.com"
                   value={editing.website ?? ""}
                   onChange={(e) => setEditing({ ...editing, website: e.target.value })}
                   className={inputCls}
+                  aria-invalid={!!websiteError}
                 />
+                {websiteError && (
+                  <p className="mt-1 text-[11px] text-rose-400">{websiteError}</p>
+                )}
               </Field>
               <Field label="Sort order">
                 <input
@@ -217,13 +236,17 @@ function SponsorsPage() {
               </button>
               <button
                 onClick={() => save.mutate(editing)}
-                disabled={save.isPending || busy || !editing.name.trim()}
+                disabled={save.isPending || busy || !editing.name.trim() || !!websiteError}
                 className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
               >
                 {save.isPending ? "Saving…" : "Save"}
               </button>
             </div>
-            {save.error && <p className="mt-2 text-xs text-rose-400">{(save.error as any).message}</p>}
+            {save.error && (
+              <pre className="mt-2 whitespace-pre-wrap text-xs text-rose-400">
+                {(save.error as any).message}
+              </pre>
+            )}
           </div>
         </div>
       )}
