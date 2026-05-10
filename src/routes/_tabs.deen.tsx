@@ -1056,32 +1056,3 @@ function ReminderRow({
   );
 }
 
-function TimeRow({
-  label,
-  value,
-  onChange,
-  disabled,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <label
-      className={cn(
-        "flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3 transition",
-        disabled && "opacity-50",
-      )}
-    >
-      <span className="text-sm text-pearl">{label}</span>
-      <input
-        type="time"
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-border bg-onyx px-2 py-1 font-mono text-sm text-pearl outline-none focus:border-emerald-core/50"
-      />
-    </label>
-  );
-}
