@@ -170,6 +170,9 @@ export const updateDeenSettings = createServerFn({ method: "POST" })
         prayer_reminder_time: z.string().regex(TIME_RE).optional(),
         dhikr_reminder_time: z.string().regex(TIME_RE).optional(),
         dua_reminder_time: z.string().regex(TIME_RE).optional(),
+        prayer_reminder_enabled: z.boolean().optional(),
+        dhikr_reminder_enabled: z.boolean().optional(),
+        dua_reminder_enabled: z.boolean().optional(),
       })
       .parse(data),
   )
