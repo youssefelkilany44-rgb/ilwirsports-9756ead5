@@ -8,7 +8,7 @@ import {
   deleteSponsor,
   getSponsorAssetUploadUrl,
 } from "@/lib/admin.functions";
-import { Building2, Trash2, Plus } from "lucide-react";
+import { Building2, Trash2, Plus, Upload, X, ImageIcon } from "lucide-react";
 
 export const Route = createFileRoute("/admin/sponsors")({ component: SponsorsPage });
 
