@@ -228,12 +228,18 @@ export const updateMatchScore = createServerFn({ method: "POST" })
     if (data.completed) {
       const { data: m } = await supabase
         .from("tournament_matches")
-        .select("tournament_id, tournaments(format)")
+        .select("tournament_id")
         .eq("id", data.match_id)
         .single();
-      const fmt = (m as any)?.tournaments?.format;
-      if (fmt === "single_elim" && data.home_score === data.away_score) {
-        throw new Error("Knockout matches cannot end in a tie");
+      if (m?.tournament_id) {
+        const { data: t } = await supabase
+          .from("tournaments")
+          .select("format")
+          .eq("id", m.tournament_id)
+          .single();
+        if (t?.format === "single_elim" && data.home_score === data.away_score) {
+          throw new Error("Knockout matches cannot end in a tie");
+        }
       }
     }
 
