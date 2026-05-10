@@ -236,13 +236,17 @@ function SponsorsPage() {
               </button>
               <button
                 onClick={() => save.mutate(editing)}
-                disabled={save.isPending || busy || !editing.name.trim()}
+                disabled={save.isPending || busy || !editing.name.trim() || !!websiteError}
                 className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
               >
                 {save.isPending ? "Saving…" : "Save"}
               </button>
             </div>
-            {save.error && <p className="mt-2 text-xs text-rose-400">{(save.error as any).message}</p>}
+            {save.error && (
+              <pre className="mt-2 whitespace-pre-wrap text-xs text-rose-400">
+                {(save.error as any).message}
+              </pre>
+            )}
           </div>
         </div>
       )}
