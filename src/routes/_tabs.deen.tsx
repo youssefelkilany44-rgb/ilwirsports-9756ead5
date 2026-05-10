@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import {
   getDeenFeed,
   togglePrayer,
@@ -12,6 +13,7 @@ import { prayers as PRAYER_META } from "@/lib/mock";
 import { useApp } from "@/lib/store";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
+import { DuaSheet, type Dua, type DuaCategoryKey } from "@/components/deen/DuaSheet";
 import {
   BookOpen,
   Heart,
@@ -24,7 +26,6 @@ import {
   ChevronRight,
   X,
   Check,
-  Bookmark,
   BookmarkCheck,
   Bell,
   BellOff,
@@ -47,15 +48,6 @@ export const Route = createFileRoute("/_tabs/deen")({
   component: DeenPage,
 });
 
-type Dua = {
-  id: string;
-  slug: string;
-  title: string;
-  arabic: string;
-  transliteration: string | null;
-  meaning: string | null;
-  category: string | null;
-};
 type Card = {
   id: string;
   ayah_ref: string;
@@ -75,7 +67,7 @@ type DeenSettings = {
   dhikr_reminder_enabled: boolean;
   dua_reminder_enabled: boolean;
 };
-type DuaSort = "newest" | "az";
+
 
 function PrayerRing({ done, total = 5 }: { done: number; total?: number }) {
   const pct = (done / total) * 100;
@@ -305,19 +297,12 @@ function DeenPage() {
   const activeCard = cards[cardIdx % Math.max(1, cards.length)];
 
   const [duaOpen, setDuaOpen] = useState(false);
-  const [duaFilter, setDuaFilter] = useState<"all" | "saved">("all");
-  const [duaSort, setDuaSort] = useState<DuaSort>("newest");
-  const [duaIdx, setDuaIdx] = useState(0);
-  const filteredDuas = useMemo(() => {
-    const base = duaFilter === "saved" ? duas.filter((d) => bookmarks.has(d.id)) : duas.slice();
-    if (duaSort === "az") base.sort((a, b) => a.title.localeCompare(b.title));
-    // "newest": server already returns duas ordered by created_at desc — preserve order.
-    return base;
-  }, [duaFilter, duaSort, duas, bookmarks]);
-  const activeDua = filteredDuas[duaIdx];
-  useEffect(() => {
-    if (duaIdx >= filteredDuas.length) setDuaIdx(0);
-  }, [filteredDuas.length, duaIdx]);
+  const [duaInitialCategory, setDuaInitialCategory] = useState<DuaCategoryKey>("all");
+  const featuredDua = duas[0];
+  const openDuas = (category: DuaCategoryKey) => {
+    setDuaInitialCategory(category);
+    setDuaOpen(true);
+  };
 
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -398,7 +383,16 @@ function DeenPage() {
 
       {barakah && (
         <>
-          <section className="mx-5 mt-5 flex flex-col items-center rounded-3xl border border-gold/30 bg-gradient-onyx p-6 shadow-elegant">
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="relative mx-5 mt-5 flex flex-col items-center overflow-hidden rounded-3xl border border-gold/30 bg-gradient-onyx p-6 shadow-elegant"
+          >
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -top-20 left-1/2 h-48 w-72 -translate-x-1/2 rounded-full bg-emerald-core/15 blur-3xl animate-pulse"
+            />
             <PrayerRing done={completed} />
             <div className="mt-5 grid w-full grid-cols-5 gap-1.5">
               {PRAYER_META.map((p) => {
@@ -425,9 +419,14 @@ function DeenPage() {
                 );
               })}
             </div>
-          </section>
+          </motion.section>
 
-          <section className="mx-5 mt-4 rounded-3xl border border-gold/25 bg-card p-4 shadow-gold-soft">
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.08 }}
+            className="mx-5 mt-4 rounded-3xl border border-gold/25 bg-card p-4 shadow-gold-soft"
+          >
             <div className="flex items-center gap-3">
               <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
                 <Flame className="h-5 w-5 text-onyx" />
@@ -469,7 +468,7 @@ function DeenPage() {
                 );
               })}
             </div>
-          </section>
+          </motion.section>
 
           {/* Quran cards */}
           {cards.length === 0 ? (
@@ -482,7 +481,17 @@ function DeenPage() {
             </div>
           ) : (
             activeCard && (
-              <section className="mx-5 mt-4 overflow-hidden rounded-3xl border border-emerald-core/40 bg-gradient-emerald p-5 shadow-emerald-soft">
+              <motion.section
+                key={activeCard.id}
+                initial={{ opacity: 0, x: 16 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.4 }}
+                className="relative mx-5 mt-4 overflow-hidden rounded-3xl border border-emerald-core/40 bg-gradient-emerald p-5 shadow-emerald-soft"
+              >
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute -bottom-16 -left-12 h-40 w-40 rounded-full bg-emerald-glow/20 blur-3xl"
+                />
                 <div className="flex items-center justify-between">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-pearl/70">
                     Quran reflection {activeCard.theme ? `· ${activeCard.theme}` : ""}
@@ -516,12 +525,21 @@ function DeenPage() {
                   <p className="mt-2 text-[12px] text-pearl/80">{activeCard.reflection}</p>
                 )}
                 <p className="mt-1 text-[11px] text-pearl/70">— {activeCard.ayah_ref}</p>
-              </section>
+              </motion.section>
             )
           )}
 
           {/* Dhikr */}
-          <section className="mx-5 mt-4 rounded-3xl border border-emerald-core/30 bg-card p-5 shadow-elegant">
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.12 }}
+            className="relative mx-5 mt-4 overflow-hidden rounded-3xl border border-emerald-core/30 bg-card p-5 shadow-elegant"
+          >
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -bottom-16 right-0 h-40 w-40 rounded-full bg-emerald-core/10 blur-3xl"
+            />
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
@@ -581,30 +599,74 @@ function DeenPage() {
                 ))}
               </div>
             </div>
-          </section>
+          </motion.section>
         </>
       )}
 
-      <section className="mx-5 mt-4 grid grid-cols-2 gap-3">
+      {/* Featured Daily Dua */}
+      {featuredDua && (
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.05 }}
+          className="relative mx-5 mt-5 overflow-hidden rounded-3xl border border-emerald-core/30 bg-card/70 p-5 shadow-elegant"
+        >
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -top-16 -right-12 h-44 w-44 rounded-full bg-emerald-core/20 blur-3xl"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-emerald-glow">
+              <Sparkles className="h-4 w-4 animate-pulse" />
+              <span className="text-[10px] font-bold uppercase tracking-[0.3em]">
+                Dua of the day · {featuredDua.title}
+              </span>
+            </div>
+            <button
+              onClick={() => openDuas("all")}
+              className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist hover:text-emerald-glow"
+            >
+              Open →
+            </button>
+          </div>
+          <p
+            dir="rtl"
+            lang="ar"
+            className="relative mt-4 line-clamp-2 text-right font-arabic text-2xl leading-loose text-pearl"
+          >
+            {featuredDua.arabic}
+          </p>
+          {featuredDua.meaning && (
+            <p className="relative mt-2 line-clamp-2 text-[12px] text-mist">
+              {featuredDua.meaning}
+            </p>
+          )}
+          <button
+            onClick={() => openDuas("all")}
+            className="relative mt-4 inline-flex w-full items-center justify-center rounded-full bg-gradient-emerald py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft transition active:scale-[0.98]"
+          >
+            Open Sports Duas
+          </button>
+        </motion.section>
+      )}
+
+      <motion.section
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.1 }}
+        className="mx-5 mt-4 grid grid-cols-2 gap-3"
+      >
         <button
-          onClick={() => {
-            setDuaFilter("all");
-            setDuaIdx(0);
-            setDuaOpen(true);
-          }}
-          className="rounded-2xl border border-border bg-card p-4 text-left shadow-elegant transition hover:border-emerald-core/40"
+          onClick={() => openDuas("all")}
+          className="rounded-2xl border border-border bg-card p-4 text-left shadow-elegant transition hover:-translate-y-0.5 hover:border-emerald-core/40"
         >
           <BookOpen className="h-5 w-5 text-emerald-glow" />
           <p className="mt-3 font-display text-sm font-bold text-pearl">Sports Duas</p>
-          <p className="text-[11px] text-mist">{duas.length} saved</p>
+          <p className="text-[11px] text-mist">{duas.length} available</p>
         </button>
         <button
-          onClick={() => {
-            setDuaFilter("saved");
-            setDuaIdx(0);
-            setDuaOpen(true);
-          }}
-          className="rounded-2xl border border-border bg-card p-4 text-left shadow-elegant transition hover:border-emerald-core/40"
+          onClick={() => openDuas("saved")}
+          className="rounded-2xl border border-border bg-card p-4 text-left shadow-elegant transition hover:-translate-y-0.5 hover:border-emerald-core/40"
         >
           <BookmarkCheck className="h-5 w-5 text-emerald-glow" />
           <p className="mt-3 font-display text-sm font-bold text-pearl">Bookmarked</p>
@@ -612,7 +674,7 @@ function DeenPage() {
         </button>
         <button
           onClick={() => setBarakah(true)}
-          className="rounded-2xl border border-border bg-card p-4 text-left shadow-elegant"
+          className="rounded-2xl border border-border bg-card p-4 text-left shadow-elegant transition hover:-translate-y-0.5"
         >
           <Heart className="h-5 w-5 text-emerald-glow" />
           <p className="mt-3 font-display text-sm font-bold text-pearl">Dhikr Counter</p>
@@ -620,7 +682,7 @@ function DeenPage() {
         </button>
         <button
           onClick={() => setSettingsOpen(true)}
-          className="rounded-2xl border border-border bg-card p-4 text-left shadow-elegant"
+          className="rounded-2xl border border-border bg-card p-4 text-left shadow-elegant transition hover:-translate-y-0.5"
         >
           {settings?.reminders_enabled ? (
             <Bell className="h-5 w-5 text-emerald-glow" />
@@ -632,175 +694,19 @@ function DeenPage() {
             {settings?.reminders_enabled ? "On · customize times" : "Off"}
           </p>
         </button>
-      </section>
+      </motion.section>
 
-      {/* Dua modal */}
-      {duaOpen && (
-        <div
-          className="fixed inset-0 z-[100] flex items-end justify-center bg-onyx/80 p-4 backdrop-blur-md sm:items-center"
-          onClick={() => setDuaOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md overflow-hidden rounded-t-[2rem] border border-emerald-core/30 bg-gradient-onyx p-6 shadow-emerald-soft sm:rounded-3xl"
-          >
-            <div
-              aria-hidden
-              className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-emerald-core/20 blur-3xl"
-            />
-            <button
-              onClick={() => setDuaOpen(false)}
-              className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full border border-border bg-card text-mist"
-              aria-label="Close"
-            >
-              <X className="h-4 w-4" />
-            </button>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => {
-                  setDuaFilter("all");
-                  setDuaIdx(0);
-                }}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] transition",
-                  duaFilter === "all"
-                    ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow"
-                    : "border-border bg-card text-mist",
-                )}
-              >
-                All · {duas.length}
-              </button>
-              <button
-                onClick={() => {
-                  setDuaFilter("saved");
-                  setDuaIdx(0);
-                }}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] transition",
-                  duaFilter === "saved"
-                    ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow"
-                    : "border-border bg-card text-mist",
-                )}
-              >
-                Saved · {bookmarks.size}
-              </button>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between gap-2">
-              <span className="text-[10px] uppercase tracking-[0.24em] text-mist">Sort by</span>
-              <div className="flex gap-1">
-                {([
-                  ["newest", "Newest"],
-                  ["az", "A–Z"],
-                ] as [DuaSort, string][]).map(([key, label]) => (
-                  <button
-                    key={key}
-                    onClick={() => {
-                      setDuaSort(key);
-                      setDuaIdx(0);
-                    }}
-                    className={cn(
-                      "rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] transition",
-                      duaSort === key
-                        ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow"
-                        : "border-border bg-card text-mist",
-                    )}
-                    aria-pressed={duaSort === key}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {filteredDuas.length === 0 ? (
-              <div className="mt-8 mb-4 text-center">
-                <Bookmark className="mx-auto h-8 w-8 text-mist" />
-                <p className="mt-3 font-display text-base font-bold text-pearl">
-                  {duaFilter === "saved" ? "No saved duas yet" : "No duas available"}
-                </p>
-                <p className="mt-1 text-[12px] text-mist">
-                  {duaFilter === "saved"
-                    ? "Tap the bookmark icon on a dua to save it for later."
-                    : "Check back soon — content is being published."}
-                </p>
-              </div>
-            ) : activeDua ? (
-              <>
-                <div className="mt-5 flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2 text-emerald-glow">
-                    <Sparkles className="h-4 w-4" />
-                    <span className="text-[10px] font-bold uppercase tracking-[0.3em]">
-                      {activeDua.category ?? "Dua"} · {activeDua.title}
-                    </span>
-                  </div>
-                  <button
-                    onClick={() =>
-                      bookmarkMut.mutate({
-                        duaId: activeDua.id,
-                        bookmarked: !bookmarks.has(activeDua.id),
-                      })
-                    }
-                    className={cn(
-                      "grid h-9 w-9 place-items-center rounded-full border transition",
-                      bookmarks.has(activeDua.id)
-                        ? "border-gold/50 bg-gold/15 text-gold"
-                        : "border-border bg-card text-mist",
-                    )}
-                    aria-label={
-                      bookmarks.has(activeDua.id) ? "Remove bookmark" : "Save dua"
-                    }
-                    aria-pressed={bookmarks.has(activeDua.id)}
-                  >
-                    {bookmarks.has(activeDua.id) ? (
-                      <BookmarkCheck className="h-4 w-4" />
-                    ) : (
-                      <Bookmark className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-
-                <p
-                  dir="rtl"
-                  lang="ar"
-                  className="mt-5 text-right font-display text-2xl leading-relaxed text-pearl"
-                >
-                  {activeDua.arabic}
-                </p>
-                {activeDua.transliteration && (
-                  <p className="mt-4 text-sm italic text-mist">{activeDua.transliteration}</p>
-                )}
-                {activeDua.meaning && (
-                  <p className="mt-3 text-sm text-pearl/80">{activeDua.meaning}</p>
-                )}
-
-                <div className="mt-6 flex items-center justify-between gap-2">
-                  <button
-                    onClick={() =>
-                      setDuaIdx((i) => (i - 1 + filteredDuas.length) % filteredDuas.length)
-                    }
-                    className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist"
-                    aria-label="Previous dua"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <p className="text-[10px] uppercase tracking-[0.3em] text-mist">
-                    {duaIdx + 1} / {filteredDuas.length}
-                  </p>
-                  <button
-                    onClick={() => setDuaIdx((i) => (i + 1) % filteredDuas.length)}
-                    className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist"
-                    aria-label="Next dua"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-              </>
-            ) : null}
-          </div>
-        </div>
-      )}
+      {/* Dua bottom sheet */}
+      <DuaSheet
+        open={duaOpen}
+        onClose={() => setDuaOpen(false)}
+        duas={duas}
+        bookmarks={bookmarks}
+        initialCategory={duaInitialCategory}
+        onToggleBookmark={(id, next) =>
+          bookmarkMut.mutate({ duaId: id, bookmarked: next })
+        }
+      />
 
       {/* Settings modal */}
       {settingsOpen && settings && (
