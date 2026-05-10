@@ -50,6 +50,18 @@ function SponsorsPage() {
   const [editing, setEditing] = useState<SponsorForm | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const websiteError = (() => {
+    const v = editing?.website?.trim();
+    if (!v) return null;
+    try {
+      const u = new URL(v);
+      if (!/^https?:$/.test(u.protocol)) return "Use http:// or https://";
+      return null;
+    } catch {
+      return "Enter a valid URL (e.g. https://example.com)";
+    }
+  })();
+
   const save = useMutation({
     mutationFn: (v: SponsorForm) => upsert({ data: clean(v) as any }),
     onSuccess: () => {
