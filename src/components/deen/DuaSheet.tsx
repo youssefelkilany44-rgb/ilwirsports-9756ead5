@@ -79,14 +79,30 @@ export function DuaSheet({
 
   const [emblaRef, embla] = useEmblaCarousel({ loop: false, align: "center" });
   const [idx, setIdx] = useState(0);
+  const [progress, setProgress] = useState(0);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
 
   useEffect(() => {
     if (!embla) return;
-    const onSelect = () => setIdx(embla.selectedScrollSnap());
+    const onSelect = () => {
+      setIdx(embla.selectedScrollSnap());
+      setCanPrev(embla.canScrollPrev());
+      setCanNext(embla.canScrollNext());
+    };
+    const onScroll = () => {
+      const p = Math.max(0, Math.min(1, embla.scrollProgress()));
+      setProgress(p);
+    };
+    onSelect();
+    onScroll();
     embla.on("select", onSelect);
     embla.on("reInit", onSelect);
+    embla.on("scroll", onScroll);
     return () => {
       embla.off("select", onSelect);
+      embla.off("reInit", onSelect);
+      embla.off("scroll", onScroll);
     };
   }, [embla]);
 
