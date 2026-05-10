@@ -306,7 +306,7 @@ export function DuaSheet({
                                   </button>
                                 )}
                                 <button
-                                  onClick={() => shareDua(d)}
+                                  onClick={() => { haptic(8); shareDua(d); }}
                                   className="grid h-8 w-8 place-items-center rounded-full border border-border bg-card text-mist"
                                   aria-label="Share"
                                 >
