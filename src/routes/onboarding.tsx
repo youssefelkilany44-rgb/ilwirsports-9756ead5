@@ -59,13 +59,22 @@ function OnboardingPage() {
     size: string;
   }>({ sports: [], skill: "", position: "", size: "" });
 
+  // Per-sport dedupe so rapid double-taps don't double-fire the same event.
+  const sportEventGuard = useRef<Map<string, number>>(new Map());
   const toggleSport = (v: string) =>
     setPicked((p) => {
       const isOn = p.sports.includes(v);
-      track(isOn ? "onboarding_sport_deselected" : "onboarding_sport_selected", {
-        sport: v,
-        total_selected: isOn ? p.sports.length - 1 : p.sports.length + 1,
-      });
+      const evt = isOn ? "onboarding_sport_deselected" : "onboarding_sport_selected";
+      const key = `${evt}:${v}`;
+      const now = Date.now();
+      const last = sportEventGuard.current.get(key) ?? 0;
+      if (now - last > 300) {
+        sportEventGuard.current.set(key, now);
+        track(evt, {
+          sport: v,
+          total_selected: isOn ? p.sports.length - 1 : p.sports.length + 1,
+        });
+      }
       return {
         ...p,
         sports: isOn ? p.sports.filter((x) => x !== v) : [...p.sports, v],
@@ -75,35 +84,62 @@ function OnboardingPage() {
   const total = 5;
   const progress = ((step + 1) / total) * 100;
 
+  // Dedupe step views and sports_shown across re-renders/back-forward navs.
+  const seenSteps = useRef<Set<number>>(new Set());
+  const shownSports = useRef(false);
   useEffect(() => {
-    track("onboarding_step_viewed", { step });
-    if (step === 1) {
+    if (!seenSteps.current.has(step)) {
+      seenSteps.current.add(step);
+      track("onboarding_step_viewed", { step });
+    }
+    if (step === 1 && !shownSports.current) {
+      shownSports.current = true;
       track("onboarding_sports_shown", { sports: sportsList.map((s) => s.name) });
     }
   }, [step]);
 
+  // Idempotency for completion: ref guards same-tab double-taps, the
+  // `onboarded` profile flag guards reloads / different devices, and
+  // `trackOnce` provides a localStorage backstop keyed by user id.
+  const completing = useRef(false);
   const finish = async () => {
+    if (completing.current) return;
     if (picked.sports.length === 0 || !picked.skill || !picked.size) {
       toast.error("Complete every step first.");
       return;
     }
+    completing.current = true;
     setBusy(true);
     const { data: u } = await supabase.auth.getUser();
     const userId = u.user?.id;
     if (!userId) {
+      completing.current = false;
       setBusy(false);
       navigate({ to: "/login" });
       return;
     }
+
+    // If the user is somehow already onboarded, skip the work and the event.
+    const { data: existing } = await supabase
+      .from("profiles")
+      .select("onboarded")
+      .eq("id", userId)
+      .maybeSingle();
+    if (existing?.onboarded) {
+      setBusy(false);
+      navigate({ to: "/" });
+      return;
+    }
+
     const { error: pErr } = await supabase
       .from("profiles")
       .update({ jersey_size: picked.size, onboarded: true })
       .eq("id", userId);
     if (pErr) {
+      completing.current = false;
       setBusy(false);
       return toast.error(pErr.message);
     }
-    // Look up sport ids by name → slug-ish; sports table has name/slug.
     const { data: sports } = await supabase
       .from("sports")
       .select("id,name,slug")
@@ -118,7 +154,7 @@ function OnboardingPage() {
       await supabase.from("user_sports").upsert(rows, { onConflict: "user_id,sport_id" });
     }
     setBusy(false);
-    track("onboarding_completed", {
+    trackOnce(`onboarding_completed:${userId}`, "onboarding_completed", {
       sports: picked.sports,
       sport_count: picked.sports.length,
       skill: picked.skill,
