@@ -60,13 +60,27 @@ function OnboardingPage() {
   }>({ sports: [], skill: "", position: "", size: "" });
 
   const toggleSport = (v: string) =>
-    setPicked((p) => ({
-      ...p,
-      sports: p.sports.includes(v) ? p.sports.filter((x) => x !== v) : [...p.sports, v],
-    }));
+    setPicked((p) => {
+      const isOn = p.sports.includes(v);
+      track(isOn ? "onboarding_sport_deselected" : "onboarding_sport_selected", {
+        sport: v,
+        total_selected: isOn ? p.sports.length - 1 : p.sports.length + 1,
+      });
+      return {
+        ...p,
+        sports: isOn ? p.sports.filter((x) => x !== v) : [...p.sports, v],
+      };
+    });
 
   const total = 5;
   const progress = ((step + 1) / total) * 100;
+
+  useEffect(() => {
+    track("onboarding_step_viewed", { step });
+    if (step === 1) {
+      track("onboarding_sports_shown", { sports: sportsList.map((s) => s.name) });
+    }
+  }, [step]);
 
   const finish = async () => {
     if (picked.sports.length === 0 || !picked.skill || !picked.size) {
