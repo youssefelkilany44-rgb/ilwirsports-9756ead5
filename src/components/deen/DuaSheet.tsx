@@ -388,7 +388,7 @@ export function DuaSheet({
 
                 <div className="mt-3 flex items-center justify-between gap-3">
                   <button
-                    onClick={() => embla?.scrollPrev()}
+                    onClick={() => { haptic(12); embla?.scrollPrev(); }}
                     disabled={!canPrev}
                     className="group flex min-w-0 max-w-[40%] items-center gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-left text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
                     aria-label="Previous dua"
