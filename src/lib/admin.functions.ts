@@ -985,3 +985,215 @@ export const adjustVariantStock = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true, stock: next };
   });
+
+// ============ ADMIN INVITES & ROLE MANAGEMENT ============
+
+const ADMIN_ROLES = ["admin", "super_admin"] as const;
+
+function genToken() {
+  // 32 hex chars
+  const a = new Uint8Array(16);
+  crypto.getRandomValues(a);
+  return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export const listAdmins = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    const { data: rows, error } = await supabaseAdmin
+      .from("user_roles")
+      .select("id, user_id, role, created_at")
+      .in("role", ADMIN_ROLES as unknown as string[])
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+
+    const ids = Array.from(new Set((rows ?? []).map((r: any) => r.user_id)));
+    const { data: profiles } = await supabaseAdmin
+      .from("profiles")
+      .select("id, display_name, username, avatar_url")
+      .in("id", ids);
+    const pMap = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+
+    const results = await Promise.all(
+      (rows ?? []).map(async (r: any) => {
+        let email: string | null = null;
+        try {
+          const { data: u } = await supabaseAdmin.auth.admin.getUserById(r.user_id);
+          email = u?.user?.email ?? null;
+        } catch {}
+        return { ...r, profile: pMap.get(r.user_id) ?? null, email };
+      }),
+    );
+    return results;
+  });
+
+export const listAdminInvites = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { data, error } = await supabaseAdmin
+      .from("admin_invites")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const createAdminInvite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { email: string; role?: "admin" | "super_admin" }) =>
+    z
+      .object({
+        email: z.string().email().max(200),
+        role: z.enum(["admin", "super_admin"]).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const email = data.email.trim().toLowerCase();
+    const role = data.role ?? "admin";
+    if (role === "super_admin") await assertSuperAdmin(supabase, userId);
+
+    const token = genToken();
+    const { data: row, error } = await supabaseAdmin
+      .from("admin_invites")
+      .insert({ email, role: role as any, token, invited_by: userId })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const revokeAdminInvite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { error } = await supabaseAdmin
+      .from("admin_invites")
+      .delete()
+      .eq("id", data.id)
+      .is("used_at", null);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const acceptAdminInvite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { token: string }) =>
+    z.object({ token: z.string().min(8).max(128) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as any;
+
+    const { data: invite, error } = await supabaseAdmin
+      .from("admin_invites")
+      .select("*")
+      .eq("token", data.token)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!invite) throw new Error("Invite not found");
+    if (invite.used_at) throw new Error("Invite already used");
+    if (new Date(invite.expires_at).getTime() < Date.now())
+      throw new Error("Invite has expired");
+
+    const { data: u } = await supabaseAdmin.auth.admin.getUserById(userId);
+    const userEmail = u?.user?.email?.toLowerCase() ?? "";
+    if (userEmail !== invite.email.toLowerCase()) {
+      throw new Error(
+        `This invite is for ${invite.email}. Please sign in with that email.`,
+      );
+    }
+
+    await supabaseAdmin
+      .from("user_roles")
+      .insert({ user_id: userId, role: invite.role as any })
+      .select()
+      .maybeSingle();
+
+    await supabaseAdmin
+      .from("admin_invites")
+      .update({ used_at: new Date().toISOString(), used_by: userId })
+      .eq("id", invite.id);
+
+    return { ok: true, role: invite.role };
+  });
+
+export const revokeAdminRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { user_id: string; role: "admin" | "super_admin" }) =>
+    z
+      .object({
+        user_id: z.string().uuid(),
+        role: z.enum(["admin", "super_admin"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    if (data.role === "super_admin") {
+      await assertSuperAdmin(supabase, userId);
+    } else {
+      await assertAdmin(supabase, userId);
+    }
+    if (data.user_id === userId) throw new Error("You cannot revoke your own admin role");
+    const { error } = await supabaseAdmin
+      .from("user_roles")
+      .delete()
+      .eq("user_id", data.user_id)
+      .eq("role", data.role as any);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const grantAdminByEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { email: string; role?: "admin" | "super_admin" }) =>
+    z
+      .object({
+        email: z.string().email().max(200),
+        role: z.enum(["admin", "super_admin"]).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const role = data.role ?? "admin";
+    if (role === "super_admin") {
+      await assertSuperAdmin(supabase, userId);
+    } else {
+      await assertAdmin(supabase, userId);
+    }
+    const email = data.email.trim().toLowerCase();
+
+    // Find user by email via auth admin listUsers (paged)
+    let foundId: string | null = null;
+    for (let page = 1; page <= 10 && !foundId; page++) {
+      const { data: list, error } = await supabaseAdmin.auth.admin.listUsers({
+        page,
+        perPage: 200,
+      });
+      if (error) throw new Error(error.message);
+      const u = list?.users?.find((x: any) => (x.email ?? "").toLowerCase() === email);
+      if (u) foundId = u.id;
+      if (!list?.users?.length || list.users.length < 200) break;
+    }
+    if (!foundId) {
+      return { ok: false, reason: "no_account" as const };
+    }
+
+    await supabaseAdmin
+      .from("user_roles")
+      .insert({ user_id: foundId, role: role as any })
+      .select()
+      .maybeSingle();
+    return { ok: true, user_id: foundId };
+  });
