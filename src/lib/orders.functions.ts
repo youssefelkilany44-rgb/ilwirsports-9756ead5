@@ -1,6 +1,41 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+export const getReceiptUploadUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { order_id: string; ext?: string }) =>
+    z
+      .object({
+        order_id: z.string().uuid(),
+        ext: z.string().regex(/^(png|jpg|jpeg|webp|pdf)$/i).default("jpg"),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: order } = await supabase
+      .from("orders")
+      .select("id, user_id")
+      .eq("id", data.order_id)
+      .maybeSingle();
+    if (!order || order.user_id !== userId) throw new Error("Order not found");
+
+    const path = `${userId}/${order.id}-${Date.now()}.${data.ext.toLowerCase()}`;
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from("manual-payments")
+      .createSignedUploadUrl(path);
+    if (error) throw new Error(error.message);
+    return { signedUrl: signed.signedUrl, path: signed.path, token: signed.token };
+  });
+
+export const getDuitnowQrPublicUrl = createServerFn({ method: "GET" }).handler(async () => {
+  const { data } = supabaseAdmin.storage
+    .from("store-assets")
+    .getPublicUrl("duitnow-qr.png");
+  return { url: data.publicUrl ? `${data.publicUrl}?v=${Date.now()}` : null };
+});
 
 const ShippingSchema = z.object({
   shipping_name: z.string().trim().min(2).max(120),
