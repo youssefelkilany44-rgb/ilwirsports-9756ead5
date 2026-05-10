@@ -196,6 +196,9 @@ function useDailyReminders(settings: DeenSettings | undefined) {
     settings?.prayer_reminder_time,
     settings?.dhikr_reminder_time,
     settings?.dua_reminder_time,
+    settings?.prayer_reminder_enabled,
+    settings?.dhikr_reminder_enabled,
+    settings?.dua_reminder_enabled,
   ]);
 }
 
