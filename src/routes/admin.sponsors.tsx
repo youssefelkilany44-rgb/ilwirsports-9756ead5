@@ -330,10 +330,12 @@ function SponsorsPage() {
                 <ImageUploader
                   url={editing.logo_url}
                   uploading={uploading.logo}
+                  progress={progress.logo}
                   aspect="square"
                   pending={pending.logo}
                   onPick={(file) => uploadAsset("logo", file)}
                   onRetry={() => retryUpload("logo")}
+                  onCancelUpload={() => cancelUpload("logo")}
                   onCancelPending={() => cancelPending("logo")}
                   onClear={() => setEditing({ ...editing, logo_url: null })}
                 />
@@ -342,10 +344,12 @@ function SponsorsPage() {
                 <ImageUploader
                   url={editing.banner_url}
                   uploading={uploading.banner}
+                  progress={progress.banner}
                   aspect="wide"
                   pending={pending.banner}
                   onPick={(file) => uploadAsset("banner", file)}
                   onRetry={() => retryUpload("banner")}
+                  onCancelUpload={() => cancelUpload("banner")}
                   onCancelPending={() => cancelPending("banner")}
                   onClear={() => setEditing({ ...editing, banner_url: null })}
                 />
