@@ -87,7 +87,7 @@ function SponsorsPage() {
   const draftKey = editing?.id || "new";
   const pendingKey = (kind: UploadKind) => `sponsor:${draftKey}:${kind}`;
 
-  // Rehydrate failed/interrupted uploads from IndexedDB on edit open.
+  // Rehydrate failed/interrupted uploads from IndexedDB on edit open and auto-resume.
   useEffect(() => {
     if (!editing) return;
     let cancelled = false;
@@ -96,17 +96,24 @@ function SponsorsPage() {
         const file = await loadPendingFile(pendingKey(kind));
         if (cancelled || !file) continue;
         const previewUrl = URL.createObjectURL(file);
+        let shouldResume = false;
         setPending((p) => {
           if (p[kind]) return p;
+          shouldResume = true;
           return {
             ...p,
             [kind]: {
               file,
               previewUrl,
-              error: "Restored from your last session — tap retry to upload.",
+              error: "",
+              status: "queued",
             },
           };
         });
+        if (shouldResume) {
+          // Auto-resume — no manual retry needed.
+          uploadAsset(kind, file);
+        }
       }
     })();
     return () => {
