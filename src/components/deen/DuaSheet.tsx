@@ -406,7 +406,7 @@ export function DuaSheet({
                   </span>
 
                   <button
-                    onClick={() => embla?.scrollNext()}
+                    onClick={() => { haptic(12); embla?.scrollNext(); }}
                     disabled={!canNext}
                     className="group flex min-w-0 max-w-[40%] items-center justify-end gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-right text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
                     aria-label="Next dua"
