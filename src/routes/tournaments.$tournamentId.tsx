@@ -38,6 +38,7 @@ function TournamentDetail() {
   const reg = useServerFn(registerTeam);
   const withdraw = useServerFn(withdrawTeam);
   const generate = useServerFn(generateBracket);
+  const fetchLeaderboard = useServerFn(getLeaderboard);
 
   const { data: tournament } = useQuery({
     queryKey: ["t", tournamentId],
