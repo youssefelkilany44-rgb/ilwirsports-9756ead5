@@ -91,7 +91,7 @@ async function persist(event: AnalyticsEvent) {
     const { data } = await supabase.auth.getUser();
     await supabase.from("analytics_events").insert({
       name: event.name,
-      props: (event.props ?? {}) as Record<string, unknown>,
+      props: (event.props ?? {}) as any,
       user_id: data.user?.id ?? null,
       session_id: getSessionId(),
       path: typeof location !== "undefined" ? location.pathname : null,
