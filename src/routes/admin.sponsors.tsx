@@ -274,7 +274,10 @@ function SponsorsPage() {
                   url={editing.logo_url}
                   uploading={uploading.logo}
                   aspect="square"
+                  pending={pending.logo}
                   onPick={(file) => uploadAsset("logo", file)}
+                  onRetry={() => retryUpload("logo")}
+                  onCancelPending={() => cancelPending("logo")}
                   onClear={() => setEditing({ ...editing, logo_url: null })}
                 />
               </Field>
@@ -283,7 +286,10 @@ function SponsorsPage() {
                   url={editing.banner_url}
                   uploading={uploading.banner}
                   aspect="wide"
+                  pending={pending.banner}
                   onPick={(file) => uploadAsset("banner", file)}
+                  onRetry={() => retryUpload("banner")}
+                  onCancelPending={() => cancelPending("banner")}
                   onClear={() => setEditing({ ...editing, banner_url: null })}
                 />
               </Field>
