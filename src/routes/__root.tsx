@@ -36,16 +36,26 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
+  const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+  const message = isOffline
+    ? "You appear to be offline. Check your connection and try again."
+    : "Something went wrong on our end. You can try again or head back home.";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
+        <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full border border-border bg-card text-mist">
+          <span aria-hidden className="text-lg">!</span>
+        </div>
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          {isOffline ? "No connection" : "This page didn't load"}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{message}</p>
+        {error?.message && !isOffline && (
+          <p className="mt-3 break-words rounded-md border border-border bg-card px-3 py-2 text-left font-mono text-[11px] text-muted-foreground">
+            {error.message.slice(0, 240)}
+          </p>
+        )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
