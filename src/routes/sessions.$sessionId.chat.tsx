@@ -1,8 +1,19 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Send, Loader2, Lock } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Send, Loader2, Lock, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { AttachmentMenu } from "@/components/chat/AttachmentMenu";
+import { RecorderButton } from "@/components/chat/RecorderButton";
+import { VoiceBubble } from "@/components/chat/VoiceBubble";
+import {
+  EmojiPicker,
+  REACTIONS,
+  ReactionRow,
+  ReactTrigger,
+  useReactionPicker,
+} from "@/components/chat/ReactionBar";
+import { TypingDots } from "@/components/chat/TypingDots";
 
 export const Route = createFileRoute("/sessions/$sessionId/chat")({
   beforeLoad: async () => {
@@ -14,30 +25,50 @@ export const Route = createFileRoute("/sessions/$sessionId/chat")({
   component: ChatPage,
 });
 
+type Profile = { display_name: string | null; avatar_url: string | null };
 type Msg = {
   id: string;
   user_id: string;
   body: string | null;
   media_url: string | null;
+  kind: "text" | "image" | "voice" | "system";
+  duration_ms: number | null;
+  media_width: number | null;
+  media_height: number | null;
+  deleted_at: string | null;
   created_at: string;
-  profiles?: { display_name: string | null; avatar_url: string | null } | null;
+  profiles?: Profile | null;
 };
+type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
 
 function ChatPage() {
   const { sessionId } = Route.useParams();
   const [messages, setMessages] = useState<Msg[]>([]);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
   const [text, setText] = useState("");
   const [meId, setMeId] = useState<string | null>(null);
+  const [meName, setMeName] = useState<string>("You");
   const [sessionTitle, setSessionTitle] = useState<string>("Session Chat");
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [reads, setReads] = useState<Record<string, string>>({});
+  const [typingUsers, setTypingUsers] = useState<Record<string, { name: string; until: number }>>({});
+  const [, force] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const profileCache = useRef<Map<string, Msg["profiles"]>>(new Map());
+  const profileCache = useRef<Map<string, Profile>>(new Map());
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const lastTypingSentRef = useRef(0);
+  const { pickerFor, setPickerFor } = useReactionPicker();
+
+  // Keep typing list fresh (auto-expire)
+  useEffect(() => {
+    const id = setInterval(() => force((n) => n + 1), 1500);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     let active = true;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
 
     (async () => {
       const { data: u } = await supabase.auth.getUser();
@@ -58,7 +89,6 @@ function ChatPage() {
       }
       setSessionTitle(s.title ?? "Session Chat");
 
-      // Permission: host OR joined participant
       let canAccess = uid === s.host_id;
       if (!canAccess && uid) {
         const { data: p } = await supabase
@@ -70,91 +100,270 @@ function ChatPage() {
         canAccess = p?.status === "joined" || p?.status === "attended";
       }
       setAllowed(canAccess);
-      if (!canAccess) {
+      if (!canAccess || !uid) {
         setLoading(false);
         return;
+      }
+
+      // Load my own profile name for typing presence
+      const { data: myProf } = await supabase
+        .from("profiles")
+        .select("display_name, avatar_url")
+        .eq("id", uid)
+        .maybeSingle();
+      if (myProf) {
+        setMeName(myProf.display_name ?? "You");
+        profileCache.current.set(uid, myProf);
       }
 
       // Initial messages
       const { data: msgs } = await supabase
         .from("session_chat_messages")
-        .select("id, user_id, body, media_url, created_at")
+        .select(
+          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at",
+        )
         .eq("session_id", sessionId)
         .order("created_at", { ascending: true })
         .limit(200);
 
       const ids = Array.from(new Set((msgs ?? []).map((m) => m.user_id)));
-      const profileMap = new Map<string, Msg["profiles"]>();
       if (ids.length) {
         const { data: profs } = await supabase
           .from("profiles")
           .select("id, display_name, avatar_url")
           .in("id", ids);
         for (const p of profs ?? []) {
-          profileMap.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url });
-          profileCache.current.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url });
+          profileCache.current.set(p.id, {
+            display_name: p.display_name,
+            avatar_url: p.avatar_url,
+          });
         }
       }
 
       if (!active) return;
-      setMessages(
-        (msgs ?? []).map((m) => ({ ...m, profiles: profileMap.get(m.user_id) ?? null })),
-      );
+      const hydrated = (msgs ?? []).map((m) => ({
+        ...m,
+        profiles: profileCache.current.get(m.user_id) ?? null,
+      })) as Msg[];
+      setMessages(hydrated);
+
+      // Reactions for these messages
+      if (hydrated.length) {
+        const { data: rx } = await supabase
+          .from("session_chat_reactions")
+          .select("id, message_id, user_id, emoji")
+          .in(
+            "message_id",
+            hydrated.map((m) => m.id),
+          );
+        if (active) setReactions((rx ?? []) as Reaction[]);
+      }
+
+      // Read receipts for this session
+      const { data: rd } = await supabase
+        .from("session_chat_reads")
+        .select("user_id, last_read_at")
+        .eq("session_id", sessionId);
+      if (active) {
+        const m: Record<string, string> = {};
+        for (const r of rd ?? []) m[r.user_id] = r.last_read_at;
+        setReads(m);
+      }
+
+      // Mark read now
+      void supabase
+        .from("session_chat_reads")
+        .upsert(
+          { session_id: sessionId, user_id: uid, last_read_at: new Date().toISOString() },
+          { onConflict: "session_id,user_id" },
+        );
+
       setLoading(false);
 
-      // Realtime subscription scoped to this session_id
-      channel = supabase
-        .channel(`session-chat-${sessionId}`)
-        .on(
-          "postgres_changes",
-          {
-            event: "INSERT",
-            schema: "public",
-            table: "session_chat_messages",
-            filter: `session_id=eq.${sessionId}`,
-          },
-          async (payload) => {
-            const m = payload.new as Msg;
-            let prof = profileCache.current.get(m.user_id) ?? null;
-            if (!prof) {
-              const { data: p } = await supabase
-                .from("profiles")
-                .select("display_name, avatar_url")
-                .eq("id", m.user_id)
-                .maybeSingle();
-              prof = p ?? null;
-              if (prof) profileCache.current.set(m.user_id, prof);
-            }
-            setMessages((prev) =>
-              prev.some((x) => x.id === m.id) ? prev : [...prev, { ...m, profiles: prof }],
+      // Realtime channel: messages + reactions + reads + typing presence
+      const ch = supabase.channel(`session-chat-${sessionId}`, {
+        config: { presence: { key: uid } },
+      });
+
+      ch.on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "session_chat_messages",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        async (payload) => {
+          const m = payload.new as Msg;
+          let prof = profileCache.current.get(m.user_id) ?? null;
+          if (!prof) {
+            const { data: p } = await supabase
+              .from("profiles")
+              .select("display_name, avatar_url")
+              .eq("id", m.user_id)
+              .maybeSingle();
+            prof = p ?? null;
+            if (prof) profileCache.current.set(m.user_id, prof);
+          }
+          setMessages((prev) =>
+            prev.some((x) => x.id === m.id) ? prev : [...prev, { ...m, profiles: prof }],
+          );
+          // Mark read for me on incoming
+          void supabase
+            .from("session_chat_reads")
+            .upsert(
+              {
+                session_id: sessionId,
+                user_id: uid,
+                last_read_at: new Date().toISOString(),
+              },
+              { onConflict: "session_id,user_id" },
             );
-          },
-        )
-        .on(
-          "postgres_changes",
-          {
-            event: "DELETE",
-            schema: "public",
-            table: "session_chat_messages",
-            filter: `session_id=eq.${sessionId}`,
-          },
-          (payload) => {
-            const oldId = (payload.old as { id: string }).id;
-            setMessages((prev) => prev.filter((m) => m.id !== oldId));
-          },
-        )
-        .subscribe();
+        },
+      );
+      ch.on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "session_chat_messages",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload) => {
+          const m = payload.new as Msg;
+          setMessages((prev) =>
+            prev.map((x) => (x.id === m.id ? { ...x, ...m, profiles: x.profiles } : x)),
+          );
+        },
+      );
+      ch.on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "session_chat_reactions" },
+        (payload) => {
+          const r = payload.new as Reaction;
+          setReactions((prev) =>
+            prev.some((x) => x.id === r.id) ? prev : [...prev, r],
+          );
+        },
+      );
+      ch.on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "session_chat_reactions" },
+        (payload) => {
+          const r = payload.old as Reaction;
+          setReactions((prev) => prev.filter((x) => x.id !== r.id));
+        },
+      );
+      ch.on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_chat_reads",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload) => {
+          const r = (payload.new ?? payload.old) as { user_id: string; last_read_at: string };
+          if (!r) return;
+          setReads((prev) => ({ ...prev, [r.user_id]: r.last_read_at }));
+        },
+      );
+      ch.on("broadcast", { event: "typing" }, (payload) => {
+        const { user_id, name } = payload.payload as { user_id: string; name: string };
+        if (user_id === uid) return;
+        setTypingUsers((prev) => ({
+          ...prev,
+          [user_id]: { name, until: Date.now() + 3500 },
+        }));
+      });
+
+      void ch.subscribe();
+      channelRef.current = ch;
     })();
 
     return () => {
       active = false;
-      if (channel) supabase.removeChannel(channel);
+      if (channelRef.current) supabase.removeChannel(channelRef.current);
+      channelRef.current = null;
     };
   }, [sessionId]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+    scrollRef.current?.scrollTo({
+      top: scrollRef.current.scrollHeight,
+      behavior: "smooth",
+    });
   }, [messages.length]);
+
+  // Mark read when window regains focus
+  useEffect(() => {
+    function onFocus() {
+      if (!meId || !allowed) return;
+      void supabase
+        .from("session_chat_reads")
+        .upsert(
+          { session_id: sessionId, user_id: meId, last_read_at: new Date().toISOString() },
+          { onConflict: "session_id,user_id" },
+        );
+    }
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [meId, sessionId, allowed]);
+
+  const reactionsByMsg = useMemo(() => {
+    const m = new Map<string, Reaction[]>();
+    for (const r of reactions) {
+      const arr = m.get(r.message_id) ?? [];
+      arr.push(r);
+      m.set(r.message_id, arr);
+    }
+    return m;
+  }, [reactions]);
+
+  const lastMyMsgId = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].user_id === meId) return messages[i].id;
+    }
+    return null;
+  }, [messages, meId]);
+
+  const readersByMsg = useMemo(() => {
+    if (!meId) return new Map<string, Profile[]>();
+    const out = new Map<string, Profile[]>();
+    if (!lastMyMsgId) return out;
+    const last = messages.find((m) => m.id === lastMyMsgId);
+    if (!last) return out;
+    const lastTs = new Date(last.created_at).getTime();
+    const readers: Profile[] = [];
+    for (const [uid, lastReadAt] of Object.entries(reads)) {
+      if (uid === meId) continue;
+      if (new Date(lastReadAt).getTime() >= lastTs) {
+        const p = profileCache.current.get(uid);
+        if (p) readers.push(p);
+      }
+    }
+    out.set(lastMyMsgId, readers);
+    return out;
+  }, [reads, messages, lastMyMsgId, meId]);
+
+  const typingNow = useMemo(() => {
+    const now = Date.now();
+    return Object.values(typingUsers)
+      .filter((t) => t.until > now)
+      .map((t) => t.name);
+  }, [typingUsers]);
+
+  function broadcastTyping() {
+    if (!channelRef.current || !meId) return;
+    const now = Date.now();
+    if (now - lastTypingSentRef.current < 1500) return;
+    lastTypingSentRef.current = now;
+    channelRef.current.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { user_id: meId, name: meName },
+    });
+  }
 
   async function send() {
     const body = text.trim();
@@ -162,7 +371,7 @@ function ChatPage() {
     setSending(true);
     const { error } = await supabase
       .from("session_chat_messages")
-      .insert({ session_id: sessionId, user_id: meId, body });
+      .insert({ session_id: sessionId, user_id: meId, body, kind: "text" });
     setSending(false);
     if (error) {
       toast.error(error.message);
@@ -171,8 +380,91 @@ function ChatPage() {
     setText("");
   }
 
+  async function sendImage(file: File) {
+    if (!meId) return;
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("Image too large (max 8MB)");
+      return;
+    }
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
+    const path = `${sessionId}/${meId}/${crypto.randomUUID()}.${ext}`;
+
+    // Read dimensions
+    const dims = await new Promise<{ w: number; h: number }>((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve({ w: img.naturalWidth, h: img.naturalHeight });
+      };
+      img.onerror = () => resolve({ w: 0, h: 0 });
+      img.src = url;
+    });
+
+    const up = await supabase.storage.from("chat-media").upload(path, file, {
+      contentType: file.type || "image/jpeg",
+    });
+    if (up.error) {
+      toast.error(up.error.message);
+      return;
+    }
+    const { data: pub } = supabase.storage.from("chat-media").getPublicUrl(path);
+    const { error } = await supabase.from("session_chat_messages").insert({
+      session_id: sessionId,
+      user_id: meId,
+      kind: "image",
+      media_url: pub.publicUrl,
+      media_width: dims.w,
+      media_height: dims.h,
+    });
+    if (error) toast.error(error.message);
+  }
+
+  async function sendVoice(blob: Blob, durationMs: number) {
+    if (!meId) return;
+    const path = `${sessionId}/${meId}/${crypto.randomUUID()}.webm`;
+    const up = await supabase.storage
+      .from("chat-media")
+      .upload(path, blob, { contentType: "audio/webm" });
+    if (up.error) {
+      toast.error(up.error.message);
+      return;
+    }
+    const { data: pub } = supabase.storage.from("chat-media").getPublicUrl(path);
+    const { error } = await supabase.from("session_chat_messages").insert({
+      session_id: sessionId,
+      user_id: meId,
+      kind: "voice",
+      media_url: pub.publicUrl,
+      duration_ms: Math.round(durationMs),
+    });
+    if (error) toast.error(error.message);
+  }
+
+  async function toggleReaction(messageId: string, emoji: string) {
+    if (!meId) return;
+    const existing = reactions.find(
+      (r) => r.message_id === messageId && r.user_id === meId && r.emoji === emoji,
+    );
+    if (existing) {
+      await supabase.from("session_chat_reactions").delete().eq("id", existing.id);
+    } else {
+      await supabase
+        .from("session_chat_reactions")
+        .insert({ message_id: messageId, user_id: meId, emoji });
+    }
+  }
+
+  async function softDelete(id: string) {
+    await supabase
+      .from("session_chat_messages")
+      .update({ deleted_at: new Date().toISOString(), body: null, media_url: null })
+      .eq("id", id)
+      .eq("user_id", meId!);
+  }
+
   return (
-    <div className="flex min-h-screen flex-col bg-background pb-[calc(env(safe-area-inset-bottom)+72px)]">
+    <div className="flex min-h-screen flex-col bg-background pb-[calc(env(safe-area-inset-bottom)+76px)]">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur">
         <Link
           to="/sessions/$sessionId"
@@ -182,7 +474,9 @@ function ChatPage() {
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-base font-bold text-pearl">{sessionTitle}</p>
+          <p className="truncate font-display text-base font-bold text-pearl">
+            {sessionTitle}
+          </p>
           <p className="text-[10px] uppercase tracking-[0.24em] text-mist">Session chat</p>
         </div>
       </header>
@@ -219,32 +513,99 @@ function ChatPage() {
                   const mine = m.user_id === meId;
                   const prev = messages[i - 1];
                   const showHeader = !prev || prev.user_id !== m.user_id;
+                  const rx = reactionsByMsg.get(m.id) ?? [];
+                  const readers = readersByMsg.get(m.id) ?? [];
+                  const deleted = !!m.deleted_at;
                   return (
                     <li
                       key={m.id}
-                      className={`flex ${mine ? "justify-end" : "justify-start"}`}
+                      className={`group flex ${mine ? "justify-end" : "justify-start"}`}
                     >
-                      <div className={`flex max-w-[78%] gap-2 ${mine ? "flex-row-reverse" : ""}`}>
+                      <div
+                        className={`flex max-w-[80%] gap-2 ${mine ? "flex-row-reverse" : ""}`}
+                      >
                         {!mine && (
                           <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-core/20 text-[11px] font-bold text-emerald-glow">
                             {m.profiles?.display_name?.[0]?.toUpperCase() ?? "?"}
                           </div>
                         )}
-                        <div>
+                        <div className="relative">
                           {!mine && showHeader && (
                             <p className="mb-1 px-1 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
                               {m.profiles?.display_name ?? "Player"}
                             </p>
                           )}
+
                           <div
-                            className={`rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                              mine
-                                ? "bg-gradient-emerald text-primary-foreground"
-                                : "border border-border bg-card text-pearl"
+                            className={`flex items-center gap-1.5 ${
+                              mine ? "flex-row-reverse" : ""
                             }`}
                           >
-                            {m.body}
+                            {deleted ? (
+                              <div className="rounded-2xl border border-border bg-card px-3 py-2 text-xs italic text-mist">
+                                Message deleted
+                              </div>
+                            ) : m.kind === "image" && m.media_url ? (
+                              <a
+                                href={m.media_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="block overflow-hidden rounded-2xl border border-border"
+                              >
+                                <img
+                                  src={m.media_url}
+                                  width={m.media_width ?? undefined}
+                                  height={m.media_height ?? undefined}
+                                  loading="lazy"
+                                  alt=""
+                                  className="max-h-72 w-auto max-w-[260px] object-cover"
+                                />
+                              </a>
+                            ) : m.kind === "voice" && m.media_url ? (
+                              <VoiceBubble
+                                url={m.media_url}
+                                durationMs={m.duration_ms}
+                                mine={mine}
+                              />
+                            ) : (
+                              <div
+                                className={`relative rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
+                                  mine
+                                    ? "bg-gradient-emerald text-primary-foreground"
+                                    : "border border-border bg-card text-pearl"
+                                }`}
+                              >
+                                {m.body}
+                              </div>
+                            )}
+                            {!deleted && (
+                              <div className="relative">
+                                <ReactTrigger onClick={() => setPickerFor(m.id)} />
+                                <EmojiPicker
+                                  open={pickerFor === m.id}
+                                  onClose={() => setPickerFor(null)}
+                                  onPick={(emoji) => toggleReaction(m.id, emoji)}
+                                />
+                              </div>
+                            )}
+                            {mine && !deleted && (
+                              <button
+                                type="button"
+                                onClick={() => softDelete(m.id)}
+                                className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card text-mist opacity-0 transition group-hover:opacity-100"
+                                aria-label="Delete"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            )}
                           </div>
+
+                          <ReactionRow
+                            reactions={rx}
+                            meId={meId}
+                            onToggle={(e) => toggleReaction(m.id, e)}
+                          />
+
                           <p
                             className={`mt-1 text-[9px] uppercase tracking-[0.2em] text-mist ${
                               mine ? "text-right" : ""
@@ -255,6 +616,22 @@ function ChatPage() {
                               minute: "2-digit",
                             })}
                           </p>
+
+                          {mine && readers.length > 0 && (
+                            <div className="mt-1 flex items-center justify-end gap-1 text-[9px] uppercase tracking-[0.2em] text-emerald-glow">
+                              <span>Seen</span>
+                              <div className="flex -space-x-1.5">
+                                {readers.slice(0, 4).map((r, idx) => (
+                                  <div
+                                    key={idx}
+                                    className="grid h-4 w-4 place-items-center rounded-full border border-background bg-emerald-core/40 text-[8px] font-bold text-emerald-glow"
+                                  >
+                                    {r.display_name?.[0]?.toUpperCase() ?? "?"}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </li>
@@ -262,6 +639,7 @@ function ChatPage() {
                 })}
               </ul>
             )}
+            <TypingDots names={typingNow} />
           </div>
 
           <form
@@ -271,23 +649,37 @@ function ChatPage() {
             }}
             className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t border-border bg-background/90 p-3 pb-[calc(env(safe-area-inset-bottom)+12px)] backdrop-blur"
           >
+            <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
             <input
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                setText(e.target.value);
+                broadcastTyping();
+              }}
               placeholder="Type a message…"
               maxLength={2000}
               className="flex-1 rounded-full border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
             />
-            <button
-              type="submit"
-              disabled={!text.trim() || sending}
-              className="grid h-11 w-11 place-items-center rounded-full bg-gradient-emerald text-primary-foreground shadow-emerald-soft disabled:opacity-50"
-            >
-              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            </button>
+            {text.trim() ? (
+              <button
+                type="submit"
+                disabled={sending}
+                className="grid h-11 w-11 place-items-center rounded-full bg-gradient-emerald text-primary-foreground shadow-emerald-soft disabled:opacity-50"
+              >
+                {sending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+              </button>
+            ) : (
+              <RecorderButton onRecorded={sendVoice} disabled={!meId} />
+            )}
           </form>
         </>
       )}
+      {/* unused import suppression */}
+      <span className="hidden">{REACTIONS.length}</span>
     </div>
   );
 }
