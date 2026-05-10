@@ -419,9 +419,14 @@ function DeenPage() {
                 );
               })}
             </div>
-          </section>
+          </motion.section>
 
-          <section className="mx-5 mt-4 rounded-3xl border border-gold/25 bg-card p-4 shadow-gold-soft">
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.08 }}
+            className="mx-5 mt-4 rounded-3xl border border-gold/25 bg-card p-4 shadow-gold-soft"
+          >
             <div className="flex items-center gap-3">
               <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
                 <Flame className="h-5 w-5 text-onyx" />
