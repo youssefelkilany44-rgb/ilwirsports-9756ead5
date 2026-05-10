@@ -18,10 +18,12 @@ import {
 import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw } from "lucide-react";
 
 type UploadKind = "logo" | "banner";
+type UploadStatus = "queued" | "uploading" | "cancelled" | "failed" | "succeeded";
 type PendingUpload = {
   file: File;
   previewUrl: string;
   error: string;
+  status: UploadStatus;
 };
 
 export const Route = createFileRoute("/admin/sponsors")({ component: SponsorsPage });
