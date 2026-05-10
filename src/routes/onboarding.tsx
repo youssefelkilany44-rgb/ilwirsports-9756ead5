@@ -118,6 +118,13 @@ function OnboardingPage() {
       await supabase.from("user_sports").upsert(rows, { onConflict: "user_id,sport_id" });
     }
     setBusy(false);
+    track("onboarding_completed", {
+      sports: picked.sports,
+      sport_count: picked.sports.length,
+      skill: picked.skill,
+      position: picked.position || null,
+      jersey_size: picked.size,
+    });
     toast.success("Bismillah — welcome to ILWIR.");
     navigate({ to: "/" });
   };
