@@ -223,13 +223,27 @@ function Pill({
   );
 }
 
-function SessionRow({ s }: { s: any }) {
+function SessionRow({
+  s,
+  highlighted,
+  innerRef,
+}: {
+  s: any;
+  highlighted?: boolean;
+  innerRef?: React.Ref<HTMLAnchorElement>;
+}) {
   const start = new Date(s.start_at);
   return (
     <Link
+      ref={innerRef as any}
       to="/sessions/$sessionId"
       params={{ sessionId: s.id }}
-      className="block rounded-3xl border border-border bg-card p-4 transition hover:border-emerald-core/40"
+      className={cn(
+        "block rounded-3xl border bg-card p-4 transition hover:border-emerald-core/40",
+        highlighted
+          ? "border-emerald-core ring-2 ring-emerald-core/40 shadow-emerald-soft animate-pulse"
+          : "border-border",
+      )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
