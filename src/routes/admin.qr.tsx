@@ -11,8 +11,9 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/admin/qr")({
   head: () => ({ meta: [{ title: "Admin · DuitNow QR — ILWIR" }] }),
   beforeLoad: async () => {
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/admin/login" as any });
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/admin/login" as any });
   },
   component: AdminQrPage,
 });
