@@ -1,5 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -14,6 +15,10 @@ import { Check, X, ExternalLink } from "lucide-react";
 
 export const Route = createFileRoute("/admin/payments")({
   head: () => ({ meta: [{ title: "Admin · Payments — ILWIR" }] }),
+  beforeLoad: async () => {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) throw redirect({ to: "/login" as any });
+  },
   component: AdminPaymentsPage,
 });
 
@@ -59,7 +64,7 @@ function AdminPaymentsPage() {
       </div>
     );
 
-  const items = (data ?? []) as any[];
+  const items = Array.isArray(data) ? (data as any[]) : [];
   return (
     <div className="mx-auto max-w-3xl p-5 pb-24">
       <h1 className="font-display text-3xl font-bold text-pearl">Pending receipts</h1>
