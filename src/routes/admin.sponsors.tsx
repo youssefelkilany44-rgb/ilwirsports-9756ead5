@@ -61,6 +61,10 @@ function SponsorsPage() {
     banner: false,
   });
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ logo: PendingUpload | null; banner: PendingUpload | null }>({
+    logo: null,
+    banner: null,
+  });
   const busy = uploading.logo || uploading.banner;
 
   const websiteError = (() => {
