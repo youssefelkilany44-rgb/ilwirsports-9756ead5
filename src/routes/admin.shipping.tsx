@@ -125,7 +125,10 @@ function ShippingPage() {
             className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-900/40 bg-black/40 p-4"
           >
             <div className="flex flex-wrap items-center gap-4 text-sm text-emerald-100/80">
-              <span className="font-display tracking-widest text-emerald-200">{r.region}</span>
+              <span className="font-display tracking-widest text-emerald-200">
+                {r.label ?? r.region}
+              </span>
+              <span className="text-emerald-200/50">{r.region}</span>
               <span>{r.currency}</span>
               <span>Rate {money(r.rate_cents)}</span>
               <span>
@@ -142,6 +145,7 @@ function ShippingPage() {
                     rate_cents: r.rate_cents,
                     free_above_cents: r.free_above_cents,
                     currency: r.currency,
+                    label: r.label ?? null,
                   })
                 }
                 className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30"
@@ -152,6 +156,7 @@ function ShippingPage() {
                     rate_cents: r.rate_cents,
                     free_above_cents: r.free_above_cents,
                     currency: r.currency,
+                    label: r.label ?? "",
                   })
                 }
               >
