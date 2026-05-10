@@ -827,17 +827,45 @@ function SettingsModal({
   const [prayer, setPrayer] = useState(settings.prayer_reminder_time);
   const [dhikr, setDhikr] = useState(settings.dhikr_reminder_time);
   const [dua, setDua] = useState(settings.dua_reminder_time);
+  const [prayerOn, setPrayerOn] = useState(settings.prayer_reminder_enabled);
+  const [dhikrOn, setDhikrOn] = useState(settings.dhikr_reminder_enabled);
+  const [duaOn, setDuaOn] = useState(settings.dua_reminder_enabled);
   const [target, setTarget] = useState(settings.dhikr_target);
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(() =>
     typeof window !== "undefined" && "Notification" in window
       ? Notification.permission
       : "unsupported",
   );
+  const [testStatus, setTestStatus] = useState<string | null>(null);
 
   const requestPerm = async () => {
     if (typeof window === "undefined" || !("Notification" in window)) return;
     const p = await Notification.requestPermission();
     setPermission(p);
+  };
+
+  const testReminders = () => {
+    if (permission !== "granted") {
+      setTestStatus("Allow notifications first to test.");
+      return;
+    }
+    const items = [
+      prayerOn && { title: "Prayer Tracker", body: "Test · log your prayers today." },
+      dhikrOn && { title: "Dhikr Reminder", body: "Test · time for dhikr." },
+      duaOn && { title: "Sports Dua", body: "Test · open today's dua." },
+    ].filter(Boolean) as { title: string; body: string }[];
+    if (items.length === 0) {
+      setTestStatus("Turn on at least one reminder to test.");
+      return;
+    }
+    items.forEach((item, idx) => {
+      setTimeout(() => {
+        try {
+          new Notification(`ILWIR · ${item.title}`, { body: item.body });
+        } catch {}
+      }, idx * 400);
+    });
+    setTestStatus(`Sent ${items.length} test notification${items.length === 1 ? "" : "s"}.`);
   };
 
   const save = () => {
@@ -846,6 +874,9 @@ function SettingsModal({
       prayer_reminder_time: prayer,
       dhikr_reminder_time: dhikr,
       dua_reminder_time: dua,
+      prayer_reminder_enabled: prayerOn,
+      dhikr_reminder_enabled: dhikrOn,
+      dua_reminder_enabled: duaOn,
       dhikr_target: target,
     });
     onClose();
@@ -858,7 +889,7 @@ function SettingsModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md rounded-t-[2rem] border border-emerald-core/30 bg-gradient-onyx p-6 shadow-elegant sm:rounded-3xl"
+        className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[2rem] border border-emerald-core/30 bg-gradient-onyx p-6 shadow-elegant sm:rounded-3xl"
       >
         <button
           onClick={onClose}
@@ -883,13 +914,30 @@ function SettingsModal({
           />
         </label>
 
-        {permission !== "granted" && permission !== "unsupported" && (
-          <button
-            onClick={requestPerm}
-            className="mt-3 w-full rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
-          >
-            Allow browser notifications
-          </button>
+        {permission === "default" && (
+          <div className="mt-3 rounded-2xl border border-gold/40 bg-gold/10 p-3">
+            <p className="text-[11px] text-gold">
+              Browser notifications are off. Allow them to receive reminders even when ILWIR is in
+              the background.
+            </p>
+            <button
+              onClick={requestPerm}
+              className="mt-2 w-full rounded-full bg-gradient-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
+            >
+              Allow browser notifications
+            </button>
+          </div>
+        )}
+        {permission === "denied" && (
+          <div className="mt-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3">
+            <p className="text-[11px] font-semibold text-destructive">
+              Notifications are blocked
+            </p>
+            <p className="mt-1 text-[11px] text-mist">
+              To receive reminders, open your browser site settings for ILWIR and set Notifications
+              to "Allow", then reload this page.
+            </p>
+          </div>
         )}
         {permission === "unsupported" && (
           <p className="mt-3 text-[11px] text-mist">
@@ -898,10 +946,40 @@ function SettingsModal({
         )}
 
         <div className="mt-5 grid grid-cols-1 gap-3">
-          <TimeRow label="Prayer tracker" value={prayer} onChange={setPrayer} disabled={!enabled} />
-          <TimeRow label="Dhikr prompt" value={dhikr} onChange={setDhikr} disabled={!enabled} />
-          <TimeRow label="Sports dua" value={dua} onChange={setDua} disabled={!enabled} />
+          <ReminderRow
+            label="Prayer tracker"
+            time={prayer}
+            onTime={setPrayer}
+            on={prayerOn}
+            onToggle={setPrayerOn}
+            disabled={!enabled}
+          />
+          <ReminderRow
+            label="Dhikr prompt"
+            time={dhikr}
+            onTime={setDhikr}
+            on={dhikrOn}
+            onToggle={setDhikrOn}
+            disabled={!enabled}
+          />
+          <ReminderRow
+            label="Sports dua"
+            time={dua}
+            onTime={setDua}
+            on={duaOn}
+            onToggle={setDuaOn}
+            disabled={!enabled}
+          />
         </div>
+
+        <button
+          onClick={testReminders}
+          disabled={!enabled}
+          className="mt-4 w-full rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow disabled:opacity-50"
+        >
+          Test reminders
+        </button>
+        {testStatus && <p className="mt-2 text-center text-[11px] text-mist">{testStatus}</p>}
 
         <div className="mt-5 rounded-2xl border border-border bg-card p-4">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Dhikr target</p>
@@ -921,6 +999,58 @@ function SettingsModal({
         >
           Save reminders
         </button>
+      </div>
+    </div>
+  );
+}
+
+function ReminderRow({
+  label,
+  time,
+  onTime,
+  on,
+  onToggle,
+  disabled,
+}: {
+  label: string;
+  time: string;
+  onTime: (v: string) => void;
+  on: boolean;
+  onToggle: (v: boolean) => void;
+  disabled?: boolean;
+}) {
+  const off = disabled || !on;
+  return (
+    <div
+      className={cn(
+        "rounded-2xl border border-border bg-card px-4 py-3 transition",
+        disabled && "opacity-50",
+      )}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm text-pearl">{label}</span>
+        <label className="flex items-center gap-2">
+          <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
+            {on ? "On" : "Off"}
+          </span>
+          <input
+            type="checkbox"
+            checked={on}
+            disabled={disabled}
+            onChange={(e) => onToggle(e.target.checked)}
+            className="h-5 w-5 accent-emerald-500"
+          />
+        </label>
+      </div>
+      <div className="mt-2 flex items-center justify-between">
+        <span className="text-[10px] uppercase tracking-[0.22em] text-mist">Time</span>
+        <input
+          type="time"
+          value={time}
+          disabled={off}
+          onChange={(e) => onTime(e.target.value)}
+          className="rounded-lg border border-border bg-onyx px-2 py-1 font-mono text-sm text-pearl outline-none focus:border-emerald-core/50 disabled:opacity-50"
+        />
       </div>
     </div>
   );
