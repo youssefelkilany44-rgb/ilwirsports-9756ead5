@@ -603,8 +603,8 @@ function DeenPage() {
         </>
       )}
 
-      {/* Featured Daily Dua */}
-      {featuredDua && (
+      {/* Featured Daily Dua — Barakah Mode only */}
+      {barakah && featuredDua && (
         <motion.section
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
