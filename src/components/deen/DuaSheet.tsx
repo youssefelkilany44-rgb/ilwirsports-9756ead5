@@ -20,6 +20,15 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+function haptic(pattern: number | number[] = 10) {
+  if (typeof navigator === "undefined") return;
+  try {
+    (navigator as unknown as { vibrate?: (p: number | number[]) => boolean }).vibrate?.(pattern);
+  } catch {
+    /* noop */
+  }
+}
+
 export type Dua = {
   id: string;
   slug: string;
@@ -89,6 +98,7 @@ export function DuaSheet({
       setIdx(embla.selectedScrollSnap());
       setCanPrev(embla.canScrollPrev());
       setCanNext(embla.canScrollNext());
+      haptic(10);
     };
     const onScroll = () => {
       const p = Math.max(0, Math.min(1, embla.scrollProgress()));
@@ -199,7 +209,7 @@ export function DuaSheet({
                 <p className="font-display text-lg font-bold text-pearl">Soul before sport</p>
               </div>
               <button
-                onClick={onClose}
+                onClick={() => { haptic(8); onClose(); }}
                 className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
                 aria-label="Close"
               >
@@ -221,7 +231,7 @@ export function DuaSheet({
                 return (
                   <button
                     key={c.key}
-                    onClick={() => setCat(c.key)}
+                    onClick={() => { haptic(active ? 4 : 12); setCat(c.key); }}
                     className={cn(
                       "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] transition",
                       active
@@ -279,7 +289,7 @@ export function DuaSheet({
                               <div className="flex items-center gap-1.5">
                                 {d.audio_url && (
                                   <button
-                                    onClick={() => playAudio(d)}
+                                    onClick={() => { haptic(10); playAudio(d); }}
                                     className={cn(
                                       "grid h-8 w-8 place-items-center rounded-full border transition",
                                       playing
@@ -296,14 +306,14 @@ export function DuaSheet({
                                   </button>
                                 )}
                                 <button
-                                  onClick={() => shareDua(d)}
+                                  onClick={() => { haptic(8); shareDua(d); }}
                                   className="grid h-8 w-8 place-items-center rounded-full border border-border bg-card text-mist"
                                   aria-label="Share"
                                 >
                                   <Share2 className="h-4 w-4" />
                                 </button>
                                 <button
-                                  onClick={() => onToggleBookmark(d.id, !saved)}
+                                  onClick={() => { haptic(saved ? 6 : [10, 30, 14]); onToggleBookmark(d.id, !saved); }}
                                   className={cn(
                                     "grid h-8 w-8 place-items-center rounded-full border transition",
                                     saved
@@ -378,7 +388,7 @@ export function DuaSheet({
 
                 <div className="mt-3 flex items-center justify-between gap-3">
                   <button
-                    onClick={() => embla?.scrollPrev()}
+                    onClick={() => { haptic(12); embla?.scrollPrev(); }}
                     disabled={!canPrev}
                     className="group flex min-w-0 max-w-[40%] items-center gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-left text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
                     aria-label="Previous dua"
@@ -396,7 +406,7 @@ export function DuaSheet({
                   </span>
 
                   <button
-                    onClick={() => embla?.scrollNext()}
+                    onClick={() => { haptic(12); embla?.scrollNext(); }}
                     disabled={!canNext}
                     className="group flex min-w-0 max-w-[40%] items-center justify-end gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-right text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
                     aria-label="Next dua"
