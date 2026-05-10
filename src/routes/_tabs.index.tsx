@@ -1,11 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { LiveNearYou } from "@/components/LiveNearYou";
 import { SectionHeader } from "@/components/SectionHeader";
-import { SessionCard } from "@/components/cards/SessionCard";
-import { ClubCard } from "@/components/cards/ClubCard";
-import { ProductCard } from "@/components/cards/ProductCard";
-import { sessions, clubs, products, sponsors, whatsappCommunities } from "@/lib/mock";
-import { CheckCircle2, Trophy, MessagesSquare } from "lucide-react";
+import { getHomeFeed } from "@/lib/home.functions";
+import {
+  CheckCircle2,
+  Trophy,
+  MessagesSquare,
+  MapPin,
+  Clock,
+  Users,
+  Loader2,
+  ShoppingBag,
+} from "lucide-react";
 
 export const Route = createFileRoute("/_tabs/")({
   head: () => ({
@@ -17,13 +25,50 @@ export const Route = createFileRoute("/_tabs/")({
   component: HomePage,
 });
 
+function fmtTime(iso: string) {
+  return new Date(iso).toLocaleString(undefined, {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 function HomePage() {
+  const fetchFeed = useServerFn(getHomeFeed);
+  const { data, isLoading } = useQuery({
+    queryKey: ["home-feed"],
+    queryFn: () => fetchFeed({ data: {} as any }),
+  });
+
+  const greetingName =
+    (data?.profile?.display_name?.split(" ")[0]) ?? "akhi";
+
+  if (isLoading || !data) {
+    return (
+      <div className="grid place-items-center py-20 text-mist">
+        <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
+    );
+  }
+
+  const {
+    sessions,
+    liveCount,
+    liveSessionId,
+    clubs,
+    products,
+    sponsors,
+    whatsapp,
+    stats,
+    featuredTournament,
+  } = data;
+
   return (
     <div>
       {/* Hero greeting */}
       <section className="px-5 pt-5">
         <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
-          As-salāmu ʿalaykum, Adam
+          As-salāmu ʿalaykum, {greetingName}
         </p>
         <h1 className="mt-1 font-display text-[28px] font-bold leading-[1.05] text-pearl">
           Lead with <span className="text-gradient-emerald">workrate</span>.
@@ -32,17 +77,14 @@ function HomePage() {
         </h1>
       </section>
 
-      <LiveNearYou
-        count={sessions.filter((s) => s.live).length}
-        liveSessionId={sessions.find((s) => s.live)?.id}
-      />
+      <LiveNearYou count={liveCount} liveSessionId={liveSessionId ?? undefined} />
 
       {/* Quick stats */}
       <section className="mx-5 mt-5 grid grid-cols-3 gap-2.5">
         {[
-          { label: "Sessions", value: "12" },
-          { label: "Streak", value: "7d" },
-          { label: "MVPs", value: "3" },
+          { label: "Sessions", value: String(stats.sessions) },
+          { label: "Clubs", value: String(clubs.length) },
+          { label: "MVPs", value: String(stats.mvps) },
         ].map((s) => (
           <div key={s.label} className="rounded-2xl border border-border bg-card p-3 text-center shadow-elegant">
             <p className="font-display text-xl font-bold text-pearl">{s.value}</p>
@@ -53,28 +95,86 @@ function HomePage() {
 
       {/* Nearby sessions */}
       <SectionHeader eyebrow="Nearby" title="Sessions tonight" />
-      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2">
-        {sessions.map((s) => (
-          <div key={s.id} className="snap-start">
-            <SessionCard s={s} compact />
-          </div>
-        ))}
-      </div>
+      {sessions.length === 0 ? (
+        <div className="mx-5 rounded-3xl border border-border bg-card p-6 text-center">
+          <p className="text-sm text-mist">No upcoming sessions yet.</p>
+          <Link
+            to="/sessions/new"
+            className="mt-3 inline-flex rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+          >
+            Host a session
+          </Link>
+        </div>
+      ) : (
+        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2">
+          {sessions.map((s: any) => (
+            <Link
+              key={s.id}
+              to="/sessions/$sessionId"
+              params={{ sessionId: s.id }}
+              className="snap-start min-w-[260px] rounded-3xl border border-border bg-card p-4 shadow-elegant transition hover:border-emerald-core/40"
+            >
+              <div className="flex items-center gap-1.5">
+                <span className="rounded-full bg-emerald-core/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow">
+                  {s.sports?.name ?? "Sport"}
+                </span>
+                {s.fee_cents > 0 ? (
+                  <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+                    {(s.currency ?? "MYR")} {(s.fee_cents / 100).toFixed(0)}
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
+                    Free
+                  </span>
+                )}
+              </div>
+              <h3 className="mt-2 font-display text-[15px] font-bold leading-tight text-pearl line-clamp-2">
+                {s.title}
+              </h3>
+              <div className="mt-2 grid grid-cols-1 gap-y-1 text-[11px] text-mist">
+                <span className="flex items-center gap-1.5 truncate">
+                  <MapPin className="h-3 w-3 text-emerald-core shrink-0" />
+                  {s.venue_name ?? s.venue_address?.split(",")[0] ?? "TBD"}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Clock className="h-3 w-3 text-emerald-core" />
+                  {fmtTime(s.start_at)}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Users className="h-3 w-3 text-emerald-core" />
+                  cap {s.capacity}
+                </span>
+              </div>
+              <div className="mt-3 text-right text-[10px] uppercase tracking-[0.2em] text-emerald-glow">
+                Quick join →
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
 
       {/* Tournament highlight */}
-      <Link to="/tournaments" className="mx-5 mt-6 block overflow-hidden rounded-3xl border border-gold/30 bg-card shadow-gold-soft">
+      <Link
+        to={featuredTournament ? "/tournaments/$tournamentId" : "/tournaments"}
+        params={featuredTournament ? { tournamentId: featuredTournament.id } : undefined as any}
+        className="mx-5 mt-6 block overflow-hidden rounded-3xl border border-gold/30 bg-card shadow-gold-soft"
+      >
         <div className="flex items-center gap-3 p-5">
           <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
             <Trophy className="h-6 w-6 text-onyx" />
           </div>
           <div className="flex-1">
             <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-              Tournaments
+              {featuredTournament ? "Featured tournament" : "Tournaments"}
             </p>
-            <p className="font-display text-base font-bold text-pearl">
-              Brackets · Live scoring · MVP voting
+            <p className="font-display text-base font-bold text-pearl line-clamp-1">
+              {featuredTournament?.name ?? "Brackets · Live scoring · MVP voting"}
             </p>
-            <p className="text-[11px] text-mist">Host or join a tournament</p>
+            <p className="text-[11px] text-mist">
+              {featuredTournament
+                ? new Date(featuredTournament.starts_at).toLocaleDateString()
+                : "Host or join a tournament"}
+            </p>
           </div>
           <span className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx">
             Enter
@@ -84,55 +184,150 @@ function HomePage() {
 
       {/* Recommended clubs */}
       <SectionHeader eyebrow="Brotherhood" title="Recommended clubs" />
-      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2">
-        {clubs.map((c) => (
-          <div key={c.id} className="snap-start">
-            <ClubCard c={c} />
-          </div>
-        ))}
-      </div>
-
-      {/* WhatsApp Communities */}
-      <SectionHeader eyebrow="Verified" title="WhatsApp communities" />
-      <div className="space-y-2 px-5">
-        {whatsappCommunities.map((w) => (
-          <div key={w.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-core/15">
-              <MessagesSquare className="h-5 w-5 text-emerald-glow" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1.5 truncate font-display text-sm font-semibold text-pearl">
-                {w.name}
-                {w.verified && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-glow" />}
-              </p>
-              <p className="text-[11px] text-mist">{w.region} · {w.members} members</p>
-            </div>
-            <button className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-glow">
-              Join
-            </button>
-          </div>
-        ))}
-      </div>
-
-      {/* Jersey drops */}
-      <SectionHeader eyebrow="Drops" title="Jersey drops" />
-      <div className="grid grid-cols-2 gap-3 px-5">
-        {products.slice(0, 2).map((p) => <ProductCard key={p.id} p={p} />)}
-      </div>
-
-      {/* Sponsors strip */}
-      <section className="mx-5 mt-8 mb-2 rounded-2xl border border-border bg-card/60 p-4">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
-          Powered by
-        </p>
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
-          {sponsors.map((s) => (
-            <span key={s.id} className="font-display text-[11px] font-bold uppercase tracking-[0.25em] text-pearl/70">
-              {s.name}
-            </span>
+      {clubs.length === 0 ? (
+        <div className="mx-5 rounded-3xl border border-border bg-card p-6 text-center">
+          <p className="text-sm text-mist">No clubs yet.</p>
+          <Link
+            to="/clubs/new"
+            className="mt-3 inline-flex rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+          >
+            Create a club
+          </Link>
+        </div>
+      ) : (
+        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2">
+          {clubs.map((c: any) => (
+            <Link
+              key={c.id}
+              to="/clubs/$clubId"
+              params={{ clubId: c.id }}
+              className="snap-start min-w-[220px] overflow-hidden rounded-3xl border border-border bg-card shadow-elegant transition hover:border-gold/30"
+            >
+              <div className="relative h-24 w-full overflow-hidden bg-graphite">
+                {c.banner_url && (
+                  <img src={c.banner_url} alt="" className="h-full w-full object-cover opacity-70" loading="lazy" />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-card to-transparent" />
+              </div>
+              <div className="-mt-8 flex items-center gap-3 p-4">
+                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-border bg-graphite shadow-elegant">
+                  {c.logo_url && <img src={c.logo_url} alt="" className="h-full w-full object-cover" loading="lazy" />}
+                </div>
+                <div className="min-w-0 flex-1 pt-3">
+                  <p className="truncate font-display text-sm font-bold text-pearl">{c.name}</p>
+                  <p className="text-[11px] text-mist">{c.sports?.name ?? "Club"} · {c.region ?? "—"}</p>
+                  <p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-emerald-glow">
+                    {c.member_count ?? 0} members
+                  </p>
+                </div>
+              </div>
+            </Link>
           ))}
         </div>
-      </section>
+      )}
+
+      {/* WhatsApp Communities */}
+      {whatsapp.length > 0 && (
+        <>
+          <SectionHeader eyebrow="Verified" title="WhatsApp communities" />
+          <div className="space-y-2 px-5">
+            {whatsapp.map((w: any) => (
+              <div key={w.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
+                <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-core/15">
+                  <MessagesSquare className="h-5 w-5 text-emerald-glow" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 truncate font-display text-sm font-semibold text-pearl">
+                    {w.name}
+                    {w.verified && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-glow" />}
+                  </p>
+                  <p className="text-[11px] text-mist">
+                    {w.region ?? "—"} · {w.members_estimate ?? 0} members
+                  </p>
+                </div>
+                <a
+                  href={w.invite_url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-glow"
+                >
+                  Join
+                </a>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* Jersey drops */}
+      {products.length > 0 && (
+        <>
+          <SectionHeader eyebrow="Drops" title="Jersey drops" />
+          <div className="grid grid-cols-2 gap-3 px-5">
+            {products.slice(0, 4).map((p: any) => {
+              const img = (p.product_images ?? []).sort(
+                (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0)
+              )[0]?.url;
+              return (
+                <Link
+                  key={p.id}
+                  to="/store"
+                  className="group relative block overflow-hidden rounded-3xl border border-border bg-card shadow-elegant transition hover:border-gold/30"
+                >
+                  <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
+                    {img ? (
+                      <img src={img} alt="" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" loading="lazy" />
+                    ) : (
+                      <div className="grid h-full w-full place-items-center text-mist">
+                        <ShoppingBag className="h-8 w-8" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-end justify-between gap-2 p-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-[13px] font-semibold text-pearl">{p.title}</p>
+                      <p className="text-[11px] text-mist">
+                        {p.currency ?? "MYR"} {(p.price_cents / 100).toFixed(0)}
+                      </p>
+                    </div>
+                    <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-emerald text-primary-foreground shadow-emerald-soft">
+                      +
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* Sponsors strip */}
+      {sponsors.length > 0 && (
+        <section className="mx-5 mt-8 mb-2 rounded-2xl border border-border bg-card/60 p-4">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
+            Powered by
+          </p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {sponsors.map((s: any) =>
+              s.website ? (
+                <a
+                  key={s.id}
+                  href={s.website}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="font-display text-[11px] font-bold uppercase tracking-[0.25em] text-pearl/70 hover:text-gold"
+                >
+                  {s.name}
+                </a>
+              ) : (
+                <span key={s.id} className="font-display text-[11px] font-bold uppercase tracking-[0.25em] text-pearl/70">
+                  {s.name}
+                </span>
+              )
+            )}
+          </div>
+        </section>
+      )}
 
       <p className="mt-6 px-5 text-center text-[10px] uppercase tracking-[0.3em] text-mist">
         Iman · Leadership · Workrate · Ikhlas · Respect
