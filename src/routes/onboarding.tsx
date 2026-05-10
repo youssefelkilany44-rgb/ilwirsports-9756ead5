@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight, Check, Loader2,
@@ -10,7 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { track } from "@/lib/analytics";
+import { track, trackOnce, type AnalyticsEvent } from "@/lib/analytics";
 
 export const Route = createFileRoute("/onboarding")({
   beforeLoad: async () => {
