@@ -1,0 +1,261 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+export const createTournament = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        name: z.string().min(2).max(80),
+        description: z.string().max(1000).optional(),
+        club_id: z.string().uuid().nullable().optional(),
+        format: z.enum(["single_elim", "round_robin"]).default("single_elim"),
+        max_teams: z.number().int().min(2).max(64).default(8),
+        starts_at: z.string().optional(),
+        ends_at: z.string().optional(),
+        registration_closes_at: z.string().optional(),
+        fee_cents: z.number().int().min(0).default(0),
+        banner_url: z.string().url().optional().nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: t, error } = await supabase
+      .from("tournaments")
+      .insert({
+        name: data.name,
+        description: data.description ?? null,
+        club_id: data.club_id ?? null,
+        format: data.format,
+        max_teams: data.max_teams,
+        starts_at: data.starts_at ?? null,
+        ends_at: data.ends_at ?? null,
+        registration_closes_at: data.registration_closes_at ?? null,
+        fee_cents: data.fee_cents,
+        banner_url: data.banner_url ?? null,
+        created_by: userId,
+        status: "open",
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return t;
+  });
+
+export const registerTeam = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        tournament_id: z.string().uuid(),
+        name: z.string().min(2).max(60),
+        club_id: z.string().uuid().nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { count } = await supabase
+      .from("tournament_teams")
+      .select("id", { count: "exact", head: true })
+      .eq("tournament_id", data.tournament_id);
+    const { data: t } = await supabase
+      .from("tournaments")
+      .select("max_teams, status")
+      .eq("id", data.tournament_id)
+      .single();
+    if (!t) throw new Error("Tournament not found");
+    if (t.status !== "open") throw new Error("Registration closed");
+    if ((count ?? 0) >= t.max_teams) throw new Error("Tournament full");
+
+    const { data: team, error } = await supabase
+      .from("tournament_teams")
+      .insert({
+        tournament_id: data.tournament_id,
+        name: data.name,
+        club_id: data.club_id ?? null,
+        captain_id: userId,
+        seed: (count ?? 0) + 1,
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return team;
+  });
+
+export const withdrawTeam = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ team_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { error } = await supabase.from("tournament_teams").delete().eq("id", data.team_id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+function nextPow2(n: number) {
+  let p = 1;
+  while (p < n) p *= 2;
+  return p;
+}
+
+export const generateBracket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ tournament_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: t } = await supabase
+      .from("tournaments")
+      .select("id, format, created_by, club_id")
+      .eq("id", data.tournament_id)
+      .single();
+    if (!t) throw new Error("Tournament not found");
+    if (t.created_by !== userId) {
+      if (t.club_id) {
+        const { data: cm } = await supabase
+          .from("club_members")
+          .select("role")
+          .eq("club_id", t.club_id)
+          .eq("user_id", userId)
+          .maybeSingle();
+        if (!cm || !["owner", "admin"].includes(cm.role as string))
+          throw new Error("Not authorized");
+      } else {
+        throw new Error("Not authorized");
+      }
+    }
+
+    const { data: teams } = await supabase
+      .from("tournament_teams")
+      .select("id, club_id, seed")
+      .eq("tournament_id", data.tournament_id)
+      .order("seed", { ascending: true });
+    if (!teams || teams.length < 2) throw new Error("Need at least 2 teams");
+
+    await supabase.from("tournament_matches").delete().eq("tournament_id", data.tournament_id);
+
+    if (t.format === "single_elim") {
+      const size = nextPow2(teams.length);
+      const slots: (typeof teams[number] | null)[] = [];
+      for (let i = 0; i < size; i++) slots.push(teams[i] ?? null);
+
+      const rounds: { id: string; round: number; slot: number }[][] = [];
+      let prev: { id: string; round: number; slot: number }[] = [];
+      let round = 1;
+      let count = size / 2;
+      while (count >= 1) {
+        const created: { id: string; round: number; slot: number }[] = [];
+        for (let i = 0; i < count; i++) {
+          const home = round === 1 ? slots[i * 2] : null;
+          const away = round === 1 ? slots[i * 2 + 1] : null;
+          const { data: m, error } = await supabase
+            .from("tournament_matches")
+            .insert({
+              tournament_id: data.tournament_id,
+              round,
+              bracket_slot: i,
+              home_team_id: home?.id ?? null,
+              away_team_id: away?.id ?? null,
+              home_club: home?.club_id ?? null,
+              away_club: away?.club_id ?? null,
+            })
+            .select("id")
+            .single();
+          if (error) throw new Error(error.message);
+          created.push({ id: m.id, round, slot: i });
+        }
+        if (prev.length) {
+          for (let i = 0; i < prev.length; i++) {
+            const target = created[Math.floor(i / 2)];
+            await supabase
+              .from("tournament_matches")
+              .update({ next_match_id: target.id })
+              .eq("id", prev[i].id);
+          }
+        }
+        prev = created;
+        round += 1;
+        count = Math.floor(count / 2);
+      }
+    } else {
+      const arr = teams.slice();
+      if (arr.length % 2 === 1) arr.push(null as any);
+      const n = arr.length;
+      const totalRounds = n - 1;
+      for (let r = 0; r < totalRounds; r++) {
+        for (let i = 0; i < n / 2; i++) {
+          const home = arr[i];
+          const away = arr[n - 1 - i];
+          if (!home || !away) continue;
+          await supabase.from("tournament_matches").insert({
+            tournament_id: data.tournament_id,
+            round: r + 1,
+            bracket_slot: i,
+            home_team_id: home.id,
+            away_team_id: away.id,
+            home_club: home.club_id ?? null,
+            away_club: away.club_id ?? null,
+          });
+        }
+        const fixed = arr[0];
+        const rest = arr.slice(1);
+        rest.unshift(rest.pop()!);
+        arr.splice(0, arr.length, fixed, ...rest);
+      }
+    }
+
+    await supabase.from("tournaments").update({ status: "live" }).eq("id", data.tournament_id);
+    return { ok: true };
+  });
+
+export const updateMatchScore = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        match_id: z.string().uuid(),
+        home_score: z.number().int().min(0),
+        away_score: z.number().int().min(0),
+        completed: z.boolean().default(false),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const update: Record<string, unknown> = {
+      home_score: data.home_score,
+      away_score: data.away_score,
+    };
+    if (data.completed) update.completed_at = new Date().toISOString();
+    const { error } = await supabase
+      .from("tournament_matches")
+      .update(update)
+      .eq("id", data.match_id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const castMvpVote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        match_id: z.string().uuid(),
+        candidate_user_id: z.string().uuid(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { error } = await supabase
+      .from("tournament_mvp_votes")
+      .insert({
+        match_id: data.match_id,
+        voter_id: userId,
+        candidate_user_id: data.candidate_user_id,
+      });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
