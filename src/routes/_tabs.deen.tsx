@@ -71,7 +71,11 @@ type DeenSettings = {
   prayer_reminder_time: string;
   dhikr_reminder_time: string;
   dua_reminder_time: string;
+  prayer_reminder_enabled: boolean;
+  dhikr_reminder_enabled: boolean;
+  dua_reminder_enabled: boolean;
 };
+type DuaSort = "newest" | "az";
 
 function PrayerRing({ done, total = 5 }: { done: number; total?: number }) {
   const pct = (done / total) * 100;
