@@ -37,6 +37,7 @@ import { Route as AdminQrRouteImport } from './routes/admin.qr'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
+import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
 import { Route as TabsSessionsRouteImport } from './routes/_tabs.sessions'
 import { Route as TabsProfileRouteImport } from './routes/_tabs.profile'
@@ -187,6 +188,11 @@ const AdminLoginRoute = AdminLoginRouteImport.update({
   path: '/login',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => AdminRoute,
+} as any)
 const TabsStoreRoute = TabsStoreRouteImport.update({
   id: '/store',
   path: '/store',
@@ -255,6 +261,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof TabsProfileRoute
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
+  '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -292,6 +299,7 @@ export interface FileRoutesByTo {
   '/profile': typeof TabsProfileRoute
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
+  '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -333,6 +341,7 @@ export interface FileRoutesById {
   '/_tabs/profile': typeof TabsProfileRoute
   '/_tabs/sessions': typeof TabsSessionsRoute
   '/_tabs/store': typeof TabsStoreRoute
+  '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -375,6 +384,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/sessions'
     | '/store'
+    | '/admin/analytics'
     | '/admin/login'
     | '/admin/orders'
     | '/admin/payments'
@@ -412,6 +422,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/sessions'
     | '/store'
+    | '/admin/analytics'
     | '/admin/login'
     | '/admin/orders'
     | '/admin/payments'
@@ -452,6 +463,7 @@ export interface FileRouteTypes {
     | '/_tabs/profile'
     | '/_tabs/sessions'
     | '/_tabs/store'
+    | '/admin/analytics'
     | '/admin/login'
     | '/admin/orders'
     | '/admin/payments'
@@ -697,6 +709,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLoginRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/analytics': {
+      id: '/admin/analytics'
+      path: '/analytics'
+      fullPath: '/admin/analytics'
+      preLoaderRoute: typeof AdminAnalyticsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_tabs/store': {
       id: '/_tabs/store'
       path: '/store'
@@ -791,6 +810,7 @@ const TabsRouteChildren: TabsRouteChildren = {
 const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
 
 interface AdminRouteChildren {
+  AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
@@ -803,6 +823,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminOrdersRoute: AdminOrdersRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,

@@ -1,0 +1,256 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { TrendingDown, Users, Trophy, Loader2 } from "lucide-react";
+
+export const Route = createFileRoute("/admin/analytics")({
+  head: () => ({ meta: [{ title: "Onboarding Analytics · ILWIR" }] }),
+  component: AdminAnalyticsPage,
+});
+
+type Row = { name: string; props: any; user_id: string | null; created_at: string };
+
+const STEPS = [
+  { step: 0, label: "Welcome" },
+  { step: 1, label: "Pick Sports" },
+  { step: 2, label: "Skill Level" },
+  { step: 3, label: "Position" },
+  { step: 4, label: "Jersey Size" },
+];
+
+function AdminAnalyticsPage() {
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const { data, error } = await supabase
+        .from("analytics_events")
+        .select("name, props, user_id, created_at")
+        .in("name", [
+          "onboarding_step_viewed",
+          "onboarding_sport_selected",
+          "onboarding_sport_deselected",
+          "onboarding_sports_shown",
+          "onboarding_completed",
+        ])
+        .order("created_at", { ascending: false })
+        .limit(5000);
+      if (error) setErr(error.message);
+      else setRows((data ?? []) as Row[]);
+    })();
+  }, []);
+
+  const funnel = useMemo(() => {
+    if (!rows) return null;
+    const stepUsers: Record<number, Set<string>> = {};
+    for (const s of STEPS) stepUsers[s.step] = new Set();
+    const completedUsers = new Set<string>();
+    const sportPicks: Record<string, number> = {};
+    const droppedAfterPick: Record<string, number> = {};
+    const pickedByUser: Map<string, Set<string>> = new Map();
+
+    for (const r of rows) {
+      const uid = r.user_id ?? "anon:" + (r.props?.session_id ?? r.created_at);
+      if (r.name === "onboarding_step_viewed") {
+        const s = Number(r.props?.step ?? -1);
+        if (stepUsers[s]) stepUsers[s].add(uid);
+      } else if (r.name === "onboarding_completed") {
+        completedUsers.add(uid);
+      } else if (r.name === "onboarding_sport_selected") {
+        const sport = String(r.props?.sport ?? "");
+        if (sport) {
+          sportPicks[sport] = (sportPicks[sport] ?? 0) + 1;
+          if (!pickedByUser.has(uid)) pickedByUser.set(uid, new Set());
+          pickedByUser.get(uid)!.add(sport);
+        }
+      }
+    }
+
+    // Drop-off by sport: users who picked sport X but never fired completed.
+    for (const [uid, sports] of pickedByUser.entries()) {
+      if (!completedUsers.has(uid)) {
+        for (const s of sports) {
+          droppedAfterPick[s] = (droppedAfterPick[s] ?? 0) + 1;
+        }
+      }
+    }
+
+    const steps = STEPS.map((s) => ({
+      ...s,
+      count: stepUsers[s.step].size,
+    }));
+    const completed = completedUsers.size;
+
+    return {
+      steps,
+      completed,
+      sportPicks,
+      droppedAfterPick,
+    };
+  }, [rows]);
+
+  if (err) {
+    return <div className="p-6 text-rose-300">Failed to load: {err}</div>;
+  }
+  if (!funnel) {
+    return (
+      <div className="flex items-center gap-2 p-6 text-emerald-200/60">
+        <Loader2 className="h-4 w-4 animate-spin" /> Loading analytics…
+      </div>
+    );
+  }
+
+  const stepStart = funnel.steps[0]?.count || 1;
+  const maxSport = Math.max(1, ...Object.values(funnel.sportPicks));
+  const sportRows = Object.entries(funnel.sportPicks)
+    .map(([sport, picks]) => ({
+      sport,
+      picks,
+      dropped: funnel.droppedAfterPick[sport] ?? 0,
+      dropRate: picks ? (funnel.droppedAfterPick[sport] ?? 0) / picks : 0,
+    }))
+    .sort((a, b) => b.picks - a.picks);
+
+  return (
+    <div className="p-6 space-y-8">
+      <header>
+        <h1 className="font-display text-2xl font-bold text-emerald-50">
+          Onboarding Funnel
+        </h1>
+        <p className="mt-1 text-sm text-emerald-200/50">
+          Step-by-step drop-off and sport selection analysis.
+        </p>
+      </header>
+
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <Stat icon={Users} label="Started (Step 1)" value={stepStart} />
+        <Stat icon={Trophy} label="Completed" value={funnel.completed} />
+        <Stat
+          icon={TrendingDown}
+          label="Completion rate"
+          value={`${stepStart ? Math.round((funnel.completed / stepStart) * 100) : 0}%`}
+        />
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+          Funnel
+        </h2>
+        <div className="space-y-2">
+          {funnel.steps.map((s, i) => {
+            const prev = i === 0 ? s.count : funnel.steps[i - 1].count;
+            const drop = prev - s.count;
+            const dropPct = prev ? Math.round((drop / prev) * 100) : 0;
+            const widthPct = stepStart ? (s.count / stepStart) * 100 : 0;
+            return (
+              <div
+                key={s.step}
+                className="rounded-xl border border-emerald-900/40 bg-black/30 p-3"
+              >
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-emerald-50">
+                    Step {s.step + 1} · {s.label}
+                  </span>
+                  <span className="text-emerald-200/70">
+                    {s.count} users
+                    {i > 0 && drop > 0 && (
+                      <span className="ml-2 text-rose-300/80">
+                        −{drop} ({dropPct}%)
+                      </span>
+                    )}
+                  </span>
+                </div>
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-emerald-950/60">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300"
+                    style={{ width: `${widthPct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+          <div className="rounded-xl border border-amber-500/30 bg-black/30 p-3">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-amber-200">Completed</span>
+              <span className="text-amber-200/80">{funnel.completed} users</span>
+            </div>
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-amber-950/40">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-300"
+                style={{
+                  width: `${stepStart ? (funnel.completed / stepStart) * 100 : 0}%`,
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+          Drop-off by Sport Selection
+        </h2>
+        <div className="overflow-hidden rounded-xl border border-emerald-900/40 bg-black/30">
+          <table className="w-full text-sm">
+            <thead className="bg-emerald-950/40 text-emerald-200/60">
+              <tr>
+                <th className="px-3 py-2 text-left font-medium">Sport</th>
+                <th className="px-3 py-2 text-right font-medium">Picks</th>
+                <th className="px-3 py-2 text-right font-medium">Dropped</th>
+                <th className="px-3 py-2 text-right font-medium">Drop rate</th>
+                <th className="px-3 py-2 text-left font-medium">Volume</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sportRows.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-3 py-6 text-center text-emerald-200/40">
+                    No sport selections recorded yet.
+                  </td>
+                </tr>
+              )}
+              {sportRows.map((r) => (
+                <tr key={r.sport} className="border-t border-emerald-900/30">
+                  <td className="px-3 py-2 text-emerald-50">{r.sport}</td>
+                  <td className="px-3 py-2 text-right text-emerald-100">{r.picks}</td>
+                  <td className="px-3 py-2 text-right text-rose-300/80">{r.dropped}</td>
+                  <td className="px-3 py-2 text-right text-emerald-200/70">
+                    {Math.round(r.dropRate * 100)}%
+                  </td>
+                  <td className="px-3 py-2">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-950/60">
+                      <div
+                        className="h-full bg-emerald-400"
+                        style={{ width: `${(r.picks / maxSport) * 100}%` }}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Stat({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: any;
+  label: string;
+  value: string | number;
+}) {
+  return (
+    <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
+      <div className="flex items-center gap-2 text-emerald-200/60 text-xs uppercase tracking-[0.18em]">
+        <Icon className="h-3.5 w-3.5" /> {label}
+      </div>
+      <div className="mt-2 font-display text-2xl text-emerald-50">{value}</div>
+    </div>
+  );
+}

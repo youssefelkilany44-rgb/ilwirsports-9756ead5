@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight, Check, Loader2,
@@ -10,7 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { track } from "@/lib/analytics";
+import { track, trackOnce, type AnalyticsEvent } from "@/lib/analytics";
 
 export const Route = createFileRoute("/onboarding")({
   beforeLoad: async () => {
@@ -59,13 +59,22 @@ function OnboardingPage() {
     size: string;
   }>({ sports: [], skill: "", position: "", size: "" });
 
+  // Per-sport dedupe so rapid double-taps don't double-fire the same event.
+  const sportEventGuard = useRef<Map<string, number>>(new Map());
   const toggleSport = (v: string) =>
     setPicked((p) => {
       const isOn = p.sports.includes(v);
-      track(isOn ? "onboarding_sport_deselected" : "onboarding_sport_selected", {
-        sport: v,
-        total_selected: isOn ? p.sports.length - 1 : p.sports.length + 1,
-      });
+      const evt = isOn ? "onboarding_sport_deselected" : "onboarding_sport_selected";
+      const key = `${evt}:${v}`;
+      const now = Date.now();
+      const last = sportEventGuard.current.get(key) ?? 0;
+      if (now - last > 300) {
+        sportEventGuard.current.set(key, now);
+        track(evt, {
+          sport: v,
+          total_selected: isOn ? p.sports.length - 1 : p.sports.length + 1,
+        });
+      }
       return {
         ...p,
         sports: isOn ? p.sports.filter((x) => x !== v) : [...p.sports, v],
@@ -75,35 +84,62 @@ function OnboardingPage() {
   const total = 5;
   const progress = ((step + 1) / total) * 100;
 
+  // Dedupe step views and sports_shown across re-renders/back-forward navs.
+  const seenSteps = useRef<Set<number>>(new Set());
+  const shownSports = useRef(false);
   useEffect(() => {
-    track("onboarding_step_viewed", { step });
-    if (step === 1) {
+    if (!seenSteps.current.has(step)) {
+      seenSteps.current.add(step);
+      track("onboarding_step_viewed", { step });
+    }
+    if (step === 1 && !shownSports.current) {
+      shownSports.current = true;
       track("onboarding_sports_shown", { sports: sportsList.map((s) => s.name) });
     }
   }, [step]);
 
+  // Idempotency for completion: ref guards same-tab double-taps, the
+  // `onboarded` profile flag guards reloads / different devices, and
+  // `trackOnce` provides a localStorage backstop keyed by user id.
+  const completing = useRef(false);
   const finish = async () => {
+    if (completing.current) return;
     if (picked.sports.length === 0 || !picked.skill || !picked.size) {
       toast.error("Complete every step first.");
       return;
     }
+    completing.current = true;
     setBusy(true);
     const { data: u } = await supabase.auth.getUser();
     const userId = u.user?.id;
     if (!userId) {
+      completing.current = false;
       setBusy(false);
       navigate({ to: "/login" });
       return;
     }
+
+    // If the user is somehow already onboarded, skip the work and the event.
+    const { data: existing } = await supabase
+      .from("profiles")
+      .select("onboarded")
+      .eq("id", userId)
+      .maybeSingle();
+    if (existing?.onboarded) {
+      setBusy(false);
+      navigate({ to: "/" });
+      return;
+    }
+
     const { error: pErr } = await supabase
       .from("profiles")
       .update({ jersey_size: picked.size, onboarded: true })
       .eq("id", userId);
     if (pErr) {
+      completing.current = false;
       setBusy(false);
       return toast.error(pErr.message);
     }
-    // Look up sport ids by name → slug-ish; sports table has name/slug.
     const { data: sports } = await supabase
       .from("sports")
       .select("id,name,slug")
@@ -118,7 +154,7 @@ function OnboardingPage() {
       await supabase.from("user_sports").upsert(rows, { onConflict: "user_id,sport_id" });
     }
     setBusy(false);
-    track("onboarding_completed", {
+    trackOnce(`onboarding_completed:${userId}`, "onboarding_completed", {
       sports: picked.sports,
       sport_count: picked.sports.length,
       skill: picked.skill,
@@ -131,6 +167,7 @@ function OnboardingPage() {
 
   return (
     <div className="relative flex min-h-dvh flex-col bg-background">
+      <AnalyticsDebugOverlay />
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-[40vh]"
@@ -334,5 +371,70 @@ function Step({ title, sub, children }: { title: string; sub: string; children: 
       <p className="mt-2 text-sm text-mist">{sub}</p>
       <div className="mt-6">{children}</div>
     </>
+  );
+}
+
+/**
+ * Debug overlay — surfaces the last tracked analytics event + payload.
+ * Activates when the URL has `?debug=1` or localStorage `ilwir.debug=1`.
+ */
+function AnalyticsDebugOverlay() {
+  const [enabled, setEnabled] = useState(false);
+  const [last, setLast] = useState<AnalyticsEvent | null>(null);
+  const [open, setOpen] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const on =
+      params.get("debug") === "1" ||
+      (() => {
+        try { return localStorage.getItem("ilwir.debug") === "1"; } catch { return false; }
+      })();
+    setEnabled(on);
+    if (!on) return;
+
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<AnalyticsEvent>).detail;
+      if (detail) setLast(detail);
+    };
+    window.addEventListener("ilwir:analytics", handler);
+    return () => window.removeEventListener("ilwir:analytics", handler);
+  }, []);
+
+  if (!enabled) return null;
+
+  return (
+    <div className="fixed bottom-3 left-3 right-3 z-50 max-w-md mx-auto rounded-xl border border-emerald-core/40 bg-onyx/90 backdrop-blur-md p-3 text-[11px] font-mono text-pearl shadow-emerald-soft">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-2"
+      >
+        <span className="text-emerald-glow uppercase tracking-[0.2em] text-[10px]">
+          ▸ Analytics Debug
+        </span>
+        <span className="text-mist">{open ? "hide" : "show"}</span>
+      </button>
+      {open && (
+        <div className="mt-2 space-y-1">
+          {last ? (
+            <>
+              <div>
+                <span className="text-mist">event:</span>{" "}
+                <span className="text-emerald-glow">{last.name}</span>
+              </div>
+              <div className="text-mist">
+                ts: {new Date(last.ts).toLocaleTimeString()}
+              </div>
+              <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-background/60 p-2 text-[10px] leading-tight text-pearl">
+{JSON.stringify(last.props ?? {}, null, 2)}
+              </pre>
+            </>
+          ) : (
+            <div className="text-mist">Waiting for events…</div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
