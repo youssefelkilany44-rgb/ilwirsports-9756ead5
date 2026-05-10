@@ -47,6 +47,7 @@ import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions.$sessionId.chat'
+import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
 
@@ -240,6 +241,11 @@ const SessionsSessionIdChatRoute = SessionsSessionIdChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => SessionsSessionIdRoute,
 } as any)
+const AdminInviteTokenRoute = AdminInviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => AdminRoute,
+} as any)
 const TournamentsTournamentIdMatchesMatchIdRoute =
   TournamentsTournamentIdMatchesMatchIdRouteImport.update({
     id: '/matches/$matchId',
@@ -287,6 +293,7 @@ export interface FileRoutesByFullPath {
   '/tournaments/new': typeof TournamentsNewRoute
   '/admin/': typeof AdminIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
+  '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
@@ -327,6 +334,7 @@ export interface FileRoutesByTo {
   '/': typeof TabsIndexRoute
   '/admin': typeof AdminIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
+  '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
@@ -370,6 +378,7 @@ export interface FileRoutesById {
   '/_tabs/': typeof TabsIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
+  '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
@@ -413,6 +422,7 @@ export interface FileRouteTypes {
     | '/tournaments/new'
     | '/admin/'
     | '/tournaments/'
+    | '/admin/invite/$token'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
@@ -453,6 +463,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/tournaments'
+    | '/admin/invite/$token'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
@@ -495,6 +506,7 @@ export interface FileRouteTypes {
     | '/_tabs/'
     | '/admin/'
     | '/tournaments/'
+    | '/admin/invite/$token'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
@@ -791,6 +803,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdChatRouteImport
       parentRoute: typeof SessionsSessionIdRoute
     }
+    '/admin/invite/$token': {
+      id: '/admin/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/admin/invite/$token'
+      preLoaderRoute: typeof AdminInviteTokenRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/tournaments/$tournamentId/matches/$matchId': {
       id: '/tournaments/$tournamentId/matches/$matchId'
       path: '/matches/$matchId'
@@ -840,6 +859,7 @@ interface AdminRouteChildren {
   AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminStoreRoute: typeof AdminStoreRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminInviteTokenRoute: typeof AdminInviteTokenRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
@@ -854,6 +874,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSponsorsRoute: AdminSponsorsRoute,
   AdminStoreRoute: AdminStoreRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminInviteTokenRoute: AdminInviteTokenRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

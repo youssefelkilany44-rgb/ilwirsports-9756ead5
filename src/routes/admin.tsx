@@ -14,6 +14,7 @@ import {
   QrCode,
   Truck,
   LineChart,
+  ShieldCheck,
   LogOut,
 } from "lucide-react";
 
