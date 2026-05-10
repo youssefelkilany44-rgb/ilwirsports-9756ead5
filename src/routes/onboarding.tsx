@@ -1,0 +1,225 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { ArrowRight, Check } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/onboarding")({
+  head: () => ({ meta: [{ title: "Welcome — ILWIR" }] }),
+  component: OnboardingPage,
+});
+
+const sportsList = ["Football", "Futsal", "Padel", "Basketball", "Cricket", "Volleyball", "Running", "Climbing"];
+const skills = ["Beginner", "Intermediate", "Advanced", "Pro"];
+const positions = ["GK", "DF", "MF", "FW", "Any"];
+const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
+
+const code = [
+  { l: "Iman", d: "Faith & discipline." },
+  { l: "Leadership", d: "Lead by example." },
+  { l: "Workrate", d: "Consistency over flash." },
+  { l: "Ikhlas", d: "Pure intentions." },
+  { l: "Respect", d: "Respect everyone." },
+];
+
+function OnboardingPage() {
+  const [step, setStep] = useState(0);
+  const [picked, setPicked] = useState<{
+    sports: string[]; skill: string; position: string; size: string;
+  }>({ sports: [], skill: "", position: "", size: "" });
+
+  const toggle = (k: "sports", v: string) =>
+    setPicked((p) => ({ ...p, sports: p.sports.includes(v) ? p.sports.filter((x) => x !== v) : [...p.sports, v] }));
+
+  const total = 5;
+  const progress = ((step + 1) / total) * 100;
+
+  return (
+    <div className="relative flex min-h-dvh flex-col bg-background">
+      {/* Ambient */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[40vh]"
+        style={{
+          background:
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.35), transparent 70%)",
+        }}
+      />
+
+      <header className="relative z-10 flex items-center gap-4 px-5 pt-5">
+        <div className="grid h-9 w-9 place-items-center rounded-lg bg-gradient-emerald shadow-emerald-soft">
+          <span className="font-display text-sm font-bold text-primary-foreground">I</span>
+        </div>
+        <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+          <div className="h-full rounded-full bg-gradient-emerald transition-all" style={{ width: `${progress}%` }} />
+        </div>
+        <span className="text-[10px] uppercase tracking-[0.3em] text-mist">{step + 1}/{total}</span>
+      </header>
+
+      <main className="relative z-10 flex flex-1 flex-col px-5 py-6">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="flex-1"
+          >
+            {step === 0 && (
+              <>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Welcome</p>
+                <h1 className="mt-2 font-display text-[32px] font-bold leading-[1.05] text-pearl">
+                  No Ego.<br/>Just <span className="text-gradient-emerald">ILWIR</span>.
+                </h1>
+                <p className="mt-3 text-sm leading-relaxed text-mist">
+                  The first premium Islamic sports super-app. Sessions, clubs, tournaments, deen —
+                  one ecosystem for the Muslim athlete.
+                </p>
+                <div className="mt-8 space-y-3">
+                  {code.map((c) => (
+                    <div key={c.l} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4">
+                      <span className="mt-0.5 grid h-7 w-7 place-items-center rounded-full bg-gradient-emerald text-[11px] font-bold text-primary-foreground">
+                        {c.l[0]}
+                      </span>
+                      <div>
+                        <p className="font-display text-sm font-bold text-pearl">{c.l}</p>
+                        <p className="text-[12px] text-mist">{c.d}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {step === 1 && (
+              <Step title="Pick your sports" sub="Select all that you play.">
+                <div className="grid grid-cols-2 gap-2">
+                  {sportsList.map((s) => {
+                    const on = picked.sports.includes(s);
+                    return (
+                      <button
+                        key={s}
+                        onClick={() => toggle("sports", s)}
+                        className={cn(
+                          "flex items-center justify-between rounded-2xl border px-4 py-3.5 text-left text-sm font-semibold transition",
+                          on
+                            ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
+                            : "border-border bg-card text-pearl"
+                        )}
+                      >
+                        {s} {on && <Check className="h-4 w-4" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Step>
+            )}
+
+            {step === 2 && (
+              <Step title="Skill level" sub="Be honest. Workrate beats hype.">
+                <div className="space-y-2">
+                  {skills.map((s) => {
+                    const on = picked.skill === s;
+                    return (
+                      <button
+                        key={s}
+                        onClick={() => setPicked({ ...picked, skill: s })}
+                        className={cn(
+                          "w-full rounded-2xl border px-4 py-4 text-left text-sm font-semibold transition",
+                          on ? "border-emerald-core bg-emerald-core/15 text-emerald-glow" : "border-border bg-card text-pearl"
+                        )}
+                      >
+                        {s}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Step>
+            )}
+
+            {step === 3 && (
+              <Step title="Preferred position" sub="Where do you play best?">
+                <div className="grid grid-cols-3 gap-2">
+                  {positions.map((p) => {
+                    const on = picked.position === p;
+                    return (
+                      <button
+                        key={p}
+                        onClick={() => setPicked({ ...picked, position: p })}
+                        className={cn(
+                          "rounded-2xl border py-5 font-display text-lg font-bold transition",
+                          on ? "border-emerald-core bg-emerald-core/15 text-emerald-glow" : "border-border bg-card text-pearl"
+                        )}
+                      >
+                        {p}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Step>
+            )}
+
+            {step === 4 && (
+              <Step title="Jersey size" sub="So your club drop fits right.">
+                <div className="grid grid-cols-3 gap-2">
+                  {sizes.map((s) => {
+                    const on = picked.size === s;
+                    return (
+                      <button
+                        key={s}
+                        onClick={() => setPicked({ ...picked, size: s })}
+                        className={cn(
+                          "rounded-2xl border py-5 font-display text-lg font-bold transition",
+                          on ? "border-gold bg-gold/15 text-gold" : "border-border bg-card text-pearl"
+                        )}
+                      >
+                        {s}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Step>
+            )}
+          </motion.div>
+        </AnimatePresence>
+
+        <div className="mt-6 flex items-center gap-2">
+          {step > 0 && (
+            <button
+              onClick={() => setStep((s) => s - 1)}
+              className="rounded-full border border-border bg-card px-4 py-3 text-[12px] font-semibold uppercase tracking-[0.18em] text-mist"
+            >
+              Back
+            </button>
+          )}
+          {step < total - 1 ? (
+            <button
+              onClick={() => setStep((s) => s + 1)}
+              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft"
+            >
+              Continue <ArrowRight className="h-4 w-4" />
+            </button>
+          ) : (
+            <Link
+              to="/"
+              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-gold px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-onyx shadow-gold-soft"
+            >
+              Bismillah · enter ILWIR
+            </Link>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function Step({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
+  return (
+    <>
+      <h1 className="font-display text-[28px] font-bold leading-tight text-pearl">{title}</h1>
+      <p className="mt-2 text-sm text-mist">{sub}</p>
+      <div className="mt-6">{children}</div>
+    </>
+  );
+}
