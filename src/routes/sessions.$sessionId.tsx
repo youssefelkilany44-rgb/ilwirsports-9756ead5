@@ -81,10 +81,19 @@ function SessionDetailPage() {
     setActing(true);
     try {
       const r: any = await join({ data: { id: sessionId } });
-      toast.success(
-        r?.status === "waitlist" ? "Added to waitlist" : "You're in. Bismillah!",
-      );
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
+      if (r?.status === "waitlist") {
+        toast.success("Added to waitlist");
+      } else {
+        toast.success("You're in. Bismillah!", {
+          action: {
+            label: "Open chat",
+            onClick: () =>
+              navigate({ to: "/sessions/$sessionId/chat", params: { sessionId } }),
+          },
+        });
+        navigate({ to: "/sessions/$sessionId/chat", params: { sessionId } });
+      }
     } catch (e: any) {
       toast.error(e.message);
     } finally {
@@ -98,6 +107,7 @@ function SessionDetailPage() {
       await leave({ data: { id: sessionId } });
       toast.success("Left the session");
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
+      navigate({ to: "/sessions" });
     } catch (e: any) {
       toast.error(e.message);
     } finally {
