@@ -1070,6 +1070,33 @@ export type Database = {
           },
         ]
       }
+      shipping_rates: {
+        Row: {
+          created_at: string
+          currency: string
+          free_above_cents: number | null
+          id: string
+          rate_cents: number
+          region: string
+        }
+        Insert: {
+          created_at?: string
+          currency?: string
+          free_above_cents?: number | null
+          id?: string
+          rate_cents?: number
+          region: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          free_above_cents?: number | null
+          id?: string
+          rate_cents?: number
+          region?: string
+        }
+        Relationships: []
+      }
       sponsors: {
         Row: {
           active: boolean
@@ -1440,6 +1467,27 @@ export type Database = {
           },
         ]
       }
+      wishlists: {
+        Row: {
+          created_at: string
+          id: string
+          product_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          product_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          product_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -1490,9 +1538,16 @@ export type Database = {
         | "delivered"
         | "cancelled"
         | "refunded"
+        | "packed"
+        | "pending_review"
       participant_status: "joined" | "waitlist" | "left" | "kicked" | "attended"
-      payment_provider: "stripe" | "hitpay" | "manual"
-      payment_status: "pending" | "succeeded" | "failed" | "refunded"
+      payment_provider: "stripe" | "hitpay" | "manual" | "duitnow"
+      payment_status:
+        | "pending"
+        | "succeeded"
+        | "failed"
+        | "refunded"
+        | "pending_review"
       prayer_name: "fajr" | "dhuhr" | "asr" | "maghrib" | "isha"
       session_status: "scheduled" | "live" | "completed" | "cancelled"
       session_visibility: "public" | "private" | "club"
@@ -1636,10 +1691,18 @@ export const Constants = {
         "delivered",
         "cancelled",
         "refunded",
+        "packed",
+        "pending_review",
       ],
       participant_status: ["joined", "waitlist", "left", "kicked", "attended"],
-      payment_provider: ["stripe", "hitpay", "manual"],
-      payment_status: ["pending", "succeeded", "failed", "refunded"],
+      payment_provider: ["stripe", "hitpay", "manual", "duitnow"],
+      payment_status: [
+        "pending",
+        "succeeded",
+        "failed",
+        "refunded",
+        "pending_review",
+      ],
       prayer_name: ["fajr", "dhuhr", "asr", "maghrib", "isha"],
       session_status: ["scheduled", "live", "completed", "cancelled"],
       session_visibility: ["public", "private", "club"],
