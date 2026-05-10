@@ -25,8 +25,13 @@ import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingMod
 import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const Route = createFileRoute("/sessions/$sessionId")({
-  beforeLoad: async () => {
+  beforeLoad: async ({ params }) => {
+    if (!UUID_RE.test(params.sessionId)) {
+      throw redirect({ to: "/sessions" });
+    }
     if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getSession();
     if (!data.session) throw redirect({ to: "/login" });
