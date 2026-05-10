@@ -72,54 +72,75 @@ function DeenPage() {
         </div>
       </section>
 
-      {/* Prayer ring */}
-      <section className="mx-5 mt-5 flex flex-col items-center rounded-3xl border border-border bg-gradient-onyx p-6 shadow-elegant">
-        <PrayerRing done={completed} />
-        <div className="mt-5 grid w-full grid-cols-5 gap-1.5">
-          {prayers.map((p) => {
-            const isDone = done[p.key];
-            return (
-              <button
-                key={p.key}
-                onClick={() => setDone((d) => ({ ...d, [p.key]: !d[p.key] }))}
-                className={cn(
-                  "flex flex-col items-center gap-1 rounded-xl border py-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition",
-                  isDone
-                    ? "border-emerald-core/40 bg-emerald-core/15 text-emerald-glow"
-                    : "border-border bg-card text-mist"
-                )}
-              >
-                {p.label}
-                <span className="text-[9px] text-mist">{p.time}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      {!barakah && (
+        <section className="mx-5 mt-5 rounded-3xl border border-gold/30 bg-card p-5 text-center shadow-gold-soft">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
+            Barakah Mode
+          </p>
+          <p className="mt-2 font-display text-base font-bold text-pearl">
+            Activate Barakah to unlock your Prayer Tracker and daily Quran reflection.
+          </p>
+          <button
+            onClick={() => setBarakah(true)}
+            className="mt-4 inline-flex rounded-full bg-gradient-gold px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
+          >
+            Turn on Barakah
+          </button>
+        </section>
+      )}
 
-      {/* Streak */}
-      <section className="mx-5 mt-4 flex items-center gap-3 rounded-3xl border border-gold/25 bg-card p-4 shadow-gold-soft">
-        <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
-          <Flame className="h-5 w-5 text-onyx" />
-        </div>
-        <div className="flex-1">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">Spiritual streak</p>
-          <p className="font-display text-lg font-bold text-pearl">7 day · all 5 prayers</p>
-        </div>
-        <p className="font-display text-2xl font-bold text-gold">🔥</p>
-      </section>
+      {barakah && (
+        <>
+          {/* Prayer ring */}
+          <section className="mx-5 mt-5 flex flex-col items-center rounded-3xl border border-gold/30 bg-gradient-onyx p-6 shadow-elegant">
+            <PrayerRing done={completed} />
+            <div className="mt-5 grid w-full grid-cols-5 gap-1.5">
+              {prayers.map((p) => {
+                const isDone = done[p.key];
+                return (
+                  <button
+                    key={p.key}
+                    onClick={() => setDone((d) => ({ ...d, [p.key]: !d[p.key] }))}
+                    className={cn(
+                      "flex flex-col items-center gap-1 rounded-xl border py-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition",
+                      isDone
+                        ? "border-emerald-core/40 bg-emerald-core/15 text-emerald-glow"
+                        : "border-border bg-card text-mist"
+                    )}
+                  >
+                    {p.label}
+                    <span className="text-[9px] text-mist">{p.time}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
-      {/* Quran card */}
-      <section className="mx-5 mt-4 overflow-hidden rounded-3xl border border-border bg-gradient-emerald p-5 shadow-emerald-soft">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-pearl/70">Quran reflection · workrate</p>
-        <p className="mt-3 text-right font-arabic text-2xl leading-loose text-pearl">
-          وَأَن لَّيْسَ لِلْإِنسَٰنِ إِلَّا مَا سَعَىٰ
-        </p>
-        <p className="mt-2 text-[13px] italic text-pearl/90">
-          "And that man shall have nothing but what he strives for."
-        </p>
-        <p className="mt-1 text-[11px] text-pearl/70">— Surah An-Najm 53:39</p>
-      </section>
+          {/* Streak */}
+          <section className="mx-5 mt-4 flex items-center gap-3 rounded-3xl border border-gold/25 bg-card p-4 shadow-gold-soft">
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
+              <Flame className="h-5 w-5 text-onyx" />
+            </div>
+            <div className="flex-1">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">Spiritual streak</p>
+              <p className="font-display text-lg font-bold text-pearl">7 day · all 5 prayers</p>
+            </div>
+            <p className="font-display text-2xl font-bold text-gold">🔥</p>
+          </section>
+
+          {/* Quran card — premium emerald diamond luxury */}
+          <section className="mx-5 mt-4 overflow-hidden rounded-3xl border border-emerald-core/40 bg-gradient-emerald p-5 shadow-emerald-soft">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-pearl/70">Quran reflection · workrate</p>
+            <p className="mt-3 text-right font-arabic text-2xl leading-loose text-pearl">
+              وَأَن لَّيْسَ لِلْإِنسَٰنِ إِلَّا مَا سَعَىٰ
+            </p>
+            <p className="mt-2 text-[13px] italic text-pearl/90">
+              "And that man shall have nothing but what he strives for."
+            </p>
+            <p className="mt-1 text-[11px] text-pearl/70">— Surah An-Najm 53:39</p>
+          </section>
+        </>
+      )}
 
       {/* Cards grid */}
       <section className="mx-5 mt-4 grid grid-cols-2 gap-3">
