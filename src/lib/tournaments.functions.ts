@@ -224,7 +224,11 @@ export const updateMatchScore = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase } = context;
-    const update: Record<string, unknown> = {
+    const update: {
+      home_score: number;
+      away_score: number;
+      completed_at?: string;
+    } = {
       home_score: data.home_score,
       away_score: data.away_score,
     };
