@@ -1,16 +1,23 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/onboarding")({
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/login" });
+  },
   head: () => ({ meta: [{ title: "Welcome — ILWIR" }] }),
   component: OnboardingPage,
 });
 
 const sportsList = ["Football", "Futsal", "Padel", "Basketball", "Cricket", "Volleyball", "Running", "Climbing"];
-const skills = ["Beginner", "Intermediate", "Advanced", "Pro"];
+const skills = ["beginner", "intermediate", "advanced", "pro"] as const;
 const positions = ["GK", "DF", "MF", "FW", "Any"];
 const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
 
@@ -23,20 +30,67 @@ const code = [
 ];
 
 function OnboardingPage() {
+  const navigate = useNavigate();
   const [step, setStep] = useState(0);
+  const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<{
-    sports: string[]; skill: string; position: string; size: string;
+    sports: string[];
+    skill: typeof skills[number] | "";
+    position: string;
+    size: string;
   }>({ sports: [], skill: "", position: "", size: "" });
 
-  const toggle = (k: "sports", v: string) =>
-    setPicked((p) => ({ ...p, sports: p.sports.includes(v) ? p.sports.filter((x) => x !== v) : [...p.sports, v] }));
+  const toggleSport = (v: string) =>
+    setPicked((p) => ({
+      ...p,
+      sports: p.sports.includes(v) ? p.sports.filter((x) => x !== v) : [...p.sports, v],
+    }));
 
   const total = 5;
   const progress = ((step + 1) / total) * 100;
 
+  const finish = async () => {
+    if (picked.sports.length === 0 || !picked.skill || !picked.size) {
+      toast.error("Complete every step first.");
+      return;
+    }
+    setBusy(true);
+    const { data: u } = await supabase.auth.getUser();
+    const userId = u.user?.id;
+    if (!userId) {
+      setBusy(false);
+      navigate({ to: "/login" });
+      return;
+    }
+    const { error: pErr } = await supabase
+      .from("profiles")
+      .update({ jersey_size: picked.size, onboarded: true })
+      .eq("id", userId);
+    if (pErr) {
+      setBusy(false);
+      return toast.error(pErr.message);
+    }
+    // Look up sport ids by name → slug-ish; sports table has name/slug.
+    const { data: sports } = await supabase
+      .from("sports")
+      .select("id,name,slug")
+      .in("name", picked.sports);
+    if (sports?.length) {
+      const rows = sports.map((s) => ({
+        user_id: userId,
+        sport_id: s.id,
+        skill_level: picked.skill || "beginner",
+        positions: picked.position ? [picked.position] : [],
+      }));
+      await supabase.from("user_sports").upsert(rows, { onConflict: "user_id,sport_id" });
+    }
+    setBusy(false);
+    toast.success("Bismillah — welcome to ILWIR.");
+    navigate({ to: "/" });
+  };
+
   return (
     <div className="relative flex min-h-dvh flex-col bg-background">
-      {/* Ambient */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-[40vh]"
@@ -70,11 +124,10 @@ function OnboardingPage() {
               <>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Welcome</p>
                 <h1 className="mt-2 font-display text-[32px] font-bold leading-[1.05] text-pearl">
-                  No Ego.<br/>Just <span className="text-gradient-emerald">ILWIR</span>.
+                  No Ego.<br />Just <span className="text-gradient-emerald">ILWIR</span>.
                 </h1>
                 <p className="mt-3 text-sm leading-relaxed text-mist">
-                  The first premium Islamic sports super-app. Sessions, clubs, tournaments, deen —
-                  one ecosystem for the Muslim athlete.
+                  The first premium Islamic sports super-app. Sessions, clubs, tournaments, deen — one ecosystem for the Muslim athlete.
                 </p>
                 <div className="mt-8 space-y-3">
                   {code.map((c) => (
@@ -100,12 +153,12 @@ function OnboardingPage() {
                     return (
                       <button
                         key={s}
-                        onClick={() => toggle("sports", s)}
+                        onClick={() => toggleSport(s)}
                         className={cn(
                           "flex items-center justify-between rounded-2xl border px-4 py-3.5 text-left text-sm font-semibold transition",
                           on
                             ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
-                            : "border-border bg-card text-pearl"
+                            : "border-border bg-card text-pearl",
                         )}
                       >
                         {s} {on && <Check className="h-4 w-4" />}
@@ -126,8 +179,8 @@ function OnboardingPage() {
                         key={s}
                         onClick={() => setPicked({ ...picked, skill: s })}
                         className={cn(
-                          "w-full rounded-2xl border px-4 py-4 text-left text-sm font-semibold transition",
-                          on ? "border-emerald-core bg-emerald-core/15 text-emerald-glow" : "border-border bg-card text-pearl"
+                          "w-full rounded-2xl border px-4 py-4 text-left text-sm font-semibold capitalize transition",
+                          on ? "border-emerald-core bg-emerald-core/15 text-emerald-glow" : "border-border bg-card text-pearl",
                         )}
                       >
                         {s}
@@ -149,7 +202,7 @@ function OnboardingPage() {
                         onClick={() => setPicked({ ...picked, position: p })}
                         className={cn(
                           "rounded-2xl border py-5 font-display text-lg font-bold transition",
-                          on ? "border-emerald-core bg-emerald-core/15 text-emerald-glow" : "border-border bg-card text-pearl"
+                          on ? "border-emerald-core bg-emerald-core/15 text-emerald-glow" : "border-border bg-card text-pearl",
                         )}
                       >
                         {p}
@@ -171,7 +224,7 @@ function OnboardingPage() {
                         onClick={() => setPicked({ ...picked, size: s })}
                         className={cn(
                           "rounded-2xl border py-5 font-display text-lg font-bold transition",
-                          on ? "border-gold bg-gold/15 text-gold" : "border-border bg-card text-pearl"
+                          on ? "border-gold bg-gold/15 text-gold" : "border-border bg-card text-pearl",
                         )}
                       >
                         {s}
@@ -201,12 +254,13 @@ function OnboardingPage() {
               Continue <ArrowRight className="h-4 w-4" />
             </button>
           ) : (
-            <Link
-              to="/"
-              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-gold px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-onyx shadow-gold-soft"
+            <button
+              onClick={finish}
+              disabled={busy}
+              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-gold px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-onyx shadow-gold-soft disabled:opacity-60"
             >
-              Bismillah · enter ILWIR
-            </Link>
+              {busy && <Loader2 className="h-4 w-4 animate-spin" />} Bismillah · enter ILWIR
+            </button>
           )}
         </div>
       </main>

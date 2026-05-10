@@ -1,5 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Settings, Award, BarChart3, Image as ImageIcon, ChevronRight } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Settings, Award, BarChart3, Image as ImageIcon, ChevronRight, LogOut } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_tabs/profile")({
   head: () => ({ meta: [{ title: "Profile — ILWIR" }] }),
@@ -7,6 +9,12 @@ export const Route = createFileRoute("/_tabs/profile")({
 });
 
 function ProfilePage() {
+  const navigate = useNavigate();
+  const signOut = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) return toast.error(error.message);
+    navigate({ to: "/login" });
+  };
   return (
     <div className="pb-10">
       {/* Header */}
@@ -92,6 +100,15 @@ function ProfilePage() {
           </button>
         ))}
       </section>
+
+      <div className="mx-5 mt-4">
+        <button
+          onClick={signOut}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card px-4 py-3.5 font-display text-sm font-semibold uppercase tracking-[0.2em] text-mist hover:text-pearl"
+        >
+          <LogOut className="h-4 w-4" /> Sign out
+        </button>
+      </div>
     </div>
   );
 }
