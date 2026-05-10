@@ -29,8 +29,12 @@ import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
 import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AdminStoreRouteImport } from './routes/admin.store'
+import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
+import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminQrRouteImport } from './routes/admin.qr'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
+import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
 import { Route as TabsSessionsRouteImport } from './routes/_tabs.sessions'
@@ -142,6 +146,21 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminStoreRoute = AdminStoreRouteImport.update({
+  id: '/store',
+  path: '/store',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSponsorsRoute = AdminSponsorsRouteImport.update({
+  id: '/sponsors',
+  path: '/sponsors',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminReportsRoute = AdminReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminQrRoute = AdminQrRouteImport.update({
   id: '/qr',
   path: '/qr',
@@ -150,6 +169,11 @@ const AdminQrRoute = AdminQrRouteImport.update({
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminOrdersRoute = AdminOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
@@ -226,8 +250,12 @@ export interface FileRoutesByFullPath {
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/qr': typeof AdminQrRoute
+  '/admin/reports': typeof AdminReportsRoute
+  '/admin/sponsors': typeof AdminSponsorsRoute
+  '/admin/store': typeof AdminStoreRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
@@ -258,8 +286,12 @@ export interface FileRoutesByTo {
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/qr': typeof AdminQrRoute
+  '/admin/reports': typeof AdminReportsRoute
+  '/admin/sponsors': typeof AdminSponsorsRoute
+  '/admin/store': typeof AdminStoreRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
@@ -294,8 +326,12 @@ export interface FileRoutesById {
   '/_tabs/sessions': typeof TabsSessionsRoute
   '/_tabs/store': typeof TabsStoreRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/qr': typeof AdminQrRoute
+  '/admin/reports': typeof AdminReportsRoute
+  '/admin/sponsors': typeof AdminSponsorsRoute
+  '/admin/store': typeof AdminStoreRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
@@ -331,8 +367,12 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/store'
     | '/admin/login'
+    | '/admin/orders'
     | '/admin/payments'
     | '/admin/qr'
+    | '/admin/reports'
+    | '/admin/sponsors'
+    | '/admin/store'
     | '/auth/callback'
     | '/checkout/success'
     | '/clubs/$clubId'
@@ -363,8 +403,12 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/store'
     | '/admin/login'
+    | '/admin/orders'
     | '/admin/payments'
     | '/admin/qr'
+    | '/admin/reports'
+    | '/admin/sponsors'
+    | '/admin/store'
     | '/auth/callback'
     | '/checkout/success'
     | '/clubs/$clubId'
@@ -398,8 +442,12 @@ export interface FileRouteTypes {
     | '/_tabs/sessions'
     | '/_tabs/store'
     | '/admin/login'
+    | '/admin/orders'
     | '/admin/payments'
     | '/admin/qr'
+    | '/admin/reports'
+    | '/admin/sponsors'
+    | '/admin/store'
     | '/auth/callback'
     | '/checkout/success'
     | '/clubs/$clubId'
@@ -581,6 +629,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/store': {
+      id: '/admin/store'
+      path: '/store'
+      fullPath: '/admin/store'
+      preLoaderRoute: typeof AdminStoreRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/sponsors': {
+      id: '/admin/sponsors'
+      path: '/sponsors'
+      fullPath: '/admin/sponsors'
+      preLoaderRoute: typeof AdminSponsorsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/reports': {
+      id: '/admin/reports'
+      path: '/reports'
+      fullPath: '/admin/reports'
+      preLoaderRoute: typeof AdminReportsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/qr': {
       id: '/admin/qr'
       path: '/qr'
@@ -593,6 +662,13 @@ declare module '@tanstack/react-router' {
       path: '/payments'
       fullPath: '/admin/payments'
       preLoaderRoute: typeof AdminPaymentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/orders': {
+      id: '/admin/orders'
+      path: '/orders'
+      fullPath: '/admin/orders'
+      preLoaderRoute: typeof AdminOrdersRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/login': {
@@ -697,15 +773,23 @@ const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
 
 interface AdminRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
+  AdminOrdersRoute: typeof AdminOrdersRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminQrRoute: typeof AdminQrRoute
+  AdminReportsRoute: typeof AdminReportsRoute
+  AdminSponsorsRoute: typeof AdminSponsorsRoute
+  AdminStoreRoute: typeof AdminStoreRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
+  AdminOrdersRoute: AdminOrdersRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminQrRoute: AdminQrRoute,
+  AdminReportsRoute: AdminReportsRoute,
+  AdminSponsorsRoute: AdminSponsorsRoute,
+  AdminStoreRoute: AdminStoreRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 
