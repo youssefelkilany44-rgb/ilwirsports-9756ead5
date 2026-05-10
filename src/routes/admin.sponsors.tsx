@@ -476,22 +476,28 @@ function clean<T extends Record<string, any>>(v: T): T {
 }
 
 function ImageUploader({
+  kind,
   url,
   uploading,
   progress,
   aspect,
   pending,
+  succeeded,
+  serverError,
   onPick,
   onRetry,
   onCancelUpload,
   onCancelPending,
   onClear,
 }: {
+  kind: UploadKind;
   url: string | null | undefined;
   uploading: boolean;
   progress: number;
   aspect: "square" | "wide";
   pending?: PendingUpload | null;
+  succeeded?: boolean;
+  serverError?: string | null;
   onPick: (file: File) => void;
   onRetry?: () => void;
   onCancelUpload?: () => void;
@@ -503,8 +509,40 @@ function ImageUploader({
   const aspectCls = aspect === "square" ? "aspect-square" : "aspect-[16/6]";
 
   const displayUrl = url || pending?.previewUrl || null;
-  const showRetry = !!pending && !uploading && !url;
+  const showRetry = !!pending && !uploading && !url && pending.status !== "succeeded";
   const pct = Math.round((progress ?? 0) * 100);
+
+  const status: UploadStatus = uploading
+    ? "uploading"
+    : serverError
+      ? "failed"
+      : pending?.status === "cancelled"
+        ? "cancelled"
+        : pending?.status === "failed"
+          ? "failed"
+          : pending?.status === "queued"
+            ? "queued"
+            : succeeded || url
+              ? "succeeded"
+              : "queued";
+
+  const statusLabel: Record<UploadStatus, string> = {
+    queued: "Queued",
+    uploading: `Uploading ${pct}%`,
+    cancelled: "Cancelled",
+    failed: "Failed",
+    succeeded: "Uploaded",
+  };
+  const statusCls: Record<UploadStatus, string> = {
+    queued: "bg-amber-500/20 text-amber-200 ring-amber-400/30",
+    uploading: "bg-emerald-500/20 text-emerald-100 ring-emerald-400/30",
+    cancelled: "bg-stone-500/20 text-stone-200 ring-stone-400/30",
+    failed: "bg-rose-500/20 text-rose-100 ring-rose-400/30",
+    succeeded: "bg-emerald-500/30 text-emerald-50 ring-emerald-400/40",
+  };
+  const showStatusPill =
+    uploading || !!pending || succeeded || !!serverError || !!url;
+
 
   return (
     <div
