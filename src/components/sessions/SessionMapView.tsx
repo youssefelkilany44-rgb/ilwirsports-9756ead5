@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
 
 type Marker = { id: string; lat: number; lng: number; title: string };
 
+/**
+ * Leaflet map view. Imports leaflet dynamically inside useEffect so the
+ * `window`-dependent module never executes during SSR.
+ */
 export function SessionMapView({
   center,
   markers,
@@ -16,53 +18,45 @@ export function SessionMapView({
   height?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<L.Map | null>(null);
+  const mapRef = useRef<any>(null);
+  const markerLayerRef = useRef<any>(null);
 
   useEffect(() => {
-    if (!ref.current || mapRef.current) return;
-    const map = L.map(ref.current, { zoomControl: false }).setView(
-      [center.lat, center.lng],
-      12,
-    );
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "© OSM",
-      maxZoom: 19,
-    }).addTo(map);
-    mapRef.current = map;
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+    (async () => {
+      if (!ref.current) return;
+      const L = (await import("leaflet")).default;
+      await import("leaflet/dist/leaflet.css");
+      if (cancelled || !ref.current) return;
+      if (!mapRef.current) {
+        mapRef.current = L.map(ref.current, { zoomControl: false }).setView(
+          [center.lat, center.lng],
+          12,
+        );
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "© OSM",
+          maxZoom: 19,
+        }).addTo(mapRef.current);
+      }
+      if (markerLayerRef.current) markerLayerRef.current.clearLayers();
+      markerLayerRef.current = L.layerGroup().addTo(mapRef.current);
+      markers.forEach((m) => {
+        const mk = L.marker([m.lat, m.lng]).bindPopup(m.title);
+        if (onSelect) mk.on("click", () => onSelect(m.id));
+        mk.addTo(markerLayerRef.current);
+      });
+      cleanup = () => {
+        mapRef.current?.remove();
+        mapRef.current = null;
+      };
+    })();
     return () => {
-      map.remove();
-      mapRef.current = null;
+      cancelled = true;
+      cleanup?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [center.lat, center.lng, JSON.stringify(markers)]);
 
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    map.eachLayer((l) => {
-      if ((l as any)._latlng && (l as L.Marker).getPopup) map.removeLayer(l);
-    });
-    const icon = L.divIcon({
-      className: "",
-      html: `<div style="width:18px;height:18px;border-radius:9999px;background:#10b981;box-shadow:0 0 0 4px rgba(16,185,129,.25);"></div>`,
-      iconSize: [18, 18],
-      iconAnchor: [9, 9],
-    });
-    markers.forEach((m) => {
-      const mk = L.marker([m.lat, m.lng], { icon }).addTo(map).bindPopup(m.title);
-      if (onSelect) mk.on("click", () => onSelect(m.id));
-    });
-  }, [markers, onSelect]);
-
-  useEffect(() => {
-    mapRef.current?.setView([center.lat, center.lng]);
-  }, [center.lat, center.lng]);
-
-  return (
-    <div
-      ref={ref}
-      className="w-full overflow-hidden rounded-3xl border border-border"
-      style={{ height }}
-    />
-  );
+  return <div ref={ref} style={{ height, width: "100%", borderRadius: 16, overflow: "hidden" }} />;
 }
