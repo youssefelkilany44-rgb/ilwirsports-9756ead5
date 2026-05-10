@@ -50,7 +50,7 @@ function CartPage() {
   const items = (data?.items ?? []) as any[];
 
   return (
-    <div className="mx-auto max-w-2xl p-5 pb-32">
+    <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
       <h1 className="font-display text-3xl font-bold text-pearl">Cart</h1>
       {items.length === 0 ? (
         <div className="mt-10 grid place-items-center rounded-3xl border border-border bg-card p-10 text-center">
