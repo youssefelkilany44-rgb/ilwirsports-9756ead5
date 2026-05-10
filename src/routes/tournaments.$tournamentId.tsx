@@ -149,8 +149,8 @@ function TournamentDetail() {
 
   const tabs: Tab[] =
     tournament.format === "round_robin"
-      ? ["overview", "teams", "standings"]
-      : ["overview", "teams", "bracket"];
+      ? ["overview", "teams", "standings", "leaderboard"]
+      : ["overview", "teams", "bracket", "leaderboard"];
 
   return (
     <div className="min-h-screen pb-24">
