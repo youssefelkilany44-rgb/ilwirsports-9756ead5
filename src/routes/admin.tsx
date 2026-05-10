@@ -40,6 +40,7 @@ const NAV = [
   { to: "/admin/store", label: "Store", icon: ShoppingBag },
   { to: "/admin/orders", label: "Orders", icon: Receipt },
   { to: "/admin/payments", label: "Payments", icon: CreditCard },
+  { to: "/admin/shipping", label: "Shipping", icon: Truck },
   { to: "/admin/featured", label: "Featured", icon: Star },
   { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
   { to: "/admin/qr", label: "DuitNow QR", icon: QrCode },
