@@ -231,7 +231,7 @@ export function DuaSheet({
                 return (
                   <button
                     key={c.key}
-                    onClick={() => setCat(c.key)}
+                    onClick={() => { haptic(active ? 4 : 12); setCat(c.key); }}
                     className={cn(
                       "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] transition",
                       active
