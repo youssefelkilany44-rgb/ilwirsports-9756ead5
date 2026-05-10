@@ -58,10 +58,32 @@ function AdminLoginPage() {
     }
   }
 
-  // If already signed in (e.g. after OAuth redirect), check staff
-  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("return") === "1") {
-    void verifyAndEnter();
-  }
+  // If we just came back from the OAuth redirect (?return=1) — or the user is
+  // already signed in — verify staff once and forward to /admin.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return;
+      try {
+        const res = await checkStaff();
+        if (cancelled) return;
+        if (res?.isStaff) {
+          navigate({ to: "/admin" as any });
+        } else {
+          await supabase.auth.signOut();
+          toast.error("Access denied");
+        }
+      } catch (e: any) {
+        if (!cancelled) toast.error(e?.message ?? "Access denied");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-[#04140d] via-[#03110b] to-[#02080a] p-6">
