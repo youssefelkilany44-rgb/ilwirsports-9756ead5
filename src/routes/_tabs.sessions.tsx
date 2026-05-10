@@ -36,12 +36,14 @@ const WHEN_OPTIONS = [
 ] as const;
 
 function SessionsPage() {
+  const { highlight } = Route.useSearch();
   const geo = useGeoStore();
   const [sportId, setSportId] = useState<string | null>(null);
   const [fee, setFee] = useState<"any" | "free" | "paid">("any");
   const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">("any");
   const [query, setQuery] = useState("");
   const [showMap, setShowMap] = useState(false);
+  const highlightRef = useRef<HTMLAnchorElement | null>(null);
 
   useEffect(() => {
     if (geo.status === "idle") geo.request();
