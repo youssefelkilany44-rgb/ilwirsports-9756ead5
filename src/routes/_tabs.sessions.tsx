@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Search, Plus, MapPinned, Loader2, MapPin, Users, Clock } from "lucide-react";
@@ -10,6 +10,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 
 export const Route = createFileRoute("/_tabs/sessions")({
+  validateSearch: (s: Record<string, unknown>) => ({
+    highlight: typeof s.highlight === "string" ? s.highlight : undefined,
+    filter: typeof s.filter === "string" ? s.filter : undefined,
+  }),
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getSession();
@@ -32,12 +36,14 @@ const WHEN_OPTIONS = [
 ] as const;
 
 function SessionsPage() {
+  const { highlight } = Route.useSearch();
   const geo = useGeoStore();
   const [sportId, setSportId] = useState<string | null>(null);
   const [fee, setFee] = useState<"any" | "free" | "paid">("any");
   const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">("any");
   const [query, setQuery] = useState("");
   const [showMap, setShowMap] = useState(false);
+  const highlightRef = useRef<HTMLAnchorElement | null>(null);
 
   useEffect(() => {
     if (geo.status === "idle") geo.request();
@@ -77,6 +83,14 @@ function SessionsPage() {
         .map((s: any) => ({ id: s.id, lat: s.lat, lng: s.lng, title: s.title })),
     [list],
   );
+
+  useEffect(() => {
+    if (!highlight || !list.length) return;
+    const t = setTimeout(() => {
+      highlightRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 80);
+    return () => clearTimeout(t);
+  }, [highlight, list.length]);
 
   return (
     <div className="pb-24">
@@ -165,7 +179,12 @@ function SessionsPage() {
           </div>
         )}
         {list.map((s: any) => (
-          <SessionRow key={s.id} s={s} />
+          <SessionRow
+            key={s.id}
+            s={s}
+            highlighted={highlight === s.id}
+            innerRef={highlight === s.id ? highlightRef : undefined}
+          />
         ))}
       </section>
 
@@ -204,13 +223,27 @@ function Pill({
   );
 }
 
-function SessionRow({ s }: { s: any }) {
+function SessionRow({
+  s,
+  highlighted,
+  innerRef,
+}: {
+  s: any;
+  highlighted?: boolean;
+  innerRef?: React.Ref<HTMLAnchorElement>;
+}) {
   const start = new Date(s.start_at);
   return (
     <Link
+      ref={innerRef as any}
       to="/sessions/$sessionId"
       params={{ sessionId: s.id }}
-      className="block rounded-3xl border border-border bg-card p-4 transition hover:border-emerald-core/40"
+      className={cn(
+        "block rounded-3xl border bg-card p-4 transition hover:border-emerald-core/40",
+        highlighted
+          ? "border-emerald-core ring-2 ring-emerald-core/40 shadow-emerald-soft animate-pulse"
+          : "border-border",
+      )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
