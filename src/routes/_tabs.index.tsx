@@ -32,7 +32,10 @@ function HomePage() {
         </h1>
       </section>
 
-      <LiveNearYou count={4} />
+      <LiveNearYou
+        count={sessions.filter((s) => s.live).length}
+        liveSessionId={sessions.find((s) => s.live)?.id}
+      />
 
       {/* Quick stats */}
       <section className="mx-5 mt-5 grid grid-cols-3 gap-2.5">
