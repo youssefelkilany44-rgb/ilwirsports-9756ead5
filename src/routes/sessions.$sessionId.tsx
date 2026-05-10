@@ -133,7 +133,7 @@ function SessionDetailPage() {
   const end = s.end_at ? new Date(s.end_at) : null;
 
   return (
-    <div className="min-h-screen bg-background pb-32">
+    <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <Link to="/sessions" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist">
           <ArrowLeft className="h-4 w-4" />
