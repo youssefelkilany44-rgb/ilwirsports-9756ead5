@@ -64,60 +64,162 @@ export const Route = createFileRoute("/admin")({
   ),
 });
 
-const NAV = [
-  { to: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { to: "/admin/analytics", label: "Analytics", icon: LineChart },
-  { to: "/admin/reports", label: "Reports", icon: Flag },
-  { to: "/admin/users", label: "Users", icon: Users },
-  { to: "/admin/roles", label: "Roles", icon: ShieldCheck },
-  { to: "/admin/sponsors", label: "Sponsors", icon: Building2 },
-  { to: "/admin/store", label: "Store", icon: ShoppingBag },
-  { to: "/admin/orders", label: "Orders", icon: Receipt },
-  { to: "/admin/payments", label: "Payments", icon: CreditCard },
-  { to: "/admin/shipping", label: "Shipping", icon: Truck },
-  { to: "/admin/featured", label: "Featured", icon: Star },
-  { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
-  { to: "/admin/qr", label: "DuitNow QR", icon: QrCode },
+const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: any; exact?: boolean }[] }[] = [
+  {
+    label: "Overview",
+    items: [
+      { to: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
+      { to: "/admin/analytics", label: "Analytics", icon: LineChart },
+      { to: "/admin/reports", label: "Reports", icon: Flag },
+    ],
+  },
+  {
+    label: "Community",
+    items: [
+      { to: "/admin/users", label: "Users", icon: Users },
+      { to: "/admin/roles", label: "Roles", icon: ShieldCheck },
+      { to: "/admin/sponsors", label: "Sponsors", icon: Building2 },
+      { to: "/admin/featured", label: "Featured", icon: Star },
+      { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
+    ],
+  },
+  {
+    label: "Commerce",
+    items: [
+      { to: "/admin/store", label: "Store", icon: ShoppingBag },
+      { to: "/admin/orders", label: "Orders", icon: Receipt },
+      { to: "/admin/payments", label: "Payments", icon: CreditCard },
+      { to: "/admin/shipping", label: "Shipping", icon: Truck },
+      { to: "/admin/qr", label: "DuitNow QR", icon: QrCode },
+    ],
+  },
 ];
+
+function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) {
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center gap-2 px-5 pb-6 pt-5">
+        <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-emerald-400/30 to-emerald-700/20 ring-1 ring-emerald-400/30">
+          <span className="font-display text-sm font-black text-emerald-200">IL</span>
+        </div>
+        <div className="min-w-0">
+          <p className="font-display text-sm font-bold tracking-wide text-emerald-100">ILWIR Admin</p>
+          <p className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/40">Operations</p>
+        </div>
+      </div>
+
+      <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-4">
+        {NAV_SECTIONS.map((section) => (
+          <div key={section.label}>
+            <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/30">
+              {section.label}
+            </p>
+            <div className="flex flex-col gap-0.5">
+              {section.items.map((n) => (
+                <Link
+                  key={n.to}
+                  to={n.to as any}
+                  onClick={onNavigate}
+                  activeOptions={{ exact: !!n.exact }}
+                  className="group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-emerald-100/60 transition-colors hover:bg-emerald-500/5 hover:text-emerald-50"
+                  activeProps={{
+                    className:
+                      "bg-emerald-500/10 text-emerald-50 ring-1 ring-inset ring-emerald-400/20 shadow-[inset_2px_0_0_0_rgb(52,211,153)]",
+                  }}
+                >
+                  <n.icon className="h-4 w-4 text-emerald-300/70 transition group-hover:text-emerald-200" />
+                  <span className="truncate">{n.label}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      <div className="border-t border-emerald-900/30 px-3 py-3">
+        <button
+          onClick={onLogout}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-emerald-200/60 transition hover:bg-rose-500/10 hover:text-rose-200"
+        >
+          <LogOut className="h-4 w-4" /> Sign out
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function AdminShell() {
   const navigate = useNavigate();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
   async function logout() {
     await supabase.auth.signOut();
     navigate({ to: "/admin/login" as any });
   }
+
   return (
-    <div className="min-h-dvh bg-[#02080a] text-emerald-50">
-      <div className="mx-auto flex max-w-7xl">
-        <aside className="hidden md:flex w-60 shrink-0 flex-col border-r border-emerald-900/30 bg-black/40 p-4 min-h-dvh sticky top-0">
-          <div className="mb-6 px-2">
-            <p className="font-display text-lg font-bold tracking-wide text-emerald-200">ILWIR Admin</p>
-            <p className="text-[11px] text-emerald-200/40">Staff console</p>
-          </div>
-          <nav className="flex flex-col gap-1">
-            {NAV.map((n) => (
-              <Link
-                key={n.to}
-                to={n.to as any}
-                activeOptions={{ exact: !!n.exact }}
-                className="group flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-emerald-100/70 hover:bg-emerald-500/10 hover:text-emerald-50"
-                activeProps={{ className: "bg-emerald-500/15 text-emerald-50 ring-1 ring-emerald-400/30" }}
-              >
-                <n.icon className="h-4 w-4" />
-                {n.label}
-              </Link>
-            ))}
-          </nav>
-          <button
-            onClick={logout}
-            className="mt-auto flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-emerald-200/60 hover:bg-rose-500/10 hover:text-rose-200"
-          >
-            <LogOut className="h-4 w-4" /> Sign out
-          </button>
+    <div className="min-h-dvh bg-[#02080a] text-emerald-50 [background-image:radial-gradient(60rem_40rem_at_-10%_-10%,rgba(16,185,129,0.06),transparent_60%),radial-gradient(50rem_30rem_at_110%_10%,rgba(16,185,129,0.04),transparent_60%)]">
+      <div className="flex">
+        {/* Desktop sidebar */}
+        <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-emerald-900/30 bg-black/50 backdrop-blur-xl md:flex md:flex-col">
+          <SidebarBody onLogout={logout} />
         </aside>
-        <main className="flex-1 min-w-0">
-          <Outlet />
-        </main>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Top header */}
+          <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-emerald-900/30 bg-[#02080a]/80 px-4 backdrop-blur-xl md:px-6">
+            {/* Mobile menu */}
+            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+              <SheetTrigger asChild>
+                <button
+                  className="grid h-9 w-9 place-items-center rounded-lg border border-emerald-900/40 bg-black/40 text-emerald-200 hover:bg-emerald-500/10 md:hidden"
+                  aria-label="Open menu"
+                >
+                  <Menu className="h-4 w-4" />
+                </button>
+              </SheetTrigger>
+              <SheetContent
+                side="left"
+                className="w-72 border-emerald-900/40 bg-[#02080a] p-0 text-emerald-50"
+              >
+                <SidebarBody onLogout={logout} onNavigate={() => setMobileOpen(false)} />
+              </SheetContent>
+            </Sheet>
+
+            {/* Search */}
+            <div className="relative flex max-w-md flex-1 items-center">
+              <Search className="pointer-events-none absolute left-3 h-4 w-4 text-emerald-200/40" />
+              <input
+                type="text"
+                placeholder="Search users, orders, clubs…"
+                className="h-9 w-full rounded-lg border border-emerald-900/40 bg-black/40 pl-9 pr-12 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none focus:ring-1 focus:ring-emerald-400/30"
+              />
+              <kbd className="pointer-events-none absolute right-2 hidden items-center gap-1 rounded border border-emerald-900/40 bg-black/40 px-1.5 py-0.5 text-[10px] text-emerald-200/40 sm:inline-flex">
+                <Command className="h-3 w-3" />K
+              </kbd>
+            </div>
+
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                aria-label="Notifications"
+                className="relative grid h-9 w-9 place-items-center rounded-lg border border-emerald-900/40 bg-black/40 text-emerald-200 transition hover:bg-emerald-500/10"
+              >
+                <Bell className="h-4 w-4" />
+                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+              </button>
+              <div className="hidden h-9 items-center gap-2 rounded-lg border border-emerald-900/40 bg-black/40 px-2.5 sm:flex">
+                <div className="grid h-6 w-6 place-items-center rounded-full bg-emerald-500/20 text-[11px] font-bold text-emerald-200">
+                  A
+                </div>
+                <span className="text-xs text-emerald-200/70">Staff</span>
+              </div>
+            </div>
+          </header>
+
+          <main className="min-w-0 flex-1 animate-fade-in">
+            <Outlet />
+          </main>
+        </div>
       </div>
     </div>
   );
