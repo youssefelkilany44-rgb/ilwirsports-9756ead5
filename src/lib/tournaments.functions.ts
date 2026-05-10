@@ -224,6 +224,25 @@ export const updateMatchScore = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase } = context;
+
+    if (data.completed) {
+      const { data: m } = await supabase
+        .from("tournament_matches")
+        .select("tournament_id")
+        .eq("id", data.match_id)
+        .single();
+      if (m?.tournament_id) {
+        const { data: t } = await supabase
+          .from("tournaments")
+          .select("format")
+          .eq("id", m.tournament_id)
+          .single();
+        if (t?.format === "single_elim" && data.home_score === data.away_score) {
+          throw new Error("Knockout matches cannot end in a tie");
+        }
+      }
+    }
+
     const update: {
       home_score: number;
       away_score: number;
@@ -233,12 +252,65 @@ export const updateMatchScore = createServerFn({ method: "POST" })
       away_score: data.away_score,
     };
     if (data.completed) update.completed_at = new Date().toISOString();
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("tournament_matches")
       .update(update)
-      .eq("id", data.match_id);
+      .eq("id", data.match_id)
+      .select("tournament_id")
+      .single();
     if (error) throw new Error(error.message);
+
+    if (data.completed && updated?.tournament_id) {
+      const { count: pending } = await supabase
+        .from("tournament_matches")
+        .select("id", { count: "exact", head: true })
+        .eq("tournament_id", updated.tournament_id)
+        .is("completed_at", null);
+      if ((pending ?? 0) === 0) {
+        await supabase
+          .from("tournaments")
+          .update({ status: "completed" })
+          .eq("id", updated.tournament_id);
+      }
+    }
     return { ok: true };
+  });
+
+export const getLeaderboard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ tournament_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { data: matches } = await supabase
+      .from("tournament_matches")
+      .select("mvp_user_id, home_team_id, away_team_id, home_score, away_score, completed_at")
+      .eq("tournament_id", data.tournament_id)
+      .not("completed_at", "is", null);
+
+    const mvpCounts = new Map<string, number>();
+    for (const m of matches ?? []) {
+      if (m.mvp_user_id) mvpCounts.set(m.mvp_user_id, (mvpCounts.get(m.mvp_user_id) ?? 0) + 1);
+    }
+    const userIds = [...mvpCounts.keys()];
+    let profiles: { id: string; display_name: string | null; avatar_url: string | null }[] = [];
+    if (userIds.length) {
+      const { data: ps } = await supabase
+        .from("profiles")
+        .select("id, display_name, avatar_url")
+        .in("id", userIds);
+      profiles = ps ?? [];
+    }
+    const profById = new Map(profiles.map((p) => [p.id, p]));
+    const mvps = [...mvpCounts.entries()]
+      .map(([id, count]) => ({
+        user_id: id,
+        count,
+        display_name: profById.get(id)?.display_name ?? "Player",
+        avatar_url: profById.get(id)?.avatar_url ?? null,
+      }))
+      .sort((a, b) => b.count - a.count);
+
+    return { mvps };
   });
 
 export const castMvpVote = createServerFn({ method: "POST" })

@@ -9,9 +9,11 @@ import {
   registerTeam,
   withdrawTeam,
   generateBracket,
+  getLeaderboard,
 } from "@/lib/tournaments.functions";
 import { Bracket } from "@/components/tournaments/Bracket";
 import { StandingsTable } from "@/components/tournaments/StandingsTable";
+import { LeaderboardList } from "@/components/tournaments/LeaderboardList";
 import type { MatchRow } from "@/components/tournaments/MatchCard";
 
 export const Route = createFileRoute("/tournaments/$tournamentId")({
@@ -19,7 +21,7 @@ export const Route = createFileRoute("/tournaments/$tournamentId")({
   component: TournamentDetail,
 });
 
-type Tab = "overview" | "teams" | "bracket" | "standings";
+type Tab = "overview" | "teams" | "bracket" | "standings" | "leaderboard";
 
 function TournamentDetail() {
   const { tournamentId } = Route.useParams();
@@ -36,6 +38,7 @@ function TournamentDetail() {
   const reg = useServerFn(registerTeam);
   const withdraw = useServerFn(withdrawTeam);
   const generate = useServerFn(generateBracket);
+  const fetchLeaderboard = useServerFn(getLeaderboard);
 
   const { data: tournament } = useQuery({
     queryKey: ["t", tournamentId],
@@ -75,6 +78,14 @@ function TournamentDetail() {
     },
   });
 
+  const { data: leaderboard } = useQuery({
+    queryKey: ["t-leaderboard", tournamentId],
+    queryFn: async () => {
+      const res = await fetchLeaderboard({ data: { tournament_id: tournamentId } });
+      return res.mvps;
+    },
+  });
+
   // realtime
   useEffect(() => {
     const ch = supabase
@@ -82,7 +93,11 @@ function TournamentDetail() {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "tournament_matches", filter: `tournament_id=eq.${tournamentId}` },
-        () => qc.invalidateQueries({ queryKey: ["t-matches", tournamentId] }),
+        () => {
+          qc.invalidateQueries({ queryKey: ["t-matches", tournamentId] });
+          qc.invalidateQueries({ queryKey: ["t-leaderboard", tournamentId] });
+          qc.invalidateQueries({ queryKey: ["t", tournamentId] });
+        },
       )
       .subscribe();
     return () => {
@@ -134,8 +149,8 @@ function TournamentDetail() {
 
   const tabs: Tab[] =
     tournament.format === "round_robin"
-      ? ["overview", "teams", "standings"]
-      : ["overview", "teams", "bracket"];
+      ? ["overview", "teams", "standings", "leaderboard"]
+      : ["overview", "teams", "bracket", "leaderboard"];
 
   return (
     <div className="min-h-screen pb-24">
@@ -287,6 +302,10 @@ function TournamentDetail() {
               ))}
             </div>
           </div>
+        )}
+
+        {tab === "leaderboard" && (
+          <LeaderboardList mvps={leaderboard ?? []} />
         )}
       </div>
     </div>
