@@ -40,13 +40,14 @@ function ShippingPage() {
     rate_cents: 0,
     free_above_cents: null,
     currency: "MYR",
+    label: "",
   });
 
   const save = useMutation({
     mutationFn: (r: Row) => upsert({ data: r as any }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-shipping"] });
-      setDraft({ region: "MY", rate_cents: 0, free_above_cents: null, currency: "MYR" });
+      setDraft({ region: "MY", rate_cents: 0, free_above_cents: null, currency: "MYR", label: "" });
     },
   });
   const remove = useMutation({
