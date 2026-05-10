@@ -1,0 +1,115 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { getCart, updateCartItem } from "@/lib/cart.functions";
+import { Trash2, Minus, Plus, ShoppingBag, ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+export const Route = createFileRoute("/cart")({
+  head: () => ({ meta: [{ title: "Cart — ILWIR" }] }),
+  component: CartPage,
+});
+
+function fmt(cents: number, c = "MYR") {
+  return new Intl.NumberFormat("en-MY", { style: "currency", currency: c }).format(cents / 100);
+}
+
+function CartPage() {
+  const fetchCart = useServerFn(getCart);
+  const updateItem = useServerFn(updateCartItem);
+  const qc = useQueryClient();
+  const nav = useNavigate();
+
+  const { data, isLoading } = useQuery({ queryKey: ["cart"], queryFn: () => fetchCart() });
+  const mut = useMutation({
+    mutationFn: (v: { id: string; quantity: number }) => updateItem({ data: v }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["cart"] }),
+  });
+
+  if (isLoading) return <div className="p-8 text-mist">Loading…</div>;
+  const items = (data?.items ?? []) as any[];
+
+  return (
+    <div className="mx-auto max-w-2xl p-5 pb-32">
+      <h1 className="font-display text-3xl font-bold text-pearl">Cart</h1>
+      {items.length === 0 ? (
+        <div className="mt-10 grid place-items-center rounded-3xl border border-border bg-card p-10 text-center">
+          <ShoppingBag className="h-10 w-10 text-mist" />
+          <p className="mt-3 text-sm text-mist">Your cart is empty.</p>
+          <Link to="/store" className="mt-4 text-xs uppercase tracking-[0.2em] text-emerald-400">
+            Browse store
+          </Link>
+        </div>
+      ) : (
+        <div className="mt-5 space-y-3">
+          {items.map((it) => {
+            const v = it.product_variants;
+            const p = v?.products;
+            const img = p?.product_images?.[0]?.url;
+            const price = v?.price_cents ?? p?.price_cents ?? 0;
+            return (
+              <div key={it.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3">
+                <div className="h-20 w-20 overflow-hidden rounded-xl bg-onyx/40">
+                  {img && <img src={img} alt="" className="h-full w-full object-cover" />}
+                </div>
+                <div className="flex flex-1 flex-col">
+                  <p className="font-semibold text-pearl">{p?.title}</p>
+                  <p className="text-xs text-mist">
+                    {[v?.size, v?.color].filter(Boolean).join(" / ")}
+                  </p>
+                  <p className="mt-auto text-sm font-bold text-pearl">{fmt(price * it.quantity)}</p>
+                </div>
+                <div className="flex flex-col items-end gap-2">
+                  <button
+                    onClick={() => mut.mutate({ id: it.id, quantity: 0 })}
+                    className="text-mist hover:text-rose-400"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                  <div className="flex items-center gap-2 rounded-full border border-border px-1">
+                    <button
+                      className="grid h-7 w-7 place-items-center text-mist"
+                      onClick={() => mut.mutate({ id: it.id, quantity: Math.max(1, it.quantity - 1) })}
+                    >
+                      <Minus className="h-3 w-3" />
+                    </button>
+                    <span className="text-sm text-pearl">{it.quantity}</span>
+                    <button
+                      className="grid h-7 w-7 place-items-center text-mist"
+                      onClick={() => mut.mutate({ id: it.id, quantity: it.quantity + 1 })}
+                    >
+                      <Plus className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+
+          <div className="mt-5 rounded-2xl border border-border bg-card p-4 space-y-2">
+            <Row label="Subtotal" value={fmt(data?.subtotal ?? 0)} />
+            <Row label="Shipping" value={data?.shipping ? fmt(data!.shipping) : "Free"} />
+            <div className="my-2 h-px bg-border" />
+            <Row label="Total" value={fmt(data?.total ?? 0)} bold />
+          </div>
+
+          <Button
+            className="mt-5 w-full"
+            onClick={() => nav({ to: "/checkout" })}
+          >
+            Checkout <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
+  return (
+    <div className="flex items-center justify-between">
+      <span className={bold ? "font-bold text-pearl" : "text-sm text-mist"}>{label}</span>
+      <span className={bold ? "font-bold text-pearl" : "text-sm text-pearl"}>{value}</span>
+    </div>
+  );
+}
