@@ -100,6 +100,7 @@ export function VenueMapPicker({
     }
     const ctrl = new AbortController();
     setLoading(true);
+    const startedAt = performance.now();
     const center = mapRef.current?.getCenter();
     const viewbox = center
       ? `${center.lng - 1},${center.lat + 1},${center.lng + 1},${center.lat - 1}`
@@ -129,9 +130,22 @@ export function VenueMapPicker({
         });
         setSuggestions(mapped);
         setHighlight(0);
+        track("venue_search_query", {
+          query: debounced,
+          query_length: debounced.length,
+          results_count: mapped.length,
+          duration_ms: Math.round(performance.now() - startedAt),
+          has_user_location: !!userLoc,
+        });
       })
       .catch((e) => {
-        if (e?.name !== "AbortError") setSuggestions([]);
+        if (e?.name !== "AbortError") {
+          setSuggestions([]);
+          track("venue_search_error", {
+            query: debounced,
+            message: String(e?.message ?? e),
+          });
+        }
       })
       .finally(() => setLoading(false));
 
