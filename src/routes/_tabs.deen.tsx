@@ -48,15 +48,6 @@ export const Route = createFileRoute("/_tabs/deen")({
   component: DeenPage,
 });
 
-type Dua = {
-  id: string;
-  slug: string;
-  title: string;
-  arabic: string;
-  transliteration: string | null;
-  meaning: string | null;
-  category: string | null;
-};
 type Card = {
   id: string;
   ayah_ref: string;
