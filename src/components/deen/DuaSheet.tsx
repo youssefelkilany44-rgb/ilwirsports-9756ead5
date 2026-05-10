@@ -313,7 +313,7 @@ export function DuaSheet({
                                   <Share2 className="h-4 w-4" />
                                 </button>
                                 <button
-                                  onClick={() => onToggleBookmark(d.id, !saved)}
+                                  onClick={() => { haptic(saved ? 6 : [10, 30, 14]); onToggleBookmark(d.id, !saved); }}
                                   className={cn(
                                     "grid h-8 w-8 place-items-center rounded-full border transition",
                                     saved
