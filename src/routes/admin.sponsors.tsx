@@ -209,8 +209,9 @@ function SponsorsPage() {
       const ext = (file.name.split(".").pop() || "webp").toLowerCase();
       const { signedUrl, publicUrl } = await getUpload({ data: { kind, ext } });
 
-      // Auto-retry transient network errors with limited exponential backoff.
-      // Validation errors (4xx) and AbortError are NOT retried — surfaced for manual Retry.
+      // Auto-retry transient failures with limited exponential backoff.
+      // Retry only on: network errors, HTTP 429 (rate-limit), and HTTP 5xx (server).
+      // Do NOT retry: 4xx validation errors (other than 429) or AbortError — surfaced for manual Retry.
       const MAX_ATTEMPTS = 3;
       const backoffMs = [600, 1600, 3500];
       let lastErr: any;
@@ -227,14 +228,40 @@ function SponsorsPage() {
         } catch (e: any) {
           lastErr = e;
           if (e?.name === "AbortError") throw e;
-          const m: string = e?.message ?? "";
-          const transient =
-            m.startsWith("Network error") || /Upload failed \(5\d\d\)/.test(m);
-          if (!transient || attempt === MAX_ATTEMPTS) throw e;
-          setLiveMessage(
-            `${kind} upload hit a network error. Retrying (attempt ${attempt + 1} of ${MAX_ATTEMPTS})…`,
+          const status: number | undefined = e?.status;
+          const isNetwork = !!e?.isNetwork || /^Network error/.test(e?.message ?? "");
+          const isRateLimit = status === 429;
+          const isServer = typeof status === "number" && status >= 500 && status < 600;
+          const transient = isNetwork || isRateLimit || isServer;
+
+          if (!transient) throw e; // 4xx (except 429) — surface immediately
+          if (attempt === MAX_ATTEMPTS) {
+            const reason = isRateLimit
+              ? `rate limited (HTTP 429)`
+              : isServer
+                ? `server error (HTTP ${status})`
+                : `network error`;
+            const exhausted = new Error(
+              `${kind} upload failed after ${MAX_ATTEMPTS} attempts — ${reason}. Check your connection and tap Retry.`,
+            );
+            throw exhausted;
+          }
+
+          // Honor Retry-After when the server provides it (429/503), capped to keep UX snappy.
+          const serverHint = typeof e?.retryAfter === "number" ? e.retryAfter : 0;
+          const delay = Math.min(
+            Math.max(backoffMs[attempt - 1], serverHint),
+            15_000,
           );
-          await new Promise((r) => setTimeout(r, backoffMs[attempt - 1]));
+          const reasonShort = isRateLimit
+            ? "rate limited"
+            : isServer
+              ? `server error ${status}`
+              : "network error";
+          setLiveMessage(
+            `${kind} upload hit a ${reasonShort}. Retrying in ${Math.round(delay / 1000)}s (attempt ${attempt + 1} of ${MAX_ATTEMPTS})…`,
+          );
+          await new Promise((r) => setTimeout(r, delay));
           if (ctrl.signal.aborted) throw new DOMException("Upload cancelled", "AbortError");
         }
       }
