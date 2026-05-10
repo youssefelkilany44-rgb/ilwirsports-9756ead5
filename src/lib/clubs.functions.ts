@@ -1,0 +1,214 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const slugRe = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$/;
+
+export const createClub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        name: z.string().min(2).max(60),
+        slug: z.string().regex(slugRe),
+        sport_id: z.string().uuid().nullable().optional(),
+        description: z.string().max(1000).optional(),
+        region: z.string().max(80).optional(),
+        logo_url: z.string().url().optional().nullable(),
+        banner_url: z.string().url().optional().nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: club, error } = await supabase
+      .from("clubs")
+      .insert({
+        name: data.name,
+        slug: data.slug,
+        sport_id: data.sport_id ?? null,
+        description: data.description ?? null,
+        region: data.region ?? null,
+        logo_url: data.logo_url ?? null,
+        banner_url: data.banner_url ?? null,
+        owner_id: userId,
+      })
+      .select("id, slug")
+      .single();
+    if (error) throw new Error(error.message);
+    return club;
+  });
+
+export const joinClub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ clubId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { error } = await supabase
+      .from("club_members")
+      .insert({ club_id: data.clubId, user_id: userId, role: "member" });
+    if (error && !error.message.includes("duplicate")) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const leaveClub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ clubId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { error } = await supabase
+      .from("club_members")
+      .delete()
+      .eq("club_id", data.clubId)
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const listMyClubs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const { data: mems } = await supabase
+      .from("club_members")
+      .select("role, club:clubs(id, name, slug, logo_url, banner_url, region, member_count)")
+      .eq("user_id", userId);
+    return (mems ?? []).map((m) => ({ ...(m.club as object), role: m.role }));
+  });
+
+export const listClubs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        search: z.string().max(80).optional(),
+        sport_id: z.string().uuid().optional(),
+        region: z.string().max(80).optional(),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    let q = supabase
+      .from("clubs")
+      .select(
+        "id, name, slug, logo_url, banner_url, region, member_count, sport_id, is_recruiting, description",
+      )
+      .order("member_count", { ascending: false })
+      .limit(60);
+    if (data.search) q = q.ilike("name", `%${data.search}%`);
+    if (data.sport_id) q = q.eq("sport_id", data.sport_id);
+    if (data.region) q = q.eq("region", data.region);
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const getClubDetail = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const [{ data: club }, { data: members }, { data: announcements }, { data: sessions }, { data: rankings }, { data: sponsorRows }] =
+      await Promise.all([
+        supabase.from("clubs").select("*").eq("id", data.id).maybeSingle(),
+        supabase
+          .from("club_members")
+          .select("user_id, role, joined_at, profiles:profiles(display_name, avatar_url)")
+          .eq("club_id", data.id),
+        supabase
+          .from("club_announcements")
+          .select("*")
+          .eq("club_id", data.id)
+          .order("pinned", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(20),
+        supabase
+          .from("sessions")
+          .select("id, title, start_at, venue_name, capacity")
+          .eq("club_id", data.id)
+          .gte("start_at", new Date().toISOString())
+          .order("start_at", { ascending: true })
+          .limit(10),
+        supabase
+          .from("club_rankings")
+          .select("user_id, points, wins, losses, mvp_count, profiles:profiles(display_name, avatar_url)")
+          .eq("club_id", data.id)
+          .order("points", { ascending: false })
+          .limit(20),
+        supabase
+          .from("club_sponsors")
+          .select("sponsor:sponsors(id, name, logo_url, website, tier)")
+          .eq("club_id", data.id),
+      ]);
+
+    if (!club) throw new Error("Club not found");
+
+    const myMember = (members ?? []).find((m) => m.user_id === userId);
+    return {
+      club,
+      members: members ?? [],
+      announcements: announcements ?? [],
+      sessions: sessions ?? [],
+      rankings: rankings ?? [],
+      sponsors: (sponsorRows ?? []).map((r) => r.sponsor),
+      meRole: myMember?.role ?? null,
+    };
+  });
+
+export const postAnnouncement = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        clubId: z.string().uuid(),
+        title: z.string().min(2).max(100),
+        body: z.string().max(2000).optional(),
+        pinned: z.boolean().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { error } = await supabase.from("club_announcements").insert({
+      club_id: data.clubId,
+      author_id: userId,
+      title: data.title,
+      body: data.body ?? null,
+      pinned: !!data.pinned,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteAnnouncement = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { error } = await supabase.from("club_announcements").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const updateMemberRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        clubId: z.string().uuid(),
+        userId: z.string().uuid(),
+        role: z.enum(["owner", "admin", "member"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { error } = await supabase
+      .from("club_members")
+      .update({ role: data.role })
+      .eq("club_id", data.clubId)
+      .eq("user_id", data.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
