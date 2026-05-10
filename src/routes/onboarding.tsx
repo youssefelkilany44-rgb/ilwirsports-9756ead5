@@ -373,3 +373,68 @@ function Step({ title, sub, children }: { title: string; sub: string; children: 
     </>
   );
 }
+
+/**
+ * Debug overlay — surfaces the last tracked analytics event + payload.
+ * Activates when the URL has `?debug=1` or localStorage `ilwir.debug=1`.
+ */
+function AnalyticsDebugOverlay() {
+  const [enabled, setEnabled] = useState(false);
+  const [last, setLast] = useState<AnalyticsEvent | null>(null);
+  const [open, setOpen] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const on =
+      params.get("debug") === "1" ||
+      (() => {
+        try { return localStorage.getItem("ilwir.debug") === "1"; } catch { return false; }
+      })();
+    setEnabled(on);
+    if (!on) return;
+
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<AnalyticsEvent>).detail;
+      if (detail) setLast(detail);
+    };
+    window.addEventListener("ilwir:analytics", handler);
+    return () => window.removeEventListener("ilwir:analytics", handler);
+  }, []);
+
+  if (!enabled) return null;
+
+  return (
+    <div className="fixed bottom-3 left-3 right-3 z-50 max-w-md mx-auto rounded-xl border border-emerald-core/40 bg-onyx/90 backdrop-blur-md p-3 text-[11px] font-mono text-pearl shadow-emerald-soft">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-2"
+      >
+        <span className="text-emerald-glow uppercase tracking-[0.2em] text-[10px]">
+          ▸ Analytics Debug
+        </span>
+        <span className="text-mist">{open ? "hide" : "show"}</span>
+      </button>
+      {open && (
+        <div className="mt-2 space-y-1">
+          {last ? (
+            <>
+              <div>
+                <span className="text-mist">event:</span>{" "}
+                <span className="text-emerald-glow">{last.name}</span>
+              </div>
+              <div className="text-mist">
+                ts: {new Date(last.ts).toLocaleTimeString()}
+              </div>
+              <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-background/60 p-2 text-[10px] leading-tight text-pearl">
+{JSON.stringify(last.props ?? {}, null, 2)}
+              </pre>
+            </>
+          ) : (
+            <div className="text-mist">Waiting for events…</div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
