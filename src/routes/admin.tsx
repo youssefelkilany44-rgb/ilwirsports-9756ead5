@@ -12,6 +12,7 @@ import {
   CreditCard,
   Building2,
   QrCode,
+  Truck,
   LogOut,
 } from "lucide-react";
 
