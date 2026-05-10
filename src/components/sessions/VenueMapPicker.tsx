@@ -59,6 +59,7 @@ export function VenueMapPicker({
       }
       map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
         const { lat, lng } = e.latlng;
+        track("venue_map_pin_drop", { lat, lng });
         placeMarker(lat, lng);
         onChange({ lat, lng, address: value.address });
         reverseGeocode(lat, lng).then((addr) => {
