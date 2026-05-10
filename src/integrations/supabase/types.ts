@@ -338,6 +338,27 @@ export type Database = {
           },
         ]
       }
+      dua_bookmarks: {
+        Row: {
+          created_at: string
+          dua_id: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          dua_id: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          dua_id?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       duas: {
         Row: {
           arabic: string
@@ -1504,6 +1525,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      user_deen_settings: {
+        Row: {
+          dhikr_count: number
+          dhikr_reminder_time: string
+          dhikr_target: number
+          dua_reminder_time: string
+          prayer_reminder_time: string
+          reminders_enabled: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          dhikr_count?: number
+          dhikr_reminder_time?: string
+          dhikr_target?: number
+          dua_reminder_time?: string
+          prayer_reminder_time?: string
+          reminders_enabled?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          dhikr_count?: number
+          dhikr_reminder_time?: string
+          dhikr_target?: number
+          dua_reminder_time?: string
+          prayer_reminder_time?: string
+          reminders_enabled?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       user_roles: {
         Row: {
