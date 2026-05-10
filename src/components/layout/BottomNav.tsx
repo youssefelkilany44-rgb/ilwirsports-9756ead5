@@ -2,14 +2,15 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, Calendar, Shield, BookOpen, ShoppingBag, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const tabs = [
+type Tab = { to: string; label: string; icon: typeof Home; exact?: boolean };
+const tabs: Tab[] = [
   { to: "/", label: "Home", icon: Home, exact: true },
   { to: "/sessions", label: "Sessions", icon: Calendar },
   { to: "/clubs", label: "Clubs", icon: Shield },
   { to: "/deen", label: "Deen", icon: BookOpen },
   { to: "/store", label: "Store", icon: ShoppingBag },
   { to: "/profile", label: "Profile", icon: User },
-] as const;
+];
 
 export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
