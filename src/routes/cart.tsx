@@ -1,9 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { getCart, updateCartItem } from "@/lib/cart.functions";
-import { Trash2, Minus, Plus, ShoppingBag, ArrowRight } from "lucide-react";
+import { Trash2, Minus, Plus, ShoppingBag, ArrowRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FullPageLoader } from "@/components/ui/loading";
 
 export const Route = createFileRoute("/cart")({
   head: () => ({ meta: [{ title: "Cart — ILWIR" }] }),
@@ -20,13 +22,31 @@ function CartPage() {
   const qc = useQueryClient();
   const nav = useNavigate();
 
-  const { data, isLoading } = useQuery({ queryKey: ["cart"], queryFn: () => fetchCart() });
+  const { data, isLoading, isError, refetch, isFetching } = useQuery({
+    queryKey: ["cart"],
+    queryFn: () => fetchCart(),
+  });
   const mut = useMutation({
     mutationFn: (v: { id: string; quantity: number }) => updateItem({ data: v }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["cart"] }),
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ["cart"] });
+      if (v.quantity === 0) toast.success("Removed from cart");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not update cart"),
   });
 
-  if (isLoading) return <div className="p-8 text-mist">Loading…</div>;
+  if (isLoading) return <FullPageLoader label="Loading cart" />;
+  if (isError) {
+    return (
+      <div className="mx-auto max-w-2xl p-8 text-center">
+        <p className="text-sm text-mist">Couldn't load your cart.</p>
+        <Button variant="outline" className="mt-4" onClick={() => refetch()} disabled={isFetching}>
+          <RefreshCw className={isFetching ? "mr-2 h-4 w-4 animate-spin" : "mr-2 h-4 w-4"} />
+          Try again
+        </Button>
+      </div>
+    );
+  }
   const items = (data?.items ?? []) as any[];
 
   return (
@@ -62,20 +82,24 @@ function CartPage() {
                 <div className="flex flex-col items-end gap-2">
                   <button
                     onClick={() => mut.mutate({ id: it.id, quantity: 0 })}
-                    className="text-mist hover:text-rose-400"
+                    disabled={mut.isPending}
+                    className="text-mist hover:text-rose-400 disabled:opacity-50"
+                    aria-label="Remove item"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
                   <div className="flex items-center gap-2 rounded-full border border-border px-1">
                     <button
-                      className="grid h-7 w-7 place-items-center text-mist"
+                      className="grid h-7 w-7 place-items-center text-mist disabled:opacity-50"
+                      disabled={mut.isPending}
                       onClick={() => mut.mutate({ id: it.id, quantity: Math.max(1, it.quantity - 1) })}
                     >
                       <Minus className="h-3 w-3" />
                     </button>
                     <span className="text-sm text-pearl">{it.quantity}</span>
                     <button
-                      className="grid h-7 w-7 place-items-center text-mist"
+                      className="grid h-7 w-7 place-items-center text-mist disabled:opacity-50"
+                      disabled={mut.isPending}
                       onClick={() => mut.mutate({ id: it.id, quantity: it.quantity + 1 })}
                     >
                       <Plus className="h-3 w-3" />

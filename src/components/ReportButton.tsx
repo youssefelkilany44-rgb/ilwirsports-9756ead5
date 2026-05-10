@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import { reportContent } from "@/lib/reports.functions";
 import { Flag } from "lucide-react";
 
@@ -20,27 +21,24 @@ export function ReportButton({
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
   const submit = useServerFn(reportContent);
 
   async function send() {
-    if (!reason.trim()) return;
+    if (!reason.trim()) {
+      toast.error("Please choose a reason");
+      return;
+    }
     setBusy(true);
-    setErr(null);
     try {
       await submit({
         data: { target_type: targetType, target_id: targetId, reason, details: details || undefined },
       });
-      setDone(true);
-      setTimeout(() => {
-        setOpen(false);
-        setDone(false);
-        setReason("");
-        setDetails("");
-      }, 1200);
+      toast.success("Report received. Jazakum Allahu khairan.");
+      setOpen(false);
+      setReason("");
+      setDetails("");
     } catch (e: any) {
-      setErr(e?.message ?? "Failed to submit");
+      toast.error(e?.message ?? "Failed to submit report");
     } finally {
       setBusy(false);
     }
@@ -106,8 +104,7 @@ export function ReportButton({
               />
             </label>
 
-            {err && <p className="mt-2 text-xs text-rose-400">{err}</p>}
-            {done && <p className="mt-2 text-xs text-emerald-300">Thank you — report received.</p>}
+
 
             <div className="mt-5 flex justify-end gap-2">
               <button onClick={() => setOpen(false)} className="rounded-full px-4 py-2 text-sm text-emerald-200/60">
