@@ -482,6 +482,7 @@ export type Database = {
           shipping_name: string | null
           shipping_phone: string | null
           shipping_postcode: string | null
+          shipping_rate_id: string | null
           status: Database["public"]["Enums"]["order_status"]
           subtotal_cents: number
           total_cents: number
@@ -500,6 +501,7 @@ export type Database = {
           shipping_name?: string | null
           shipping_phone?: string | null
           shipping_postcode?: string | null
+          shipping_rate_id?: string | null
           status?: Database["public"]["Enums"]["order_status"]
           subtotal_cents?: number
           total_cents?: number
@@ -518,6 +520,7 @@ export type Database = {
           shipping_name?: string | null
           shipping_phone?: string | null
           shipping_postcode?: string | null
+          shipping_rate_id?: string | null
           status?: Database["public"]["Enums"]["order_status"]
           subtotal_cents?: number
           total_cents?: number
@@ -1124,6 +1127,7 @@ export type Database = {
           currency: string
           free_above_cents: number | null
           id: string
+          label: string | null
           rate_cents: number
           region: string
         }
@@ -1132,6 +1136,7 @@ export type Database = {
           currency?: string
           free_above_cents?: number | null
           id?: string
+          label?: string | null
           rate_cents?: number
           region: string
         }
@@ -1140,6 +1145,7 @@ export type Database = {
           currency?: string
           free_above_cents?: number | null
           id?: string
+          label?: string | null
           rate_cents?: number
           region?: string
         }

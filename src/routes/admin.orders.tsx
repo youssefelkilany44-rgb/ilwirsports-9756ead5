@@ -7,6 +7,8 @@ import {
   updateOrderStatus,
   listOrderPayments,
   updatePaymentStatus,
+  listShippingRates,
+  assignOrderShipping,
 } from "@/lib/admin.functions";
 import { Receipt, CreditCard, ChevronDown, ChevronUp } from "lucide-react";
 
@@ -36,6 +38,8 @@ function OrdersPage() {
   const [open, setOpen] = useState<string | null>(null);
   const list = useServerFn(listOrders);
   const updOrder = useServerFn(updateOrderStatus);
+  const listRates = useServerFn(listShippingRates);
+  const assignShip = useServerFn(assignOrderShipping);
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({
@@ -43,8 +47,19 @@ function OrdersPage() {
     queryFn: () => list({ data: status === "all" ? {} : { status } }),
   });
 
+  const { data: rates } = useQuery({
+    queryKey: ["admin-shipping-rates"],
+    queryFn: () => listRates(),
+  });
+
   const orderMut = useMutation({
     mutationFn: (v: { id: string; status: string }) => updOrder({ data: v }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
+  });
+
+  const shipMut = useMutation({
+    mutationFn: (v: { order_id: string; shipping_rate_id: string | null }) =>
+      assignShip({ data: v }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
   });
 
@@ -118,6 +133,30 @@ function OrdersPage() {
                   {ORDER_STATUSES.map((s) => (
                     <option key={s} value={s}>
                       {s}
+                    </option>
+                  ))}
+                </select>
+                <label className="mt-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
+                  Shipping method
+                </label>
+                <select
+                  value={o.shipping_rate_id ?? ""}
+                  onChange={(e) =>
+                    shipMut.mutate({
+                      order_id: o.id,
+                      shipping_rate_id: e.target.value || null,
+                    })
+                  }
+                  disabled={shipMut.isPending}
+                  className="rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50"
+                >
+                  <option value="">— none —</option>
+                  {(rates ?? []).map((r: any) => (
+                    <option key={r.id} value={r.id}>
+                      {(r.label ?? r.region) + " — " + money(r.rate_cents, r.currency)}
+                      {r.free_above_cents != null
+                        ? ` (free > ${money(r.free_above_cents, r.currency)})`
+                        : ""}
                     </option>
                   ))}
                 </select>

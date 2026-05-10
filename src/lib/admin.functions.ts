@@ -784,6 +784,7 @@ export const upsertShippingRate = createServerFn({ method: "POST" })
     rate_cents: number;
     free_above_cents?: number | null;
     currency?: string;
+    label?: string | null;
   }) =>
     z
       .object({
@@ -792,6 +793,7 @@ export const upsertShippingRate = createServerFn({ method: "POST" })
         rate_cents: z.number().int().min(0),
         free_above_cents: z.number().int().min(0).nullable().optional(),
         currency: z.string().min(3).max(8).optional(),
+        label: z.string().max(120).nullable().optional(),
       })
       .parse(d),
   )
@@ -803,6 +805,7 @@ export const upsertShippingRate = createServerFn({ method: "POST" })
       rate_cents: data.rate_cents,
       free_above_cents: data.free_above_cents ?? null,
       currency: data.currency ?? "MYR",
+      label: data.label ?? null,
     };
     if (data.id) row.id = data.id;
     const { data: out, error } = await supabaseAdmin
@@ -823,6 +826,67 @@ export const deleteShippingRate = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.from("shipping_rates").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+export const assignOrderShipping = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { order_id: string; shipping_rate_id: string | null }) =>
+    z
+      .object({
+        order_id: z.string().uuid(),
+        shipping_rate_id: z.string().uuid().nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+
+    const { data: order, error: oErr } = await supabaseAdmin
+      .from("orders")
+      .select("id, subtotal_cents, currency")
+      .eq("id", data.order_id)
+      .maybeSingle();
+    if (oErr) throw new Error(oErr.message);
+    if (!order) throw new Error("Order not found");
+
+    let shipping_cents = 0;
+    let currency = order.currency ?? "MYR";
+
+    if (data.shipping_rate_id) {
+      const { data: rate, error: rErr } = await supabaseAdmin
+        .from("shipping_rates")
+        .select("id, rate_cents, free_above_cents, currency")
+        .eq("id", data.shipping_rate_id)
+        .maybeSingle();
+      if (rErr) throw new Error(rErr.message);
+      if (!rate) throw new Error("Shipping rate not found");
+      currency = rate.currency ?? currency;
+      if (
+        rate.free_above_cents != null &&
+        (order.subtotal_cents ?? 0) >= rate.free_above_cents
+      ) {
+        shipping_cents = 0;
+      } else {
+        shipping_cents = rate.rate_cents ?? 0;
+      }
+    }
+
+    const total_cents = (order.subtotal_cents ?? 0) + shipping_cents;
+    const { data: updated, error: uErr } = await supabaseAdmin
+      .from("orders")
+      .update({
+        shipping_rate_id: data.shipping_rate_id,
+        shipping_cents,
+        currency,
+        total_cents,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", data.order_id)
+      .select("*")
+      .single();
+    if (uErr) throw new Error(uErr.message);
+    return updated;
   });
 
 // ============ PAYMENT STATUS ============

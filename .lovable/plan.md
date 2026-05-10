@@ -1,149 +1,47 @@
-## Root cause of `ERR_TOO_MANY_REDIRECTS` on `/admin`
+## Goal
+On the Admin → Orders page, each order gets a "Shipping method" dropdown listing all configured shipping rates. Selecting one assigns it to the order, updates `shipping_cents`/`currency`, and recomputes `total_cents`.
 
-Two compounding bugs make `/admin` ↔ `/admin/login` bounce forever:
+## Database (migration)
+1. Extend `shipping_rates` with a human label so options read clearly in the dropdown:
+   - `label text` (nullable) — e.g. "West Malaysia Standard", "East Malaysia", "Singapore Express".
+2. Add to `orders`:
+   - `shipping_rate_id uuid` (nullable) — references the chosen rate (no FK constraint to keep it loose, matching existing schema style).
+3. No RLS changes — `orders update admin` already covers admin writes; `shipping_rates read` is public.
 
-1. **Server functions never receive a bearer token from the browser.**
-   `src/integrations/supabase/auth-middleware.ts` requires every protected
-   server fn to carry `Authorization: Bearer <jwt>`. There is no client-side
-   wiring that attaches that header — so every call to `getStaffRole()` (and
-   every other authenticated server fn) returns `401`.
+(No data backfill required; existing orders keep their current `shipping_cents` until an admin picks a method.)
 
-2. **`/admin` `beforeLoad` treats any failure as "not staff".**
-   In `src/routes/admin.tsx`, `beforeLoad` calls `getStaffRole()`, the call
-   401s, the catch block redirects to `/admin/login`. After login the user
-   navigates back to `/admin`, the same 401 happens, redirect again. SSR
-   running `beforeLoad` with no session compounds it into HTTP-level
-   redirects → `ERR_TOO_MANY_REDIRECTS`.
+## Server functions (`src/lib/admin.functions.ts`)
+1. `listShippingRates` already exists — reuse it (admin only). Update `upsertShippingRate` validator to accept optional `label`.
+2. New `assignOrderShipping({ order_id, shipping_rate_id })`:
+   - Staff-gated (`admin`, `super_admin`, `store_manager`).
+   - Loads the rate, computes effective shipping cost (apply `free_above_cents` against current `subtotal_cents`).
+   - Updates the order with `shipping_rate_id`, `shipping_cents`, `currency` (from the rate), and `total_cents = subtotal_cents + shipping_cents`.
+   - Returns the updated order.
+   - Allow `shipping_rate_id: null` to clear the assignment (sets `shipping_cents = 0`).
 
-Secondary issues observed during exploration:
+Note: the existing `orders_recompute_totals` trigger only fires on `order_items` changes and only for `pending`/`pending_review` statuses, so it will not fight this manual assignment.
 
-- `admin/login` auto-fires `verifyAndEnter()` during render when `?return=1`
-  is in the URL — this runs on every re-render, can navigate while the page
-  is still loading, and races the OAuth callback.
-- `_tabs` `beforeLoad` runs `supabase.auth.getSession()` during SSR (where
-  `localStorage` does not exist) and may throw before the client hydrates.
-- No global pending UI while the Supabase session restores from storage,
-  which is the underlying cause the user describes as "loading forever" or
-  "buttons don't respond on first paint".
+## Admin Orders UI (`src/routes/admin.orders.tsx`)
+Keep existing layout/styling. In the right-hand control column for each order, add (above or below the fulfillment status select):
 
-## What this plan changes (logic only — no UI redesign)
+- Label: "Shipping method"
+- `<select>` populated from `listShippingRates` (single shared query at page level), showing `{label ?? region} — {money(rate_cents)}{free_above_cents ? ` (free > X)` : ""}`, plus an "— none —" option.
+- `value` bound to `o.shipping_rate_id`.
+- onChange → `assignOrderShipping` mutation, then invalidate `["admin-orders"]` so totals refresh.
 
-### 1. Attach Supabase bearer token to every server-fn call
+`listOrders` already returns `shipping_cents`; extend its select string to include `shipping_rate_id` so the dropdown shows current selection.
 
-Create a new client-only middleware module and register it globally so
-`createServerFn` requests include the live Supabase access token.
+## Admin Shipping page (`src/routes/admin.shipping.tsx`)
+Add a `label` text input to the create/edit form so admins can name each method. Show the label in the list. (No structural redesign.)
 
-```text
-src/integrations/supabase/server-fn-fetch.client.ts   (NEW)
-src/start.ts                                          (register middleware)
-```
+## Verification
+1. Create two shipping rates with labels (e.g. "West MY Standard 8.00", "Express 18.00").
+2. Open an order on `/admin/orders` → method dropdown lists both, shows "— none —" by default.
+3. Pick "Express" → row refreshes: shipping line = 18.00, total updates.
+4. Switch to "West MY Standard" → totals recompute.
+5. Choose "— none —" → shipping returns to 0.
+6. Refresh page → selection persists (reads `shipping_rate_id`).
 
-The middleware:
-- reads `supabase.auth.getSession()` on the client phase,
-- if a session exists, calls `next({ headers: { Authorization: 'Bearer <token>' } })`,
-- on the server phase it is a no-op.
-
-This single fix makes `getStaffRole`, `listOrders`, `listShippingRates`,
-`updatePaymentStatus`, `adjustVariantStock`, etc. work end-to-end.
-
-### 2. Stop the `/admin` ↔ `/admin/login` loop
-
-Rewrite the guards so they:
-- skip on SSR (`if (typeof window === 'undefined') return;`),
-- await `supabase.auth.getSession()` (hydrates from storage) before any
-  staff check,
-- only redirect on a genuine "no session" or "not staff" result — never
-  on a network error,
-- distinguish `isRedirect(e)` from real errors when re-throwing.
-
-```text
-src/routes/admin.tsx          // beforeLoad: SSR guard, hydrate session,
-                              //   call getStaffRole; if it throws non-401,
-                              //   render error instead of redirecting
-src/routes/admin.login.tsx    // remove inline `void verifyAndEnter()` from
-                              //   render; move to a useEffect that runs
-                              //   once when ?return=1 is present
-src/routes/auth.callback.tsx  // ensure session is set before navigating
-```
-
-### 3. Centralized auth-ready hook (no new UI)
-
-Add `src/hooks/use-auth.ts` exporting `useAuthReady()` that returns
-`{ user, isReady, isStaff }`. Components that need auth-aware behavior
-(buttons that require sign-in, gated mutations) can read `isReady` to
-disable themselves until hydration completes — preventing the "click does
-nothing on first paint" symptom without changing layout.
-
-### 4. Tighten existing route guards
-
-- `_tabs.tsx`: replace direct `getSession()` race with the new auth-ready
-  flow; keep redirecting unauthenticated users to `/login`.
-- `admin.payments.tsx`, `admin.qr.tsx`: same pattern as `admin.tsx` so they
-  behave consistently and never short-circuit on transient 401s.
-- `login.tsx`: keep `onAuthStateChange` but only navigate after `isReady`
-  to avoid a flash that re-triggers the listener.
-
-### 5. Logout, session persistence, role checks
-
-- Add `logout()` helper in `use-auth.ts` that calls `supabase.auth.signOut()`
-  then `router.invalidate()` so query caches re-fetch.
-- Persistence is already correct (`persistSession: true, autoRefreshToken: true`)
-  — no change needed there.
-- Role checks continue to use `user_roles` via the existing
-  `is_staff` SQL function; nothing schema-side changes.
-
-### 6. Interaction & navigation audit (logic only)
-
-After the auth fix lands the visible "dead button" symptoms should mostly
-clear. To be thorough, this plan reserves a follow-up pass to:
-
-- replace any remaining `<a href="#">` placeholders with real `<Link>`
-  navigation to detail routes that already exist (sessions, clubs,
-  tournaments, products),
-- ensure each bottom-tab item in `AppShell` uses `<Link to="..." />` (not
-  `<button>` with no handler),
-- verify modals/sheets close on backdrop click and `Esc`,
-- fix any `pointer-events-none` / stacking-context issues by checking
-  z-index of the `<Toaster />` and overlay layers (no style redesign,
-  only surgical class tweaks where an overlay actually blocks taps),
-- remove any `console.error` / `undefined function` references discovered
-  during the pass.
-
-This audit pass is logic-only and will not alter colors, spacing, or
-component visuals.
-
-## Files touched (summary)
-
-```text
-NEW:   src/integrations/supabase/server-fn-fetch.client.ts
-NEW:   src/hooks/use-auth.ts
-EDIT:  src/start.ts
-EDIT:  src/routes/admin.tsx
-EDIT:  src/routes/admin.login.tsx
-EDIT:  src/routes/admin.payments.tsx
-EDIT:  src/routes/admin.qr.tsx
-EDIT:  src/routes/_tabs.tsx
-EDIT:  src/routes/login.tsx
-EDIT:  src/routes/auth.callback.tsx
-AUDIT: src/components/layout/AppShell.tsx and tab routes for dead handlers
-```
-
-No changes to `src/styles.css`, design tokens, layout, or component
-visuals. No new dependencies. No DB migrations.
-
-## Verification checklist
-
-1. Cold-load `/admin` while signed out → renders `/admin/login` once, no
-   redirect chain.
-2. Sign in with email → land on `/admin` dashboard, refresh stays on
-   `/admin`.
-3. Sign in with Google → callback returns to `/admin/login?return=1`,
-   verifies once, navigates to `/admin`.
-4. Sign in as a non-staff user → land on `/admin/login` with toast
-   "Access denied", no loop.
-5. From `/admin`, all sub-pages (orders, payments, store, shipping,
-   sponsors, reports) load data — confirms bearer token reaches server fns.
-6. Sign out from anywhere → returns to `/login` (or `/admin/login` for
-   admin pages) with cache cleared.
-7. Bottom nav tabs all navigate; previously dead cards on the home feed
-   open the corresponding detail route.
+## Out of scope
+- Customer-facing checkout method picker (admin assignment only, per request).
+- Per-order custom shipping override that isn't a saved rate.
