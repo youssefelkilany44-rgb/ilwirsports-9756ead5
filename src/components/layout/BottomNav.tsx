@@ -23,7 +23,7 @@ export function BottomNav() {
           return (
             <li key={to} className="flex-1">
               <Link
-                to={to}
+                to={to as "/"}
                 className={cn(
                   "group relative flex flex-col items-center gap-1 rounded-xl py-1.5 text-[10px] font-medium uppercase tracking-[0.14em] transition",
                   active ? "text-pearl" : "text-mist hover:text-pearl"
