@@ -215,6 +215,7 @@ export type Database = {
           banner_url: string | null
           created_at: string
           description: string | null
+          featured: boolean
           id: string
           is_recruiting: boolean
           logo_url: string | null
@@ -231,6 +232,7 @@ export type Database = {
           banner_url?: string | null
           created_at?: string
           description?: string | null
+          featured?: boolean
           id?: string
           is_recruiting?: boolean
           logo_url?: string | null
@@ -247,6 +249,7 @@ export type Database = {
           banner_url?: string | null
           created_at?: string
           description?: string | null
+          featured?: boolean
           id?: string
           is_recruiting?: boolean
           logo_url?: string | null
@@ -793,6 +796,48 @@ export type Database = {
         }
         Relationships: []
       }
+      reports: {
+        Row: {
+          created_at: string
+          details: string | null
+          id: string
+          reason: string
+          reporter_id: string
+          resolution_note: string | null
+          resolved_by: string | null
+          status: Database["public"]["Enums"]["report_status"]
+          target_id: string
+          target_type: Database["public"]["Enums"]["report_target_type"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          details?: string | null
+          id?: string
+          reason: string
+          reporter_id: string
+          resolution_note?: string | null
+          resolved_by?: string | null
+          status?: Database["public"]["Enums"]["report_status"]
+          target_id: string
+          target_type: Database["public"]["Enums"]["report_target_type"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          details?: string | null
+          id?: string
+          reason?: string
+          reporter_id?: string
+          resolution_note?: string | null
+          resolved_by?: string | null
+          status?: Database["public"]["Enums"]["report_status"]
+          target_id?: string
+          target_type?: Database["public"]["Enums"]["report_target_type"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       reviews: {
         Row: {
           body: string | null
@@ -978,6 +1023,7 @@ export type Database = {
           currency: string
           description: string | null
           end_at: string | null
+          featured: boolean
           fee_cents: number
           host_id: string
           id: string
@@ -1003,6 +1049,7 @@ export type Database = {
           currency?: string
           description?: string | null
           end_at?: string | null
+          featured?: boolean
           fee_cents?: number
           host_id: string
           id?: string
@@ -1028,6 +1075,7 @@ export type Database = {
           currency?: string
           description?: string | null
           end_at?: string | null
+          featured?: boolean
           fee_cents?: number
           host_id?: string
           id?: string
@@ -1100,28 +1148,43 @@ export type Database = {
       sponsors: {
         Row: {
           active: boolean
+          banner_url: string | null
           created_at: string
+          description: string | null
+          featured: boolean
+          homepage_visible: boolean
           id: string
           logo_url: string | null
           name: string
+          sort_order: number
           tier: string | null
           website: string | null
         }
         Insert: {
           active?: boolean
+          banner_url?: string | null
           created_at?: string
+          description?: string | null
+          featured?: boolean
+          homepage_visible?: boolean
           id?: string
           logo_url?: string | null
           name: string
+          sort_order?: number
           tier?: string | null
           website?: string | null
         }
         Update: {
           active?: boolean
+          banner_url?: string | null
           created_at?: string
+          description?: string | null
+          featured?: boolean
+          homepage_visible?: boolean
           id?: string
           logo_url?: string | null
           name?: string
+          sort_order?: number
           tier?: string | null
           website?: string | null
         }
@@ -1311,6 +1374,7 @@ export type Database = {
           created_by: string
           description: string | null
           ends_at: string | null
+          featured: boolean
           fee_cents: number | null
           format: Database["public"]["Enums"]["tournament_format"]
           id: string
@@ -1329,6 +1393,7 @@ export type Database = {
           created_by: string
           description?: string | null
           ends_at?: string | null
+          featured?: boolean
           fee_cents?: number | null
           format?: Database["public"]["Enums"]["tournament_format"]
           id?: string
@@ -1347,6 +1412,7 @@ export type Database = {
           created_by?: string
           description?: string | null
           ends_at?: string | null
+          featured?: boolean
           fee_cents?: number | null
           format?: Database["public"]["Enums"]["tournament_format"]
           id?: string
@@ -1423,6 +1489,36 @@ export type Database = {
           },
         ]
       }
+      user_suspensions: {
+        Row: {
+          expires_at: string | null
+          id: string
+          lifted_at: string | null
+          reason: string | null
+          suspended_at: string
+          suspended_by: string | null
+          user_id: string
+        }
+        Insert: {
+          expires_at?: string | null
+          id?: string
+          lifted_at?: string | null
+          reason?: string | null
+          suspended_at?: string
+          suspended_by?: string | null
+          user_id: string
+        }
+        Update: {
+          expires_at?: string | null
+          id?: string
+          lifted_at?: string | null
+          reason?: string | null
+          suspended_at?: string
+          suspended_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       whatsapp_groups: {
         Row: {
           created_at: string
@@ -1493,6 +1589,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_broadcast_notification: {
+        Args: { _body: string; _link?: string; _title: string }
+        Returns: number
+      }
       create_notification: {
         Args: {
           _body?: string
@@ -1522,13 +1622,21 @@ export type Database = {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
+      is_staff: { Args: { _uid: string }; Returns: boolean }
+      is_suspended: { Args: { _uid: string }; Returns: boolean }
       join_session: {
         Args: { _session_id: string }
         Returns: Database["public"]["Enums"]["participant_status"]
       }
     }
     Enums: {
-      app_role: "admin" | "moderator" | "user"
+      app_role:
+        | "admin"
+        | "moderator"
+        | "user"
+        | "super_admin"
+        | "store_manager"
+        | "tournament_manager"
       chat_kind: "text" | "image" | "voice" | "system"
       club_role: "owner" | "admin" | "member"
       order_status:
@@ -1549,6 +1657,15 @@ export type Database = {
         | "refunded"
         | "pending_review"
       prayer_name: "fajr" | "dhuhr" | "asr" | "maghrib" | "isha"
+      report_status: "open" | "reviewing" | "resolved" | "dismissed"
+      report_target_type:
+        | "user"
+        | "club"
+        | "session"
+        | "tournament"
+        | "product"
+        | "message"
+        | "gallery_item"
       session_status: "scheduled" | "live" | "completed" | "cancelled"
       session_visibility: "public" | "private" | "club"
       skill_level: "beginner" | "intermediate" | "advanced" | "pro"
@@ -1681,7 +1798,14 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "moderator", "user"],
+      app_role: [
+        "admin",
+        "moderator",
+        "user",
+        "super_admin",
+        "store_manager",
+        "tournament_manager",
+      ],
       chat_kind: ["text", "image", "voice", "system"],
       club_role: ["owner", "admin", "member"],
       order_status: [
@@ -1704,6 +1828,16 @@ export const Constants = {
         "pending_review",
       ],
       prayer_name: ["fajr", "dhuhr", "asr", "maghrib", "isha"],
+      report_status: ["open", "reviewing", "resolved", "dismissed"],
+      report_target_type: [
+        "user",
+        "club",
+        "session",
+        "tournament",
+        "product",
+        "message",
+        "gallery_item",
+      ],
       session_status: ["scheduled", "live", "completed", "cancelled"],
       session_visibility: ["public", "private", "club"],
       skill_level: ["beginner", "intermediate", "advanced", "pro"],

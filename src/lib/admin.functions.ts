@@ -3,22 +3,58 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-async function assertAdmin(supabase: any, userId: string) {
+const STAFF_ROLES = [
+  "admin",
+  "super_admin",
+  "moderator",
+  "store_manager",
+  "tournament_manager",
+] as const;
+type StaffRole = (typeof STAFF_ROLES)[number];
+
+async function getRoles(supabase: any, userId: string): Promise<string[]> {
   const { data, error } = await supabase
     .from("user_roles")
     .select("role")
-    .eq("user_id", userId)
-    .eq("role", "admin")
-    .maybeSingle();
+    .eq("user_id", userId);
   if (error) throw new Error(error.message);
-  if (!data) throw new Error("Admin access required");
+  return (data ?? []).map((r: any) => r.role);
 }
+
+async function assertStaff(supabase: any, userId: string, allowed: readonly StaffRole[] = STAFF_ROLES) {
+  const roles = await getRoles(supabase, userId);
+  if (!roles.some((r) => allowed.includes(r as StaffRole))) {
+    throw new Error("Staff access required");
+  }
+  return roles;
+}
+
+async function assertAdmin(supabase: any, userId: string) {
+  return assertStaff(supabase, userId, ["admin", "super_admin"]);
+}
+
+async function assertSuperAdmin(supabase: any, userId: string) {
+  return assertStaff(supabase, userId, ["super_admin"]);
+}
+
+// ============ STAFF / SESSION ============
+
+export const getStaffRole = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const roles = await getRoles(supabase, userId);
+    const staff = roles.filter((r) => (STAFF_ROLES as readonly string[]).includes(r));
+    return { roles: staff, isStaff: staff.length > 0 };
+  });
+
+// ============ MANUAL PAYMENTS (existing) ============
 
 export const listPendingManualPayments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertStaff(supabase, userId, ["admin", "super_admin", "moderator"]);
 
     const { data: payments, error } = await supabaseAdmin
       .from("payments")
@@ -30,7 +66,6 @@ export const listPendingManualPayments = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
 
-    // Sign each receipt
     const results = await Promise.all(
       (payments ?? []).map(async (p: any) => {
         let receipt_url: string | null = null;
@@ -62,17 +97,8 @@ export const approveManualPayment = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!payment) throw new Error("Payment not found");
 
-    const { error: pErr } = await supabaseAdmin
-      .from("payments")
-      .update({ status: "succeeded" })
-      .eq("id", payment.id);
-    if (pErr) throw new Error(pErr.message);
-
-    const { error: oErr } = await supabaseAdmin
-      .from("orders")
-      .update({ status: "paid" })
-      .eq("id", payment.order_id!);
-    if (oErr) throw new Error(oErr.message);
+    await supabaseAdmin.from("payments").update({ status: "succeeded" }).eq("id", payment.id);
+    await supabaseAdmin.from("orders").update({ status: "paid" }).eq("id", payment.order_id!);
 
     await supabaseAdmin.rpc("create_notification", {
       _user_id: payment.user_id,
@@ -81,16 +107,13 @@ export const approveManualPayment = createServerFn({ method: "POST" })
       _body: `Your DuitNow payment has been verified. Your order is being prepared.`,
       _link: `/orders`,
     });
-
     return { ok: true };
   });
 
 export const rejectManualPayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { payment_id: string; reason?: string }) =>
-    z
-      .object({ payment_id: z.string().uuid(), reason: z.string().max(300).optional() })
-      .parse(d),
+    z.object({ payment_id: z.string().uuid(), reason: z.string().max(300).optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -103,15 +126,8 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!payment) throw new Error("Payment not found");
 
-    await supabaseAdmin
-      .from("payments")
-      .update({ status: "failed" })
-      .eq("id", payment.id);
-
-    await supabaseAdmin
-      .from("orders")
-      .update({ status: "pending" })
-      .eq("id", payment.order_id!);
+    await supabaseAdmin.from("payments").update({ status: "failed" }).eq("id", payment.id);
+    await supabaseAdmin.from("orders").update({ status: "pending" }).eq("id", payment.order_id!);
 
     await supabaseAdmin.rpc("create_notification", {
       _user_id: payment.user_id,
@@ -122,11 +138,11 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
         : "Your receipt was not accepted. Please re-upload a clearer image.",
       _link: `/orders`,
     });
-
     return { ok: true };
   });
 
-// DuitNow QR management
+// ============ DUITNOW QR (existing) ============
+
 const QR_KEY = "duitnow-qr.png";
 
 export const getDuitnowQrUrl = createServerFn({ method: "GET" }).handler(async () => {
@@ -144,4 +160,603 @@ export const getDuitnowQrUploadUrl = createServerFn({ method: "POST" })
       .createSignedUploadUrl(QR_KEY, { upsert: true } as any);
     if (error) throw new Error(error.message);
     return { signedUrl: data.signedUrl, path: data.path, token: data.token };
+  });
+
+// ============ REPORTS ============
+
+export const listReports = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { status?: string } | undefined) =>
+    z
+      .object({ status: z.enum(["open", "reviewing", "resolved", "dismissed"]).optional() })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "moderator"]);
+    let q = supabaseAdmin
+      .from("reports")
+      .select("*, reporter:profiles!reports_reporter_id_fkey(display_name, username, avatar_url)")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (data.status) q = q.eq("status", data.status);
+    const { data: rows, error } = await q;
+    if (error) {
+      // fall back without join (if FK alias not set)
+      const { data: r2, error: e2 } = await supabaseAdmin
+        .from("reports")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (e2) throw new Error(e2.message);
+      return r2 ?? [];
+    }
+    return rows ?? [];
+  });
+
+export const resolveReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; status: string; note?: string }) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        status: z.enum(["reviewing", "resolved", "dismissed", "open"]),
+        note: z.string().max(500).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "moderator"]);
+    const { error } = await supabaseAdmin
+      .from("reports")
+      .update({
+        status: data.status,
+        resolution_note: data.note ?? null,
+        resolved_by: userId,
+      })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ============ USERS / SUSPENSIONS / ROLES ============
+
+export const listUsers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { search?: string } | undefined) =>
+    z.object({ search: z.string().max(80).optional() }).parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "moderator"]);
+    let q = supabaseAdmin
+      .from("profiles")
+      .select("id, display_name, username, avatar_url, location, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (data.search) q = q.ilike("display_name", `%${data.search}%`);
+    const { data: profiles, error } = await q;
+    if (error) throw new Error(error.message);
+
+    const ids = (profiles ?? []).map((p: any) => p.id);
+    const [{ data: roles }, { data: susps }] = await Promise.all([
+      supabaseAdmin.from("user_roles").select("user_id, role").in("user_id", ids),
+      supabaseAdmin
+        .from("user_suspensions")
+        .select("user_id, reason, expires_at, lifted_at, suspended_at")
+        .in("user_id", ids)
+        .is("lifted_at", null),
+    ]);
+    const rolesByUser = new Map<string, string[]>();
+    (roles ?? []).forEach((r: any) => {
+      const arr = rolesByUser.get(r.user_id) ?? [];
+      arr.push(r.role);
+      rolesByUser.set(r.user_id, arr);
+    });
+    const suspByUser = new Map<string, any>();
+    (susps ?? []).forEach((s: any) => suspByUser.set(s.user_id, s));
+
+    return (profiles ?? []).map((p: any) => ({
+      ...p,
+      roles: rolesByUser.get(p.id) ?? [],
+      suspension: suspByUser.get(p.id) ?? null,
+    }));
+  });
+
+export const setUserRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { user_id: string; role: string; grant: boolean }) =>
+    z
+      .object({
+        user_id: z.string().uuid(),
+        role: z.enum([
+          "admin",
+          "super_admin",
+          "moderator",
+          "store_manager",
+          "tournament_manager",
+          "user",
+        ]),
+        grant: z.boolean(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertSuperAdmin(supabase, userId);
+    if (data.grant) {
+      await supabaseAdmin
+        .from("user_roles")
+        .insert({ user_id: data.user_id, role: data.role as any })
+        .select()
+        .maybeSingle();
+    } else {
+      await supabaseAdmin
+        .from("user_roles")
+        .delete()
+        .eq("user_id", data.user_id)
+        .eq("role", data.role as any);
+    }
+    return { ok: true };
+  });
+
+export const suspendUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { user_id: string; reason?: string; expires_at?: string | null }) =>
+    z
+      .object({
+        user_id: z.string().uuid(),
+        reason: z.string().max(500).optional(),
+        expires_at: z.string().datetime().nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    // Lift any current suspension first
+    await supabaseAdmin
+      .from("user_suspensions")
+      .update({ lifted_at: new Date().toISOString() })
+      .eq("user_id", data.user_id)
+      .is("lifted_at", null);
+    const { error } = await supabaseAdmin.from("user_suspensions").insert({
+      user_id: data.user_id,
+      reason: data.reason ?? null,
+      suspended_by: userId,
+      expires_at: data.expires_at ?? null,
+    });
+    if (error) throw new Error(error.message);
+
+    await supabaseAdmin.rpc("create_notification", {
+      _user_id: data.user_id,
+      _type: "account_suspended",
+      _title: "Account suspended",
+      _body: data.reason ?? "Your account has been suspended. Contact support for details.",
+      _link: undefined,
+    });
+    return { ok: true };
+  });
+
+export const liftSuspension = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { user_id: string }) =>
+    z.object({ user_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { error } = await supabaseAdmin
+      .from("user_suspensions")
+      .update({ lifted_at: new Date().toISOString() })
+      .eq("user_id", data.user_id)
+      .is("lifted_at", null);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ============ SPONSORS ============
+
+const sponsorSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().min(1).max(120),
+  description: z.string().max(2000).nullable().optional(),
+  logo_url: z.string().url().nullable().optional(),
+  banner_url: z.string().url().nullable().optional(),
+  website: z.string().url().nullable().optional(),
+  tier: z.string().max(40).nullable().optional(),
+  active: z.boolean().optional(),
+  featured: z.boolean().optional(),
+  homepage_visible: z.boolean().optional(),
+  sort_order: z.number().int().optional(),
+});
+
+export const listSponsors = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId);
+    const { data, error } = await supabaseAdmin
+      .from("sponsors")
+      .select("*")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const upsertSponsor = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) => sponsorSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const payload: any = { ...data };
+    if (!payload.id) delete payload.id;
+    const { data: row, error } = await supabaseAdmin
+      .from("sponsors")
+      .upsert(payload)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const deleteSponsor = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { error } = await supabaseAdmin.from("sponsors").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const getSponsorAssetUploadUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { kind: "logo" | "banner"; ext: string }) =>
+    z
+      .object({
+        kind: z.enum(["logo", "banner"]),
+        ext: z.string().regex(/^[a-z0-9]{2,5}$/),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const path = `sponsors/${data.kind}-${crypto.randomUUID()}.${data.ext}`;
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from("store-assets")
+      .createSignedUploadUrl(path);
+    if (error) throw new Error(error.message);
+    const { data: pub } = supabaseAdmin.storage.from("store-assets").getPublicUrl(path);
+    return { signedUrl: signed.signedUrl, token: signed.token, path, publicUrl: pub.publicUrl };
+  });
+
+// ============ STORE / PRODUCTS ============
+
+const productSchema = z.object({
+  id: z.string().uuid().optional(),
+  title: z.string().min(1).max(200),
+  slug: z.string().min(1).max(120),
+  description: z.string().max(5000).nullable().optional(),
+  price_cents: z.number().int().min(0),
+  currency: z.string().length(3).default("MYR"),
+  is_active: z.boolean().optional(),
+  club_id: z.string().uuid().nullable().optional(),
+});
+
+export const listProducts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    const { data, error } = await supabaseAdmin
+      .from("products")
+      .select("*, product_variants(*), product_images(*)")
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const upsertProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) => productSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    const payload: any = { ...data };
+    if (!payload.id) delete payload.id;
+    const { data: row, error } = await supabaseAdmin
+      .from("products")
+      .upsert(payload)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const deleteProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    const { error } = await supabaseAdmin.from("products").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+const variantSchema = z.object({
+  id: z.string().uuid().optional(),
+  product_id: z.string().uuid(),
+  size: z.string().max(20).nullable().optional(),
+  color: z.string().max(40).nullable().optional(),
+  sku: z.string().max(80).nullable().optional(),
+  stock: z.number().int().min(0),
+  price_cents: z.number().int().min(0).nullable().optional(),
+});
+
+export const upsertVariant = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) => variantSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    const payload: any = { ...data };
+    if (!payload.id) delete payload.id;
+    const { data: row, error } = await supabaseAdmin
+      .from("product_variants")
+      .upsert(payload)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const deleteVariant = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    const { error } = await supabaseAdmin.from("product_variants").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const addProductImage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { product_id: string; url: string; alt?: string; position?: number }) =>
+    z
+      .object({
+        product_id: z.string().uuid(),
+        url: z.string().url(),
+        alt: z.string().max(200).optional(),
+        position: z.number().int().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    const { error } = await supabaseAdmin.from("product_images").insert(data);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const removeProductImage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    const { error } = await supabaseAdmin.from("product_images").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const getProductImageUploadUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { ext: string }) =>
+    z.object({ ext: z.string().regex(/^[a-z0-9]{2,5}$/) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    const path = `products/img-${crypto.randomUUID()}.${data.ext}`;
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from("store-assets")
+      .createSignedUploadUrl(path);
+    if (error) throw new Error(error.message);
+    const { data: pub } = supabaseAdmin.storage.from("store-assets").getPublicUrl(path);
+    return { signedUrl: signed.signedUrl, token: signed.token, path, publicUrl: pub.publicUrl };
+  });
+
+// ============ ORDERS ============
+
+export const listOrders = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { status?: string } | undefined) =>
+    z.object({ status: z.string().optional() }).parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    let q = supabaseAdmin
+      .from("orders")
+      .select("*, order_items(*)")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (data.status) q = q.eq("status", data.status as any);
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const updateOrderStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; status: string; notes?: string }) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        status: z.string().min(1).max(40),
+        notes: z.string().max(1000).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
+    const update: any = { status: data.status };
+    if (data.notes !== undefined) update.notes = data.notes;
+    const { data: order, error } = await supabaseAdmin
+      .from("orders")
+      .update(update)
+      .eq("id", data.id)
+      .select("user_id, status")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (order) {
+      await supabaseAdmin.rpc("create_notification", {
+        _user_id: order.user_id,
+        _type: "order_update",
+        _title: `Order ${data.status}`,
+        _body: `Your order status was updated to ${data.status}.`,
+        _link: "/orders",
+      });
+    }
+    return { ok: true };
+  });
+
+// ============ FEATURED ============
+
+export const setFeatured = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { type: string; id: string; value: boolean }) =>
+    z
+      .object({
+        type: z.enum(["club", "session", "tournament"]),
+        id: z.string().uuid(),
+        value: z.boolean(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const table =
+      data.type === "club" ? "clubs" : data.type === "session" ? "sessions" : "tournaments";
+    const { error } = await supabaseAdmin.from(table).update({ featured: data.value }).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const listFeaturedCandidates = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { type: string }) =>
+    z.object({ type: z.enum(["club", "session", "tournament"]) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId);
+    const table =
+      data.type === "club" ? "clubs" : data.type === "session" ? "sessions" : "tournaments";
+    const cols =
+      data.type === "club"
+        ? "id, name, logo_url, region, member_count, featured"
+        : data.type === "session"
+          ? "id, title, start_at, venue_name, featured"
+          : "id, name, banner_url, starts_at, featured";
+    const { data: rows, error } = await supabaseAdmin
+      .from(table)
+      .select(cols)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+// ============ ANNOUNCEMENTS / BROADCAST ============
+
+export const broadcastAnnouncement = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { title: string; body: string; link?: string }) =>
+    z
+      .object({
+        title: z.string().min(2).max(120),
+        body: z.string().min(2).max(2000),
+        link: z.string().max(500).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    // call SECURITY DEFINER fn, but use authenticated supabase so auth.uid() is set
+    const { data: count, error } = await supabase.rpc("admin_broadcast_notification", {
+      _title: data.title,
+      _body: data.body,
+      _link: data.link ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true, count };
+  });
+
+// ============ ANALYTICS ============
+
+export const getAdminAnalytics = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId);
+    const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
+    const today = new Date(Date.now() - 86400000).toISOString();
+
+    const [users, clubs, sessions, tournaments, orders, paidOrders, openReports, pendingPayments] =
+      await Promise.all([
+        supabaseAdmin.from("profiles").select("*", { count: "exact", head: true }),
+        supabaseAdmin.from("clubs").select("*", { count: "exact", head: true }),
+        supabaseAdmin
+          .from("sessions")
+          .select("*", { count: "exact", head: true })
+          .gte("created_at", since7),
+        supabaseAdmin.from("tournaments").select("*", { count: "exact", head: true }),
+        supabaseAdmin
+          .from("orders")
+          .select("*", { count: "exact", head: true })
+          .gte("created_at", today),
+        supabaseAdmin
+          .from("orders")
+          .select("total_cents")
+          .eq("status", "paid")
+          .gte("created_at", since7),
+        supabaseAdmin
+          .from("reports")
+          .select("*", { count: "exact", head: true })
+          .eq("status", "open"),
+        supabaseAdmin
+          .from("payments")
+          .select("*", { count: "exact", head: true })
+          .eq("status", "pending_review"),
+      ]);
+
+    const gmv7d = ((paidOrders.data ?? []) as any[]).reduce(
+      (s, o) => s + (o.total_cents ?? 0),
+      0,
+    );
+
+    return {
+      total_users: users.count ?? 0,
+      total_clubs: clubs.count ?? 0,
+      sessions_7d: sessions.count ?? 0,
+      total_tournaments: tournaments.count ?? 0,
+      orders_today: orders.count ?? 0,
+      gmv_7d_cents: gmv7d,
+      open_reports: openReports.count ?? 0,
+      pending_payments: pendingPayments.count ?? 0,
+    };
   });

@@ -1,136 +1,116 @@
-## Phase 10 — Store & Ecommerce
+# ILWIR Admin System Restructure
 
-Scope for this loop: full storefront, cart, wishlist, reviews, checkout, HitPay online payments, manual DuitNow QR + receipt upload + WhatsApp handoff, and order management. Phases 11–17 follow in later loops.
+## Goals
+- Keep the app community-driven: any signed-in user can create clubs, sessions, tournaments, upload media, invite users — no approval queues.
+- Move all admin-only tooling behind a hidden `/admin/login` route with a separate dark-emerald admin shell.
+- Expand admin role responsibilities: moderation, reports, sponsors, store, payments, analytics, featured content, announcements.
+- Do NOT touch the public `/login` UI or add any admin links there.
 
-### ⚠️ Security first — must do before any code
+## Audit of current state (no changes needed)
+Verified that user-facing creation is already self-service via RLS:
+- `clubs` insert: `owner_id = auth.uid()` ✓
+- `sessions` insert: `host_id = auth.uid()` ✓
+- `tournaments` insert: `created_by = auth.uid()` (club admin if club_id) ✓
+- `gallery_albums` / `gallery_items` / `club_announcements` / `club_members` self-service ✓
+- No approval queues exist. Server fns (`createClub`, `sessions.functions`, `tournaments.functions`) just insert.
 
-The HitPay API key and salt were pasted in chat as plain text. They are now considered exposed.
+Existing admin surface:
+- `/admin/payments` (manual DuitNow review)
+- `/admin/qr` (DuitNow QR upload)
+- `admin.functions.ts` with `assertAdmin` via `user_roles` table.
+- Roles enum currently: `admin`, `moderator`, `user` (per `has_role` function).
 
-1. You will be prompted to **re-enter** them through the secret form so they go into the secret store, never the codebase.
-2. After this phase ships, **rotate both values in the HitPay dashboard** and update the secrets — treat the originals as compromised.
-3. Secret names used in code: `HITPAY_API_KEY`, `HITPAY_SALT`, `HITPAY_MODE` (`sandbox`/`live`), `WHATSAPP_ORDER_NUMBER` (your receiving WA number, e.g. `60123456789`).
+## What to build
 
-Note on Lovable's stance: the recommended path for physical goods is Shopify (built-in, no keys, handles inventory + shipping + tax). You've chosen HitPay primary now and Shopify later — this plan respects that, and a future loop can layer Shopify on top without throwing away the catalog.
+### 1. Database migration (roles + moderation)
+- Extend `app_role` enum: add `super_admin`, `store_manager`, `tournament_manager` (keep `admin`, `moderator`, `user`).
+- New table `reports`:
+  - `id, reporter_id, target_type` (enum: `user|club|session|tournament|product|message|gallery_item`), `target_id uuid, reason text, details text, status` (enum: `open|reviewing|resolved|dismissed`), `resolved_by, resolution_note, created_at, updated_at`.
+  - RLS: insert by any auth user (reporter_id = auth.uid()); read/update by moderator/admin/super_admin.
+- New table `user_suspensions`: `user_id, reason, suspended_by, suspended_at, expires_at (nullable for permanent), lifted_at`. RLS: admin/super_admin manage; user can read own.
+- Extend `sponsors` table: add `description text`, `banner_url text`, `featured boolean default false`, `sort_order int default 0`, `homepage_visible boolean default true`. RLS already admin-write.
+- Add `featured` flags: `clubs.featured boolean`, `tournaments.featured boolean`, `sessions.featured boolean` — admin-only update via new RLS policy.
+- New helper SQL fn `is_staff(_uid uuid)` returning true for `admin|super_admin|moderator|store_manager|tournament_manager`. Used in policies.
+- `notifications` broadcast: SECURITY DEFINER fn `admin_broadcast_notification(_title, _body, _link)` — only callable when `has_role(auth.uid(),'admin')`.
 
----
+### 2. Hidden admin auth route (`/admin/login`)
+- New route `src/routes/admin.login.tsx` (file already namespaced under `admin.*`):
+  - Dark emerald themed standalone screen, no link from public nav.
+  - Email/password + Google OAuth (`supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: '/admin' } })`).
+  - After sign-in, server-fn `verifyStaffAccess` checks the user has any staff role; if not, sign out and show "Access denied".
+- Public `/login` is NOT modified.
 
-### What already exists
+### 3. Admin layout + guard
+- New layout route `src/routes/admin.tsx` (or `_admin.tsx` pathless layout) with:
+  - `beforeLoad`: hydrate session via `supabase.auth.getUser()`, then call server fn `getStaffRole`; redirect to `/admin/login` if missing.
+  - Renders dark-emerald sidebar + `<Outlet />`.
+  - Sidebar items conditional on role: Dashboard, Moderation, Reports, Users, Sponsors, Store, Orders, Payments, Featured, Announcements, Analytics, QR.
 
-- DB tables: `products`, `product_variants`, `product_images`, `carts`, `cart_items`, `orders`, `order_items`, `payments`, `reviews` — all with RLS.
-- `payments.provider` enum + `payment_status` enum already in place.
-- `src/routes/_tabs.store.tsx` uses mock data and needs to be wired to the DB.
+### 4. Admin pages (new routes under `src/routes/admin.*`)
+- `admin.index.tsx` — overview cards: open reports, pending payments, today's orders, active users, new clubs/sessions (last 7d).
+- `admin.reports.tsx` — list/filter reports, take action (dismiss/resolve, remove content, suspend user).
+- `admin.users.tsx` — search users, view profile, suspend/ban/lift, assign roles (super_admin only).
+- `admin.sponsors.tsx` — full CRUD: name, description, logo, banner, website, tier, featured toggle, sort order, homepage visibility, active. Drag-to-reorder optional.
+- `admin.store.tsx` — products list + create/edit (title, slug, price, currency, club, active), variants (size/color/stock/sku), images.
+- `admin.orders.tsx` — orders table with status filter, update status (`paid|fulfilled|shipped|delivered|cancelled|refunded`), shipping notes; inserts notification to user on change.
+- `admin.payments.tsx` — keep existing manual DuitNow review.
+- `admin.featured.tsx` — toggle featured flag on clubs/tournaments/sessions.
+- `admin.announcements.tsx` — broadcast notification to all users (calls `admin_broadcast_notification`).
+- `admin.analytics.tsx` — counts: DAU, signups, sessions/day, GMV, top clubs, prayer-streak opt-ins.
+- `admin.qr.tsx` — already exists, keep.
 
-### What this phase builds
+### 5. Server functions (`src/lib/admin.functions.ts` extended)
+All gated by `requireSupabaseAuth` + role check:
+- `getStaffRole()` → returns highest staff role or null.
+- `listReports({status})`, `resolveReport({id, action, note})`.
+- `listUsers({search})`, `setUserRole({user_id, role})` (super_admin only), `suspendUser({user_id, reason, expires_at})`, `liftSuspension({user_id})`.
+- Sponsors: `listSponsors`, `upsertSponsor`, `deleteSponsor`, `getSponsorUploadUrl` (logo+banner via `store-assets` bucket).
+- Store: `upsertProduct`, `deleteProduct`, `upsertVariant`, `deleteVariant`, `addProductImage`, `removeProductImage`.
+- Orders: `listOrders`, `updateOrderStatus`.
+- Featured: `setFeatured({type, id, value})`.
+- `broadcastAnnouncement({title, body, link})`.
+- `getAdminAnalytics()`.
 
-**1. Catalog**
-- `src/lib/store.functions.ts` — `listProducts`, `getProduct(slug)`, `listFeatured`, `searchProducts({ q, club_id, sort })`.
-- Routes:
-  - `_tabs.store.tsx` — rewrite: hero, search, category chips (Jerseys / Shorts / Hoodies / Socks / Accessories), featured drops, sponsor strip, club-jersey strip, infinite list.
-  - `store.$slug.tsx` — PDP: image carousel (front/back/detail) with mobile swipe + pinch zoom, variant picker (size/color), stock indicator, size chart drawer, add-to-cart, add-to-wishlist, reviews block, related items.
-- Components: `ProductCard`, `ImageGallery`, `VariantPicker`, `SizeChart`, `Price`, `StockBadge`, `ReviewsList`, `ReviewForm`.
+User-facing report submission: `reportContent({target_type, target_id, reason, details})` — available to any auth user, used from cards/messages via a "Report" menu item (small UI addition only, not touching login).
 
-**2. Cart & Wishlist**
-- `wishlists` table (new): `user_id`, `product_id`, unique pair, RLS = own.
-- `src/lib/cart.functions.ts` — `getOrCreateCart`, `addToCart`, `updateQuantity`, `removeItem`, `clearCart`, `getCartSummary` (subtotal + shipping estimate).
-- Realtime cart count badge in tab bar via Supabase channel on `cart_items`.
-- Routes: `cart.tsx` (line items, qty steppers, promo input stub, totals, "Checkout"), `wishlist.tsx`.
+### 6. Frontend report entry points (minimal additions, non-login)
+- Add a tiny `Report` menu item to: club page header, session detail page header, product detail, gallery item, chat message long-press. Submits via `reportContent`.
 
-**3. Reviews**
-- Allow review only if user has an `orders.status = 'paid'` row containing the product. Validated server-side in `submitReview`.
-- 5-star rating with body, edit/delete own.
+### 7. Security
+- All admin server fns: `requireSupabaseAuth` + explicit role assertion (`assertStaff` / `assertAdmin` / `assertSuperAdmin`).
+- RLS policies enforce role checks server-side too — middleware is defense-in-depth.
+- `/admin/*` routes guarded by `beforeLoad` hitting `getStaffRole`; failure → redirect `/admin/login`.
+- `/admin/login` shows generic "Access denied" on non-staff (no enumeration).
+- Suspended users: trigger / RLS check on inserts (sessions/clubs/messages) blocks them — add `is_suspended(uid)` SQL fn and reference in policies for `clubs/sessions/tournaments/club_announcements/session_chat_messages` insert.
 
-**4. Checkout flow** (`checkout.tsx`, single page, 3 collapsible steps)
-1. **Shipping** — name, phone, address, city, postcode, country (default Malaysia), notes. Saves to `orders` on draft create.
-2. **Payment method** — choice card:
-   - **Pay online (HitPay)** — cards, FPX, GrabPay, Apple/Google Pay (whatever the merchant has enabled).
-   - **DuitNow QR (manual)** — download QR, transfer, upload receipt, send to WhatsApp.
-3. **Review & confirm** — itemized totals, place order.
+### 8. Out of scope (explicitly NOT doing)
+- No changes to `/login`, `/onboarding`, signup flow.
+- No approval queues for clubs/sessions/tournaments.
+- No new gating of normal user actions beyond suspension enforcement.
 
-Server functions:
-- `createDraftOrder({ items, shipping })` → returns `order_id` with `status='pending'`.
-- `startHitpayCheckout({ order_id })` → server route at `/api/public/checkout/hitpay/create` that calls HitPay's `/payment-requests` API with `redirect_url`, `webhook` and `reference_number = order.id`. Returns hosted checkout URL.
-- `/api/public/webhooks/hitpay` (server route) — verifies HMAC using `HITPAY_SALT` (HitPay docs: HMAC-SHA256 over sorted body params), then upserts `payments` row, marks `orders.status='paid'` on success, `failed` otherwise. Idempotent on `provider_ref`.
-- DuitNow path:
-  - `manual-payments` storage bucket (private). Receipt upload via signed URL.
-  - `submitDuitNowProof({ order_id, receipt_path })` → inserts `payments` row with `provider='duitnow'`, `status='pending_review'` (extend enum), order stays `pending`.
-  - WhatsApp handoff: `wa.me/${WHATSAPP_ORDER_NUMBER}?text=...` prefilled with order id, items, sizes, qty, customer name, total, receipt URL. Opens in new tab after submission.
-  - Admin (Phase 14) confirms receipt → flips order to `paid` + payment to `succeeded`.
+## Technical notes
+```text
+src/routes/
+  admin.login.tsx        (new, public-but-hidden)
+  admin.tsx              (new layout + beforeLoad staff guard + sidebar)
+  admin.index.tsx        (new dashboard)
+  admin.reports.tsx      (new)
+  admin.users.tsx        (new)
+  admin.sponsors.tsx     (new)
+  admin.store.tsx        (new)
+  admin.orders.tsx       (new)
+  admin.featured.tsx     (new)
+  admin.announcements.tsx(new)
+  admin.analytics.tsx    (new)
+  admin.payments.tsx     (keep)
+  admin.qr.tsx           (keep)
 
-**5. Shipping**
-- Flat-rate config table `shipping_rates` (region, rate_cents, free_above_cents). Shown on cart and checkout. Country-defaulted to MY.
-
-**6. Orders & customer order history**
-- `account.orders.tsx` (list) and `account.orders.$id.tsx` (detail with status timeline, tracking number field, reorder).
-- Status enum extended: `pending → paid → packed → shipped → delivered → cancelled`. `pending_review` for DuitNow.
-
-**7. UI/UX**
-- Matte black + emerald + gold tokens already present; PDP uses gold accents on price + CTA, emerald on stock, subtle hover zoom on gallery, swipe gestures on mobile (390px target viewport).
-- Empty states, skeletons on list/PDP/cart.
-
-### Database migrations (one migration)
-
-- `wishlists` table + RLS (own).
-- `shipping_rates` table + RLS (read all, write admin).
-- `manual-payments` storage bucket (private) + RLS (owner upload/read, admin read all).
-- Extend `payment_status` enum with `pending_review`.
-- Extend `payment_provider` enum with `hitpay`, `duitnow` if missing.
-- Extend `order_status` enum with `packed`, `shipped`, `delivered`, `cancelled` if missing.
-- Trigger `orders_set_total` to recompute totals on `order_items` change while order is `pending`.
-- Trigger `wishlist_unique` (unique constraint).
-- Index `products(is_active, created_at)`, `cart_items(cart_id)`, `orders(user_id, created_at)`.
-
-### Server-side architecture
-
-- `src/lib/store.functions.ts`, `src/lib/cart.functions.ts`, `src/lib/orders.functions.ts` — `createServerFn` + `requireSupabaseAuth` for all user-scoped reads/writes (RLS-respecting).
-- `src/routes/api/public/checkout/hitpay/create.ts` — POST, creates HitPay payment request server-side using `HITPAY_API_KEY`. Returns `{ url, reference }`.
-- `src/routes/api/public/webhooks/hitpay.ts` — POST, HMAC verify with `HITPAY_SALT`, then `supabaseAdmin` updates. Always responds 200 after signature validation to prevent retry storms; logs errors.
-- All HitPay calls happen **server-side only**. The browser only ever sees the redirect URL.
-
-### File map (new)
-
-```
-src/lib/store.functions.ts
-src/lib/cart.functions.ts
-src/lib/orders.functions.ts
-src/lib/hitpay.server.ts            (HMAC + API client, server-only)
-src/components/store/ProductCard.tsx
-src/components/store/ImageGallery.tsx
-src/components/store/VariantPicker.tsx
-src/components/store/SizeChart.tsx
-src/components/store/Price.tsx
-src/components/store/StockBadge.tsx
-src/components/store/ReviewsList.tsx
-src/components/store/ReviewForm.tsx
-src/components/store/CartLineItem.tsx
-src/components/store/OrderStatusBadge.tsx
-src/components/checkout/ShippingForm.tsx
-src/components/checkout/PaymentMethodPicker.tsx
-src/components/checkout/DuitNowFlow.tsx
-src/components/checkout/OrderSummary.tsx
-src/routes/store.$slug.tsx
-src/routes/cart.tsx
-src/routes/wishlist.tsx
-src/routes/checkout.tsx
-src/routes/checkout.success.tsx
-src/routes/account.orders.tsx
-src/routes/account.orders.$id.tsx
-src/routes/api/public/checkout/hitpay/create.ts
-src/routes/api/public/webhooks/hitpay.ts
-public/duitnow-qr.png               (you upload via the chat)
-supabase/migrations/<ts>_phase_10_store.sql
+src/lib/
+  admin.functions.ts     (extend with all staff server fns)
+  reports.functions.ts   (new — public reportContent)
 ```
 
-### What I need from you before building
+Migration order: enum extend → tables (reports, user_suspensions) → column adds (sponsors, featured flags) → helper fns (`is_staff`, `is_suspended`, `admin_broadcast_notification`) → RLS policies → indexes.
 
-1. Approve this plan.
-2. Provide via the secret form (do not paste in chat): `HITPAY_API_KEY`, `HITPAY_SALT`, `HITPAY_MODE` (`sandbox` for testing, `live` later), `WHATSAPP_ORDER_NUMBER` (international format, no `+`).
-3. Upload your **DuitNow QR image** (drag into chat) — it'll be saved to `public/duitnow-qr.png` and shown on the manual-payment screen.
-4. Confirm: shipping flat-rate Malaysia (e.g. `RM 10`, free above `RM 200`) or different?
-
-### Out of scope this loop (intentional)
-
-- Promo codes (UI placeholder only)
-- Tax handling (HitPay/manual only at this stage)
-- Shopify migration (separate later loop)
-- Admin order moderation panel (Phase 14)
-- Push notifications on order status (Phase 13)
+## Deliverable
+A community-driven app where signed-in users self-serve all creation flows untouched, plus a fully separate hidden admin console at `/admin/login` covering moderation, reports, users, sponsors, store, orders, payments, featured content, announcements, and analytics — with role-aware sidebar and server-enforced guards.
