@@ -1,142 +1,94 @@
-## Phase 6 — Sports Session System
+# Phase 7 + 8 — Realtime Chat & Club System
 
-Build a complete session creation, discovery, joining, and attendance system on top of the existing `sessions`, `session_participants`, and `session_chat_messages` tables. All work uses Supabase (browser client + `requireSupabaseAuth` server fns) and Cloudflare R2 for any media (banners later — sessions don't need uploads in this phase).
+Extends the basic session chat from Phase 6 into a full media-rich realtime experience, then builds the Club ecosystem (currently mocked) on top of the existing `clubs`, `club_members`, `club_sponsors`, `gallery_*`, `tournaments` tables.
 
-### 1. Data layer (server functions)
+## Phase 7 — Realtime Chat (extensions)
 
-Create `src/lib/sessions.functions.ts` with `createServerFn` + `requireSupabaseAuth`:
+### Storage
+- New public bucket `chat-media` for images and voice notes.
+- RLS on `storage.objects`: only session host or `joined`/`attended` participants of the session encoded in the path (`<session_id>/<user_id>/<file>`) can INSERT; SELECT is public-read for simplicity (URLs are unguessable UUIDs); DELETE limited to uploader.
 
-- `createSession` — insert into `sessions` (host_id = userId), zod-validated input (title, sport_id, start_at, end_at, venue_name/address/lat/lng, capacity, fee_cents, visibility, min_skill, club_id?, description, recurrence?).
-- `updateSession` / `cancelSession` — host-only, RLS enforces.
-- `joinSession` — insert into `session_participants` with status `joined` if `count(joined) < capacity` else `waitlisted`. Use a Postgres function `join_session(_session_id)` (SECURITY DEFINER) for atomic capacity check.
-- `leaveSession` — delete own participant row; promote first waitlisted to joined via trigger or SQL function `promote_waitlist`.
-- `checkInWithQr` — verify `qr_token` matches and user is participant; mark `status = 'attended'` (new enum value).
-- `listNearbySessions` — input: lat, lng, radius_km, filters (sport_id, skill, fee, date range, visibility); returns sessions ordered by haversine distance; computed in SQL (`earthdistance` or manual cos/sin formula).
-- `listMySessions` — hosting + joined, upcoming/past tabs.
-- `getSessionDetail` — session + sport + host profile + participant list + counts.
+### Schema additions
+- `session_chat_messages`: add `kind` enum (`text`, `image`, `voice`, `system`), `duration_ms` (voice), `width`/`height` (image), `deleted_at`.
+- New `session_chat_reactions(message_id, user_id, emoji)` with unique `(message_id, user_id, emoji)` and RLS gated by participant check.
+- New `session_chat_reads(session_id, user_id, last_read_at)` — one row per (session, user); RLS owner-only writes.
+- Realtime broadcast channel `session-chat-<id>` for typing indicators (no DB).
 
-### 2. Migration
+### Server functions (`src/lib/chat.functions.ts`)
+- `markSessionRead({ sessionId })` — upserts `session_chat_reads`.
+- `getUnreadCounts()` — returns unread count per session the user is in (used by Sessions tab badges).
+- `deleteMessage({ id })` — soft-delete (set `deleted_at`) for own messages.
 
-```sql
--- Add attendance + recurrence
-ALTER TYPE participant_status ADD VALUE IF NOT EXISTS 'attended';
-ALTER TYPE participant_status ADD VALUE IF NOT EXISTS 'waitlisted';
+### UI work
+- `src/routes/sessions.$sessionId.chat.tsx` — extend existing route:
+  - Image attach via `+` menu → upload to `chat-media`, insert message with `kind=image`.
+  - Voice notes: hold-to-record (MediaRecorder, opus/webm), waveform preview, upload, `kind=voice` with playback bubble.
+  - Reactions: long-press / tap `…` → emoji picker (curated set: ❤️ 🔥 💪 🤲 ✅ 😂). Double-tap to ❤️.
+  - Typing indicator via `channel.track({ typing: true })` + presence; debounced 3 s.
+  - Read receipts: avatar stack of users whose `last_read_at >= message.created_at` under last own message.
+  - Reply-to via existing `reply_to` column with quoted snippet.
+  - Mark-as-read on mount and on new message arrival when tab visible.
+- `src/components/chat/`:
+  - `MessageBubble`, `ImageBubble`, `VoiceBubble`, `ReactionRow`, `EmojiPicker`, `TypingDots`, `RecorderButton`, `AttachmentMenu`, `ReadReceipts`.
 
-ALTER TABLE sessions
-  ADD COLUMN recurrence_rule text,        -- RRULE string, nullable
-  ADD COLUMN parent_session_id uuid;      -- for generated occurrences
+### Performance
+- Initial fetch: last 100 messages, infinite-scroll older via cursor on `created_at`.
+- Single realtime channel per session; cleanup on unmount.
+- Image bubbles use intrinsic `width`/`height` to avoid CLS; lazy-loaded.
 
-CREATE INDEX sessions_geo_idx ON sessions (lat, lng);
-CREATE INDEX sessions_start_at_idx ON sessions (start_at);
+## Phase 8 — Club System
 
--- Atomic join with capacity check
-CREATE FUNCTION public.join_session(_session_id uuid)
-RETURNS participant_status LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
-DECLARE _cap int; _joined int; _status participant_status; _uid uuid := auth.uid();
-BEGIN
-  SELECT capacity INTO _cap FROM sessions WHERE id = _session_id;
-  SELECT count(*) INTO _joined FROM session_participants
-    WHERE session_id = _session_id AND status = 'joined';
-  IF _joined < _cap THEN _status := 'joined'; ELSE _status := 'waitlisted'; END IF;
-  INSERT INTO session_participants(session_id, user_id, status)
-    VALUES (_session_id, _uid, _status)
-    ON CONFLICT (session_id, user_id) DO UPDATE SET status = EXCLUDED.status;
-  RETURN _status;
-END $$;
+### Schema additions
+- `clubs`: add `region` already exists, add `tags TEXT[]`, `member_count` (denormalized via trigger on `club_members`), `is_recruiting BOOLEAN`.
+- New `club_announcements(club_id, author_id, title, body, pinned, created_at)` — RLS: read by club members or public if club is public; write by club admin/owner.
+- New `club_rankings(club_id, user_id, points, wins, losses, mvp_count, updated_at)` — recomputed by trigger when `tournament_matches` rows complete.
+- `gallery_albums` already supports `club_id`; reuse it for club galleries.
 
--- Trigger: when someone leaves, promote oldest waitlisted
-CREATE FUNCTION public.promote_waitlist() RETURNS trigger ...;
-CREATE TRIGGER session_participants_promote AFTER DELETE OR UPDATE ON session_participants ...;
-```
+### Server functions (`src/lib/clubs.functions.ts`)
+- `createClub({ name, slug, sport_id, description, region })` — creator becomes `owner` in `club_members`.
+- `joinClub` / `leaveClub` / `updateMemberRole`.
+- `postAnnouncement`, `pinAnnouncement`, `deleteAnnouncement`.
+- `listMyClubs`, `getClubDetail` (includes members, rankings, upcoming sessions, recent announcements, latest album cover, sponsors).
+- `listClubsDiscovery({ sport_id?, region?, search? })`.
 
-### 3. UI routes (under `_authenticated` guard)
+### Routes
+- `src/routes/_tabs.clubs.tsx` — replace mock with real data: My Clubs (top) + Discover feed with sport/region filters and search.
+- `src/routes/clubs.new.tsx` — multi-step create flow (name + slug + sport, region, description, banner/logo upload to new `club-media` bucket).
+- `src/routes/clubs.$clubId.tsx` — main detail with tabbed sections (Overview, Sessions, Match History, Crew, Gallery, Sponsors, Rankings, Announcements). Mobile uses horizontal pill tabs.
+- `src/routes/clubs.$clubId.edit.tsx` — admin-only settings, member role management, sponsor management.
+- `src/routes/clubs.$clubId.announcements.new.tsx` — admin announcement composer.
 
-- `src/routes/_tabs.sessions.tsx` — rebuild as discovery feed: top filter bar (sport pill row, skill, fee free/paid, date chips Today/Tomorrow/Week, distance slider), map toggle, list of `SessionCard` sorted by distance. "Live near you" pulse strip at top.
-- `src/routes/sessions.new.tsx` — multi-step create form (Basics → Venue (map picker) → Capacity & Fee → Visibility & Skill → Recurrence → Review). Framer-motion step transitions.
-- `src/routes/sessions.$sessionId.tsx` — detail page: hero, host card, venue map static image, capacity bar, participants avatars, **Dua Before Leaving Home** modal on Join click ("Ameen, Let's Play"), Join/Leave/Waitlist button, host-only Edit/Cancel/QR.
-- `src/routes/sessions.$sessionId.checkin.tsx` — QR scanner page (uses `@zxing/browser`) for hosts and self-check-in via deep link `/sessions/:id/checkin?token=...`.
-- `src/routes/sessions.$sessionId.qr.tsx` — host shows QR (uses `qrcode` lib) tied to `qr_token`.
+### Storage
+- Public bucket `club-media` for logos, banners, gallery items. Path `<club_id>/<kind>/<file>`. INSERT gated by `is_club_admin(club_id, auth.uid())`.
 
-### 4. Components
+### Permissions model (already partially in DB)
+- `club_role` enum: `owner`, `admin`, `member`. Owner can promote/demote and delete club. `is_club_admin` SECURITY DEFINER already exists; reuse for new tables' RLS.
 
-- `SessionCard` (already exists) — extend with distance, capacity bar, fee badge, skill chip.
-- `SessionFilters` — sticky filter bar.
-- `VenueMapPicker` — Leaflet + OpenStreetMap (no API key) for picking lat/lng + reverse-geocode via Nominatim.
-- `SessionMapView` — Leaflet markers for nearby sessions.
-- `DuaBeforeLeavingModal` — emerald glass modal with arabic/transliteration/meaning + audio (from `duas` table, slug `leaving-home`), "Ameen, Let's Play" CTA.
-- `CapacityBar`, `ParticipantAvatars`, `ShareSheet` (WhatsApp, copy link, calendar .ics download).
+### Rankings
+- Trigger `tournament_matches_after_complete` (when `completed_at` set): updates `club_rankings` for both clubs (3 pts win / 1 draw / 0 loss). MVP increments `mvp_count` for `mvp_user_id`.
+- Club detail ranking tab shows top 10 members of the club by points.
 
-### 5. Geolocation & maps
+## Cuts / deferred
+- Live tournament scoring UI → Phase 9.
+- Jersey store inside club tab → links into Phase 10 store; just shows products filtered by `club_id`.
+- Push notifications for chat / announcements → Phase 13; in-app notifications written via `create_notification` already.
+- Google/Apple Calendar export of club events → later.
+- Encryption / message edit history → out of scope.
 
-- Use browser `navigator.geolocation` + Zustand `useGeoStore` (lat, lng, permission state). Fallback: profile.location text → Nominatim geocode.
-- Maps: **Leaflet + OpenStreetMap tiles** (free, no key). Already aligns with privacy/perf. Add `leaflet`, `react-leaflet` deps.
-- Distance computed server-side; client receives `distance_km`.
+## Files (new)
+- `supabase/migrations/<ts>_chat_extensions.sql`
+- `supabase/migrations/<ts>_clubs_extensions.sql`
+- `src/lib/chat.functions.ts`
+- `src/lib/clubs.functions.ts`
+- `src/components/chat/*` (8 components)
+- `src/components/clubs/{ClubHero,MemberList,AnnouncementCard,RankingTable,ClubTabs,GalleryGrid}.tsx`
+- `src/routes/clubs.new.tsx`, `clubs.$clubId.tsx`, `clubs.$clubId.edit.tsx`, `clubs.$clubId.announcements.new.tsx`
 
-### 6. Notifications (in-app only this phase)
+## Dependencies
+- `wavesurfer.js` (voice waveform) — small, browser-only; gate with `<ClientOnly>` to avoid SSR `window` errors.
+- `emoji-mart` (curated picker) — optional, can use a hand-rolled 6-emoji bar to skip the dep.
 
-Insert into `notifications` from server functions on:
-- session created (notify club members if club_id)
-- user joins (notify host)
-- waitlist promoted (notify user)
-- session cancelled (notify all participants)
-- 1h-before reminder — defer to a pg_cron public route in a later phase; stub it now with a `/api/public/cron/session-reminders` route guarded by `CRON_SECRET`.
-
-Add `notifications` insert RLS via SECURITY DEFINER helper `create_notification(_user_id, ...)`.
-
-### 7. Sharing
-
-- Web Share API with fallback.
-- WhatsApp deep link with prefilled message.
-- `.ics` calendar export — generate client-side.
-- Public read-only share URL (visibility=public sessions render via existing RLS).
-
-### 8. Recurrence
-
-Store `RRULE` string on parent session. On create, expand next 8 occurrences via `rrule` npm lib into child rows with `parent_session_id`. Editing parent prompts "this/all future".
-
-### 9. QR attendance
-
-- Each session row has `qr_token` (already in schema).
-- Host opens `/sessions/:id/qr` → big QR encoding `https://<app>/sessions/:id/checkin?token=<qr_token>`.
-- Participant scans → hits checkin route → server fn validates token + participant + within session window (start_at − 30m to end_at) → sets status `attended`.
-
-### 10. Scope cuts (deferred)
-
-- Live tournament scoring → Phase 9.
-- Voice notes / chat media uploads → Phase 7 (chat phase).
-- Push notifications → Phase 13.
-- Apple/Google Calendar OAuth sync → later; `.ics` is enough now.
-- Paid session payment capture → Phase 10 (Store & Payments). Mark `fee_cents > 0` sessions as "Pay at venue" placeholder.
-
-### Files to create/edit
-
-```
-supabase/migrations/<new>.sql          -- enum values, indexes, join_session, promote_waitlist
-src/lib/sessions.functions.ts          -- all server fns
-src/lib/geo.ts                         -- haversine, Zustand geo store
-src/lib/ics.ts                         -- .ics generator
-src/components/sessions/
-  SessionFilters.tsx
-  VenueMapPicker.tsx
-  SessionMapView.tsx
-  DuaBeforeLeavingModal.tsx
-  CapacityBar.tsx
-  ParticipantAvatars.tsx
-  ShareSheet.tsx
-  QrScanner.tsx
-src/components/cards/SessionCard.tsx   -- extend
-src/routes/_tabs.sessions.tsx          -- rewrite
-src/routes/sessions.new.tsx
-src/routes/sessions.$sessionId.tsx
-src/routes/sessions.$sessionId.qr.tsx
-src/routes/sessions.$sessionId.checkin.tsx
-src/routes/api/public/cron/session-reminders.ts  -- stub
-```
-
-Deps: `leaflet`, `react-leaflet`, `@zxing/browser`, `qrcode`, `rrule`, `date-fns` (likely already).
-
-### Open questions
-
-1. Maps: Leaflet + OSM (free, no key) vs Mapbox/Google (richer, needs key). Default Leaflet — confirm?
-2. Paid sessions in this phase: gate join behind payment, or "Pay at venue" placeholder until Phase 10? Default placeholder.
-3. Recurrence UX: full RRULE or simple presets (daily/weekly/biweekly + end date)? Default simple presets.
+## Open questions
+1. Voice notes — keep hold-to-record + waveform, or simpler tap-to-record + duration only? Default: hold-to-record with waveform.
+2. Emoji picker — curated 6-reaction bar (no dep) or full `emoji-mart`? Default: curated.
+3. Club join flow — open join (anyone can join) or request-to-join queue? Default: open join now, add requests later if needed.
