@@ -350,39 +350,65 @@ export function DuaSheet({
 
             {/* Pager */}
             {filtered.length > 0 && (
-              <div className="relative z-10 flex items-center justify-between gap-3 px-6 pt-2">
-                <button
-                  onClick={() => embla?.scrollPrev()}
-                  disabled={!embla?.canScrollPrev()}
-                  className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist disabled:opacity-40"
-                  aria-label="Previous dua"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <div className="flex items-center gap-1.5">
-                  {filtered.slice(0, 8).map((_, i) => (
-                    <span
-                      key={i}
-                      className={cn(
-                        "h-1.5 rounded-full transition-all",
-                        i === idx % 8
-                          ? "w-5 bg-emerald-glow"
-                          : "w-1.5 bg-pearl/20",
-                      )}
-                    />
-                  ))}
-                  <span className="ml-2 text-[10px] uppercase tracking-[0.3em] text-mist">
+              <div className="relative z-10 px-6 pt-2">
+                {/* Progress rail */}
+                <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-pearl/10">
+                  {/* Snap ticks */}
+                  <div aria-hidden className="absolute inset-0 flex">
+                    {filtered.map((_, i) => (
+                      <div
+                        key={i}
+                        className="flex-1 border-r border-onyx/60 last:border-r-0"
+                      />
+                    ))}
+                  </div>
+                  {/* Continuous swipe progress */}
+                  <motion.div
+                    className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow shadow-[0_0_8px_var(--emerald-glow)]"
+                    style={{
+                      width: `${
+                        filtered.length > 1
+                          ? Math.max(6, progress * 100)
+                          : 100
+                      }%`,
+                    }}
+                    transition={{ type: "tween", duration: 0.15 }}
+                  />
+                </div>
+
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <button
+                    onClick={() => embla?.scrollPrev()}
+                    disabled={!canPrev}
+                    className="group flex min-w-0 max-w-[40%] items-center gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-left text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
+                    aria-label="Previous dua"
+                  >
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-onyx/60 text-mist group-enabled:group-hover:text-emerald-glow">
+                      <ChevronLeft className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.18em]">
+                      {canPrev ? filtered[idx - 1]?.title : "Start"}
+                    </span>
+                  </button>
+
+                  <span className="shrink-0 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
                     {idx + 1}/{filtered.length}
                   </span>
+
+                  <button
+                    onClick={() => embla?.scrollNext()}
+                    disabled={!canNext}
+                    className="group flex min-w-0 max-w-[40%] items-center justify-end gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-right text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
+                    aria-label="Next dua"
+                  >
+                    <span className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.18em]">
+                      {canNext ? filtered[idx + 1]?.title : "End"}
+                    </span>
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-onyx/60 text-mist group-enabled:group-hover:text-emerald-glow">
+                      <ChevronRight className="h-4 w-4" />
+                    </span>
+                  </button>
                 </div>
-                <button
-                  onClick={() => embla?.scrollNext()}
-                  disabled={!embla?.canScrollNext()}
-                  className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist disabled:opacity-40"
-                  aria-label="Next dua"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
               </div>
             )}
           </motion.div>
