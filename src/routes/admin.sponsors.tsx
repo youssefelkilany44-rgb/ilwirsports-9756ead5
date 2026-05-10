@@ -695,17 +695,26 @@ function ImageUploader({
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 px-4 text-xs text-emerald-100">
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
           <div className="w-full max-w-[180px]">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-950/60 ring-1 ring-emerald-900/60">
+            <div
+              role="progressbar"
+              aria-label={`${kind} upload progress`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct}
+              aria-valuetext={`${pct} percent`}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-950/60 ring-1 ring-emerald-900/60"
+            >
               <div
                 className="h-full bg-emerald-400 transition-[width] duration-150"
                 style={{ width: `${pct}%` }}
               />
             </div>
             <div className="mt-1 flex justify-between text-[10px] text-emerald-200/70">
-              <span>{pct}%</span>
+              <span aria-hidden="true">{pct}%</span>
               <button
                 type="button"
                 onClick={onCancelUpload}
+                aria-label={`Cancel ${kind} upload`}
                 className="text-rose-300 hover:text-rose-200"
               >
                 Cancel
