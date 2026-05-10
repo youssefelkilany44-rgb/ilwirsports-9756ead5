@@ -19,6 +19,7 @@ import { Route as CartRouteImport } from './routes/cart'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as TabsRouteImport } from './routes/_tabs'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments.index'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
 import { Route as TournamentsNewRouteImport } from './routes/tournaments.new'
 import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments.$tournamentId'
@@ -90,6 +91,11 @@ const TournamentsIndexRoute = TournamentsIndexRouteImport.update({
   id: '/tournaments/',
   path: '/tournaments/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
 } as any)
 const TabsIndexRoute = TabsIndexRouteImport.update({
   id: '/',
@@ -230,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/sessions/new': typeof SessionsNewRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
+  '/admin/': typeof AdminIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -238,7 +245,6 @@ export interface FileRoutesByFullPath {
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
 }
 export interface FileRoutesByTo {
-  '/admin': typeof AdminRouteWithChildren
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
@@ -263,6 +269,7 @@ export interface FileRoutesByTo {
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/': typeof TabsIndexRoute
+  '/admin': typeof AdminIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -298,6 +305,7 @@ export interface FileRoutesById {
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/_tabs/': typeof TabsIndexRoute
+  '/admin/': typeof AdminIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -333,6 +341,7 @@ export interface FileRouteTypes {
     | '/sessions/new'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
+    | '/admin/'
     | '/tournaments/'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
@@ -341,7 +350,6 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId/matches/$matchId'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/admin'
     | '/cart'
     | '/checkout'
     | '/forgot-password'
@@ -366,6 +374,7 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
     | '/'
+    | '/admin'
     | '/tournaments'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
@@ -400,6 +409,7 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
     | '/_tabs/'
+    | '/admin/'
     | '/tournaments/'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
@@ -500,6 +510,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/tournaments/'
       preLoaderRoute: typeof TournamentsIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/_tabs/': {
       id: '/_tabs/'
@@ -682,12 +699,14 @@ interface AdminRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminQrRoute: typeof AdminQrRoute
+  AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminQrRoute: AdminQrRoute,
+  AdminIndexRoute: AdminIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
