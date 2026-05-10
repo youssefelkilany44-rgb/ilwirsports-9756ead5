@@ -383,7 +383,16 @@ function DeenPage() {
 
       {barakah && (
         <>
-          <section className="mx-5 mt-5 flex flex-col items-center rounded-3xl border border-gold/30 bg-gradient-onyx p-6 shadow-elegant">
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="relative mx-5 mt-5 flex flex-col items-center overflow-hidden rounded-3xl border border-gold/30 bg-gradient-onyx p-6 shadow-elegant"
+          >
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -top-20 left-1/2 h-48 w-72 -translate-x-1/2 rounded-full bg-emerald-core/15 blur-3xl animate-pulse"
+            />
             <PrayerRing done={completed} />
             <div className="mt-5 grid w-full grid-cols-5 gap-1.5">
               {PRAYER_META.map((p) => {
