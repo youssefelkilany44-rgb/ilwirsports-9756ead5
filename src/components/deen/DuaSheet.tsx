@@ -20,6 +20,18 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+function haptic(pattern: number | number[] = 10) {
+  if (typeof navigator === "undefined") return;
+  const v = (navigator as Navigator & { vibrate?: (p: number | number[]) => boolean }).vibrate;
+  if (typeof v === "function") {
+    try {
+      v.call(navigator, pattern);
+    } catch {
+      /* noop */
+    }
+  }
+}
+
 export type Dua = {
   id: string;
   slug: string;
