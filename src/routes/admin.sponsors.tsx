@@ -218,30 +218,22 @@ function SponsorsPage() {
                   className={inputCls}
                 />
               </Field>
-              <Field label="Logo URL">
-                <input
-                  value={editing.logo_url ?? ""}
-                  onChange={(e) => setEditing({ ...editing, logo_url: e.target.value })}
-                  className={inputCls}
-                />
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => e.target.files?.[0] && uploadAsset("logo", e.target.files[0])}
-                  className="mt-1 block text-xs text-emerald-200/60"
+              <Field label="Logo">
+                <ImageUploader
+                  url={editing.logo_url}
+                  uploading={uploading.logo}
+                  aspect="square"
+                  onPick={(file) => uploadAsset("logo", file)}
+                  onClear={() => setEditing({ ...editing, logo_url: null })}
                 />
               </Field>
-              <Field label="Banner URL">
-                <input
-                  value={editing.banner_url ?? ""}
-                  onChange={(e) => setEditing({ ...editing, banner_url: e.target.value })}
-                  className={inputCls}
-                />
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => e.target.files?.[0] && uploadAsset("banner", e.target.files[0])}
-                  className="mt-1 block text-xs text-emerald-200/60"
+              <Field label="Banner">
+                <ImageUploader
+                  url={editing.banner_url}
+                  uploading={uploading.banner}
+                  aspect="wide"
+                  onPick={(file) => uploadAsset("banner", file)}
+                  onClear={() => setEditing({ ...editing, banner_url: null })}
                 />
               </Field>
               <Toggle label="Active" value={editing.active} onChange={(v) => setEditing({ ...editing, active: v })} />
