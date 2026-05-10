@@ -1,10 +1,16 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, Check, Loader2 } from "lucide-react";
+import {
+  ArrowRight, Check, Loader2,
+  Trophy, Goal, CircleDot, Target, Dribbble, Hand,
+  Footprints, Bike, Volleyball, Dumbbell, Mountain,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/onboarding")({
   beforeLoad: async () => {
@@ -16,7 +22,20 @@ export const Route = createFileRoute("/onboarding")({
   component: OnboardingPage,
 });
 
-const sportsList = ["Football", "Futsal", "Badminton", "Pickleball", "Basketball", "Netball", "Running", "Cycling", "Volleyball", "Gym/Fitness", "Hiking"];
+type SportMeta = { name: string; icon: LucideIcon; desc: string };
+const sportsList: SportMeta[] = [
+  { name: "Football",    icon: Trophy,     desc: "11-a-side. The beautiful game." },
+  { name: "Futsal",      icon: Goal,       desc: "Fast 5-a-side indoor." },
+  { name: "Badminton",   icon: CircleDot,  desc: "Smashes & rallies." },
+  { name: "Pickleball",  icon: Target,     desc: "Paddle court craze." },
+  { name: "Basketball",  icon: Dribbble,   desc: "Hoops & fastbreaks." },
+  { name: "Netball",     icon: Hand,       desc: "Pass, pivot, shoot." },
+  { name: "Running",     icon: Footprints, desc: "Roads, parks, dawns." },
+  { name: "Cycling",     icon: Bike,       desc: "Long rides & sprints." },
+  { name: "Volleyball",  icon: Volleyball, desc: "Sets, spikes, blocks." },
+  { name: "Gym/Fitness", icon: Dumbbell,   desc: "Lift, train, recover." },
+  { name: "Hiking",      icon: Mountain,   desc: "Trails & summits." },
+];
 const skills = ["beginner", "intermediate", "advanced", "pro"] as const;
 const positions = ["GK", "DF", "MF", "FW", "Any"];
 const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
@@ -41,13 +60,27 @@ function OnboardingPage() {
   }>({ sports: [], skill: "", position: "", size: "" });
 
   const toggleSport = (v: string) =>
-    setPicked((p) => ({
-      ...p,
-      sports: p.sports.includes(v) ? p.sports.filter((x) => x !== v) : [...p.sports, v],
-    }));
+    setPicked((p) => {
+      const isOn = p.sports.includes(v);
+      track(isOn ? "onboarding_sport_deselected" : "onboarding_sport_selected", {
+        sport: v,
+        total_selected: isOn ? p.sports.length - 1 : p.sports.length + 1,
+      });
+      return {
+        ...p,
+        sports: isOn ? p.sports.filter((x) => x !== v) : [...p.sports, v],
+      };
+    });
 
   const total = 5;
   const progress = ((step + 1) / total) * 100;
+
+  useEffect(() => {
+    track("onboarding_step_viewed", { step });
+    if (step === 1) {
+      track("onboarding_sports_shown", { sports: sportsList.map((s) => s.name) });
+    }
+  }, [step]);
 
   const finish = async () => {
     if (picked.sports.length === 0 || !picked.skill || !picked.size) {
@@ -85,6 +118,13 @@ function OnboardingPage() {
       await supabase.from("user_sports").upsert(rows, { onConflict: "user_id,sport_id" });
     }
     setBusy(false);
+    track("onboarding_completed", {
+      sports: picked.sports,
+      sport_count: picked.sports.length,
+      skill: picked.skill,
+      position: picked.position || null,
+      jersey_size: picked.size,
+    });
     toast.success("Bismillah — welcome to ILWIR.");
     navigate({ to: "/" });
   };
@@ -149,19 +189,38 @@ function OnboardingPage() {
               <Step title="Pick your sports" sub="Select all that you play.">
                 <div className="grid grid-cols-2 gap-2">
                   {sportsList.map((s) => {
-                    const on = picked.sports.includes(s);
+                    const on = picked.sports.includes(s.name);
+                    const Icon = s.icon;
                     return (
                       <button
-                        key={s}
-                        onClick={() => toggleSport(s)}
+                        key={s.name}
+                        onClick={() => toggleSport(s.name)}
                         className={cn(
-                          "flex items-center justify-between rounded-2xl border px-4 py-3.5 text-left text-sm font-semibold transition",
+                          "flex items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition",
                           on
-                            ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
-                            : "border-border bg-card text-pearl",
+                            ? "border-emerald-core bg-emerald-core/15"
+                            : "border-border bg-card",
                         )}
                       >
-                        {s} {on && <Check className="h-4 w-4" />}
+                        <span
+                          className={cn(
+                            "mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl",
+                            on ? "bg-emerald-core/25 text-emerald-glow" : "bg-muted text-mist",
+                          )}
+                        >
+                          <Icon className="h-4.5 w-4.5" strokeWidth={2.2} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className={cn("text-sm font-semibold", on ? "text-emerald-glow" : "text-pearl")}>
+                              {s.name}
+                            </span>
+                            {on && <Check className="h-4 w-4 text-emerald-glow" />}
+                          </span>
+                          <span className="mt-0.5 block text-[11px] leading-snug text-mist">
+                            {s.desc}
+                          </span>
+                        </span>
                       </button>
                     );
                   })}
