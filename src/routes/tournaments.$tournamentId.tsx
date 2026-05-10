@@ -303,6 +303,10 @@ function TournamentDetail() {
             </div>
           </div>
         )}
+
+        {tab === "leaderboard" && (
+          <LeaderboardList mvps={leaderboard ?? []} />
+        )}
       </div>
     </div>
   );
