@@ -180,21 +180,39 @@ export function VenueMapPicker({
     }
   }
 
+  const hasQuery = query.trim().length > 0;
+  const showEmpty = !loading && hasQuery && suggestions.length === 0 && debounced.length > 0;
   const showDropdown = useMemo(
-    () => open && query.trim().length > 0 && (loading || suggestions.length > 0),
-    [open, query, loading, suggestions.length],
+    () => open && hasQuery && (loading || suggestions.length > 0 || showEmpty),
+    [open, hasQuery, loading, suggestions.length, showEmpty],
   );
+
+  const listboxId = "venue-suggestions-listbox";
+  const activeOptionId =
+    showDropdown && suggestions[highlight] ? `venue-opt-${suggestions[highlight].id}` : undefined;
+
+  function useMyLocation() {
+    if (typeof navigator === "undefined" || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition((p) => {
+      const lat = p.coords.latitude;
+      const lng = p.coords.longitude;
+      placeMarker(lat, lng);
+      mapRef.current?.setView([lat, lng], 15);
+      setUserLoc({ lat, lng });
+      reverseGeocode(lat, lng).then((addr) => onChange({ lat, lng, address: addr }));
+    });
+  }
 
   return (
     <div className="space-y-3">
-      <div ref={wrapRef} className="relative">
+      <div ref={wrapRef} className="relative z-[600]">
         <div
           className={
             "flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 transition " +
             (open ? "border-emerald-core/60 shadow-emerald-soft" : "")
           }
         >
-          <Search className="h-4 w-4 shrink-0 text-mist" />
+          <Search className="h-4 w-4 shrink-0 text-mist" aria-hidden="true" />
           <input
             ref={inputRef}
             value={query}
@@ -206,11 +224,30 @@ export function VenueMapPicker({
             onKeyDown={onKeyDown}
             placeholder="Search venue or address…"
             autoComplete="off"
+            role="combobox"
+            aria-expanded={showDropdown}
+            aria-controls={listboxId}
+            aria-autocomplete="list"
+            aria-activedescendant={activeOptionId}
+            aria-label="Search venue or address"
             className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
           />
           {loading ? (
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-emerald-glow" />
+            <Loader2
+              className="h-4 w-4 shrink-0 animate-spin text-emerald-glow"
+              aria-hidden="true"
+            />
           ) : null}
+        </div>
+
+        <div aria-live="polite" className="sr-only">
+          {loading
+            ? "Searching venues"
+            : showEmpty
+              ? "No venues found"
+              : suggestions.length > 0
+                ? `${suggestions.length} venue suggestion${suggestions.length === 1 ? "" : "s"} available`
+                : ""}
         </div>
 
         <AnimatePresence>
@@ -220,20 +257,61 @@ export function VenueMapPicker({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -4, scale: 0.99 }}
               transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-              className="absolute inset-x-0 top-[calc(100%+6px)] z-30 overflow-hidden rounded-2xl border border-emerald-core/20 bg-card/95 shadow-emerald-soft backdrop-blur-xl"
+              className="absolute inset-x-0 top-[calc(100%+6px)] z-[600] overflow-hidden rounded-2xl border border-emerald-core/20 bg-card/95 shadow-emerald-soft backdrop-blur-xl"
             >
               {loading && suggestions.length === 0 ? (
                 <div className="flex items-center gap-2 px-4 py-3 text-[12px] text-mist">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-glow" />
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin text-emerald-glow"
+                    aria-hidden="true"
+                  />
                   Searching nearby venues…
                 </div>
+              ) : showEmpty ? (
+                <div className="px-4 py-5 text-center">
+                  <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-2xl border border-emerald-core/20 bg-emerald-core/10 text-emerald-glow">
+                    <SearchX className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <p className="text-[13px] font-semibold text-pearl">No venues found</p>
+                  <p className="mt-1 text-[11px] text-mist">
+                    Try a different name, broaden your search, or drop a pin manually.
+                  </p>
+                  <div className="mt-3 flex flex-wrap justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={useMyLocation}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
+                    >
+                      <Compass className="h-3 w-3" aria-hidden="true" />
+                      Use my location
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuery("");
+                        inputRef.current?.focus();
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mist"
+                    >
+                      Clear search
+                    </button>
+                  </div>
+                </div>
               ) : (
-                <ul className="max-h-72 divide-y divide-border/60 overflow-y-auto">
+                <ul
+                  id={listboxId}
+                  role="listbox"
+                  aria-label="Venue suggestions"
+                  className="max-h-72 divide-y divide-border/60 overflow-y-auto overscroll-contain"
+                >
                   {suggestions.map((s, i) => {
                     const active = i === highlight;
                     return (
                       <motion.li
                         key={s.id}
+                        id={`venue-opt-${s.id}`}
+                        role="option"
+                        aria-selected={active}
                         initial={{ opacity: 0, x: -4 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: i * 0.025, duration: 0.18 }}
@@ -243,6 +321,7 @@ export function VenueMapPicker({
                           onMouseEnter={() => setHighlight(i)}
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => pick(s)}
+                          aria-label={`${s.name}, ${s.address}${s.distanceKm != null ? `, ${formatDistance(s.distanceKm)} away` : ""}`}
                           className={
                             "group flex w-full items-center gap-3 px-4 py-3 text-left transition " +
                             (active
@@ -251,6 +330,7 @@ export function VenueMapPicker({
                           }
                         >
                           <span
+                            aria-hidden="true"
                             className={
                               "grid h-9 w-9 shrink-0 place-items-center rounded-xl border transition " +
                               (active
@@ -267,7 +347,10 @@ export function VenueMapPicker({
                             <p className="truncate text-[11px] text-mist">{s.address}</p>
                           </div>
                           {s.distanceKm != null && (
-                            <span className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-glow">
+                            <span
+                              aria-hidden="true"
+                              className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-glow"
+                            >
                               <Navigation className="h-3 w-3" />
                               {formatDistance(s.distanceKm)}
                             </span>
@@ -283,7 +366,10 @@ export function VenueMapPicker({
         </AnimatePresence>
       </div>
 
-      <div ref={ref} className="h-72 w-full overflow-hidden rounded-3xl border border-border" />
+      <div
+        ref={ref}
+        className="relative z-0 h-72 w-full overflow-hidden rounded-3xl border border-border"
+      />
       <p className="text-[11px] text-mist">Tap on the map to drop a pin.</p>
     </div>
   );
