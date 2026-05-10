@@ -13,6 +13,7 @@ import {
   Building2,
   QrCode,
   Truck,
+  LineChart,
   LogOut,
 } from "lucide-react";
 
