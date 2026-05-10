@@ -167,6 +167,7 @@ function OnboardingPage() {
 
   return (
     <div className="relative flex min-h-dvh flex-col bg-background">
+      <AnalyticsDebugOverlay />
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-[40vh]"
