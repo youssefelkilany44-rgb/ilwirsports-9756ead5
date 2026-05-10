@@ -302,7 +302,29 @@ function ChatPage() {
     el.scrollTo({ top: el.scrollHeight, behavior });
     setUnreadCount(0);
   }
-...
+
+  // Track scroll position to know if user is pinned to the latest message
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || loading) return;
+    function onScroll() {
+      if (!el) return;
+      const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+      const near = distance < 80;
+      atBottomRef.current = near;
+      setAtBottom(near);
+      if (near) setUnreadCount(0);
+    }
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [loading]);
+
+  // Initial open: instant snap. New messages: smooth scroll only if pinned to bottom (or it's mine).
+  useEffect(() => {
+    if (loading) return;
+    const el = scrollRef.current;
+    if (!el) return;
+
     const currentIds = new Set(messages.map((m) => m.id));
 
     if (!didInitialScrollRef.current) {
