@@ -153,27 +153,31 @@ function useDailyReminders(settings: DeenSettings | undefined) {
       try {
         fired = JSON.parse(localStorage.getItem(REMINDER_STORAGE_KEY) || "{}");
       } catch {}
-      const checks: { key: string; time: string; title: string; body: string }[] = [
+      const checks: { key: string; time: string; title: string; body: string; on: boolean }[] = [
         {
           key: "prayer",
           time: settings.prayer_reminder_time,
           title: "Prayer Tracker",
           body: "Have you logged your prayers today?",
+          on: settings.prayer_reminder_enabled,
         },
         {
           key: "dhikr",
           time: settings.dhikr_reminder_time,
           title: "Dhikr Reminder",
           body: "Take a moment for Subhanallah · Alhamdulillah · Allahu Akbar.",
+          on: settings.dhikr_reminder_enabled,
         },
         {
           key: "dua",
           time: settings.dua_reminder_time,
           title: "Sports Dua",
           body: "Open today's dua before training.",
+          on: settings.dua_reminder_enabled,
         },
       ];
       for (const c of checks) {
+        if (!c.on) continue;
         if (shouldFire(c.time, fired[c.key] ?? null, today)) {
           try {
             new Notification(`ILWIR · ${c.title}`, { body: c.body });
