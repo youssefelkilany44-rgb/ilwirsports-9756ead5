@@ -364,7 +364,7 @@ const sponsorSchema = z.object({
   description: z.string().max(2000).nullable().optional(),
   logo_url: z.string().url().nullable().optional(),
   banner_url: z.string().url().nullable().optional(),
-  website: z.string().url().nullable().optional(),
+  website: z.preprocess((v) => (v === "" ? null : v), z.string().url().nullable().optional()),
   tier: z.string().max(40).nullable().optional(),
   active: z.boolean().optional(),
   featured: z.boolean().optional(),
