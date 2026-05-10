@@ -100,6 +100,9 @@ export const getDeenFeed = createServerFn({ method: "POST" })
         prayer_reminder_time: "05:30",
         dhikr_reminder_time: "07:00",
         dua_reminder_time: "17:00",
+        prayer_reminder_enabled: true,
+        dhikr_reminder_enabled: true,
+        dua_reminder_enabled: true,
       },
     };
   });
