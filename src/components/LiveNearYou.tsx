@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { Radar, MapPin } from "lucide-react";
 
 /**
@@ -6,7 +7,10 @@ import { Radar, MapPin } from "lucide-react";
  */
 export function LiveNearYou({ count = 4, city = "Kuala Lumpur" }) {
   return (
-    <div className="sweep animate-fade-in relative mx-5 mt-5 overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant">
+    <Link
+      to="/sessions"
+      className="sweep animate-fade-in group relative mx-5 mt-5 block overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant transition hover:border-emerald-core/40"
+    >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="relative grid h-10 w-10 place-items-center rounded-2xl bg-emerald-core/10">
@@ -28,10 +32,10 @@ export function LiveNearYou({ count = 4, city = "Kuala Lumpur" }) {
         <span className="flex items-center gap-1.5 text-[11px] text-mist">
           <MapPin className="h-3 w-3" /> {city} · within 8 km
         </span>
-        <button className="rounded-full bg-pearl px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-onyx transition hover:bg-emerald-glow">
+        <span className="rounded-full bg-pearl px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-onyx transition group-hover:bg-emerald-glow">
           Quick join
-        </button>
+        </span>
       </div>
-    </div>
+    </Link>
   );
 }
