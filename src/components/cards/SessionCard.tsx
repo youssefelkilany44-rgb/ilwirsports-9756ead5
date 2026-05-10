@@ -20,7 +20,8 @@ export function SessionCard({ s, compact = false }: { s: Session; compact?: bool
   const pct = (s.spots.taken / s.spots.total) * 100;
   return (
     <Link
-      to="/sessions"
+      to="/sessions/$sessionId"
+      params={{ sessionId: s.id }}
       className={cn(
         "group relative block overflow-hidden rounded-3xl border border-border bg-card shadow-elegant transition hover:border-emerald-core/40",
         compact ? "min-w-[280px]" : "w-full"

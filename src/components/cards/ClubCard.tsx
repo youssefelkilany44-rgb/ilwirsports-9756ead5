@@ -13,7 +13,8 @@ type Club = {
 export function ClubCard({ c }: { c: Club }) {
   return (
     <Link
-      to="/clubs"
+      to="/clubs/$clubId"
+      params={{ clubId: c.id }}
       className="group relative block min-w-[220px] overflow-hidden rounded-3xl border border-border bg-card shadow-elegant transition hover:border-gold/30"
     >
       <div className="relative h-24 w-full overflow-hidden">
