@@ -75,10 +75,26 @@ export function putWithProgress(
         opts.onProgress?.(1);
         resolve();
       } else {
-        reject(new Error(`Upload failed (${xhr.status})`));
+        const err = new Error(`Upload failed (${xhr.status})`) as Error & {
+          status?: number;
+          retryAfter?: number;
+        };
+        err.status = xhr.status;
+        const ra = xhr.getResponseHeader("Retry-After");
+        if (ra) {
+          const secs = Number(ra);
+          err.retryAfter = Number.isFinite(secs)
+            ? secs * 1000
+            : Math.max(0, new Date(ra).getTime() - Date.now());
+        }
+        reject(err);
       }
     };
-    xhr.onerror = () => reject(new Error("Network error during upload"));
+    xhr.onerror = () => {
+      const err = new Error("Network error during upload") as Error & { isNetwork?: boolean };
+      err.isNetwork = true;
+      reject(err);
+    };
     xhr.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"));
     if (opts.signal) {
       if (opts.signal.aborted) {
