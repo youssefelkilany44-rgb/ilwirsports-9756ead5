@@ -1,10 +1,19 @@
-import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { AnimatePresence } from "framer-motion";
+import { useEffect } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageTransition } from "@/components/ui/page-transition";
 import { FullPageLoader } from "@/components/ui/loading";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_tabs")({
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      throw redirect({ to: "/login" });
+    }
+  },
   component: TabsLayout,
   pendingComponent: () => (
     <AppShell>
@@ -15,6 +24,26 @@ export const Route = createFileRoute("/_tabs")({
 
 function TabsLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let cancelled = false;
+    const check = async () => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) return;
+      const { data: p } = await supabase
+        .from("profiles")
+        .select("onboarded")
+        .eq("id", u.user.id)
+        .maybeSingle();
+      if (!cancelled && p && !p.onboarded) navigate({ to: "/onboarding" });
+    };
+    check();
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate]);
+
   return (
     <AppShell>
       <AnimatePresence mode="wait" initial={false}>
