@@ -209,7 +209,7 @@ export function DuaSheet({
                 <p className="font-display text-lg font-bold text-pearl">Soul before sport</p>
               </div>
               <button
-                onClick={onClose}
+                onClick={() => { haptic(8); onClose(); }}
                 className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
                 aria-label="Close"
               >
