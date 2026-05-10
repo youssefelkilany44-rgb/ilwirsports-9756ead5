@@ -10,6 +10,7 @@ import {
   QrCode,
   Loader2,
   Trash2,
+  MessageCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
