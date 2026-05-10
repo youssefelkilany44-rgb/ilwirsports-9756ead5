@@ -12,7 +12,7 @@ export const Route = createFileRoute("/admin/qr")({
   head: () => ({ meta: [{ title: "Admin · DuitNow QR — ILWIR" }] }),
   beforeLoad: async () => {
     const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/login" as any });
+    if (error || !data.user) throw redirect({ to: "/admin/login" as any });
   },
   component: AdminQrPage,
 });

@@ -17,7 +17,7 @@ export const Route = createFileRoute("/admin/payments")({
   head: () => ({ meta: [{ title: "Admin · Payments — ILWIR" }] }),
   beforeLoad: async () => {
     const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/login" as any });
+    if (error || !data.user) throw redirect({ to: "/admin/login" as any });
   },
   component: AdminPaymentsPage,
 });
