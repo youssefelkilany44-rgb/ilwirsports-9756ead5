@@ -9,9 +9,11 @@ import {
   registerTeam,
   withdrawTeam,
   generateBracket,
+  getLeaderboard,
 } from "@/lib/tournaments.functions";
 import { Bracket } from "@/components/tournaments/Bracket";
 import { StandingsTable } from "@/components/tournaments/StandingsTable";
+import { LeaderboardList } from "@/components/tournaments/LeaderboardList";
 import type { MatchRow } from "@/components/tournaments/MatchCard";
 
 export const Route = createFileRoute("/tournaments/$tournamentId")({
