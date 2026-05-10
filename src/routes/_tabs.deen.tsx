@@ -687,6 +687,33 @@ function DeenPage() {
               </button>
             </div>
 
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <span className="text-[10px] uppercase tracking-[0.24em] text-mist">Sort by</span>
+              <div className="flex gap-1">
+                {([
+                  ["newest", "Newest"],
+                  ["az", "A–Z"],
+                ] as [DuaSort, string][]).map(([key, label]) => (
+                  <button
+                    key={key}
+                    onClick={() => {
+                      setDuaSort(key);
+                      setDuaIdx(0);
+                    }}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] transition",
+                      duaSort === key
+                        ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow"
+                        : "border-border bg-card text-mist",
+                    )}
+                    aria-pressed={duaSort === key}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {filteredDuas.length === 0 ? (
               <div className="mt-8 mb-4 text-center">
                 <Bookmark className="mx-auto h-8 w-8 text-mist" />
