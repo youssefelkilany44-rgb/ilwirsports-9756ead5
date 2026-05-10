@@ -433,7 +433,7 @@ export const listSponsors = createServerFn({ method: "GET" })
 
 export const upsertSponsor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) => sponsorSchema.parse(d))
+  .inputValidator((d: any) => parseSponsorInput(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
