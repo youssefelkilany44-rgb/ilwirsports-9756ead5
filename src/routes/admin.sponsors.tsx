@@ -89,6 +89,9 @@ function SponsorsPage() {
     logo: null,
     banner: null,
   });
+  // Guards auto-resume to once per restored file per page load.
+  const resumedRef = useRef<Set<string>>(new Set());
+  const [liveMessage, setLiveMessage] = useState<string>("");
   const busy = uploading.logo || uploading.banner;
 
   // Scope persisted pending files to whichever sponsor draft we're editing.
@@ -101,8 +104,10 @@ function SponsorsPage() {
     let cancelled = false;
     (async () => {
       for (const kind of ["logo", "banner"] as const) {
-        const file = await loadPendingFile(pendingKey(kind));
+        const key = pendingKey(kind);
+        const file = await loadPendingFile(key);
         if (cancelled || !file) continue;
+        const fingerprint = `${key}:${file.name}:${file.size}:${file.lastModified}`;
         const previewUrl = URL.createObjectURL(file);
         let shouldResume = false;
         setPending((p) => {
@@ -118,8 +123,9 @@ function SponsorsPage() {
             },
           };
         });
-        if (shouldResume) {
-          // Auto-resume — no manual retry needed.
+        // Only auto-resume once per restored file per page load.
+        if (shouldResume && !resumedRef.current.has(fingerprint)) {
+          resumedRef.current.add(fingerprint);
           uploadAsset(kind, file);
         }
       }
@@ -189,6 +195,7 @@ function SponsorsPage() {
 
     setProgress((pr) => ({ ...pr, [kind]: 0 }));
     setUploading((u) => ({ ...u, [kind]: true }));
+    setLiveMessage(`${kind} upload started.`);
     const ctrl = new AbortController();
     abortRef.current[kind] = ctrl;
     try {
@@ -201,11 +208,37 @@ function SponsorsPage() {
 
       const ext = (file.name.split(".").pop() || "webp").toLowerCase();
       const { signedUrl, publicUrl } = await getUpload({ data: { kind, ext } });
-      await putWithProgress(signedUrl, file, {
-        contentType: file.type,
-        signal: ctrl.signal,
-        onProgress: (frac) => setProgress((pr) => ({ ...pr, [kind]: frac })),
-      });
+
+      // Auto-retry transient network errors with limited exponential backoff.
+      // Validation errors (4xx) and AbortError are NOT retried — surfaced for manual Retry.
+      const MAX_ATTEMPTS = 3;
+      const backoffMs = [600, 1600, 3500];
+      let lastErr: any;
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        try {
+          setProgress((pr) => ({ ...pr, [kind]: 0 }));
+          await putWithProgress(signedUrl, file, {
+            contentType: file.type,
+            signal: ctrl.signal,
+            onProgress: (frac) => setProgress((pr) => ({ ...pr, [kind]: frac })),
+          });
+          lastErr = null;
+          break;
+        } catch (e: any) {
+          lastErr = e;
+          if (e?.name === "AbortError") throw e;
+          const m: string = e?.message ?? "";
+          const transient =
+            m.startsWith("Network error") || /Upload failed \(5\d\d\)/.test(m);
+          if (!transient || attempt === MAX_ATTEMPTS) throw e;
+          setLiveMessage(
+            `${kind} upload hit a network error. Retrying (attempt ${attempt + 1} of ${MAX_ATTEMPTS})…`,
+          );
+          await new Promise((r) => setTimeout(r, backoffMs[attempt - 1]));
+          if (ctrl.signal.aborted) throw new DOMException("Upload cancelled", "AbortError");
+        }
+      }
+      if (lastErr) throw lastErr;
 
       setEditing((e) =>
         e ? { ...e, [kind === "logo" ? "logo_url" : "banner_url"]: publicUrl } : e,
@@ -216,6 +249,7 @@ function SponsorsPage() {
       });
       clearPendingFile(pendingKey(kind)).catch(() => {});
       setSucceeded((s) => ({ ...s, [kind]: true }));
+      setLiveMessage(`${kind} uploaded successfully.`);
       window.setTimeout(
         () => setSucceeded((s) => ({ ...s, [kind]: false })),
         2500,
@@ -237,6 +271,9 @@ function SponsorsPage() {
               },
             }
           : p,
+      );
+      setLiveMessage(
+        aborted ? `${kind} upload cancelled.` : `${kind} upload failed: ${msg}`,
       );
     } finally {
       abortRef.current[kind] = null;
@@ -264,6 +301,15 @@ function SponsorsPage() {
 
   return (
     <div className="p-6 md:p-10">
+      {/* Global aria-live region for screen-reader announcements of upload status. */}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {liveMessage}
+      </div>
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Building2 className="h-6 w-6 text-emerald-300" />
@@ -571,9 +617,13 @@ function ImageUploader({
     >
       {showStatusPill && (
         <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
           className={`absolute left-2 top-2 z-10 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${statusCls[status]}`}
         >
-          {statusLabel[status]}
+          <span aria-hidden="true">{statusLabel[status]}</span>
+          <span className="sr-only">{`${kind} upload status: ${statusLabel[status]}`}</span>
         </div>
       )}
       <input
@@ -645,17 +695,26 @@ function ImageUploader({
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 px-4 text-xs text-emerald-100">
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
           <div className="w-full max-w-[180px]">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-950/60 ring-1 ring-emerald-900/60">
+            <div
+              role="progressbar"
+              aria-label={`${kind} upload progress`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct}
+              aria-valuetext={`${pct} percent`}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-950/60 ring-1 ring-emerald-900/60"
+            >
               <div
                 className="h-full bg-emerald-400 transition-[width] duration-150"
                 style={{ width: `${pct}%` }}
               />
             </div>
             <div className="mt-1 flex justify-between text-[10px] text-emerald-200/70">
-              <span>{pct}%</span>
+              <span aria-hidden="true">{pct}%</span>
               <button
                 type="button"
                 onClick={onCancelUpload}
+                aria-label={`Cancel ${kind} upload`}
                 className="text-rose-300 hover:text-rose-200"
               >
                 Cancel
@@ -666,16 +725,22 @@ function ImageUploader({
       )}
     </div>
     {(serverError || (pending?.error && !uploading)) && (
-      <div className="rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-[11px] text-rose-100">
+      <div
+        role="alert"
+        className="rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-[11px] text-rose-100"
+      >
         <span className="font-semibold uppercase tracking-wider text-rose-200">
           {kind} {serverError ? "rejected by server" : pending?.status === "cancelled" ? "cancelled" : "upload failed"}:
         </span>{" "}
         {serverError || pending?.error}
         {pending?.file && (
           <span className="mt-0.5 block text-rose-200/70">
-            File: {pending.file.name} · {(pending.file.size / 1024).toFixed(0)} KB
+            File: {pending.file.name} · {(pending.file.size / 1024).toFixed(0)} KB · {pending.file.type || "unknown type"}
           </span>
         )}
+        <span className="mt-1 block text-rose-200/60">
+          Allowed: PNG, JPG, WEBP, SVG · Max {kind === "logo" ? "2MB" : "4MB"} (after compression)
+        </span>
       </div>
     )}
     </div>
