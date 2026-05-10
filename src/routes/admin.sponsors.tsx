@@ -81,15 +81,32 @@ function SponsorsPage() {
   });
 
   async function uploadAsset(kind: "logo" | "banner", file: File) {
-    setBusy(true);
+    setUploadError(null);
+    if (!file.type.startsWith("image/")) {
+      setUploadError("Please choose an image file (PNG, JPG, WEBP, SVG).");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setUploadError("Image must be under 5 MB.");
+      return;
+    }
+    setUploading((u) => ({ ...u, [kind]: true }));
     try {
       const ext = (file.name.split(".").pop() || "png").toLowerCase();
       const { signedUrl, publicUrl } = await getUpload({ data: { kind, ext } });
-      const res = await fetch(signedUrl, { method: "PUT", body: file });
+      const res = await fetch(signedUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type },
+      });
       if (!res.ok) throw new Error("Upload failed");
-      setEditing((e) => (e ? { ...e, [kind === "logo" ? "logo_url" : "banner_url"]: publicUrl } : e));
+      setEditing((e) =>
+        e ? { ...e, [kind === "logo" ? "logo_url" : "banner_url"]: publicUrl } : e,
+      );
+    } catch (err: any) {
+      setUploadError(err?.message ?? "Upload failed");
     } finally {
-      setBusy(false);
+      setUploading((u) => ({ ...u, [kind]: false }));
     }
   }
 
