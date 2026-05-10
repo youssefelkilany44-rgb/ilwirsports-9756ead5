@@ -1,0 +1,313 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowLeft, Trophy, Users, Play, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  registerTeam,
+  withdrawTeam,
+  generateBracket,
+} from "@/lib/tournaments.functions";
+import { Bracket } from "@/components/tournaments/Bracket";
+import { StandingsTable } from "@/components/tournaments/StandingsTable";
+import type { MatchRow } from "@/components/tournaments/MatchCard";
+
+export const Route = createFileRoute("/tournaments/$tournamentId")({
+  head: () => ({ meta: [{ title: "Tournament — ILWIR" }] }),
+  component: TournamentDetail,
+});
+
+type Tab = "overview" | "teams" | "bracket" | "standings";
+
+function TournamentDetail() {
+  const { tournamentId } = Route.useParams();
+  const qc = useQueryClient();
+  const [uid, setUid] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [teamName, setTeamName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null));
+  }, []);
+
+  const reg = useServerFn(registerTeam);
+  const withdraw = useServerFn(withdrawTeam);
+  const generate = useServerFn(generateBracket);
+
+  const { data: tournament } = useQuery({
+    queryKey: ["t", tournamentId],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("tournaments")
+        .select("*")
+        .eq("id", tournamentId)
+        .single();
+      return data;
+    },
+  });
+
+  const { data: teams } = useQuery({
+    queryKey: ["t-teams", tournamentId],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("tournament_teams")
+        .select("id, name, captain_id, club_id, seed")
+        .eq("tournament_id", tournamentId)
+        .order("seed");
+      return data ?? [];
+    },
+  });
+
+  const { data: matches } = useQuery({
+    queryKey: ["t-matches", tournamentId],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("tournament_matches")
+        .select(
+          "id, tournament_id, round, bracket_slot, home_team_id, away_team_id, home_score, away_score, completed_at",
+        )
+        .eq("tournament_id", tournamentId)
+        .order("round");
+      return (data ?? []) as MatchRow[];
+    },
+  });
+
+  // realtime
+  useEffect(() => {
+    const ch = supabase
+      .channel(`t-${tournamentId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "tournament_matches", filter: `tournament_id=eq.${tournamentId}` },
+        () => qc.invalidateQueries({ queryKey: ["t-matches", tournamentId] }),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [tournamentId, qc]);
+
+  const teamNames = Object.fromEntries((teams ?? []).map((t) => [t.id, t.name]));
+  const isHost = uid && tournament && tournament.created_by === uid;
+  const myTeam = (teams ?? []).find((t) => t.captain_id === uid);
+
+  async function handleRegister() {
+    if (!teamName.trim()) return;
+    setBusy(true);
+    try {
+      await reg({ data: { tournament_id: tournamentId, name: teamName.trim() } });
+      setTeamName("");
+      toast.success("Team registered");
+      qc.invalidateQueries({ queryKey: ["t-teams", tournamentId] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleGenerate() {
+    setBusy(true);
+    try {
+      await generate({ data: { tournament_id: tournamentId } });
+      toast.success("Bracket generated");
+      qc.invalidateQueries({ queryKey: ["t", tournamentId] });
+      qc.invalidateQueries({ queryKey: ["t-matches", tournamentId] });
+      setTab(tournament?.format === "round_robin" ? "standings" : "bracket");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!tournament) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="size-5 animate-spin" />
+      </div>
+    );
+  }
+
+  const tabs: Tab[] =
+    tournament.format === "round_robin"
+      ? ["overview", "teams", "standings"]
+      : ["overview", "teams", "bracket"];
+
+  return (
+    <div className="min-h-screen pb-24">
+      <div className="px-4 pt-6 flex items-center gap-3">
+        <button onClick={() => history.back()} className="p-2 -ml-2">
+          <ArrowLeft className="size-5" />
+        </button>
+        <div className="flex-1 min-w-0">
+          <h1 className="text-xl font-semibold truncate">{tournament.name}</h1>
+          <div className="text-xs text-muted-foreground">
+            {tournament.format === "single_elim" ? "Single Elimination" : "Round Robin"} ·{" "}
+            <span className="uppercase">{tournament.status}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="px-4 mt-4 flex gap-2 overflow-x-auto">
+        {tabs.map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`px-4 py-2 rounded-full text-sm whitespace-nowrap transition ${
+              tab === t
+                ? "bg-primary text-primary-foreground"
+                : "bg-card border border-border text-muted-foreground"
+            }`}
+          >
+            {t[0].toUpperCase() + t.slice(1)}
+          </button>
+        ))}
+      </div>
+
+      <div className="px-4 mt-6">
+        {tab === "overview" && (
+          <div className="space-y-4">
+            {tournament.description && (
+              <p className="text-sm text-foreground/90 whitespace-pre-wrap">
+                {tournament.description}
+              </p>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <Stat icon={<Users className="size-4" />} label="Teams" value={`${teams?.length ?? 0}/${tournament.max_teams}`} />
+              <Stat icon={<Trophy className="size-4" />} label="Fee" value={tournament.fee_cents ? `RM ${(tournament.fee_cents / 100).toFixed(2)}` : "Free"} />
+            </div>
+            {isHost && tournament.status === "open" && (teams?.length ?? 0) >= 2 && (
+              <button
+                onClick={handleGenerate}
+                disabled={busy}
+                className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
+                Generate bracket & start
+              </button>
+            )}
+          </div>
+        )}
+
+        {tab === "teams" && (
+          <div className="space-y-4">
+            {tournament.status === "open" && !myTeam && uid && (
+              <div className="rounded-2xl border border-border bg-card/60 p-4 space-y-3">
+                <div className="text-sm font-medium">Register your team</div>
+                <input
+                  value={teamName}
+                  onChange={(e) => setTeamName(e.target.value)}
+                  placeholder="Team name"
+                  className="w-full rounded-xl bg-background border border-border px-4 py-3 text-sm"
+                />
+                <button
+                  onClick={handleRegister}
+                  disabled={busy || teamName.trim().length < 2}
+                  className="w-full rounded-xl bg-primary text-primary-foreground py-2.5 text-sm font-semibold disabled:opacity-50"
+                >
+                  Register
+                </button>
+              </div>
+            )}
+            <div className="space-y-2">
+              {(teams ?? []).map((t) => (
+                <div
+                  key={t.id}
+                  className="rounded-xl border border-border bg-card/60 p-3 flex items-center justify-between"
+                >
+                  <div>
+                    <div className="text-sm font-medium">
+                      <span className="text-muted-foreground mr-2">#{t.seed ?? "-"}</span>
+                      {t.name}
+                    </div>
+                  </div>
+                  {(t.captain_id === uid || isHost) && tournament.status === "open" && (
+                    <button
+                      onClick={async () => {
+                        await withdraw({ data: { team_id: t.id } });
+                        qc.invalidateQueries({ queryKey: ["t-teams", tournamentId] });
+                      }}
+                      className="text-xs text-muted-foreground hover:text-destructive"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              ))}
+              {(teams?.length ?? 0) === 0 && (
+                <p className="text-sm text-muted-foreground">No teams registered yet.</p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === "bracket" && (
+          <div>
+            {(matches?.length ?? 0) === 0 ? (
+              <p className="text-sm text-muted-foreground">Bracket not generated yet.</p>
+            ) : (
+              <Bracket matches={matches ?? []} teamNames={teamNames} />
+            )}
+          </div>
+        )}
+
+        {tab === "standings" && (
+          <div>
+            {(matches?.length ?? 0) === 0 ? (
+              <p className="text-sm text-muted-foreground">Schedule not generated yet.</p>
+            ) : (
+              <StandingsTable
+                matches={matches ?? []}
+                teams={(teams ?? []).map((t) => ({ id: t.id, name: t.name }))}
+              />
+            )}
+            <div className="mt-6 space-y-2">
+              <div className="text-xs uppercase tracking-wider text-muted-foreground">
+                Fixtures
+              </div>
+              {(matches ?? []).map((m) => (
+                <Link
+                  key={m.id}
+                  to="/tournaments/$tournamentId/matches/$matchId"
+                  params={{ tournamentId, matchId: m.id }}
+                  className="block rounded-xl border border-border bg-card/60 p-3 text-sm flex items-center justify-between"
+                >
+                  <span>
+                    {teamNames[m.home_team_id ?? ""] ?? "TBD"} vs{" "}
+                    {teamNames[m.away_team_id ?? ""] ?? "TBD"}
+                  </span>
+                  <span className="tabular-nums text-muted-foreground">
+                    {m.completed_at ? `${m.home_score}–${m.away_score}` : "—"}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Stat({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-card/60 p-3">
+      <div className="text-xs uppercase tracking-wider text-muted-foreground inline-flex items-center gap-1.5">
+        {icon} {label}
+      </div>
+      <div className="mt-1 font-semibold">{value}</div>
+    </div>
+  );
+}

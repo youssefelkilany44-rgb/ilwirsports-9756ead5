@@ -17,6 +17,7 @@ import { Route as TabsRouteImport } from './routes/_tabs'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments.index'
 import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
 import { Route as TournamentsNewRouteImport } from './routes/tournaments.new'
+import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments.$tournamentId'
 import { Route as SessionsNewRouteImport } from './routes/sessions.new'
 import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessionId'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
@@ -68,6 +69,11 @@ const TabsIndexRoute = TabsIndexRouteImport.update({
 const TournamentsNewRoute = TournamentsNewRouteImport.update({
   id: '/tournaments/new',
   path: '/tournaments/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TournamentsTournamentIdRoute = TournamentsTournamentIdRouteImport.update({
+  id: '/tournaments/$tournamentId',
+  path: '/tournaments/$tournamentId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SessionsNewRoute = SessionsNewRouteImport.update({
@@ -153,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/clubs/new': typeof ClubsNewRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/new': typeof SessionsNewRoute
+  '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
   '/tournaments/new': typeof TournamentsNewRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByTo {
   '/clubs/new': typeof ClubsNewRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/new': typeof SessionsNewRoute
+  '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
   '/tournaments/new': typeof TournamentsNewRoute
   '/': typeof TabsIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
@@ -198,6 +206,7 @@ export interface FileRoutesById {
   '/clubs/new': typeof ClubsNewRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/new': typeof SessionsNewRoute
+  '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
   '/tournaments/new': typeof TournamentsNewRoute
   '/_tabs/': typeof TabsIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
@@ -223,6 +232,7 @@ export interface FileRouteTypes {
     | '/clubs/new'
     | '/sessions/$sessionId'
     | '/sessions/new'
+    | '/tournaments/$tournamentId'
     | '/tournaments/new'
     | '/tournaments/'
     | '/sessions/$sessionId/chat'
@@ -244,6 +254,7 @@ export interface FileRouteTypes {
     | '/clubs/new'
     | '/sessions/$sessionId'
     | '/sessions/new'
+    | '/tournaments/$tournamentId'
     | '/tournaments/new'
     | '/'
     | '/tournaments'
@@ -267,6 +278,7 @@ export interface FileRouteTypes {
     | '/clubs/new'
     | '/sessions/$sessionId'
     | '/sessions/new'
+    | '/tournaments/$tournamentId'
     | '/tournaments/new'
     | '/_tabs/'
     | '/tournaments/'
@@ -286,6 +298,7 @@ export interface RootRouteChildren {
   ClubsNewRoute: typeof ClubsNewRoute
   SessionsSessionIdRoute: typeof SessionsSessionIdRouteWithChildren
   SessionsNewRoute: typeof SessionsNewRoute
+  TournamentsTournamentIdRoute: typeof TournamentsTournamentIdRoute
   TournamentsNewRoute: typeof TournamentsNewRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
 }
@@ -346,6 +359,13 @@ declare module '@tanstack/react-router' {
       path: '/tournaments/new'
       fullPath: '/tournaments/new'
       preLoaderRoute: typeof TournamentsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournaments/$tournamentId': {
+      id: '/tournaments/$tournamentId'
+      path: '/tournaments/$tournamentId'
+      fullPath: '/tournaments/$tournamentId'
+      preLoaderRoute: typeof TournamentsTournamentIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sessions/new': {
@@ -488,6 +508,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubsNewRoute: ClubsNewRoute,
   SessionsSessionIdRoute: SessionsSessionIdRouteWithChildren,
   SessionsNewRoute: SessionsNewRoute,
+  TournamentsTournamentIdRoute: TournamentsTournamentIdRoute,
   TournamentsNewRoute: TournamentsNewRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
 }
