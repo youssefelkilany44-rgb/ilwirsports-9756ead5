@@ -136,6 +136,30 @@ function OrdersPage() {
                     </option>
                   ))}
                 </select>
+                <label className="mt-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
+                  Shipping method
+                </label>
+                <select
+                  value={o.shipping_rate_id ?? ""}
+                  onChange={(e) =>
+                    shipMut.mutate({
+                      order_id: o.id,
+                      shipping_rate_id: e.target.value || null,
+                    })
+                  }
+                  disabled={shipMut.isPending}
+                  className="rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50"
+                >
+                  <option value="">— none —</option>
+                  {(rates ?? []).map((r: any) => (
+                    <option key={r.id} value={r.id}>
+                      {(r.label ?? r.region) + " — " + money(r.rate_cents, r.currency)}
+                      {r.free_above_cents != null
+                        ? ` (free > ${money(r.free_above_cents, r.currency)})`
+                        : ""}
+                    </option>
+                  ))}
+                </select>
                 <button
                   onClick={() => setOpen(open === o.id ? null : o.id)}
                   className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30"
