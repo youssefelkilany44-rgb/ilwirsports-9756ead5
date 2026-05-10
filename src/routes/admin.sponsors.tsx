@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   listSponsors,
   upsertSponsor,
@@ -9,6 +9,12 @@ import {
   getSponsorAssetUploadUrl,
 } from "@/lib/admin.functions";
 import { compressImage } from "@/lib/image-compress";
+import {
+  clearPendingFile,
+  loadPendingFile,
+  putWithProgress,
+  savePendingFile,
+} from "@/lib/pending-uploads";
 import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw } from "lucide-react";
 
 type UploadKind = "logo" | "banner";
@@ -60,12 +66,52 @@ function SponsorsPage() {
     logo: false,
     banner: false,
   });
+  const [progress, setProgress] = useState<{ logo: number; banner: number }>({
+    logo: 0,
+    banner: 0,
+  });
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [pending, setPending] = useState<{ logo: PendingUpload | null; banner: PendingUpload | null }>({
     logo: null,
     banner: null,
   });
+  const abortRef = useRef<{ logo: AbortController | null; banner: AbortController | null }>({
+    logo: null,
+    banner: null,
+  });
   const busy = uploading.logo || uploading.banner;
+
+  // Scope persisted pending files to whichever sponsor draft we're editing.
+  const draftKey = editing?.id || "new";
+  const pendingKey = (kind: UploadKind) => `sponsor:${draftKey}:${kind}`;
+
+  // Rehydrate failed/interrupted uploads from IndexedDB on edit open.
+  useEffect(() => {
+    if (!editing) return;
+    let cancelled = false;
+    (async () => {
+      for (const kind of ["logo", "banner"] as const) {
+        const file = await loadPendingFile(pendingKey(kind));
+        if (cancelled || !file) continue;
+        const previewUrl = URL.createObjectURL(file);
+        setPending((p) => {
+          if (p[kind]) return p;
+          return {
+            ...p,
+            [kind]: {
+              file,
+              previewUrl,
+              error: "Restored from your last session — tap retry to upload.",
+            },
+          };
+        });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing?.id]);
 
   const websiteError = (() => {
     const v = editing?.website?.trim();
@@ -103,48 +149,53 @@ function SponsorsPage() {
       return;
     }
 
-    // Stash a preview immediately so the selection survives any failure.
     const previewUrl = URL.createObjectURL(rawFile);
     setPending((p) => {
       const prev = p[kind];
       if (prev) URL.revokeObjectURL(prev.previewUrl);
       return { ...p, [kind]: { file: rawFile, previewUrl, error: "" } };
     });
+    savePendingFile(pendingKey(kind), rawFile).catch(() => {});
 
+    setProgress((pr) => ({ ...pr, [kind]: 0 }));
     setUploading((u) => ({ ...u, [kind]: true }));
+    const ctrl = new AbortController();
+    abortRef.current[kind] = ctrl;
     try {
-      // Resize/compress on the client. Logos square-ish, banners wider.
       const file = await compressImage(rawFile, {
         maxWidth: kind === "logo" ? 800 : 1920,
         maxHeight: kind === "logo" ? 800 : 1080,
         quality: 0.82,
-        mimeType: rawFile.type === "image/png" ? "image/webp" : "image/webp",
+        mimeType: "image/webp",
       });
 
       const ext = (file.name.split(".").pop() || "webp").toLowerCase();
       const { signedUrl, publicUrl } = await getUpload({ data: { kind, ext } });
-      const res = await fetch(signedUrl, {
-        method: "PUT",
-        body: file,
-        headers: { "Content-Type": file.type },
+      await putWithProgress(signedUrl, file, {
+        contentType: file.type,
+        signal: ctrl.signal,
+        onProgress: (frac) => setProgress((pr) => ({ ...pr, [kind]: frac })),
       });
-      if (!res.ok) throw new Error(`Upload failed (${res.status})`);
 
       setEditing((e) =>
         e ? { ...e, [kind === "logo" ? "logo_url" : "banner_url"]: publicUrl } : e,
       );
-      // Clear pending on success.
       setPending((p) => {
         if (p[kind]) URL.revokeObjectURL(p[kind]!.previewUrl);
         return { ...p, [kind]: null };
       });
+      clearPendingFile(pendingKey(kind)).catch(() => {});
     } catch (err: any) {
-      const msg = err?.message ?? "Upload failed";
-      setUploadError(msg);
+      const aborted = err?.name === "AbortError";
+      const msg = aborted
+        ? "Upload cancelled — tap retry to try again."
+        : err?.message ?? "Upload failed";
+      if (!aborted) setUploadError(msg);
       setPending((p) =>
         p[kind] ? { ...p, [kind]: { ...p[kind]!, error: msg } } : p,
       );
     } finally {
+      abortRef.current[kind] = null;
       setUploading((u) => ({ ...u, [kind]: false }));
     }
   }
@@ -154,11 +205,17 @@ function SponsorsPage() {
     if (p) uploadAsset(kind, p.file);
   }
 
+  function cancelUpload(kind: UploadKind) {
+    abortRef.current[kind]?.abort();
+  }
+
   function cancelPending(kind: UploadKind) {
+    abortRef.current[kind]?.abort();
     setPending((p) => {
       if (p[kind]) URL.revokeObjectURL(p[kind]!.previewUrl);
       return { ...p, [kind]: null };
     });
+    clearPendingFile(pendingKey(kind)).catch(() => {});
   }
 
   return (
@@ -273,10 +330,12 @@ function SponsorsPage() {
                 <ImageUploader
                   url={editing.logo_url}
                   uploading={uploading.logo}
+                  progress={progress.logo}
                   aspect="square"
                   pending={pending.logo}
                   onPick={(file) => uploadAsset("logo", file)}
                   onRetry={() => retryUpload("logo")}
+                  onCancelUpload={() => cancelUpload("logo")}
                   onCancelPending={() => cancelPending("logo")}
                   onClear={() => setEditing({ ...editing, logo_url: null })}
                 />
@@ -285,10 +344,12 @@ function SponsorsPage() {
                 <ImageUploader
                   url={editing.banner_url}
                   uploading={uploading.banner}
+                  progress={progress.banner}
                   aspect="wide"
                   pending={pending.banner}
                   onPick={(file) => uploadAsset("banner", file)}
                   onRetry={() => retryUpload("banner")}
+                  onCancelUpload={() => cancelUpload("banner")}
                   onCancelPending={() => cancelPending("banner")}
                   onClear={() => setEditing({ ...editing, banner_url: null })}
                 />
@@ -361,19 +422,23 @@ function clean<T extends Record<string, any>>(v: T): T {
 function ImageUploader({
   url,
   uploading,
+  progress,
   aspect,
   pending,
   onPick,
   onRetry,
+  onCancelUpload,
   onCancelPending,
   onClear,
 }: {
   url: string | null | undefined;
   uploading: boolean;
+  progress: number;
   aspect: "square" | "wide";
   pending?: PendingUpload | null;
   onPick: (file: File) => void;
   onRetry?: () => void;
+  onCancelUpload?: () => void;
   onCancelPending?: () => void;
   onClear: () => void;
 }) {
@@ -381,9 +446,9 @@ function ImageUploader({
   const inputRef = useRef<HTMLInputElement>(null);
   const aspectCls = aspect === "square" ? "aspect-square" : "aspect-[16/6]";
 
-  // Show: existing uploaded URL → pending preview (failed/in-progress) → empty state.
   const displayUrl = url || pending?.previewUrl || null;
   const showRetry = !!pending && !uploading && !url;
+  const pct = Math.round((progress ?? 0) * 100);
 
   return (
     <div
@@ -419,7 +484,7 @@ function ImageUploader({
           <img
             src={displayUrl}
             alt=""
-            className={`h-full w-full object-cover ${showRetry ? "opacity-60" : ""}`}
+            className={`h-full w-full object-cover ${showRetry || uploading ? "opacity-60" : ""}`}
             onError={(e) => ((e.currentTarget.style.opacity = "0.2"))}
           />
           <div className="absolute inset-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/70 via-transparent to-transparent p-2 opacity-0 transition group-hover:opacity-100">
@@ -472,8 +537,26 @@ function ImageUploader({
       )}
 
       {uploading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-xs text-emerald-200">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 px-4 text-xs text-emerald-100">
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
+          <div className="w-full max-w-[180px]">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-950/60 ring-1 ring-emerald-900/60">
+              <div
+                className="h-full bg-emerald-400 transition-[width] duration-150"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <div className="mt-1 flex justify-between text-[10px] text-emerald-200/70">
+              <span>{pct}%</span>
+              <button
+                type="button"
+                onClick={onCancelUpload}
+                className="text-rose-300 hover:text-rose-200"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
