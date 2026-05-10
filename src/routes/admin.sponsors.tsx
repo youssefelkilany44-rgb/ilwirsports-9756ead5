@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   listSponsors,
   upsertSponsor,
   deleteSponsor,
   getSponsorAssetUploadUrl,
 } from "@/lib/admin.functions";
-import { Building2, Trash2, Plus } from "lucide-react";
+import { Building2, Trash2, Plus, Upload, X, ImageIcon } from "lucide-react";
 
 export const Route = createFileRoute("/admin/sponsors")({ component: SponsorsPage });
 
@@ -48,7 +48,12 @@ function SponsorsPage() {
 
   const { data, isLoading } = useQuery({ queryKey: ["admin-sponsors"], queryFn: () => list() });
   const [editing, setEditing] = useState<SponsorForm | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState<{ logo: boolean; banner: boolean }>({
+    logo: false,
+    banner: false,
+  });
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const busy = uploading.logo || uploading.banner;
 
   const websiteError = (() => {
     const v = editing?.website?.trim();
@@ -76,15 +81,32 @@ function SponsorsPage() {
   });
 
   async function uploadAsset(kind: "logo" | "banner", file: File) {
-    setBusy(true);
+    setUploadError(null);
+    if (!file.type.startsWith("image/")) {
+      setUploadError("Please choose an image file (PNG, JPG, WEBP, SVG).");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setUploadError("Image must be under 5 MB.");
+      return;
+    }
+    setUploading((u) => ({ ...u, [kind]: true }));
     try {
       const ext = (file.name.split(".").pop() || "png").toLowerCase();
       const { signedUrl, publicUrl } = await getUpload({ data: { kind, ext } });
-      const res = await fetch(signedUrl, { method: "PUT", body: file });
+      const res = await fetch(signedUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type },
+      });
       if (!res.ok) throw new Error("Upload failed");
-      setEditing((e) => (e ? { ...e, [kind === "logo" ? "logo_url" : "banner_url"]: publicUrl } : e));
+      setEditing((e) =>
+        e ? { ...e, [kind === "logo" ? "logo_url" : "banner_url"]: publicUrl } : e,
+      );
+    } catch (err: any) {
+      setUploadError(err?.message ?? "Upload failed");
     } finally {
-      setBusy(false);
+      setUploading((u) => ({ ...u, [kind]: false }));
     }
   }
 
@@ -196,30 +218,22 @@ function SponsorsPage() {
                   className={inputCls}
                 />
               </Field>
-              <Field label="Logo URL">
-                <input
-                  value={editing.logo_url ?? ""}
-                  onChange={(e) => setEditing({ ...editing, logo_url: e.target.value })}
-                  className={inputCls}
-                />
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => e.target.files?.[0] && uploadAsset("logo", e.target.files[0])}
-                  className="mt-1 block text-xs text-emerald-200/60"
+              <Field label="Logo">
+                <ImageUploader
+                  url={editing.logo_url}
+                  uploading={uploading.logo}
+                  aspect="square"
+                  onPick={(file) => uploadAsset("logo", file)}
+                  onClear={() => setEditing({ ...editing, logo_url: null })}
                 />
               </Field>
-              <Field label="Banner URL">
-                <input
-                  value={editing.banner_url ?? ""}
-                  onChange={(e) => setEditing({ ...editing, banner_url: e.target.value })}
-                  className={inputCls}
-                />
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => e.target.files?.[0] && uploadAsset("banner", e.target.files[0])}
-                  className="mt-1 block text-xs text-emerald-200/60"
+              <Field label="Banner">
+                <ImageUploader
+                  url={editing.banner_url}
+                  uploading={uploading.banner}
+                  aspect="wide"
+                  onPick={(file) => uploadAsset("banner", file)}
+                  onClear={() => setEditing({ ...editing, banner_url: null })}
                 />
               </Field>
               <Toggle label="Active" value={editing.active} onChange={(v) => setEditing({ ...editing, active: v })} />
@@ -242,6 +256,9 @@ function SponsorsPage() {
                 {save.isPending ? "Saving…" : "Save"}
               </button>
             </div>
+            {uploadError && (
+              <p className="mt-2 text-xs text-rose-400">{uploadError}</p>
+            )}
             {save.error && (
               <pre className="mt-2 whitespace-pre-wrap text-xs text-rose-400">
                 {(save.error as any).message}
@@ -282,4 +299,99 @@ function clean<T extends Record<string, any>>(v: T): T {
   }
   if (!out.id) delete out.id;
   return out;
+}
+
+function ImageUploader({
+  url,
+  uploading,
+  aspect,
+  onPick,
+  onClear,
+}: {
+  url: string | null | undefined;
+  uploading: boolean;
+  aspect: "square" | "wide";
+  onPick: (file: File) => void;
+  onClear: () => void;
+}) {
+  const [drag, setDrag] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const aspectCls = aspect === "square" ? "aspect-square" : "aspect-[16/6]";
+
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDrag(true);
+      }}
+      onDragLeave={() => setDrag(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDrag(false);
+        const f = e.dataTransfer.files?.[0];
+        if (f) onPick(f);
+      }}
+      className={`group relative ${aspectCls} w-full overflow-hidden rounded-xl border border-dashed transition ${
+        drag
+          ? "border-emerald-400 bg-emerald-500/10"
+          : "border-emerald-900/50 bg-black/30 hover:border-emerald-700/60"
+      }`}
+    >
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        className="hidden"
+        onChange={(e) => e.target.files?.[0] && onPick(e.target.files[0])}
+      />
+
+      {url ? (
+        <>
+          <img
+            src={url}
+            alt=""
+            className="h-full w-full object-cover"
+            onError={(e) => ((e.currentTarget.style.opacity = "0.2"))}
+          />
+          <div className="absolute inset-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/70 via-transparent to-transparent p-2 opacity-0 transition group-hover:opacity-100">
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              disabled={uploading}
+              className="flex items-center gap-1 rounded-full bg-emerald-500/90 px-3 py-1 text-[11px] font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
+            >
+              <Upload className="h-3 w-3" /> Replace
+            </button>
+            <button
+              type="button"
+              onClick={onClear}
+              disabled={uploading}
+              className="flex items-center gap-1 rounded-full bg-rose-500/90 px-2 py-1 text-[11px] font-semibold text-rose-50 hover:bg-rose-400 disabled:opacity-60"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading}
+          className="flex h-full w-full flex-col items-center justify-center gap-1 text-emerald-200/60 hover:text-emerald-200"
+        >
+          <ImageIcon className="h-5 w-5" />
+          <span className="text-[11px] uppercase tracking-widest">
+            {uploading ? "Uploading…" : "Click or drop image"}
+          </span>
+          <span className="text-[10px] text-emerald-200/40">PNG · JPG · WEBP · SVG · ≤ 5 MB</span>
+        </button>
+      )}
+
+      {uploading && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-xs text-emerald-200">
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
+        </div>
+      )}
+    </div>
+  );
 }
