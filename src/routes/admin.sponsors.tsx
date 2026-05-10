@@ -195,6 +195,7 @@ function SponsorsPage() {
 
     setProgress((pr) => ({ ...pr, [kind]: 0 }));
     setUploading((u) => ({ ...u, [kind]: true }));
+    setLiveMessage(`${kind} upload started.`);
     const ctrl = new AbortController();
     abortRef.current[kind] = ctrl;
     try {
@@ -207,11 +208,37 @@ function SponsorsPage() {
 
       const ext = (file.name.split(".").pop() || "webp").toLowerCase();
       const { signedUrl, publicUrl } = await getUpload({ data: { kind, ext } });
-      await putWithProgress(signedUrl, file, {
-        contentType: file.type,
-        signal: ctrl.signal,
-        onProgress: (frac) => setProgress((pr) => ({ ...pr, [kind]: frac })),
-      });
+
+      // Auto-retry transient network errors with limited exponential backoff.
+      // Validation errors (4xx) and AbortError are NOT retried — surfaced for manual Retry.
+      const MAX_ATTEMPTS = 3;
+      const backoffMs = [600, 1600, 3500];
+      let lastErr: any;
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        try {
+          setProgress((pr) => ({ ...pr, [kind]: 0 }));
+          await putWithProgress(signedUrl, file, {
+            contentType: file.type,
+            signal: ctrl.signal,
+            onProgress: (frac) => setProgress((pr) => ({ ...pr, [kind]: frac })),
+          });
+          lastErr = null;
+          break;
+        } catch (e: any) {
+          lastErr = e;
+          if (e?.name === "AbortError") throw e;
+          const m: string = e?.message ?? "";
+          const transient =
+            m.startsWith("Network error") || /Upload failed \(5\d\d\)/.test(m);
+          if (!transient || attempt === MAX_ATTEMPTS) throw e;
+          setLiveMessage(
+            `${kind} upload hit a network error. Retrying (attempt ${attempt + 1} of ${MAX_ATTEMPTS})…`,
+          );
+          await new Promise((r) => setTimeout(r, backoffMs[attempt - 1]));
+          if (ctrl.signal.aborted) throw new DOMException("Upload cancelled", "AbortError");
+        }
+      }
+      if (lastErr) throw lastErr;
 
       setEditing((e) =>
         e ? { ...e, [kind === "logo" ? "logo_url" : "banner_url"]: publicUrl } : e,
@@ -222,6 +249,7 @@ function SponsorsPage() {
       });
       clearPendingFile(pendingKey(kind)).catch(() => {});
       setSucceeded((s) => ({ ...s, [kind]: true }));
+      setLiveMessage(`${kind} uploaded successfully.`);
       window.setTimeout(
         () => setSucceeded((s) => ({ ...s, [kind]: false })),
         2500,
@@ -243,6 +271,9 @@ function SponsorsPage() {
               },
             }
           : p,
+      );
+      setLiveMessage(
+        aborted ? `${kind} upload cancelled.` : `${kind} upload failed: ${msg}`,
       );
     } finally {
       abortRef.current[kind] = null;
