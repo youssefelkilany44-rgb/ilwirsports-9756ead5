@@ -134,6 +134,22 @@
   /* Scrollbars */
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-thumb { background: oklch(1 0 0 / 0.08); border-radius: 999px; }
+
+  .input {
+    width: 100%;
+    border-radius: 1rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-card);
+    padding: 0.65rem 0.9rem;
+    font-size: 0.875rem;
+    color: var(--color-pearl);
+    outline: none;
+    transition: border-color 150ms ease;
+  }
+  .input:focus {
+    border-color: var(--color-emerald-core);
+  }
+  .input::placeholder { color: var(--color-mist); }
 }
 
 @layer utilities {

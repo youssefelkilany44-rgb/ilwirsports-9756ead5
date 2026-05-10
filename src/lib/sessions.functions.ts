@@ -1,0 +1,254 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const SessionInput = z.object({
+  title: z.string().min(3).max(120),
+  description: z.string().max(2000).optional().nullable(),
+  sport_id: z.string().uuid().optional().nullable(),
+  club_id: z.string().uuid().optional().nullable(),
+  start_at: z.string(),
+  end_at: z.string().optional().nullable(),
+  venue_name: z.string().max(200).optional().nullable(),
+  venue_address: z.string().max(500).optional().nullable(),
+  lat: z.number().min(-90).max(90).optional().nullable(),
+  lng: z.number().min(-180).max(180).optional().nullable(),
+  capacity: z.number().int().min(2).max(200),
+  fee_cents: z.number().int().min(0).max(100000).default(0),
+  currency: z.string().default("MYR"),
+  visibility: z.enum(["public", "private", "club"]).default("public"),
+  min_skill: z.enum(["beginner", "intermediate", "advanced", "pro"]).optional().nullable(),
+  recurrence_rule: z.string().optional().nullable(),
+});
+
+export const createSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof SessionInput>) => SessionInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: row, error } = await supabase
+      .from("sessions")
+      .insert({ ...data, host_id: userId })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    // Auto-join host
+    await supabase.from("session_participants").insert({
+      session_id: row.id,
+      user_id: userId,
+      status: "joined",
+    });
+    return row;
+  });
+
+export const cancelSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { error } = await supabase
+      .from("sessions")
+      .update({ status: "cancelled" })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const joinSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: status, error } = await supabase.rpc("join_session", {
+      _session_id: data.id,
+    });
+    if (error) throw new Error(error.message);
+    // Notify host
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id, title")
+      .eq("id", data.id)
+      .single();
+    if (sess && sess.host_id !== userId) {
+      await supabase.rpc("create_notification", {
+        _user_id: sess.host_id,
+        _type: "session_join",
+        _title: status === "joined" ? "New player joined" : "New waitlist entry",
+        _body: sess.title,
+        _link: `/sessions/${data.id}`,
+      });
+    }
+    return { status };
+  });
+
+export const leaveSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { error } = await supabase
+      .from("session_participants")
+      .delete()
+      .eq("session_id", data.id)
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const checkInWithQr = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; token: string }) =>
+    z.object({ id: z.string().uuid(), token: z.string().min(8) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess, error: e1 } = await supabase
+      .from("sessions")
+      .select("id, qr_token, start_at, end_at, host_id")
+      .eq("id", data.id)
+      .single();
+    if (e1) throw new Error(e1.message);
+    if (sess.qr_token !== data.token) throw new Error("Invalid QR token");
+    const now = Date.now();
+    const start = new Date(sess.start_at).getTime() - 30 * 60 * 1000;
+    const end = sess.end_at ? new Date(sess.end_at).getTime() : start + 6 * 60 * 60 * 1000;
+    if (now < start || now > end) throw new Error("Check-in window closed");
+    const { data: existing } = await supabase
+      .from("session_participants")
+      .select("id, status")
+      .eq("session_id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!existing) throw new Error("You are not a participant");
+    const { error } = await supabase
+      .from("session_participants")
+      .update({ status: "attended" })
+      .eq("id", existing.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+const NearbyInput = z.object({
+  lat: z.number().optional().nullable(),
+  lng: z.number().optional().nullable(),
+  radius_km: z.number().min(1).max(500).default(50),
+  sport_id: z.string().uuid().optional().nullable(),
+  fee: z.enum(["any", "free", "paid"]).default("any"),
+  when: z.enum(["any", "today", "tomorrow", "week"]).default("any"),
+  query: z.string().max(120).optional().nullable(),
+  limit: z.number().int().min(1).max(100).default(50),
+});
+
+export const listNearbySessions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof NearbyInput>) => NearbyInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    let q = supabase
+      .from("sessions")
+      .select(
+        "id,title,description,sport_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,qr_token,sports(name,slug)",
+      )
+      .gte("start_at", new Date().toISOString())
+      .neq("status", "cancelled")
+      .order("start_at", { ascending: true })
+      .limit(data.limit);
+
+    if (data.sport_id) q = q.eq("sport_id", data.sport_id);
+    if (data.fee === "free") q = q.eq("fee_cents", 0);
+    if (data.fee === "paid") q = q.gt("fee_cents", 0);
+    if (data.query) q = q.ilike("title", `%${data.query}%`);
+
+    const now = new Date();
+    if (data.when === "today") {
+      const end = new Date(now); end.setHours(23, 59, 59, 999);
+      q = q.lte("start_at", end.toISOString());
+    } else if (data.when === "tomorrow") {
+      const t = new Date(now); t.setDate(t.getDate() + 1); t.setHours(0, 0, 0, 0);
+      const e = new Date(t); e.setHours(23, 59, 59, 999);
+      q = q.gte("start_at", t.toISOString()).lte("start_at", e.toISOString());
+    } else if (data.when === "week") {
+      const e = new Date(now); e.setDate(e.getDate() + 7);
+      q = q.lte("start_at", e.toISOString());
+    }
+
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+
+    const list = (rows ?? []).map((r: any) => {
+      let distance_km: number | null = null;
+      if (data.lat != null && data.lng != null && r.lat != null && r.lng != null) {
+        distance_km = haversine(data.lat, data.lng, r.lat, r.lng);
+      }
+      return { ...r, distance_km };
+    });
+
+    if (data.lat != null && data.lng != null) {
+      list.sort((a: any, b: any) => (a.distance_km ?? 1e9) - (b.distance_km ?? 1e9));
+      return list.filter((r: any) => r.distance_km == null || r.distance_km <= data.radius_km);
+    }
+    return list;
+  });
+
+export const getSessionDetail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { data: session, error } = await supabase
+      .from("sessions")
+      .select("*, sports(name,slug)")
+      .eq("id", data.id)
+      .single();
+    if (error) throw new Error(error.message);
+    const { data: parts } = await supabase
+      .from("session_participants")
+      .select("id, user_id, status, joined_at, profiles:user_id(display_name, avatar_url, username)")
+      .eq("session_id", data.id);
+    const { data: host } = await supabase
+      .from("profiles")
+      .select("id, display_name, avatar_url, username")
+      .eq("id", session.host_id)
+      .maybeSingle();
+    return { session, participants: parts ?? [], host };
+  });
+
+export const listMySessions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { scope?: "upcoming" | "past" }) =>
+    z.object({ scope: z.enum(["upcoming", "past"]).default("upcoming") }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const cmp = data.scope === "past" ? "lt" : "gte";
+    const { data: hosting } = await supabase
+      .from("sessions")
+      .select("*, sports(name,slug)")
+      [cmp]("start_at", new Date().toISOString())
+      .eq("host_id", userId);
+    const { data: parts } = await supabase
+      .from("session_participants")
+      .select("session:session_id(*, sports(name,slug))")
+      .eq("user_id", userId);
+    const joined = (parts ?? [])
+      .map((p: any) => p.session)
+      .filter((s: any) => {
+        if (!s) return false;
+        const t = new Date(s.start_at).getTime();
+        const now = Date.now();
+        return data.scope === "past" ? t < now : t >= now;
+      });
+    return { hosting: hosting ?? [], joined };
+  });
+
+function haversine(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(a)) * 10) / 10;
+}

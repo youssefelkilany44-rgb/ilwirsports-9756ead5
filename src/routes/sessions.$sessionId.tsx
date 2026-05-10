@@ -1,0 +1,298 @@
+import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  ArrowLeft,
+  MapPin,
+  Calendar,
+  Users,
+  QrCode,
+  Loader2,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  cancelSession,
+  getSessionDetail,
+  joinSession,
+  leaveSession,
+} from "@/lib/sessions.functions";
+import { CapacityBar } from "@/components/sessions/CapacityBar";
+import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingModal";
+import { ShareSheet } from "@/components/sessions/ShareSheet";
+import { SessionMapView } from "@/components/sessions/SessionMapView";
+
+export const Route = createFileRoute("/sessions/$sessionId")({
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/login" });
+  },
+  head: () => ({ meta: [{ title: "Session — ILWIR" }] }),
+  component: SessionDetailPage,
+});
+
+function SessionDetailPage() {
+  const { sessionId } = Route.useParams();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [showDua, setShowDua] = useState(false);
+  const [acting, setActing] = useState(false);
+
+  const fetchDetail = useServerFn(getSessionDetail);
+  const join = useServerFn(joinSession);
+  const leave = useServerFn(leaveSession);
+  const cancelFn = useServerFn(cancelSession);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["session", sessionId],
+    queryFn: () => fetchDetail({ data: { id: sessionId } }),
+  });
+
+  const { data: me } = useQuery({
+    queryKey: ["me"],
+    queryFn: async () => (await supabase.auth.getUser()).data.user,
+  });
+
+  if (isLoading || !data) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-mist">
+        <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
+    );
+  }
+
+  const s = data.session as any;
+  const participants = data.participants as any[];
+  const joinedCount = participants.filter((p) => p.status === "joined").length;
+  const isHost = me?.id === s.host_id;
+  const myPart = participants.find((p) => p.user_id === me?.id);
+
+  async function doJoin() {
+    setShowDua(false);
+    setActing(true);
+    try {
+      const r: any = await join({ data: { id: sessionId } });
+      toast.success(
+        r?.status === "waitlist" ? "Added to waitlist" : "You're in. Bismillah!",
+      );
+      qc.invalidateQueries({ queryKey: ["session", sessionId] });
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function doLeave() {
+    setActing(true);
+    try {
+      await leave({ data: { id: sessionId } });
+      toast.success("Left the session");
+      qc.invalidateQueries({ queryKey: ["session", sessionId] });
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function doCancel() {
+    if (!confirm("Cancel this session?")) return;
+    setActing(true);
+    try {
+      await cancelFn({ data: { id: sessionId } });
+      toast.success("Session cancelled");
+      navigate({ to: "/sessions" });
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setActing(false);
+    }
+  }
+
+  const start = new Date(s.start_at);
+  const end = s.end_at ? new Date(s.end_at) : null;
+
+  return (
+    <div className="min-h-screen bg-background pb-32">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
+        <Link to="/sessions" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist">
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+        <h1 className="flex-1 truncate font-display text-base font-bold text-pearl">
+          {s.title}
+        </h1>
+        {isHost && (
+          <Link
+            to="/sessions/$sessionId/qr"
+            params={{ sessionId }}
+            className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-emerald-glow"
+            aria-label="Show QR"
+          >
+            <QrCode className="h-4 w-4" />
+          </Link>
+        )}
+      </header>
+
+      <section className="px-5 pt-4">
+        <div className="rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-emerald-core/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+              {s.sports?.name ?? "Sport"}
+            </span>
+            <span className="rounded-full bg-card px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+              {s.visibility}
+            </span>
+            {s.fee_cents > 0 ? (
+              <span className="rounded-full bg-gold/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+                {s.currency} {(s.fee_cents / 100).toFixed(2)} · pay at venue
+              </span>
+            ) : (
+              <span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+                Free
+              </span>
+            )}
+            {s.status === "cancelled" && (
+              <span className="rounded-full bg-destructive/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-destructive">
+                Cancelled
+              </span>
+            )}
+          </div>
+
+          <h2 className="mt-3 font-display text-2xl font-bold text-pearl">{s.title}</h2>
+          {s.description && (
+            <p className="mt-2 text-sm leading-relaxed text-mist">{s.description}</p>
+          )}
+
+          <div className="mt-5 space-y-2 text-sm text-pearl">
+            <Row icon={<Calendar className="h-4 w-4 text-emerald-core" />}>
+              {start.toLocaleString(undefined, {
+                weekday: "long",
+                month: "short",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              })}
+              {end &&
+                ` — ${end.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`}
+            </Row>
+            <Row icon={<MapPin className="h-4 w-4 text-emerald-core" />}>
+              {s.venue_name ?? s.venue_address ?? "Venue TBD"}
+            </Row>
+            <Row icon={<Users className="h-4 w-4 text-emerald-core" />}>
+              {joinedCount} / {s.capacity} joined
+            </Row>
+          </div>
+
+          <div className="mt-4">
+            <CapacityBar taken={joinedCount} total={s.capacity} />
+          </div>
+        </div>
+      </section>
+
+      {s.lat != null && s.lng != null && (
+        <section className="mt-4 px-5">
+          <SessionMapView
+            center={{ lat: s.lat, lng: s.lng }}
+            markers={[{ id: s.id, lat: s.lat, lng: s.lng, title: s.title }]}
+            height={220}
+          />
+        </section>
+      )}
+
+      <section className="mt-6 px-5">
+        <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+          Players ({participants.length})
+        </h3>
+        <div className="flex flex-wrap gap-2">
+          {participants.map((p) => (
+            <div
+              key={p.id}
+              className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5"
+            >
+              <div className="grid h-6 w-6 place-items-center rounded-full bg-emerald-core/20 text-[10px] font-bold text-emerald-glow">
+                {p.profiles?.display_name?.[0]?.toUpperCase() ?? "?"}
+              </div>
+              <span className="text-[11px] text-pearl">
+                {p.profiles?.display_name ?? "Player"}
+              </span>
+              {p.status === "waitlist" && (
+                <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-gold">
+                  WAIT
+                </span>
+              )}
+              {p.status === "attended" && (
+                <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
+                  ✓
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-6 px-5">
+        <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+          Share
+        </h3>
+        <ShareSheet session={s} />
+      </section>
+
+      <DuaBeforeLeavingModal
+        open={showDua}
+        onClose={() => setShowDua(false)}
+        onConfirm={doJoin}
+        loading={acting}
+      />
+
+      <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-border bg-background/90 p-4 backdrop-blur">
+        {isHost ? (
+          <>
+            <button
+              onClick={doCancel}
+              disabled={acting || s.status === "cancelled"}
+              className="flex-1 rounded-full border border-destructive/40 bg-destructive/10 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-destructive disabled:opacity-50"
+            >
+              <Trash2 className="mr-1 inline h-3 w-3" /> Cancel session
+            </button>
+            <Link
+              to="/sessions/$sessionId/qr"
+              params={{ sessionId }}
+              className="flex-1 rounded-full bg-gradient-emerald py-3 text-center text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
+            >
+              Show QR
+            </Link>
+          </>
+        ) : myPart ? (
+          <button
+            onClick={doLeave}
+            disabled={acting}
+            className="flex-1 rounded-full border border-border bg-card py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-50"
+          >
+            {myPart.status === "waitlist" ? "Leave waitlist" : "Leave session"}
+          </button>
+        ) : (
+          <button
+            onClick={() => setShowDua(true)}
+            disabled={acting || s.status === "cancelled"}
+            className="flex-1 rounded-full bg-gradient-emerald py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft disabled:opacity-50"
+          >
+            {joinedCount >= s.capacity ? "Join waitlist" : "Quick join"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Row({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      {icon}
+      <span>{children}</span>
+    </div>
+  );
+}
