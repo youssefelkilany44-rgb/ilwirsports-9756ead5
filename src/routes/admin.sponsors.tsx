@@ -66,12 +66,52 @@ function SponsorsPage() {
     logo: false,
     banner: false,
   });
+  const [progress, setProgress] = useState<{ logo: number; banner: number }>({
+    logo: 0,
+    banner: 0,
+  });
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [pending, setPending] = useState<{ logo: PendingUpload | null; banner: PendingUpload | null }>({
     logo: null,
     banner: null,
   });
+  const abortRef = useRef<{ logo: AbortController | null; banner: AbortController | null }>({
+    logo: null,
+    banner: null,
+  });
   const busy = uploading.logo || uploading.banner;
+
+  // Scope persisted pending files to whichever sponsor draft we're editing.
+  const draftKey = editing?.id || "new";
+  const pendingKey = (kind: UploadKind) => `sponsor:${draftKey}:${kind}`;
+
+  // Rehydrate failed/interrupted uploads from IndexedDB on edit open.
+  useEffect(() => {
+    if (!editing) return;
+    let cancelled = false;
+    (async () => {
+      for (const kind of ["logo", "banner"] as const) {
+        const file = await loadPendingFile(pendingKey(kind));
+        if (cancelled || !file) continue;
+        const previewUrl = URL.createObjectURL(file);
+        setPending((p) => {
+          if (p[kind]) return p;
+          return {
+            ...p,
+            [kind]: {
+              file,
+              previewUrl,
+              error: "Restored from your last session — tap retry to upload.",
+            },
+          };
+        });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing?.id]);
 
   const websiteError = (() => {
     const v = editing?.website?.trim();
@@ -109,48 +149,53 @@ function SponsorsPage() {
       return;
     }
 
-    // Stash a preview immediately so the selection survives any failure.
     const previewUrl = URL.createObjectURL(rawFile);
     setPending((p) => {
       const prev = p[kind];
       if (prev) URL.revokeObjectURL(prev.previewUrl);
       return { ...p, [kind]: { file: rawFile, previewUrl, error: "" } };
     });
+    savePendingFile(pendingKey(kind), rawFile).catch(() => {});
 
+    setProgress((pr) => ({ ...pr, [kind]: 0 }));
     setUploading((u) => ({ ...u, [kind]: true }));
+    const ctrl = new AbortController();
+    abortRef.current[kind] = ctrl;
     try {
-      // Resize/compress on the client. Logos square-ish, banners wider.
       const file = await compressImage(rawFile, {
         maxWidth: kind === "logo" ? 800 : 1920,
         maxHeight: kind === "logo" ? 800 : 1080,
         quality: 0.82,
-        mimeType: rawFile.type === "image/png" ? "image/webp" : "image/webp",
+        mimeType: "image/webp",
       });
 
       const ext = (file.name.split(".").pop() || "webp").toLowerCase();
       const { signedUrl, publicUrl } = await getUpload({ data: { kind, ext } });
-      const res = await fetch(signedUrl, {
-        method: "PUT",
-        body: file,
-        headers: { "Content-Type": file.type },
+      await putWithProgress(signedUrl, file, {
+        contentType: file.type,
+        signal: ctrl.signal,
+        onProgress: (frac) => setProgress((pr) => ({ ...pr, [kind]: frac })),
       });
-      if (!res.ok) throw new Error(`Upload failed (${res.status})`);
 
       setEditing((e) =>
         e ? { ...e, [kind === "logo" ? "logo_url" : "banner_url"]: publicUrl } : e,
       );
-      // Clear pending on success.
       setPending((p) => {
         if (p[kind]) URL.revokeObjectURL(p[kind]!.previewUrl);
         return { ...p, [kind]: null };
       });
+      clearPendingFile(pendingKey(kind)).catch(() => {});
     } catch (err: any) {
-      const msg = err?.message ?? "Upload failed";
-      setUploadError(msg);
+      const aborted = err?.name === "AbortError";
+      const msg = aborted
+        ? "Upload cancelled — tap retry to try again."
+        : err?.message ?? "Upload failed";
+      if (!aborted) setUploadError(msg);
       setPending((p) =>
         p[kind] ? { ...p, [kind]: { ...p[kind]!, error: msg } } : p,
       );
     } finally {
+      abortRef.current[kind] = null;
       setUploading((u) => ({ ...u, [kind]: false }));
     }
   }
@@ -160,11 +205,17 @@ function SponsorsPage() {
     if (p) uploadAsset(kind, p.file);
   }
 
+  function cancelUpload(kind: UploadKind) {
+    abortRef.current[kind]?.abort();
+  }
+
   function cancelPending(kind: UploadKind) {
+    abortRef.current[kind]?.abort();
     setPending((p) => {
       if (p[kind]) URL.revokeObjectURL(p[kind]!.previewUrl);
       return { ...p, [kind]: null };
     });
+    clearPendingFile(pendingKey(kind)).catch(() => {});
   }
 
   return (
