@@ -36,11 +36,9 @@ export async function compressImage(
       typeof OffscreenCanvas !== "undefined"
         ? new OffscreenCanvas(width, height)
         : Object.assign(document.createElement("canvas"), { width, height });
-    // @ts-expect-error - OffscreenCanvas/HTMLCanvas share 2d API
-    const ctx = canvas.getContext("2d");
+    const ctx = (canvas as HTMLCanvasElement).getContext("2d") as CanvasRenderingContext2D | null;
     if (!ctx) return file;
-    // @ts-expect-error - drawImage accepts ImageBitmap
-    ctx.drawImage(bitmap, 0, 0, width, height);
+    ctx.drawImage(bitmap as CanvasImageSource, 0, 0, width, height);
 
     const blob: Blob | null =
       "convertToBlob" in canvas
