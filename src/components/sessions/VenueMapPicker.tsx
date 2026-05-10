@@ -170,10 +170,18 @@ export function VenueMapPicker({
     map.panTo([lat, lng]);
   }
 
-  function pick(s: Suggestion) {
+  function pick(s: Suggestion, method: "click" | "keyboard" = "click") {
     placeMarker(s.lat, s.lng);
     mapRef.current?.setView([s.lat, s.lng], 15);
     onChange({ lat: s.lat, lng: s.lng, address: `${s.name}, ${s.address}` });
+    track("venue_suggestion_click", {
+      query: debounced,
+      method,
+      index: suggestions.findIndex((x) => x.id === s.id),
+      results_count: suggestions.length,
+      distance_km: s.distanceKm,
+      place_id: s.id,
+    });
     setQuery(s.name);
     setOpen(false);
     inputRef.current?.blur();
@@ -190,7 +198,7 @@ export function VenueMapPicker({
     } else if (e.key === "Enter") {
       e.preventDefault();
       const s = suggestions[highlight];
-      if (s) pick(s);
+      if (s) pick(s, "keyboard");
     } else if (e.key === "Escape") {
       setOpen(false);
     }
