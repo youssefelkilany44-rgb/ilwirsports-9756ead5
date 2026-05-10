@@ -30,7 +30,7 @@ function OrdersPage() {
   const orders = (data ?? []) as any[];
 
   return (
-    <div className="mx-auto max-w-2xl p-5 pb-32">
+    <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
       <h1 className="font-display text-3xl font-bold text-pearl">My orders</h1>
       {orders.length === 0 ? (
         <p className="mt-6 text-mist">You don't have any orders yet.</p>

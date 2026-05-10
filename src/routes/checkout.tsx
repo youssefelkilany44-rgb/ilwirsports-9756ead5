@@ -145,7 +145,7 @@ function CheckoutPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl p-5 pb-32">
+    <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
       <h1 className="font-display text-3xl font-bold text-pearl">Checkout</h1>
       <div className="mt-2 flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-mist">
         <span className={step === "ship" ? "text-emerald-400" : ""}>1 · Ship</span>
