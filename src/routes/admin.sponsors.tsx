@@ -362,18 +362,28 @@ function ImageUploader({
   url,
   uploading,
   aspect,
+  pending,
   onPick,
+  onRetry,
+  onCancelPending,
   onClear,
 }: {
   url: string | null | undefined;
   uploading: boolean;
   aspect: "square" | "wide";
+  pending?: PendingUpload | null;
   onPick: (file: File) => void;
+  onRetry?: () => void;
+  onCancelPending?: () => void;
   onClear: () => void;
 }) {
   const [drag, setDrag] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const aspectCls = aspect === "square" ? "aspect-square" : "aspect-[16/6]";
+
+  // Show: existing uploaded URL → pending preview (failed/in-progress) → empty state.
+  const displayUrl = url || pending?.previewUrl || null;
+  const showRetry = !!pending && !uploading && !url;
 
   return (
     <div
@@ -391,7 +401,9 @@ function ImageUploader({
       className={`group relative ${aspectCls} w-full overflow-hidden rounded-xl border border-dashed transition ${
         drag
           ? "border-emerald-400 bg-emerald-500/10"
-          : "border-emerald-900/50 bg-black/30 hover:border-emerald-700/60"
+          : showRetry
+            ? "border-rose-500/60 bg-rose-500/5"
+            : "border-emerald-900/50 bg-black/30 hover:border-emerald-700/60"
       }`}
     >
       <input
@@ -402,32 +414,47 @@ function ImageUploader({
         onChange={(e) => e.target.files?.[0] && onPick(e.target.files[0])}
       />
 
-      {url ? (
+      {displayUrl ? (
         <>
           <img
-            src={url}
+            src={displayUrl}
             alt=""
-            className="h-full w-full object-cover"
+            className={`h-full w-full object-cover ${showRetry ? "opacity-60" : ""}`}
             onError={(e) => ((e.currentTarget.style.opacity = "0.2"))}
           />
           <div className="absolute inset-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/70 via-transparent to-transparent p-2 opacity-0 transition group-hover:opacity-100">
+            {showRetry && onRetry ? (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="flex items-center gap-1 rounded-full bg-amber-500/90 px-3 py-1 text-[11px] font-semibold text-amber-950 hover:bg-amber-400"
+              >
+                <RotateCw className="h-3 w-3" /> Retry
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => inputRef.current?.click()}
+                disabled={uploading}
+                className="flex items-center gap-1 rounded-full bg-emerald-500/90 px-3 py-1 text-[11px] font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
+              >
+                <Upload className="h-3 w-3" /> Replace
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => inputRef.current?.click()}
-              disabled={uploading}
-              className="flex items-center gap-1 rounded-full bg-emerald-500/90 px-3 py-1 text-[11px] font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
-            >
-              <Upload className="h-3 w-3" /> Replace
-            </button>
-            <button
-              type="button"
-              onClick={onClear}
+              onClick={showRetry ? onCancelPending : onClear}
               disabled={uploading}
               className="flex items-center gap-1 rounded-full bg-rose-500/90 px-2 py-1 text-[11px] font-semibold text-rose-50 hover:bg-rose-400 disabled:opacity-60"
             >
               <X className="h-3 w-3" />
             </button>
           </div>
+          {showRetry && pending?.error && (
+            <div className="absolute inset-x-0 bottom-0 bg-rose-950/80 px-2 py-1 text-[10px] text-rose-100">
+              {pending.error} · tap retry
+            </div>
+          )}
         </>
       ) : (
         <button
@@ -440,7 +467,7 @@ function ImageUploader({
           <span className="text-[11px] uppercase tracking-widest">
             {uploading ? "Uploading…" : "Click or drop image"}
           </span>
-          <span className="text-[10px] text-emerald-200/40">PNG · JPG · WEBP · SVG · ≤ 5 MB</span>
+          <span className="text-[10px] text-emerald-200/40">PNG · JPG · WEBP · SVG · auto-compressed</span>
         </button>
       )}
 
