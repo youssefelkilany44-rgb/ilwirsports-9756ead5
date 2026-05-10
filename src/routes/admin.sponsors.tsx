@@ -422,19 +422,23 @@ function clean<T extends Record<string, any>>(v: T): T {
 function ImageUploader({
   url,
   uploading,
+  progress,
   aspect,
   pending,
   onPick,
   onRetry,
+  onCancelUpload,
   onCancelPending,
   onClear,
 }: {
   url: string | null | undefined;
   uploading: boolean;
+  progress: number;
   aspect: "square" | "wide";
   pending?: PendingUpload | null;
   onPick: (file: File) => void;
   onRetry?: () => void;
+  onCancelUpload?: () => void;
   onCancelPending?: () => void;
   onClear: () => void;
 }) {
@@ -442,9 +446,9 @@ function ImageUploader({
   const inputRef = useRef<HTMLInputElement>(null);
   const aspectCls = aspect === "square" ? "aspect-square" : "aspect-[16/6]";
 
-  // Show: existing uploaded URL → pending preview (failed/in-progress) → empty state.
   const displayUrl = url || pending?.previewUrl || null;
   const showRetry = !!pending && !uploading && !url;
+  const pct = Math.round((progress ?? 0) * 100);
 
   return (
     <div
@@ -480,7 +484,7 @@ function ImageUploader({
           <img
             src={displayUrl}
             alt=""
-            className={`h-full w-full object-cover ${showRetry ? "opacity-60" : ""}`}
+            className={`h-full w-full object-cover ${showRetry || uploading ? "opacity-60" : ""}`}
             onError={(e) => ((e.currentTarget.style.opacity = "0.2"))}
           />
           <div className="absolute inset-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/70 via-transparent to-transparent p-2 opacity-0 transition group-hover:opacity-100">
@@ -533,8 +537,26 @@ function ImageUploader({
       )}
 
       {uploading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-xs text-emerald-200">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 px-4 text-xs text-emerald-100">
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
+          <div className="w-full max-w-[180px]">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-950/60 ring-1 ring-emerald-900/60">
+              <div
+                className="h-full bg-emerald-400 transition-[width] duration-150"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <div className="mt-1 flex justify-between text-[10px] text-emerald-200/70">
+              <span>{pct}%</span>
+              <button
+                type="button"
+                onClick={onCancelUpload}
+                className="text-rose-300 hover:text-rose-200"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
