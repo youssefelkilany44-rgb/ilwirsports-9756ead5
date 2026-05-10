@@ -1,8 +1,18 @@
-import { createFileRoute, Link, Outlet, isRedirect, redirect, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, Link, Outlet, isRedirect, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getStaffRole } from "@/lib/admin.functions";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+  CommandShortcut,
+} from "@/components/ui/command";
 import {
   LayoutDashboard,
   Flag,
@@ -21,15 +31,13 @@ import {
   Menu,
   Search,
   Bell,
-  Command,
+  Command as CommandIcon,
+  Plus,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
   beforeLoad: async () => {
-    // Never run auth checks during SSR — Supabase session lives in localStorage
-    // on the client. Letting SSR throw a redirect here is what produces the
-    // ERR_TOO_MANY_REDIRECTS chain.
     if (typeof window === "undefined") return;
 
     const { data: sessionRes } = await supabase.auth.getSession();
@@ -44,8 +52,6 @@ export const Route = createFileRoute("/admin")({
       }
     } catch (e: any) {
       if (isRedirect(e)) throw e;
-      // Network / transient errors: do NOT redirect (that causes the loop).
-      // Surface the error in the route's errorComponent instead.
       console.error("[admin] staff check failed", e);
       throw new Error(e?.message ?? "Failed to verify admin access");
     }
@@ -93,6 +99,13 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/qr", label: "DuitNow QR", icon: QrCode },
     ],
   },
+];
+
+const QUICK_ACTIONS: { label: string; to: string; icon: any; shortcut?: string }[] = [
+  { label: "New product", to: "/admin/store", icon: Plus },
+  { label: "New announcement", to: "/admin/announcements", icon: Megaphone },
+  { label: "New sponsor", to: "/admin/sponsors", icon: Building2 },
+  { label: "Review reports", to: "/admin/reports", icon: Flag },
 ];
 
 function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) {
@@ -151,10 +164,39 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
 function AdminShell() {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  // Close mobile sheet on route change
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  // Keyboard shortcut for command palette
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const allNavItems = useMemo(
+    () => NAV_SECTIONS.flatMap((s) => s.items.map((i) => ({ ...i, section: s.label }))),
+    [],
+  );
 
   async function logout() {
     await supabase.auth.signOut();
     navigate({ to: "/admin/login" as any });
+  }
+
+  function go(to: string) {
+    setPaletteOpen(false);
+    navigate({ to: to as any });
   }
 
   return (
@@ -165,10 +207,9 @@ function AdminShell() {
           <SidebarBody onLogout={logout} />
         </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
           {/* Top header */}
           <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-emerald-900/30 bg-[#02080a]/80 px-4 backdrop-blur-xl md:px-6">
-            {/* Mobile menu */}
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <button
@@ -180,24 +221,24 @@ function AdminShell() {
               </SheetTrigger>
               <SheetContent
                 side="left"
-                className="w-72 border-emerald-900/40 bg-[#02080a] p-0 text-emerald-50"
+                className="w-72 overflow-y-auto border-emerald-900/40 bg-[#02080a] p-0 text-emerald-50"
               >
                 <SidebarBody onLogout={logout} onNavigate={() => setMobileOpen(false)} />
               </SheetContent>
             </Sheet>
 
-            {/* Search */}
-            <div className="relative flex max-w-md flex-1 items-center">
-              <Search className="pointer-events-none absolute left-3 h-4 w-4 text-emerald-200/40" />
-              <input
-                type="text"
-                placeholder="Search users, orders, clubs…"
-                className="h-9 w-full rounded-lg border border-emerald-900/40 bg-black/40 pl-9 pr-12 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none focus:ring-1 focus:ring-emerald-400/30"
-              />
-              <kbd className="pointer-events-none absolute right-2 hidden items-center gap-1 rounded border border-emerald-900/40 bg-black/40 px-1.5 py-0.5 text-[10px] text-emerald-200/40 sm:inline-flex">
-                <Command className="h-3 w-3" />K
+            {/* Command palette trigger */}
+            <button
+              onClick={() => setPaletteOpen(true)}
+              className="group relative flex h-9 max-w-md flex-1 items-center gap-2 rounded-lg border border-emerald-900/40 bg-black/40 px-3 text-left text-sm text-emerald-200/40 transition hover:border-emerald-500/30 hover:text-emerald-200/70"
+              aria-label="Open command palette"
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              <span className="truncate">Search or jump to…</span>
+              <kbd className="pointer-events-none ml-auto hidden items-center gap-1 rounded border border-emerald-900/40 bg-black/40 px-1.5 py-0.5 text-[10px] text-emerald-200/40 sm:inline-flex">
+                <CommandIcon className="h-3 w-3" />K
               </kbd>
-            </div>
+            </button>
 
             <div className="ml-auto flex items-center gap-2">
               <button
@@ -216,11 +257,47 @@ function AdminShell() {
             </div>
           </header>
 
-          <main className="min-w-0 flex-1 animate-fade-in">
+          <main className="min-w-0 flex-1 animate-fade-in overflow-x-hidden">
             <Outlet />
           </main>
         </div>
       </div>
+
+      {/* Command palette */}
+      <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen}>
+        <CommandInput placeholder="Type a command or search…" />
+        <CommandList>
+          <CommandEmpty>No results found.</CommandEmpty>
+          {NAV_SECTIONS.map((section) => (
+            <CommandGroup key={section.label} heading={section.label}>
+              {section.items.map((n) => (
+                <CommandItem
+                  key={n.to}
+                  value={`${n.label} ${section.label}`}
+                  onSelect={() => go(n.to)}
+                >
+                  <n.icon className="h-4 w-4 text-emerald-300/80" />
+                  <span>{n.label}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
+          <CommandSeparator />
+          <CommandGroup heading="Quick actions">
+            {QUICK_ACTIONS.map((a) => (
+              <CommandItem key={a.label} value={a.label} onSelect={() => go(a.to)}>
+                <a.icon className="h-4 w-4 text-emerald-300/80" />
+                <span>{a.label}</span>
+              </CommandItem>
+            ))}
+            <CommandItem value="Sign out" onSelect={() => { setPaletteOpen(false); logout(); }}>
+              <LogOut className="h-4 w-4 text-rose-300" />
+              <span>Sign out</span>
+              <CommandShortcut>⇧⌘Q</CommandShortcut>
+            </CommandItem>
+          </CommandGroup>
+        </CommandList>
+      </CommandDialog>
     </div>
   );
 }

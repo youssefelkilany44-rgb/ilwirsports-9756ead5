@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   listSponsors,
   upsertSponsor,
@@ -15,7 +15,8 @@ import {
   putWithProgress,
   savePendingFile,
 } from "@/lib/pending-uploads";
-import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw } from "lucide-react";
+import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter } from "lucide-react";
+
 
 type UploadKind = "logo" | "banner";
 type UploadStatus = "queued" | "uploading" | "cancelled" | "failed" | "succeeded";
@@ -326,70 +327,231 @@ function SponsorsPage() {
     clearPendingFile(pendingKey(kind)).catch(() => {});
   }
 
+  // Search / filter / sort state for the management table.
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive" | "featured" | "hidden">("all");
+  const [tierFilter, setTierFilter] = useState<string>("all");
+  const [sortKey, setSortKey] = useState<"name" | "tier" | "sort_order" | "status">("sort_order");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+
+  const tiers = useMemo(() => {
+    const set = new Set<string>();
+    (data ?? []).forEach((s: any) => { if (s.tier) set.add(s.tier); });
+    return ["all", ...Array.from(set)];
+  }, [data]);
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    let r = (data ?? []).filter((s: any) => {
+      if (q && !(`${s.name} ${s.tier ?? ""} ${s.website ?? ""}`.toLowerCase().includes(q))) return false;
+      if (statusFilter === "active" && !s.active) return false;
+      if (statusFilter === "inactive" && s.active) return false;
+      if (statusFilter === "featured" && !s.featured) return false;
+      if (statusFilter === "hidden" && s.homepage_visible) return false;
+      if (tierFilter !== "all" && s.tier !== tierFilter) return false;
+      return true;
+    });
+    r = [...r].sort((a: any, b: any) => {
+      const dir = sortDir === "asc" ? 1 : -1;
+      if (sortKey === "name") return (a.name ?? "").localeCompare(b.name ?? "") * dir;
+      if (sortKey === "tier") return (a.tier ?? "").localeCompare(b.tier ?? "") * dir;
+      if (sortKey === "status") return (Number(!!b.active) - Number(!!a.active)) * dir;
+      return ((a.sort_order ?? 0) - (b.sort_order ?? 0)) * dir;
+    });
+    return r;
+  }, [data, query, statusFilter, tierFilter, sortKey, sortDir]);
+
+  function toggleSort(key: typeof sortKey) {
+    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setSortKey(key); setSortDir("asc"); }
+  }
+
+  const SortIcon = ({ k }: { k: typeof sortKey }) =>
+    sortKey !== k ? <ArrowUpDown className="h-3 w-3 opacity-40" /> :
+    sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
+
   return (
-    <div className="p-6 md:p-10">
+    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 md:py-8 lg:px-8">
       {/* Global aria-live region for screen-reader announcements of upload status. */}
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="sr-only"
-      >
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {liveMessage}
       </div>
-      <div className="flex items-center justify-between gap-4">
+
+      {/* Page header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <Building2 className="h-6 w-6 text-emerald-300" />
-          <h1 className="font-display text-3xl font-bold text-emerald-50">Sponsors</h1>
+          <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/10 ring-1 ring-emerald-400/20">
+            <Building2 className="h-5 w-5 text-emerald-300" />
+          </div>
+          <div>
+            <h1 className="font-display text-2xl font-bold text-emerald-50 sm:text-3xl">Sponsors</h1>
+            <p className="text-xs text-emerald-200/50">Manage partners, tiers, and homepage visibility.</p>
+          </div>
         </div>
         <button
           onClick={() => setEditing({ ...blank })}
-          className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-2 text-sm text-emerald-50 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-400"
         >
           <Plus className="h-4 w-4" /> New sponsor
         </button>
       </div>
 
-      <div className="mt-8 grid gap-3">
-        {isLoading && <p className="text-emerald-200/50">Loading…</p>}
-        {(data ?? []).map((s: any) => (
-          <div
-            key={s.id}
-            className="flex items-center justify-between gap-4 rounded-2xl border border-emerald-900/40 bg-black/40 p-4"
-          >
-            <div className="flex min-w-0 items-center gap-4">
-              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-emerald-950/40 ring-1 ring-emerald-900/40">
-                {s.logo_url && (
-                  <img src={s.logo_url} alt="" className="h-full w-full object-cover" />
-                )}
-              </div>
-              <div className="min-w-0">
-                <p className="truncate font-display text-base text-emerald-50">{s.name}</p>
-                <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] uppercase tracking-wider">
-                  {s.tier && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-200">{s.tier}</span>}
-                  {s.featured && <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-emerald-200">featured</span>}
-                  {!s.active && <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-rose-200">inactive</span>}
-                  {!s.homepage_visible && <span className="rounded-full bg-stone-500/15 px-2 py-0.5 text-stone-200">hidden</span>}
-                </div>
-              </div>
-            </div>
-            <div className="flex shrink-0 gap-2">
-              <button
-                onClick={() => setEditing({ ...blank, ...s })}
-                className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
-              >
-                Edit
-              </button>
-              <button
-                onClick={() => confirm(`Delete ${s.name}?`) && remove.mutate(s.id)}
-                className="rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
+      {/* Toolbar */}
+      <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-emerald-900/40 bg-black/40 p-3 backdrop-blur-sm sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-200/40" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search sponsors by name, tier, website…"
+            className="h-9 w-full rounded-lg border border-emerald-900/40 bg-black/40 pl-9 pr-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none focus:ring-1 focus:ring-emerald-400/30"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden items-center gap-1 text-[11px] uppercase tracking-wider text-emerald-200/40 sm:flex">
+            <Filter className="h-3.5 w-3.5" /> Filter
           </div>
-        ))}
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as any)}
+            className="h-9 rounded-lg border border-emerald-900/40 bg-black/40 px-2 text-xs text-emerald-100 focus:border-emerald-400/40 focus:outline-none"
+          >
+            <option value="all">All status</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+            <option value="featured">Featured</option>
+            <option value="hidden">Hidden from home</option>
+          </select>
+          <select
+            value={tierFilter}
+            onChange={(e) => setTierFilter(e.target.value)}
+            className="h-9 rounded-lg border border-emerald-900/40 bg-black/40 px-2 text-xs text-emerald-100 focus:border-emerald-400/40 focus:outline-none"
+          >
+            {tiers.map((t) => (
+              <option key={t} value={t}>{t === "all" ? "All tiers" : t}</option>
+            ))}
+          </select>
+        </div>
       </div>
+
+      {/* Table */}
+      <div className="mt-4 overflow-hidden rounded-2xl border border-emerald-900/40 bg-black/30 backdrop-blur-sm animate-fade-in">
+        {isLoading ? (
+          <div className="divide-y divide-emerald-900/30">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-4 p-4">
+                <div className="h-10 w-10 animate-pulse rounded-lg bg-emerald-900/30" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-3 w-1/3 animate-pulse rounded bg-emerald-900/30" />
+                  <div className="h-2 w-1/4 animate-pulse rounded bg-emerald-900/20" />
+                </div>
+                <div className="h-7 w-20 animate-pulse rounded-full bg-emerald-900/30" />
+              </div>
+            ))}
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="grid place-items-center gap-2 p-12 text-center">
+            <Building2 className="h-8 w-8 text-emerald-300/50" />
+            <p className="text-sm text-emerald-100">No sponsors match your filters</p>
+            <p className="text-xs text-emerald-200/40">Try clearing search or filters, or create a new sponsor.</p>
+          </div>
+        ) : (
+          <div className="w-full overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="border-b border-emerald-900/40 bg-black/40 text-[10px] uppercase tracking-[0.18em] text-emerald-200/50">
+                <tr>
+                  <th className="p-3 text-left font-semibold">
+                    <button onClick={() => toggleSort("name")} className="inline-flex items-center gap-1.5 hover:text-emerald-100">
+                      Sponsor <SortIcon k="name" />
+                    </button>
+                  </th>
+                  <th className="hidden p-3 text-left font-semibold sm:table-cell">
+                    <button onClick={() => toggleSort("tier")} className="inline-flex items-center gap-1.5 hover:text-emerald-100">
+                      Tier <SortIcon k="tier" />
+                    </button>
+                  </th>
+                  <th className="hidden p-3 text-left font-semibold md:table-cell">
+                    <button onClick={() => toggleSort("status")} className="inline-flex items-center gap-1.5 hover:text-emerald-100">
+                      Status <SortIcon k="status" />
+                    </button>
+                  </th>
+                  <th className="hidden p-3 text-left font-semibold md:table-cell">
+                    <button onClick={() => toggleSort("sort_order")} className="inline-flex items-center gap-1.5 hover:text-emerald-100">
+                      Order <SortIcon k="sort_order" />
+                    </button>
+                  </th>
+                  <th className="p-3 text-right font-semibold">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-emerald-900/30">
+                {rows.map((s: any) => (
+                  <tr key={s.id} className="group transition hover:bg-emerald-500/[0.03]">
+                    <td className="p-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-emerald-950/40 ring-1 ring-emerald-900/40">
+                          {s.logo_url && <img src={s.logo_url} alt="" className="h-full w-full object-cover" />}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-emerald-50">{s.name}</p>
+                          {s.website && (
+                            <p className="truncate text-[11px] text-emerald-200/40">{s.website.replace(/^https?:\/\//, "")}</p>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="hidden p-3 sm:table-cell">
+                      {s.tier ? (
+                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-200">
+                          {s.tier}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-emerald-200/30">—</span>
+                      )}
+                    </td>
+                    <td className="hidden p-3 md:table-cell">
+                      <div className="flex flex-wrap gap-1 text-[10px] uppercase tracking-wider">
+                        <span className={`rounded-full px-2 py-0.5 ring-1 ${s.active ? "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30" : "bg-rose-500/15 text-rose-200 ring-rose-400/30"}`}>
+                          {s.active ? "active" : "inactive"}
+                        </span>
+                        {s.featured && (
+                          <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-emerald-200 ring-1 ring-emerald-400/30">featured</span>
+                        )}
+                        {!s.homepage_visible && (
+                          <span className="rounded-full bg-stone-500/15 px-2 py-0.5 text-stone-200 ring-1 ring-stone-400/20">hidden</span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="hidden p-3 text-emerald-200/60 md:table-cell">{s.sort_order ?? 0}</td>
+                    <td className="p-3">
+                      <div className="flex justify-end gap-2">
+                        <button
+                          onClick={() => setEditing({ ...blank, ...s })}
+                          className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-100 ring-1 ring-emerald-400/20 transition hover:bg-emerald-500/20"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => confirm(`Delete ${s.name}?`) && remove.mutate(s.id)}
+                          aria-label={`Delete ${s.name}`}
+                          className="rounded-lg bg-rose-500/10 p-1.5 text-rose-200 ring-1 ring-rose-400/20 transition hover:bg-rose-500/20"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {!isLoading && (data ?? []).length > 0 && (
+        <p className="mt-3 text-[11px] text-emerald-200/40">
+          Showing {rows.length} of {(data ?? []).length} sponsors
+        </p>
+      )}
 
       {editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
