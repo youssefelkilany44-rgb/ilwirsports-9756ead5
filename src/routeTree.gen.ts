@@ -31,6 +31,7 @@ import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions.$sessionId.chat'
+import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
 
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
@@ -142,6 +143,12 @@ const SessionsSessionIdChatRoute = SessionsSessionIdChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => SessionsSessionIdRoute,
 } as any)
+const TournamentsTournamentIdMatchesMatchIdRoute =
+  TournamentsTournamentIdMatchesMatchIdRouteImport.update({
+    id: '/matches/$matchId',
+    path: '/matches/$matchId',
+    getParentRoute: () => TournamentsTournamentIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof TabsIndexRoute
@@ -159,12 +166,13 @@ export interface FileRoutesByFullPath {
   '/clubs/new': typeof ClubsNewRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/new': typeof SessionsNewRoute
-  '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
+  '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
+  '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
@@ -181,13 +189,14 @@ export interface FileRoutesByTo {
   '/clubs/new': typeof ClubsNewRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/new': typeof SessionsNewRoute
-  '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
+  '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/': typeof TabsIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
+  '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -206,13 +215,14 @@ export interface FileRoutesById {
   '/clubs/new': typeof ClubsNewRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/new': typeof SessionsNewRoute
-  '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
+  '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/_tabs/': typeof TabsIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
+  '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -238,6 +248,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
+    | '/tournaments/$tournamentId/matches/$matchId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
@@ -261,6 +272,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
+    | '/tournaments/$tournamentId/matches/$matchId'
   id:
     | '__root__'
     | '/_tabs'
@@ -285,6 +297,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
+    | '/tournaments/$tournamentId/matches/$matchId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -298,7 +311,7 @@ export interface RootRouteChildren {
   ClubsNewRoute: typeof ClubsNewRoute
   SessionsSessionIdRoute: typeof SessionsSessionIdRouteWithChildren
   SessionsNewRoute: typeof SessionsNewRoute
-  TournamentsTournamentIdRoute: typeof TournamentsTournamentIdRoute
+  TournamentsTournamentIdRoute: typeof TournamentsTournamentIdRouteWithChildren
   TournamentsNewRoute: typeof TournamentsNewRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
 }
@@ -459,6 +472,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdChatRouteImport
       parentRoute: typeof SessionsSessionIdRoute
     }
+    '/tournaments/$tournamentId/matches/$matchId': {
+      id: '/tournaments/$tournamentId/matches/$matchId'
+      path: '/matches/$matchId'
+      fullPath: '/tournaments/$tournamentId/matches/$matchId'
+      preLoaderRoute: typeof TournamentsTournamentIdMatchesMatchIdRouteImport
+      parentRoute: typeof TournamentsTournamentIdRoute
+    }
   }
 }
 
@@ -497,6 +517,21 @@ const SessionsSessionIdRouteChildren: SessionsSessionIdRouteChildren = {
 const SessionsSessionIdRouteWithChildren =
   SessionsSessionIdRoute._addFileChildren(SessionsSessionIdRouteChildren)
 
+interface TournamentsTournamentIdRouteChildren {
+  TournamentsTournamentIdMatchesMatchIdRoute: typeof TournamentsTournamentIdMatchesMatchIdRoute
+}
+
+const TournamentsTournamentIdRouteChildren: TournamentsTournamentIdRouteChildren =
+  {
+    TournamentsTournamentIdMatchesMatchIdRoute:
+      TournamentsTournamentIdMatchesMatchIdRoute,
+  }
+
+const TournamentsTournamentIdRouteWithChildren =
+  TournamentsTournamentIdRoute._addFileChildren(
+    TournamentsTournamentIdRouteChildren,
+  )
+
 const rootRouteChildren: RootRouteChildren = {
   TabsRoute: TabsRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
@@ -508,7 +543,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubsNewRoute: ClubsNewRoute,
   SessionsSessionIdRoute: SessionsSessionIdRouteWithChildren,
   SessionsNewRoute: SessionsNewRoute,
-  TournamentsTournamentIdRoute: TournamentsTournamentIdRoute,
+  TournamentsTournamentIdRoute: TournamentsTournamentIdRouteWithChildren,
   TournamentsNewRoute: TournamentsNewRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
 }
