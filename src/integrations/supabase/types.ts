@@ -839,7 +839,9 @@ export type Database = {
           lat: number | null
           lng: number | null
           min_skill: Database["public"]["Enums"]["skill_level"] | null
+          parent_session_id: string | null
           qr_token: string | null
+          recurrence_rule: string | null
           sport_id: string | null
           start_at: string
           status: Database["public"]["Enums"]["session_status"]
@@ -862,7 +864,9 @@ export type Database = {
           lat?: number | null
           lng?: number | null
           min_skill?: Database["public"]["Enums"]["skill_level"] | null
+          parent_session_id?: string | null
           qr_token?: string | null
+          recurrence_rule?: string | null
           sport_id?: string | null
           start_at: string
           status?: Database["public"]["Enums"]["session_status"]
@@ -885,7 +889,9 @@ export type Database = {
           lat?: number | null
           lng?: number | null
           min_skill?: Database["public"]["Enums"]["skill_level"] | null
+          parent_session_id?: string | null
           qr_token?: string | null
+          recurrence_rule?: string | null
           sport_id?: string | null
           start_at?: string
           status?: Database["public"]["Enums"]["session_status"]
@@ -901,6 +907,13 @@ export type Database = {
             columns: ["club_id"]
             isOneToOne: false
             referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sessions_parent_session_id_fkey"
+            columns: ["parent_session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
             referencedColumns: ["id"]
           },
           {
@@ -1188,6 +1201,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_notification: {
+        Args: {
+          _body?: string
+          _link?: string
+          _title: string
+          _type: string
+          _user_id: string
+        }
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1207,6 +1230,10 @@ export type Database = {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
+      join_session: {
+        Args: { _session_id: string }
+        Returns: Database["public"]["Enums"]["participant_status"]
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
@@ -1218,7 +1245,7 @@ export type Database = {
         | "delivered"
         | "cancelled"
         | "refunded"
-      participant_status: "joined" | "waitlist" | "left" | "kicked"
+      participant_status: "joined" | "waitlist" | "left" | "kicked" | "attended"
       payment_provider: "stripe" | "hitpay" | "manual"
       payment_status: "pending" | "succeeded" | "failed" | "refunded"
       prayer_name: "fajr" | "dhuhr" | "asr" | "maghrib" | "isha"
@@ -1362,7 +1389,7 @@ export const Constants = {
         "cancelled",
         "refunded",
       ],
-      participant_status: ["joined", "waitlist", "left", "kicked"],
+      participant_status: ["joined", "waitlist", "left", "kicked", "attended"],
       payment_provider: ["stripe", "hitpay", "manual"],
       payment_status: ["pending", "succeeded", "failed", "refunded"],
       prayer_name: ["fajr", "dhuhr", "asr", "maghrib", "isha"],
