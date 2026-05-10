@@ -18,10 +18,12 @@ import {
 import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw } from "lucide-react";
 
 type UploadKind = "logo" | "banner";
+type UploadStatus = "queued" | "uploading" | "cancelled" | "failed" | "succeeded";
 type PendingUpload = {
   file: File;
   previewUrl: string;
   error: string;
+  status: UploadStatus;
 };
 
 export const Route = createFileRoute("/admin/sponsors")({ component: SponsorsPage });
@@ -75,6 +77,14 @@ function SponsorsPage() {
     logo: null,
     banner: null,
   });
+  const [succeeded, setSucceeded] = useState<{ logo: boolean; banner: boolean }>({
+    logo: false,
+    banner: false,
+  });
+  const [serverErrors, setServerErrors] = useState<{ logo: string | null; banner: string | null }>({
+    logo: null,
+    banner: null,
+  });
   const abortRef = useRef<{ logo: AbortController | null; banner: AbortController | null }>({
     logo: null,
     banner: null,
@@ -85,7 +95,7 @@ function SponsorsPage() {
   const draftKey = editing?.id || "new";
   const pendingKey = (kind: UploadKind) => `sponsor:${draftKey}:${kind}`;
 
-  // Rehydrate failed/interrupted uploads from IndexedDB on edit open.
+  // Rehydrate failed/interrupted uploads from IndexedDB on edit open and auto-resume.
   useEffect(() => {
     if (!editing) return;
     let cancelled = false;
@@ -94,17 +104,24 @@ function SponsorsPage() {
         const file = await loadPendingFile(pendingKey(kind));
         if (cancelled || !file) continue;
         const previewUrl = URL.createObjectURL(file);
+        let shouldResume = false;
         setPending((p) => {
           if (p[kind]) return p;
+          shouldResume = true;
           return {
             ...p,
             [kind]: {
               file,
               previewUrl,
-              error: "Restored from your last session — tap retry to upload.",
+              error: "",
+              status: "queued",
             },
           };
         });
+        if (shouldResume) {
+          // Auto-resume — no manual retry needed.
+          uploadAsset(kind, file);
+        }
       }
     })();
     return () => {
@@ -131,6 +148,15 @@ function SponsorsPage() {
       qc.invalidateQueries({ queryKey: ["admin-sponsors"] });
       setEditing(null);
     },
+    onError: (err: any) => {
+      // Route server-side asset validation errors to the matching uploader.
+      const msg: string = err?.message ?? "";
+      const next = { logo: null as string | null, banner: null as string | null };
+      const lower = msg.toLowerCase();
+      if (lower.includes("logo")) next.logo = msg;
+      if (lower.includes("banner")) next.banner = msg;
+      setServerErrors(next);
+    },
   });
 
   const remove = useMutation({
@@ -140,6 +166,7 @@ function SponsorsPage() {
 
   async function uploadAsset(kind: UploadKind, rawFile: File) {
     setUploadError(null);
+    setServerErrors((s) => ({ ...s, [kind]: null }));
     if (!rawFile.type.startsWith("image/")) {
       setUploadError("Please choose an image file (PNG, JPG, WEBP, SVG).");
       return;
@@ -153,7 +180,10 @@ function SponsorsPage() {
     setPending((p) => {
       const prev = p[kind];
       if (prev) URL.revokeObjectURL(prev.previewUrl);
-      return { ...p, [kind]: { file: rawFile, previewUrl, error: "" } };
+      return {
+        ...p,
+        [kind]: { file: rawFile, previewUrl, error: "", status: "uploading" },
+      };
     });
     savePendingFile(pendingKey(kind), rawFile).catch(() => {});
 
@@ -185,6 +215,11 @@ function SponsorsPage() {
         return { ...p, [kind]: null };
       });
       clearPendingFile(pendingKey(kind)).catch(() => {});
+      setSucceeded((s) => ({ ...s, [kind]: true }));
+      window.setTimeout(
+        () => setSucceeded((s) => ({ ...s, [kind]: false })),
+        2500,
+      );
     } catch (err: any) {
       const aborted = err?.name === "AbortError";
       const msg = aborted
@@ -192,7 +227,16 @@ function SponsorsPage() {
         : err?.message ?? "Upload failed";
       if (!aborted) setUploadError(msg);
       setPending((p) =>
-        p[kind] ? { ...p, [kind]: { ...p[kind]!, error: msg } } : p,
+        p[kind]
+          ? {
+              ...p,
+              [kind]: {
+                ...p[kind]!,
+                error: msg,
+                status: aborted ? "cancelled" : "failed",
+              },
+            }
+          : p,
       );
     } finally {
       abortRef.current[kind] = null;
@@ -202,7 +246,7 @@ function SponsorsPage() {
 
   function retryUpload(kind: UploadKind) {
     const p = pending[kind];
-    if (p) uploadAsset(kind, p.file);
+    if (p && !uploading[kind]) uploadAsset(kind, p.file);
   }
 
   function cancelUpload(kind: UploadKind) {
@@ -210,7 +254,7 @@ function SponsorsPage() {
   }
 
   function cancelPending(kind: UploadKind) {
-    abortRef.current[kind]?.abort();
+    if (uploading[kind]) return; // don't allow clearing during upload
     setPending((p) => {
       if (p[kind]) URL.revokeObjectURL(p[kind]!.previewUrl);
       return { ...p, [kind]: null };
@@ -328,30 +372,42 @@ function SponsorsPage() {
               </Field>
               <Field label="Logo">
                 <ImageUploader
+                  kind="logo"
                   url={editing.logo_url}
                   uploading={uploading.logo}
                   progress={progress.logo}
                   aspect="square"
                   pending={pending.logo}
+                  succeeded={succeeded.logo}
+                  serverError={serverErrors.logo}
                   onPick={(file) => uploadAsset("logo", file)}
                   onRetry={() => retryUpload("logo")}
                   onCancelUpload={() => cancelUpload("logo")}
                   onCancelPending={() => cancelPending("logo")}
-                  onClear={() => setEditing({ ...editing, logo_url: null })}
+                  onClear={() => {
+                    setEditing({ ...editing, logo_url: null });
+                    setServerErrors((s) => ({ ...s, logo: null }));
+                  }}
                 />
               </Field>
               <Field label="Banner">
                 <ImageUploader
+                  kind="banner"
                   url={editing.banner_url}
                   uploading={uploading.banner}
                   progress={progress.banner}
                   aspect="wide"
                   pending={pending.banner}
+                  succeeded={succeeded.banner}
+                  serverError={serverErrors.banner}
                   onPick={(file) => uploadAsset("banner", file)}
                   onRetry={() => retryUpload("banner")}
                   onCancelUpload={() => cancelUpload("banner")}
                   onCancelPending={() => cancelPending("banner")}
-                  onClear={() => setEditing({ ...editing, banner_url: null })}
+                  onClear={() => {
+                    setEditing({ ...editing, banner_url: null });
+                    setServerErrors((s) => ({ ...s, banner: null }));
+                  }}
                 />
               </Field>
               <Toggle label="Active" value={editing.active} onChange={(v) => setEditing({ ...editing, active: v })} />
@@ -420,22 +476,28 @@ function clean<T extends Record<string, any>>(v: T): T {
 }
 
 function ImageUploader({
+  kind,
   url,
   uploading,
   progress,
   aspect,
   pending,
+  succeeded,
+  serverError,
   onPick,
   onRetry,
   onCancelUpload,
   onCancelPending,
   onClear,
 }: {
+  kind: UploadKind;
   url: string | null | undefined;
   uploading: boolean;
   progress: number;
   aspect: "square" | "wide";
   pending?: PendingUpload | null;
+  succeeded?: boolean;
+  serverError?: string | null;
   onPick: (file: File) => void;
   onRetry?: () => void;
   onCancelUpload?: () => void;
@@ -447,10 +509,43 @@ function ImageUploader({
   const aspectCls = aspect === "square" ? "aspect-square" : "aspect-[16/6]";
 
   const displayUrl = url || pending?.previewUrl || null;
-  const showRetry = !!pending && !uploading && !url;
+  const showRetry = !!pending && !uploading && !url && pending.status !== "succeeded";
   const pct = Math.round((progress ?? 0) * 100);
 
+  const status: UploadStatus = uploading
+    ? "uploading"
+    : serverError
+      ? "failed"
+      : pending?.status === "cancelled"
+        ? "cancelled"
+        : pending?.status === "failed"
+          ? "failed"
+          : pending?.status === "queued"
+            ? "queued"
+            : succeeded || url
+              ? "succeeded"
+              : "queued";
+
+  const statusLabel: Record<UploadStatus, string> = {
+    queued: "Queued",
+    uploading: `Uploading ${pct}%`,
+    cancelled: "Cancelled",
+    failed: "Failed",
+    succeeded: "Uploaded",
+  };
+  const statusCls: Record<UploadStatus, string> = {
+    queued: "bg-amber-500/20 text-amber-200 ring-amber-400/30",
+    uploading: "bg-emerald-500/20 text-emerald-100 ring-emerald-400/30",
+    cancelled: "bg-stone-500/20 text-stone-200 ring-stone-400/30",
+    failed: "bg-rose-500/20 text-rose-100 ring-rose-400/30",
+    succeeded: "bg-emerald-500/30 text-emerald-50 ring-emerald-400/40",
+  };
+  const showStatusPill =
+    uploading || !!pending || succeeded || !!serverError || !!url;
+
+
   return (
+    <div className="space-y-2">
     <div
       onDragOver={(e) => {
         e.preventDefault();
@@ -460,17 +555,27 @@ function ImageUploader({
       onDrop={(e) => {
         e.preventDefault();
         setDrag(false);
+        if (uploading) return;
         const f = e.dataTransfer.files?.[0];
         if (f) onPick(f);
       }}
       className={`group relative ${aspectCls} w-full overflow-hidden rounded-xl border border-dashed transition ${
         drag
           ? "border-emerald-400 bg-emerald-500/10"
-          : showRetry
-            ? "border-rose-500/60 bg-rose-500/5"
-            : "border-emerald-900/50 bg-black/30 hover:border-emerald-700/60"
+          : serverError
+            ? "border-rose-500/70 bg-rose-500/10"
+            : showRetry
+              ? "border-rose-500/60 bg-rose-500/5"
+              : "border-emerald-900/50 bg-black/30 hover:border-emerald-700/60"
       }`}
     >
+      {showStatusPill && (
+        <div
+          className={`absolute left-2 top-2 z-10 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${statusCls[status]}`}
+        >
+          {statusLabel[status]}
+        </div>
+      )}
       <input
         ref={inputRef}
         type="file"
@@ -559,6 +664,20 @@ function ImageUploader({
           </div>
         </div>
       )}
+    </div>
+    {(serverError || (pending?.error && !uploading)) && (
+      <div className="rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-[11px] text-rose-100">
+        <span className="font-semibold uppercase tracking-wider text-rose-200">
+          {kind} {serverError ? "rejected by server" : pending?.status === "cancelled" ? "cancelled" : "upload failed"}:
+        </span>{" "}
+        {serverError || pending?.error}
+        {pending?.file && (
+          <span className="mt-0.5 block text-rose-200/70">
+            File: {pending.file.name} · {(pending.file.size / 1024).toFixed(0)} KB
+          </span>
+        )}
+      </div>
+    )}
     </div>
   );
 }
