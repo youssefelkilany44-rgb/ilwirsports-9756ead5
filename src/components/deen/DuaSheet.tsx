@@ -289,7 +289,7 @@ export function DuaSheet({
                               <div className="flex items-center gap-1.5">
                                 {d.audio_url && (
                                   <button
-                                    onClick={() => playAudio(d)}
+                                    onClick={() => { haptic(10); playAudio(d); }}
                                     className={cn(
                                       "grid h-8 w-8 place-items-center rounded-full border transition",
                                       playing
