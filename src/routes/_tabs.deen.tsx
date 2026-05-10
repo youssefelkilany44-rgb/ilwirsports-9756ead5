@@ -468,7 +468,7 @@ function DeenPage() {
                 );
               })}
             </div>
-          </section>
+          </motion.section>
 
           {/* Quran cards */}
           {cards.length === 0 ? (
