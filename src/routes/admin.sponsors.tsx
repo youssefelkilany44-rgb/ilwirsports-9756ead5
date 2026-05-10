@@ -92,34 +92,73 @@ function SponsorsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-sponsors"] }),
   });
 
-  async function uploadAsset(kind: "logo" | "banner", file: File) {
+  async function uploadAsset(kind: UploadKind, rawFile: File) {
     setUploadError(null);
-    if (!file.type.startsWith("image/")) {
+    if (!rawFile.type.startsWith("image/")) {
       setUploadError("Please choose an image file (PNG, JPG, WEBP, SVG).");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setUploadError("Image must be under 5 MB.");
+    if (rawFile.size > 15 * 1024 * 1024) {
+      setUploadError("Image must be under 15 MB before compression.");
       return;
     }
+
+    // Stash a preview immediately so the selection survives any failure.
+    const previewUrl = URL.createObjectURL(rawFile);
+    setPending((p) => {
+      const prev = p[kind];
+      if (prev) URL.revokeObjectURL(prev.previewUrl);
+      return { ...p, [kind]: { file: rawFile, previewUrl, error: "" } };
+    });
+
     setUploading((u) => ({ ...u, [kind]: true }));
     try {
-      const ext = (file.name.split(".").pop() || "png").toLowerCase();
+      // Resize/compress on the client. Logos square-ish, banners wider.
+      const file = await compressImage(rawFile, {
+        maxWidth: kind === "logo" ? 800 : 1920,
+        maxHeight: kind === "logo" ? 800 : 1080,
+        quality: 0.82,
+        mimeType: rawFile.type === "image/png" ? "image/webp" : "image/webp",
+      });
+
+      const ext = (file.name.split(".").pop() || "webp").toLowerCase();
       const { signedUrl, publicUrl } = await getUpload({ data: { kind, ext } });
       const res = await fetch(signedUrl, {
         method: "PUT",
         body: file,
         headers: { "Content-Type": file.type },
       });
-      if (!res.ok) throw new Error("Upload failed");
+      if (!res.ok) throw new Error(`Upload failed (${res.status})`);
+
       setEditing((e) =>
         e ? { ...e, [kind === "logo" ? "logo_url" : "banner_url"]: publicUrl } : e,
       );
+      // Clear pending on success.
+      setPending((p) => {
+        if (p[kind]) URL.revokeObjectURL(p[kind]!.previewUrl);
+        return { ...p, [kind]: null };
+      });
     } catch (err: any) {
-      setUploadError(err?.message ?? "Upload failed");
+      const msg = err?.message ?? "Upload failed";
+      setUploadError(msg);
+      setPending((p) =>
+        p[kind] ? { ...p, [kind]: { ...p[kind]!, error: msg } } : p,
+      );
     } finally {
       setUploading((u) => ({ ...u, [kind]: false }));
     }
+  }
+
+  function retryUpload(kind: UploadKind) {
+    const p = pending[kind];
+    if (p) uploadAsset(kind, p.file);
+  }
+
+  function cancelPending(kind: UploadKind) {
+    setPending((p) => {
+      if (p[kind]) URL.revokeObjectURL(p[kind]!.previewUrl);
+      return { ...p, [kind]: null };
+    });
   }
 
   return (
