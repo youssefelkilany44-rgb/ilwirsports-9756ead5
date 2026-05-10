@@ -358,19 +358,64 @@ export const liftSuspension = createServerFn({ method: "POST" })
 
 // ============ SPONSORS ============
 
-const sponsorSchema = z.object({
+// Accepts undefined, null, "", whitespace-only → null. Trims values.
+const optionalUrl = z.preprocess(
+  (v) => {
+    if (v === null || v === undefined) return null;
+    if (typeof v !== "string") return v;
+    const trimmed = v.trim();
+    return trimmed === "" ? null : trimmed;
+  },
+  z.union([z.string().url("Must be a valid URL (e.g. https://example.com)"), z.null()]),
+).optional();
+
+const optionalText = (max: number) =>
+  z.preprocess(
+    (v) => {
+      if (v === null || v === undefined) return null;
+      if (typeof v !== "string") return v;
+      const t = v.trim();
+      return t === "" ? null : t;
+    },
+    z.union([z.string().max(max), z.null()]),
+  ).optional();
+
+export const sponsorSchema = z.object({
   id: z.string().uuid().optional(),
-  name: z.string().min(1).max(120),
-  description: z.string().max(2000).nullable().optional(),
-  logo_url: z.string().url().nullable().optional(),
-  banner_url: z.string().url().nullable().optional(),
-  website: z.preprocess((v) => (v === "" ? null : v), z.string().url().nullable().optional()),
-  tier: z.string().max(40).nullable().optional(),
+  name: z.string().trim().min(1, "Name is required").max(120),
+  description: optionalText(2000),
+  logo_url: optionalUrl,
+  banner_url: optionalUrl,
+  website: optionalUrl,
+  tier: optionalText(40),
   active: z.boolean().optional(),
   featured: z.boolean().optional(),
   homepage_visible: z.boolean().optional(),
   sort_order: z.number().int().optional(),
 });
+
+function formatZodError(err: z.ZodError, data: any): Error {
+  const lines = err.issues.map((i) => {
+    const path = i.path.join(".") || "(root)";
+    const received = path
+      .split(".")
+      .reduce((o: any, k) => (o == null ? o : o[k]), data);
+    const shown =
+      received === undefined
+        ? "missing"
+        : received === ""
+          ? '""'
+          : JSON.stringify(received);
+    return `• ${path}: ${i.message} (received: ${shown})`;
+  });
+  return new Error(`Validation failed:\n${lines.join("\n")}`);
+}
+
+export function parseSponsorInput(d: unknown) {
+  const res = sponsorSchema.safeParse(d);
+  if (!res.success) throw formatZodError(res.error, d);
+  return res.data;
+}
 
 export const listSponsors = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
