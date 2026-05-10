@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import type * as LeafletNS from "leaflet";
 import { Search } from "lucide-react";
 
 export function VenueMapPicker({
@@ -11,34 +10,45 @@ export function VenueMapPicker({
   onChange: (v: { lat: number; lng: number; address?: string | null }) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const markerRef = useRef<L.Marker | null>(null);
+  const mapRef = useRef<LeafletNS.Map | null>(null);
+  const markerRef = useRef<LeafletNS.Marker | null>(null);
+  const LRef = useRef<typeof LeafletNS | null>(null);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
 
   useEffect(() => {
-    if (!ref.current || mapRef.current) return;
-    const start: [number, number] =
-      value.lat != null && value.lng != null ? [value.lat, value.lng] : [3.139, 101.6869];
-    const map = L.map(ref.current).setView(start, 12);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "© OSM",
-      maxZoom: 19,
-    }).addTo(map);
-    mapRef.current = map;
-    if (value.lat != null && value.lng != null) {
-      markerRef.current = L.marker([value.lat, value.lng]).addTo(map);
-    }
-    map.on("click", (e) => {
-      const { lat, lng } = e.latlng;
-      placeMarker(lat, lng);
-      onChange({ lat, lng, address: value.address });
-      reverseGeocode(lat, lng).then((addr) => {
-        if (addr) onChange({ lat, lng, address: addr });
+    if (typeof window === "undefined") return;
+    let cancelled = false;
+    (async () => {
+      const [{ default: L }] = await Promise.all([
+        import("leaflet"),
+        import("leaflet/dist/leaflet.css"),
+      ]);
+      if (cancelled || !ref.current || mapRef.current) return;
+      LRef.current = L;
+      const start: [number, number] =
+        value.lat != null && value.lng != null ? [value.lat, value.lng] : [3.139, 101.6869];
+      const map = L.map(ref.current).setView(start, 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "© OSM",
+        maxZoom: 19,
+      }).addTo(map);
+      mapRef.current = map;
+      if (value.lat != null && value.lng != null) {
+        markerRef.current = L.marker([value.lat, value.lng]).addTo(map);
+      }
+      map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
+        const { lat, lng } = e.latlng;
+        placeMarker(lat, lng);
+        onChange({ lat, lng, address: value.address });
+        reverseGeocode(lat, lng).then((addr) => {
+          if (addr) onChange({ lat, lng, address: addr });
+        });
       });
-    });
+    })();
     return () => {
-      map.remove();
+      cancelled = true;
+      mapRef.current?.remove();
       mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -46,7 +56,8 @@ export function VenueMapPicker({
 
   function placeMarker(lat: number, lng: number) {
     const map = mapRef.current;
-    if (!map) return;
+    const L = LRef.current;
+    if (!map || !L) return;
     if (markerRef.current) markerRef.current.setLatLng([lat, lng]);
     else markerRef.current = L.marker([lat, lng]).addTo(map);
     map.panTo([lat, lng]);
