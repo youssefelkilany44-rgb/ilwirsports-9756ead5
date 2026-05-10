@@ -334,7 +334,7 @@ export const suspendUser = createServerFn({ method: "POST" })
       _type: "account_suspended",
       _title: "Account suspended",
       _body: data.reason ?? "Your account has been suspended. Contact support for details.",
-      _link: null,
+      _link: undefined,
     });
     return { ok: true };
   });
