@@ -156,10 +156,17 @@ function SponsorsPage() {
               </Field>
               <Field label="Website">
                 <input
+                  type="url"
+                  inputMode="url"
+                  placeholder="https://example.com"
                   value={editing.website ?? ""}
                   onChange={(e) => setEditing({ ...editing, website: e.target.value })}
                   className={inputCls}
+                  aria-invalid={!!websiteError}
                 />
+                {websiteError && (
+                  <p className="mt-1 text-[11px] text-rose-400">{websiteError}</p>
+                )}
               </Field>
               <Field label="Sort order">
                 <input
