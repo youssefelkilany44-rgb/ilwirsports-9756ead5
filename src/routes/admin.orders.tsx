@@ -38,6 +38,8 @@ function OrdersPage() {
   const [open, setOpen] = useState<string | null>(null);
   const list = useServerFn(listOrders);
   const updOrder = useServerFn(updateOrderStatus);
+  const listRates = useServerFn(listShippingRates);
+  const assignShip = useServerFn(assignOrderShipping);
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({
@@ -45,8 +47,19 @@ function OrdersPage() {
     queryFn: () => list({ data: status === "all" ? {} : { status } }),
   });
 
+  const { data: rates } = useQuery({
+    queryKey: ["admin-shipping-rates"],
+    queryFn: () => listRates(),
+  });
+
   const orderMut = useMutation({
     mutationFn: (v: { id: string; status: string }) => updOrder({ data: v }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
+  });
+
+  const shipMut = useMutation({
+    mutationFn: (v: { order_id: string; shipping_rate_id: string | null }) =>
+      assignShip({ data: v }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
   });
 
