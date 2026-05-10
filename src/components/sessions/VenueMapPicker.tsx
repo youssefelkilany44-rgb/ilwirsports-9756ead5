@@ -303,7 +303,13 @@ export function VenueMapPicker({
                   <div className="mt-3 flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
-                      onClick={useMyLocation}
+                      onClick={() => {
+                        track("venue_empty_state_action", {
+                          action: "use_my_location",
+                          query: debounced,
+                        });
+                        useMyLocation();
+                      }}
                       className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
                     >
                       <Compass className="h-3 w-3" aria-hidden="true" />
@@ -312,6 +318,10 @@ export function VenueMapPicker({
                     <button
                       type="button"
                       onClick={() => {
+                        track("venue_empty_state_action", {
+                          action: "clear_search",
+                          query: debounced,
+                        });
                         setQuery("");
                         inputRef.current?.focus();
                       }}
