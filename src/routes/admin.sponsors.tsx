@@ -545,6 +545,7 @@ function ImageUploader({
 
 
   return (
+    <div className="space-y-2">
     <div
       onDragOver={(e) => {
         e.preventDefault();
@@ -554,17 +555,27 @@ function ImageUploader({
       onDrop={(e) => {
         e.preventDefault();
         setDrag(false);
+        if (uploading) return;
         const f = e.dataTransfer.files?.[0];
         if (f) onPick(f);
       }}
       className={`group relative ${aspectCls} w-full overflow-hidden rounded-xl border border-dashed transition ${
         drag
           ? "border-emerald-400 bg-emerald-500/10"
-          : showRetry
-            ? "border-rose-500/60 bg-rose-500/5"
-            : "border-emerald-900/50 bg-black/30 hover:border-emerald-700/60"
+          : serverError
+            ? "border-rose-500/70 bg-rose-500/10"
+            : showRetry
+              ? "border-rose-500/60 bg-rose-500/5"
+              : "border-emerald-900/50 bg-black/30 hover:border-emerald-700/60"
       }`}
     >
+      {showStatusPill && (
+        <div
+          className={`absolute left-2 top-2 z-10 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${statusCls[status]}`}
+        >
+          {statusLabel[status]}
+        </div>
+      )}
       <input
         ref={inputRef}
         type="file"
