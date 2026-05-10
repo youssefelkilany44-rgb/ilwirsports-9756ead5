@@ -32,6 +32,6 @@ export function LiveNearYou({ count = 4, city = "Kuala Lumpur" }) {
           Quick join
         </button>
       </div>
-    </motion.div>
+    </div>
   );
 }
