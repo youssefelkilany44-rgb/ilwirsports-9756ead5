@@ -48,7 +48,12 @@ function SponsorsPage() {
 
   const { data, isLoading } = useQuery({ queryKey: ["admin-sponsors"], queryFn: () => list() });
   const [editing, setEditing] = useState<SponsorForm | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState<{ logo: boolean; banner: boolean }>({
+    logo: false,
+    banner: false,
+  });
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const busy = uploading.logo || uploading.banner;
 
   const websiteError = (() => {
     const v = editing?.website?.trim();
