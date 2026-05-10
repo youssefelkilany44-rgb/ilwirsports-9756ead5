@@ -16,7 +16,7 @@ import {
   savePendingFile,
 } from "@/lib/pending-uploads";
 import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter } from "lucide-react";
-import { useMemo } from "react";
+
 
 type UploadKind = "logo" | "banner";
 type UploadStatus = "queued" | "uploading" | "cancelled" | "failed" | "succeeded";
