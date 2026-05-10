@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type * as LeafletNS from "leaflet";
 import { AnimatePresence, motion } from "framer-motion";
 import { Compass, Loader2, MapPin, Navigation, Search, SearchX } from "lucide-react";
+import { track } from "@/lib/analytics";
 
 type Suggestion = {
   id: string;
