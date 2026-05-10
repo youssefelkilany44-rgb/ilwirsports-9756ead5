@@ -599,7 +599,7 @@ function DeenPage() {
                 ))}
               </div>
             </div>
-          </section>
+          </motion.section>
         </>
       )}
 
