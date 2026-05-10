@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Send, Loader2, Lock, Trash2 } from "lucide-react";
+import { ArrowLeft, Send, Loader2, Lock, Trash2, ArrowDown } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AttachmentMenu } from "@/components/chat/AttachmentMenu";
@@ -289,17 +289,62 @@ function ChatPage() {
   }, [sessionId]);
 
   const didInitialScrollRef = useRef(false);
+  const atBottomRef = useRef(true);
+  const lastMsgIdRef = useRef<string | null>(null);
+  const [atBottom, setAtBottom] = useState(true);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  function scrollToBottom(behavior: ScrollBehavior = "smooth") {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior });
+    setUnreadCount(0);
+  }
+
+  // Track scroll position to know if user is pinned to the latest message
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || loading) return;
+    function onScroll() {
+      if (!el) return;
+      const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+      const near = distance < 80;
+      atBottomRef.current = near;
+      setAtBottom(near);
+      if (near) setUnreadCount(0);
+    }
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [loading]);
+
+  // Initial open: instant snap. New messages: smooth scroll only if pinned to bottom (or it's mine).
   useEffect(() => {
     if (loading) return;
     const el = scrollRef.current;
     if (!el) return;
-    const behavior: ScrollBehavior = didInitialScrollRef.current ? "smooth" : "auto";
-    // Wait for layout/images so scrollHeight is accurate on first paint
-    requestAnimationFrame(() => {
-      el.scrollTo({ top: el.scrollHeight, behavior });
-      didInitialScrollRef.current = true;
-    });
-  }, [loading, messages.length]);
+
+    if (!didInitialScrollRef.current) {
+      requestAnimationFrame(() => {
+        el.scrollTo({ top: el.scrollHeight, behavior: "auto" });
+        didInitialScrollRef.current = true;
+        lastMsgIdRef.current = messages[messages.length - 1]?.id ?? null;
+      });
+      return;
+    }
+
+    const newest = messages[messages.length - 1];
+    if (!newest || newest.id === lastMsgIdRef.current) return;
+    lastMsgIdRef.current = newest.id;
+
+    const mine = newest.user_id === meId;
+    if (mine || atBottomRef.current) {
+      requestAnimationFrame(() =>
+        el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }),
+      );
+    } else {
+      setUnreadCount((n) => n + 1);
+    }
+  }, [loading, messages, meId]);
 
   // Mark read when window regains focus
   useEffect(() => {
@@ -647,6 +692,20 @@ function ChatPage() {
             )}
             <TypingDots names={typingNow} />
           </div>
+
+          {!atBottom && (
+            <button
+              type="button"
+              onClick={() => scrollToBottom("smooth")}
+              className="fixed bottom-[calc(env(safe-area-inset-bottom)+88px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-core/40 bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft transition active:scale-95"
+              aria-label="Scroll to newest message"
+            >
+              <ArrowDown className="h-3.5 w-3.5" />
+              {unreadCount > 0
+                ? `${unreadCount} new message${unreadCount > 1 ? "s" : ""}`
+                : "Jump to latest"}
+            </button>
+          )}
 
           <form
             onSubmit={(e) => {
