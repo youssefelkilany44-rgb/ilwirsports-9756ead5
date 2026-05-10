@@ -289,7 +289,7 @@ function SessionDetailPage() {
         loading={acting}
       />
 
-      <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-border bg-background/90 p-4 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 flex gap-2 border-t border-border bg-background/90 p-4 backdrop-blur">
         {isHost ? (
           <>
             <button
