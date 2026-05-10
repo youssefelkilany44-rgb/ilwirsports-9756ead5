@@ -16,6 +16,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as TabsRouteImport } from './routes/_tabs'
 import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
 import { Route as SessionsNewRouteImport } from './routes/sessions.new'
+import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessionId'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
 import { Route as TabsSessionsRouteImport } from './routes/_tabs.sessions'
@@ -55,6 +56,11 @@ const TabsIndexRoute = TabsIndexRouteImport.update({
 const SessionsNewRoute = SessionsNewRouteImport.update({
   id: '/sessions/new',
   path: '/sessions/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionsSessionIdRoute = SessionsSessionIdRouteImport.update({
+  id: '/sessions/$sessionId',
+  path: '/sessions/$sessionId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/sessions/$sessionId': typeof SessionsSessionIdRoute
   '/sessions/new': typeof SessionsNewRoute
 }
 export interface FileRoutesByTo {
@@ -113,6 +120,7 @@ export interface FileRoutesByTo {
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/sessions/$sessionId': typeof SessionsSessionIdRoute
   '/sessions/new': typeof SessionsNewRoute
   '/': typeof TabsIndexRoute
 }
@@ -129,6 +137,7 @@ export interface FileRoutesById {
   '/_tabs/sessions': typeof TabsSessionsRoute
   '/_tabs/store': typeof TabsStoreRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/sessions/$sessionId': typeof SessionsSessionIdRoute
   '/sessions/new': typeof SessionsNewRoute
   '/_tabs/': typeof TabsIndexRoute
 }
@@ -146,6 +155,7 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/store'
     | '/auth/callback'
+    | '/sessions/$sessionId'
     | '/sessions/new'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -159,6 +169,7 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/store'
     | '/auth/callback'
+    | '/sessions/$sessionId'
     | '/sessions/new'
     | '/'
   id:
@@ -174,6 +185,7 @@ export interface FileRouteTypes {
     | '/_tabs/sessions'
     | '/_tabs/store'
     | '/auth/callback'
+    | '/sessions/$sessionId'
     | '/sessions/new'
     | '/_tabs/'
   fileRoutesById: FileRoutesById
@@ -185,6 +197,7 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  SessionsSessionIdRoute: typeof SessionsSessionIdRoute
   SessionsNewRoute: typeof SessionsNewRoute
 }
 
@@ -237,6 +250,13 @@ declare module '@tanstack/react-router' {
       path: '/sessions/new'
       fullPath: '/sessions/new'
       preLoaderRoute: typeof SessionsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions/$sessionId': {
+      id: '/sessions/$sessionId'
+      path: '/sessions/$sessionId'
+      fullPath: '/sessions/$sessionId'
+      preLoaderRoute: typeof SessionsSessionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/callback': {
@@ -311,8 +331,19 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  SessionsSessionIdRoute: SessionsSessionIdRoute,
   SessionsNewRoute: SessionsNewRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
