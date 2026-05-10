@@ -256,6 +256,9 @@ function SponsorsPage() {
                 {save.isPending ? "Saving…" : "Save"}
               </button>
             </div>
+            {uploadError && (
+              <p className="mt-2 text-xs text-rose-400">{uploadError}</p>
+            )}
             {save.error && (
               <pre className="mt-2 whitespace-pre-wrap text-xs text-rose-400">
                 {(save.error as any).message}
