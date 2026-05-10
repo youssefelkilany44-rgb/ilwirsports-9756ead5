@@ -78,6 +78,14 @@ function TournamentDetail() {
     },
   });
 
+  const { data: leaderboard } = useQuery({
+    queryKey: ["t-leaderboard", tournamentId],
+    queryFn: async () => {
+      const res = await fetchLeaderboard({ data: { tournament_id: tournamentId } });
+      return res.mvps;
+    },
+  });
+
   // realtime
   useEffect(() => {
     const ch = supabase
@@ -85,7 +93,11 @@ function TournamentDetail() {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "tournament_matches", filter: `tournament_id=eq.${tournamentId}` },
-        () => qc.invalidateQueries({ queryKey: ["t-matches", tournamentId] }),
+        () => {
+          qc.invalidateQueries({ queryKey: ["t-matches", tournamentId] });
+          qc.invalidateQueries({ queryKey: ["t-leaderboard", tournamentId] });
+          qc.invalidateQueries({ queryKey: ["t", tournamentId] });
+        },
       )
       .subscribe();
     return () => {
