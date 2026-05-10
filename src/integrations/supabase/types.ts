@@ -74,6 +74,47 @@ export type Database = {
         }
         Relationships: []
       }
+      club_announcements: {
+        Row: {
+          author_id: string
+          body: string | null
+          club_id: string
+          created_at: string
+          id: string
+          pinned: boolean
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          author_id: string
+          body?: string | null
+          club_id: string
+          created_at?: string
+          id?: string
+          pinned?: boolean
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          body?: string | null
+          club_id?: string
+          created_at?: string
+          id?: string
+          pinned?: boolean
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_announcements_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_members: {
         Row: {
           club_id: string
@@ -105,6 +146,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      club_rankings: {
+        Row: {
+          club_id: string
+          losses: number
+          mvp_count: number
+          points: number
+          updated_at: string
+          user_id: string
+          wins: number
+        }
+        Insert: {
+          club_id: string
+          losses?: number
+          mvp_count?: number
+          points?: number
+          updated_at?: string
+          user_id: string
+          wins?: number
+        }
+        Update: {
+          club_id?: string
+          losses?: number
+          mvp_count?: number
+          points?: number
+          updated_at?: string
+          user_id?: string
+          wins?: number
+        }
+        Relationships: []
       }
       club_sponsors: {
         Row: {
@@ -145,12 +216,15 @@ export type Database = {
           created_at: string
           description: string | null
           id: string
+          is_recruiting: boolean
           logo_url: string | null
+          member_count: number
           name: string
           owner_id: string
           region: string | null
           slug: string
           sport_id: string | null
+          tags: string[]
           updated_at: string
         }
         Insert: {
@@ -158,12 +232,15 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          is_recruiting?: boolean
           logo_url?: string | null
+          member_count?: number
           name: string
           owner_id: string
           region?: string | null
           slug: string
           sport_id?: string | null
+          tags?: string[]
           updated_at?: string
         }
         Update: {
@@ -171,12 +248,15 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          is_recruiting?: boolean
           logo_url?: string | null
+          member_count?: number
           name?: string
           owner_id?: string
           region?: string | null
           slug?: string
           sport_id?: string | null
+          tags?: string[]
           updated_at?: string
         }
         Relationships: [
@@ -752,8 +832,13 @@ export type Database = {
         Row: {
           body: string | null
           created_at: string
+          deleted_at: string | null
+          duration_ms: number | null
           id: string
+          kind: Database["public"]["Enums"]["chat_kind"]
+          media_height: number | null
           media_url: string | null
+          media_width: number | null
           reply_to: string | null
           session_id: string
           user_id: string
@@ -761,8 +846,13 @@ export type Database = {
         Insert: {
           body?: string | null
           created_at?: string
+          deleted_at?: string | null
+          duration_ms?: number | null
           id?: string
+          kind?: Database["public"]["Enums"]["chat_kind"]
+          media_height?: number | null
           media_url?: string | null
+          media_width?: number | null
           reply_to?: string | null
           session_id: string
           user_id: string
@@ -770,8 +860,13 @@ export type Database = {
         Update: {
           body?: string | null
           created_at?: string
+          deleted_at?: string | null
+          duration_ms?: number | null
           id?: string
+          kind?: Database["public"]["Enums"]["chat_kind"]
+          media_height?: number | null
           media_url?: string | null
+          media_width?: number | null
           reply_to?: string | null
           session_id?: string
           user_id?: string
@@ -792,6 +887,56 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      session_chat_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          id: string
+          message_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          emoji: string
+          id?: string
+          message_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          id?: string
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_chat_reactions_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "session_chat_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_chat_reads: {
+        Row: {
+          last_read_at: string
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          last_read_at?: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          last_read_at?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       session_participants: {
         Row: {
@@ -1237,6 +1382,7 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
+      chat_kind: "text" | "image" | "voice" | "system"
       club_role: "owner" | "admin" | "member"
       order_status:
         | "pending"
@@ -1380,6 +1526,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "moderator", "user"],
+      chat_kind: ["text", "image", "voice", "system"],
       club_role: ["owner", "admin", "member"],
       order_status: [
         "pending",

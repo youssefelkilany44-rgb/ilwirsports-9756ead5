@@ -1,0 +1,323 @@
+import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowLeft, Loader2, Megaphone, Trophy, Users, Calendar, Pin, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  getClubDetail,
+  joinClub,
+  leaveClub,
+  postAnnouncement,
+  deleteAnnouncement,
+} from "@/lib/clubs.functions";
+
+export const Route = createFileRoute("/clubs/$clubId")({
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/login" });
+  },
+  head: () => ({ meta: [{ title: "Club — ILWIR" }] }),
+  component: ClubDetailPage,
+});
+
+const TABS = ["Overview", "Crew", "Sessions", "Rankings", "Announcements"] as const;
+type Tab = (typeof TABS)[number];
+
+function ClubDetailPage() {
+  const { clubId } = Route.useParams();
+  const qc = useQueryClient();
+  const [tab, setTab] = useState<Tab>("Overview");
+  const [annTitle, setAnnTitle] = useState("");
+  const [annBody, setAnnBody] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const fetchDetail = useServerFn(getClubDetail);
+  const join = useServerFn(joinClub);
+  const leave = useServerFn(leaveClub);
+  const postAnn = useServerFn(postAnnouncement);
+  const delAnn = useServerFn(deleteAnnouncement);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["club", clubId],
+    queryFn: () => fetchDetail({ data: { id: clubId } }),
+  });
+
+  if (isLoading || !data) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-mist">
+        <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
+    );
+  }
+
+  const c: any = data.club;
+  const isAdmin = data.meRole === "owner" || data.meRole === "admin";
+  const isMember = !!data.meRole;
+
+  async function toggleMembership() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (isMember) {
+        await leave({ data: { clubId } });
+        toast.success("Left club");
+      } else {
+        await join({ data: { clubId } });
+        toast.success("Welcome to the crew");
+      }
+      qc.invalidateQueries({ queryKey: ["club", clubId] });
+      qc.invalidateQueries({ queryKey: ["my-clubs"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Action failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitAnnouncement() {
+    if (!annTitle.trim()) return;
+    setBusy(true);
+    try {
+      await postAnn({ data: { clubId, title: annTitle.trim(), body: annBody.trim() || undefined } });
+      setAnnTitle("");
+      setAnnBody("");
+      qc.invalidateQueries({ queryKey: ["club", clubId] });
+      toast.success("Announcement posted");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-background pb-28">
+      <div
+        className="relative h-44 w-full bg-cover bg-center"
+        style={
+          c.banner_url
+            ? { backgroundImage: `url(${c.banner_url})` }
+            : { background: "linear-gradient(135deg,#0e3a2c,#1c5b46)" }
+        }
+      >
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background/80" />
+        <Link
+          to="/clubs"
+          className="absolute left-4 top-4 grid h-9 w-9 place-items-center rounded-full border border-border bg-card/80 text-mist backdrop-blur"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+      </div>
+
+      <div className="-mt-12 px-5">
+        <div className="flex items-end gap-3">
+          <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-3xl border-4 border-background bg-graphite shadow-elegant">
+            {c.logo_url ? (
+              <img src={c.logo_url} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <Trophy className="h-7 w-7 text-gold" />
+            )}
+          </div>
+          <div className="flex-1 pb-1">
+            <h1 className="font-display text-2xl font-bold text-pearl">{c.name}</h1>
+            <p className="text-[11px] text-mist">
+              {c.member_count} members{c.region ? ` · ${c.region}` : ""}
+            </p>
+          </div>
+          <button
+            onClick={toggleMembership}
+            disabled={busy || data.meRole === "owner"}
+            className={`rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] disabled:opacity-50 ${
+              isMember
+                ? "border border-border bg-card text-mist"
+                : "bg-gradient-emerald text-primary-foreground shadow-emerald-soft"
+            }`}
+          >
+            {data.meRole === "owner" ? "Owner" : isMember ? "Leave" : "Join"}
+          </button>
+        </div>
+        {c.description && (
+          <p className="mt-3 text-sm leading-relaxed text-mist">{c.description}</p>
+        )}
+      </div>
+
+      <div className="mt-5 flex gap-2 overflow-x-auto px-5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {TABS.map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] ${
+              tab === t
+                ? "bg-pearl text-onyx"
+                : "border border-border bg-card text-mist"
+            }`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-5 px-5">
+        {tab === "Overview" && (
+          <div className="space-y-4">
+            <Stat icon={<Users className="h-4 w-4 text-emerald-glow" />} label="Members" value={c.member_count} />
+            <Stat icon={<Calendar className="h-4 w-4 text-emerald-glow" />} label="Upcoming sessions" value={data.sessions.length} />
+            <Stat icon={<Megaphone className="h-4 w-4 text-emerald-glow" />} label="Announcements" value={data.announcements.length} />
+            {(data.sponsors ?? []).length > 0 && (
+              <div>
+                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Sponsors</h3>
+                <div className="flex flex-wrap gap-2">
+                  {(data.sponsors as any[]).map((s) => (
+                    <span key={s.id} className="rounded-full border border-gold/30 bg-card px-3 py-1.5 text-[11px] text-pearl">
+                      {s.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === "Crew" && (
+          <ul className="space-y-2">
+            {(data.members as any[]).map((m) => (
+              <li key={m.user_id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
+                <div className="grid h-9 w-9 place-items-center rounded-full bg-emerald-core/20 text-[12px] font-bold text-emerald-glow">
+                  {m.profiles?.display_name?.[0]?.toUpperCase() ?? "?"}
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm text-pearl">{m.profiles?.display_name ?? "Player"}</p>
+                  <p className="text-[10px] uppercase tracking-[0.22em] text-mist">{m.role}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {tab === "Sessions" && (
+          <ul className="space-y-2">
+            {(data.sessions as any[]).length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+                No upcoming sessions.
+              </p>
+            ) : (
+              (data.sessions as any[]).map((s) => (
+                <Link
+                  key={s.id}
+                  to="/sessions/$sessionId"
+                  params={{ sessionId: s.id }}
+                  className="block rounded-2xl border border-border bg-card p-4"
+                >
+                  <p className="font-display text-sm font-bold text-pearl">{s.title}</p>
+                  <p className="mt-1 text-[11px] text-mist">
+                    {new Date(s.start_at).toLocaleString()} · {s.venue_name ?? "TBD"}
+                  </p>
+                </Link>
+              ))
+            )}
+          </ul>
+        )}
+
+        {tab === "Rankings" && (
+          <ul className="space-y-2">
+            {(data.rankings as any[]).length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+                No matches played yet.
+              </p>
+            ) : (
+              (data.rankings as any[]).map((r, i) => (
+                <li key={r.user_id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
+                  <span className="grid h-7 w-7 place-items-center rounded-full bg-gold/15 text-[11px] font-bold text-gold">
+                    {i + 1}
+                  </span>
+                  <div className="flex-1">
+                    <p className="text-sm text-pearl">{r.profiles?.display_name ?? "Player"}</p>
+                    <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
+                      {r.wins}W · {r.losses}L · {r.mvp_count} MVP
+                    </p>
+                  </div>
+                  <span className="font-display text-base font-bold text-emerald-glow">{r.points}</span>
+                </li>
+              ))
+            )}
+          </ul>
+        )}
+
+        {tab === "Announcements" && (
+          <div className="space-y-3">
+            {isAdmin && (
+              <div className="space-y-2 rounded-2xl border border-border bg-card p-4">
+                <input
+                  value={annTitle}
+                  onChange={(e) => setAnnTitle(e.target.value)}
+                  placeholder="Announcement title"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
+                />
+                <textarea
+                  value={annBody}
+                  onChange={(e) => setAnnBody(e.target.value)}
+                  rows={3}
+                  placeholder="Body (optional)"
+                  className="w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
+                />
+                <button
+                  onClick={submitAnnouncement}
+                  disabled={busy || !annTitle.trim()}
+                  className="w-full rounded-full bg-gradient-emerald py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft disabled:opacity-50"
+                >
+                  Post announcement
+                </button>
+              </div>
+            )}
+            {(data.announcements as any[]).length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+                No announcements yet.
+              </p>
+            ) : (
+              (data.announcements as any[]).map((a) => (
+                <article key={a.id} className="rounded-2xl border border-border bg-card p-4">
+                  <div className="flex items-start gap-2">
+                    {a.pinned && <Pin className="mt-0.5 h-3.5 w-3.5 text-gold" />}
+                    <div className="flex-1">
+                      <h3 className="font-display text-sm font-bold text-pearl">{a.title}</h3>
+                      {a.body && <p className="mt-1 text-sm text-mist">{a.body}</p>}
+                      <p className="mt-2 text-[10px] uppercase tracking-[0.22em] text-mist">
+                        {new Date(a.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                    {isAdmin && (
+                      <button
+                        onClick={async () => {
+                          await delAnn({ data: { id: a.id } });
+                          qc.invalidateQueries({ queryKey: ["club", clubId] });
+                        }}
+                        className="grid h-7 w-7 place-items-center rounded-full border border-border text-mist"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: number | string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
+      <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/15">{icon}</div>
+      <div className="flex-1">
+        <p className="text-[10px] uppercase tracking-[0.22em] text-mist">{label}</p>
+        <p className="font-display text-lg font-bold text-pearl">{value}</p>
+      </div>
+    </div>
+  );
+}
