@@ -1,0 +1,146 @@
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { createTournament } from "@/lib/tournaments.functions";
+
+export const Route = createFileRoute("/tournaments/new")({
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/login" });
+  },
+  head: () => ({ meta: [{ title: "Create Tournament — ILWIR" }] }),
+  component: NewTournament,
+});
+
+function NewTournament() {
+  const nav = useNavigate();
+  const create = useServerFn(createTournament);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [format, setFormat] = useState<"single_elim" | "round_robin">("single_elim");
+  const [maxTeams, setMaxTeams] = useState(8);
+  const [feeMyr, setFeeMyr] = useState(0);
+  const [startsAt, setStartsAt] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    if (busy) return;
+    if (name.trim().length < 2) return toast.error("Name too short");
+    setBusy(true);
+    try {
+      const t = await create({
+        data: {
+          name: name.trim(),
+          description: description.trim() || undefined,
+          format,
+          max_teams: maxTeams,
+          fee_cents: Math.round(feeMyr * 100),
+          starts_at: startsAt || undefined,
+        },
+      });
+      toast.success("Tournament created");
+      nav({ to: "/tournaments/$tournamentId", params: { tournamentId: t.id } });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen pb-32">
+      <div className="px-4 pt-6 flex items-center gap-3">
+        <button onClick={() => history.back()} className="p-2 -ml-2">
+          <ArrowLeft className="size-5" />
+        </button>
+        <h1 className="text-xl font-semibold">Create Tournament</h1>
+      </div>
+
+      <div className="px-4 mt-6 space-y-4">
+        <Field label="Name">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full rounded-xl bg-card border border-border px-4 py-3"
+            placeholder="Ramadan Cup 2026"
+          />
+        </Field>
+        <Field label="Description">
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={3}
+            className="w-full rounded-xl bg-card border border-border px-4 py-3"
+          />
+        </Field>
+        <Field label="Format">
+          <div className="grid grid-cols-2 gap-2">
+            {(["single_elim", "round_robin"] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => setFormat(f)}
+                className={`rounded-xl border px-3 py-3 text-sm transition ${
+                  format === f
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-card"
+                }`}
+              >
+                {f === "single_elim" ? "Single Elim" : "Round Robin"}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field label="Max teams">
+          <input
+            type="number"
+            min={2}
+            max={64}
+            value={maxTeams}
+            onChange={(e) => setMaxTeams(parseInt(e.target.value) || 8)}
+            className="w-full rounded-xl bg-card border border-border px-4 py-3"
+          />
+        </Field>
+        <Field label="Entry fee (MYR)">
+          <input
+            type="number"
+            min={0}
+            value={feeMyr}
+            onChange={(e) => setFeeMyr(parseFloat(e.target.value) || 0)}
+            className="w-full rounded-xl bg-card border border-border px-4 py-3"
+          />
+        </Field>
+        <Field label="Starts at">
+          <input
+            type="datetime-local"
+            value={startsAt}
+            onChange={(e) => setStartsAt(e.target.value)}
+            className="w-full rounded-xl bg-card border border-border px-4 py-3"
+          />
+        </Field>
+      </div>
+
+      <div className="fixed bottom-0 inset-x-0 p-4 border-t border-border bg-background/95 backdrop-blur">
+        <button
+          onClick={submit}
+          disabled={busy}
+          className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-2"
+        >
+          {busy && <Loader2 className="size-4 animate-spin" />} Create tournament
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1.5">{label}</div>
+      {children}
+    </label>
+  );
+}
