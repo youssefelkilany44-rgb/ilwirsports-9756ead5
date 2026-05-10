@@ -149,6 +149,7 @@ function SponsorsPage() {
 
   async function uploadAsset(kind: UploadKind, rawFile: File) {
     setUploadError(null);
+    setServerErrors((s) => ({ ...s, [kind]: null }));
     if (!rawFile.type.startsWith("image/")) {
       setUploadError("Please choose an image file (PNG, JPG, WEBP, SVG).");
       return;
@@ -162,7 +163,10 @@ function SponsorsPage() {
     setPending((p) => {
       const prev = p[kind];
       if (prev) URL.revokeObjectURL(prev.previewUrl);
-      return { ...p, [kind]: { file: rawFile, previewUrl, error: "" } };
+      return {
+        ...p,
+        [kind]: { file: rawFile, previewUrl, error: "", status: "uploading" },
+      };
     });
     savePendingFile(pendingKey(kind), rawFile).catch(() => {});
 
@@ -194,6 +198,11 @@ function SponsorsPage() {
         return { ...p, [kind]: null };
       });
       clearPendingFile(pendingKey(kind)).catch(() => {});
+      setSucceeded((s) => ({ ...s, [kind]: true }));
+      window.setTimeout(
+        () => setSucceeded((s) => ({ ...s, [kind]: false })),
+        2500,
+      );
     } catch (err: any) {
       const aborted = err?.name === "AbortError";
       const msg = aborted
@@ -201,7 +210,16 @@ function SponsorsPage() {
         : err?.message ?? "Upload failed";
       if (!aborted) setUploadError(msg);
       setPending((p) =>
-        p[kind] ? { ...p, [kind]: { ...p[kind]!, error: msg } } : p,
+        p[kind]
+          ? {
+              ...p,
+              [kind]: {
+                ...p[kind]!,
+                error: msg,
+                status: aborted ? "cancelled" : "failed",
+              },
+            }
+          : p,
       );
     } finally {
       abortRef.current[kind] = null;
@@ -211,7 +229,7 @@ function SponsorsPage() {
 
   function retryUpload(kind: UploadKind) {
     const p = pending[kind];
-    if (p) uploadAsset(kind, p.file);
+    if (p && !uploading[kind]) uploadAsset(kind, p.file);
   }
 
   function cancelUpload(kind: UploadKind) {
@@ -219,7 +237,7 @@ function SponsorsPage() {
   }
 
   function cancelPending(kind: UploadKind) {
-    abortRef.current[kind]?.abort();
+    if (uploading[kind]) return; // don't allow clearing during upload
     setPending((p) => {
       if (p[kind]) URL.revokeObjectURL(p[kind]!.previewUrl);
       return { ...p, [kind]: null };
