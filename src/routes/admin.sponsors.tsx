@@ -677,44 +677,6 @@ function SponsorsPage() {
           </div>
         </div>
       )}
-
-      <ScrollNav getTarget={() => modalScrollRef.current} />
-    </div>
-  );
-}
-
-function ScrollNav({ getTarget }: { getTarget: () => HTMLElement | null }) {
-  const scroll = (dir: "up" | "down") => {
-    const el = getTarget();
-    const scroller: HTMLElement | Window = el && el.scrollHeight > el.clientHeight ? el : window;
-    if (scroller === window) {
-      window.scrollTo({
-        top: dir === "up" ? 0 : document.documentElement.scrollHeight,
-        behavior: "smooth",
-      });
-    } else {
-      (scroller as HTMLElement).scrollTo({
-        top: dir === "up" ? 0 : (scroller as HTMLElement).scrollHeight,
-        behavior: "smooth",
-      });
-    }
-  };
-  return (
-    <div className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2">
-      <button
-        aria-label="Scroll to top"
-        onClick={() => scroll("up")}
-        className="grid h-10 w-10 place-items-center rounded-full border border-emerald-500/30 bg-black/70 text-emerald-200 backdrop-blur transition hover:bg-emerald-500/20 hover:text-emerald-100"
-      >
-        <ArrowUp className="h-4 w-4" />
-      </button>
-      <button
-        aria-label="Scroll to bottom"
-        onClick={() => scroll("down")}
-        className="grid h-10 w-10 place-items-center rounded-full border border-emerald-500/30 bg-black/70 text-emerald-200 backdrop-blur transition hover:bg-emerald-500/20 hover:text-emerald-100"
-      >
-        <ArrowDown className="h-4 w-4" />
-      </button>
     </div>
   );
 }
