@@ -6,12 +6,13 @@ const PRAYERS = ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const;
 type PrayerName = (typeof PRAYERS)[number];
 
 function todayIso(): string {
-  // Local date YYYY-MM-DD
   const d = new Date();
   const tz = d.getTimezoneOffset();
   const local = new Date(d.getTime() - tz * 60_000);
   return local.toISOString().slice(0, 10);
 }
+
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const getDeenFeed = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -20,7 +21,7 @@ export const getDeenFeed = createServerFn({ method: "POST" })
     const today = todayIso();
     const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
 
-    const [todayRes, weekRes, duasRes, cardsRes] = await Promise.all([
+    const [todayRes, weekRes, duasRes, cardsRes, bookmarksRes, settingsRes] = await Promise.all([
       supabase
         .from("prayer_logs")
         .select("prayer")
@@ -39,11 +40,12 @@ export const getDeenFeed = createServerFn({ method: "POST" })
         .from("quran_cards")
         .select("id,ayah_ref,arabic,translation,reflection,theme")
         .order("created_at", { ascending: false }),
+      supabase.from("dua_bookmarks").select("dua_id").eq("user_id", userId),
+      supabase.from("user_deen_settings").select("*").eq("user_id", userId).maybeSingle(),
     ]);
 
     const todayPrayers = new Set<string>((todayRes.data ?? []).map((r: any) => r.prayer));
 
-    // Group by date for streak + weekly chart.
     const byDate = new Map<string, Set<string>>();
     for (const row of weekRes.data ?? []) {
       const s = byDate.get(row.prayer_date) ?? new Set();
@@ -51,10 +53,8 @@ export const getDeenFeed = createServerFn({ method: "POST" })
       byDate.set(row.prayer_date, s);
     }
 
-    // Streak: count consecutive days back from today (today optional) with all 5.
     let streak = 0;
     let cursor = new Date(today + "T00:00:00");
-    // If today is incomplete, streak still counts from yesterday backward.
     if ((byDate.get(today)?.size ?? 0) === 5) streak += 1;
     cursor.setDate(cursor.getDate() - 1);
     for (let i = 0; i < 30; i++) {
@@ -65,7 +65,6 @@ export const getDeenFeed = createServerFn({ method: "POST" })
       } else break;
     }
 
-    // Last 7 days completion counts.
     const weekly: { date: string; count: number }[] = [];
     const d = new Date(today + "T00:00:00");
     for (let i = 6; i >= 0; i--) {
@@ -75,6 +74,17 @@ export const getDeenFeed = createServerFn({ method: "POST" })
       weekly.push({ date: key, count: byDate.get(key)?.size ?? 0 });
     }
 
+    // Ensure settings row exists.
+    let settings = settingsRes.data;
+    if (!settings) {
+      const { data } = await supabase
+        .from("user_deen_settings")
+        .insert({ user_id: userId })
+        .select("*")
+        .single();
+      settings = data;
+    }
+
     return {
       today,
       prayers: PRAYERS.map((p) => ({ key: p, done: todayPrayers.has(p) })),
@@ -82,6 +92,15 @@ export const getDeenFeed = createServerFn({ method: "POST" })
       weekly,
       duas: duasRes.data ?? [],
       cards: cardsRes.data ?? [],
+      bookmarks: (bookmarksRes.data ?? []).map((r: any) => r.dua_id) as string[],
+      settings: settings ?? {
+        dhikr_count: 0,
+        dhikr_target: 33,
+        reminders_enabled: true,
+        prayer_reminder_time: "05:30",
+        dhikr_reminder_time: "07:00",
+        dua_reminder_time: "17:00",
+      },
     };
   });
 
@@ -95,11 +114,7 @@ export const togglePrayer = createServerFn({ method: "POST" })
     const today = todayIso();
     if (data.done) {
       const { error } = await supabase.from("prayer_logs").upsert(
-        {
-          user_id: userId,
-          prayer: data.prayer as PrayerName,
-          prayer_date: today,
-        },
+        { user_id: userId, prayer: data.prayer as PrayerName, prayer_date: today },
         { onConflict: "user_id,prayer,prayer_date", ignoreDuplicates: true },
       );
       if (error && !String(error.message).includes("duplicate")) throw new Error(error.message);
@@ -113,4 +128,55 @@ export const togglePrayer = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
     }
     return { ok: true };
+  });
+
+export const toggleDuaBookmark = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z.object({ duaId: z.string().uuid(), bookmarked: z.boolean() }).parse(data),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    if (data.bookmarked) {
+      const { error } = await supabase
+        .from("dua_bookmarks")
+        .upsert(
+          { user_id: userId, dua_id: data.duaId },
+          { onConflict: "user_id,dua_id", ignoreDuplicates: true },
+        );
+      if (error && !String(error.message).includes("duplicate")) throw new Error(error.message);
+    } else {
+      const { error } = await supabase
+        .from("dua_bookmarks")
+        .delete()
+        .eq("user_id", userId)
+        .eq("dua_id", data.duaId);
+      if (error) throw new Error(error.message);
+    }
+    return { ok: true };
+  });
+
+export const updateDeenSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z
+      .object({
+        dhikr_count: z.number().int().min(0).optional(),
+        dhikr_target: z.number().int().min(1).max(10_000).optional(),
+        reminders_enabled: z.boolean().optional(),
+        prayer_reminder_time: z.string().regex(TIME_RE).optional(),
+        dhikr_reminder_time: z.string().regex(TIME_RE).optional(),
+        dua_reminder_time: z.string().regex(TIME_RE).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    const { error, data: row } = await supabase
+      .from("user_deen_settings")
+      .upsert({ user_id: userId, ...data }, { onConflict: "user_id" })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return row;
   });
