@@ -17,6 +17,7 @@ type Row = {
   rate_cents: number;
   free_above_cents: number | null;
   currency: string;
+  label: string | null;
 };
 
 function money(c: number) {
