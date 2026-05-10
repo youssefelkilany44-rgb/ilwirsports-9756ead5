@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type * as LeafletNS from "leaflet";
 import { AnimatePresence, motion } from "framer-motion";
 import { Compass, Loader2, MapPin, Navigation, Search, SearchX } from "lucide-react";
+import { track } from "@/lib/analytics";
 
 type Suggestion = {
   id: string;
@@ -58,6 +59,7 @@ export function VenueMapPicker({
       }
       map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
         const { lat, lng } = e.latlng;
+        track("venue_map_pin_drop", { lat, lng });
         placeMarker(lat, lng);
         onChange({ lat, lng, address: value.address });
         reverseGeocode(lat, lng).then((addr) => {
@@ -98,6 +100,7 @@ export function VenueMapPicker({
     }
     const ctrl = new AbortController();
     setLoading(true);
+    const startedAt = performance.now();
     const center = mapRef.current?.getCenter();
     const viewbox = center
       ? `${center.lng - 1},${center.lat + 1},${center.lng + 1},${center.lat - 1}`
@@ -127,9 +130,22 @@ export function VenueMapPicker({
         });
         setSuggestions(mapped);
         setHighlight(0);
+        track("venue_search_query", {
+          query: debounced,
+          query_length: debounced.length,
+          results_count: mapped.length,
+          duration_ms: Math.round(performance.now() - startedAt),
+          has_user_location: !!userLoc,
+        });
       })
       .catch((e) => {
-        if (e?.name !== "AbortError") setSuggestions([]);
+        if (e?.name !== "AbortError") {
+          setSuggestions([]);
+          track("venue_search_error", {
+            query: debounced,
+            message: String(e?.message ?? e),
+          });
+        }
       })
       .finally(() => setLoading(false));
 
@@ -154,10 +170,18 @@ export function VenueMapPicker({
     map.panTo([lat, lng]);
   }
 
-  function pick(s: Suggestion) {
+  function pick(s: Suggestion, method: "click" | "keyboard" = "click") {
     placeMarker(s.lat, s.lng);
     mapRef.current?.setView([s.lat, s.lng], 15);
     onChange({ lat: s.lat, lng: s.lng, address: `${s.name}, ${s.address}` });
+    track("venue_suggestion_click", {
+      query: debounced,
+      method,
+      index: suggestions.findIndex((x) => x.id === s.id),
+      results_count: suggestions.length,
+      distance_km: s.distanceKm,
+      place_id: s.id,
+    });
     setQuery(s.name);
     setOpen(false);
     inputRef.current?.blur();
@@ -174,7 +198,7 @@ export function VenueMapPicker({
     } else if (e.key === "Enter") {
       e.preventDefault();
       const s = suggestions[highlight];
-      if (s) pick(s);
+      if (s) pick(s, "keyboard");
     } else if (e.key === "Escape") {
       setOpen(false);
     }
@@ -182,6 +206,11 @@ export function VenueMapPicker({
 
   const hasQuery = query.trim().length > 0;
   const showEmpty = !loading && hasQuery && suggestions.length === 0 && debounced.length > 0;
+
+  useEffect(() => {
+    if (showEmpty) track("venue_empty_state_shown", { query: debounced });
+  }, [showEmpty, debounced]);
+
   const showDropdown = useMemo(
     () => open && hasQuery && (loading || suggestions.length > 0 || showEmpty),
     [open, hasQuery, loading, suggestions.length, showEmpty],
@@ -279,7 +308,13 @@ export function VenueMapPicker({
                   <div className="mt-3 flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
-                      onClick={useMyLocation}
+                      onClick={() => {
+                        track("venue_empty_state_action", {
+                          action: "use_my_location",
+                          query: debounced,
+                        });
+                        useMyLocation();
+                      }}
                       className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
                     >
                       <Compass className="h-3 w-3" aria-hidden="true" />
@@ -288,6 +323,10 @@ export function VenueMapPicker({
                     <button
                       type="button"
                       onClick={() => {
+                        track("venue_empty_state_action", {
+                          action: "clear_search",
+                          query: debounced,
+                        });
                         setQuery("");
                         inputRef.current?.focus();
                       }}
