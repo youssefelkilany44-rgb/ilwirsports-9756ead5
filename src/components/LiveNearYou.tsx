@@ -18,7 +18,7 @@ export function LiveNearYou({
   liveSessionId?: string;
 }) {
   const linkProps = liveSessionId
-    ? ({ to: "/sessions/$sessionId", params: { sessionId: liveSessionId } } as const)
+    ? ({ to: "/sessions", search: { highlight: liveSessionId } } as const)
     : ({ to: "/sessions", search: { filter: "live" } } as const);
   return (
     <Link
