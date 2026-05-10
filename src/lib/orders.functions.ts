@@ -1,6 +1,41 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+export const getReceiptUploadUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { order_id: string; ext?: string }) =>
+    z
+      .object({
+        order_id: z.string().uuid(),
+        ext: z.string().regex(/^(png|jpg|jpeg|webp|pdf)$/i).default("jpg"),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: order } = await supabase
+      .from("orders")
+      .select("id, user_id")
+      .eq("id", data.order_id)
+      .maybeSingle();
+    if (!order || order.user_id !== userId) throw new Error("Order not found");
+
+    const path = `${userId}/${order.id}-${Date.now()}.${data.ext.toLowerCase()}`;
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from("manual-payments")
+      .createSignedUploadUrl(path);
+    if (error) throw new Error(error.message);
+    return { signedUrl: signed.signedUrl, path: signed.path, token: signed.token };
+  });
+
+export const getDuitnowQrPublicUrl = createServerFn({ method: "GET" }).handler(async () => {
+  const { data } = supabaseAdmin.storage
+    .from("store-assets")
+    .getPublicUrl("duitnow-qr.png");
+  return { url: data.publicUrl ? `${data.publicUrl}?v=${Date.now()}` : null };
+});
 
 const ShippingSchema = z.object({
   shipping_name: z.string().trim().min(2).max(120),
@@ -144,7 +179,31 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
       .eq("id", order.id);
     if (oErr) throw new Error(oErr.message);
 
-    return { ok: true };
+    // Notify the customer in-app
+    await supabaseAdmin.rpc("create_notification", {
+      _user_id: userId,
+      _type: "payment_submitted",
+      _title: "Receipt received — pending review",
+      _body: "We've received your DuitNow receipt. We'll confirm your order shortly.",
+      _link: `/orders`,
+    });
+
+    // Notify all admins
+    const { data: admins } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "admin");
+    for (const a of admins ?? []) {
+      await supabaseAdmin.rpc("create_notification", {
+        _user_id: a.user_id,
+        _type: "payment_to_review",
+        _title: "New DuitNow receipt to review",
+        _body: `Order ${order.id.slice(0, 8)} is awaiting verification.`,
+        _link: `/admin/payments`,
+      });
+    }
+
+    return { ok: true, whatsapp_number: process.env.WHATSAPP_ORDER_NUMBER ?? null };
   });
 
 export const startHitpayCheckout = createServerFn({ method: "POST" })

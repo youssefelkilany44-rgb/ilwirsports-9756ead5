@@ -1,0 +1,146 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import {
+  listPendingManualPayments,
+  approveManualPayment,
+  rejectManualPayment,
+} from "@/lib/admin.functions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
+import { Check, X, ExternalLink } from "lucide-react";
+
+export const Route = createFileRoute("/admin/payments")({
+  head: () => ({ meta: [{ title: "Admin · Payments — ILWIR" }] }),
+  component: AdminPaymentsPage,
+});
+
+function fmt(cents: number, c = "MYR") {
+  return new Intl.NumberFormat("en-MY", { style: "currency", currency: c }).format(cents / 100);
+}
+
+function AdminPaymentsPage() {
+  const list = useServerFn(listPendingManualPayments);
+  const approve = useServerFn(approveManualPayment);
+  const reject = useServerFn(rejectManualPayment);
+  const qc = useQueryClient();
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["admin-payments"],
+    queryFn: () => list(),
+  });
+
+  const refresh = () => qc.invalidateQueries({ queryKey: ["admin-payments"] });
+  const approveMut = useMutation({
+    mutationFn: (payment_id: string) => approve({ data: { payment_id } }),
+    onSuccess: () => {
+      toast.success("Approved");
+      refresh();
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const rejectMut = useMutation({
+    mutationFn: (v: { payment_id: string; reason?: string }) => reject({ data: v }),
+    onSuccess: () => {
+      toast.success("Rejected");
+      refresh();
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  if (isLoading) return <div className="p-8 text-mist">Loading…</div>;
+  if (error)
+    return (
+      <div className="p-8 text-rose-400">
+        {(error as any).message ?? "Access denied"}
+      </div>
+    );
+
+  const items = (data ?? []) as any[];
+  return (
+    <div className="mx-auto max-w-3xl p-5 pb-24">
+      <h1 className="font-display text-3xl font-bold text-pearl">Pending receipts</h1>
+      <p className="mt-1 text-sm text-mist">{items.length} awaiting review</p>
+
+      {items.length === 0 ? (
+        <p className="mt-10 text-center text-mist">All clear.</p>
+      ) : (
+        <div className="mt-5 space-y-4">
+          {items.map((p) => {
+            const o = p.orders;
+            return (
+              <div key={p.id} className="rounded-2xl border border-border bg-card p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-mono text-xs text-mist">Order {o?.id?.slice(0, 8)}</p>
+                    <p className="mt-1 font-semibold text-pearl">{o?.shipping_name}</p>
+                    <p className="text-xs text-mist">{o?.shipping_phone}</p>
+                    <p className="text-xs text-mist">
+                      {o?.shipping_address}, {o?.shipping_postcode} {o?.shipping_city},{" "}
+                      {o?.shipping_country}
+                    </p>
+                    <p className="mt-2 text-lg font-bold text-pearl">
+                      {fmt(p.amount_cents, p.currency)}
+                    </p>
+                    <ul className="mt-2 space-y-0.5 text-xs text-mist">
+                      {(o?.order_items ?? []).map((it: any) => (
+                        <li key={it.id}>
+                          {it.quantity} × {it.product_title}
+                          {it.variant_label ? ` · ${it.variant_label}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  {p.receipt_url && (
+                    <a
+                      href={p.receipt_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block w-32 shrink-0"
+                    >
+                      <div className="overflow-hidden rounded-xl border border-border bg-onyx/40">
+                        <img src={p.receipt_url} alt="receipt" className="h-32 w-full object-cover" />
+                      </div>
+                      <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-emerald-400">
+                        Open <ExternalLink className="h-3 w-3" />
+                      </span>
+                    </a>
+                  )}
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => approveMut.mutate(p.id)}
+                    disabled={approveMut.isPending}
+                  >
+                    <Check className="mr-1 h-4 w-4" /> Approve
+                  </Button>
+                  <Input
+                    placeholder="Reason (optional)"
+                    value={reasons[p.id] ?? ""}
+                    onChange={(e) => setReasons({ ...reasons, [p.id]: e.target.value })}
+                    className="h-9 max-w-xs"
+                  />
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() =>
+                      rejectMut.mutate({ payment_id: p.id, reason: reasons[p.id] || undefined })
+                    }
+                    disabled={rejectMut.isPending}
+                  >
+                    <X className="mr-1 h-4 w-4" /> Reject
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
