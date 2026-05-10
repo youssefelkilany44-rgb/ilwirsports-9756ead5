@@ -784,6 +784,7 @@ export const upsertShippingRate = createServerFn({ method: "POST" })
     rate_cents: number;
     free_above_cents?: number | null;
     currency?: string;
+    label?: string | null;
   }) =>
     z
       .object({
@@ -792,6 +793,7 @@ export const upsertShippingRate = createServerFn({ method: "POST" })
         rate_cents: z.number().int().min(0),
         free_above_cents: z.number().int().min(0).nullable().optional(),
         currency: z.string().min(3).max(8).optional(),
+        label: z.string().max(120).nullable().optional(),
       })
       .parse(d),
   )
@@ -803,6 +805,7 @@ export const upsertShippingRate = createServerFn({ method: "POST" })
       rate_cents: data.rate_cents,
       free_above_cents: data.free_above_cents ?? null,
       currency: data.currency ?? "MYR",
+      label: data.label ?? null,
     };
     if (data.id) row.id = data.id;
     const { data: out, error } = await supabaseAdmin
