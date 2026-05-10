@@ -4,11 +4,25 @@ import { Radar, MapPin } from "lucide-react";
 /**
  * "LIVE NEAR YOU" — emerald breathing animation, pulsing dot, light sweep,
  * matte black surface, no glowing borders (per PRD).
+ *
+ * Tapping opens the top live session's detail page when provided; otherwise
+ * falls back to the sessions list filtered to live.
  */
-export function LiveNearYou({ count = 4, city = "Kuala Lumpur" }) {
+export function LiveNearYou({
+  count = 4,
+  city = "Kuala Lumpur",
+  liveSessionId,
+}: {
+  count?: number;
+  city?: string;
+  liveSessionId?: string;
+}) {
+  const linkProps = liveSessionId
+    ? ({ to: "/sessions/$sessionId", params: { sessionId: liveSessionId } } as const)
+    : ({ to: "/sessions", search: { filter: "live" } } as const);
   return (
     <Link
-      to="/sessions"
+      {...(linkProps as any)}
       className="sweep animate-fade-in group relative mx-5 mt-5 block overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant transition hover:border-emerald-core/40"
     >
       <div className="flex items-center justify-between">
