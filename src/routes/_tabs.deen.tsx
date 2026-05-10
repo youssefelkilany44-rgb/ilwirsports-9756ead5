@@ -297,19 +297,12 @@ function DeenPage() {
   const activeCard = cards[cardIdx % Math.max(1, cards.length)];
 
   const [duaOpen, setDuaOpen] = useState(false);
-  const [duaFilter, setDuaFilter] = useState<"all" | "saved">("all");
-  const [duaSort, setDuaSort] = useState<DuaSort>("newest");
-  const [duaIdx, setDuaIdx] = useState(0);
-  const filteredDuas = useMemo(() => {
-    const base = duaFilter === "saved" ? duas.filter((d) => bookmarks.has(d.id)) : duas.slice();
-    if (duaSort === "az") base.sort((a, b) => a.title.localeCompare(b.title));
-    // "newest": server already returns duas ordered by created_at desc — preserve order.
-    return base;
-  }, [duaFilter, duaSort, duas, bookmarks]);
-  const activeDua = filteredDuas[duaIdx];
-  useEffect(() => {
-    if (duaIdx >= filteredDuas.length) setDuaIdx(0);
-  }, [filteredDuas.length, duaIdx]);
+  const [duaInitialCategory, setDuaInitialCategory] = useState<DuaCategoryKey>("all");
+  const featuredDua = duas[0];
+  const openDuas = (category: DuaCategoryKey) => {
+    setDuaInitialCategory(category);
+    setDuaOpen(true);
+  };
 
   const [settingsOpen, setSettingsOpen] = useState(false);
 
