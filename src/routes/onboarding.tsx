@@ -16,7 +16,7 @@ export const Route = createFileRoute("/onboarding")({
   component: OnboardingPage,
 });
 
-const sportsList = ["Football", "Futsal", "Badminton", "Pickleball", "Basketball", "Running", "Cycling", "Volleyball", "Gym/Fitness", "Hiking"];
+const sportsList = ["Football", "Futsal", "Badminton", "Pickleball", "Basketball", "Netball", "Running", "Cycling", "Volleyball", "Gym/Fitness", "Hiking"];
 const skills = ["beginner", "intermediate", "advanced", "pro"] as const;
 const positions = ["GK", "DF", "MF", "FW", "Any"];
 const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
