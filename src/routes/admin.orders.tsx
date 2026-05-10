@@ -2,23 +2,30 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { listOrders, updateOrderStatus } from "@/lib/admin.functions";
-import { Receipt } from "lucide-react";
+import {
+  listOrders,
+  updateOrderStatus,
+  listOrderPayments,
+  updatePaymentStatus,
+} from "@/lib/admin.functions";
+import { Receipt, CreditCard, ChevronDown, ChevronUp } from "lucide-react";
 
 export const Route = createFileRoute("/admin/orders")({ component: OrdersPage });
 
-const STATUSES = [
-  "all",
+const ORDER_STATUSES = [
   "pending",
   "pending_review",
   "paid",
+  "packed",
   "shipped",
   "delivered",
   "cancelled",
   "refunded",
 ] as const;
 
-const NEXT = ["pending", "pending_review", "paid", "shipped", "delivered", "cancelled", "refunded"];
+const FILTERS = ["all", ...ORDER_STATUSES] as const;
+
+const PAYMENT_STATUSES = ["pending", "succeeded", "failed", "refunded", "pending_review"] as const;
 
 function money(c: number, cur = "MYR") {
   return new Intl.NumberFormat("en-MY", { style: "currency", currency: cur }).format((c ?? 0) / 100);
@@ -26,8 +33,9 @@ function money(c: number, cur = "MYR") {
 
 function OrdersPage() {
   const [status, setStatus] = useState<string>("all");
+  const [open, setOpen] = useState<string | null>(null);
   const list = useServerFn(listOrders);
-  const upd = useServerFn(updateOrderStatus);
+  const updOrder = useServerFn(updateOrderStatus);
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({
@@ -35,8 +43,8 @@ function OrdersPage() {
     queryFn: () => list({ data: status === "all" ? {} : { status } }),
   });
 
-  const mut = useMutation({
-    mutationFn: (v: { id: string; status: string }) => upd({ data: v }),
+  const orderMut = useMutation({
+    mutationFn: (v: { id: string; status: string }) => updOrder({ data: v }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
   });
 
@@ -48,7 +56,7 @@ function OrdersPage() {
       </div>
 
       <div className="mt-6 flex flex-wrap gap-2">
-        {STATUSES.map((s) => (
+        {FILTERS.map((s) => (
           <button
             key={s}
             onClick={() => setStatus(s)}
@@ -98,24 +106,96 @@ function OrdersPage() {
                 </p>
               </div>
               <div className="flex flex-col items-end gap-2">
+                <label className="text-[10px] uppercase tracking-widest text-emerald-200/50">
+                  Fulfillment / status
+                </label>
                 <select
                   value={o.status}
-                  onChange={(e) => mut.mutate({ id: o.id, status: e.target.value })}
-                  disabled={mut.isPending}
+                  onChange={(e) => orderMut.mutate({ id: o.id, status: e.target.value })}
+                  disabled={orderMut.isPending}
                   className="rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50"
                 >
-                  {NEXT.map((s) => (
+                  {ORDER_STATUSES.map((s) => (
                     <option key={s} value={s}>
                       {s}
                     </option>
                   ))}
                 </select>
+                <button
+                  onClick={() => setOpen(open === o.id ? null : o.id)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30"
+                >
+                  <CreditCard className="h-3.5 w-3.5" />
+                  Payments
+                  {open === o.id ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
               </div>
             </div>
+
+            {open === o.id && <PaymentsPanel orderId={o.id} />}
           </div>
         ))}
         {data?.length === 0 && <p className="text-emerald-200/50">No orders.</p>}
       </div>
+    </div>
+  );
+}
+
+function PaymentsPanel({ orderId }: { orderId: string }) {
+  const list = useServerFn(listOrderPayments);
+  const upd = useServerFn(updatePaymentStatus);
+  const qc = useQueryClient();
+  const { data, isLoading } = useQuery({
+    queryKey: ["admin-order-payments", orderId],
+    queryFn: () => list({ data: { order_id: orderId } }),
+  });
+  const mut = useMutation({
+    mutationFn: (v: { id: string; status: string }) => upd({ data: v }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-order-payments", orderId] });
+      qc.invalidateQueries({ queryKey: ["admin-orders"] });
+    },
+  });
+
+  return (
+    <div className="mt-4 rounded-xl border border-emerald-900/30 bg-black/40 p-4">
+      {isLoading && <p className="text-xs text-emerald-200/50">Loading payments…</p>}
+      {data?.length === 0 && (
+        <p className="text-xs text-emerald-200/50">No payments recorded for this order.</p>
+      )}
+      <ul className="space-y-2">
+        {(data ?? []).map((p: any) => (
+          <li
+            key={p.id}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-emerald-500/5 p-3 text-xs text-emerald-100/80"
+          >
+            <div>
+              <p className="font-display tracking-widest text-emerald-200">
+                {p.provider} · {money(p.amount_cents, p.currency)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-emerald-200/40">
+                {p.provider_ref ?? "no ref"} · {new Date(p.created_at).toLocaleString()}
+              </p>
+            </div>
+            <select
+              value={p.status}
+              onChange={(e) => mut.mutate({ id: p.id, status: e.target.value })}
+              disabled={mut.isPending}
+              className="rounded-lg border border-emerald-900/40 bg-black/60 px-2 py-1 text-xs text-emerald-50"
+            >
+              {PAYMENT_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

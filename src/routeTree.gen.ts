@@ -31,6 +31,7 @@ import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
+import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminQrRouteImport } from './routes/admin.qr'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
@@ -156,6 +157,11 @@ const AdminSponsorsRoute = AdminSponsorsRouteImport.update({
   path: '/sponsors',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminShippingRoute = AdminShippingRouteImport.update({
+  id: '/shipping',
+  path: '/shipping',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminReportsRoute = AdminReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -254,6 +260,7 @@ export interface FileRoutesByFullPath {
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/shipping': typeof AdminShippingRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -290,6 +297,7 @@ export interface FileRoutesByTo {
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/shipping': typeof AdminShippingRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -330,6 +338,7 @@ export interface FileRoutesById {
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/shipping': typeof AdminShippingRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -371,6 +380,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/admin/qr'
     | '/admin/reports'
+    | '/admin/shipping'
     | '/admin/sponsors'
     | '/admin/store'
     | '/auth/callback'
@@ -407,6 +417,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/admin/qr'
     | '/admin/reports'
+    | '/admin/shipping'
     | '/admin/sponsors'
     | '/admin/store'
     | '/auth/callback'
@@ -446,6 +457,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/admin/qr'
     | '/admin/reports'
+    | '/admin/shipping'
     | '/admin/sponsors'
     | '/admin/store'
     | '/auth/callback'
@@ -643,6 +655,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSponsorsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/shipping': {
+      id: '/admin/shipping'
+      path: '/shipping'
+      fullPath: '/admin/shipping'
+      preLoaderRoute: typeof AdminShippingRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/reports': {
       id: '/admin/reports'
       path: '/reports'
@@ -777,6 +796,7 @@ interface AdminRouteChildren {
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminQrRoute: typeof AdminQrRoute
   AdminReportsRoute: typeof AdminReportsRoute
+  AdminShippingRoute: typeof AdminShippingRoute
   AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminStoreRoute: typeof AdminStoreRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -788,6 +808,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminQrRoute: AdminQrRoute,
   AdminReportsRoute: AdminReportsRoute,
+  AdminShippingRoute: AdminShippingRoute,
   AdminSponsorsRoute: AdminSponsorsRoute,
   AdminStoreRoute: AdminStoreRoute,
   AdminIndexRoute: AdminIndexRoute,
