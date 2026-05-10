@@ -1070,6 +1070,33 @@ export type Database = {
           },
         ]
       }
+      shipping_rates: {
+        Row: {
+          created_at: string
+          currency: string
+          free_above_cents: number | null
+          id: string
+          rate_cents: number
+          region: string
+        }
+        Insert: {
+          created_at?: string
+          currency?: string
+          free_above_cents?: number | null
+          id?: string
+          rate_cents?: number
+          region: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          free_above_cents?: number | null
+          id?: string
+          rate_cents?: number
+          region?: string
+        }
+        Relationships: []
+      }
       sponsors: {
         Row: {
           active: boolean
@@ -1439,6 +1466,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      wishlists: {
+        Row: {
+          created_at: string
+          id: string
+          product_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          product_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          product_id?: string
+          user_id?: string
+        }
+        Relationships: []
       }
     }
     Views: {
