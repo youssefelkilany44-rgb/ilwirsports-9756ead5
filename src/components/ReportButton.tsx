@@ -21,27 +21,24 @@ export function ReportButton({
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
   const submit = useServerFn(reportContent);
 
   async function send() {
-    if (!reason.trim()) return;
+    if (!reason.trim()) {
+      toast.error("Please choose a reason");
+      return;
+    }
     setBusy(true);
-    setErr(null);
     try {
       await submit({
         data: { target_type: targetType, target_id: targetId, reason, details: details || undefined },
       });
-      setDone(true);
-      setTimeout(() => {
-        setOpen(false);
-        setDone(false);
-        setReason("");
-        setDetails("");
-      }, 1200);
+      toast.success("Report received. Jazakum Allahu khairan.");
+      setOpen(false);
+      setReason("");
+      setDetails("");
     } catch (e: any) {
-      setErr(e?.message ?? "Failed to submit");
+      toast.error(e?.message ?? "Failed to submit report");
     } finally {
       setBusy(false);
     }
