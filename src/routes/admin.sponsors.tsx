@@ -617,9 +617,13 @@ function ImageUploader({
     >
       {showStatusPill && (
         <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
           className={`absolute left-2 top-2 z-10 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${statusCls[status]}`}
         >
-          {statusLabel[status]}
+          <span aria-hidden="true">{statusLabel[status]}</span>
+          <span className="sr-only">{`${kind} upload status: ${statusLabel[status]}`}</span>
         </div>
       )}
       <input
