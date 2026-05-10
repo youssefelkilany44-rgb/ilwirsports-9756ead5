@@ -235,6 +235,31 @@ function SessionDetailPage() {
         </div>
       </section>
 
+      {(isHost || (myPart && myPart.status !== "waitlist")) && (
+        <section className="mt-6 px-5">
+          <Link
+            to="/sessions/$sessionId/chat"
+            params={{ sessionId }}
+            className="flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3.5 transition hover:border-emerald-core/60"
+          >
+            <div className="flex items-center gap-3">
+              <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
+                <MessageCircle className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="font-display text-sm font-bold text-pearl">Session chat</p>
+                <p className="text-[10px] uppercase tracking-[0.24em] text-mist">
+                  Players only
+                </p>
+              </div>
+            </div>
+            <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+              Open →
+            </span>
+          </Link>
+        </section>
+      )}
+
       <section className="mt-6 px-5">
         <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
           Share
