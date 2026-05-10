@@ -300,3 +300,98 @@ function clean<T extends Record<string, any>>(v: T): T {
   if (!out.id) delete out.id;
   return out;
 }
+
+function ImageUploader({
+  url,
+  uploading,
+  aspect,
+  onPick,
+  onClear,
+}: {
+  url: string | null | undefined;
+  uploading: boolean;
+  aspect: "square" | "wide";
+  onPick: (file: File) => void;
+  onClear: () => void;
+}) {
+  const [drag, setDrag] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const aspectCls = aspect === "square" ? "aspect-square" : "aspect-[16/6]";
+
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDrag(true);
+      }}
+      onDragLeave={() => setDrag(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDrag(false);
+        const f = e.dataTransfer.files?.[0];
+        if (f) onPick(f);
+      }}
+      className={`group relative ${aspectCls} w-full overflow-hidden rounded-xl border border-dashed transition ${
+        drag
+          ? "border-emerald-400 bg-emerald-500/10"
+          : "border-emerald-900/50 bg-black/30 hover:border-emerald-700/60"
+      }`}
+    >
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        className="hidden"
+        onChange={(e) => e.target.files?.[0] && onPick(e.target.files[0])}
+      />
+
+      {url ? (
+        <>
+          <img
+            src={url}
+            alt=""
+            className="h-full w-full object-cover"
+            onError={(e) => ((e.currentTarget.style.opacity = "0.2"))}
+          />
+          <div className="absolute inset-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/70 via-transparent to-transparent p-2 opacity-0 transition group-hover:opacity-100">
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              disabled={uploading}
+              className="flex items-center gap-1 rounded-full bg-emerald-500/90 px-3 py-1 text-[11px] font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
+            >
+              <Upload className="h-3 w-3" /> Replace
+            </button>
+            <button
+              type="button"
+              onClick={onClear}
+              disabled={uploading}
+              className="flex items-center gap-1 rounded-full bg-rose-500/90 px-2 py-1 text-[11px] font-semibold text-rose-50 hover:bg-rose-400 disabled:opacity-60"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading}
+          className="flex h-full w-full flex-col items-center justify-center gap-1 text-emerald-200/60 hover:text-emerald-200"
+        >
+          <ImageIcon className="h-5 w-5" />
+          <span className="text-[11px] uppercase tracking-widest">
+            {uploading ? "Uploading…" : "Click or drop image"}
+          </span>
+          <span className="text-[10px] text-emerald-200/40">PNG · JPG · WEBP · SVG · ≤ 5 MB</span>
+        </button>
+      )}
+
+      {uploading && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-xs text-emerald-200">
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
+        </div>
+      )}
+    </div>
+  );
+}
