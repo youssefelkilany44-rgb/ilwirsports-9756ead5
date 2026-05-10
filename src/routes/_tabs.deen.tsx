@@ -525,12 +525,21 @@ function DeenPage() {
                   <p className="mt-2 text-[12px] text-pearl/80">{activeCard.reflection}</p>
                 )}
                 <p className="mt-1 text-[11px] text-pearl/70">— {activeCard.ayah_ref}</p>
-              </section>
+              </motion.section>
             )
           )}
 
           {/* Dhikr */}
-          <section className="mx-5 mt-4 rounded-3xl border border-emerald-core/30 bg-card p-5 shadow-elegant">
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.12 }}
+            className="relative mx-5 mt-4 overflow-hidden rounded-3xl border border-emerald-core/30 bg-card p-5 shadow-elegant"
+          >
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -bottom-16 right-0 h-40 w-40 rounded-full bg-emerald-core/10 blur-3xl"
+            />
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
