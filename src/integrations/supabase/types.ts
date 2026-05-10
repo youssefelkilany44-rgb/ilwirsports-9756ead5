@@ -1128,12 +1128,16 @@ export type Database = {
         Row: {
           away_club: string | null
           away_score: number | null
+          away_team_id: string | null
+          bracket_slot: number | null
           completed_at: string | null
           created_at: string
           home_club: string | null
           home_score: number | null
+          home_team_id: string | null
           id: string
           mvp_user_id: string | null
+          next_match_id: string | null
           round: number
           scheduled_at: string | null
           tournament_id: string
@@ -1141,12 +1145,16 @@ export type Database = {
         Insert: {
           away_club?: string | null
           away_score?: number | null
+          away_team_id?: string | null
+          bracket_slot?: number | null
           completed_at?: string | null
           created_at?: string
           home_club?: string | null
           home_score?: number | null
+          home_team_id?: string | null
           id?: string
           mvp_user_id?: string | null
+          next_match_id?: string | null
           round?: number
           scheduled_at?: string | null
           tournament_id: string
@@ -1154,12 +1162,16 @@ export type Database = {
         Update: {
           away_club?: string | null
           away_score?: number | null
+          away_team_id?: string | null
+          bracket_slot?: number | null
           completed_at?: string | null
           created_at?: string
           home_club?: string | null
           home_score?: number | null
+          home_team_id?: string | null
           id?: string
           mvp_user_id?: string | null
+          next_match_id?: string | null
           round?: number
           scheduled_at?: string | null
           tournament_id?: string
@@ -1173,10 +1185,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "tournament_matches_away_team_id_fkey"
+            columns: ["away_team_id"]
+            isOneToOne: false
+            referencedRelation: "tournament_teams"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "tournament_matches_home_club_fkey"
             columns: ["home_club"]
             isOneToOne: false
             referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tournament_matches_home_team_id_fkey"
+            columns: ["home_team_id"]
+            isOneToOne: false
+            referencedRelation: "tournament_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tournament_matches_next_match_id_fkey"
+            columns: ["next_match_id"]
+            isOneToOne: false
+            referencedRelation: "tournament_matches"
             referencedColumns: ["id"]
           },
           {
@@ -1188,47 +1221,113 @@ export type Database = {
           },
         ]
       }
+      tournament_mvp_votes: {
+        Row: {
+          candidate_user_id: string
+          created_at: string
+          id: string
+          match_id: string
+          voter_id: string
+        }
+        Insert: {
+          candidate_user_id: string
+          created_at?: string
+          id?: string
+          match_id: string
+          voter_id: string
+        }
+        Update: {
+          candidate_user_id?: string
+          created_at?: string
+          id?: string
+          match_id?: string
+          voter_id?: string
+        }
+        Relationships: []
+      }
+      tournament_teams: {
+        Row: {
+          captain_id: string
+          club_id: string | null
+          created_at: string
+          id: string
+          name: string
+          seed: number | null
+          tournament_id: string
+        }
+        Insert: {
+          captain_id: string
+          club_id?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          seed?: number | null
+          tournament_id: string
+        }
+        Update: {
+          captain_id?: string
+          club_id?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          seed?: number | null
+          tournament_id?: string
+        }
+        Relationships: []
+      }
       tournaments: {
         Row: {
           banner_url: string | null
+          bracket_size: number | null
           club_id: string | null
           created_at: string
           created_by: string
           description: string | null
           ends_at: string | null
           fee_cents: number | null
+          format: Database["public"]["Enums"]["tournament_format"]
           id: string
+          max_teams: number
           name: string
           registration_closes_at: string | null
           starts_at: string | null
+          status: Database["public"]["Enums"]["tournament_status"]
           updated_at: string
         }
         Insert: {
           banner_url?: string | null
+          bracket_size?: number | null
           club_id?: string | null
           created_at?: string
           created_by: string
           description?: string | null
           ends_at?: string | null
           fee_cents?: number | null
+          format?: Database["public"]["Enums"]["tournament_format"]
           id?: string
+          max_teams?: number
           name: string
           registration_closes_at?: string | null
           starts_at?: string | null
+          status?: Database["public"]["Enums"]["tournament_status"]
           updated_at?: string
         }
         Update: {
           banner_url?: string | null
+          bracket_size?: number | null
           club_id?: string | null
           created_at?: string
           created_by?: string
           description?: string | null
           ends_at?: string | null
           fee_cents?: number | null
+          format?: Database["public"]["Enums"]["tournament_format"]
           id?: string
+          max_teams?: number
           name?: string
           registration_closes_at?: string | null
           starts_at?: string | null
+          status?: Database["public"]["Enums"]["tournament_status"]
           updated_at?: string
         }
         Relationships: [
@@ -1398,6 +1497,8 @@ export type Database = {
       session_status: "scheduled" | "live" | "completed" | "cancelled"
       session_visibility: "public" | "private" | "club"
       skill_level: "beginner" | "intermediate" | "advanced" | "pro"
+      tournament_format: "single_elim" | "round_robin"
+      tournament_status: "draft" | "open" | "live" | "completed"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1543,6 +1644,8 @@ export const Constants = {
       session_status: ["scheduled", "live", "completed", "cancelled"],
       session_visibility: ["public", "private", "club"],
       skill_level: ["beginner", "intermediate", "advanced", "pro"],
+      tournament_format: ["single_elim", "round_robin"],
+      tournament_status: ["draft", "open", "live", "completed"],
     },
   },
 } as const
