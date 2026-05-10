@@ -104,8 +104,7 @@ export function ReportButton({
               />
             </label>
 
-            {err && <p className="mt-2 text-xs text-rose-400">{err}</p>}
-            {done && <p className="mt-2 text-xs text-emerald-300">Thank you — report received.</p>}
+
 
             <div className="mt-5 flex justify-end gap-2">
               <button onClick={() => setOpen(false)} className="rounded-full px-4 py-2 text-sm text-emerald-200/60">
