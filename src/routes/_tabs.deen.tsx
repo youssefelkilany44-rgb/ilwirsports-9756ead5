@@ -310,14 +310,8 @@ function DeenPage() {
   const [duaIdx, setDuaIdx] = useState(0);
   const filteredDuas = useMemo(() => {
     const base = duaFilter === "saved" ? duas.filter((d) => bookmarks.has(d.id)) : duas.slice();
-    if (duaSort === "az") {
-      base.sort((a, b) => a.title.localeCompare(b.title));
-    }
-    // duas come ordered by title from server; "newest" preserves insertion order from server (id-based).
-    // To approximate "newest", reverse so most recently added appear first.
-    else {
-      base.reverse();
-    }
+    if (duaSort === "az") base.sort((a, b) => a.title.localeCompare(b.title));
+    // "newest": server already returns duas ordered by created_at desc — preserve order.
     return base;
   }, [duaFilter, duaSort, duas, bookmarks]);
   const activeDua = filteredDuas[duaIdx];
