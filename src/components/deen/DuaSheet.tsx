@@ -89,6 +89,7 @@ export function DuaSheet({
       setIdx(embla.selectedScrollSnap());
       setCanPrev(embla.canScrollPrev());
       setCanNext(embla.canScrollNext());
+      haptic(10);
     };
     const onScroll = () => {
       const p = Math.max(0, Math.min(1, embla.scrollProgress()));
