@@ -392,46 +392,79 @@ function AnalyticsDebugOverlay() {
         try { return localStorage.getItem("ilwir.debug") === "1"; } catch { return false; }
       })();
     setEnabled(on);
-    if (!on) return;
+  }, []);
 
+  useEffect(() => {
+    if (!enabled) return;
     const handler = (e: Event) => {
       const detail = (e as CustomEvent<AnalyticsEvent>).detail;
       if (detail) setLast(detail);
     };
     window.addEventListener("ilwir:analytics", handler);
     return () => window.removeEventListener("ilwir:analytics", handler);
-  }, []);
+  }, [enabled]);
 
-  if (!enabled) return null;
+  const toggle = () => {
+    const next = !enabled;
+    try {
+      if (next) localStorage.setItem("ilwir.debug", "1");
+      else localStorage.removeItem("ilwir.debug");
+    } catch {
+      // ignore
+    }
+    setEnabled(next);
+    if (!next) setLast(null);
+  };
 
   return (
-    <div className="fixed bottom-3 left-3 right-3 z-50 max-w-md mx-auto rounded-xl border border-emerald-core/40 bg-onyx/90 backdrop-blur-md p-3 text-[11px] font-mono text-pearl shadow-emerald-soft">
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-2"
-      >
-        <span className="text-emerald-glow uppercase tracking-[0.2em] text-[10px]">
-          ▸ Analytics Debug
-        </span>
-        <span className="text-mist">{open ? "hide" : "show"}</span>
-      </button>
-      {open && (
-        <div className="mt-2 space-y-1">
-          {last ? (
-            <>
-              <div>
-                <span className="text-mist">event:</span>{" "}
-                <span className="text-emerald-glow">{last.name}</span>
-              </div>
-              <div className="text-mist">
-                ts: {new Date(last.ts).toLocaleTimeString()}
-              </div>
-              <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-background/60 p-2 text-[10px] leading-tight text-pearl">
+    <div className="fixed bottom-3 left-3 right-3 z-50 max-w-md mx-auto">
+      {!enabled ? (
+        <div className="flex justify-end">
+          <button
+            onClick={toggle}
+            className="rounded-full border border-emerald-core/30 bg-onyx/70 backdrop-blur-md px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-mist hover:text-emerald-glow"
+          >
+            ▸ debug
+          </button>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-emerald-core/40 bg-onyx/90 backdrop-blur-md p-3 text-[11px] font-mono text-pearl shadow-emerald-soft">
+          <div className="flex w-full items-center justify-between gap-2">
+            <button
+              onClick={() => setOpen((o) => !o)}
+              className="flex items-center gap-2"
+            >
+              <span className="text-emerald-glow uppercase tracking-[0.2em] text-[10px]">
+                ▸ Analytics Debug
+              </span>
+              <span className="text-mist">{open ? "hide" : "show"}</span>
+            </button>
+            <button
+              onClick={toggle}
+              className="text-[10px] uppercase tracking-[0.18em] text-rose-300/80 hover:text-rose-200"
+            >
+              off
+            </button>
+          </div>
+          {open && (
+            <div className="mt-2 space-y-1">
+              {last ? (
+                <>
+                  <div>
+                    <span className="text-mist">event:</span>{" "}
+                    <span className="text-emerald-glow">{last.name}</span>
+                  </div>
+                  <div className="text-mist">
+                    ts: {new Date(last.ts).toLocaleTimeString()}
+                  </div>
+                  <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-background/60 p-2 text-[10px] leading-tight text-pearl">
 {JSON.stringify(last.props ?? {}, null, 2)}
-              </pre>
-            </>
-          ) : (
-            <div className="text-mist">Waiting for events…</div>
+                  </pre>
+                </>
+              ) : (
+                <div className="text-mist">Waiting for events…</div>
+              )}
+            </div>
           )}
         </div>
       )}
