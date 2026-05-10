@@ -16,7 +16,7 @@ export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
 
   return (
-    <nav className="sticky bottom-0 z-40 border-t border-border/60 bg-background/85 backdrop-blur-xl">
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-background/85 backdrop-blur-xl">
       <ul className="mx-auto flex max-w-screen-sm items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
         {tabs.map(({ to, label, icon: Icon, exact }) => {
           const active = exact ? path === to : path === to || path.startsWith(`${to}/`);

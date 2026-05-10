@@ -1,6 +1,5 @@
 import { ReactNode } from "react";
 import { TopBar } from "./TopBar";
-import { BottomNav } from "./BottomNav";
 import { BarakahBackdrop } from "@/components/barakah/BarakahBackdrop";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -12,10 +11,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <BarakahBackdrop />
       <div className="relative z-10 flex flex-1 flex-col">
         <TopBar />
-        <main className="mx-auto w-full max-w-screen-sm flex-1 pb-6">{children}</main>
-        <div className="mx-auto w-full max-w-screen-sm">
-          <BottomNav />
-        </div>
+        {/* Reserve room for the globally-fixed BottomNav rendered from __root.tsx */}
+        <main className="mx-auto w-full max-w-screen-sm flex-1 pb-[calc(var(--bottom-nav-h)+1.5rem)]">
+          {children}
+        </main>
       </div>
     </div>
   );

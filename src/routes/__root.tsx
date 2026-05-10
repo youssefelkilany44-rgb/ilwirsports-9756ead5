@@ -4,10 +4,12 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
 import { Toaster } from "sonner";
+import { BottomNav } from "@/components/layout/BottomNav";
 
 import appCss from "../styles.css?url";
 
@@ -122,10 +124,21 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Hide the bottom nav on routes where the nav links would be irrelevant or
+  // unauthenticated (auth, onboarding, admin console).
+  const hideBottomNav =
+    pathname === "/login" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
+    pathname === "/onboarding" ||
+    pathname.startsWith("/auth") ||
+    pathname.startsWith("/admin");
 
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
+      {!hideBottomNav && <BottomNav />}
       <Toaster theme="dark" position="top-center" richColors />
     </QueryClientProvider>
   );
