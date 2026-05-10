@@ -1529,9 +1529,12 @@ export type Database = {
       user_deen_settings: {
         Row: {
           dhikr_count: number
+          dhikr_reminder_enabled: boolean
           dhikr_reminder_time: string
           dhikr_target: number
+          dua_reminder_enabled: boolean
           dua_reminder_time: string
+          prayer_reminder_enabled: boolean
           prayer_reminder_time: string
           reminders_enabled: boolean
           updated_at: string
@@ -1539,9 +1542,12 @@ export type Database = {
         }
         Insert: {
           dhikr_count?: number
+          dhikr_reminder_enabled?: boolean
           dhikr_reminder_time?: string
           dhikr_target?: number
+          dua_reminder_enabled?: boolean
           dua_reminder_time?: string
+          prayer_reminder_enabled?: boolean
           prayer_reminder_time?: string
           reminders_enabled?: boolean
           updated_at?: string
@@ -1549,9 +1555,12 @@ export type Database = {
         }
         Update: {
           dhikr_count?: number
+          dhikr_reminder_enabled?: boolean
           dhikr_reminder_time?: string
           dhikr_target?: number
+          dua_reminder_enabled?: boolean
           dua_reminder_time?: string
+          prayer_reminder_enabled?: boolean
           prayer_reminder_time?: string
           reminders_enabled?: boolean
           updated_at?: string

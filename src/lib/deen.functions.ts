@@ -34,8 +34,8 @@ export const getDeenFeed = createServerFn({ method: "POST" })
         .gte("prayer_date", since),
       supabase
         .from("duas")
-        .select("id,slug,title,arabic,transliteration,meaning,category")
-        .order("title", { ascending: true }),
+        .select("id,slug,title,arabic,transliteration,meaning,category,created_at")
+        .order("created_at", { ascending: false }),
       supabase
         .from("quran_cards")
         .select("id,ayah_ref,arabic,translation,reflection,theme")
@@ -100,6 +100,9 @@ export const getDeenFeed = createServerFn({ method: "POST" })
         prayer_reminder_time: "05:30",
         dhikr_reminder_time: "07:00",
         dua_reminder_time: "17:00",
+        prayer_reminder_enabled: true,
+        dhikr_reminder_enabled: true,
+        dua_reminder_enabled: true,
       },
     };
   });
@@ -167,6 +170,9 @@ export const updateDeenSettings = createServerFn({ method: "POST" })
         prayer_reminder_time: z.string().regex(TIME_RE).optional(),
         dhikr_reminder_time: z.string().regex(TIME_RE).optional(),
         dua_reminder_time: z.string().regex(TIME_RE).optional(),
+        prayer_reminder_enabled: z.boolean().optional(),
+        dhikr_reminder_enabled: z.boolean().optional(),
+        dua_reminder_enabled: z.boolean().optional(),
       })
       .parse(data),
   )
