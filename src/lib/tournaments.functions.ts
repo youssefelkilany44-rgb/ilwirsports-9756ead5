@@ -271,11 +271,10 @@ export const updateMatchScore = createServerFn({ method: "POST" })
   });
 
 export const getLeaderboard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ tournament_id: z.string().uuid() }).parse(d))
-  .handler(async ({ data }) => {
-    const { supabase } = await import("@/integrations/supabase/client.server").then(
-      (m) => ({ supabase: m.supabaseAdmin }),
-    );
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
     const { data: matches } = await supabase
       .from("tournament_matches")
       .select("mvp_user_id, home_team_id, away_team_id, home_score, away_score, completed_at")
