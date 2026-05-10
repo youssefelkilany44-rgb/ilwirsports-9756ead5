@@ -1,14 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   listSponsors,
   upsertSponsor,
   deleteSponsor,
   getSponsorAssetUploadUrl,
 } from "@/lib/admin.functions";
-import { Building2, Trash2, Plus, Upload, X, ImageIcon } from "lucide-react";
+import { compressImage } from "@/lib/image-compress";
+import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw } from "lucide-react";
+
+type UploadKind = "logo" | "banner";
+type PendingUpload = {
+  file: File;
+  previewUrl: string;
+  error: string;
+};
 
 export const Route = createFileRoute("/admin/sponsors")({ component: SponsorsPage });
 
