@@ -16,8 +16,9 @@ import { Check, X, ExternalLink } from "lucide-react";
 export const Route = createFileRoute("/admin/payments")({
   head: () => ({ meta: [{ title: "Admin · Payments — ILWIR" }] }),
   beforeLoad: async () => {
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/admin/login" as any });
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/admin/login" as any });
   },
   component: AdminPaymentsPage,
 });
