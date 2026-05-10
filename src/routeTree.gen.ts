@@ -32,6 +32,7 @@ import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sess
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions.$sessionId.chat'
 import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
+import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
 
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
@@ -149,6 +150,11 @@ const TournamentsTournamentIdMatchesMatchIdRoute =
     path: '/matches/$matchId',
     getParentRoute: () => TournamentsTournamentIdRoute,
   } as any)
+const ApiPublicWebhooksHitpayRoute = ApiPublicWebhooksHitpayRouteImport.update({
+  id: '/api/public/webhooks/hitpay',
+  path: '/api/public/webhooks/hitpay',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof TabsIndexRoute
@@ -172,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
+  '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
 }
 export interface FileRoutesByTo {
@@ -196,6 +203,7 @@ export interface FileRoutesByTo {
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
+  '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
 }
 export interface FileRoutesById {
@@ -222,6 +230,7 @@ export interface FileRoutesById {
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
+  '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
 }
 export interface FileRouteTypes {
@@ -248,6 +257,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
+    | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -272,6 +282,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
+    | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
   id:
     | '__root__'
@@ -297,6 +308,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
+    | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
   fileRoutesById: FileRoutesById
 }
@@ -314,6 +326,7 @@ export interface RootRouteChildren {
   TournamentsTournamentIdRoute: typeof TournamentsTournamentIdRouteWithChildren
   TournamentsNewRoute: typeof TournamentsNewRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
+  ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -479,6 +492,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TournamentsTournamentIdMatchesMatchIdRouteImport
       parentRoute: typeof TournamentsTournamentIdRoute
     }
+    '/api/public/webhooks/hitpay': {
+      id: '/api/public/webhooks/hitpay'
+      path: '/api/public/webhooks/hitpay'
+      fullPath: '/api/public/webhooks/hitpay'
+      preLoaderRoute: typeof ApiPublicWebhooksHitpayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -546,6 +566,7 @@ const rootRouteChildren: RootRouteChildren = {
   TournamentsTournamentIdRoute: TournamentsTournamentIdRouteWithChildren,
   TournamentsNewRoute: TournamentsNewRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
+  ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
