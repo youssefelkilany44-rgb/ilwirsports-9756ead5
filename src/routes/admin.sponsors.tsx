@@ -725,16 +725,22 @@ function ImageUploader({
       )}
     </div>
     {(serverError || (pending?.error && !uploading)) && (
-      <div className="rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-[11px] text-rose-100">
+      <div
+        role="alert"
+        className="rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-[11px] text-rose-100"
+      >
         <span className="font-semibold uppercase tracking-wider text-rose-200">
           {kind} {serverError ? "rejected by server" : pending?.status === "cancelled" ? "cancelled" : "upload failed"}:
         </span>{" "}
         {serverError || pending?.error}
         {pending?.file && (
           <span className="mt-0.5 block text-rose-200/70">
-            File: {pending.file.name} · {(pending.file.size / 1024).toFixed(0)} KB
+            File: {pending.file.name} · {(pending.file.size / 1024).toFixed(0)} KB · {pending.file.type || "unknown type"}
           </span>
         )}
+        <span className="mt-1 block text-rose-200/60">
+          Allowed: PNG, JPG, WEBP, SVG · Max {kind === "logo" ? "2MB" : "4MB"} (after compression)
+        </span>
       </div>
     )}
     </div>
