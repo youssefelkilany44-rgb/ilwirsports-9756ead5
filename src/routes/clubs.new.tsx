@@ -1,0 +1,176 @@
+import { createFileRoute, redirect, useNavigate, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { createClub } from "@/lib/clubs.functions";
+
+export const Route = createFileRoute("/clubs/new")({
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/login" });
+  },
+  head: () => ({ meta: [{ title: "Create Club — ILWIR" }] }),
+  component: NewClubPage,
+});
+
+function NewClubPage() {
+  const navigate = useNavigate();
+  const create = useServerFn(createClub);
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [region, setRegion] = useState("");
+  const [description, setDescription] = useState("");
+  const [sportId, setSportId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const { data: sports } = useQuery({
+    queryKey: ["sports"],
+    queryFn: async () => {
+      const { data } = await supabase.from("sports").select("id, name, slug").order("name");
+      return data ?? [];
+    },
+  });
+
+  function autoSlug(v: string) {
+    return v
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40);
+  }
+
+  async function submit() {
+    if (submitting) return;
+    if (name.trim().length < 2) return toast.error("Name too short");
+    const finalSlug = slug || autoSlug(name);
+    setSubmitting(true);
+    try {
+      const club: any = await create({
+        data: {
+          name: name.trim(),
+          slug: finalSlug,
+          sport_id: sportId,
+          description: description.trim() || undefined,
+          region: region.trim() || undefined,
+        },
+      });
+      toast.success("Club created. Lead from the front.");
+      navigate({ to: "/clubs/$clubId", params: { clubId: club.id } });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not create club");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-background pb-32">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur">
+        <Link
+          to="/clubs"
+          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+        <p className="font-display text-base font-bold text-pearl">New Club</p>
+      </header>
+
+      <div className="space-y-5 p-5">
+        <Field label="Club name">
+          <input
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (!slug) setSlug(autoSlug(e.target.value));
+            }}
+            placeholder="Al-Madinah FC"
+            className="w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
+          />
+        </Field>
+        <Field label="Slug" hint="Used in club URL. Lowercase, dashes only.">
+          <input
+            value={slug}
+            onChange={(e) => setSlug(autoSlug(e.target.value))}
+            placeholder="al-madinah"
+            className="w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
+          />
+        </Field>
+        <Field label="Sport">
+          <div className="flex flex-wrap gap-2">
+            {(sports ?? []).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSportId((id) => (id === s.id ? null : s.id))}
+                className={`rounded-full border px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] ${
+                  sportId === s.id
+                    ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
+                    : "border-border bg-card text-mist"
+                }`}
+              >
+                {s.name}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field label="Region">
+          <input
+            value={region}
+            onChange={(e) => setRegion(e.target.value)}
+            placeholder="Kuala Lumpur"
+            className="w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
+          />
+        </Field>
+        <Field label="Description">
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={4}
+            placeholder="What does your club stand for?"
+            className="w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
+          />
+        </Field>
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 p-4 backdrop-blur">
+        <button
+          onClick={submit}
+          disabled={submitting}
+          className="w-full rounded-full bg-gradient-emerald py-3.5 text-[12px] font-bold uppercase tracking-[0.24em] text-primary-foreground shadow-emerald-soft disabled:opacity-50"
+        >
+          {submitting ? (
+            <Loader2 className="mx-auto h-4 w-4 animate-spin" />
+          ) : (
+            "Create club"
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="block">
+      <div className="mb-2 flex items-baseline justify-between">
+        <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+          {label}
+        </span>
+        {hint && <span className="text-[9px] text-mist/70">{hint}</span>}
+      </div>
+      {children}
+    </label>
+  );
+}
