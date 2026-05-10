@@ -9,37 +9,149 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as TabsRouteImport } from './routes/_tabs'
+import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
+import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
+import { Route as TabsSessionsRouteImport } from './routes/_tabs.sessions'
+import { Route as TabsProfileRouteImport } from './routes/_tabs.profile'
+import { Route as TabsDeenRouteImport } from './routes/_tabs.deen'
+import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
 
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TabsRoute = TabsRouteImport.update({
   id: '/_tabs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TabsIndexRoute = TabsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsStoreRoute = TabsStoreRouteImport.update({
+  id: '/store',
+  path: '/store',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsSessionsRoute = TabsSessionsRouteImport.update({
+  id: '/sessions',
+  path: '/sessions',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsProfileRoute = TabsProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsDeenRoute = TabsDeenRouteImport.update({
+  id: '/deen',
+  path: '/deen',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsClubsRoute = TabsClubsRouteImport.update({
+  id: '/clubs',
+  path: '/clubs',
+  getParentRoute: () => TabsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof TabsRoute
+  '/': typeof TabsIndexRoute
+  '/login': typeof LoginRoute
+  '/onboarding': typeof OnboardingRoute
+  '/clubs': typeof TabsClubsRoute
+  '/deen': typeof TabsDeenRoute
+  '/profile': typeof TabsProfileRoute
+  '/sessions': typeof TabsSessionsRoute
+  '/store': typeof TabsStoreRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof TabsRoute
+  '/login': typeof LoginRoute
+  '/onboarding': typeof OnboardingRoute
+  '/clubs': typeof TabsClubsRoute
+  '/deen': typeof TabsDeenRoute
+  '/profile': typeof TabsProfileRoute
+  '/sessions': typeof TabsSessionsRoute
+  '/store': typeof TabsStoreRoute
+  '/': typeof TabsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/_tabs': typeof TabsRoute
+  '/_tabs': typeof TabsRouteWithChildren
+  '/login': typeof LoginRoute
+  '/onboarding': typeof OnboardingRoute
+  '/_tabs/clubs': typeof TabsClubsRoute
+  '/_tabs/deen': typeof TabsDeenRoute
+  '/_tabs/profile': typeof TabsProfileRoute
+  '/_tabs/sessions': typeof TabsSessionsRoute
+  '/_tabs/store': typeof TabsStoreRoute
+  '/_tabs/': typeof TabsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/onboarding'
+    | '/clubs'
+    | '/deen'
+    | '/profile'
+    | '/sessions'
+    | '/store'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/_tabs'
+  to:
+    | '/login'
+    | '/onboarding'
+    | '/clubs'
+    | '/deen'
+    | '/profile'
+    | '/sessions'
+    | '/store'
+    | '/'
+  id:
+    | '__root__'
+    | '/_tabs'
+    | '/login'
+    | '/onboarding'
+    | '/_tabs/clubs'
+    | '/_tabs/deen'
+    | '/_tabs/profile'
+    | '/_tabs/sessions'
+    | '/_tabs/store'
+    | '/_tabs/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  TabsRoute: typeof TabsRoute
+  TabsRoute: typeof TabsRouteWithChildren
+  LoginRoute: typeof LoginRoute
+  OnboardingRoute: typeof OnboardingRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_tabs': {
       id: '/_tabs'
       path: ''
@@ -47,12 +159,86 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TabsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_tabs/': {
+      id: '/_tabs/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof TabsIndexRouteImport
+      parentRoute: typeof TabsRoute
+    }
+    '/_tabs/store': {
+      id: '/_tabs/store'
+      path: '/store'
+      fullPath: '/store'
+      preLoaderRoute: typeof TabsStoreRouteImport
+      parentRoute: typeof TabsRoute
+    }
+    '/_tabs/sessions': {
+      id: '/_tabs/sessions'
+      path: '/sessions'
+      fullPath: '/sessions'
+      preLoaderRoute: typeof TabsSessionsRouteImport
+      parentRoute: typeof TabsRoute
+    }
+    '/_tabs/profile': {
+      id: '/_tabs/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof TabsProfileRouteImport
+      parentRoute: typeof TabsRoute
+    }
+    '/_tabs/deen': {
+      id: '/_tabs/deen'
+      path: '/deen'
+      fullPath: '/deen'
+      preLoaderRoute: typeof TabsDeenRouteImport
+      parentRoute: typeof TabsRoute
+    }
+    '/_tabs/clubs': {
+      id: '/_tabs/clubs'
+      path: '/clubs'
+      fullPath: '/clubs'
+      preLoaderRoute: typeof TabsClubsRouteImport
+      parentRoute: typeof TabsRoute
+    }
   }
 }
 
+interface TabsRouteChildren {
+  TabsClubsRoute: typeof TabsClubsRoute
+  TabsDeenRoute: typeof TabsDeenRoute
+  TabsProfileRoute: typeof TabsProfileRoute
+  TabsSessionsRoute: typeof TabsSessionsRoute
+  TabsStoreRoute: typeof TabsStoreRoute
+  TabsIndexRoute: typeof TabsIndexRoute
+}
+
+const TabsRouteChildren: TabsRouteChildren = {
+  TabsClubsRoute: TabsClubsRoute,
+  TabsDeenRoute: TabsDeenRoute,
+  TabsProfileRoute: TabsProfileRoute,
+  TabsSessionsRoute: TabsSessionsRoute,
+  TabsStoreRoute: TabsStoreRoute,
+  TabsIndexRoute: TabsIndexRoute,
+}
+
+const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  TabsRoute: TabsRoute,
+  TabsRoute: TabsRouteWithChildren,
+  LoginRoute: LoginRoute,
+  OnboardingRoute: OnboardingRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
