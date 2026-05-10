@@ -1,93 +1,142 @@
+## Phase 6 — Sports Session System
 
-# Phase 5 — Authentication System
+Build a complete session creation, discovery, joining, and attendance system on top of the existing `sessions`, `session_participants`, and `session_chat_messages` tables. All work uses Supabase (browser client + `requireSupabaseAuth` server fns) and Cloudflare R2 for any media (banners later — sessions don't need uploads in this phase).
 
-## Scope
+### 1. Data layer (server functions)
 
-Harden the existing Supabase auth scaffold into a complete, production-grade auth flow. Remove Apple, add OTP + password reset, gate the app behind a route guard, and persist onboarding to the `profiles` table.
+Create `src/lib/sessions.functions.ts` with `createServerFn` + `requireSupabaseAuth`:
 
-## 1. Provider configuration
+- `createSession` — insert into `sessions` (host_id = userId), zod-validated input (title, sport_id, start_at, end_at, venue_name/address/lat/lng, capacity, fee_cents, visibility, min_skill, club_id?, description, recurrence?).
+- `updateSession` / `cancelSession` — host-only, RLS enforces.
+- `joinSession` — insert into `session_participants` with status `joined` if `count(joined) < capacity` else `waitlisted`. Use a Postgres function `join_session(_session_id)` (SECURITY DEFINER) for atomic capacity check.
+- `leaveSession` — delete own participant row; promote first waitlisted to joined via trigger or SQL function `promote_waitlist`.
+- `checkInWithQr` — verify `qr_token` matches and user is participant; mark `status = 'attended'` (new enum value).
+- `listNearbySessions` — input: lat, lng, radius_km, filters (sport_id, skill, fee, date range, visibility); returns sessions ordered by haversine distance; computed in SQL (`earthdistance` or manual cos/sin formula).
+- `listMySessions` — hosting + joined, upcoming/past tabs.
+- `getSessionDetail` — session + sport + host profile + participant list + counts.
 
-- `configure_social_auth`: enable `google`, disable `apple`. Keep email enabled.
-- `configure_auth`: keep `auto_confirm_email: false` (require verification), `password_hibp_enabled: true` (leaked-password protection), `disable_signup: false`, `external_anonymous_users_enabled: false`.
-
-## 2. Login screen rewrite (`src/routes/login.tsx`)
-
-Replace the current 3-button layout with a tabbed flow:
-
-- **Tab: Sign in** — email + password, "Forgot password?" link, "Continue with Google" button.
-- **Tab: Sign up** — email + password (min 8, zod-validated) + display name; sends verification email (`emailRedirectTo: ${origin}/auth/callback`).
-- **Tab: OTP** — email field → `signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo } })` → 6-digit code entry using existing `InputOTP` component → `verifyOtp({ email, token, type: 'email' })`.
-- Remove all Apple UI + `signInApple` handler.
-- Google: keep `signInWithOAuth('google', { redirectTo: ${origin}/auth/callback })`.
-- All inputs validated with zod; errors via `sonner` toast.
-
-## 3. New routes
-
-- `src/routes/forgot-password.tsx` — email field → `resetPasswordForEmail(email, { redirectTo: ${origin}/reset-password })`.
-- `src/routes/reset-password.tsx` — public route, detects `type=recovery` in URL hash, calls `updateUser({ password })`.
-- `src/routes/auth.callback.tsx` — handles OAuth/verification redirect, then routes to `/onboarding` (if profile incomplete) or `/`.
-
-## 4. Route protection
-
-Convert the existing `_tabs` layout into an `_authenticated` guard pattern:
-
-- Create `src/routes/_authenticated.tsx` (pathless layout) with `beforeLoad` checking `supabase.auth.getUser()`; redirect to `/login?redirect=...` if missing.
-- Move tabs under it: rename `_tabs.*.tsx` → `_authenticated/_tabs.*.tsx` (or nest `_tabs` as a child layout of `_authenticated`).
-- `onboarding.tsx` also moves under `_authenticated` (must be signed in to onboard).
-- Public routes: `/login`, `/forgot-password`, `/reset-password`, `/auth/callback`.
-
-## 5. Onboarding persistence
-
-Currently `src/routes/onboarding.tsx` is a UI-only flow. Wire it up:
-
-- On final step submit, write to `profiles` (display_name, username, jersey_size, location, skill_level) and `user_sports` (selected sports).
-- Add `onboarding_completed boolean default false` column to `profiles` via migration.
-- `_authenticated.tsx` `beforeLoad` additionally checks `onboarding_completed`; if false and route ≠ `/onboarding`, redirect to `/onboarding`.
-
-## 6. Session persistence & state
-
-- Already configured (`persistSession: true, autoRefreshToken: true` in client).
-- Update `src/lib/auth.tsx` to expose `profile` (current user's `profiles` row) loaded reactively, used by `TopBar`/`Profile` page.
-- Add `signOut` action wired into Profile screen.
-
-## 7. Database migration
+### 2. Migration
 
 ```sql
-alter table public.profiles
-  add column if not exists onboarding_completed boolean not null default false,
-  add column if not exists jersey_size text,
-  add column if not exists location text,
-  add column if not exists skill_level text;
+-- Add attendance + recurrence
+ALTER TYPE participant_status ADD VALUE IF NOT EXISTS 'attended';
+ALTER TYPE participant_status ADD VALUE IF NOT EXISTS 'waitlisted';
+
+ALTER TABLE sessions
+  ADD COLUMN recurrence_rule text,        -- RRULE string, nullable
+  ADD COLUMN parent_session_id uuid;      -- for generated occurrences
+
+CREATE INDEX sessions_geo_idx ON sessions (lat, lng);
+CREATE INDEX sessions_start_at_idx ON sessions (start_at);
+
+-- Atomic join with capacity check
+CREATE FUNCTION public.join_session(_session_id uuid)
+RETURNS participant_status LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE _cap int; _joined int; _status participant_status; _uid uuid := auth.uid();
+BEGIN
+  SELECT capacity INTO _cap FROM sessions WHERE id = _session_id;
+  SELECT count(*) INTO _joined FROM session_participants
+    WHERE session_id = _session_id AND status = 'joined';
+  IF _joined < _cap THEN _status := 'joined'; ELSE _status := 'waitlisted'; END IF;
+  INSERT INTO session_participants(session_id, user_id, status)
+    VALUES (_session_id, _uid, _status)
+    ON CONFLICT (session_id, user_id) DO UPDATE SET status = EXCLUDED.status;
+  RETURN _status;
+END $$;
+
+-- Trigger: when someone leaves, promote oldest waitlisted
+CREATE FUNCTION public.promote_waitlist() RETURNS trigger ...;
+CREATE TRIGGER session_participants_promote AFTER DELETE OR UPDATE ON session_participants ...;
 ```
 
-(Re-check existing schema before running — only add what's missing.)
+### 3. UI routes (under `_authenticated` guard)
 
-## Technical notes
+- `src/routes/_tabs.sessions.tsx` — rebuild as discovery feed: top filter bar (sport pill row, skill, fee free/paid, date chips Today/Tomorrow/Week, distance slider), map toggle, list of `SessionCard` sorted by distance. "Live near you" pulse strip at top.
+- `src/routes/sessions.new.tsx` — multi-step create form (Basics → Venue (map picker) → Capacity & Fee → Visibility & Skill → Recurrence → Review). Framer-motion step transitions.
+- `src/routes/sessions.$sessionId.tsx` — detail page: hero, host card, venue map static image, capacity bar, participants avatars, **Dua Before Leaving Home** modal on Join click ("Ameen, Let's Play"), Join/Leave/Waitlist button, host-only Edit/Cancel/QR.
+- `src/routes/sessions.$sessionId.checkin.tsx` — QR scanner page (uses `@zxing/browser`) for hosts and self-check-in via deep link `/sessions/:id/checkin?token=...`.
+- `src/routes/sessions.$sessionId.qr.tsx` — host shows QR (uses `qrcode` lib) tied to `qr_token`.
 
-- Auth state: keep `onAuthStateChange` listener mounted before `getSession()` (already correct).
-- Zod schemas live in `src/lib/validators/auth.ts`.
-- All redirect URLs use `window.location.origin` so they work across preview + production.
-- HIBP check is enabled, so weak/leaked passwords return an error — surface via toast.
-- No Apple references remain anywhere (login UI, configure_social_auth, copy).
+### 4. Components
 
-## Out of scope (future phases)
+- `SessionCard` (already exists) — extend with distance, capacity bar, fee badge, skill chip.
+- `SessionFilters` — sticky filter bar.
+- `VenueMapPicker` — Leaflet + OpenStreetMap (no API key) for picking lat/lng + reverse-geocode via Nominatim.
+- `SessionMapView` — Leaflet markers for nearby sessions.
+- `DuaBeforeLeavingModal` — emerald glass modal with arabic/transliteration/meaning + audio (from `duas` table, slug `leaving-home`), "Ameen, Let's Play" CTA.
+- `CapacityBar`, `ParticipantAvatars`, `ShareSheet` (WhatsApp, copy link, calendar .ics download).
 
-- Phone/SMS OTP (only email OTP this phase)
-- 2FA / MFA
-- Admin role assignment UI
-- Session listing/revocation UI
+### 5. Geolocation & maps
 
-## Files touched
+- Use browser `navigator.geolocation` + Zustand `useGeoStore` (lat, lng, permission state). Fallback: profile.location text → Nominatim geocode.
+- Maps: **Leaflet + OpenStreetMap tiles** (free, no key). Already aligns with privacy/perf. Add `leaflet`, `react-leaflet` deps.
+- Distance computed server-side; client receives `distance_km`.
+
+### 6. Notifications (in-app only this phase)
+
+Insert into `notifications` from server functions on:
+- session created (notify club members if club_id)
+- user joins (notify host)
+- waitlist promoted (notify user)
+- session cancelled (notify all participants)
+- 1h-before reminder — defer to a pg_cron public route in a later phase; stub it now with a `/api/public/cron/session-reminders` route guarded by `CRON_SECRET`.
+
+Add `notifications` insert RLS via SECURITY DEFINER helper `create_notification(_user_id, ...)`.
+
+### 7. Sharing
+
+- Web Share API with fallback.
+- WhatsApp deep link with prefilled message.
+- `.ics` calendar export — generate client-side.
+- Public read-only share URL (visibility=public sessions render via existing RLS).
+
+### 8. Recurrence
+
+Store `RRULE` string on parent session. On create, expand next 8 occurrences via `rrule` npm lib into child rows with `parent_session_id`. Editing parent prompts "this/all future".
+
+### 9. QR attendance
+
+- Each session row has `qr_token` (already in schema).
+- Host opens `/sessions/:id/qr` → big QR encoding `https://<app>/sessions/:id/checkin?token=<qr_token>`.
+- Participant scans → hits checkin route → server fn validates token + participant + within session window (start_at − 30m to end_at) → sets status `attended`.
+
+### 10. Scope cuts (deferred)
+
+- Live tournament scoring → Phase 9.
+- Voice notes / chat media uploads → Phase 7 (chat phase).
+- Push notifications → Phase 13.
+- Apple/Google Calendar OAuth sync → later; `.ics` is enough now.
+- Paid session payment capture → Phase 10 (Store & Payments). Mark `fee_cents > 0` sessions as "Pay at venue" placeholder.
+
+### Files to create/edit
 
 ```
-supabase/migrations/<new>.sql            (profiles columns)
-src/routes/login.tsx                     (rewrite, no Apple)
-src/routes/forgot-password.tsx           (new)
-src/routes/reset-password.tsx            (new)
-src/routes/auth.callback.tsx             (new)
-src/routes/_authenticated.tsx            (new guard)
-src/routes/_authenticated/_tabs.*.tsx    (moved from src/routes/_tabs.*)
-src/routes/_authenticated/onboarding.tsx (moved)
-src/lib/auth.tsx                         (add profile + onboarding state)
-src/lib/validators/auth.ts               (new, zod schemas)
+supabase/migrations/<new>.sql          -- enum values, indexes, join_session, promote_waitlist
+src/lib/sessions.functions.ts          -- all server fns
+src/lib/geo.ts                         -- haversine, Zustand geo store
+src/lib/ics.ts                         -- .ics generator
+src/components/sessions/
+  SessionFilters.tsx
+  VenueMapPicker.tsx
+  SessionMapView.tsx
+  DuaBeforeLeavingModal.tsx
+  CapacityBar.tsx
+  ParticipantAvatars.tsx
+  ShareSheet.tsx
+  QrScanner.tsx
+src/components/cards/SessionCard.tsx   -- extend
+src/routes/_tabs.sessions.tsx          -- rewrite
+src/routes/sessions.new.tsx
+src/routes/sessions.$sessionId.tsx
+src/routes/sessions.$sessionId.qr.tsx
+src/routes/sessions.$sessionId.checkin.tsx
+src/routes/api/public/cron/session-reminders.ts  -- stub
 ```
+
+Deps: `leaflet`, `react-leaflet`, `@zxing/browser`, `qrcode`, `rrule`, `date-fns` (likely already).
+
+### Open questions
+
+1. Maps: Leaflet + OSM (free, no key) vs Mapbox/Google (richer, needs key). Default Leaflet — confirm?
+2. Paid sessions in this phase: gate join behind payment, or "Pay at venue" placeholder until Phase 10? Default placeholder.
+3. Recurrence UX: full RRULE or simple presets (daily/weekly/biweekly + end date)? Default simple presets.
