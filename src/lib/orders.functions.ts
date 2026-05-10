@@ -179,7 +179,31 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
       .eq("id", order.id);
     if (oErr) throw new Error(oErr.message);
 
-    return { ok: true };
+    // Notify the customer in-app
+    await supabaseAdmin.rpc("create_notification", {
+      _user_id: userId,
+      _type: "payment_submitted",
+      _title: "Receipt received — pending review",
+      _body: "We've received your DuitNow receipt. We'll confirm your order shortly.",
+      _link: `/orders`,
+    });
+
+    // Notify all admins
+    const { data: admins } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "admin");
+    for (const a of admins ?? []) {
+      await supabaseAdmin.rpc("create_notification", {
+        _user_id: a.user_id,
+        _type: "payment_to_review",
+        _title: "New DuitNow receipt to review",
+        _body: `Order ${order.id.slice(0, 8)} is awaiting verification.`,
+        _link: `/admin/payments`,
+      });
+    }
+
+    return { ok: true, whatsapp_number: process.env.WHATSAPP_ORDER_NUMBER ?? null };
   });
 
 export const startHitpayCheckout = createServerFn({ method: "POST" })
