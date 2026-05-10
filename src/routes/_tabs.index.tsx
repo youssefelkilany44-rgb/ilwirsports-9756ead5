@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { LiveNearYou } from "@/components/LiveNearYou";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SessionCard } from "@/components/cards/SessionCard";
