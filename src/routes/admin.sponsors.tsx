@@ -148,6 +148,15 @@ function SponsorsPage() {
       qc.invalidateQueries({ queryKey: ["admin-sponsors"] });
       setEditing(null);
     },
+    onError: (err: any) => {
+      // Route server-side asset validation errors to the matching uploader.
+      const msg: string = err?.message ?? "";
+      const next = { logo: null as string | null, banner: null as string | null };
+      const lower = msg.toLowerCase();
+      if (lower.includes("logo")) next.logo = msg;
+      if (lower.includes("banner")) next.banner = msg;
+      setServerErrors(next);
+    },
   });
 
   const remove = useMutation({
