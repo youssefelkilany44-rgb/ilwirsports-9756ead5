@@ -4,10 +4,12 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
 import { Toaster } from "sonner";
+import { BottomNav } from "@/components/layout/BottomNav";
 
 import appCss from "../styles.css?url";
 
