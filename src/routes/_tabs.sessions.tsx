@@ -457,6 +457,9 @@ function SessionsPage() {
 
       <SessionsList
         list={list}
+        rawCount={(data?.pages ?? []).reduce((n: number, p: any) => n + (p?.items?.length ?? 0), 0)}
+        genderFilter={gender}
+        onClearGender={() => setGender("any")}
         isLoading={isLoading}
         highlight={highlight ?? null}
         highlightRef={highlightRef}
