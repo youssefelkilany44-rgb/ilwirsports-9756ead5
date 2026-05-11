@@ -417,7 +417,6 @@ function SessionsPage() {
               groupId="sort"
               active={sortMode === "nearest"}
               onClick={() => setSortMode("nearest")}
-              data-testid="sort-nearest"
             >
               Nearest
             </Pill>
