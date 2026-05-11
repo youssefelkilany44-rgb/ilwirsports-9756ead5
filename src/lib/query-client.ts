@@ -136,6 +136,8 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
     defaultOptions: {
       queries: {
         retry: (failureCount, error) => {
+          // Hard stop on auth lapse — never retry 401/403 anywhere in the app.
+          if (isAuthError(error) || isAuthLapsed()) return false;
           const s = extractStatus(error);
           if (s && s >= 400 && s < 500) return false;
           return failureCount < 2;
