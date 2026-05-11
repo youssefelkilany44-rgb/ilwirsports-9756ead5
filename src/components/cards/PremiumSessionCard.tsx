@@ -203,7 +203,11 @@ export function PremiumSessionCard({
   const fee = (s.fee_cents ?? 0) > 0
     ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)}`
     : "Free";
-  const venue = s.venue_name ?? s.venue_address?.split(",")[0] ?? "Venue TBD";
+  const venueName = s.venue_name?.trim() || s.venue_address?.split(",")[0]?.trim() || "Venue TBD";
+  const venueArea =
+    s.venue_name && s.venue_address
+      ? s.venue_address.split(",").slice(1).join(",").trim() || s.venue_address.split(",")[0]?.trim() || null
+      : null;
 
   // Slots-left pill tone shifts as the session fills.
   const slotsTone = full
@@ -412,9 +416,10 @@ export function PremiumSessionCard({
           <p className="inline-flex items-center gap-2">
             <span className="font-semibold text-pearl/80">{s.sports?.name ?? "Sport"}</span>
             <span className="text-mist/60">·</span>
-            <span className="inline-flex items-center gap-1 truncate">
+            <span className="inline-flex items-center gap-1 truncate" aria-label={`Location ${venueName}${venueArea ? `, ${venueArea}` : ""}`}>
               <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
-              <span className="truncate">{venue}</span>
+              <span className="truncate font-medium text-pearl/90">{venueName}</span>
+              {venueArea && <span className="truncate text-mist/70">· {venueArea}</span>}
             </span>
             {s.distance_km != null && (
               <>
