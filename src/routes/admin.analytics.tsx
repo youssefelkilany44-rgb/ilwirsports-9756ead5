@@ -198,7 +198,46 @@ function AdminAnalyticsPage() {
             Step-by-step drop-off and sport selection analysis.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+            From
+            <input
+              type="date"
+              value={filterFrom}
+              onChange={(e) => setFilterFrom(e.target.value)}
+              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+            />
+          </label>
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+            To
+            <input
+              type="date"
+              value={filterTo}
+              onChange={(e) => setFilterTo(e.target.value)}
+              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+            />
+          </label>
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+            Step
+            <select
+              value={filterStep}
+              onChange={(e) => setFilterStep(e.target.value)}
+              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+            >
+              <option value="all">All</option>
+              {STEPS.map((s) => (
+                <option key={s.step} value={s.step}>
+                  {s.step + 1}. {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            onClick={exportEvents}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
+          >
+            <Download className="h-3.5 w-3.5" /> Events CSV
+          </button>
           <button
             onClick={exportFunnel}
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
