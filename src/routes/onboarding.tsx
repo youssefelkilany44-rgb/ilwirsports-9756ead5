@@ -867,39 +867,51 @@ function SkillCard({
           {meta.desc}
         </span>
 
-        {/* Progression bars */}
-        <span className="mt-2 flex items-center gap-1">
+        {/* Progression bars — fill smoothly to the tier on select,
+            revert cleanly to a dim baseline on deselect. */}
+        <span
+          className="mt-2 flex items-center gap-1"
+          aria-label={`Tier ${meta.level} of 4`}
+          role="img"
+        >
           {[1, 2, 3, 4].map((i) => {
-            const filled = i <= meta.level;
+            const inTier = i <= meta.level;
             return (
-              <motion.span
+              <span
                 key={i}
                 aria-hidden
-                initial={false}
-                animate={{
-                  opacity: filled ? 1 : 0.25,
-                  scaleY: selected && filled ? [1, 1.4, 1] : 1,
-                }}
-                transition={{
-                  delay: selected ? i * 0.06 : 0,
-                  duration: 0.45,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                className="h-1.5 flex-1 origin-bottom rounded-full"
-                style={{
-                  background: filled
-                    ? selected
+                className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-muted/60"
+              >
+                <motion.span
+                  className="absolute inset-y-0 left-0 origin-left rounded-full"
+                  initial={false}
+                  animate={{
+                    scaleX: selected ? (inTier ? 1 : 0.15) : inTier ? 0.55 : 0.1,
+                    opacity: selected ? (inTier ? 1 : 0.2) : inTier ? 0.55 : 0.18,
+                  }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 260,
+                    damping: 26,
+                    delay: selected && inTier ? (i - 1) * 0.07 : 0,
+                  }}
+                  style={{
+                    width: "100%",
+                    background: inTier
                       ? `linear-gradient(90deg, ${meta.from}, ${meta.to})`
-                      : `linear-gradient(90deg, ${meta.from}aa, ${meta.to}aa)`
-                    : "hsl(var(--muted))",
-                  boxShadow:
-                    selected && filled
-                      ? `0 0 12px -2px ${meta.from}cc`
-                      : undefined,
-                }}
-              />
+                      : `linear-gradient(90deg, ${meta.from}55, ${meta.to}55)`,
+                    boxShadow:
+                      selected && inTier
+                        ? `0 0 10px -1px ${meta.from}cc`
+                        : undefined,
+                  }}
+                />
+              </span>
             );
           })}
+        </span>
+        <span className="sr-only" aria-live="polite">
+          {selected ? `${meta.label} selected.` : ""}
         </span>
       </span>
     </motion.button>
