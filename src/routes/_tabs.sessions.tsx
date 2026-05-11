@@ -405,7 +405,7 @@ function SessionsPage() {
             ))}
           </PillRow>
 
-          <PillRow className="mt-2" data-testid="sort-distance-row">
+          <PillRow className="mt-2">
             <Pill
               groupId="sort"
               active={sortMode === "soonest"}
