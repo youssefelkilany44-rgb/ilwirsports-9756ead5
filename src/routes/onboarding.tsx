@@ -461,34 +461,44 @@ function OnboardingPage() {
             )}
 
             {step === 4 && (
-              <Step title="Jersey size" sub="So your club drop fits right.">
-                <div className="grid grid-cols-3 gap-2">
-                  {sizes.map((s) => {
-                    const on = picked.size === s;
-                    return (
-                      <button
+              <div className="relative">
+                <FinaleAtmosphere />
+                <Step title="Jersey size" sub="So your club drop fits right.">
+                  <div
+                    role="radiogroup"
+                    aria-label="Select your jersey size"
+                    className="grid grid-cols-3 gap-2.5"
+                  >
+                    {sizes.map((s, i) => (
+                      <SizeCard
                         key={s}
-                        onClick={() => setPicked({ ...picked, size: s })}
-                        className={cn(
-                          "rounded-2xl border py-5 font-display text-lg font-bold transition",
-                          on ? "border-gold bg-gold/15 text-gold" : "border-border bg-card text-pearl",
-                        )}
-                      >
-                        {s}
-                      </button>
-                    );
-                  })}
-                </div>
-              </Step>
+                        size={s}
+                        selected={picked.size === s}
+                        onSelect={() => {
+                          const wasSelected = picked.size === s;
+                          setPicked({ ...picked, size: wasSelected ? "" : s });
+                          track(
+                            wasSelected
+                              ? "onboarding_size_deselected"
+                              : "onboarding_size_selected",
+                            { size: s },
+                          );
+                        }}
+                        index={i}
+                      />
+                    ))}
+                  </div>
+                </Step>
+              </div>
             )}
           </motion.div>
         </AnimatePresence>
 
-        <div className="mt-6 flex items-center gap-2">
+        <div className="relative z-10 mt-6 flex items-center gap-2">
           {step > 0 && (
             <button
               onClick={() => setStep((s) => s - 1)}
-              className="rounded-full border border-border bg-card px-4 py-3 text-[12px] font-semibold uppercase tracking-[0.18em] text-mist"
+              className="rounded-full border border-border bg-card px-4 py-3 text-[12px] font-semibold uppercase tracking-[0.18em] text-mist transition hover:border-emerald-core/40"
             >
               Back
             </button>
@@ -496,18 +506,18 @@ function OnboardingPage() {
           {step < total - 1 ? (
             <button
               onClick={() => setStep((s) => s + 1)}
-              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft"
+              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition active:scale-[0.98]"
             >
               Continue <ArrowRight className="h-4 w-4" />
             </button>
           ) : (
-            <button
+            <FinaleCTA
+              busy={busy}
+              ready={
+                picked.sports.length > 0 && Boolean(picked.skill) && Boolean(picked.size)
+              }
               onClick={finish}
-              disabled={busy}
-              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-gold px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-onyx shadow-gold-soft disabled:opacity-60"
-            >
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />} Bismillah · enter ILWIR
-            </button>
+            />
           )}
         </div>
       </main>
