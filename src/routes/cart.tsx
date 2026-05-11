@@ -28,11 +28,38 @@ function CartPage() {
   });
   const mut = useMutation({
     mutationFn: (v: { id: string; quantity: number }) => updateItem({ data: v }),
+    // Optimistic update — adjust the cached cart immediately so taps feel instant.
+    onMutate: async (v) => {
+      await qc.cancelQueries({ queryKey: ["cart"] });
+      const prev = qc.getQueryData<any>(["cart"]);
+      if (prev) {
+        const items = (prev.items ?? [])
+          .map((it: any) =>
+            it.id === v.id ? { ...it, quantity: v.quantity } : it,
+          )
+          .filter((it: any) => it.quantity > 0);
+        const subtotal = items.reduce(
+          (a: number, it: any) =>
+            a +
+            (it.product_variants?.price_cents ??
+              it.product_variants?.products?.price_cents ??
+              0) *
+              it.quantity,
+          0,
+        );
+        const shipping = prev.shipping ?? 0;
+        qc.setQueryData(["cart"], { ...prev, items, subtotal, total: subtotal + shipping });
+      }
+      return { prev };
+    },
+    onError: (e: any, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["cart"], ctx.prev);
+      toast.error(e?.message ?? "Could not update cart");
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["cart"] }),
     onSuccess: (_d, v) => {
-      qc.invalidateQueries({ queryKey: ["cart"] });
       if (v.quantity === 0) toast.success("Removed from cart");
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not update cart"),
   });
 
   if (isLoading) return <FullPageLoader label="Loading cart" />;

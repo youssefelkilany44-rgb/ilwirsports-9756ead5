@@ -8,6 +8,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { getHomeFeed } from "@/lib/home.functions";
 import { normalizeHomeFeed, type HomeFeed } from "@/lib/home-feed";
+import { imgProps } from "@/lib/img";
 import {
   CheckCircle2,
   Trophy,
@@ -322,13 +323,13 @@ function HomePage() {
             >
               <div className="relative h-24 w-full overflow-hidden bg-graphite">
                 {c.banner_url && (
-                  <img src={c.banner_url} alt="" className="h-full w-full object-cover opacity-70" loading="lazy" />
+                  <img {...imgProps(c.banner_url, { width: 220, quality: 65 })} alt="" className="h-full w-full object-cover opacity-70" />
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-card to-transparent" />
               </div>
               <div className="-mt-8 flex items-center gap-3 p-4">
                 <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-border bg-graphite shadow-elegant">
-                  {c.logo_url && <img src={c.logo_url} alt="" className="h-full w-full object-cover" loading="lazy" />}
+                  {c.logo_url && <img {...imgProps(c.logo_url, { width: 56, quality: 70 })} alt="" className="h-full w-full object-cover" />}
                 </div>
                 <div className="min-w-0 flex-1 pt-3">
                   <p className="truncate font-display text-sm font-bold text-pearl">{c.name}</p>
@@ -393,7 +394,7 @@ function HomePage() {
                 >
                   <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
                     {img ? (
-                      <img src={img} alt="" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" loading="lazy" />
+                      <img {...imgProps(img, { width: 240, quality: 70 })} alt="" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
                     ) : (
                       <div className="grid h-full w-full place-items-center text-mist">
                         <ShoppingBag className="h-8 w-8" />

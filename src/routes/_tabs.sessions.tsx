@@ -1,7 +1,8 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { Search, Plus, MapPinned, Loader2, MapPin, Users, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listNearbySessions } from "@/lib/sessions.functions";
@@ -58,9 +59,16 @@ function SessionsPage() {
   });
 
   const fetchNearby = useServerFn(listNearbySessions);
-  const { data: sessions, isLoading } = useQuery({
+  const {
+    data,
+    isLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: ["nearby-sessions", { sportId, fee, when, query, lat: geo.lat, lng: geo.lng }],
-    queryFn: () =>
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
       fetchNearby({
         data: {
           lat: geo.lat,
@@ -70,12 +78,20 @@ function SessionsPage() {
           fee,
           when,
           query: query || null,
-          limit: 60,
+          limit: 30,
+          cursor: pageParam,
         },
-      }),
+      }) as any,
+    getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
+    placeholderData: (prev) => prev,
+    staleTime: 30_000,
   });
 
-  const list = sessions ?? [];
+  const list = useMemo<any[]>(
+    () => (data?.pages ?? []).flatMap((p: any) => p?.items ?? []),
+    [data],
+  );
+
   const mapMarkers = useMemo(
     () =>
       list
@@ -83,6 +99,21 @@ function SessionsPage() {
         .map((s: any) => ({ id: s.id, lat: s.lat, lng: s.lng, title: s.title })),
     [list],
   );
+
+  // Sentinel-based infinite scroll.
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!sentinelRef.current || !hasNextPage) return;
+    const el = sentinelRef.current;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !isFetchingNextPage) fetchNextPage();
+      },
+      { rootMargin: "400px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, list.length]);
 
   useEffect(() => {
     if (!highlight || !list.length) return;
@@ -158,35 +189,15 @@ function SessionsPage() {
         )}
       </section>
 
-      <section className="mt-6 space-y-3 px-5">
-        {isLoading && (
-          <div className="flex items-center justify-center py-10 text-mist">
-            <Loader2 className="h-5 w-5 animate-spin" />
-          </div>
-        )}
-        {!isLoading && list.length === 0 && (
-          <div className="rounded-3xl border border-border bg-card p-8 text-center">
-            <p className="font-display text-lg font-bold text-pearl">No sessions yet</p>
-            <p className="mt-1 text-sm text-mist">
-              Be the first to host one in your area.
-            </p>
-            <Link
-              to="/sessions/new"
-              className="mt-4 inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
-            >
-              Host a session
-            </Link>
-          </div>
-        )}
-        {list.map((s: any) => (
-          <SessionRow
-            key={s.id}
-            s={s}
-            highlighted={highlight === s.id}
-            innerRef={highlight === s.id ? highlightRef : undefined}
-          />
-        ))}
-      </section>
+      <SessionsList
+        list={list}
+        isLoading={isLoading}
+        highlight={highlight ?? null}
+        highlightRef={highlightRef}
+        sentinelRef={sentinelRef}
+        isFetchingNextPage={isFetchingNextPage}
+        hasNextPage={!!hasNextPage}
+      />
 
       <Link
         to="/sessions/new"
@@ -290,5 +301,99 @@ function SessionRow({
         </div>
       </div>
     </Link>
+  );
+}
+
+/**
+ * Window-virtualized session list. Only renders the rows currently in the
+ * viewport (plus a small overscan), so the page stays smooth even with
+ * thousands of paginated sessions in memory.
+ */
+function SessionsList({
+  list,
+  isLoading,
+  highlight,
+  highlightRef,
+  sentinelRef,
+  isFetchingNextPage,
+  hasNextPage,
+}: {
+  list: any[];
+  isLoading: boolean;
+  highlight: string | null;
+  highlightRef: React.MutableRefObject<HTMLAnchorElement | null>;
+  sentinelRef: React.MutableRefObject<HTMLDivElement | null>;
+  isFetchingNextPage: boolean;
+  hasNextPage: boolean;
+}) {
+  const parentRef = useRef<HTMLDivElement | null>(null);
+  const rowVirtualizer = useVirtualizer({
+    count: list.length,
+    getScrollElement: () => (typeof window !== "undefined" ? (document.scrollingElement as HTMLElement) : null),
+    estimateSize: () => 168, // px — typical SessionRow incl. spacing
+    overscan: 6,
+    measureElement: (el) => el.getBoundingClientRect().height,
+  });
+
+  if (isLoading && list.length === 0) {
+    return (
+      <section className="mt-6 space-y-3 px-5">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} className="h-40 animate-pulse rounded-3xl border border-border bg-card" />
+        ))}
+      </section>
+    );
+  }
+  if (!isLoading && list.length === 0) {
+    return (
+      <section className="mt-6 px-5">
+        <div className="rounded-3xl border border-border bg-card p-8 text-center">
+          <p className="font-display text-lg font-bold text-pearl">No sessions yet</p>
+          <p className="mt-1 text-sm text-mist">Be the first to host one in your area.</p>
+          <Link
+            to="/sessions/new"
+            className="mt-4 inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+          >
+            Host a session
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  const items = rowVirtualizer.getVirtualItems();
+  const totalSize = rowVirtualizer.getTotalSize();
+
+  return (
+    <section className="mt-6 px-5">
+      <div ref={parentRef} className="relative" style={{ height: totalSize }}>
+        {items.map((vi) => {
+          const s = list[vi.index];
+          if (!s) return null;
+          return (
+            <div
+              key={s.id}
+              data-index={vi.index}
+              ref={rowVirtualizer.measureElement}
+              className="absolute inset-x-0 pb-3"
+              style={{ transform: `translateY(${vi.start}px)` }}
+            >
+              <SessionRow
+                s={s}
+                highlighted={highlight === s.id}
+                innerRef={highlight === s.id ? highlightRef : undefined}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <div ref={sentinelRef} className="flex h-12 items-center justify-center">
+        {isFetchingNextPage ? (
+          <Loader2 className="h-4 w-4 animate-spin text-mist" />
+        ) : !hasNextPage && list.length > 0 ? (
+          <span className="text-[10px] uppercase tracking-[0.3em] text-mist">End of list</span>
+        ) : null}
+      </div>
+    </section>
   );
 }
