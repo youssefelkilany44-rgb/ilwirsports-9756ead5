@@ -157,6 +157,16 @@ function TournamentDetail() {
 
   return (
     <div className="min-h-screen pb-24">
+      <CompletionScene
+        open={!!registeredName}
+        tone="mixed"
+        eyebrow="Team registered"
+        title={registeredName ? `${registeredName} is in the bracket.` : ""}
+        subtitle="Sharpen your strategy. The first whistle is coming."
+        icon={Trophy}
+        autoCloseMs={1700}
+        onDone={() => setRegisteredName(null)}
+      />
       <div className="px-4 pt-6 flex items-center gap-3">
         <button onClick={() => history.back()} className="p-2 -ml-2">
           <ArrowLeft className="size-5" />
