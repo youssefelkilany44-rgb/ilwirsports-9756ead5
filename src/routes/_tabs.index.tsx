@@ -127,14 +127,48 @@ function fmtTime(iso: string) {
   }
 }
 
+function HomeSkeleton() {
+  return (
+    <div className="animate-pulse">
+      <section className="px-5 pt-5">
+        <div className="h-3 w-40 rounded bg-graphite" />
+        <div className="mt-3 h-8 w-3/4 rounded bg-graphite" />
+        <div className="mt-2 h-8 w-2/3 rounded bg-graphite" />
+      </section>
+      <section className="mx-5 mt-6 grid grid-cols-3 gap-2.5">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-16 rounded-2xl border border-border bg-card" />
+        ))}
+      </section>
+      <div className="mt-6 flex gap-3 overflow-hidden px-5">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-40 min-w-[260px] rounded-3xl border border-border bg-card" />
+        ))}
+      </div>
+      <div className="mx-5 mt-6 h-24 rounded-3xl border border-border bg-card" />
+      <div className="mt-6 flex gap-3 overflow-hidden px-5">
+        {[0, 1].map((i) => (
+          <div key={i} className="h-44 min-w-[220px] rounded-3xl border border-border bg-card" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function HomePage() {
   const fetchFeed = useServerFn(getHomeFeed);
   const { data, isLoading } = useQuery({
     queryKey: ["home-feed"],
     queryFn: () => fetchFeed({ data: {} as any }),
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+    placeholderData: (prev) => prev,
   });
 
-  if (isLoading || !data) {
+  if (isLoading && !data) {
+    return <HomeSkeleton />;
+  }
+  if (!data) {
     return (
       <div className="grid place-items-center py-20 text-mist">
         <Loader2 className="h-5 w-5 animate-spin" />

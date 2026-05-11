@@ -62,8 +62,11 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
           return failureCount < 2;
         },
         retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
-        staleTime: 30_000,
+        staleTime: 60_000,
+        gcTime: 10 * 60_000,
         refetchOnWindowFocus: false,
+        refetchOnReconnect: true,
+        placeholderData: (prev: unknown) => prev,
       },
       mutations: {
         retry: (failureCount, error) => {
