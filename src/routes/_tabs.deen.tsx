@@ -15,6 +15,7 @@ import { haptic, milestoneHaptic, setHapticEnabled } from "@/lib/haptics";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DuaSheet, type Dua, type DuaCategoryKey, type SwipeSensitivity } from "@/components/deen/DuaSheet";
+import { isAuthError } from "@/lib/query-client";
 import {
   BookOpen,
   Heart,
@@ -212,7 +213,14 @@ function DeenPage() {
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["deen-feed"],
-    queryFn: () => feedFn(),
+    queryFn: async () => {
+      try {
+        return await feedFn();
+      } catch (err) {
+        if (isAuthError(err)) return null as any;
+        throw err;
+      }
+    },
     retry: 1,
   });
 
@@ -299,7 +307,7 @@ function DeenPage() {
   const dhikr = dhikrLocal ?? settings?.dhikr_count ?? 0;
   const dhikrTarget = settings?.dhikr_target ?? 33;
 
-  const completed = data?.prayers.filter((p) => p.done).length ?? 0;
+  const completed = data?.prayers.filter((p: any) => p.done).length ?? 0;
   const streak = data?.streak ?? 0;
   const cards = (data?.cards ?? []) as Card[];
   const duas = (data?.duas ?? []) as Dua[];
@@ -370,7 +378,7 @@ function DeenPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const weekly = data?.weekly ?? [];
-  const weekMax = useMemo(() => Math.max(5, ...weekly.map((w) => w.count)), [weekly]);
+  const weekMax = useMemo(() => Math.max(5, ...weekly.map((w: any) => w.count)), [weekly]);
 
   if (isLoading) return <DeenSkeleton />;
 
@@ -460,7 +468,7 @@ function DeenPage() {
             <div className="mt-5 grid w-full grid-cols-5 gap-1.5">
               {PRAYER_META.map((p) => {
                 const isDone =
-                  data?.prayers.find((x) => x.key === p.key)?.done ?? false;
+                  data?.prayers.find((x: any) => x.key === p.key)?.done ?? false;
                 return (
                   <button
                     key={p.key}
@@ -506,7 +514,7 @@ function DeenPage() {
             </div>
 
             <div className="mt-4 flex h-16 items-end gap-1.5">
-              {weekly.map((w) => {
+              {weekly.map((w: any) => {
                 const h = Math.max(4, (w.count / weekMax) * 100);
                 const full = w.count === 5;
                 const label = new Date(w.date + "T00:00:00").toLocaleDateString(undefined, {
