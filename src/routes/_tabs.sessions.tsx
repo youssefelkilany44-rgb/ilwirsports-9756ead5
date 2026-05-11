@@ -386,6 +386,8 @@ function SessionsList({
     rendered: rowVirtualizer.getVirtualItems().length,
     total: list.length,
   }));
+
+  if (isLoading && list.length === 0) {
     return (
       <section className="mt-6 space-y-3 px-5">
         {[0, 1, 2, 3, 4].map((i) => (
