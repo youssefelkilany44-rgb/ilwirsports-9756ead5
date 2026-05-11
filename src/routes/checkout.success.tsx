@@ -27,8 +27,7 @@ function SuccessPage() {
     >
       <div className="flex flex-col gap-3">
         <PremiumButton
-          variant="primary"
-          tone="gold"
+          variant="gold"
           onClick={() => nav({ to: "/orders" })}
           className="w-full"
         >
