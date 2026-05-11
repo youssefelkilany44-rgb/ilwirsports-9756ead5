@@ -110,6 +110,7 @@ const DEFAULT_FORM = {
   game_template: null as null | "casual" | "king_stay" | "league" | "mini_playoff",
   min_games_per_team: null as number | null,
   include_host: true,
+  play_format: null as string | null,
 };
 
 function NewSessionPage() {
