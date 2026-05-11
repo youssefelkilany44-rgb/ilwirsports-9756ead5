@@ -1,0 +1,269 @@
+// Browser-side gallery helpers. All operations rely on Supabase RLS.
+import { supabase } from "@/integrations/supabase/client";
+import { compressImage } from "@/lib/image-compress";
+
+const BUCKET = "gallery-media";
+
+export type Album = {
+  id: string;
+  title: string;
+  description: string | null;
+  cover_url: string | null;
+  club_id: string | null;
+  session_id: string | null;
+  sponsor_id: string | null;
+  is_public: boolean;
+  created_by: string;
+  created_at: string;
+  item_count?: number;
+};
+
+export type GalleryItem = {
+  id: string;
+  album_id: string;
+  url: string;
+  caption: string | null;
+  is_video: boolean;
+  uploader_id: string;
+  storage_path: string | null;
+  tags: string[];
+  width: number | null;
+  height: number | null;
+  created_at: string;
+};
+
+export type Comment = {
+  id: string;
+  item_id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
+  author?: { display_name: string | null; avatar_url: string | null } | null;
+};
+
+export async function listAlbums(): Promise<Album[]> {
+  const { data, error } = await supabase
+    .from("gallery_albums")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Album[];
+}
+
+export async function getAlbum(id: string): Promise<Album> {
+  const { data, error } = await supabase
+    .from("gallery_albums")
+    .select("*")
+    .eq("id", id)
+    .single();
+  if (error) throw new Error(error.message);
+  return data as Album;
+}
+
+export async function createAlbum(input: {
+  title: string;
+  description?: string;
+  club_id?: string | null;
+  session_id?: string | null;
+}): Promise<Album> {
+  const { data: u } = await supabase.auth.getUser();
+  const userId = u.user?.id;
+  if (!userId) throw new Error("Sign in required");
+  const { data, error } = await supabase
+    .from("gallery_albums")
+    .insert({
+      title: input.title.trim().slice(0, 80),
+      description: input.description?.trim().slice(0, 500) ?? null,
+      club_id: input.club_id ?? null,
+      session_id: input.session_id ?? null,
+      created_by: userId,
+    })
+    .select("*")
+    .single();
+  if (error) throw new Error(error.message);
+  return data as Album;
+}
+
+export async function deleteAlbum(id: string) {
+  const { error } = await supabase.from("gallery_albums").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function listItems(albumId: string): Promise<GalleryItem[]> {
+  const { data, error } = await supabase
+    .from("gallery_items")
+    .select("*")
+    .eq("album_id", albumId)
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as GalleryItem[];
+}
+
+async function getImageDimensions(file: File): Promise<{ width: number; height: number } | null> {
+  try {
+    if (typeof createImageBitmap === "function") {
+      const bmp = await createImageBitmap(file);
+      const out = { width: bmp.width, height: bmp.height };
+      bmp.close?.();
+      return out;
+    }
+  } catch {}
+  return null;
+}
+
+export async function uploadItems(
+  albumId: string,
+  files: File[],
+  opts?: { caption?: string; tags?: string[]; onProgress?: (done: number, total: number) => void },
+): Promise<GalleryItem[]> {
+  const { data: u } = await supabase.auth.getUser();
+  const userId = u.user?.id;
+  if (!userId) throw new Error("Sign in required");
+
+  const out: GalleryItem[] = [];
+  let done = 0;
+  for (const raw of files) {
+    const isVideo = raw.type.startsWith("video/");
+    const file = isVideo ? raw : await compressImage(raw, { maxWidth: 1920, maxHeight: 1920, quality: 0.84 });
+    const dims = isVideo ? null : await getImageDimensions(file);
+
+    const ext = file.name.includes(".") ? file.name.split(".").pop() : isVideo ? "mp4" : "webp";
+    const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const path = `${userId}/${albumId}/${safeName}`;
+
+    const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, file, {
+      contentType: file.type || (isVideo ? "video/mp4" : "image/webp"),
+      cacheControl: "31536000",
+      upsert: false,
+    });
+    if (upErr) throw new Error(upErr.message);
+
+    const { data: pub } = supabase.storage.from(BUCKET).getPublicUrl(path);
+
+    const { data: item, error } = await supabase
+      .from("gallery_items")
+      .insert({
+        album_id: albumId,
+        url: pub.publicUrl,
+        storage_path: path,
+        caption: opts?.caption?.trim() || null,
+        tags: opts?.tags ?? [],
+        is_video: isVideo,
+        width: dims?.width ?? null,
+        height: dims?.height ?? null,
+        uploader_id: userId,
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    out.push(item as GalleryItem);
+    done++;
+    opts?.onProgress?.(done, files.length);
+  }
+
+  // Set cover if missing.
+  if (out.length) {
+    const { data: alb } = await supabase
+      .from("gallery_albums")
+      .select("cover_url")
+      .eq("id", albumId)
+      .maybeSingle();
+    if (!alb?.cover_url) {
+      const firstImg = out.find((i) => !i.is_video) ?? out[0];
+      await supabase.from("gallery_albums").update({ cover_url: firstImg.url }).eq("id", albumId);
+    }
+  }
+
+  return out;
+}
+
+export async function deleteItem(item: GalleryItem) {
+  if (item.storage_path) {
+    await supabase.storage.from(BUCKET).remove([item.storage_path]).catch(() => {});
+  }
+  const { error } = await supabase.from("gallery_items").delete().eq("id", item.id);
+  if (error) throw new Error(error.message);
+}
+
+export async function updateItemTags(itemId: string, tags: string[]) {
+  const clean = Array.from(
+    new Set(
+      tags
+        .map((t) => t.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "-").slice(0, 24))
+        .filter(Boolean),
+    ),
+  ).slice(0, 12);
+  const { error } = await supabase.from("gallery_items").update({ tags: clean }).eq("id", itemId);
+  if (error) throw new Error(error.message);
+  return clean;
+}
+
+export async function listComments(itemId: string): Promise<Comment[]> {
+  const { data, error } = await supabase
+    .from("gallery_comments")
+    .select("*")
+    .eq("item_id", itemId)
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as Comment[];
+  const ids = Array.from(new Set(rows.map((r) => r.user_id)));
+  if (!ids.length) return rows;
+  const { data: profs } = await supabase
+    .from("profiles")
+    .select("id, display_name, avatar_url")
+    .in("id", ids);
+  const map = new Map((profs ?? []).map((p) => [p.id, { display_name: p.display_name, avatar_url: p.avatar_url }]));
+  return rows.map((r) => ({ ...r, author: map.get(r.user_id) ?? null }));
+}
+
+export async function addComment(itemId: string, body: string): Promise<Comment> {
+  const { data: u } = await supabase.auth.getUser();
+  const userId = u.user?.id;
+  if (!userId) throw new Error("Sign in required");
+  const trimmed = body.trim().slice(0, 500);
+  if (!trimmed) throw new Error("Empty comment");
+  const { data, error } = await supabase
+    .from("gallery_comments")
+    .insert({ item_id: itemId, user_id: userId, body: trimmed })
+    .select("*")
+    .single();
+  if (error) throw new Error(error.message);
+  return data as Comment;
+}
+
+export async function deleteComment(id: string) {
+  const { error } = await supabase.from("gallery_comments").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function getLikeState(itemId: string): Promise<{ count: number; liked: boolean }> {
+  const { data: u } = await supabase.auth.getUser();
+  const userId = u.user?.id;
+  const [{ count }, mine] = await Promise.all([
+    supabase.from("gallery_likes").select("id", { count: "exact", head: true }).eq("item_id", itemId),
+    userId
+      ? supabase.from("gallery_likes").select("id").eq("item_id", itemId).eq("user_id", userId).maybeSingle()
+      : Promise.resolve({ data: null } as { data: null }),
+  ]);
+  return { count: count ?? 0, liked: Boolean((mine as { data: unknown }).data) };
+}
+
+export async function toggleLike(itemId: string): Promise<boolean> {
+  const { data: u } = await supabase.auth.getUser();
+  const userId = u.user?.id;
+  if (!userId) throw new Error("Sign in required");
+  const { data: existing } = await supabase
+    .from("gallery_likes")
+    .select("id")
+    .eq("item_id", itemId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (existing) {
+    await supabase.from("gallery_likes").delete().eq("id", existing.id);
+    return false;
+  }
+  await supabase.from("gallery_likes").insert({ item_id: itemId, user_id: userId });
+  return true;
+}
