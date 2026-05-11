@@ -157,6 +157,29 @@ function SessionDetailPage() {
 
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+      <CompletionScene
+        open={joinedScene === "joined"}
+        tone="emerald"
+        eyebrow="You're in"
+        title="Step on the pitch."
+        subtitle="Bismillah — your spot is locked. The squad is waiting in the chat."
+        icon={Trophy}
+        autoCloseMs={1700}
+        onDone={() => {
+          setJoinedScene(null);
+          navigate({ to: "/sessions/$sessionId/chat", params: { sessionId } });
+        }}
+      />
+      <CompletionScene
+        open={joinedScene === "waitlist"}
+        tone="gold"
+        eyebrow="Waitlist secured"
+        title="You're next in line."
+        subtitle="We'll ping you the moment a spot opens. Stay warm."
+        icon={Clock}
+        autoCloseMs={1700}
+        onDone={() => setJoinedScene(null)}
+      />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <Link to="/sessions" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist">
           <ArrowLeft className="h-4 w-4" />
