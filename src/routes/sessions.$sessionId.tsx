@@ -20,6 +20,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   cancelSession,
+  cancelSessionAccessRequest,
+  getMySessionAccessRequest,
   getSessionDetail,
   joinSession,
   leaveSession,
@@ -41,6 +43,7 @@ import {
   isPrivateAccessError,
 } from "@/lib/session-access";
 import { SessionInvitesSection } from "@/components/sessions/SessionInvitesSection";
+import { SessionAccessRequestsSection } from "@/components/sessions/SessionAccessRequestsSection";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -167,17 +170,45 @@ export function SessionDetailPage() {
   }
 
   const requestAccessFn = useServerFn(requestSessionAccess);
-  const [accessRequested, setAccessRequested] = useState(false);
+  const cancelAccessFn = useServerFn(cancelSessionAccessRequest);
+  const getMyAccessReqFn = useServerFn(getMySessionAccessRequest);
+  const isPrivateAccess = (s as any).access === "private";
+
+  const { data: myAccessReq } = useQuery({
+    queryKey: ["my-access-request", sessionId, me?.id],
+    queryFn: () => getMyAccessReqFn({ data: { session_id: sessionId } }),
+    enabled: !!me?.id && isPrivateAccess && me?.id !== s.host_id,
+  });
+  const myReqStatus = (myAccessReq as any)?.status as
+    | "pending"
+    | "approved"
+    | "rejected"
+    | "cancelled"
+    | undefined;
+
   async function doRequestAccess() {
     setActing(true);
     try {
       await requestAccessFn({ data: { session_id: sessionId } });
-      setAccessRequested(true);
       toast.success("Request sent", {
         description: "The host will review your request shortly.",
       });
+      qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me?.id] });
     } catch (e: any) {
       toast.error(e.message ?? "Could not send request");
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function doCancelRequest() {
+    setActing(true);
+    try {
+      await cancelAccessFn({ data: { session_id: sessionId } });
+      toast.success("Request withdrawn");
+      qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me?.id] });
+    } catch (e: any) {
+      toast.error(e.message ?? "Could not withdraw request");
     } finally {
       setActing(false);
     }
@@ -403,6 +434,9 @@ export function SessionDetailPage() {
       </section>
 
       {isHost && <SessionInvitesSection sessionId={sessionId} />}
+      {isHost && (s as any).access === "private" && (
+        <SessionAccessRequestsSection sessionId={sessionId} />
+      )}
 
       {(isHost || (myPart && myPart.status !== "waitlist")) && (
         <section className="mt-6 px-5">
@@ -494,21 +528,53 @@ export function SessionDetailPage() {
                     </a>
                   </>
                 ) : needsApproval ? (
-                  <>
-                    <PremiumButton
-                      variant="primary"
-                      size="md"
-                      onClick={doRequestAccess}
-                      loading={acting}
-                      disabled={acting || accessRequested || s.status === "cancelled"}
-                      className="w-full uppercase tracking-[0.22em]"
-                    >
-                      {accessRequested ? "Request sent" : "Request access"}
-                    </PremiumButton>
-                    <span className="text-center text-[11px] text-mist">
-                      Private session — the host approves each player.
-                    </span>
-                  </>
+                  myReqStatus === "pending" ? (
+                    <>
+                      <PremiumButton
+                        variant="ghost"
+                        size="md"
+                        onClick={doCancelRequest}
+                        loading={acting}
+                        disabled={acting}
+                        className="w-full uppercase tracking-[0.22em]"
+                      >
+                        Withdraw request
+                      </PremiumButton>
+                      <span className="text-center text-[11px] text-mist">
+                        Waiting for the host to approve your request…
+                      </span>
+                    </>
+                  ) : myReqStatus === "rejected" ? (
+                    <>
+                      <PremiumButton
+                        variant="ghost"
+                        size="md"
+                        disabled
+                        className="w-full uppercase tracking-[0.22em]"
+                      >
+                        Request declined
+                      </PremiumButton>
+                      <span className="text-center text-[11px] text-mist">
+                        The host declined your access request.
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <PremiumButton
+                        variant="primary"
+                        size="md"
+                        onClick={doRequestAccess}
+                        loading={acting}
+                        disabled={acting || s.status === "cancelled"}
+                        className="w-full uppercase tracking-[0.22em]"
+                      >
+                        Request access
+                      </PremiumButton>
+                      <span className="text-center text-[11px] text-mist">
+                        Private session — the host approves each player.
+                      </span>
+                    </>
+                  )
                 ) : (
                   <>
                     <PremiumButton
