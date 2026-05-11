@@ -389,13 +389,26 @@ function OnboardingPage() {
 
             {step === 2 && (
               <Step title="Skill level" sub="Be honest. Workrate beats hype.">
-                <div className="space-y-2.5">
+                <div
+                  role="radiogroup"
+                  aria-label="Select your skill level"
+                  className="space-y-2.5"
+                >
                   {skillMeta.map((m, i) => (
                     <SkillCard
                       key={m.name}
                       meta={m}
                       selected={picked.skill === m.name}
-                      onSelect={() => setPicked({ ...picked, skill: m.name })}
+                      onSelect={() => {
+                        const wasSelected = picked.skill === m.name;
+                        setPicked({ ...picked, skill: wasSelected ? "" : m.name });
+                        track(
+                          wasSelected
+                            ? "onboarding_skill_deselected"
+                            : "onboarding_skill_selected",
+                          { tier: m.name, level: m.level },
+                        );
+                      }}
                       index={i}
                     />
                   ))}
