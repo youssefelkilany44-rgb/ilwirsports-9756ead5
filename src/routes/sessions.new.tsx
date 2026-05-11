@@ -333,6 +333,9 @@ function NewSessionPage() {
           visibility: form.visibility,
           min_skill: form.min_skill === "any" ? null : form.min_skill,
           recurrence_rule: form.recurrence_rule,
+          game_template: form.game_template,
+          min_games_per_team: form.min_games_per_team,
+          include_host: form.include_host,
         },
       });
 
