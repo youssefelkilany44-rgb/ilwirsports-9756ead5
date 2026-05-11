@@ -102,6 +102,8 @@ describe("cart optimistic rollback", () => {
     render(withClient(qc, <CartHarness qc={qc} fail={true} />));
     await waitFor(() => expect(screen.getByTestId("qty").textContent).toBe("2"));
     fireEvent.click(screen.getByText("bump"));
+    // The cache flips optimistically inside onMutate (before mutationFn).
+    expect(qc.getQueryData<any>(["cart"])?.items?.[0]?.quantity).toBe(5);
     // After the rejection, the snapshot must be restored.
     await waitFor(() => expect(screen.getByTestId("qty").textContent).toBe("2"));
     expect(screen.getByTestId("subtotal").textContent).toBe("2000");
