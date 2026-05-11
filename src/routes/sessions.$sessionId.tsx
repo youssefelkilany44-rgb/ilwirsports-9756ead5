@@ -30,6 +30,7 @@ import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingMod
 import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
+import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
 
