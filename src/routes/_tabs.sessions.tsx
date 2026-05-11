@@ -463,6 +463,7 @@ function SessionsList({
     );
   }
   if (!isLoading && list.length === 0) {
+    if (lapsed) return <AuthLapseEmpty />;
     return (
       <section className="mt-6 px-5">
         <div className="rounded-3xl border border-border bg-card p-8 text-center">
