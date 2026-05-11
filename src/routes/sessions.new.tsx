@@ -942,23 +942,25 @@ function SettingsStep({
         )}
       </Field>
 
-      <Field label="Access">
+      <Field label="Visibility & Access">
         <div className="grid grid-cols-2 gap-1.5">
-          <Pill
-            active={form.visibility === "public"}
-            onClick={() => update({ visibility: "public" })}
-            icon={<Globe2 className="h-3.5 w-3.5" />}
-          >
-            Open session
-          </Pill>
-          <Pill
-            active={form.visibility === "private"}
-            onClick={() => update({ visibility: "private" })}
-            icon={<Lock className="h-3.5 w-3.5" />}
-          >
-            Private
-          </Pill>
+          {VIS.map((opt) => {
+            const Icon = opt.icon;
+            return (
+              <Pill
+                key={opt.v}
+                active={form.visibility === opt.v}
+                onClick={() => update({ visibility: opt.v })}
+                icon={<Icon className="h-3.5 w-3.5" />}
+              >
+                {opt.l}
+              </Pill>
+            );
+          })}
         </div>
+        <p className="mt-1.5 text-[11px] text-mist">
+          {VIS.find((v) => v.v === form.visibility)?.hint}
+        </p>
       </Field>
 
       <Field label="Skill level">
