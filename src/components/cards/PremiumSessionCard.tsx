@@ -72,6 +72,7 @@ export type PremiumSession = {
   energy?: "hot" | "buzzing" | "warm" | "quiet" | null;
   game_template?: "casual" | "king_stay" | "league" | "mini_playoff" | null;
   min_games_per_team?: number | null;
+  include_host?: boolean | null;
   sports?: { name?: string | null; slug?: string | null } | null;
 };
 
