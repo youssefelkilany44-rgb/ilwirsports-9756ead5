@@ -14,6 +14,7 @@ import { useScrollFps } from "@/lib/perf";
 import { withAuthFallback, withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
+import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
