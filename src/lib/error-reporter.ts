@@ -33,7 +33,7 @@ export async function reportClientError(p: ReportPayload): Promise<void> {
       message: p.message.slice(0, 2000),
       stack: p.stack ? p.stack.slice(0, 8000) : null,
       user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
-      context: p.context ?? {},
+      context: (p.context ?? {}) as any,
     });
   } catch (e) {
     // Don't let reporter errors break the app
