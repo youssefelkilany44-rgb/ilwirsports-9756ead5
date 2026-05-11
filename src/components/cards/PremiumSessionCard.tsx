@@ -496,18 +496,34 @@ export function PremiumSessionCard({
             <button
               type="button"
               onClick={handleMatch}
+              aria-label="Start matching with these filters"
               className="inline-flex items-center gap-1 rounded-full border border-border bg-[var(--surface-glass)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-pearl backdrop-blur transition-colors hover:[border-color:color-mix(in_oklab,var(--card-glow)_55%,transparent)]"
             >
               <Sparkles className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
-              Match
+              Start matching
             </button>
 
-            <JoinPill
-              joinState={joinState}
-              full={full}
-              errorMsg={errorMsg}
-              onClick={handleJoin}
-            />
+            <div className="flex flex-col items-end gap-0.5">
+              <JoinPill
+                joinState={joinState}
+                full={full}
+                errorMsg={errorMsg}
+                onClick={handleJoin}
+              />
+              <AnimatePresence>
+                {joinState === "error" && errorMsg && (
+                  <motion.span
+                    key="err-cap"
+                    initial={{ opacity: 0, y: -2 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="text-[9px] uppercase tracking-[0.18em] text-rose-400"
+                  >
+                    {errorMsg}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
       </div>
