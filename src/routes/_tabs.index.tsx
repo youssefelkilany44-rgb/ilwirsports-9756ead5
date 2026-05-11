@@ -1,9 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { LiveNearYou } from "@/components/LiveNearYou";
 import { SectionHeader } from "@/components/SectionHeader";
+import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { getHomeFeed } from "@/lib/home.functions";
+import { normalizeHomeFeed, type HomeFeed } from "@/lib/home-feed";
 import {
   CheckCircle2,
   Trophy,
@@ -13,6 +15,7 @@ import {
   Users,
   Loader2,
   ShoppingBag,
+  AlertTriangle,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_tabs/")({
