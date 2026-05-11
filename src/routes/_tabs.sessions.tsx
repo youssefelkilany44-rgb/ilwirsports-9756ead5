@@ -20,6 +20,10 @@ export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
     highlight: typeof s.highlight === "string" ? s.highlight : undefined,
     filter: typeof s.filter === "string" ? s.filter : undefined,
+    sport: typeof s.sport === "string" ? s.sport : undefined,
+    skill: typeof s.skill === "string" ? s.skill : undefined,
+    gender: typeof s.gender === "string" ? s.gender : undefined,
+    tag: typeof s.tag === "string" ? s.tag : undefined,
   }),
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
