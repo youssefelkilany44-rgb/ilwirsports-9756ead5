@@ -1,30 +1,32 @@
-## Problem
+# Fix: home page returning the white SSR error fallback
 
-The home page (`/`) crashes with `Cannot read properties of undefined (reading 'sessions')` at `src/routes/_tabs.index.tsx`. The error originates from accessing `stats.sessions` (line 85) when the `stats` field on the home feed response is undefined — the server function `getHomeFeed` should always return a `stats` object, but if the underlying Supabase queries fail or the response shape drifts, the destructured fields are undefined and the render crashes.
+## Root cause
 
-## Fix
+- `src/routes/_tabs.tsx` `beforeLoad` skips the auth check on the server (`if (typeof window === "undefined") return`), so unauthenticated traffic reaches `/_tabs/index` during SSR.
+- `/_tabs/index.tsx` triggers `getHomeFeed`, a server function guarded by `requireSupabaseAuth`. Without a session it throws `401 Unauthorized` (visible in network logs), which the worker normalizes to the catastrophic-error HTML page shown in the screenshot.
 
-Make the destructuring in `HomePage` defensive so a missing/partial response from `getHomeFeed` falls back to safe defaults and the page renders empty states instead of throwing.
+## Plan
 
-Change in `src/routes/_tabs.index.tsx` (~lines 54–64):
+1. **Make `_tabs` redirect unauthenticated users on every render path**
+   - Remove the `typeof window === "undefined"` early return in `src/routes/_tabs.tsx` `beforeLoad`.
+   - Use `getSupabaseServerClient` (or the existing server-fn header helper) so `beforeLoad` can read the auth cookie during SSR and `throw redirect({ to: "/login" })` when no session exists.
+   - Result: SSR for `/` either renders an authenticated tree or 302s to `/login` — it never tries to call protected server fns without credentials.
 
-```tsx
-const {
-  sessions = [],
-  liveCount = 0,
-  liveSessionId = null,
-  clubs = [],
-  products = [],
-  sponsors = [],
-  whatsapp = [],
-  stats = { sessions: 0, mvps: 0 },
-  featuredTournament = null,
-} = (data ?? {}) as any;
-```
+2. **Guard the home feed query so it can never crash the route**
+   - In `src/routes/_tabs.index.tsx` add an `enabled` flag tied to a lightweight `useAuth()` check so `useQuery(["home-feed"])` only fires once a session exists.
+   - Wrap the `queryFn` in try/catch; on auth errors (401/403) return the empty `HomeFeed` shape from `normalizeHomeFeed(null)` instead of throwing, so the existing `ReportingErrorBoundary` is reserved for real bugs.
+   - Pass `retry: (count, err) => !isAuthError(err) && count < 2` to avoid retry storms on 401.
 
-No other files need changes. Existing empty-state branches already cover the zero/empty cases.
+3. **Surface a friendly empty state instead of the crash**
+   - When `enabled` is false (no session yet) render the existing `HomeSkeleton` instead of the spinner-only branch so the layout stays stable until redirect kicks in.
 
-## Verification
+4. **Verify**
+   - Use `browser--navigate_to_sandbox` and reload `/` in both signed-out and signed-in states; confirm signed-out goes to `/login` and signed-in renders the feed.
+   - Run `bunx vitest run` (existing home-feed + query-keys regression tests must still pass).
 
-- Reload `/` — page renders without the error overlay.
-- If `getHomeFeed` returns a partial payload, individual sections display their empty states.
+## Files touched
+
+- `src/routes/_tabs.tsx` — server-aware auth guard in `beforeLoad`.
+- `src/routes/_tabs.index.tsx` — `enabled` + safe-fallback `queryFn` for the `home-feed` query.
+
+No schema changes, no new dependencies, no UI redesign.
