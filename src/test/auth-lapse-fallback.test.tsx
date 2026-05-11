@@ -87,122 +87,115 @@ function GenericHarness({
   return <p>data:{JSON.stringify(data)}</p>;
 }
 
-function NullableHarness<T>({
-  queryKey,
-  queryFn,
-  renderEmpty,
-  renderData,
-}: {
-  queryKey: unknown[];
-  queryFn: () => Promise<T | null>;
-  renderEmpty: () => React.ReactNode;
-  renderData: (v: T) => React.ReactNode;
-}) {
-  const { data, isLoading } = useQuery({ queryKey, queryFn });
-  if (isLoading) return <div>loading…</div>;
-  if (data == null) return <>{renderEmpty()}</>;
-  return <>{renderData(data)}</>;
-}
-
 // ---------- Per-query cases -------------------------------------------------
 
-const CASES = [
+type Case = {
+  name: string;
+  key: unknown[];
+  server: ReturnType<typeof vi.fn>;
+  status: number;
+  array?: boolean;
+  fallback?: any;
+  isEmpty: (data: any) => boolean;
+  emptyText: string;
+};
+
+const CASES: Case[] = [
   {
     name: "cart",
     key: ["cart"],
-    server: vi.fn(async () => {
-      throw new HttpError(401, "Unauthorized");
-    }),
-    fallback: { items: [] as any[], subtotal: 0, total: 0, shipping: 0 },
+    server: vi.fn(async () => { throw new HttpError(401); }),
+    status: 401,
+    fallback: { items: [], subtotal: 0, total: 0, shipping: 0 },
+    isEmpty: (d) => !d || (d.items?.length ?? 0) === 0,
     emptyText: "your cart is empty",
   },
   {
     name: "my-clubs",
     key: ["my-clubs"],
-    server: vi.fn(async () => {
-      throw new HttpError(403, "Forbidden");
-    }),
+    server: vi.fn(async () => { throw new HttpError(403); }),
+    status: 403,
     array: true,
+    isEmpty: (d) => (d?.length ?? 0) === 0,
     emptyText: "no clubs yet",
   },
   {
     name: "clubs",
     key: ["clubs", ""],
-    server: vi.fn(async () => {
-      throw new HttpError(401, "Unauthorized");
-    }),
+    server: vi.fn(async () => { throw new HttpError(401); }),
+    status: 401,
     array: true,
+    isEmpty: (d) => (d?.length ?? 0) === 0,
     emptyText: "no clubs yet",
   },
   {
     name: "deen-feed",
     key: ["deen-feed"],
-    server: vi.fn(async () => {
-      throw new HttpError(401, "Unauthorized");
-    }),
-    fallback: null,
+    server: vi.fn(async () => { throw new HttpError(401); }),
+    status: 401,
+    isEmpty: (d) => d == null,
     emptyText: "session expired",
   },
   {
     name: "my-orders",
     key: ["my-orders"],
-    server: vi.fn(async () => {
-      throw new HttpError(401, "Unauthorized");
-    }),
+    server: vi.fn(async () => { throw new HttpError(401); }),
+    status: 401,
     array: true,
+    isEmpty: (d) => (d?.length ?? 0) === 0,
     emptyText: "you have no orders",
   },
   {
     name: "nearby-sessions",
     key: ["nearby-sessions", { sportId: null }],
-    server: vi.fn(async () => {
-      throw new HttpError(401, "Unauthorized");
-    }),
+    server: vi.fn(async () => { throw new HttpError(401); }),
+    status: 401,
     fallback: { items: [], nextCursor: null },
+    isEmpty: (d) => !d || (d.items?.length ?? 0) === 0,
     emptyText: "no sessions",
   },
   {
     name: "sports",
     key: ["sports"],
-    server: vi.fn(async () => {
-      throw new HttpError(403, "Forbidden");
-    }),
+    server: vi.fn(async () => { throw new HttpError(403); }),
+    status: 403,
     array: true,
+    isEmpty: (d) => (d?.length ?? 0) === 0,
     emptyText: "no sports",
   },
-] as const;
+];
 
 describe("Authenticated queries: 401 / 403 fallback contract", () => {
   for (const c of CASES) {
-    it(`[${c.name}] resolves to safe empty state on 401/403 (no error boundary)`, async () => {
+    it(`[${c.name}] resolves to safe empty state on ${c.status} (no error boundary)`, async () => {
       const qc = makeClient();
 
-      // Build the queryFn the route would use.
-      const wrapped =
-        "array" in c
-          ? withAuthFallbackArray<any>(c.server as any)
-          : withAuthFallback<any>(c.server as any, () =>
-              (c as any).fallback,
-            );
+      const wrapped = c.array
+        ? withAuthFallbackArray<any>(c.server as any)
+        : c.fallback === undefined
+          ? withAuthFallback<any>(c.server as any)
+          : withAuthFallback<any>(c.server as any, () => c.fallback);
 
-      const ui =
-        "array" in c ? (
-          <QueryHarness
-            queryKey={c.key as any}
-            queryFn={wrapped as any}
-            renderEmpty={() => <p>{c.emptyText}</p>}
-            renderItem={(v: any, i) => <li key={i}>{String(v)}</li>}
-          />
-        ) : (
-          <NullableHarness
-            queryKey={c.key as any}
-            queryFn={wrapped as any}
-            renderEmpty={() => <p>{c.emptyText}</p>}
-            renderData={(v: any) => <p>data:{JSON.stringify(v)}</p>}
-          />
-        );
+      renderWith(
+        qc,
+        <GenericHarness
+          queryKey={c.key}
+          queryFn={wrapped as any}
+          isEmpty={c.isEmpty}
+          emptyText={c.emptyText}
+        />,
+      );
 
-      // Render must not throw — if throwOnError leaked the auth error to
+      await waitFor(() => {
+        expect(screen.getByText(c.emptyText)).toBeTruthy();
+      });
+
+      // Server fn called exactly once — no retry storm.
+      expect(c.server).toHaveBeenCalledTimes(1);
+      // Auth-lapse flag now set globally.
+      expect(isAuthLapsed()).toBe(true);
+    });
+  }
       // an error boundary, this would surface as an uncaught render.
       const errors: unknown[] = [];
       const origConsoleError = console.error;
