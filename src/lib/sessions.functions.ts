@@ -19,6 +19,7 @@ const SessionInput = z.object({
   fee_cents: z.number().int().min(0).max(100000).default(0),
   currency: z.string().default("MYR"),
   visibility: z.enum(["public", "private", "club", "unlisted"]).default("public"),
+  access: z.enum(["open", "private"]).default("open"),
   min_skill: z.enum(["beginner", "intermediate", "advanced", "pro"]).optional().nullable(),
   recurrence_rule: z.string().optional().nullable(),
   game_template: z.enum(["casual", "king_stay", "league", "mini_playoff"]).optional().nullable(),
