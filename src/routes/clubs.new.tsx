@@ -62,7 +62,7 @@ function NewClubPage() {
         },
       });
       toast.success("Club created. Lead from the front.");
-      navigate({ to: "/clubs/$clubId", params: { clubId: club.id } });
+      setCompletion({ id: club.id, name: name.trim() });
     } catch (e: any) {
       toast.error(e?.message ?? "Could not create club");
     } finally {
