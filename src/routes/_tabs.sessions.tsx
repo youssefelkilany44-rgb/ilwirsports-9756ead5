@@ -80,7 +80,7 @@ function SessionsPage() {
   const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">("any");
   const [skill, setSkill] = useState<"any" | "beginner" | "intermediate" | "advanced" | "pro">("any");
   const [gender, setGender] = useState<"any" | "male" | "female">("any");
-  const [visibility, setVisibility] = useState<"any" | "public" | "private" | "club">("any");
+  const [visibility, setVisibility] = useState<"any" | "public" | "club">("any");
   const [radiusKm, setRadiusKm] = useState<number>(50);
   const [barakah, setBarakah] = useState<boolean>(false);
   const [liveOnly, setLiveOnly] = useState<boolean>(false);
