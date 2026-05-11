@@ -93,7 +93,7 @@ beforeEach(() => {
 
 describe("onboarding step timing events", () => {
   it("fires step_1..step_5 timing exactly once each with non-negative duration_ms", () => {
-    const sim = setupSimulator();
+    const sim = setupSimulator(1_000_000);
     sim.setPicked(["Football", "Futsal"]);
     let t = 1_000_000;
     // Walk through every step transition.
@@ -113,7 +113,7 @@ describe("onboarding step timing events", () => {
   });
 
   it("does not double-fire step_N_timing when re-entering the same step", () => {
-    const sim = setupSimulator();
+    const sim = setupSimulator(1_000_000);
     let t = 2_000_000;
     sim.enterStep(1, (t += 30));
     sim.enterStep(0, (t += 30)); // back
@@ -126,7 +126,7 @@ describe("onboarding step timing events", () => {
 
 describe("sport_selection_start / sport_selection_complete", () => {
   it("fires start and complete exactly once per attempt with correct payload", () => {
-    const sim = setupSimulator();
+    const sim = setupSimulator(1_000_000);
     const chosen = ["Football", "Basketball", "Cycling"];
     sim.setPicked(chosen);
     let t = 3_000_000;
@@ -147,7 +147,7 @@ describe("sport_selection_start / sport_selection_complete", () => {
   });
 
   it("backstops sport_selection_complete at submit if user never left step 1", () => {
-    const sim = setupSimulator();
+    const sim = setupSimulator(1_000_000);
     sim.setPicked(["Football"]);
     let t = 4_000_000;
     sim.enterStep(1, (t += 20));
