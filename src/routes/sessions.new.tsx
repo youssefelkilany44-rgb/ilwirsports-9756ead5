@@ -1109,19 +1109,26 @@ function ReviewStep({
 function Field({
   label,
   hint,
+  error,
   children,
 }: {
   label: string;
   hint?: string;
+  error?: string | null;
   children: React.ReactNode;
 }) {
   return (
     <label className="block">
       <div className="mb-1.5 flex items-baseline justify-between">
         <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">{label}</span>
-        {hint && <span className="text-[10px] text-mist/70">{hint}</span>}
+        {hint && !error && <span className="text-[10px] text-mist/70">{hint}</span>}
       </div>
       {children}
+      {error && (
+        <p className="mt-1.5 text-[11px] font-medium text-destructive" role="alert">
+          {error}
+        </p>
+      )}
     </label>
   );
 }
