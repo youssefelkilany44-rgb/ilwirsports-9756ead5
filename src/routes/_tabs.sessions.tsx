@@ -381,7 +381,11 @@ function SessionsList({
     measureElement: (el) => el.getBoundingClientRect().height,
   });
 
-  if (isLoading && list.length === 0) {
+  // Track scroll FPS + virtualization effectiveness for this list.
+  useScrollFps("sessions-list", () => ({
+    rendered: rowVirtualizer.getVirtualItems().length,
+    total: list.length,
+  }));
     return (
       <section className="mt-6 space-y-3 px-5">
         {[0, 1, 2, 3, 4].map((i) => (
