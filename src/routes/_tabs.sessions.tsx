@@ -234,7 +234,7 @@ function SessionsPage() {
               data: {
                 lat: geo.lat,
                 lng: geo.lng,
-                radius_km: 100,
+                radius_km: radiusKm,
                 sport_id: sportId,
                 fee: v.fee,
                 when: v.when,
