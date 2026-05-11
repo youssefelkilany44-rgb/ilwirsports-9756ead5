@@ -38,7 +38,7 @@ vi.mock("framer-motion", () => {
 });
 
 import { PremiumSessionCard, type PremiumSession } from "@/components/cards/PremiumSessionCard";
-import { sanitizePlayFormat } from "@/lib/sessions.functions";
+import { sanitizePlayFormat } from "@/lib/play-format";
 
 const base: PremiumSession = {
   id: "s1",
