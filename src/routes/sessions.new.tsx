@@ -970,20 +970,6 @@ function SettingsStep({
         </div>
       </Field>
 
-      <Field label="Skill access">
-        <div className="grid grid-cols-3 gap-1.5">
-          {ACCESS.map((a) => (
-            <Pill
-              key={a.v}
-              active={form.access === a.v}
-              onClick={() => update({ access: a.v })}
-            >
-              {a.l}
-            </Pill>
-          ))}
-        </div>
-      </Field>
-
       <Field label="Gender">
         <div className="grid grid-cols-3 gap-1.5">
           {GENDER.map((g) => (
