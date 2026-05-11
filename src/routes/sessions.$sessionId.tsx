@@ -140,7 +140,14 @@ export function SessionDetailPage() {
     } catch (e: any) {
       // Roll back optimistic update.
       if (prev) qc.setQueryData(["session", sessionId], prev);
-      toast.error(e.message);
+      if (isPrivateAccessError(e?.message)) {
+        toast.error("Invite required", {
+          description:
+            "This is a private session. Ask the host for an invite link to join.",
+        });
+      } else {
+        toast.error(e.message);
+      }
     } finally {
       setActing(false);
     }
