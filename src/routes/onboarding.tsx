@@ -171,6 +171,10 @@ function OnboardingPage() {
       sportSelectionStarted.current = true;
       track("sport_selection_start", { available: sportsList.length });
     }
+    if (step === 2 && !skillSelectionStarted.current) {
+      skillSelectionStarted.current = true;
+      track("skill_selection_start", { available: skillMeta.length });
+    }
     // Fire timing for the step we just LEFT (prevStep), capped to once each.
     const left = prevStep.current;
     if (left !== step && !stepTimedFired.current.has(left)) {
@@ -186,10 +190,19 @@ function OnboardingPage() {
           duration_ms: dur,
         });
       }
+      // Skill picker complete fires the first time the user moves off step 2.
+      if (left === 2 && !skillSelectionCompleted.current) {
+        skillSelectionCompleted.current = true;
+        track("skill_selection_complete", {
+          tier: picked.skill || null,
+          selected: Boolean(picked.skill),
+          duration_ms: dur,
+        });
+      }
     }
     stepEnteredAt.current = Date.now();
     prevStep.current = step;
-  }, [step, picked.sports]);
+  }, [step, picked.sports, picked.skill]);
 
   // Idempotency for completion: ref guards same-tab double-taps, the
   // `onboarded` profile flag guards reloads / different devices, and
