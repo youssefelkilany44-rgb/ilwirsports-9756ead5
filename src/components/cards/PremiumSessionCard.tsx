@@ -36,6 +36,8 @@ import {
   Sparkles,
   ChevronRight,
   Calendar,
+  Zap,
+  Wand2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
@@ -63,7 +65,11 @@ export type PremiumSession = {
   tags?: string[] | null;
   distance_km?: number | null;
   host_name?: string | null;
+  host_avatar_url?: string | null;
   is_host?: boolean | null;
+  ai_pick?: boolean | null;
+  ai_reason?: string | null;
+  energy?: "hot" | "buzzing" | "warm" | "quiet" | null;
   sports?: { name?: string | null; slug?: string | null } | null;
 };
 
@@ -173,7 +179,26 @@ export function PremiumSessionCard({
   const almostFull = !full && pct >= 70;
 
   const startMs = new Date(s.start_at).getTime();
+  const minsToStart = Math.round((startMs - Date.now()) / 60000);
   const isLive = startMs - Date.now() <= 90 * 60 * 1000 && startMs - Date.now() > -3600 * 1000;
+
+  // Energy: hot (live or fast-filling soon), buzzing (>=60% full), warm (>=30%), quiet
+  const energy: "hot" | "buzzing" | "warm" | "quiet" =
+    s.energy ??
+    (isLive || (pct >= 50 && minsToStart < 180)
+      ? "hot"
+      : pct >= 60
+        ? "buzzing"
+        : pct >= 30
+          ? "warm"
+          : "quiet");
+  const energyMeta: Record<typeof energy, { label: string; bg: string; fg: string; pulse?: boolean }> = {
+    hot:     { label: "Hot",     bg: "color-mix(in oklab, oklch(0.70 0.20 25) 22%, transparent)", fg: "oklch(0.88 0.15 25)", pulse: true },
+    buzzing: { label: "Buzzing", bg: "color-mix(in oklab, var(--gold) 18%, transparent)",          fg: "var(--gold)" },
+    warm:    { label: "Warm",    bg: "var(--card-soft)",                                            fg: "var(--card-glow)" },
+    quiet:   { label: "Chill",   bg: "var(--surface-glass)",                                        fg: "var(--mist)" },
+  } as const;
+  const eMeta = energyMeta[energy];
 
   const fee = (s.fee_cents ?? 0) > 0
     ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)}`
@@ -309,7 +334,42 @@ export function PremiumSessionCard({
 
           <div className="min-w-0 flex-1">
             {/* Photo-1 style emoji-rich title line */}
-            <h3 className="font-display text-[15px] font-bold leading-tight text-pearl">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {s.ai_pick && (
+                <motion.span
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={transitions.spring}
+                  aria-label="AI recommended for you"
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em]"
+                  style={{
+                    background: "linear-gradient(135deg, color-mix(in oklab, var(--gold) 28%, transparent), color-mix(in oklab, var(--card-glow) 24%, transparent))",
+                    color: "var(--gold)",
+                    boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--gold) 40%, transparent)",
+                  }}
+                >
+                  <Wand2 className="h-2.5 w-2.5" /> AI Pick
+                </motion.span>
+              )}
+              <motion.span
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={transitions.spring}
+                aria-label={`Energy: ${eMeta.label}`}
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em]"
+                style={{ background: eMeta.bg, color: eMeta.fg }}
+              >
+                <Zap className="h-2.5 w-2.5" />
+                {eMeta.label}
+                {eMeta.pulse && (
+                  <span className="relative inline-flex h-1.5 w-1.5">
+                    <span className="absolute inset-0 rounded-full" style={{ background: eMeta.fg }} />
+                    <span className="absolute inset-0 animate-ping rounded-full" style={{ background: eMeta.fg }} />
+                  </span>
+                )}
+              </motion.span>
+            </div>
+            <h3 className="mt-1 font-display text-[15px] font-bold leading-tight text-pearl">
               <span aria-hidden className="mr-1">{emoji}</span>
               <span className="truncate">{s.title}</span>
             </h3>
@@ -367,9 +427,36 @@ export function PremiumSessionCard({
             )}
           </p>
           {s.host_name && (
-            <p className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.18em] text-mist">
+            <p className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-mist">
+              {s.host_avatar_url ? (
+                <img
+                  src={s.host_avatar_url}
+                  alt=""
+                  className="h-4 w-4 rounded-full object-cover ring-1 ring-[color:var(--card-glow)]/40"
+                />
+              ) : (
+                <span
+                  aria-hidden
+                  className="grid h-4 w-4 place-items-center rounded-full text-[8px] font-bold"
+                  style={{ background: "var(--card-soft)", color: "var(--card-glow)" }}
+                >
+                  {s.host_name.charAt(0).toUpperCase()}
+                </span>
+              )}
               {s.is_host ? <Crown className="h-2.5 w-2.5 text-gold" /> : null}
               Hosted by <span className="text-pearl/80">{s.host_name}</span>
+            </p>
+          )}
+          {s.ai_pick && s.ai_reason && (
+            <p
+              className="mt-1 flex items-start gap-1.5 rounded-lg px-2 py-1 text-[10px] leading-snug"
+              style={{
+                background: "color-mix(in oklab, var(--gold) 8%, transparent)",
+                color: "var(--gold)",
+              }}
+            >
+              <Wand2 className="mt-0.5 h-2.5 w-2.5 shrink-0" />
+              <span className="font-medium normal-case tracking-normal">{s.ai_reason}</span>
             </p>
           )}
         </div>
