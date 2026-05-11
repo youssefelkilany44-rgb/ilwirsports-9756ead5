@@ -307,7 +307,7 @@ function DeenPage() {
   const dhikr = dhikrLocal ?? settings?.dhikr_count ?? 0;
   const dhikrTarget = settings?.dhikr_target ?? 33;
 
-  const completed = data?.prayers.filter((p) => p.done).length ?? 0;
+  const completed = data?.prayers.filter((p: any) => p.done).length ?? 0;
   const streak = data?.streak ?? 0;
   const cards = (data?.cards ?? []) as Card[];
   const duas = (data?.duas ?? []) as Dua[];
