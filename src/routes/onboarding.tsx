@@ -44,19 +44,14 @@ const sportsList: SportMeta[] = [
   { name: "Squash",        icon: CircleDot,  desc: "Four walls, fast feet." },
   { name: "Cricket",       icon: Target,     desc: "Bat, ball, boundary." },
   { name: "Rugby",         icon: Goal,       desc: "Brotherhood through contact." },
-  { name: "Boxing",        icon: Swords,     desc: "Sweet science, hard rounds." },
-  { name: "MMA",           icon: Swords,     desc: "Stand-up to the ground." },
   { name: "Archery",       icon: Crosshair,  desc: "Bow, breath, bullseye." },
   { name: "Equestrian",    icon: Trophy,     desc: "Horse & rider as one." },
   { name: "Golf",          icon: Flag,       desc: "Fairways & focus." },
-  { name: "Bowling",       icon: Target,     desc: "Strikes & spares." },
   { name: "Skating",       icon: Snowflake,  desc: "Glide, edge, flow." },
   { name: "Martial Arts",  icon: Swords,     desc: "Discipline of the body." },
-  { name: "Yoga",          icon: Heart,      desc: "Breath, balance, calm." },
   { name: "Climbing",      icon: TrendingUp, desc: "Hold, reach, send." },
   { name: "Surfing",       icon: Anchor,     desc: "Read the wave, ride it." },
   { name: "Skateboarding", icon: Zap,        desc: "Tricks, lines, flow." },
-  { name: "Esports",       icon: Gamepad2,   desc: "Compete at the keyboard." },
 ];
 const skills = ["beginner", "intermediate", "advanced", "pro"] as const;
 const positions = ["GK", "DF", "MF", "FW", "Any"];

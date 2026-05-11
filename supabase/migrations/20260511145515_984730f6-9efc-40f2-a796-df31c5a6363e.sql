@@ -1,0 +1,1 @@
+DELETE FROM public.sports WHERE lower(name) IN ('yoga','esports','bowling','boxing','mma');
