@@ -42,8 +42,9 @@ const STEPS = ["Basics", "Venue", "Settings", "Review"] as const;
 const SKILL = ["any", "beginner", "intermediate", "advanced", "pro"] as const;
 const VIS = [
   { v: "public", l: "Public", icon: Globe2, hint: "Anyone can find" },
-  { v: "private", l: "Private", icon: Lock, hint: "Invite only" },
-  { v: "club", l: "Club", icon: Shield, hint: "Members only" },
+  { v: "club", l: "Club only", icon: Shield, hint: "Members only" },
+  { v: "private", l: "Private invite", icon: Lock, hint: "Hidden, invite only" },
+  { v: "unlisted", l: "Unlisted", icon: Eye, hint: "Hidden, share via link" },
 ] as const;
 const GENDER = [
   { v: "mixed", l: "Mixed" },
