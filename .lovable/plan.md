@@ -1,49 +1,30 @@
+## Problem
 
-# Import all CSV exports (round 2 — gaps now filled)
+The home page (`/`) crashes with `Cannot read properties of undefined (reading 'sessions')` at `src/routes/_tabs.index.tsx`. The error originates from accessing `stats.sessions` (line 85) when the `stats` field on the home feed response is undefined — the server function `getHomeFeed` should always return a `stats` object, but if the underlying Supabase queries fail or the response shape drifts, the destructured fields are undefined and the render crashes.
 
-You uploaded the missing tables (`clubs`, `tournaments`, `user_roles`, `user_sports`, `duas`, `dua_bookmarks`, `sponsors`, `shipping_rates`). Combined with round 1, I can now import everything end-to-end — but **no auth user exists yet** in this project, which blocks every row tied to user `ddc1d58e…`.
+## Fix
 
-## Step 0 — blocker
+Make the destructuring in `HomePage` defensive so a missing/partial response from `getHomeFeed` falls back to safe defaults and the page renders empty states instead of throwing.
 
-`select id from auth.users` returns 0 rows. Until you sign up, I can only import data with no user FK.
+Change in `src/routes/_tabs.index.tsx` (~lines 54–64):
 
-You said "I'll sign up first, then re-run." → please open the app, create an account, then reply **"done"** (or paste your new user id). I'll grab the latest auth user automatically and remap every CSV row's `user_id` / `created_by` / `owner_id` / `captain_id` / `uploader_id` / `voter_id` from `ddc1d58e…` to your new id.
+```tsx
+const {
+  sessions = [],
+  liveCount = 0,
+  liveSessionId = null,
+  clubs = [],
+  products = [],
+  sponsors = [],
+  whatsapp = [],
+  stats = { sessions: 0, mvps: 0 },
+  featuredTournament = null,
+} = (data ?? {}) as any;
+```
 
-## Import order (after sign-up)
+No other files need changes. Existing empty-state branches already cover the zero/empty cases.
 
-Phase A — no user FK, safe anytime:
-1. `sports` — upsert by id
-2. `shipping_rates` — upsert by id
-3. `sponsors` — upsert by id
-4. `duas` — upsert by id
+## Verification
 
-Phase B — depend on the new auth user:
-5. `profiles` — upsert by id (merges with the auto-created row from `handle_new_user`)
-6. `user_roles` — upsert (`user`, `admin`)
-7. `user_sports` — 4 rows (Football GK, Cycling, Gym, Netball)
-8. `carts`
-9. `clubs` (1 row, owner = remapped user)
-10. `club_members` (1 row, owner role)
-11. `gallery_albums` (3 rows)
-12. `prayer_logs` (5 rows for 2026-05-11)
-13. `user_deen_settings` (upsert by user_id)
-14. `dua_bookmarks` (1 row)
-15. `tournaments` (1 row, `klklkk`)
-16. `tournament_teams` (1 row, captain = remapped user)
-17. `analytics_events` (36 rows)
-
-## What I'll do per-table
-
-- One `supabase--insert` call per table with a multi-row `INSERT … ON CONFLICT (id) DO NOTHING` (or `DO UPDATE` where the row should win, e.g. profiles, user_deen_settings).
-- Remap user IDs in SQL using a single CTE (`with new_uid as (select id from auth.users order by created_at desc limit 1)`) so I never hardcode the new uuid.
-- Skip any row whose referenced FK is still missing and report it.
-
-## Things I will NOT do
-
-- No schema migrations.
-- No password reset / admin user create — you sign up normally.
-- No storage file copy. The `sponsor` logo URL still points at the old project's storage bucket; it'll keep working as a remote URL but won't live in this project's storage. Tell me if you want me to download + re-upload it.
-
-## Deliverable
-
-After you sign up: the inserts run, then a one-line summary per table (`inserted N, skipped M`).
+- Reload `/` — page renders without the error overlay.
+- If `getHomeFeed` returns a partial payload, individual sections display their empty states.
