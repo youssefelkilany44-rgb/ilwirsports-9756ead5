@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { SmartImage } from "@/components/SmartImage";
 
 type Product = {
   id: string;
@@ -12,7 +13,14 @@ export function ProductCard({ p }: { p: Product }) {
   return (
     <Link to="/store" className="group relative block overflow-hidden rounded-3xl border border-border bg-card shadow-elegant transition hover:border-gold/30">
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
-        <img src={p.image} alt="" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" loading="lazy" />
+        <SmartImage
+          src={p.image}
+          alt={p.name}
+          width={320}
+          sizes="(max-width: 640px) 50vw, 320px"
+          surface="store-grid"
+          className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+        />
         {p.tag && (
           <span className="absolute left-3 top-3 rounded-full bg-gold px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-onyx">
             {p.tag}

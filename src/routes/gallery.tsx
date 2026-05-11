@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Plus, Image as ImageIcon, ChevronLeft, Lock, Globe2 } from "lucide-react";
 import { listAlbums, createAlbum, type Album } from "@/lib/gallery";
+import { SmartImage } from "@/components/SmartImage";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/gallery")({
@@ -93,11 +94,12 @@ function GalleryIndex() {
               >
                 <div className="aspect-square">
                   {a.cover_url ? (
-                    <img
+                    <SmartImage
                       src={a.cover_url}
                       alt={a.title}
-                      loading="lazy"
-                      decoding="async"
+                      width={320}
+                      sizes="(max-width: 640px) 50vw, 320px"
+                      surface="gallery-albums"
                       className="h-full w-full object-cover transition group-hover:scale-[1.03]"
                     />
                   ) : (

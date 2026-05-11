@@ -2,6 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, Calendar, Shield, BookOpen, ShoppingBag, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePrefetchTabs } from "@/lib/prefetch";
+import { markTabSwitchStart } from "@/lib/perf";
 
 type Tab = { to: string; label: string; icon: typeof Home; exact?: boolean };
 const tabs: Tab[] = [
@@ -30,6 +31,7 @@ export function BottomNav() {
             <li key={to} className="flex-1">
               <Link
                 to={to as "/"}
+                onClick={() => markTabSwitchStart(to)}
                 className={cn(
                   "group relative flex flex-col items-center gap-1 rounded-xl py-1.5 text-[10px] font-medium uppercase tracking-[0.14em] transition",
                   active ? "text-pearl" : "text-mist hover:text-pearl"

@@ -11,6 +11,7 @@ import {
 import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { reportClientError } from "@/lib/error-reporter";
+import { useTabSwitchTti } from "@/lib/perf";
 
 import appCss from "../styles.css?url";
 
@@ -133,6 +134,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  useTabSwitchTti();
   // Hide the bottom nav on routes where the nav links would be irrelevant or
   // unauthenticated (auth, onboarding, admin console).
   const hideBottomNav =
