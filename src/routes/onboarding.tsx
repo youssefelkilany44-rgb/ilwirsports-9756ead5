@@ -63,6 +63,21 @@ const sportsList: SportMeta[] = [
   { name: "Skateboarding", icon: Zap,        desc: "Tricks, lines, flow.",             from: "#c084fc", to: "#6d28d9", emoji: "🛹" },
 ];
 const skills = ["beginner", "intermediate", "advanced", "pro"] as const;
+type SkillMeta = {
+  name: typeof skills[number];
+  label: string;
+  desc: string;
+  from: string;
+  to: string;
+  emoji: string;
+  level: number; // 1..4 bars
+};
+const skillMeta: SkillMeta[] = [
+  { name: "beginner",     label: "Beginner",     desc: "Just lacing up. Learning the ropes.",     from: "#34d399", to: "#059669", emoji: "🌱", level: 1 },
+  { name: "intermediate", label: "Intermediate", desc: "Solid fundamentals. Playing weekly.",      from: "#38bdf8", to: "#0369a1", emoji: "⚡", level: 2 },
+  { name: "advanced",     label: "Advanced",     desc: "Sharp technique. Competing seriously.",    from: "#a78bfa", to: "#6d28d9", emoji: "🔥", level: 3 },
+  { name: "pro",          label: "Pro",          desc: "Elite tier. Train, perform, dominate.",    from: "#fbbf24", to: "#b45309", emoji: "👑", level: 4 },
+];
 const positions = ["GK", "DF", "MF", "FW", "Any"];
 const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
 
