@@ -154,4 +154,29 @@ describe("PremiumSessionCard › Start matching CTA", () => {
     );
     expect(screen.getByLabelText(/request to join/i)).toBeTruthy();
   });
+
+  it("clicking the card body navigates to /sessions/$sessionId with the right sessionId", () => {
+    render(<PremiumSessionCard s={baseSession} />);
+    fireEvent.click(screen.getByLabelText(/open session friday padel/i));
+
+    expect(navigateMock).toHaveBeenCalledTimes(1);
+    const arg = navigateMock.mock.calls[0][0] as any;
+    expect(arg.to).toBe("/sessions/$sessionId");
+    expect(arg.params).toEqual({ sessionId: "sess-1" });
+  });
+
+  it("ratio chip and slots-left pill expose accessible labels", () => {
+    render(<PremiumSessionCard s={baseSession} />);
+    expect(screen.getByLabelText("1 of 4 joined")).toBeTruthy();
+    expect(screen.getByLabelText("3 slots left")).toBeTruthy();
+  });
+
+  it("slots-left pill announces 'Session full' when capacity is reached", () => {
+    render(
+      <PremiumSessionCard
+        s={{ ...baseSession, id: "sess-full", joined_count: baseSession.capacity }}
+      />,
+    );
+    expect(screen.getByLabelText("Session full")).toBeTruthy();
+  });
 });
