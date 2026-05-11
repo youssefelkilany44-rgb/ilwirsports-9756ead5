@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Download, FileText, RefreshCcw, Loader2, ChevronRight, ChevronDown } from "lucide-react";
+import { Download, FileText, RefreshCcw, Loader2, ChevronRight, ChevronDown, Bug, Wand2 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/import-audit")({
   head: () => ({ meta: [{ title: "Import Audit Report · ILWIR" }] }),
@@ -47,6 +47,56 @@ function todayISO(offset = 0) {
   return d.toISOString().slice(0, 10);
 }
 
+// Tables where downstream triggers auto-insert extra rows on import
+const TRIGGER_CREATES_EXTRA: Record<string, string> = {
+  profiles: "handle_new_user (auth signup) creates a profile row",
+  user_roles: "handle_new_user assigns the default 'user' role",
+  club_members: "clubs_after_insert adds the owner as a member",
+  carts: "ensure_cart trigger creates a cart on first activity",
+};
+
+function breakdown(row: Row) {
+  const expected = row.expected;
+  const actual = row.actual ?? 0;
+  const isUpsert = row.conflict.includes("DO UPDATE");
+  const triggerNote = TRIGGER_CREATES_EXTRA[row.table];
+  const delta = actual - expected;
+  // imported rows that landed via DO NOTHING (new) or DO UPDATE (merged)
+  const imported = expected;
+  // positive deltas are most often trigger-created rows
+  const triggerCreated = triggerNote && delta > 0 ? Math.min(delta, expected) : 0;
+  const upserted = isUpsert ? expected : 0;
+  const doNothing = !isUpsert ? expected : 0;
+  const unaccounted = actual - imported - triggerCreated;
+  return { imported, doNothing, upserted, triggerCreated, unaccounted, triggerNote };
+}
+
+// Build the SQL/PostgREST equivalents used to reconcile a table
+function debugQueries(row: Row) {
+  return [
+    {
+      label: "Actual row count",
+      sql: `select count(*) from public.${row.table};`,
+      rest: `GET /rest/v1/${row.table}?select=*  (Prefer: count=exact, head)`,
+    },
+    {
+      label: "Expected baseline",
+      sql: `-- expected = ${row.expected} (from imported CSV: ${row.table}.csv)`,
+      rest: `Source: AUDIT_TABLES[${row.table}].expected`,
+    },
+    {
+      label: "Drilldown sample",
+      sql: `select * from public.${row.table} order by 1 limit 50;`,
+      rest: `GET /rest/v1/${row.table}?select=*&limit=50`,
+    },
+    {
+      label: "Latest created_at (batch detection)",
+      sql: `select min(created_at), max(created_at) from public.${row.table};`,
+      rest: `GET /rest/v1/${row.table}?select=created_at&order=created_at.desc&limit=1`,
+    },
+  ];
+}
+
 function ImportAuditPage() {
   const [rows, setRows] = useState<Row[]>(
     AUDIT_TABLES.map((t) => ({ ...t, actual: null, status: "pending" })),
@@ -62,6 +112,9 @@ function ImportAuditPage() {
   // Drilldown
   const [openTable, setOpenTable] = useState<string | null>(null);
   const [drill, setDrill] = useState<Record<string, { loading: boolean; rows: any[]; error?: string }>>({});
+  const [debugFor, setDebugFor] = useState<string | null>(null);
+  const [autoDetecting, setAutoDetecting] = useState(false);
+  const [detectedNote, setDetectedNote] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -84,8 +137,47 @@ function ImportAuditPage() {
     setLoading(false);
   }
 
+  // Probe each imported table for its created_at extremes and pick the
+  // tightest window that still contains every row of the latest import burst.
+  async function autoDetectBatch() {
+    setAutoDetecting(true);
+    setDetectedNote(null);
+    const results = await Promise.all(
+      AUDIT_TABLES.map(async (t) => {
+        const { data } = await supabase
+          .from(t.table as any)
+          .select("created_at")
+          .order("created_at", { ascending: false })
+          .limit(1);
+        const ts = (data as any)?.[0]?.created_at as string | undefined;
+        return ts ? new Date(ts).getTime() : null;
+      }),
+    );
+    const stamps = results.filter((x): x is number => !!x).sort((a, b) => b - a);
+    if (!stamps.length) {
+      setDetectedNote("No created_at timestamps found across imported tables.");
+      setAutoDetecting(false);
+      return;
+    }
+    const latest = stamps[0];
+    // cluster: include any timestamp within 48h of the latest (covers a multi-day batch)
+    const clusterEarliest = stamps.filter((t) => latest - t <= 48 * 3600 * 1000).at(-1)!;
+    const fromD = new Date(clusterEarliest - 24 * 3600 * 1000);
+    const toD = new Date(latest + 24 * 3600 * 1000);
+    setFrom(fromD.toISOString().slice(0, 10));
+    setTo(toD.toISOString().slice(0, 10));
+    setBatchLabel(
+      `Auto-detected batch · ${new Date(clusterEarliest).toLocaleString()} → ${new Date(latest).toLocaleString()}`,
+    );
+    setDetectedNote(
+      `Detected from ${AUDIT_TABLES.length} tables. Latest insert: ${new Date(latest).toLocaleString()}.`,
+    );
+    setAutoDetecting(false);
+  }
+
   useEffect(() => {
     load();
+    autoDetectBatch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -284,6 +376,15 @@ function ImportAuditPage() {
             Re-run
           </button>
           <button
+            onClick={autoDetectBatch}
+            disabled={autoDetecting}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
+            title="Probe each imported table for its latest created_at and prefill the batch range"
+          >
+            {autoDetecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+            Auto-detect batch
+          </button>
+          <button
             onClick={exportCSV}
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-500/20"
           >
@@ -332,6 +433,12 @@ function ImportAuditPage() {
             className="mt-1 w-full rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-sm text-emerald-100"
           />
         </div>
+        {detectedNote && (
+          <p className="md:col-span-3 -mt-1 text-[11px] text-emerald-300/70">
+            <Wand2 className="mr-1 inline h-3 w-3" />
+            {detectedNote}
+          </p>
+        )}
       </section>
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -435,11 +542,11 @@ function ImportAuditPage() {
                       <td></td>
                       <td colSpan={7} className="px-3 py-3">
                         <Drilldown
-                          table={r.table}
-                          expected={r.expected}
-                          actual={r.actual}
+                          row={r}
                           state={drill[r.table]}
                           onReload={() => loadDrill(r.table)}
+                          debugOpen={debugFor === r.table}
+                          onToggleDebug={() => setDebugFor(debugFor === r.table ? null : r.table)}
                         />
                       </td>
                     </tr>
@@ -467,21 +574,24 @@ function ImportAuditPage() {
 }
 
 function Drilldown({
-  table,
-  expected,
-  actual,
+  row,
   state,
   onReload,
+  debugOpen,
+  onToggleDebug,
 }: {
-  table: string;
-  expected: number;
-  actual: number | null;
+  row: Row;
   state?: { loading: boolean; rows: any[]; error?: string };
   onReload: () => void;
+  debugOpen: boolean;
+  onToggleDebug: () => void;
 }) {
+  const { table, expected, actual } = row;
   const delta = actual == null ? null : actual - expected;
+  const bd = breakdown(row);
+  const queries = debugQueries(row);
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-[11px] text-emerald-200/70">
           <span className="font-mono text-emerald-100">{table}</span> · expected{" "}
@@ -494,13 +604,67 @@ function Drilldown({
             </span>
           )}
         </div>
-        <button
-          onClick={onReload}
-          className="inline-flex items-center gap-1 rounded-md border border-emerald-900/50 bg-black/30 px-2 py-0.5 text-[10px] text-emerald-200/70 hover:bg-emerald-950/30"
-        >
-          <RefreshCcw className="h-3 w-3" /> Reload sample
-        </button>
+        <div className="flex gap-1.5">
+          <button
+            onClick={onToggleDebug}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] ${
+              debugOpen
+                ? "border-sky-400/40 bg-sky-500/15 text-sky-100"
+                : "border-emerald-900/50 bg-black/30 text-emerald-200/70 hover:bg-emerald-950/30"
+            }`}
+          >
+            <Bug className="h-3 w-3" /> {debugOpen ? "Hide debug" : "Debug queries"}
+          </button>
+          <button
+            onClick={onReload}
+            className="inline-flex items-center gap-1 rounded-md border border-emerald-900/50 bg-black/30 px-2 py-0.5 text-[10px] text-emerald-200/70 hover:bg-emerald-950/30"
+          >
+            <RefreshCcw className="h-3 w-3" /> Reload sample
+          </button>
+        </div>
       </div>
+
+      {/* Conflict breakdown */}
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+        <BdStat label="Imported (CSV)" value={bd.imported} tone="ok" />
+        <BdStat label="DO NOTHING" value={bd.doNothing} />
+        <BdStat label="DO UPDATE" value={bd.upserted} tone={bd.upserted ? "ok" : "muted"} />
+        <BdStat
+          label="Trigger-created"
+          value={bd.triggerCreated}
+          tone={bd.triggerCreated ? "warn" : "muted"}
+          hint={bd.triggerNote}
+        />
+        <BdStat
+          label="Unaccounted"
+          value={bd.unaccounted}
+          tone={bd.unaccounted === 0 ? "muted" : bd.unaccounted > 0 ? "warn" : "err"}
+        />
+      </div>
+
+      {debugOpen && (
+        <div className="rounded-md border border-sky-400/20 bg-sky-500/[0.04] p-3">
+          <div className="mb-2 flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-sky-200/80">
+            <Bug className="h-3 w-3" /> Reconciliation queries used for {table}
+          </div>
+          <div className="space-y-2">
+            {queries.map((q) => (
+              <div key={q.label} className="rounded border border-sky-400/10 bg-black/40 p-2">
+                <div className="text-[10px] font-semibold text-sky-100">{q.label}</div>
+                <pre className="mt-1 overflow-x-auto whitespace-pre-wrap text-[11px] text-emerald-100/85">
+{q.sql}
+                </pre>
+                <div className="mt-1 text-[10px] text-emerald-200/50">{q.rest}</div>
+              </div>
+            ))}
+            <div className="text-[10px] text-emerald-200/50">
+              Counts come from PostgREST <code>HEAD</code> with <code>Prefer: count=exact</code>;
+              RLS applies, so the “actual” reflects what the current admin session can see.
+            </div>
+          </div>
+        </div>
+      )}
+
       {!state || state.loading ? (
         <div className="flex items-center gap-2 text-xs text-emerald-200/50">
           <Loader2 className="h-3 w-3 animate-spin" /> Loading sample rows…
@@ -518,6 +682,36 @@ function Drilldown({
         — auto-created rows from triggers (e.g. <code>handle_new_user</code>,
         <code> clubs_after_insert</code>) account for most positive deltas.
       </p>
+    </div>
+  );
+}
+
+function BdStat({
+  label,
+  value,
+  tone = "muted",
+  hint,
+}: {
+  label: string;
+  value: number;
+  tone?: "ok" | "warn" | "err" | "muted";
+  hint?: string;
+}) {
+  const cls =
+    tone === "ok"
+      ? "text-emerald-200"
+      : tone === "warn"
+        ? "text-amber-200"
+        : tone === "err"
+          ? "text-rose-200"
+          : "text-emerald-100/80";
+  return (
+    <div
+      className="rounded-md border border-emerald-900/40 bg-black/30 px-2 py-1.5"
+      title={hint}
+    >
+      <div className="text-[9px] uppercase tracking-[0.16em] text-emerald-200/60">{label}</div>
+      <div className={`mt-0.5 font-display text-base ${cls}`}>{value}</div>
     </div>
   );
 }
