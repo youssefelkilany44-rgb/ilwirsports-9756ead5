@@ -1096,6 +1096,47 @@ export type Database = {
           },
         ]
       }
+      session_access_requests: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          message: string | null
+          session_id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          message?: string | null
+          session_id: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          message?: string | null
+          session_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_access_requests_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_chat_messages: {
         Row: {
           body: string | null
@@ -1276,6 +1317,7 @@ export type Database = {
       }
       sessions: {
         Row: {
+          access: string
           capacity: number
           club_id: string | null
           created_at: string
@@ -1307,6 +1349,7 @@ export type Database = {
           visibility: Database["public"]["Enums"]["session_visibility"]
         }
         Insert: {
+          access?: string
           capacity?: number
           club_id?: string | null
           created_at?: string
@@ -1338,6 +1381,7 @@ export type Database = {
           visibility?: Database["public"]["Enums"]["session_visibility"]
         }
         Update: {
+          access?: string
           capacity?: number
           club_id?: string | null
           created_at?: string
