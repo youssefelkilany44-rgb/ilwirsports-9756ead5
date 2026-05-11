@@ -313,7 +313,7 @@ function SessionsPage() {
 
       <Link
         to="/sessions/new"
-        className="fixed bottom-[calc(var(--bottom-nav-h)+1rem)] right-5 z-40 grid h-14 w-14 place-items-center rounded-full bg-gradient-emerald text-primary-foreground shadow-emerald-soft"
+        className="fixed bottom-[calc(var(--bottom-nav-h)+1rem)] right-5 z-40 grid h-14 w-14 place-items-center rounded-full bg-gradient-emerald text-primary-foreground glow-emerald-md premium-shine transition-transform duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:scale-[1.04] active:scale-[0.94]"
         aria-label="Create session"
       >
         <Plus className="h-6 w-6" />
@@ -335,10 +335,10 @@ function Pill({
     <button
       onClick={onClick}
       className={cn(
-        "shrink-0 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition",
+        "relative shrink-0 overflow-hidden rounded-full border px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition-[color,border-color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-spring)] active:scale-[0.96]",
         active
-          ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
-          : "border-border bg-card text-mist hover:text-pearl",
+          ? "border-[var(--border-active-emerald)] bg-emerald-core/15 text-emerald-glow glow-emerald-sm"
+          : "border-border bg-card text-mist hover:text-pearl hover:border-[var(--hairline-strong)]",
       )}
     >
       {children}
