@@ -1,0 +1,224 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play } from "lucide-react";
+import { getAlbum, listItems, uploadItems, type Album, type GalleryItem } from "@/lib/gallery";
+import { GalleryLightbox } from "@/components/gallery/GalleryLightbox";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+
+export const Route = createFileRoute("/gallery/$albumId")({
+  head: () => ({ meta: [{ title: "Album — ILWIR Gallery" }] }),
+  component: AlbumPage,
+});
+
+function AlbumPage() {
+  const { albumId } = Route.useParams();
+  const [album, setAlbum] = useState<Album | null>(null);
+  const [items, setItems] = useState<GalleryItem[] | null>(null);
+  const [lightbox, setLightbox] = useState<number | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [query, setQuery] = useState("");
+  const [activeTag, setActiveTag] = useState<string | null>(null);
+  const [me, setMe] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
+    Promise.all([getAlbum(albumId), listItems(albumId)])
+      .then(([a, i]) => {
+        setAlbum(a);
+        setItems(i);
+      })
+      .catch((e) => toast.error((e as Error).message));
+  }, [albumId]);
+
+  const allTags = useMemo(() => {
+    const m = new Map<string, number>();
+    items?.forEach((i) => i.tags.forEach((t) => m.set(t, (m.get(t) ?? 0) + 1)));
+    return Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, 24);
+  }, [items]);
+
+  const filtered = useMemo(() => {
+    if (!items) return [];
+    const q = query.trim().toLowerCase();
+    return items.filter((i) => {
+      if (activeTag && !i.tags.includes(activeTag)) return false;
+      if (q) {
+        const hay = `${i.caption ?? ""} ${i.tags.join(" ")}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [items, query, activeTag]);
+
+  const onPick = () => fileRef.current?.click();
+
+  const onFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []).slice(0, 20);
+    e.target.value = "";
+    if (!files.length) return;
+    setUploading(true);
+    setProgress({ done: 0, total: files.length });
+    try {
+      const added = await uploadItems(albumId, files, {
+        onProgress: (done, total) => setProgress({ done, total }),
+      });
+      setItems((s) => [...added, ...(s ?? [])]);
+      toast.success(`Uploaded ${added.length} item${added.length === 1 ? "" : "s"}`);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen pb-24">
+      <header className="sticky top-0 z-30 border-b border-border/50 bg-background/85 backdrop-blur-xl">
+        <div className="flex items-center justify-between px-4 py-3">
+          <Link to="/gallery" className="grid h-9 w-9 place-items-center rounded-full bg-card/60 text-pearl">
+            <ChevronLeft className="h-4 w-4" />
+          </Link>
+          <h1 className="line-clamp-1 max-w-[55%] font-display text-base font-bold text-pearl">{album?.title ?? "Album"}</h1>
+          <button
+            onClick={onPick}
+            disabled={uploading}
+            className="grid h-9 w-9 place-items-center rounded-full bg-gradient-emerald text-onyx shadow-emerald-soft disabled:opacity-50"
+            aria-label="Upload"
+          >
+            {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*,video/*"
+            multiple
+            onChange={onFiles}
+            className="hidden"
+          />
+        </div>
+        {/* Search + tags */}
+        <div className="px-4 pb-3">
+          <div className="flex items-center gap-2 rounded-full border border-border/50 bg-card px-3 py-2">
+            <Search className="h-4 w-4 text-mist" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search captions or #tags"
+              className="flex-1 bg-transparent text-sm text-pearl placeholder:text-mist outline-none"
+            />
+          </div>
+          {allTags.length > 0 && (
+            <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
+              <button
+                onClick={() => setActiveTag(null)}
+                className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-medium ${activeTag === null ? "bg-gradient-emerald text-onyx" : "bg-card text-mist"}`}
+              >
+                All
+              </button>
+              {allTags.map(([t, n]) => (
+                <button
+                  key={t}
+                  onClick={() => setActiveTag(activeTag === t ? null : t)}
+                  className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-medium ${activeTag === t ? "bg-gradient-emerald text-onyx" : "bg-emerald-core/15 text-emerald-glow"}`}
+                >
+                  #{t} <span className="opacity-60">{n}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {uploading && (
+          <div className="border-t border-border/50 bg-emerald-core/10 px-4 py-2 text-[11px] uppercase tracking-[0.18em] text-emerald-glow">
+            Uploading {progress.done}/{progress.total}…
+          </div>
+        )}
+      </header>
+
+      {album?.description && (
+        <p className="px-5 pt-4 text-sm text-mist">{album.description}</p>
+      )}
+
+      <div className="px-3 pt-4">
+        {items === null && (
+          <div className="grid grid-cols-3 gap-1">
+            {Array.from({ length: 9 }).map((_, i) => (
+              <div key={i} className="aspect-square animate-pulse rounded-md bg-card" />
+            ))}
+          </div>
+        )}
+
+        {items && filtered.length === 0 && (
+          <div className="mt-12 grid place-items-center gap-3 text-center">
+            <div className="grid h-16 w-16 place-items-center rounded-3xl bg-emerald-core/15">
+              <ImageIcon className="h-7 w-7 text-emerald-glow" />
+            </div>
+            <h2 className="font-display text-lg font-bold text-pearl">{items.length === 0 ? "Start the album" : "No matches"}</h2>
+            <p className="max-w-xs text-sm text-mist">
+              {items.length === 0
+                ? "Add the first photos or videos to bring this album to life."
+                : "Try a different search or tag."}
+            </p>
+            {items.length === 0 && (
+              <button
+                onClick={onPick}
+                className="mt-1 inline-flex items-center gap-2 rounded-full bg-gradient-emerald px-5 py-2.5 font-display text-xs font-bold uppercase tracking-[0.18em] text-onyx shadow-emerald-soft"
+              >
+                <Upload className="h-3.5 w-3.5" /> Upload media
+              </button>
+            )}
+          </div>
+        )}
+
+        {items && filtered.length > 0 && (
+          <div className="grid grid-cols-3 gap-1">
+            {filtered.map((it, i) => (
+              <button
+                key={it.id}
+                onClick={() => setLightbox(i)}
+                className="group relative aspect-square overflow-hidden rounded-md bg-card"
+                aria-label="Open media"
+              >
+                {it.is_video ? (
+                  <>
+                    <video src={it.url} className="h-full w-full object-cover" muted preload="metadata" />
+                    <div className="absolute inset-0 grid place-items-center bg-black/30">
+                      <div className="grid h-9 w-9 place-items-center rounded-full bg-white/85 text-onyx">
+                        <Play className="h-4 w-4" />
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <img
+                    src={it.url}
+                    alt={it.caption ?? ""}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition group-hover:scale-[1.04]"
+                  />
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {lightbox !== null && (
+        <GalleryLightbox
+          items={filtered}
+          index={lightbox}
+          onIndex={setLightbox}
+          onClose={() => setLightbox(null)}
+          onDeleted={(id) => setItems((s) => s?.filter((x) => x.id !== id) ?? null)}
+          onTagsUpdated={(id, tags) =>
+            setItems((s) => s?.map((x) => (x.id === id ? { ...x, tags } : x)) ?? null)
+          }
+        />
+      )}
+
+      {/* fallback to silence unused-var warning */}
+      <span hidden>{me ?? ""}</span>
+    </div>
+  );
+}
