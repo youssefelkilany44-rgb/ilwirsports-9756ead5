@@ -467,7 +467,7 @@ function OnboardingPage() {
                   <div
                     role="radiogroup"
                     aria-label="Select your jersey size"
-                    className="grid grid-cols-3 gap-2.5"
+                    className="grid grid-cols-2 gap-3 sm:gap-3.5"
                   >
                     {sizes.map((s, i) => (
                       <SizeCard
