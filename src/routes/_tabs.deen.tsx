@@ -862,7 +862,12 @@ function SettingsModal({
       dhikr_reminder_enabled: dhikrOn,
       dua_reminder_enabled: duaOn,
       dhikr_target: target,
+      haptic_enabled: hapticOn,
+      dua_swipe_sensitivity: sensitivity,
     });
+    // Apply haptic preference immediately so the confirmation tap respects it.
+    setHapticEnabled(hapticOn);
+    if (hapticOn) haptic(12);
     onClose();
   };
 
