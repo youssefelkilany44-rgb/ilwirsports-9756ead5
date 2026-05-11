@@ -70,22 +70,21 @@ beforeEach(() => {
 
 // ---------- Generic harness -------------------------------------------------
 
-function QueryHarness<T>({
+function GenericHarness({
   queryKey,
   queryFn,
-  renderEmpty,
-  renderItem,
+  isEmpty,
+  emptyText,
 }: {
   queryKey: unknown[];
-  queryFn: () => Promise<T[]>;
-  renderEmpty: () => React.ReactNode;
-  renderItem: (v: T, i: number) => React.ReactNode;
+  queryFn: () => Promise<any>;
+  isEmpty: (data: any) => boolean;
+  emptyText: string;
 }) {
   const { data, isLoading } = useQuery({ queryKey, queryFn });
   if (isLoading) return <div>loading…</div>;
-  const list = data ?? [];
-  if (list.length === 0) return <>{renderEmpty()}</>;
-  return <ul>{list.map(renderItem)}</ul>;
+  if (isEmpty(data)) return <p>{emptyText}</p>;
+  return <p>data:{JSON.stringify(data)}</p>;
 }
 
 function NullableHarness<T>({
