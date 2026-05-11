@@ -255,44 +255,17 @@ function OnboardingPage() {
             )}
 
             {step === 1 && (
-              <Step title="Pick your sports" sub="Select all that you play.">
-                <div className="grid grid-cols-2 gap-2">
-                  {sportsList.map((s) => {
-                    const on = picked.sports.includes(s.name);
-                    const Icon = s.icon;
-                    return (
-                      <button
-                        key={s.name}
-                        onClick={() => toggleSport(s.name)}
-                        className={cn(
-                          "flex items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition",
-                          on
-                            ? "border-emerald-core bg-emerald-core/15"
-                            : "border-border bg-card",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl",
-                            on ? "bg-emerald-core/25 text-emerald-glow" : "bg-muted text-mist",
-                          )}
-                        >
-                          <Icon className="h-4.5 w-4.5" strokeWidth={2.2} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-center justify-between gap-2">
-                            <span className={cn("text-sm font-semibold", on ? "text-emerald-glow" : "text-pearl")}>
-                              {s.name}
-                            </span>
-                            {on && <Check className="h-4 w-4 text-emerald-glow" />}
-                          </span>
-                          <span className="mt-0.5 block text-[11px] leading-snug text-mist">
-                            {s.desc}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
+              <Step title="Pick your sports" sub="Tap the sports you play. They light up just for you.">
+                <div className="grid grid-cols-2 gap-2.5">
+                  {sportsList.map((s, i) => (
+                    <SportTile
+                      key={s.name}
+                      sport={s}
+                      selected={picked.sports.includes(s.name)}
+                      onToggle={() => toggleSport(s.name)}
+                      index={i}
+                    />
+                  ))}
                 </div>
               </Step>
             )}
