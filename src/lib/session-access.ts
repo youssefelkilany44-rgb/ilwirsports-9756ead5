@@ -50,6 +50,32 @@ export function isApprovalRequiredError(message?: string | null): boolean {
 }
 
 /**
+ * Mirror of the access='private' gate in `join_session`.
+ *
+ * `pending` / `rejected` / `cancelled` requests do NOT grant join eligibility
+ * — only `approved` does (in addition to host / invite).
+ */
+export type AccessRequestStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "cancelled"
+  | null
+  | undefined;
+
+export function canJoinPrivateAccess(opts: {
+  access: "open" | "private" | string | null | undefined;
+  isHost: boolean;
+  hasInvite?: boolean;
+  requestStatus?: AccessRequestStatus;
+}): boolean {
+  if (opts.access !== "private") return true;
+  if (opts.isHost) return true;
+  if (opts.hasInvite) return true;
+  return opts.requestStatus === "approved";
+}
+
+/**
  * Pure invite-token state evaluator. Mirrors the SQL gate in
  * `redeem_session_invite` and `has_session_invite` so the client can render
  * accurate "expired" / "revoked" states and so we can unit-test the rules
