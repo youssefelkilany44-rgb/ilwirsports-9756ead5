@@ -115,6 +115,19 @@ export function SessionInvitesSection({
     }
   }
 
+  if (!isHost) {
+    return (
+      <section className="mt-6 px-5" data-testid="invites-access-denied">
+        <div className="flex items-center gap-2 rounded-2xl border border-rose-400/40 bg-rose-400/5 p-3 text-rose-200">
+          <Lock className="h-4 w-4" />
+          <p className="text-[12px] font-semibold">
+            Only the host can view or manage invites for this session.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="mt-6 px-5">
       <div className="mb-3 flex items-center justify-between">
