@@ -343,6 +343,7 @@ function NewSessionPage() {
           game_template: form.game_template,
           min_games_per_team: form.min_games_per_team,
           include_host: form.include_host,
+          gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
         },
       });
 
