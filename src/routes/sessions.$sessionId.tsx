@@ -148,7 +148,12 @@ export function SessionDetailPage() {
     } catch (e: any) {
       // Roll back optimistic update.
       if (prev) qc.setQueryData(["session", sessionId], prev);
-      if (isPrivateAccessError(e?.message)) {
+      if (isApprovalRequiredError(e?.message)) {
+        toast.message("Approval required", {
+          description:
+            "This is a private session. Tap “Request access” to ask the host.",
+        });
+      } else if (isPrivateAccessError(e?.message)) {
         toast.error("Invite required", {
           description:
             "This is a private session. Ask the host for an invite link to join.",
@@ -156,6 +161,23 @@ export function SessionDetailPage() {
       } else {
         toast.error(e.message);
       }
+    } finally {
+      setActing(false);
+    }
+  }
+
+  const requestAccessFn = useServerFn(requestSessionAccess);
+  const [accessRequested, setAccessRequested] = useState(false);
+  async function doRequestAccess() {
+    setActing(true);
+    try {
+      await requestAccessFn({ data: { session_id: sessionId } });
+      setAccessRequested(true);
+      toast.success("Request sent", {
+        description: "The host will review your request shortly.",
+      });
+    } catch (e: any) {
+      toast.error(e.message ?? "Could not send request");
     } finally {
       setActing(false);
     }
