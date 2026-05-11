@@ -189,7 +189,40 @@ function OnboardingPage() {
     const userId = u.user?.id;
     if (!userId) {
       completing.current = false;
-      setBusy(false);
+    // Capture which profile fields the user actually completed before submit.
+    const completedFields = [
+      picked.sports.length > 0 ? "sports" : null,
+      picked.skill ? "skill" : null,
+      picked.position ? "position" : null,
+      picked.size ? "jersey_size" : null,
+    ].filter(Boolean) as string[];
+    track("onboarding_profile_fields_completed", {
+      fields: completedFields,
+      field_count: completedFields.length,
+      sports_count: picked.sports.length,
+      has_position: Boolean(picked.position),
+    });
+
+    // Final step (4) timing — `setStep` never fires for the last step,
+    // so we record it here at submission time.
+    if (!stepTimedFired.current.has(4)) {
+      stepTimedFired.current.add(4);
+      track("step_5_timing", {
+        step: 4,
+        duration_ms: Date.now() - stepEnteredAt.current,
+      });
+    }
+    // Backstop sport_selection_complete in case user submitted directly.
+    if (!sportSelectionCompleted.current) {
+      sportSelectionCompleted.current = true;
+      track("sport_selection_complete", {
+        selected_count: picked.sports.length,
+        sports: picked.sports,
+        duration_ms: 0,
+      });
+    }
+
+    setBusy(false);
       navigate({ to: "/login" });
       return;
     }
