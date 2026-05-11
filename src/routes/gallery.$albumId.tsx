@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play } from "lucide-react";
 import { getAlbum, listItems, uploadItems, type Album, type GalleryItem } from "@/lib/gallery";
 import { GalleryLightbox } from "@/components/gallery/GalleryLightbox";
+import { SmartImage } from "@/components/SmartImage";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -190,11 +191,12 @@ function AlbumPage() {
                     </div>
                   </>
                 ) : (
-                  <img
+                  <SmartImage
                     src={it.url}
                     alt={it.caption ?? ""}
-                    loading="lazy"
-                    decoding="async"
+                    width={240}
+                    sizes="(max-width: 640px) 33vw, 240px"
+                    surface="gallery-grid"
                     className="h-full w-full object-cover transition group-hover:scale-[1.04]"
                   />
                 )}

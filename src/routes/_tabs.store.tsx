@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ProductCard } from "@/components/cards/ProductCard";
 import { products } from "@/lib/mock";
 import { Search, ShoppingBag, Heart } from "lucide-react";
+import { SmartImage } from "@/components/SmartImage";
 
 export const Route = createFileRoute("/_tabs/store")({
   head: () => ({ meta: [{ title: "Store — ILWIR" }] }),
@@ -51,7 +52,16 @@ function StorePage() {
       {/* Hero drop */}
       <section className="mx-5 mt-5 overflow-hidden rounded-3xl border border-gold/30 bg-card shadow-gold-soft">
         <div className="relative h-56 w-full">
-          <img src={products[0].image} alt="" className="h-full w-full object-cover" />
+          <SmartImage
+            src={products[0].image}
+            alt={products[0].name}
+            width={720}
+            sizes="(max-width: 640px) 100vw, 720px"
+            loading="eager"
+            fetchPriority="high"
+            surface="store-hero"
+            className="h-full w-full object-cover"
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-card via-card/40 to-transparent" />
           <span className="absolute left-4 top-4 rounded-full bg-gold px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-onyx">
             Drop · Limited
