@@ -30,7 +30,7 @@ function NewClubPage() {
   const { data: sports } = useQuery({
     queryKey: ["sports"],
     queryFn: async () => {
-      const { data } = await supabase.from("sports").select("id, name, slug").order("name");
+      const { data } = await supabase.from("sports").select("id, name, slug").in("name", ALLOWED_SPORTS as unknown as string[]).order("name");
       return data ?? [];
     },
   });
