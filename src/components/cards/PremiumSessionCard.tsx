@@ -207,9 +207,9 @@ export function PremiumSessionCard({
       setJoinState(status === "waitlist" ? "waitlist" : "joined");
       setLiveCount((c) => Math.min(total, c + 1));
     } catch (err: any) {
-      setErrorMsg(err?.message ?? "Try again");
+      setErrorMsg(err?.message ?? "Couldn't join — tap to retry");
       setJoinState("error");
-      setTimeout(() => setJoinState("idle"), 1800);
+      // Keep error visible so the user can deliberately tap to retry.
     }
   };
 
