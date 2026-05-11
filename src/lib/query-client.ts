@@ -113,8 +113,13 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
         void import("./query-logger").then(({ logQueryError }) =>
           logQueryError(query.queryKey, error, { source: "query-cache" }),
         );
+        if (isAuthError(error)) {
+          // Set the global lapse flag so other queries short-circuit instead
+          // of hammering the server while the auth guard navigates to /login.
+          markAuthLapse();
+          return;
+        }
         if (query.state.data !== undefined) return;
-        if (isAuthError(error)) return;
         notify(userMessage(error, "Couldn't load. Tap retry to try again."));
       },
     }),
