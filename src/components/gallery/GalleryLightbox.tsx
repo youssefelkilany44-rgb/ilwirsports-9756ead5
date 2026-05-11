@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, Heart, MessageCircle, Tag, Trash2, X, Send, Share2 } from "lucide-react";
 import {
   type GalleryItem,
@@ -14,6 +15,8 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+import { tap, transitions } from "@/lib/motion";
+import { PremiumButton } from "@/components/ui/ilwir";
 
 type Props = {
   items: GalleryItem[];
@@ -24,6 +27,13 @@ type Props = {
   onTagsUpdated?: (id: string, tags: string[]) => void;
 };
 
+/**
+ * Fullscreen media lightbox. Uses the shared motion presets (`tap`,
+ * `transitions.spring`) and PremiumButton accents to stay visually unified
+ * with the rest of the modal/sheet system. Kept as a full-bleed viewer
+ * (rather than the bottom-sheet PremiumSheet body) because gallery media
+ * needs the entire viewport.
+ */
 export function GalleryLightbox({ items, index, onClose, onIndex, onDeleted, onTagsUpdated }: Props) {
   const item = items[index];
   const [me, setMe] = useState<string | null>(null);
@@ -134,142 +144,167 @@ export function GalleryLightbox({ items, index, onClose, onIndex, onDeleted, onT
     } catch {}
   };
 
+  const iconBtn =
+    "grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-pearl backdrop-blur hover:bg-card";
+
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col bg-black/95 backdrop-blur-xl">
-      {/* Top bar */}
-      <div className="flex items-center justify-between px-4 py-3">
-        <button onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full bg-white/5 text-pearl hover:bg-white/10" aria-label="Close">
-          <X className="h-5 w-5" />
-        </button>
-        <div className="text-[11px] uppercase tracking-[0.2em] text-mist">{index + 1} / {items.length}</div>
-        <button onClick={doShare} className="grid h-10 w-10 place-items-center rounded-full bg-white/5 text-pearl hover:bg-white/10" aria-label="Share">
-          <Share2 className="h-5 w-5" />
-        </button>
-      </div>
-
-      {/* Media */}
-      <div className="relative flex-1 select-none">
-        <button
-          onClick={() => index > 0 && onIndex(index - 1)}
-          disabled={index === 0}
-          className={cn("absolute left-2 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/5 text-pearl hover:bg-white/10", index === 0 && "opacity-30")}
-          aria-label="Previous"
-        >
-          <ChevronLeft className="h-6 w-6" />
-        </button>
-        <button
-          onClick={() => index < items.length - 1 && onIndex(index + 1)}
-          disabled={index === items.length - 1}
-          className={cn("absolute right-2 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/5 text-pearl hover:bg-white/10", index === items.length - 1 && "opacity-30")}
-          aria-label="Next"
-        >
-          <ChevronRight className="h-6 w-6" />
-        </button>
-
-        <div className="flex h-full items-center justify-center px-2">
-          {item.is_video ? (
-            <video src={item.url} controls className="max-h-full max-w-full rounded-xl" />
-          ) : (
-            <img src={item.url} alt={item.caption ?? ""} className="max-h-full max-w-full rounded-xl object-contain" loading="eager" />
-          )}
+    <AnimatePresence>
+      <motion.div
+        key="lightbox"
+        role="dialog"
+        aria-modal
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={transitions.fast}
+        className="fixed inset-0 z-[100] flex flex-col bg-onyx/95 backdrop-blur-xl"
+      >
+        {/* Top bar */}
+        <div className="flex items-center justify-between px-4 py-3">
+          <motion.button whileTap={tap} transition={transitions.spring} onClick={onClose} className={iconBtn} aria-label="Close">
+            <X className="h-5 w-5" />
+          </motion.button>
+          <div className="text-[11px] uppercase tracking-[0.2em] text-mist">{index + 1} / {items.length}</div>
+          <motion.button whileTap={tap} transition={transitions.spring} onClick={doShare} className={iconBtn} aria-label="Share">
+            <Share2 className="h-5 w-5" />
+          </motion.button>
         </div>
-      </div>
 
-      {/* Action bar */}
-      <div className="border-t border-white/5 bg-onyx/90 px-4 py-3">
-        <div className="flex items-center gap-3">
-          <button onClick={doLike} className="flex items-center gap-1.5 text-sm text-pearl" aria-label="Like">
-            <Heart className={cn("h-5 w-5", likes.liked && "fill-rose-500 text-rose-500")} />
-            <span className="tabular-nums">{likes.count}</span>
-          </button>
-          <button onClick={() => setShowInfo((s) => !s)} className="flex items-center gap-1.5 text-sm text-pearl" aria-label="Comments">
-            <MessageCircle className="h-5 w-5" />
-            <span className="tabular-nums">{comments.length}</span>
-          </button>
-          <div className="flex-1" />
-          {owner && (
-            <button onClick={doDelete} className="grid h-9 w-9 place-items-center rounded-full bg-white/5 text-mist hover:text-rose-400" aria-label="Delete">
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
+        {/* Media */}
+        <div className="relative flex-1 select-none">
+          <motion.button
+            whileTap={tap}
+            transition={transitions.spring}
+            onClick={() => index > 0 && onIndex(index - 1)}
+            disabled={index === 0}
+            className={cn("absolute left-2 top-1/2 z-10 -translate-y-1/2", iconBtn, index === 0 && "opacity-30")}
+            aria-label="Previous"
+          >
+            <ChevronLeft className="h-6 w-6" />
+          </motion.button>
+          <motion.button
+            whileTap={tap}
+            transition={transitions.spring}
+            onClick={() => index < items.length - 1 && onIndex(index + 1)}
+            disabled={index === items.length - 1}
+            className={cn("absolute right-2 top-1/2 z-10 -translate-y-1/2", iconBtn, index === items.length - 1 && "opacity-30")}
+            aria-label="Next"
+          >
+            <ChevronRight className="h-6 w-6" />
+          </motion.button>
+
+          <motion.div
+            key={item.id}
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={transitions.springSoft}
+            className="flex h-full items-center justify-center px-2"
+          >
+            {item.is_video ? (
+              <video src={item.url} controls className="max-h-full max-w-full rounded-2xl shadow-depth-3" />
+            ) : (
+              <img src={item.url} alt={item.caption ?? ""} className="max-h-full max-w-full rounded-2xl object-contain shadow-depth-3" loading="eager" />
+            )}
+          </motion.div>
         </div>
-        {item.caption && <p className="mt-2 text-sm text-pearl/90">{item.caption}</p>}
 
-        {showInfo && (
-          <div className="mt-3 space-y-3">
-            {/* Tags */}
-            <div>
-              <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-mist">
-                <Tag className="h-3.5 w-3.5" /> Tags
-              </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                {(item.tags ?? []).map((t) => (
-                  <span key={t} className="group inline-flex items-center gap-1 rounded-full bg-emerald-core/15 px-2.5 py-1 text-[11px] font-medium text-emerald-glow">
-                    #{t}
-                    {owner && (
-                      <button onClick={() => removeTag(t)} className="opacity-60 hover:opacity-100" aria-label={`Remove tag ${t}`}>
-                        <X className="h-3 w-3" />
-                      </button>
-                    )}
-                  </span>
-                ))}
-                {owner && (
-                  <div className="flex items-center gap-1">
+        {/* Action bar */}
+        <div className="border-t border-border bg-onyx/90 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <motion.button whileTap={tap} transition={transitions.spring} onClick={doLike} className="flex items-center gap-1.5 text-sm text-pearl" aria-label="Like">
+              <Heart className={cn("h-5 w-5", likes.liked && "fill-rose-500 text-rose-500")} />
+              <span className="tabular-nums">{likes.count}</span>
+            </motion.button>
+            <motion.button whileTap={tap} transition={transitions.spring} onClick={() => setShowInfo((s) => !s)} className="flex items-center gap-1.5 text-sm text-pearl" aria-label="Comments">
+              <MessageCircle className="h-5 w-5" />
+              <span className="tabular-nums">{comments.length}</span>
+            </motion.button>
+            <div className="flex-1" />
+            {owner && (
+              <motion.button whileTap={tap} transition={transitions.spring} onClick={doDelete} className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist hover:text-rose-400" aria-label="Delete">
+                <Trash2 className="h-4 w-4" />
+              </motion.button>
+            )}
+          </div>
+          {item.caption && <p className="mt-2 text-sm text-pearl/90">{item.caption}</p>}
+
+          {showInfo && (
+            <div className="mt-3 space-y-3">
+              {/* Tags */}
+              <div>
+                <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-mist">
+                  <Tag className="h-3.5 w-3.5" /> Tags
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {(item.tags ?? []).map((t) => (
+                    <span key={t} className="group inline-flex items-center gap-1 rounded-full bg-emerald-core/15 px-2.5 py-1 text-[11px] font-medium text-emerald-glow">
+                      #{t}
+                      {owner && (
+                        <button onClick={() => removeTag(t)} className="opacity-60 hover:opacity-100" aria-label={`Remove tag ${t}`}>
+                          <X className="h-3 w-3" />
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                  {owner && (
                     <input
                       value={tagInput}
                       onChange={(e) => setTagInput(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addTag())}
                       placeholder="add tag"
-                      className="h-7 w-24 rounded-full bg-white/5 px-2.5 text-[11px] text-pearl placeholder:text-mist outline-none focus:ring-1 focus:ring-emerald-core"
+                      className="h-7 w-24 rounded-full border border-border bg-card px-2.5 text-[11px] text-pearl placeholder:text-mist outline-none focus:ring-1 focus:ring-emerald-core"
                       maxLength={24}
                     />
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Comments */}
-            <div className="max-h-48 space-y-2 overflow-y-auto">
-              {comments.map((c) => (
-                <div key={c.id} className="flex items-start gap-2 rounded-xl bg-white/5 px-3 py-2">
-                  <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-emerald text-[11px] font-bold text-onyx">
-                    {(c.author?.display_name ?? "?").slice(0, 1).toUpperCase()}
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-[11px] font-medium text-mist">{c.author?.display_name ?? "Athlete"}</div>
-                    <p className="text-sm text-pearl/95">{c.body}</p>
-                  </div>
-                  {me === c.user_id && (
-                    <button onClick={() => { deleteComment(c.id).then(() => setComments((s) => s.filter((x) => x.id !== c.id))).catch((e) => toast.error((e as Error).message)); }} className="text-mist hover:text-rose-400" aria-label="Delete comment">
-                      <X className="h-3.5 w-3.5" />
-                    </button>
                   )}
                 </div>
-              ))}
-              {!comments.length && <p className="text-center text-[12px] text-mist">Be the first to comment.</p>}
-            </div>
+              </div>
 
-            <div className="flex items-center gap-2">
-              <input
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), doComment())}
-                placeholder="Add a comment…"
-                maxLength={500}
-                className="flex-1 rounded-full bg-white/5 px-4 py-2 text-sm text-pearl placeholder:text-mist outline-none focus:ring-1 focus:ring-emerald-core"
-              />
-              <button
-                onClick={doComment}
-                disabled={busy || !body.trim()}
-                className="grid h-9 w-9 place-items-center rounded-full bg-gradient-emerald text-onyx disabled:opacity-40"
-                aria-label="Send"
-              >
-                <Send className="h-4 w-4" />
-              </button>
+              {/* Comments */}
+              <div className="max-h-48 space-y-2 overflow-y-auto">
+                {comments.map((c) => (
+                  <div key={c.id} className="flex items-start gap-2 rounded-xl border border-border bg-card/60 px-3 py-2">
+                    <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-emerald text-[11px] font-bold text-onyx">
+                      {(c.author?.display_name ?? "?").slice(0, 1).toUpperCase()}
+                    </div>
+                    <div className="flex-1">
+                      <div className="text-[11px] font-medium text-mist">{c.author?.display_name ?? "Athlete"}</div>
+                      <p className="text-sm text-pearl/95">{c.body}</p>
+                    </div>
+                    {me === c.user_id && (
+                      <button onClick={() => { deleteComment(c.id).then(() => setComments((s) => s.filter((x) => x.id !== c.id))).catch((e) => toast.error((e as Error).message)); }} className="text-mist hover:text-rose-400" aria-label="Delete comment">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {!comments.length && <p className="text-center text-[12px] text-mist">Be the first to comment.</p>}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  value={body}
+                  onChange={(e) => setBody(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), doComment())}
+                  placeholder="Add a comment…"
+                  maxLength={500}
+                  className="flex-1 rounded-full border border-border bg-card px-4 py-2 text-sm text-pearl placeholder:text-mist outline-none focus:ring-1 focus:ring-emerald-core"
+                />
+                <PremiumButton
+                  variant="primary"
+                  size="sm"
+                  onClick={doComment}
+                  disabled={busy || !body.trim()}
+                  loading={busy}
+                  className="!h-9 !w-9 !p-0"
+                  aria-label="Send"
+                >
+                  {!busy && <Send className="h-4 w-4" />}
+                </PremiumButton>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
-    </div>
+          )}
+        </div>
+      </motion.div>
+    </AnimatePresence>
   );
 }
