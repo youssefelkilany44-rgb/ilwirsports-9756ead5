@@ -47,7 +47,7 @@ const WHEN_OPTIONS = [
 ] as const;
 
 function SessionsPage() {
-  const { highlight } = Route.useSearch();
+  const { highlight, sport: sportSlug, skill, tag } = Route.useSearch();
   const geo = useGeoStore();
   const [sportId, setSportId] = useState<string | null>(null);
   const [fee, setFee] = useState<"any" | "free" | "paid">("any");
