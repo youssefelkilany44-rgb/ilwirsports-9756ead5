@@ -893,26 +893,14 @@ function SettingsModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[110] flex items-end justify-center bg-onyx/80 p-4 backdrop-blur-md sm:items-center"
-      onClick={onClose}
+    <PremiumSheet
+      open
+      onClose={onClose}
+      tone="emerald"
+      eyebrow={<><SettingsIcon className="h-3.5 w-3.5" />Deen reminders</>}
+      title="Customize your day"
+      className="max-h-[90vh] overflow-y-auto"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[2rem] border border-emerald-core/30 bg-gradient-onyx p-6 shadow-elegant sm:rounded-3xl"
-      >
-        <button
-          onClick={onClose}
-          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full border border-border bg-card text-mist"
-          aria-label="Close settings"
-        >
-          <X className="h-4 w-4" />
-        </button>
-
-        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-          Deen reminders
-        </p>
-        <p className="mt-1 font-display text-lg font-bold text-pearl">Customize your day</p>
 
         <label className="mt-5 flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3">
           <span className="text-sm text-pearl">Enable daily reminders</span>
