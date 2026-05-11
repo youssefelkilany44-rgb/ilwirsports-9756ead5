@@ -265,7 +265,7 @@ function SessionsPage() {
 
   const list = useMemo<any[]>(() => {
     const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
-    return all.filter((s: any) => {
+    const filtered = all.filter((s: any) => {
       if (skill !== "any" && s.min_skill && s.min_skill !== skill) return false;
       if (gender !== "any" && s.gender && s.gender !== "any" && s.gender !== gender) return false;
       if (visibility !== "any" && s.visibility && s.visibility !== visibility) return false;
@@ -277,7 +277,17 @@ function SessionsPage() {
       }
       return true;
     });
-  }, [data, skill, gender, visibility, barakah, liveOnly]);
+    if (sortMode === "nearest") {
+      // Sessions without a known distance fall to the bottom so users always
+      // see geo-localized results first when they pick "Nearest".
+      return [...filtered].sort((a, b) => {
+        const da = a.distance_km ?? Number.POSITIVE_INFINITY;
+        const db = b.distance_km ?? Number.POSITIVE_INFINITY;
+        return da - db;
+      });
+    }
+    return filtered;
+  }, [data, skill, gender, visibility, barakah, liveOnly, sortMode]);
 
   const mapMarkers = useMemo(
     () =>
