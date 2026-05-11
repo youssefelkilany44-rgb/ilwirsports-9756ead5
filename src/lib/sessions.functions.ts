@@ -179,12 +179,27 @@ export const listNearbySessions = createServerFn({ method: "POST" })
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
 
+    // Joined player counts in one round-trip so cards can show
+    // realtime "X/Y · N left" instead of just capacity.
+    const ids = (rows ?? []).map((r: any) => r.id);
+    let countMap: Record<string, number> = {};
+    if (ids.length) {
+      const { data: parts } = await supabase
+        .from("session_participants")
+        .select("session_id")
+        .in("session_id", ids)
+        .eq("status", "joined");
+      for (const p of parts ?? []) {
+        countMap[p.session_id] = (countMap[p.session_id] ?? 0) + 1;
+      }
+    }
+
     const items = (rows ?? []).map((r: any) => {
       let distance_km: number | null = null;
       if (data.lat != null && data.lng != null && r.lat != null && r.lng != null) {
         distance_km = haversine(data.lat, data.lng, r.lat, r.lng);
       }
-      return { ...r, distance_km };
+      return { ...r, distance_km, joined_count: countMap[r.id] ?? 0 };
     });
 
     const filtered =
