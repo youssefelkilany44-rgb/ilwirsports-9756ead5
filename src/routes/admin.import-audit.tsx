@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Download, FileText, RefreshCcw, Loader2, ChevronRight, ChevronDown } from "lucide-react";
+import { Download, FileText, RefreshCcw, Loader2, ChevronRight, ChevronDown, Bug, Wand2 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/import-audit")({
   head: () => ({ meta: [{ title: "Import Audit Report · ILWIR" }] }),
