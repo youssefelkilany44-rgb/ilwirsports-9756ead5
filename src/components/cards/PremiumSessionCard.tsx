@@ -73,6 +73,7 @@ export type PremiumSession = {
   game_template?: "casual" | "king_stay" | "league" | "mini_playoff" | null;
   min_games_per_team?: number | null;
   include_host?: boolean | null;
+  play_format?: string | null;
   sports?: { name?: string | null; slug?: string | null } | null;
 };
 
@@ -139,10 +140,15 @@ export function PremiumSessionCard({
   const navigate = useNavigate();
   const reduce = useReducedMotion();
   const meta = getSportMeta(s.sports?.name ?? null);
-  const tone = (meta?.tone ?? "emerald") as Tone;
+  // Card-level tone overrides so visually-similar pitch sports don't share a
+  // palette. Futsal gets a distinct cyan card while Football keeps emerald.
+  const sportName = s.sports?.name ?? "";
+  const CARD_TONE_OVERRIDES: Record<string, Tone> = {
+    Futsal: "cyan",
+  };
+  const tone = (CARD_TONE_OVERRIDES[sportName] ?? meta?.tone ?? "emerald") as Tone;
   const palette = TONE[tone];
   const emoji = meta?.emoji ?? "🏆";
-  const sportName = s.sports?.name ?? "";
   const sportVariants = SPORT_MOTION[sportName];
 
   // Realtime joined count -----------------------------------------------------
@@ -257,6 +263,9 @@ export function PremiumSessionCard({
   const templateLabel =
     (s.game_template && TEMPLATE_LABEL[s.game_template]) || "Open Format";
   chipList.push({ label: templateLabel, tone: "template" });
+  if (s.play_format) {
+    chipList.push({ label: s.play_format, tone: "template" });
+  }
   if (s.min_games_per_team && s.min_games_per_team > 0) {
     chipList.push({
       label: `Min ${s.min_games_per_team} ${s.min_games_per_team === 1 ? "Game" : "Games"}/Team`,

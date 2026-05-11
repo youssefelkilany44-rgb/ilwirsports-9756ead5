@@ -110,6 +110,7 @@ const DEFAULT_FORM = {
   game_template: null as null | "casual" | "king_stay" | "league" | "mini_playoff",
   min_games_per_team: null as number | null,
   include_host: true,
+  play_format: null as string | null,
 };
 
 function NewSessionPage() {
@@ -286,6 +287,7 @@ function NewSessionPage() {
       visibility: form.visibility,
       min_skill: form.min_skill === "any" ? null : form.min_skill,
       gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
+      play_format: form.play_format ?? null,
       status: "scheduled",
       host_id: null,
       club_id: null,
@@ -345,6 +347,7 @@ function NewSessionPage() {
           min_games_per_team: form.min_games_per_team,
           include_host: form.include_host,
           gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
+          play_format: form.play_format ?? null,
         },
       });
 
@@ -785,6 +788,34 @@ function SettingsStep({
           </p>
         )}
       </Field>
+
+      {(form.sport_name === "Football" || form.sport_name === "Futsal") && (
+        <Field
+          label="Play format"
+          hint={
+            form.sport_name === "Football"
+              ? "Pick the on-pitch format — e.g. 5-a-side or full 11s."
+              : "Pick the futsal format — most courts run 5v5."
+          }
+        >
+          <div className="grid grid-cols-4 gap-1.5">
+            {(form.sport_name === "Football"
+              ? ["5v5", "7v7", "9v9", "11v11"]
+              : ["4v4", "5v5", "6v6"]
+            ).map((f) => (
+              <Pill
+                key={f}
+                active={form.play_format === f}
+                onClick={() =>
+                  update({ play_format: form.play_format === f ? null : f })
+                }
+              >
+                {f}
+              </Pill>
+            ))}
+          </div>
+        </Field>
+      )}
 
       <Field label="Game template" hint="Match format style">
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
