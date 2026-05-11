@@ -514,7 +514,7 @@ function DeenPage() {
             </div>
 
             <div className="mt-4 flex h-16 items-end gap-1.5">
-              {weekly.map((w) => {
+              {weekly.map((w: any) => {
                 const h = Math.max(4, (w.count / weekMax) * 100);
                 const full = w.count === 5;
                 const label = new Date(w.date + "T00:00:00").toLocaleDateString(undefined, {
