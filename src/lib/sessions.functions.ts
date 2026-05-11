@@ -399,11 +399,25 @@ export const listSessionInvites = createServerFn({ method: "POST" })
     const { supabase } = context as any;
     const { data: rows, error } = await supabase
       .from("session_invites")
-      .select("id, token, invited_user_id, expires_at, revoked_at, used_count, created_at, profiles:invited_user_id(display_name, username, avatar_url)")
+      .select("id, token, invited_user_id, expires_at, revoked_at, used_count, created_at")
       .eq("session_id", data.session_id)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    const userIds = Array.from(
+      new Set((rows ?? []).map((r: any) => r.invited_user_id).filter(Boolean)),
+    );
+    let profilesById: Record<string, any> = {};
+    if (userIds.length) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id, display_name, username, avatar_url")
+        .in("id", userIds);
+      profilesById = Object.fromEntries((profs ?? []).map((p: any) => [p.id, p]));
+    }
+    return (rows ?? []).map((r: any) => ({
+      ...r,
+      profiles: r.invited_user_id ? profilesById[r.invited_user_id] ?? null : null,
+    }));
   });
 
 export const revokeSessionInvite = createServerFn({ method: "POST" })
