@@ -123,7 +123,7 @@ describe("Session detail page › primary CTA label", () => {
   });
 
   it("shows 'Join waitlist' when capacity is reached, regardless of visibility", () => {
-    const data = makeSession({ visibility: "public", capacity: 1 });
+    const data: any = makeSession({ visibility: "public", capacity: 1 });
     data.participants = [
       {
         id: "p1",
