@@ -8,6 +8,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { getHomeFeed } from "@/lib/home.functions";
 import { normalizeHomeFeed, type HomeFeed } from "@/lib/home-feed";
+import { imgProps } from "@/lib/img";
 import {
   CheckCircle2,
   Trophy,
