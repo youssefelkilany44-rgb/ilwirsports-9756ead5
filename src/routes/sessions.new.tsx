@@ -1,4 +1,5 @@
 import { createFileRoute, redirect, useNavigate, Link } from "@tanstack/react-router";
+import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -47,7 +48,7 @@ function NewSessionPage() {
   const { data: sports } = useQuery({
     queryKey: ["sports"],
     queryFn: async () => {
-      const { data } = await supabase.from("sports").select("id,name").order("name");
+      const { data } = await supabase.from("sports").select("id,name").in("name", ALLOWED_SPORTS as unknown as string[]).order("name");
       return data ?? [];
     },
   });

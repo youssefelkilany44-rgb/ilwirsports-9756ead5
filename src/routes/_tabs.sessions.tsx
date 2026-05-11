@@ -1,4 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -60,6 +61,7 @@ function SessionsPage() {
       const { data, error } = await supabase
         .from("sports")
         .select("id,name,slug")
+        .in("name", ALLOWED_SPORTS as unknown as string[])
         .order("name");
       if (error) throw error;
       return data ?? [];
