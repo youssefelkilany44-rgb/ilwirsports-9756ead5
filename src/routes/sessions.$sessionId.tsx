@@ -33,6 +33,7 @@ import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
+import { evaluateSessionAccess, isPrivateAccessError } from "@/lib/session-access";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
