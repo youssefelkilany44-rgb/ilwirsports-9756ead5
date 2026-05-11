@@ -1,0 +1,263 @@
+import { motion, AnimatePresence } from "framer-motion";
+import type { LucideIcon } from "lucide-react";
+import { Check } from "lucide-react";
+import { useEffect, type ReactNode } from "react";
+import { ease, dur } from "@/lib/motion";
+
+export type CompletionTone = "emerald" | "gold" | "mixed" | "violet";
+
+const TONES: Record<
+  CompletionTone,
+  { primary: string; secondary: string; ring: string; label: string }
+> = {
+  emerald: {
+    primary: "oklch(0.62 0.16 160)",
+    secondary: "oklch(0.78 0.13 80)",
+    ring: "oklch(0.78 0.16 160)",
+    label: "emerald",
+  },
+  gold: {
+    primary: "oklch(0.78 0.13 80)",
+    secondary: "oklch(0.55 0.14 160)",
+    ring: "oklch(0.85 0.14 80)",
+    label: "gold",
+  },
+  mixed: {
+    primary: "oklch(0.62 0.16 160)",
+    secondary: "oklch(0.85 0.14 80)",
+    ring: "oklch(0.78 0.16 160)",
+    label: "mixed",
+  },
+  violet: {
+    primary: "oklch(0.6 0.18 290)",
+    secondary: "oklch(0.85 0.14 80)",
+    ring: "oklch(0.75 0.18 290)",
+    label: "violet",
+  },
+};
+
+export interface CompletionSceneProps {
+  open: boolean;
+  tone?: CompletionTone;
+  /** Eyebrow chip — context label (e.g. "Session created", "Joined") */
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  icon?: LucideIcon;
+  /** Auto-dismiss after N ms; if onDone provided it fires at end. */
+  autoCloseMs?: number;
+  onDone?: () => void;
+  children?: ReactNode;
+}
+
+/**
+ * Cinematic full-screen completion scene shared across CTAs.
+ * Each tone keeps its own personality (emerald = sessions/clubs,
+ * gold = checkout/orders, mixed = onboarding/tournaments) while
+ * keeping motion + spacing consistent with the ILWIR system.
+ */
+export function CompletionScene({
+  open,
+  tone = "emerald",
+  eyebrow,
+  title,
+  subtitle,
+  icon: Icon = Check,
+  autoCloseMs,
+  onDone,
+  children,
+}: CompletionSceneProps) {
+  const t = TONES[tone];
+
+  useEffect(() => {
+    if (!open || !autoCloseMs) return;
+    const id = setTimeout(() => onDone?.(), autoCloseMs);
+    return () => clearTimeout(id);
+  }, [open, autoCloseMs, onDone]);
+
+  const particles = Array.from({ length: 18 }, (_, i) => ({
+    id: i,
+    left: (i * 23 + 7) % 100,
+    delay: (i * 0.31) % 4,
+    duration: 8 + (i % 5) * 1.6,
+    size: 1.2 + (i % 4) * 0.6,
+    accent: i % 3 === 0,
+    drift: (i % 2 === 0 ? 1 : -1) * (12 + (i % 5) * 8),
+  }));
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="completion-scene"
+          className="fixed inset-0 z-[120] overflow-hidden"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: dur.base, ease: ease.spring }}
+          aria-live="polite"
+          role="status"
+        >
+          {/* Atmosphere */}
+          <div
+            aria-hidden
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(180deg, oklch(0.16 0.015 160) 0%, oklch(0.10 0.01 160) 55%, oklch(0.07 0.005 160) 100%)",
+            }}
+          />
+          <motion.div
+            aria-hidden
+            className="absolute inset-x-0 top-0 h-[60vh]"
+            animate={{ opacity: [0.55, 0.95, 0.55] }}
+            transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+            style={{
+              background: `radial-gradient(60% 70% at 50% 0%, ${t.primary}80, transparent 70%)`,
+            }}
+          />
+          <motion.div
+            aria-hidden
+            className="absolute inset-0"
+            animate={{ opacity: [0.3, 0.55, 0.3], scale: [1, 1.05, 1] }}
+            transition={{ duration: 9, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+            style={{
+              background: `radial-gradient(55% 50% at 85% 95%, ${t.secondary}55, transparent 72%)`,
+            }}
+          />
+          <motion.div
+            aria-hidden
+            className="absolute inset-[-40%] opacity-[0.06]"
+            animate={{ rotate: 360 }}
+            transition={{ duration: 90, repeat: Infinity, ease: "linear" }}
+            style={{
+              background: `conic-gradient(from 0deg, transparent, ${t.secondary}80, transparent 30%, ${t.primary}80, transparent 65%)`,
+            }}
+          />
+          <div
+            aria-hidden
+            className="absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(80% 70% at 50% 50%, transparent 45%, oklch(0.05 0 0 / 0.75) 100%)",
+            }}
+          />
+          <div
+            aria-hidden
+            className="absolute inset-0 opacity-[0.05] mix-blend-overlay"
+            style={{
+              backgroundImage:
+                "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.7'/></svg>\")",
+            }}
+          />
+
+          {/* Particles */}
+          {particles.map((p) => (
+            <motion.span
+              key={p.id}
+              aria-hidden
+              className="absolute rounded-full"
+              style={{
+                left: `${p.left}%`,
+                bottom: -10,
+                width: p.size,
+                height: p.size,
+                background: p.accent ? t.secondary : t.primary,
+                boxShadow: `0 0 10px ${p.accent ? t.secondary : t.primary}`,
+              }}
+              animate={{
+                y: [0, -360, -440],
+                opacity: [0, 0.85, 0],
+                x: [0, p.drift, 0],
+              }}
+              transition={{
+                duration: p.duration,
+                repeat: Infinity,
+                delay: p.delay,
+                ease: "easeOut",
+              }}
+            />
+          ))}
+
+          {/* Content */}
+          <div className="relative z-10 flex h-full flex-col items-center justify-center px-8 text-center">
+            {/* Icon medallion */}
+            <motion.div
+              initial={{ scale: 0.5, opacity: 0, rotate: -8 }}
+              animate={{ scale: 1, opacity: 1, rotate: 0 }}
+              transition={{ type: "spring", stiffness: 260, damping: 18, mass: 0.7 }}
+              className="relative grid h-24 w-24 place-items-center rounded-full"
+              style={{
+                background: `radial-gradient(circle at 30% 25%, ${t.ring}30, transparent 70%), linear-gradient(135deg, ${t.primary}, ${t.secondary})`,
+                boxShadow: `0 0 60px ${t.ring}66, 0 0 120px ${t.primary}40, inset 0 0 0 1px ${t.ring}55`,
+              }}
+            >
+              {/* Ripple rings */}
+              {[0, 1, 2].map((i) => (
+                <motion.span
+                  key={i}
+                  aria-hidden
+                  className="absolute inset-0 rounded-full"
+                  style={{ border: `1px solid ${t.ring}55` }}
+                  initial={{ scale: 1, opacity: 0.6 }}
+                  animate={{ scale: 1.9, opacity: 0 }}
+                  transition={{
+                    duration: 1.8,
+                    repeat: Infinity,
+                    delay: i * 0.5,
+                    ease: "easeOut",
+                  }}
+                />
+              ))}
+              <Icon className="h-10 w-10 text-onyx" strokeWidth={2.6} />
+            </motion.div>
+
+            {eyebrow && (
+              <motion.p
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.18, duration: dur.base, ease: ease.spring }}
+                className="mt-7 text-[10px] font-bold uppercase tracking-[0.36em]"
+                style={{ color: t.ring }}
+              >
+                {eyebrow}
+              </motion.p>
+            )}
+
+            <motion.h2
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.24, duration: dur.slow, ease: ease.spring }}
+              className="mt-3 max-w-[18ch] font-display text-3xl font-black leading-tight text-pearl"
+              style={{ textShadow: `0 0 30px ${t.primary}55` }}
+            >
+              {title}
+            </motion.h2>
+
+            {subtitle && (
+              <motion.p
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.34, duration: dur.slow, ease: ease.spring }}
+                className="mt-3 max-w-[28ch] text-sm leading-relaxed text-mist"
+              >
+                {subtitle}
+              </motion.p>
+            )}
+
+            {children && (
+              <motion.div
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.46, duration: dur.slow, ease: ease.spring }}
+                className="mt-8 w-full max-w-sm"
+              >
+                {children}
+              </motion.div>
+            )}
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
