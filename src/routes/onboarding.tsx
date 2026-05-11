@@ -689,19 +689,48 @@ function SkillCard({
 }) {
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
 
-  const handleTap = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (selected) return onSelect();
-    const rect = e.currentTarget.getBoundingClientRect();
+  const triggerRipple = (x: number, y: number) => {
     const id = Date.now() + Math.random();
-    setRipples((r) => [...r, { id, x: e.clientX - rect.left, y: e.clientY - rect.top }]);
+    setRipples((r) => [...r, { id, x, y }]);
     setTimeout(() => setRipples((r) => r.filter((p) => p.id !== id)), 700);
+  };
+
+  const handleTap = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (selected) {
+      // Deselect — lighter, single short tick.
+      haptic(8);
+      onSelect();
+      return;
+    }
+    // Select — slightly more pronounced double tick (works on Android;
+    // iOS Safari ignores Vibration API silently — no error, no harm).
+    haptic([10, 30, 14]);
+    const rect = e.currentTarget.getBoundingClientRect();
+    triggerRipple(e.clientX - rect.left, e.clientY - rect.top);
     onSelect();
   };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      if (selected) {
+        haptic(8);
+      } else {
+        haptic([10, 30, 14]);
+        const rect = e.currentTarget.getBoundingClientRect();
+        triggerRipple(rect.width / 2, rect.height / 2);
+      }
+      onSelect();
+    }
+  };
+
+  const a11yLabel = `${meta.label} skill — ${meta.desc} Tier ${meta.level} of 4.`;
 
   return (
     <motion.button
       type="button"
       onClick={handleTap}
+      onKeyDown={handleKeyDown}
       initial={{ opacity: 0, y: 14 }}
       animate={{
         opacity: 1,
@@ -716,10 +745,14 @@ function SkillCard({
       }}
       whileTap={{ scale: 0.97 }}
       whileHover={{ y: -2 }}
-      aria-pressed={selected}
+      role="radio"
+      aria-checked={selected}
+      aria-label={a11yLabel}
+      tabIndex={0}
       className={cn(
         "group relative isolate flex w-full items-center gap-4 overflow-hidden rounded-2xl border px-4 py-4 text-left",
         "transition-[border-color,box-shadow] duration-300 ease-out",
+        "focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         selected
           ? "border-transparent text-pearl"
           : "border-border bg-card hover:border-emerald-core/40",
