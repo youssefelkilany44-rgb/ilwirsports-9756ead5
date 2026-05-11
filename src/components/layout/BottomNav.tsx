@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, Calendar, Shield, BookOpen, ShoppingBag, User } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { usePrefetchTabs } from "@/lib/prefetch";
 
 type Tab = { to: string; label: string; icon: typeof Home; exact?: boolean };
 const tabs: Tab[] = [
@@ -12,8 +13,13 @@ const tabs: Tab[] = [
   { to: "/profile", label: "Profile", icon: User },
 ];
 
+const TAB_PATHS = tabs.map((t) => t.to);
+
 export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  // Background-prefetch sibling tab routes (chunk + loader) when the browser
+  // is idle so cross-tab navigation feels instant.
+  usePrefetchTabs(TAB_PATHS.filter((p) => p !== path));
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-background/85 backdrop-blur-xl">
