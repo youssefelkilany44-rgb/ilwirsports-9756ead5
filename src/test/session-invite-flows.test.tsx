@@ -37,7 +37,7 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: () => {} }),
 }));
 
-const listFn = vi.fn(async () => inviteListState.rows);
+const listFn = vi.fn(async (_a: any) => inviteListState.rows);
 const createFn = vi.fn(async ({ data }: any) => ({
   id: "new-invite",
   token: "fresh-token-xxxxxxxx",
@@ -47,7 +47,7 @@ const createFn = vi.fn(async ({ data }: any) => ({
   revoked_at: null,
   used_count: 0,
 }));
-const revokeFn = vi.fn(async () => ({ ok: true }));
+const revokeFn = vi.fn(async (_a: any) => ({ ok: true }));
 
 vi.mock("@/lib/sessions.functions", () => ({
   listSessionInvites: (a: any) => listFn(a),
