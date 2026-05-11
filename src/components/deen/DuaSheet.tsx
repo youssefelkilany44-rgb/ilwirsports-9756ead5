@@ -19,15 +19,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-function haptic(pattern: number | number[] = 10) {
-  if (typeof navigator === "undefined") return;
-  try {
-    (navigator as unknown as { vibrate?: (p: number | number[]) => boolean }).vibrate?.(pattern);
-  } catch {
-    /* noop */
-  }
-}
+import { haptic } from "@/lib/haptics";
 
 export type Dua = {
   id: string;
@@ -51,6 +43,17 @@ export const DUA_CATEGORIES = [
 ] as const;
 export type DuaCategoryKey = (typeof DUA_CATEGORIES)[number]["key"];
 
+export type SwipeSensitivity = "low" | "medium" | "high";
+
+// Map sensitivity to embla animation duration — lower = snappier.
+// Combined with the underlying drag/inertia, this changes how easily a
+// quick flick advances to the next slide.
+function sensitivityToDuration(s: SwipeSensitivity): number {
+  if (s === "low") return 40;
+  if (s === "high") return 16;
+  return 25;
+}
+
 export function categoryOf(d: Dua): Exclude<DuaCategoryKey, "all" | "saved"> {
   const s = `${d.slug} ${d.category ?? ""} ${d.title}`.toLowerCase();
   if (/victor|after-victor|win\b/.test(s)) return "victory";
@@ -66,14 +69,22 @@ export function DuaSheet({
   duas,
   bookmarks,
   initialCategory = "all",
+  initialIndex = 0,
+  swipeSensitivity = "medium",
   onToggleBookmark,
+  onIndexChange,
+  onCategoryChange,
 }: {
   open: boolean;
   onClose: () => void;
   duas: Dua[];
   bookmarks: Set<string>;
   initialCategory?: DuaCategoryKey;
+  initialIndex?: number;
+  swipeSensitivity?: SwipeSensitivity;
   onToggleBookmark: (id: string, next: boolean) => void;
+  onIndexChange?: (index: number) => void;
+  onCategoryChange?: (category: DuaCategoryKey) => void;
 }) {
   const [cat, setCat] = useState<DuaCategoryKey>(initialCategory);
   useEffect(() => {
@@ -86,19 +97,34 @@ export function DuaSheet({
     return duas.filter((d) => categoryOf(d) === cat);
   }, [cat, duas, bookmarks]);
 
-  const [emblaRef, embla] = useEmblaCarousel({ loop: false, align: "center" });
-  const [idx, setIdx] = useState(0);
+  const emblaOptions = useMemo(
+    () => ({
+      loop: false,
+      align: "center" as const,
+      duration: sensitivityToDuration(swipeSensitivity),
+    }),
+    [swipeSensitivity],
+  );
+  const [emblaRef, embla] = useEmblaCarousel(emblaOptions);
+  const [idx, setIdx] = useState(Math.max(0, initialIndex));
   const [progress, setProgress] = useState(0);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(false);
 
+  // Reinit embla when sensitivity changes so option takes effect.
+  useEffect(() => {
+    if (embla) embla.reInit();
+  }, [embla, swipeSensitivity]);
+
   useEffect(() => {
     if (!embla) return;
     const onSelect = () => {
-      setIdx(embla.selectedScrollSnap());
+      const i = embla.selectedScrollSnap();
+      setIdx(i);
       setCanPrev(embla.canScrollPrev());
       setCanNext(embla.canScrollNext());
       haptic(10);
+      onIndexChange?.(i);
     };
     const onScroll = () => {
       const p = Math.max(0, Math.min(1, embla.scrollProgress()));
@@ -114,15 +140,30 @@ export function DuaSheet({
       embla.off("reInit", onSelect);
       embla.off("scroll", onScroll);
     };
-  }, [embla]);
+  }, [embla, onIndexChange]);
 
+  // When category changes or sheet opens, jump to the requested index.
+  const lastResumeRef = useRef<string>("");
   useEffect(() => {
-    if (embla) {
-      embla.reInit();
-      embla.scrollTo(0, true);
-      setIdx(0);
-    }
-  }, [cat, embla, filtered.length]);
+    if (!embla) return;
+    const key = `${cat}:${open ? "1" : "0"}`;
+    if (lastResumeRef.current === key) return;
+    lastResumeRef.current = key;
+    embla.reInit();
+    const target =
+      open && cat === initialCategory
+        ? Math.min(Math.max(0, initialIndex), Math.max(0, filtered.length - 1))
+        : 0;
+    embla.scrollTo(target, true);
+    setIdx(target);
+  }, [cat, embla, filtered.length, initialCategory, initialIndex, open]);
+
+  const handleCat = (next: DuaCategoryKey) => {
+    const active = cat === next;
+    haptic(active ? 4 : 12);
+    setCat(next);
+    onCategoryChange?.(next);
+  };
 
   // Audio
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -154,6 +195,11 @@ export function DuaSheet({
     } catch {}
   };
 
+  const current = filtered[idx];
+  const liveAnnouncement = current
+    ? `Dua ${idx + 1} of ${filtered.length}: ${current.title}`
+    : "";
+
   return (
     <AnimatePresence>
       {open && (
@@ -163,6 +209,9 @@ export function DuaSheet({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sports duas"
         >
           <motion.div
             onClick={(e) => e.stopPropagation()}
@@ -196,6 +245,16 @@ export function DuaSheet({
               ))}
             </div>
 
+            {/* Live region for screen readers */}
+            <div
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              className="sr-only"
+            >
+              {liveAnnouncement}
+            </div>
+
             {/* Grab handle */}
             <div className="relative z-10 flex justify-center pt-3">
               <div className="h-1 w-12 rounded-full bg-pearl/20" />
@@ -211,14 +270,18 @@ export function DuaSheet({
               <button
                 onClick={() => { haptic(8); onClose(); }}
                 className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
-                aria-label="Close"
+                aria-label="Close sports duas"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Categories */}
-            <div className="relative z-10 mt-4 flex gap-2 overflow-x-auto px-6 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div
+              role="tablist"
+              aria-label="Dua categories"
+              className="relative z-10 mt-4 flex gap-2 overflow-x-auto px-6 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
               {DUA_CATEGORIES.map((c) => {
                 const Icon = c.icon;
                 const count =
@@ -231,14 +294,16 @@ export function DuaSheet({
                 return (
                   <button
                     key={c.key}
-                    onClick={() => { haptic(active ? 4 : 12); setCat(c.key); }}
+                    role="tab"
+                    onClick={() => handleCat(c.key)}
                     className={cn(
                       "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] transition",
                       active
                         ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
                         : "border-border bg-card text-mist hover:border-emerald-core/30",
                     )}
-                    aria-pressed={active}
+                    aria-selected={active}
+                    aria-label={`${c.label} category, ${count} dua${count === 1 ? "" : "s"}`}
                   >
                     <Icon className="h-3.5 w-3.5" />
                     {c.label}
@@ -263,14 +328,23 @@ export function DuaSheet({
                   </p>
                 </div>
               ) : (
-                <div ref={emblaRef} className="overflow-hidden">
+                <div
+                  ref={emblaRef}
+                  className="overflow-hidden"
+                  role="region"
+                  aria-roledescription="carousel"
+                  aria-label="Swipe between duas"
+                >
                   <div className="flex">
-                    {filtered.map((d) => {
+                    {filtered.map((d, i) => {
                       const saved = bookmarks.has(d.id);
                       const playing = playingId === d.id;
                       return (
                         <div
                           key={d.id}
+                          role="group"
+                          aria-roledescription="slide"
+                          aria-label={`${i + 1} of ${filtered.length}: ${d.title}`}
                           className="min-w-0 shrink-0 grow-0 basis-full px-6 py-4"
                         >
                           <motion.article
@@ -296,7 +370,7 @@ export function DuaSheet({
                                         ? "border-emerald-core/50 bg-emerald-core/20 text-emerald-glow"
                                         : "border-border bg-card text-mist",
                                     )}
-                                    aria-label={playing ? "Pause" : "Play"}
+                                    aria-label={playing ? `Pause audio for ${d.title}` : `Play audio for ${d.title}`}
                                   >
                                     {playing ? (
                                       <Pause className="h-4 w-4" />
@@ -308,7 +382,7 @@ export function DuaSheet({
                                 <button
                                   onClick={() => { haptic(8); shareDua(d); }}
                                   className="grid h-8 w-8 place-items-center rounded-full border border-border bg-card text-mist"
-                                  aria-label="Share"
+                                  aria-label={`Share ${d.title}`}
                                 >
                                   <Share2 className="h-4 w-4" />
                                 </button>
@@ -321,7 +395,7 @@ export function DuaSheet({
                                       : "border-border bg-card text-mist",
                                   )}
                                   aria-pressed={saved}
-                                  aria-label={saved ? "Remove bookmark" : "Save dua"}
+                                  aria-label={saved ? `Remove bookmark from ${d.title}` : `Save ${d.title} to bookmarks`}
                                 >
                                   {saved ? (
                                     <BookmarkCheck className="h-4 w-4" />
@@ -362,7 +436,15 @@ export function DuaSheet({
             {filtered.length > 0 && (
               <div className="relative z-10 px-6 pt-2">
                 {/* Progress rail */}
-                <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-pearl/10">
+                <div
+                  className="relative h-[3px] w-full overflow-hidden rounded-full bg-pearl/10"
+                  role="progressbar"
+                  aria-label="Swipe progress through duas"
+                  aria-valuemin={1}
+                  aria-valuemax={filtered.length}
+                  aria-valuenow={idx + 1}
+                  aria-valuetext={`Dua ${idx + 1} of ${filtered.length}`}
+                >
                   {/* Snap ticks */}
                   <div aria-hidden className="absolute inset-0 flex">
                     {filtered.map((_, i) => (
@@ -374,6 +456,7 @@ export function DuaSheet({
                   </div>
                   {/* Continuous swipe progress */}
                   <motion.div
+                    aria-hidden
                     className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow shadow-[0_0_8px_var(--emerald-glow)]"
                     style={{
                       width: `${
@@ -391,17 +474,24 @@ export function DuaSheet({
                     onClick={() => { haptic(12); embla?.scrollPrev(); }}
                     disabled={!canPrev}
                     className="group flex min-w-0 max-w-[40%] items-center gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-left text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
-                    aria-label="Previous dua"
+                    aria-label={
+                      canPrev && filtered[idx - 1]
+                        ? `Previous dua: ${filtered[idx - 1]?.title}`
+                        : "Previous dua"
+                    }
                   >
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-onyx/60 text-mist group-enabled:group-hover:text-emerald-glow">
-                      <ChevronLeft className="h-4 w-4" />
+                      <ChevronLeft className="h-4 w-4" aria-hidden />
                     </span>
-                    <span className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.18em]">
+                    <span className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.18em]" aria-hidden>
                       {canPrev ? filtered[idx - 1]?.title : "Start"}
                     </span>
                   </button>
 
-                  <span className="shrink-0 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+                  <span
+                    className="shrink-0 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow"
+                    aria-label={`Dua ${idx + 1} of ${filtered.length}`}
+                  >
                     {idx + 1}/{filtered.length}
                   </span>
 
@@ -409,13 +499,17 @@ export function DuaSheet({
                     onClick={() => { haptic(12); embla?.scrollNext(); }}
                     disabled={!canNext}
                     className="group flex min-w-0 max-w-[40%] items-center justify-end gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-right text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
-                    aria-label="Next dua"
+                    aria-label={
+                      canNext && filtered[idx + 1]
+                        ? `Next dua: ${filtered[idx + 1]?.title}`
+                        : "Next dua"
+                    }
                   >
-                    <span className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.18em]">
+                    <span className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.18em]" aria-hidden>
                       {canNext ? filtered[idx + 1]?.title : "End"}
                     </span>
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-onyx/60 text-mist group-enabled:group-hover:text-emerald-glow">
-                      <ChevronRight className="h-4 w-4" />
+                      <ChevronRight className="h-4 w-4" aria-hidden />
                     </span>
                   </button>
                 </div>

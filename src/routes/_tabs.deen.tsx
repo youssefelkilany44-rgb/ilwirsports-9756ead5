@@ -11,9 +11,10 @@ import {
 } from "@/lib/deen.functions";
 import { prayers as PRAYER_META } from "@/lib/mock";
 import { useApp } from "@/lib/store";
+import { haptic, milestoneHaptic, setHapticEnabled } from "@/lib/haptics";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { DuaSheet, type Dua, type DuaCategoryKey } from "@/components/deen/DuaSheet";
+import { DuaSheet, type Dua, type DuaCategoryKey, type SwipeSensitivity } from "@/components/deen/DuaSheet";
 import {
   BookOpen,
   Heart,
@@ -66,6 +67,10 @@ type DeenSettings = {
   prayer_reminder_enabled: boolean;
   dhikr_reminder_enabled: boolean;
   dua_reminder_enabled: boolean;
+  haptic_enabled: boolean;
+  dua_swipe_sensitivity: SwipeSensitivity;
+  last_dua_index: number;
+  last_dua_category: string;
 };
 
 
@@ -173,6 +178,8 @@ function useDailyReminders(settings: DeenSettings | undefined) {
         if (shouldFire(c.time, fired[c.key] ?? null, today)) {
           try {
             new Notification(`ILWIR · ${c.title}`, { body: c.body });
+            // Gentle pulse so the reminder is felt as well as seen.
+            milestoneHaptic([10, 40, 14]);
             fired[c.key] = today;
           } catch {}
         }
@@ -211,6 +218,11 @@ function DeenPage() {
 
   const settings = data?.settings as DeenSettings | undefined;
   useDailyReminders(settings);
+
+  // Keep the shared haptic util in sync with the user's preference.
+  useEffect(() => {
+    setHapticEnabled(settings?.haptic_enabled ?? true);
+  }, [settings?.haptic_enabled]);
 
   const toggle = useMutation({
     mutationFn: (input: { prayer: string; done: boolean }) => toggleFn({ data: input } as any),
@@ -293,15 +305,66 @@ function DeenPage() {
   const duas = (data?.duas ?? []) as Dua[];
   const bookmarks = new Set<string>(data?.bookmarks ?? []);
 
+  // Celebrate streak milestone changes with a stronger pulse (bypasses cooldown).
+  const lastStreakRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (lastStreakRef.current === null) {
+      lastStreakRef.current = streak;
+      return;
+    }
+    if (streak > lastStreakRef.current) {
+      milestoneHaptic([14, 50, 20, 50, 28]);
+    }
+    lastStreakRef.current = streak;
+  }, [streak]);
+
+  // Celebrate hitting the dhikr target.
+  const lastDhikrTargetHit = useRef(false);
+  useEffect(() => {
+    const hit = dhikrTarget > 0 && dhikr >= dhikrTarget;
+    if (hit && !lastDhikrTargetHit.current) {
+      milestoneHaptic([12, 40, 18, 40, 24]);
+    }
+    lastDhikrTargetHit.current = hit;
+  }, [dhikr, dhikrTarget]);
+
   const [cardIdx, setCardIdx] = useState(0);
   const activeCard = cards[cardIdx % Math.max(1, cards.length)];
 
   const [duaOpen, setDuaOpen] = useState(false);
-  const [duaInitialCategory, setDuaInitialCategory] = useState<DuaCategoryKey>("all");
+  const [duaInitialCategory, setDuaInitialCategory] = useState<DuaCategoryKey>(
+    (settings?.last_dua_category as DuaCategoryKey) ?? "all",
+  );
+  const [duaInitialIndex, setDuaInitialIndex] = useState<number>(settings?.last_dua_index ?? 0);
+  // Sync resume state once when settings first land.
+  const resumeHydrated = useRef(false);
+  useEffect(() => {
+    if (resumeHydrated.current) return;
+    if (!settings) return;
+    resumeHydrated.current = true;
+    setDuaInitialCategory((settings.last_dua_category as DuaCategoryKey) ?? "all");
+    setDuaInitialIndex(settings.last_dua_index ?? 0);
+  }, [settings]);
+
   const featuredDua = duas[0];
   const openDuas = (category: DuaCategoryKey) => {
     setDuaInitialCategory(category);
+    // Resume index only when reopening the same category we left off in.
+    if (settings && category === (settings.last_dua_category as DuaCategoryKey)) {
+      setDuaInitialIndex(settings.last_dua_index ?? 0);
+    } else {
+      setDuaInitialIndex(0);
+    }
     setDuaOpen(true);
+  };
+
+  // Debounced persistence of the last opened dua position.
+  const duaPersistTimer = useRef<number | null>(null);
+  const persistDuaPosition = (patch: Partial<DeenSettings>) => {
+    if (duaPersistTimer.current) window.clearTimeout(duaPersistTimer.current);
+    duaPersistTimer.current = window.setTimeout(() => {
+      settingsMut.mutate(patch);
+    }, 500);
   };
 
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -551,6 +614,7 @@ function DeenPage() {
               </div>
               <button
                 onClick={() => {
+                  haptic(8);
                   setDhikrLocal(0);
                   scheduleFlush(0);
                 }}
@@ -563,6 +627,10 @@ function DeenPage() {
             <button
               onClick={() => {
                 const next = dhikr + 1;
+                // Subtle pulse on every tick (rate-limited by haptic cooldown).
+                haptic(8);
+                // Light celebration at every 33 — traditional dhikr cycle.
+                if (next > 0 && next % 33 === 0) milestoneHaptic([10, 30, 14]);
                 setDhikrLocal(next);
                 scheduleFlush(next);
               }}
@@ -703,8 +771,14 @@ function DeenPage() {
         duas={duas}
         bookmarks={bookmarks}
         initialCategory={duaInitialCategory}
+        initialIndex={duaInitialIndex}
+        swipeSensitivity={(settings?.dua_swipe_sensitivity as SwipeSensitivity) ?? "medium"}
         onToggleBookmark={(id, next) =>
           bookmarkMut.mutate({ duaId: id, bookmarked: next })
+        }
+        onIndexChange={(i) => persistDuaPosition({ last_dua_index: i })}
+        onCategoryChange={(c) =>
+          persistDuaPosition({ last_dua_category: c, last_dua_index: 0 })
         }
       />
 
@@ -737,6 +811,10 @@ function SettingsModal({
   const [dhikrOn, setDhikrOn] = useState(settings.dhikr_reminder_enabled);
   const [duaOn, setDuaOn] = useState(settings.dua_reminder_enabled);
   const [target, setTarget] = useState(settings.dhikr_target);
+  const [hapticOn, setHapticOn] = useState(settings.haptic_enabled);
+  const [sensitivity, setSensitivity] = useState<SwipeSensitivity>(
+    (settings.dua_swipe_sensitivity as SwipeSensitivity) ?? "medium",
+  );
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(() =>
     typeof window !== "undefined" && "Notification" in window
       ? Notification.permission
@@ -784,7 +862,12 @@ function SettingsModal({
       dhikr_reminder_enabled: dhikrOn,
       dua_reminder_enabled: duaOn,
       dhikr_target: target,
+      haptic_enabled: hapticOn,
+      dua_swipe_sensitivity: sensitivity,
     });
+    // Apply haptic preference immediately so the confirmation tap respects it.
+    setHapticEnabled(hapticOn);
+    if (hapticOn) haptic(12);
     onClose();
   };
 
@@ -897,6 +980,63 @@ function SettingsModal({
             onChange={(e) => setTarget(Math.max(1, Number(e.target.value) || 1))}
             className="mt-2 w-full rounded-xl border border-border bg-onyx px-3 py-2 font-display text-lg text-pearl outline-none focus:border-emerald-core/50"
           />
+        </div>
+
+        <label className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+          <span className="min-w-0">
+            <span className="block text-sm text-pearl">Haptic feedback</span>
+            <span className="block text-[11px] text-mist">
+              Gentle vibrations for taps, swipes, streaks &amp; reminders.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={hapticOn}
+            onChange={(e) => {
+              setHapticOn(e.target.checked);
+              setHapticEnabled(e.target.checked);
+              if (e.target.checked) haptic(14, { force: true });
+            }}
+            className="h-5 w-5 accent-emerald-500"
+            aria-label="Toggle haptic feedback"
+          />
+        </label>
+
+        <div className="mt-4 rounded-2xl border border-border bg-card p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+            Dua swipe sensitivity
+          </p>
+          <p className="mt-1 text-[11px] text-mist">
+            How easily a flick advances to the next dua card.
+          </p>
+          <div
+            className="mt-3 grid grid-cols-3 gap-2"
+            role="radiogroup"
+            aria-label="Dua swipe sensitivity"
+          >
+            {(["low", "medium", "high"] as const).map((s) => {
+              const active = sensitivity === s;
+              return (
+                <button
+                  key={s}
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    setSensitivity(s);
+                    haptic(8);
+                  }}
+                  className={cn(
+                    "rounded-xl border px-2 py-2 text-[10px] font-bold uppercase tracking-[0.2em] transition",
+                    active
+                      ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
+                      : "border-border bg-onyx text-mist",
+                  )}
+                >
+                  {s}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <button
