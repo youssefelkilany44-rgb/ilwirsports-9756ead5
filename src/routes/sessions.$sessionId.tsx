@@ -434,6 +434,9 @@ export function SessionDetailPage() {
       </section>
 
       {isHost && <SessionInvitesSection sessionId={sessionId} />}
+      {isHost && (s as any).access === "private" && (
+        <SessionAccessRequestsSection sessionId={sessionId} />
+      )}
 
       {(isHost || (myPart && myPart.status !== "waitlist")) && (
         <section className="mt-6 px-5">
