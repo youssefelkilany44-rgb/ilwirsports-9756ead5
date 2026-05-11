@@ -363,22 +363,16 @@ function OnboardingPage() {
 
             {step === 2 && (
               <Step title="Skill level" sub="Be honest. Workrate beats hype.">
-                <div className="space-y-2">
-                  {skills.map((s) => {
-                    const on = picked.skill === s;
-                    return (
-                      <button
-                        key={s}
-                        onClick={() => setPicked({ ...picked, skill: s })}
-                        className={cn(
-                          "w-full rounded-2xl border px-4 py-4 text-left text-sm font-semibold capitalize transition",
-                          on ? "border-emerald-core bg-emerald-core/15 text-emerald-glow" : "border-border bg-card text-pearl",
-                        )}
-                      >
-                        {s}
-                      </button>
-                    );
-                  })}
+                <div className="space-y-2.5">
+                  {skillMeta.map((m, i) => (
+                    <SkillCard
+                      key={m.name}
+                      meta={m}
+                      selected={picked.skill === m.name}
+                      onSelect={() => setPicked({ ...picked, skill: m.name })}
+                      index={i}
+                    />
+                  ))}
                 </div>
               </Step>
             )}
