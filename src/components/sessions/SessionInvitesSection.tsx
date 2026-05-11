@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, Trash2, Loader2, Plus, RefreshCw, Link2, User } from "lucide-react";
+import { Copy, Trash2, Loader2, Plus, RefreshCw, Link2, User, Lock } from "lucide-react";
 import { toast } from "sonner";
 import {
   createSessionInvite,
