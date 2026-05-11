@@ -468,7 +468,7 @@ function DeenPage() {
             <div className="mt-5 grid w-full grid-cols-5 gap-1.5">
               {PRAYER_META.map((p) => {
                 const isDone =
-                  data?.prayers.find((x) => x.key === p.key)?.done ?? false;
+                  data?.prayers.find((x: any) => x.key === p.key)?.done ?? false;
                 return (
                   <button
                     key={p.key}
