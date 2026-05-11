@@ -105,7 +105,7 @@ const DEFAULT_FORM = {
   currency: "MYR" as (typeof CURRENCIES)[number],
   visibility: "public" as "public" | "private" | "club" | "unlisted",
   min_skill: null as string | null,
-  access: "recommend" as "open" | "recommend" | "enforce",
+  access: "open" as "open" | "private",
   gender: "mixed" as "mixed" | "men" | "women",
   recurrence_rule: null as string | null,
   game_template: null as null | "casual" | "king_stay" | "league" | "mini_playoff",
@@ -286,6 +286,7 @@ function NewSessionPage() {
       fee_cents: form.fee_mode === "free" ? 0 : Number(form.fee_cents) || 0,
       currency: form.currency,
       visibility: form.visibility,
+      access: form.access,
       min_skill: form.min_skill === "any" ? null : form.min_skill,
       gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
       play_format: form.play_format ?? null,
@@ -342,6 +343,7 @@ function NewSessionPage() {
           fee_cents: optimisticRow.fee_cents,
           currency: form.currency,
           visibility: form.visibility,
+          access: form.access,
           min_skill: form.min_skill === "any" ? null : form.min_skill,
           recurrence_rule: form.recurrence_rule,
           game_template: form.game_template,
@@ -942,7 +944,7 @@ function SettingsStep({
         )}
       </Field>
 
-      <Field label="Visibility & Access">
+      <Field label="Visibility">
         <div className="grid grid-cols-2 gap-1.5">
           {VIS.map((opt) => {
             const Icon = opt.icon;
@@ -960,6 +962,28 @@ function SettingsStep({
         </div>
         <p className="mt-1.5 text-[11px] text-mist">
           {VIS.find((v) => v.v === form.visibility)?.hint}
+        </p>
+      </Field>
+
+      <Field label="Access">
+        <div className="grid grid-cols-2 gap-1.5">
+          <Pill
+            active={form.access === "open"}
+            onClick={() => update({ access: "open" })}
+          >
+            Open
+          </Pill>
+          <Pill
+            active={form.access === "private"}
+            onClick={() => update({ access: "private" })}
+          >
+            Private
+          </Pill>
+        </div>
+        <p className="mt-1.5 text-[11px] text-mist">
+          {form.access === "open"
+            ? "Anyone who can see this session can join directly."
+            : "Players must request to join — you approve each one."}
         </p>
       </Field>
 

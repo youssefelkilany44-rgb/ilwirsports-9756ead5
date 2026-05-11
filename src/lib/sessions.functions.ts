@@ -19,6 +19,7 @@ const SessionInput = z.object({
   fee_cents: z.number().int().min(0).max(100000).default(0),
   currency: z.string().default("MYR"),
   visibility: z.enum(["public", "private", "club", "unlisted"]).default("public"),
+  access: z.enum(["open", "private"]).default("open"),
   min_skill: z.enum(["beginner", "intermediate", "advanced", "pro"]).optional().nullable(),
   recurrence_rule: z.string().optional().nullable(),
   game_template: z.enum(["casual", "king_stay", "league", "mini_playoff"]).optional().nullable(),
@@ -468,4 +469,124 @@ export const redeemSessionInvite = createServerFn({ method: "POST" })
     const { data: sid, error } = await supabase.rpc("redeem_session_invite", { _token: data.token });
     if (error) throw new Error(error.message);
     return { session_id: sid as string };
+  });
+
+/* ─────────── Session Access Requests (Open vs Private gating) ─────────── */
+
+export const requestSessionAccess = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; message?: string | null }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        message: z.string().max(500).optional().nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess, error: sErr } = await supabase
+      .from("sessions")
+      .select("id, host_id, title")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (sErr) throw new Error(sErr.message);
+    if (!sess) throw new Error("Session not found");
+    if (sess.host_id === userId) throw new Error("You are the host");
+
+    const { data: row, error } = await supabase
+      .from("session_access_requests")
+      .upsert(
+        {
+          session_id: data.session_id,
+          user_id: userId,
+          message: data.message ?? null,
+          status: "pending",
+        },
+        { onConflict: "session_id,user_id" },
+      )
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+
+    await supabase.rpc("create_notification", {
+      _user_id: sess.host_id,
+      _type: "session_access_request",
+      _title: "New access request",
+      _body: sess.title,
+      _link: `/sessions/${data.session_id}`,
+    });
+    return row;
+  });
+
+export const listSessionAccessRequests = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (!sess) throw new Error("Session not found");
+    if (sess.host_id !== userId)
+      throw new Error("Only the host can view access requests");
+    const { data: rows, error } = await supabase
+      .from("session_access_requests")
+      .select(
+        "id, user_id, status, message, created_at, decided_at, profiles:user_id(display_name, avatar_url, username)",
+      )
+      .eq("session_id", data.session_id)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const decideSessionAccessRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { request_id: string; decision: "approved" | "rejected" }) =>
+    z
+      .object({
+        request_id: z.string().uuid(),
+        decision: z.enum(["approved", "rejected"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: req, error: rErr } = await supabase
+      .from("session_access_requests")
+      .select("id, session_id, user_id, sessions:session_id(host_id, title)")
+      .eq("id", data.request_id)
+      .maybeSingle();
+    if (rErr) throw new Error(rErr.message);
+    if (!req) throw new Error("Request not found");
+    const host = (req as any).sessions?.host_id;
+    if (host !== userId)
+      throw new Error("Only the host can decide access requests");
+
+    const { error } = await supabase
+      .from("session_access_requests")
+      .update({
+        status: data.decision,
+        decided_at: new Date().toISOString(),
+        decided_by: userId,
+      })
+      .eq("id", data.request_id);
+    if (error) throw new Error(error.message);
+
+    await supabase.rpc("create_notification", {
+      _user_id: req.user_id,
+      _type: "session_access_decision",
+      _title:
+        data.decision === "approved"
+          ? "Access approved"
+          : "Access request declined",
+      _body: (req as any).sessions?.title ?? "",
+      _link: `/sessions/${req.session_id}`,
+    });
+    return { ok: true };
   });

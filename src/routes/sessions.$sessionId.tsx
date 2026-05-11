@@ -24,6 +24,7 @@ import {
   joinSession,
   leaveSession,
   redeemSessionInvite,
+  requestSessionAccess,
 } from "@/lib/sessions.functions";
 import { CapacityBar } from "@/components/sessions/CapacityBar";
 import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingModal";
@@ -31,9 +32,14 @@ import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
+import { AccessChip } from "@/components/sessions/AccessChip";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
-import { evaluateSessionAccess, isPrivateAccessError } from "@/lib/session-access";
+import {
+  evaluateSessionAccess,
+  isApprovalRequiredError,
+  isPrivateAccessError,
+} from "@/lib/session-access";
 import { SessionInvitesSection } from "@/components/sessions/SessionInvitesSection";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -142,7 +148,12 @@ export function SessionDetailPage() {
     } catch (e: any) {
       // Roll back optimistic update.
       if (prev) qc.setQueryData(["session", sessionId], prev);
-      if (isPrivateAccessError(e?.message)) {
+      if (isApprovalRequiredError(e?.message)) {
+        toast.message("Approval required", {
+          description:
+            "This is a private session. Tap “Request access” to ask the host.",
+        });
+      } else if (isPrivateAccessError(e?.message)) {
         toast.error("Invite required", {
           description:
             "This is a private session. Ask the host for an invite link to join.",
@@ -150,6 +161,23 @@ export function SessionDetailPage() {
       } else {
         toast.error(e.message);
       }
+    } finally {
+      setActing(false);
+    }
+  }
+
+  const requestAccessFn = useServerFn(requestSessionAccess);
+  const [accessRequested, setAccessRequested] = useState(false);
+  async function doRequestAccess() {
+    setActing(true);
+    try {
+      await requestAccessFn({ data: { session_id: sessionId } });
+      setAccessRequested(true);
+      toast.success("Request sent", {
+        description: "The host will review your request shortly.",
+      });
+    } catch (e: any) {
+      toast.error(e.message ?? "Could not send request");
     } finally {
       setActing(false);
     }
@@ -262,6 +290,7 @@ export function SessionDetailPage() {
             </span>
             <PrivacyBadge visibility={s.visibility} />
             <AccessBadge visibility={s.visibility} />
+            <AccessChip access={(s as any).access} />
             {s.fee_cents > 0 ? (
               <span className="rounded-full bg-gold/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
                 {s.currency} {(s.fee_cents / 100).toFixed(2)} · pay at venue
@@ -443,6 +472,8 @@ export function SessionDetailPage() {
             });
             const blocked =
               !access.allowed && access.reason === "invite_required";
+            const needsApproval =
+              access.allowed && (s as any).access === "private" && me?.id !== s.host_id;
             return (
               <div className="flex flex-1 flex-col gap-1">
                 {blocked ? (
@@ -461,6 +492,22 @@ export function SessionDetailPage() {
                     >
                       Request access from host
                     </a>
+                  </>
+                ) : needsApproval ? (
+                  <>
+                    <PremiumButton
+                      variant="primary"
+                      size="md"
+                      onClick={doRequestAccess}
+                      loading={acting}
+                      disabled={acting || accessRequested || s.status === "cancelled"}
+                      className="w-full uppercase tracking-[0.22em]"
+                    >
+                      {accessRequested ? "Request sent" : "Request access"}
+                    </PremiumButton>
+                    <span className="text-center text-[11px] text-mist">
+                      Private session — the host approves each player.
+                    </span>
                   </>
                 ) : (
                   <>

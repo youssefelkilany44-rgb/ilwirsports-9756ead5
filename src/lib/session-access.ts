@@ -44,6 +44,11 @@ export function isPrivateAccessError(message?: string | null): boolean {
   );
 }
 
+export function isApprovalRequiredError(message?: string | null): boolean {
+  if (!message) return false;
+  return message.toLowerCase().includes("host approval required");
+}
+
 /**
  * Pure invite-token state evaluator. Mirrors the SQL gate in
  * `redeem_session_invite` and `has_session_invite` so the client can render
