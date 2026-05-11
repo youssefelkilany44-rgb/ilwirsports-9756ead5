@@ -287,6 +287,7 @@ function NewSessionPage() {
       visibility: form.visibility,
       min_skill: form.min_skill === "any" ? null : form.min_skill,
       gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
+      play_format: form.play_format ?? null,
       status: "scheduled",
       host_id: null,
       club_id: null,
