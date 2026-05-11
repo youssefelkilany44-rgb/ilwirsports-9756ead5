@@ -203,20 +203,19 @@ export async function updateItemTags(itemId: string, tags: string[]) {
 export async function listComments(itemId: string): Promise<Comment[]> {
   const { data, error } = await supabase
     .from("gallery_comments")
-    .select("*, author:profiles!gallery_comments_user_id_fkey(display_name, avatar_url)")
+    .select("*")
     .eq("item_id", itemId)
     .order("created_at", { ascending: true });
-  if (error) {
-    // Fallback if FK alias missing
-    const r = await supabase
-      .from("gallery_comments")
-      .select("*")
-      .eq("item_id", itemId)
-      .order("created_at", { ascending: true });
-    if (r.error) throw new Error(r.error.message);
-    return (r.data ?? []) as Comment[];
-  }
-  return (data ?? []) as Comment[];
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as Comment[];
+  const ids = Array.from(new Set(rows.map((r) => r.user_id)));
+  if (!ids.length) return rows;
+  const { data: profs } = await supabase
+    .from("profiles")
+    .select("id, display_name, avatar_url")
+    .in("id", ids);
+  const map = new Map((profs ?? []).map((p) => [p.id, { display_name: p.display_name, avatar_url: p.avatar_url }]));
+  return rows.map((r) => ({ ...r, author: map.get(r.user_id) ?? null }));
 }
 
 export async function addComment(itemId: string, body: string): Promise<Comment> {
