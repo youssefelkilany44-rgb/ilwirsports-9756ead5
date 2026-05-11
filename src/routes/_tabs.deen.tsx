@@ -212,7 +212,7 @@ function DeenPage() {
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["deen-feed"],
-    queryFn: () => feedFn(),
+    queryFn: withAuthFallback(() => feedFn(), null as any),
     retry: 1,
   });
 
