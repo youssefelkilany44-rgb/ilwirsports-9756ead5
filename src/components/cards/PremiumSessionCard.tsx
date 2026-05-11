@@ -43,6 +43,8 @@ import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { supabase } from "@/integrations/supabase/client";
+import { formatDistance, useDistanceStore } from "@/lib/distance";
+import { useGeoStore } from "@/lib/geo";
 
 export type PremiumSession = {
   id: string;
