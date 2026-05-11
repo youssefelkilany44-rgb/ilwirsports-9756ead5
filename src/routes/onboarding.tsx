@@ -433,22 +433,29 @@ function OnboardingPage() {
 
             {step === 3 && (
               <Step title="Preferred position" sub="Where do you play best?">
-                <div className="grid grid-cols-3 gap-2">
-                  {positions.map((p) => {
-                    const on = picked.position === p;
-                    return (
-                      <button
-                        key={p}
-                        onClick={() => setPicked({ ...picked, position: p })}
-                        className={cn(
-                          "rounded-2xl border py-5 font-display text-lg font-bold transition",
-                          on ? "border-emerald-core bg-emerald-core/15 text-emerald-glow" : "border-border bg-card text-pearl",
-                        )}
-                      >
-                        {p}
-                      </button>
-                    );
-                  })}
+                <div
+                  role="radiogroup"
+                  aria-label="Select your preferred position"
+                  className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
+                >
+                  {positionMeta.map((p, i) => (
+                    <PositionCard
+                      key={p.code}
+                      meta={p}
+                      selected={picked.position === p.code}
+                      onSelect={() => {
+                        const wasSelected = picked.position === p.code;
+                        setPicked({ ...picked, position: wasSelected ? "" : p.code });
+                        track(
+                          wasSelected
+                            ? "onboarding_position_deselected"
+                            : "onboarding_position_selected",
+                          { position: p.code },
+                        );
+                      }}
+                      index={i}
+                    />
+                  ))}
                 </div>
               </Step>
             )}
