@@ -47,7 +47,7 @@ function NewSessionPage() {
   const { data: sports } = useQuery({
     queryKey: ["sports"],
     queryFn: async () => {
-      const { data } = await supabase.from("sports").select("id,name").order("name");
+      const { data } = await supabase.from("sports").select("id,name").in("name", ALLOWED_SPORTS as unknown as string[]).order("name");
       return data ?? [];
     },
   });
