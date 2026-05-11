@@ -482,9 +482,8 @@ export function DuaSheet({
                     </span>
                   </button>
                 </div>
-          </div>
-        </div>
-      )}
+              </div>
+            )}
     </PremiumSheet>
   );
 }
