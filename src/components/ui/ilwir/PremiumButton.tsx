@@ -19,7 +19,7 @@ const buttonVariants = cva(
         gold:
           "bg-gradient-gold text-onyx glow-gold-md hover:glow-gold-lg premium-shine",
         ghost:
-          "bg-surface-glass text-pearl hairline-soft hover:hairline-strong backdrop-blur-xl",
+          "bg-[var(--surface-glass)] text-pearl hairline-soft hover:hairline-strong backdrop-blur-xl",
         outline:
           "border border-border bg-transparent text-pearl hover:border-emerald-core/40 hover:text-pearl",
         danger:

@@ -21,7 +21,7 @@ export function StatChip({ label, value, tone = "neutral", className }: Props) {
   return (
     <div
       className={cn(
-        "rounded-2xl border bg-surface-glass px-3 py-2 backdrop-blur-xl shadow-depth-1",
+        "rounded-2xl border bg-[var(--surface-glass)] px-3 py-2 backdrop-blur-xl shadow-depth-1",
         toneCls,
         className,
       )}

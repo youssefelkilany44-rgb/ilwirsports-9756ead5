@@ -34,7 +34,7 @@ export function Segmented<V extends string>({
       <div
         role="tablist"
         className={cn(
-          "relative inline-flex w-full items-center rounded-full bg-surface-glass p-1 hairline-soft backdrop-blur-xl",
+          "relative inline-flex w-full items-center rounded-full bg-[var(--surface-glass)] p-1 hairline-soft backdrop-blur-xl",
           heightCls,
           className,
         )}
