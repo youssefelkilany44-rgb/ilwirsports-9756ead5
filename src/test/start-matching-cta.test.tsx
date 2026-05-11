@@ -129,7 +129,7 @@ describe("PremiumSessionCard › Start matching CTA", () => {
 
   it("primary CTA navigates to the session detail page (Request to Join lives there)", () => {
     render(<PremiumSessionCard s={baseSession} />);
-    fireEvent.click(screen.getByRole("button", { name: /\+ join session/i }));
+    fireEvent.click(screen.getByLabelText("+ Join Session"));
 
     expect(navigateMock).toHaveBeenCalledTimes(1);
     const arg = navigateMock.mock.calls[0][0] as any;
