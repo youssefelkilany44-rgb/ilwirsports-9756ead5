@@ -23,9 +23,9 @@ import {
 
 type Ev = { name: string; props?: Record<string, unknown>; ts: number };
 
-function setupSimulator() {
+function setupSimulator(initialNow = Date.now()) {
   // Mirror of onboarding refs.
-  const stepEnteredAt = { current: Date.now() };
+  const stepEnteredAt = { current: initialNow };
   const stepTimedFired = new Set<number>();
   const sportSelectionStarted = { current: false };
   const sportSelectionCompleted = { current: false };
