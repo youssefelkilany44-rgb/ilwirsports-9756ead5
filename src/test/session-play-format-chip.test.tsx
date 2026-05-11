@@ -12,10 +12,9 @@ import React from "react";
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@/lib/sessions.functions", async () => {
-  const actual = await vi.importActual<any>("@/lib/sessions.functions");
-  return { ...actual, joinSession: vi.fn(async () => ({ status: "joined" })) };
-});
+vi.mock("@/lib/sessions.functions", () => ({
+  joinSession: vi.fn(async () => ({ status: "joined" })),
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
