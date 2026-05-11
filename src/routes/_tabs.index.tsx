@@ -1,9 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { LiveNearYou } from "@/components/LiveNearYou";
 import { SectionHeader } from "@/components/SectionHeader";
+import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { getHomeFeed } from "@/lib/home.functions";
+import { normalizeHomeFeed, type HomeFeed } from "@/lib/home-feed";
 import {
   CheckCircle2,
   Trophy,
@@ -13,6 +15,7 @@ import {
   Users,
   Loader2,
   ShoppingBag,
+  AlertTriangle,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_tabs/")({
@@ -22,15 +25,60 @@ export const Route = createFileRoute("/_tabs/")({
       { name: "description", content: "Premium Islamic sports super-app: sessions, clubs, tournaments, deen, brotherhood, commerce." },
     ],
   }),
-  component: HomePage,
+  component: HomeRoute,
 });
 
+function HomeRoute() {
+  return (
+    <ReportingErrorBoundary source="home-feed" fallback={({ error, reset }) => <HomeFallback error={error} reset={reset} />}>
+      <HomePage />
+    </ReportingErrorBoundary>
+  );
+}
+
+function HomeFallback({ error, reset }: { error: Error; reset: () => void }) {
+  const router = useRouter();
+  return (
+    <div className="mx-5 my-12 rounded-3xl border border-border bg-card p-6 text-center shadow-elegant">
+      <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-muted">
+        <AlertTriangle className="h-5 w-5 text-gold" />
+      </div>
+      <h2 className="mt-3 font-display text-lg font-bold text-pearl">We hit a snag loading your feed</h2>
+      <p className="mt-1 text-[12px] text-mist">The error has been reported. You can retry below.</p>
+      <pre className="mt-3 max-h-24 overflow-auto rounded-xl border border-border bg-graphite/60 p-2 text-left text-[10px] text-mist">
+        {error.message}
+      </pre>
+      <div className="mt-4 flex justify-center gap-2">
+        <button
+          onClick={() => {
+            reset();
+            router.invalidate();
+          }}
+          className="rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-primary-foreground"
+        >
+          Try again
+        </button>
+        <Link
+          to="/sessions"
+          className="rounded-full border border-border bg-card px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl"
+        >
+          Browse sessions
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 function fmtTime(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      weekday: "short",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch {
+    return "TBD";
+  }
 }
 
 function HomePage() {
@@ -40,9 +88,6 @@ function HomePage() {
     queryFn: () => fetchFeed({ data: {} as any }),
   });
 
-  const greetingName =
-    (data?.profile?.display_name?.split(" ")[0]) ?? "akhi";
-
   if (isLoading || !data) {
     return (
       <div className="grid place-items-center py-20 text-mist">
@@ -51,17 +96,9 @@ function HomePage() {
     );
   }
 
-  const {
-    sessions = [],
-    liveCount = 0,
-    liveSessionId = null,
-    clubs = [],
-    products = [],
-    sponsors = [],
-    whatsapp = [],
-    stats = { sessions: 0, mvps: 0 },
-    featuredTournament = null,
-  } = (data ?? {}) as any;
+  const feed: HomeFeed = normalizeHomeFeed(data);
+  const greetingName = feed.profile?.display_name?.split(" ")[0] ?? "akhi";
+  const { sessions, liveCount, liveSessionId, clubs, products, sponsors, whatsapp, stats, featuredTournament } = feed;
 
   return (
     <div>

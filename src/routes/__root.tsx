@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
+import { reportClientError } from "@/lib/error-reporter";
 
 import appCss from "../styles.css?url";
 
@@ -37,6 +38,13 @@ function NotFoundComponent() {
 
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
+  if (typeof window !== "undefined") {
+    void reportClientError({
+      source: "root-error-boundary",
+      message: error?.message ?? String(error),
+      stack: error?.stack ?? null,
+    });
+  }
   const router = useRouter();
   const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
   const message = isOffline
