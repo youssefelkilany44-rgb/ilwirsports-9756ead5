@@ -220,7 +220,7 @@ export function PremiumSessionCard({
       : "+ Join Session";
 
   // UI state ------------------------------------------------------------------
-  const [expanded, setExpanded] = React.useState(false);
+  
 
   const open = () => {
     void navigate({ to: "/sessions/$sessionId", params: { sessionId: s.id } });
