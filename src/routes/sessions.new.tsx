@@ -103,7 +103,7 @@ const DEFAULT_FORM = {
   fee_mode: "free" as "free" | "split" | "fixed",
   fee_cents: 0,
   currency: "MYR" as (typeof CURRENCIES)[number],
-  visibility: "public" as "public" | "private" | "club",
+  visibility: "public" as "public" | "private" | "club" | "unlisted",
   min_skill: null as string | null,
   access: "recommend" as "open" | "recommend" | "enforce",
   gender: "mixed" as "mixed" | "men" | "women",
