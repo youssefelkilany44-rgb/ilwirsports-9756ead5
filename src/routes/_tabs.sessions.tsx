@@ -60,6 +60,7 @@ function SessionsPage() {
       const { data, error } = await supabase
         .from("sports")
         .select("id,name,slug")
+        .in("name", ALLOWED_SPORTS as unknown as string[])
         .order("name");
       if (error) throw error;
       return data ?? [];
