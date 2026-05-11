@@ -67,6 +67,10 @@ type DeenSettings = {
   prayer_reminder_enabled: boolean;
   dhikr_reminder_enabled: boolean;
   dua_reminder_enabled: boolean;
+  haptic_enabled: boolean;
+  dua_swipe_sensitivity: SwipeSensitivity;
+  last_dua_index: number;
+  last_dua_category: string;
 };
 
 
