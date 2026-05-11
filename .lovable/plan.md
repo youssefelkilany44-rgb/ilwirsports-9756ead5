@@ -1,26 +1,38 @@
-## Findings
 
-**Nearby Sessions (`SessionCard`)** — ✅ Correct.
-- `src/components/cards/SessionCard.tsx` uses `<Link to="/sessions/$sessionId" params={{ sessionId: s.id }}>`.
-- The detail route `src/routes/sessions.$sessionId.tsx` reads `sessionId` via `Route.useParams()` and loads the right session through `getSessionDetail({ id: sessionId })`. Working as intended.
+# Import uploaded data from original project
 
-**LIVE NEAR YOU (`LiveNearYou`)** — ⚠️ Does NOT open a session detail page.
-- Currently links to `/sessions` (the list) — it's a banner, not a card. Tapping it goes to the sessions index, never to `/sessions/:id`.
-- This is the only gap relative to your requirement.
+You uploaded 9 CSV exports. I'll import them via the Lovable Cloud insert tool (no schema changes — the tables already exist with the right columns).
 
-## Plan
+## Order of import (respects foreign keys)
 
-Convert `LiveNearYou` from a list-banner into a real entry to a live session detail:
+1. **sports** — upsert by `id`. Most rows already exist; this just ensures any missing slugs (pickleball, volleyball, gym-fitness, hiking, netball) are present.
+2. **profiles** — 1 row for user `ddc1d58e…` (jooo). Insert with `ON CONFLICT (id) DO UPDATE` so it merges with the auto-created profile from `handle_new_user`.
+3. **carts** — 1 row, depends on profile.
+4. **club_members** — 1 row. ⚠ References `club_id = 2ea64c53-f948-4e5c-aa34-7132594c6807` which is **NOT in the uploads**. I'll skip this row and flag it (see Gaps below).
+5. **gallery_albums** — 3 rows, depend on profile (`created_by`).
+6. **prayer_logs** — 5 rows for today's 5 prayers.
+7. **user_deen_settings** — 1 row, upsert by `user_id`.
+8. **tournament_teams** — 1 row. ⚠ References `tournament_id = 2adeb274…` which is **NOT in the uploads**. Skip and flag.
+9. **analytics_events** — 36 rows, no FK constraints, safe last.
 
-1. **Fetch the nearest live session** from the home query (or a small dedicated query against `getNearbySessions` filtered by `live=true`, ordered by start time / distance, limit 1).
-2. **Update `src/components/LiveNearYou.tsx`**:
-   - Accept the live session (or `id`) as a prop from the home page.
-   - Change `<Link to="/sessions">` to `<Link to="/sessions/$sessionId" params={{ sessionId: liveSession.id }}>`.
-   - If no live session exists, fall back to `/sessions?filter=live` and disable the "Quick join" affordance.
-3. **Update the home page** (where `<LiveNearYou />` is rendered) to pass the top live session and the live count.
-4. **Verify**:
-   - Tap a SessionCard → lands on `/sessions/:id` with the matching id (already working).
-   - Tap LIVE NEAR YOU → lands on `/sessions/:liveId` and `getSessionDetail` loads that exact session.
-   - When no sessions are live → banner still navigates safely (fallback to filtered list).
+## Gaps you'll want to fix
 
-No UI redesign, no color/layout changes — only the link target and a passed prop.
+These rows reference IDs that weren't exported, so I can't import them cleanly:
+
+- **club_members** row → needs the `clubs` table export (club `2ea64c53…`).
+- **tournament_teams** row → needs the `tournaments` table export (tournament `2adeb274…`).
+
+If you re-export those two tables (and their dependencies like `tournament_matches` if any), I'll import them in a follow-up.
+
+## What I will NOT do
+
+- No schema migrations — all target columns already exist.
+- No password / auth user creation. The user `ddc1d58e…` must already exist in `auth.users` for the profile insert to satisfy implicit references; if not, you'll need to sign up with that email first or I'll generate a new UUID and remap.
+
+## Auth user precheck
+
+Before running the inserts I'll run one read query: `select id from auth.users where id = 'ddc1d58e-b26f-4a2c-b788-bbee5a2e37fa'`. If missing, I'll stop and ask you whether to (a) sign up that user first, or (b) remap all rows to your current logged-in user id.
+
+## Deliverable
+
+After approval: a sequence of `supabase--insert` calls (one per table), then a short report of rows inserted vs skipped.
