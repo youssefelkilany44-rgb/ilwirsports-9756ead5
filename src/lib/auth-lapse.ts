@@ -30,18 +30,19 @@ export function markAuthLapse(): void {
   if (lapsed) return;
   lapsed = true;
   emit();
-  // Best-effort: navigate to /login on the client. Routes' beforeLoad
-  // guards will also redirect, but doing it here breaks any in-flight
-  // retry loop immediately.
+  // Soft signal only — never hard-reload the SPA. A 401/403 might just be
+  // a transient token-refresh race; queries short-circuit via the lapse
+  // flag, and the route's `beforeLoad` guard handles redirecting to /login
+  // on the next navigation. We dispatch a custom event so a top-level
+  // listener can perform a soft router navigation if a true sign-out is
+  // confirmed by Supabase. Hard `window.location.replace` was destroying
+  // navigation state, modals, scroll position, and forms on every transient
+  // 401 — root cause of "kicked back to home" reports.
   if (typeof window !== "undefined") {
-    const path = window.location.pathname;
-    if (path !== "/login" && !path.startsWith("/auth")) {
-      // Use replace so the lapsed page doesn't pollute the back stack.
-      try {
-        window.location.replace("/login");
-      } catch {
-        // ignore — happy-dom in tests may throw
-      }
+    try {
+      window.dispatchEvent(new CustomEvent("ilwir:auth-lapse"));
+    } catch {
+      // ignore
     }
   }
 }

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -135,8 +136,48 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   useTabSwitchTti();
+
+  // Soft auth-lapse handler. When a query observes 401/403 we previously
+  // hard-reloaded to /login, which destroyed all client state (modals,
+  // forms, scroll, filters). Now we attempt a single session refresh; if a
+  // session truly cannot be restored AND we're not already on a public
+  // route, we navigate softly via the router so SPA state survives.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let busy = false;
+    const handler = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const { supabase } = await import("@/integrations/supabase/client");
+        const { clearAuthLapse } = await import("@/lib/auth-lapse");
+        const { data: refreshed } = await supabase.auth.refreshSession();
+        if (refreshed?.session?.user) {
+          clearAuthLapse();
+          // Re-run loaders/queries now that the token is fresh.
+          router.invalidate();
+          return;
+        }
+        const path = window.location.pathname;
+        const isPublic =
+          path === "/login" ||
+          path === "/forgot-password" ||
+          path === "/reset-password" ||
+          path.startsWith("/auth");
+        if (!isPublic) {
+          router.navigate({ to: "/login" });
+        }
+      } finally {
+        busy = false;
+      }
+    };
+    window.addEventListener("ilwir:auth-lapse", handler);
+    return () => window.removeEventListener("ilwir:auth-lapse", handler);
+  }, [router]);
+
   // Hide the bottom nav on routes where the nav links would be irrelevant or
   // unauthenticated (auth, onboarding, admin console).
   const hideBottomNav =
@@ -146,6 +187,7 @@ function RootComponent() {
     pathname === "/onboarding" ||
     pathname.startsWith("/auth") ||
     pathname.startsWith("/admin");
+
 
   return (
     <QueryClientProvider client={queryClient}>
