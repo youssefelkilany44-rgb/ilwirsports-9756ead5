@@ -136,7 +136,10 @@ const NearbyInput = z.object({
   fee: z.enum(["any", "free", "paid"]).default("any"),
   when: z.enum(["any", "today", "tomorrow", "week"]).default("any"),
   query: z.string().max(120).optional().nullable(),
-  limit: z.number().int().min(1).max(100).default(50),
+  limit: z.number().int().min(1).max(100).default(30),
+  // Cursor = ISO start_at of the last row of the previous page. Pages are
+  // ordered by start_at ASC so the cursor is monotonic and stable.
+  cursor: z.string().optional().nullable(),
 });
 
 export const listNearbySessions = createServerFn({ method: "POST" })
@@ -154,6 +157,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       .order("start_at", { ascending: true })
       .limit(data.limit);
 
+    if (data.cursor) q = q.gt("start_at", data.cursor);
     if (data.sport_id) q = q.eq("sport_id", data.sport_id);
     if (data.fee === "free") q = q.eq("fee_cents", 0);
     if (data.fee === "paid") q = q.gt("fee_cents", 0);
@@ -175,7 +179,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
 
-    const list = (rows ?? []).map((r: any) => {
+    const items = (rows ?? []).map((r: any) => {
       let distance_km: number | null = null;
       if (data.lat != null && data.lng != null && r.lat != null && r.lng != null) {
         distance_km = haversine(data.lat, data.lng, r.lat, r.lng);
@@ -183,11 +187,13 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       return { ...r, distance_km };
     });
 
-    if (data.lat != null && data.lng != null) {
-      list.sort((a: any, b: any) => (a.distance_km ?? 1e9) - (b.distance_km ?? 1e9));
-      return list.filter((r: any) => r.distance_km == null || r.distance_km <= data.radius_km);
-    }
-    return list;
+    const filtered =
+      data.lat != null && data.lng != null
+        ? items.filter((r: any) => r.distance_km == null || r.distance_km <= data.radius_km)
+        : items;
+
+    const nextCursor = rows && rows.length === data.limit ? rows[rows.length - 1].start_at : null;
+    return { items: filtered, nextCursor };
   });
 
 export const getSessionDetail = createServerFn({ method: "POST" })
