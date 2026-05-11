@@ -1183,47 +1183,70 @@ function PositionCard({
  * 10 particles, GPU transforms only.
  */
 function FinaleAtmosphere() {
-  const particles = Array.from({ length: 10 }, (_, i) => ({
+  const particles = Array.from({ length: 16 }, (_, i) => ({
     id: i,
-    left: (i * 37) % 100,
-    delay: (i * 0.6) % 4,
-    duration: 7 + (i % 4) * 1.4,
-    size: 2 + (i % 3),
-    gold: i % 2 === 0,
+    left: (i * 23 + 7) % 100,
+    delay: (i * 0.55) % 5,
+    duration: 8 + (i % 5) * 1.6,
+    size: 1.5 + (i % 4) * 0.8,
+    gold: i % 3 === 0,
+    drift: (i % 2 === 0 ? 1 : -1) * (10 + (i % 3) * 8),
   }));
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute -inset-x-6 -top-10 -bottom-6 -z-10 overflow-hidden"
+      className="pointer-events-none absolute -inset-x-6 -top-12 -bottom-8 -z-10 overflow-hidden"
     >
-      {/* Breathing emerald base */}
+      {/* Deep emerald wash */}
       <motion.div
         className="absolute inset-0"
-        animate={{ opacity: [0.55, 0.85, 0.55] }}
-        transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+        animate={{ opacity: [0.45, 0.78, 0.45] }}
+        transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
         style={{
           background:
-            "radial-gradient(60% 50% at 30% 20%, oklch(0.55 0.14 160 / 0.35), transparent 70%)",
+            "radial-gradient(65% 55% at 25% 18%, oklch(0.55 0.14 160 / 0.38), transparent 72%)",
         }}
       />
-      {/* Breathing gold halo */}
+      {/* Gold halo bottom-right */}
       <motion.div
         className="absolute inset-0"
-        animate={{ opacity: [0.35, 0.7, 0.35], scale: [1, 1.05, 1] }}
-        transition={{ duration: 7.5, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+        animate={{ opacity: [0.3, 0.65, 0.3], scale: [1, 1.06, 1] }}
+        transition={{ duration: 8, repeat: Infinity, ease: "easeInOut", delay: 1.2 }}
         style={{
           background:
-            "radial-gradient(55% 45% at 75% 85%, oklch(0.78 0.13 80 / 0.28), transparent 70%)",
+            "radial-gradient(55% 45% at 78% 88%, oklch(0.78 0.13 80 / 0.32), transparent 72%)",
+        }}
+      />
+      {/* Soft spotlight beam from above */}
+      <motion.div
+        className="absolute inset-x-0 top-0 h-2/3"
+        animate={{ opacity: [0.18, 0.32, 0.18] }}
+        transition={{ duration: 9, repeat: Infinity, ease: "easeInOut", delay: 0.4 }}
+        style={{
+          background:
+            "linear-gradient(180deg, oklch(0.95 0.04 90 / 0.22), transparent 60%)",
+          maskImage:
+            "radial-gradient(60% 80% at 50% 0%, #000 30%, transparent 70%)",
+          WebkitMaskImage:
+            "radial-gradient(60% 80% at 50% 0%, #000 30%, transparent 70%)",
+        }}
+      />
+      {/* Subtle vignette to anchor the cards */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(70% 60% at 50% 55%, transparent 55%, oklch(0.13 0 0 / 0.45) 100%)",
         }}
       />
       {/* Slow rotating conic shimmer */}
       <motion.div
-        className="absolute inset-[-30%] opacity-[0.08]"
+        className="absolute inset-[-30%] opacity-[0.07]"
         animate={{ rotate: 360 }}
-        transition={{ duration: 60, repeat: Infinity, ease: "linear" }}
+        transition={{ duration: 80, repeat: Infinity, ease: "linear" }}
         style={{
           background:
-            "conic-gradient(from 0deg, transparent, oklch(0.78 0.13 80 / 0.5), transparent 30%, oklch(0.55 0.14 160 / 0.5), transparent 60%)",
+            "conic-gradient(from 0deg, transparent, oklch(0.78 0.13 80 / 0.55), transparent 30%, oklch(0.55 0.14 160 / 0.55), transparent 60%)",
         }}
       />
       {/* Floating particles */}
@@ -1240,13 +1263,13 @@ function FinaleAtmosphere() {
               ? "oklch(0.85 0.14 80 / 0.85)"
               : "oklch(0.78 0.16 160 / 0.8)",
             boxShadow: p.gold
-              ? "0 0 8px oklch(0.85 0.14 80 / 0.6)"
-              : "0 0 8px oklch(0.78 0.16 160 / 0.55)",
+              ? "0 0 10px oklch(0.85 0.14 80 / 0.55)"
+              : "0 0 10px oklch(0.78 0.16 160 / 0.5)",
           }}
           animate={{
-            y: [0, -340, -380],
-            opacity: [0, 0.9, 0],
-            x: [0, p.id % 2 === 0 ? 18 : -22, 0],
+            y: [0, -360, -420],
+            opacity: [0, 0.85, 0],
+            x: [0, p.drift, 0],
           }}
           transition={{
             duration: p.duration,
@@ -1261,8 +1284,10 @@ function FinaleAtmosphere() {
 }
 
 /**
- * Premium jersey size card — gold gradient identity, glow pulse, ripple,
- * spring scale, check stamp, and full radio a11y.
+ * Premium jersey size card — apparel hang-tag personality. Rectangular
+ * "tag" shape, woven fabric texture, gold-stitched border on select,
+ * calm lift motion (no shine sweep, no aggressive scale bounce).
+ * Distinct from PositionCard by rhythm, layout, and tone.
  */
 function SizeCard({
   size,
@@ -1276,20 +1301,18 @@ function SizeCard({
   index: number;
 }) {
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
-  const FROM = "#fbbf24";
-  const TO = "#b45309";
 
   const triggerRipple = (x: number, y: number) => {
     const id = Date.now() + Math.random();
     setRipples((r) => [...r, { id, x, y }]);
-    setTimeout(() => setRipples((r) => r.filter((p) => p.id !== id)), 700);
+    setTimeout(() => setRipples((r) => r.filter((p) => p.id !== id)), 750);
   };
 
   const fire = (x: number, y: number) => {
     if (selected) {
       haptic(8);
     } else {
-      haptic([10, 30, 14]);
+      haptic([8, 24, 10]);
       triggerRipple(x, y);
     }
     onSelect();
@@ -1308,6 +1331,11 @@ function SizeCard({
     }
   };
 
+  // Subtle woven-fabric texture via crossed linear gradients.
+  const fabricTexture =
+    "repeating-linear-gradient(45deg, oklch(1 0 0 / 0.025) 0 1px, transparent 1px 4px), " +
+    "repeating-linear-gradient(-45deg, oklch(1 0 0 / 0.02) 0 1px, transparent 1px 4px)";
+
   return (
     <motion.button
       type="button"
@@ -1317,112 +1345,168 @@ function SizeCard({
       aria-checked={selected}
       aria-label={`Jersey size ${size}`}
       tabIndex={0}
-      initial={{ opacity: 0, y: 10, scale: 0.94 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{
         opacity: 1,
-        y: selected ? -3 : 0,
-        scale: selected ? 1.04 : 1,
+        y: selected ? -2 : 0,
       }}
       transition={{
-        delay: Math.min(index * 0.04, 0.18),
-        type: "spring",
-        stiffness: 340,
-        damping: 22,
+        delay: Math.min(index * 0.05, 0.22),
+        duration: 0.45,
+        ease: [0.22, 1, 0.36, 1],
       }}
-      whileTap={{ scale: 0.94 }}
+      whileTap={{ scale: 0.97 }}
       whileHover={{ y: -2 }}
       className={cn(
-        "group relative isolate flex aspect-square w-full items-center justify-center overflow-hidden rounded-2xl border font-display text-xl font-black tracking-wide",
-        "transition-[border-color,box-shadow] duration-300 ease-out",
-        "focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "group relative isolate flex aspect-[5/3] w-full items-center overflow-hidden rounded-2xl border px-4 py-3 text-left",
+        "transition-[border-color,box-shadow,background-color] duration-500 ease-out",
+        "focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         selected
-          ? "border-transparent text-onyx"
-          : "border-border bg-card text-pearl hover:border-gold/40",
+          ? "border-gold/70 bg-obsidian text-pearl"
+          : "border-border bg-card/80 text-pearl hover:border-gold/30",
       )}
       style={
         selected
           ? {
-              backgroundImage: `linear-gradient(150deg, ${FROM}, ${TO})`,
-              boxShadow: `0 0 0 1px ${FROM}cc, 0 18px 40px -16px ${TO}cc, inset 0 1px 0 #ffffff66`,
+              backgroundImage: `${fabricTexture}, linear-gradient(140deg, oklch(0.22 0.04 160 / 0.85) 0%, oklch(0.18 0.02 80 / 0.6) 60%, oklch(0.20 0.05 80 / 0.85) 100%)`,
+              boxShadow:
+                "0 0 0 1px oklch(0.78 0.13 80 / 0.55), 0 18px 50px -22px oklch(0.55 0.14 160 / 0.55), inset 0 1px 0 oklch(1 0 0 / 0.08), inset 0 0 0 1px oklch(0.78 0.13 80 / 0.18)",
             }
-          : undefined
+          : { backgroundImage: fabricTexture }
       }
     >
-      {/* Glow pulse */}
+      {/* Soft luxury lighting — top-left gleam */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -left-6 -top-8 h-24 w-24 rounded-full opacity-60 blur-2xl transition-opacity duration-500"
+        style={{
+          background:
+            "radial-gradient(closest-side, oklch(1 0 0 / 0.12), transparent 70%)",
+          opacity: selected ? 0.9 : 0.4,
+        }}
+      />
+
+      {/* Breathing emerald glow when selected (calm, slow) */}
       <AnimatePresence>
         {selected && (
           <motion.span
             aria-hidden
-            key="glow"
-            initial={{ opacity: 0.7, scale: 0.6 }}
-            animate={{ opacity: 0, scale: 1.4 }}
-            transition={{ duration: 0.85, ease: "easeOut" }}
-            className="pointer-events-none absolute -inset-2 -z-10 rounded-3xl blur-2xl"
-            style={{ background: `radial-gradient(closest-side, ${FROM}99, transparent 70%)` }}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Ripple stack */}
-      <span className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-2xl">
-        <AnimatePresence>
-          {ripples.map((r) => (
-            <motion.span
-              key={r.id}
-              initial={{ opacity: 0.45, scale: 0 }}
-              animate={{ opacity: 0, scale: 5 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.65, ease: "easeOut" }}
-              style={{
-                left: r.x - 40,
-                top: r.y - 40,
-                background: `radial-gradient(circle, ${FROM} 0%, transparent 70%)`,
-              }}
-              className="absolute h-20 w-20 rounded-full"
-            />
-          ))}
-        </AnimatePresence>
-      </span>
-
-      {/* Subtle shine sweep on select */}
-      <AnimatePresence>
-        {selected && (
-          <motion.span
-            aria-hidden
-            key="shine"
-            initial={{ x: "-120%" }}
-            animate={{ x: "140%" }}
-            transition={{ duration: 0.9, ease: "easeOut" }}
-            className="pointer-events-none absolute inset-y-0 w-1/2 -skew-x-12"
+            key="breathe"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0.35, 0.6, 0.35] }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
+            className="pointer-events-none absolute -inset-4 -z-10 rounded-3xl blur-2xl"
             style={{
               background:
-                "linear-gradient(90deg, transparent, #ffffff80, transparent)",
+                "radial-gradient(closest-side, oklch(0.68 0.16 158 / 0.55), transparent 70%)",
             }}
           />
         )}
       </AnimatePresence>
 
-      <motion.span
-        animate={selected ? { scale: [1, 1.18, 1.04] } : { scale: 1 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        style={selected ? { textShadow: `0 1px 0 #ffffff60` } : undefined}
-      >
-        {size}
-      </motion.span>
+      {/* Ripple stack — soft, single muted gold ring */}
+      <span className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-2xl">
+        <AnimatePresence>
+          {ripples.map((r) => (
+            <motion.span
+              key={r.id}
+              initial={{ opacity: 0.35, scale: 0 }}
+              animate={{ opacity: 0, scale: 4 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.7, ease: "easeOut" }}
+              style={{
+                left: r.x - 36,
+                top: r.y - 36,
+                background:
+                  "radial-gradient(circle, oklch(0.85 0.12 82 / 0.55) 0%, transparent 70%)",
+              }}
+              className="absolute h-[72px] w-[72px] rounded-full"
+            />
+          ))}
+        </AnimatePresence>
+      </span>
 
-      {/* Check stamp */}
+      {/* Tag content — left meta, right size letter */}
+      <div className="flex flex-1 items-center justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <span
+            className={cn(
+              "font-display text-[9px] font-semibold uppercase tracking-[0.28em] transition-colors duration-300",
+              selected ? "text-gold" : "text-mist",
+            )}
+          >
+            ILWIR
+          </span>
+          <span
+            className={cn(
+              "text-[10px] font-medium uppercase tracking-[0.18em] transition-colors duration-300",
+              selected ? "text-pearl/80" : "text-mist/70",
+            )}
+          >
+            Jersey
+          </span>
+          {/* Tiny size dots — apparel detail. Highlights up to size index. */}
+          <span className="mt-0.5 flex items-center gap-1">
+            {Array.from({ length: 6 }).map((_, dotIdx) => (
+              <span
+                key={dotIdx}
+                className="h-[3px] w-[3px] rounded-full transition-colors duration-300"
+                style={{
+                  background:
+                    dotIdx <= index
+                      ? selected
+                        ? "oklch(0.85 0.14 80 / 0.95)"
+                        : "oklch(0.72 0.005 90 / 0.55)"
+                      : "oklch(1 0 0 / 0.08)",
+                }}
+              />
+            ))}
+          </span>
+        </div>
+
+        <motion.span
+          animate={selected ? { scale: [1, 1.08, 1.02] } : { scale: 1 }}
+          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          className={cn(
+            "font-display text-3xl font-black leading-none tracking-tight transition-colors duration-300",
+            selected ? "text-gradient-gold" : "text-pearl",
+          )}
+          style={
+            selected ? { textShadow: "0 1px 0 oklch(1 0 0 / 0.12)" } : undefined
+          }
+        >
+          {size}
+        </motion.span>
+      </div>
+
+      {/* Hanger / tag stitch dot top-right */}
+      <span
+        aria-hidden
+        className={cn(
+          "absolute right-3 top-3 h-1.5 w-1.5 rounded-full transition-all duration-300",
+          selected
+            ? "bg-gold shadow-[0_0_8px_oklch(0.85_0.14_80_/_0.7)]"
+            : "bg-mist/30",
+        )}
+      />
+
+      {/* Stitched gold underline accent on selection */}
       <AnimatePresence>
         {selected && (
           <motion.span
-            key="check"
-            initial={{ scale: 0, rotate: -90, opacity: 0 }}
-            animate={{ scale: 1, rotate: 0, opacity: 1 }}
-            exit={{ scale: 0, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 500, damping: 18 }}
-            className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-onyx ring-2 ring-gold"
-          >
-            <Check className="h-3 w-3 text-gold" strokeWidth={3} />
-          </motion.span>
+            aria-hidden
+            key="stitch"
+            initial={{ scaleX: 0, opacity: 0 }}
+            animate={{ scaleX: 1, opacity: 1 }}
+            exit={{ scaleX: 0, opacity: 0 }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute bottom-2.5 left-4 right-4 h-px origin-left"
+            style={{
+              background:
+                "repeating-linear-gradient(90deg, oklch(0.85 0.14 80 / 0.85) 0 4px, transparent 4px 8px)",
+            }}
+          />
         )}
       </AnimatePresence>
 
