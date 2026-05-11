@@ -811,6 +811,10 @@ function SettingsModal({
   const [dhikrOn, setDhikrOn] = useState(settings.dhikr_reminder_enabled);
   const [duaOn, setDuaOn] = useState(settings.dua_reminder_enabled);
   const [target, setTarget] = useState(settings.dhikr_target);
+  const [hapticOn, setHapticOn] = useState(settings.haptic_enabled);
+  const [sensitivity, setSensitivity] = useState<SwipeSensitivity>(
+    (settings.dua_swipe_sensitivity as SwipeSensitivity) ?? "medium",
+  );
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(() =>
     typeof window !== "undefined" && "Notification" in window
       ? Notification.permission
