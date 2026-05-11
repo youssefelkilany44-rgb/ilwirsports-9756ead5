@@ -85,33 +85,93 @@ function toLocalInput(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+const DRAFT_KEY = "ilwir:session-wizard-draft:v1";
+
+const DEFAULT_FORM = {
+  title: "",
+  description: "",
+  sport_id: null as string | null,
+  sport_name: null as string | null,
+  start_at: "",
+  end_at: "",
+  venue_name: "",
+  venue_address: "",
+  lat: null as number | null,
+  lng: null as number | null,
+  capacity: 12,
+  fee_mode: "free" as "free" | "split" | "fixed",
+  fee_cents: 0,
+  currency: "MYR" as (typeof CURRENCIES)[number],
+  visibility: "public" as "public" | "private" | "club",
+  min_skill: null as string | null,
+  access: "recommend" as "open" | "recommend" | "enforce",
+  gender: "mixed" as "mixed" | "men" | "women",
+  recurrence_rule: null as string | null,
+};
+
 function NewSessionPage() {
   const navigate = useNavigate();
+  const router = useRouter();
+  const qc = useQueryClient();
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [completion, setCompletion] = useState<{ id: string; title: string } | null>(null);
-  const [form, setForm] = useState<any>({
-    title: "",
-    description: "",
-    sport_id: null as string | null,
-    sport_name: null as string | null,
-    start_at: "",
-    end_at: "",
-    venue_name: "",
-    venue_address: "",
-    lat: null as number | null,
-    lng: null as number | null,
-    capacity: 12,
-    fee_mode: "free" as "free" | "split" | "fixed",
-    fee_cents: 0,
-    currency: "MYR" as (typeof CURRENCIES)[number],
-    visibility: "public" as "public" | "private" | "club",
-    min_skill: null as string | null,
-    access: "recommend" as "open" | "recommend" | "enforce",
-    gender: "mixed" as "mixed" | "men" | "women",
-    recurrence_rule: null as string | null,
-  });
+  // Live session id, set immediately after server returns — drives realtime slots indicator.
+  const [liveSessionId, setLiveSessionId] = useState<string | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const hydratedRef = useRef(false);
+  const [form, setForm] = useState<any>(DEFAULT_FORM);
   const update = (p: Partial<typeof form>) => setForm((f: any) => ({ ...f, ...p }));
+
+  // Restore draft on mount
+  useEffect(() => {
+    if (typeof window === "undefined" || hydratedRef.current) return;
+    hydratedRef.current = true;
+    try {
+      const raw = window.localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && parsed.form) {
+          setForm({ ...DEFAULT_FORM, ...parsed.form });
+          setStep(Math.min(STEPS.length - 1, Math.max(0, parsed.step ?? 0)));
+          setDraftRestored(true);
+        }
+      }
+    } catch {}
+  }, []);
+
+  // Persist draft (debounced via timeout)
+  useEffect(() => {
+    if (typeof window === "undefined" || !hydratedRef.current) return;
+    const t = window.setTimeout(() => {
+      try {
+        // skip empty drafts
+        const meaningful =
+          form.title || form.sport_id || form.start_at || form.lat || form.venue_address;
+        if (!meaningful) return;
+        window.localStorage.setItem(
+          DRAFT_KEY,
+          JSON.stringify({ form, step, savedAt: Date.now() }),
+        );
+      } catch {}
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [form, step]);
+
+  const clearDraft = () => {
+    try {
+      window.localStorage.removeItem(DRAFT_KEY);
+    } catch {}
+    setDraftRestored(false);
+  };
+
+  const discardDraft = () => {
+    clearDraft();
+    setForm(DEFAULT_FORM);
+    setStep(0);
+    toast.success("Draft cleared");
+  };
+
 
   const { data: sports } = useQuery({
     queryKey: ["sports", "wizard"],
