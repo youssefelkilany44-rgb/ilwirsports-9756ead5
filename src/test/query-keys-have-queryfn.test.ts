@@ -14,18 +14,21 @@ import { join } from "node:path";
  */
 
 const ROOT = join(process.cwd(), "src");
-const CACHE_ONLY = new Set([
-  "cancelQueries",
-  "getQueryData",
-  "setQueryData",
-  "invalidateQueries",
-  "removeQueries",
-  "refetchQueries",
-  "getQueryState",
-  "getQueriesData",
-  "setQueriesData",
-  "resetQueries",
-  "isFetching",
+
+// Functions that REQUIRE a queryFn alongside a queryKey.
+const REQUIRES_QUERYFN = new Set([
+  "useQuery",
+  "useSuspenseQuery",
+  "useInfiniteQuery",
+  "useSuspenseInfiniteQuery",
+  "prefetchQuery",
+  "prefetchInfiniteQuery",
+  "ensureQueryData",
+  "ensureInfiniteQueryData",
+  "fetchQuery",
+  "fetchInfiniteQuery",
+  "queryOptions",
+  "infiniteQueryOptions",
 ]);
 
 function* walk(dir: string): Generator<string> {
@@ -43,30 +46,42 @@ function* walk(dir: string): Generator<string> {
 
 type Hit = { file: string; line: number; snippet: string };
 
-function findQueryKeyRegistrations(): Hit[] {
+/** Extract the balanced object literal starting at `start` (which points at `{`). */
+function readObjectLiteral(src: string, start: number): string | null {
+  if (src[start] !== "{") return null;
+  let depth = 0;
+  for (let i = start; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === "{") depth++;
+    else if (ch === "}") {
+      depth--;
+      if (depth === 0) return src.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+function findOffenders(): Hit[] {
   const hits: Hit[] = [];
-  const re = /(\w+)\s*\(\s*\{([\s\S]*?)\}\s*\)/g; // greedy enough for our object literals
+  // Match: <fnName>( {  ... }
+  const callRe = /\b([A-Za-z_$][\w$]*)\s*\(\s*(\{)/g;
   for (const file of walk(ROOT)) {
     const src = readFileSync(file, "utf8");
-    if (!src.includes("queryKey")) continue;
     let m: RegExpExecArray | null;
-    while ((m = re.exec(src))) {
+    while ((m = callRe.exec(src))) {
       const fn = m[1];
-      const body = m[2];
-      if (!body.includes("queryKey")) continue;
-      // Skip cache-only helpers and type definitions.
-      if (CACHE_ONLY.has(fn)) continue;
-      // Skip queryOptions builders that intentionally wrap.
-      // We also skip useMutation / mutationFn — they don't use queryKey.
-      const hasQueryFn = /\bqueryFn\s*:/.test(body) || /\binitialData\s*:/.test(body);
+      if (!REQUIRES_QUERYFN.has(fn)) continue;
+      const objStart = m.index + m[0].length - 1;
+      const obj = readObjectLiteral(src, objStart);
+      if (!obj) continue;
+      if (!/\bqueryKey\s*:/.test(obj)) continue; // not the shape we audit
+      const hasQueryFn = /\bqueryFn\s*:/.test(obj) || /\binitialData\s*:/.test(obj);
       if (hasQueryFn) continue;
-      // Compute line number of match start
-      const before = src.slice(0, m.index);
-      const line = before.split("\n").length;
+      const line = src.slice(0, m.index).split("\n").length;
       hits.push({
         file: file.replace(process.cwd() + "/", ""),
         line,
-        snippet: `${fn}({ ${body.trim().slice(0, 120)}... })`,
+        snippet: `${fn}({ ${obj.slice(1, 121).trim()}... })`,
       });
     }
   }
