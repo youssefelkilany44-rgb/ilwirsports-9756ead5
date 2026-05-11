@@ -460,9 +460,9 @@ export function PremiumSessionCard({
                 color: "var(--card-glow)",
                 boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 28%, transparent)",
               }}
-              aria-label={s.distance_km != null ? `${s.distance_km.toFixed(1)} km away` : "Nearby"}
+              aria-label={distanceLabel}
             >
-              {s.distance_km != null ? `${s.distance_km.toFixed(1)} km away` : "Nearby"}
+              {distanceLabel}
               <ChevronRight className="h-3 w-3" />
             </span>
           </p>
