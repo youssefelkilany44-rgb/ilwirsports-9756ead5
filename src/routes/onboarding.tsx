@@ -1205,14 +1205,24 @@ function FinaleAtmosphere() {
             "linear-gradient(180deg, oklch(0.16 0.015 160) 0%, oklch(0.11 0.01 160) 55%, oklch(0.08 0.005 160) 100%)",
         }}
       />
-      {/* Deep emerald wash — top-left */}
+      {/* Bright emerald top wash (behind progress bar / title) */}
       <motion.div
-        className="absolute inset-0"
-        animate={{ opacity: [0.55, 0.85, 0.55] }}
-        transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute inset-x-0 top-0 h-[55vh]"
+        animate={{ opacity: [0.7, 1, 0.7] }}
+        transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
         style={{
           background:
-            "radial-gradient(70% 55% at 18% 12%, oklch(0.48 0.14 160 / 0.42), transparent 70%)",
+            "radial-gradient(60% 70% at 50% 0%, oklch(0.55 0.16 160 / 0.55), transparent 70%)",
+        }}
+      />
+      {/* Deep emerald wash — top-left accent */}
+      <motion.div
+        className="absolute inset-0"
+        animate={{ opacity: [0.45, 0.75, 0.45] }}
+        transition={{ duration: 9, repeat: Infinity, ease: "easeInOut", delay: 0.6 }}
+        style={{
+          background:
+            "radial-gradient(55% 50% at 15% 10%, oklch(0.5 0.15 160 / 0.4), transparent 70%)",
         }}
       />
       {/* Gold halo bottom-right */}
