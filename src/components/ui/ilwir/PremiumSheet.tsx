@@ -1,0 +1,132 @@
+/**
+ * PremiumSheet — bottom-sheet primitive used app-wide for emotional prompts
+ * (Dua-before-leaving, Share, Confirm). Shared backdrop blur, spring entry,
+ * gold underline header, accent halo. Centers on >=sm breakpoint.
+ */
+import * as React from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { tap, transitions } from "@/lib/motion";
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  /** Eyebrow chip shown above the title (uppercase, tracked). */
+  eyebrow?: React.ReactNode;
+  /** Display title; rendered below the eyebrow with a gold underline accent. */
+  title?: React.ReactNode;
+  /** Tone of the surface accents. */
+  tone?: "emerald" | "gold";
+  /** When true, clicking the backdrop closes the sheet. Default true. */
+  dismissOnBackdrop?: boolean;
+  /** Hide the corner close button. */
+  hideClose?: boolean;
+  className?: string;
+  children: React.ReactNode;
+};
+
+export function PremiumSheet({
+  open,
+  onClose,
+  eyebrow,
+  title,
+  tone = "emerald",
+  dismissOnBackdrop = true,
+  hideClose,
+  className,
+  children,
+}: Props) {
+  const accent = tone === "gold" ? "border-[var(--border-active-gold)] glow-gold-md" : "border-[var(--border-active-emerald)] glow-emerald-md";
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          aria-modal
+          role="dialog"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={transitions.fast}
+          onClick={dismissOnBackdrop ? onClose : undefined}
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-onyx/80 backdrop-blur-md sm:items-center"
+        >
+          <motion.div
+            initial={{ y: 60, opacity: 0, scale: 0.98 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: 50, opacity: 0, scale: 0.98 }}
+            transition={transitions.springSoft}
+            onClick={(e) => e.stopPropagation()}
+            className={cn(
+              "relative w-full max-w-md overflow-hidden rounded-t-[var(--radius-sheet)] border bg-gradient-onyx p-6 shadow-depth-4 sm:rounded-[var(--radius-sheet)]",
+              accent,
+              className,
+            )}
+          >
+            {/* Tonal halos */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -top-20 -right-20 h-56 w-56 rounded-full blur-3xl"
+              style={{
+                background:
+                  tone === "gold"
+                    ? "oklch(0.78 0.12 82 / 0.18)"
+                    : "oklch(0.68 0.16 158 / 0.22)",
+              }}
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -bottom-20 -left-20 h-56 w-56 rounded-full blur-3xl"
+              style={{
+                background:
+                  tone === "gold"
+                    ? "oklch(0.68 0.16 158 / 0.10)"
+                    : "oklch(0.78 0.12 82 / 0.10)",
+              }}
+            />
+
+            {!hideClose && (
+              <motion.button
+                whileTap={tap}
+                transition={transitions.spring}
+                onClick={onClose}
+                className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </motion.button>
+            )}
+
+            {(eyebrow || title) && (
+              <header className="relative mb-4">
+                {eyebrow && (
+                  <p
+                    className={cn(
+                      "flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.3em]",
+                      tone === "gold" ? "text-gold" : "text-emerald-glow",
+                    )}
+                  >
+                    {eyebrow}
+                  </p>
+                )}
+                {title && (
+                  <h2 className="mt-1.5 font-display text-xl font-bold text-pearl">{title}</h2>
+                )}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "mt-3 block h-px w-12 rounded-full",
+                    tone === "gold" ? "bg-gradient-gold" : "bg-gradient-emerald",
+                  )}
+                />
+              </header>
+            )}
+
+            <div className="relative">{children}</div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
