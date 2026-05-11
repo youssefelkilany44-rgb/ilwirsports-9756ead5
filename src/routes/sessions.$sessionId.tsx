@@ -1,7 +1,8 @@
 import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import {
   ArrowLeft,
   MapPin,
@@ -13,6 +14,7 @@ import {
   MessageCircle,
   Trophy,
   Clock,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,16 +23,21 @@ import {
   getSessionDetail,
   joinSession,
   leaveSession,
+  redeemSessionInvite,
 } from "@/lib/sessions.functions";
 import { CapacityBar } from "@/components/sessions/CapacityBar";
 import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingModal";
 import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
+import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
+import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const Route = createFileRoute("/sessions/$sessionId")({
+  validateSearch: (s: Record<string, unknown>) =>
+    z.object({ invite: z.string().min(8).max(120).optional() }).parse(s),
   beforeLoad: async ({ params }) => {
     if (!UUID_RE.test(params.sessionId)) {
       throw redirect({ to: "/sessions" });
@@ -45,11 +52,33 @@ export const Route = createFileRoute("/sessions/$sessionId")({
 
 export function SessionDetailPage() {
   const { sessionId } = Route.useParams();
+  const { invite } = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [showDua, setShowDua] = useState(false);
   const [acting, setActing] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
   const [joinedScene, setJoinedScene] = useState<"joined" | "waitlist" | null>(null);
+
+  const redeem = useServerFn(redeemSessionInvite);
+  useEffect(() => {
+    if (!invite) return;
+    let cancel = false;
+    (async () => {
+      try {
+        await redeem({ data: { token: invite } });
+        if (!cancel) {
+          toast.success("Invite accepted");
+          qc.invalidateQueries({ queryKey: ["session", sessionId] });
+        }
+      } catch (e: any) {
+        if (!cancel) toast.error(e.message ?? "Invalid invite");
+      }
+    })();
+    return () => {
+      cancel = true;
+    };
+  }, [invite, redeem, qc, sessionId]);
 
   const fetchDetail = useServerFn(getSessionDetail);
   const join = useServerFn(joinSession);
@@ -188,16 +217,32 @@ export function SessionDetailPage() {
           {s.title}
         </h1>
         {isHost && (
-          <Link
-            to="/sessions/$sessionId/qr"
-            params={{ sessionId }}
-            className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-emerald-glow"
-            aria-label="Show QR"
-          >
-            <QrCode className="h-4 w-4" />
-          </Link>
+          <>
+            <button
+              onClick={() => setShowPrivacy(true)}
+              className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-pearl"
+              aria-label="Manage privacy"
+            >
+              <ShieldCheck className="h-4 w-4" />
+            </button>
+            <Link
+              to="/sessions/$sessionId/qr"
+              params={{ sessionId }}
+              className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-emerald-glow"
+              aria-label="Show QR"
+            >
+              <QrCode className="h-4 w-4" />
+            </Link>
+          </>
         )}
       </header>
+      <PrivacyManagerSheet
+        sessionId={sessionId}
+        visibility={(s.visibility ?? "public") as any}
+        open={showPrivacy}
+        onClose={() => setShowPrivacy(false)}
+        onChanged={() => qc.invalidateQueries({ queryKey: ["session", sessionId] })}
+      />
 
       <section className="px-5 pt-4">
         <div className="rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant">
@@ -205,9 +250,7 @@ export function SessionDetailPage() {
             <span className="rounded-full bg-emerald-core/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
               {s.sports?.name ?? "Sport"}
             </span>
-            <span className="rounded-full bg-card px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-              {s.visibility}
-            </span>
+            <PrivacyBadge visibility={s.visibility} />
             {s.fee_cents > 0 ? (
               <span className="rounded-full bg-gold/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
                 {s.currency} {(s.fee_cents / 100).toFixed(2)} · pay at venue

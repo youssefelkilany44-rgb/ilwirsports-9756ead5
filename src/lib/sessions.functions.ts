@@ -18,7 +18,7 @@ const SessionInput = z.object({
   capacity: z.number().int().min(2).max(200),
   fee_cents: z.number().int().min(0).max(100000).default(0),
   currency: z.string().default("MYR"),
-  visibility: z.enum(["public", "private", "club"]).default("public"),
+  visibility: z.enum(["public", "private", "club", "unlisted"]).default("public"),
   min_skill: z.enum(["beginner", "intermediate", "advanced", "pro"]).optional().nullable(),
   recurrence_rule: z.string().optional().nullable(),
   game_template: z.enum(["casual", "king_stay", "league", "mini_playoff"]).optional().nullable(),
@@ -176,6 +176,10 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       )
       .gte("start_at", new Date().toISOString())
       .neq("status", "cancelled")
+      // Explicitly exclude private/unlisted from discovery; RLS also enforces
+      // this, but the explicit filter keeps club sessions surfacing for
+      // members while keeping private/unlisted off all feeds, maps and search.
+      .in("visibility", ["public", "club"])
       .order("start_at", { ascending: true })
       .limit(data.limit);
 
@@ -320,3 +324,121 @@ function haversine(lat1: number, lng1: number, lat2: number, lng2: number) {
       Math.sin(dLng / 2) ** 2;
   return Math.round(2 * R * Math.asin(Math.sqrt(a)) * 10) / 10;
 }
+
+// ===== Privacy & Invite management =====
+
+const PrivacyInput = z.object({
+  id: z.string().uuid(),
+  visibility: z.enum(["public", "private", "club", "unlisted"]).optional(),
+  club_id: z.string().uuid().nullable().optional(),
+});
+
+export const updateSessionPrivacy = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof PrivacyInput>) => PrivacyInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const patch: Record<string, unknown> = {};
+    if (data.visibility !== undefined) patch.visibility = data.visibility;
+    if (data.club_id !== undefined) patch.club_id = data.club_id;
+    if (Object.keys(patch).length === 0) return { ok: true };
+    const { error } = await supabase
+      .from("sessions")
+      .update(patch)
+      .eq("id", data.id)
+      .eq("host_id", userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+const CreateInviteInput = z.object({
+  session_id: z.string().uuid(),
+  mode: z.enum(["link", "user"]),
+  invited_user_id: z.string().uuid().optional().nullable(),
+  expires_in_days: z.number().int().min(1).max(90).optional().nullable(),
+});
+
+export const createSessionInvite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof CreateInviteInput>) => CreateInviteInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    // Authorize: must be host
+    const { data: sess } = await supabase
+      .from("sessions").select("host_id").eq("id", data.session_id).single();
+    if (!sess || sess.host_id !== userId) throw new Error("Only the host can create invites");
+
+    const row: Record<string, unknown> = {
+      session_id: data.session_id,
+      created_by: userId,
+    };
+    if (data.mode === "link") {
+      // 24-char URL-safe token
+      const bytes = new Uint8Array(18);
+      crypto.getRandomValues(bytes);
+      row.token = Buffer.from(bytes).toString("base64url");
+    } else {
+      if (!data.invited_user_id) throw new Error("invited_user_id required");
+      row.invited_user_id = data.invited_user_id;
+    }
+    if (data.expires_in_days) {
+      row.expires_at = new Date(Date.now() + data.expires_in_days * 86400_000).toISOString();
+    }
+    const { data: inv, error } = await supabase
+      .from("session_invites").insert(row).select("*").single();
+    if (error) throw new Error(error.message);
+    return inv;
+  });
+
+export const listSessionInvites = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { data: rows, error } = await supabase
+      .from("session_invites")
+      .select("id, token, invited_user_id, expires_at, revoked_at, used_count, created_at, profiles:invited_user_id(display_name, username, avatar_url)")
+      .eq("session_id", data.session_id)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const revokeSessionInvite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { error } = await supabase
+      .from("session_invites")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const lookupSessionByToken = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { token: string }) =>
+    z.object({ token: z.string().min(8).max(120) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { data: rows, error } = await supabase.rpc("get_session_by_invite_token", { _token: data.token });
+    if (error) throw new Error(error.message);
+    return Array.isArray(rows) ? rows[0] ?? null : rows;
+  });
+
+export const redeemSessionInvite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { token: string }) =>
+    z.object({ token: z.string().min(8).max(120) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { data: sid, error } = await supabase.rpc("redeem_session_invite", { _token: data.token });
+    if (error) throw new Error(error.message);
+    return { session_id: sid as string };
+  });

@@ -38,6 +38,7 @@ import {
   Calendar,
   Zap,
   Wand2,
+  Link2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
@@ -58,7 +59,7 @@ export type PremiumSession = {
   joined_count?: number | null;
   fee_cents?: number | null;
   currency?: string | null;
-  visibility?: "public" | "private" | "club" | null;
+  visibility?: "public" | "private" | "club" | "unlisted" | null;
   min_skill?: "beginner" | "intermediate" | "advanced" | "pro" | null;
   gender?: "any" | "male" | "female" | null;
   status?: string | null;
@@ -532,12 +533,17 @@ export function PremiumSessionCard({
             </span>
           )}
           {s.visibility === "private" && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
-              <Lock className="h-2.5 w-2.5" /> Private
+            <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-rose-300">
+              <Lock className="h-2.5 w-2.5" /> Invite only
+            </span>
+          )}
+          {s.visibility === "unlisted" && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-violet-400/30 bg-violet-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-violet-300">
+              <Link2 className="h-2.5 w-2.5" /> Unlisted
             </span>
           )}
           {s.visibility === "club" && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow">
               <Shield className="h-2.5 w-2.5" /> Club
             </span>
           )}

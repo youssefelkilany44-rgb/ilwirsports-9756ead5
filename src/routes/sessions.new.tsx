@@ -42,8 +42,9 @@ const STEPS = ["Basics", "Venue", "Settings", "Review"] as const;
 const SKILL = ["any", "beginner", "intermediate", "advanced", "pro"] as const;
 const VIS = [
   { v: "public", l: "Public", icon: Globe2, hint: "Anyone can find" },
-  { v: "private", l: "Private", icon: Lock, hint: "Invite only" },
-  { v: "club", l: "Club", icon: Shield, hint: "Members only" },
+  { v: "club", l: "Club only", icon: Shield, hint: "Members only" },
+  { v: "private", l: "Private invite", icon: Lock, hint: "Hidden, invite only" },
+  { v: "unlisted", l: "Unlisted", icon: Eye, hint: "Hidden, share via link" },
 ] as const;
 const GENDER = [
   { v: "mixed", l: "Mixed" },
@@ -102,7 +103,7 @@ const DEFAULT_FORM = {
   fee_mode: "free" as "free" | "split" | "fixed",
   fee_cents: 0,
   currency: "MYR" as (typeof CURRENCIES)[number],
-  visibility: "public" as "public" | "private" | "club",
+  visibility: "public" as "public" | "private" | "club" | "unlisted",
   min_skill: null as string | null,
   access: "recommend" as "open" | "recommend" | "enforce",
   gender: "mixed" as "mixed" | "men" | "women",
@@ -941,23 +942,25 @@ function SettingsStep({
         )}
       </Field>
 
-      <Field label="Access">
+      <Field label="Visibility & Access">
         <div className="grid grid-cols-2 gap-1.5">
-          <Pill
-            active={form.visibility === "public"}
-            onClick={() => update({ visibility: "public" })}
-            icon={<Globe2 className="h-3.5 w-3.5" />}
-          >
-            Open session
-          </Pill>
-          <Pill
-            active={form.visibility === "private"}
-            onClick={() => update({ visibility: "private" })}
-            icon={<Lock className="h-3.5 w-3.5" />}
-          >
-            Private
-          </Pill>
+          {VIS.map((opt) => {
+            const Icon = opt.icon;
+            return (
+              <Pill
+                key={opt.v}
+                active={form.visibility === opt.v}
+                onClick={() => update({ visibility: opt.v })}
+                icon={<Icon className="h-3.5 w-3.5" />}
+              >
+                {opt.l}
+              </Pill>
+            );
+          })}
         </div>
+        <p className="mt-1.5 text-[11px] text-mist">
+          {VIS.find((v) => v.v === form.visibility)?.hint}
+        </p>
       </Field>
 
       <Field label="Skill level">
