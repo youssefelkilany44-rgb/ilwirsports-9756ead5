@@ -132,9 +132,15 @@ function HomePage() {
   const { data, isLoading } = useQuery({
     queryKey: ["home-feed"],
     queryFn: () => fetchFeed({ data: {} as any }),
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+    placeholderData: (prev) => prev,
   });
 
-  if (isLoading || !data) {
+  if (isLoading && !data) {
+    return <HomeSkeleton />;
+  }
+  if (!data) {
     return (
       <div className="grid place-items-center py-20 text-mist">
         <Loader2 className="h-5 w-5 animate-spin" />
