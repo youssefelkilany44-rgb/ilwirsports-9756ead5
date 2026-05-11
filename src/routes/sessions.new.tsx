@@ -343,6 +343,7 @@ function NewSessionPage() {
           fee_cents: optimisticRow.fee_cents,
           currency: form.currency,
           visibility: form.visibility,
+          access: form.access,
           min_skill: form.min_skill === "any" ? null : form.min_skill,
           recurrence_rule: form.recurrence_rule,
           game_template: form.game_template,
