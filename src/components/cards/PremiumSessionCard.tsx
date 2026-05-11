@@ -46,6 +46,7 @@ import { getSportMeta } from "@/lib/allowed-sports";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDistance, useDistanceStore } from "@/lib/distance";
 import { useGeoStore } from "@/lib/geo";
+import { AccessBadge } from "@/components/sessions/AccessBadge";
 
 export type PremiumSession = {
   id: string;
