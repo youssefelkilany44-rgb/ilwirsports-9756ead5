@@ -9,6 +9,7 @@ import { Search, Plus, MapPinned, Loader2, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { useGeoStore } from "@/lib/geo";
+import { useDistanceStore, type DistancePrecision, type DistanceUnit } from "@/lib/distance";
 import { supabase } from "@/integrations/supabase/client";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { useScrollFps } from "@/lib/perf";
