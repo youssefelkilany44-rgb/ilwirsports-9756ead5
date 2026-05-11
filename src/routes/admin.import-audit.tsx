@@ -542,11 +542,11 @@ function ImportAuditPage() {
                       <td></td>
                       <td colSpan={7} className="px-3 py-3">
                         <Drilldown
-                          table={r.table}
-                          expected={r.expected}
-                          actual={r.actual}
+                          row={r}
                           state={drill[r.table]}
                           onReload={() => loadDrill(r.table)}
+                          debugOpen={debugFor === r.table}
+                          onToggleDebug={() => setDebugFor(debugFor === r.table ? null : r.table)}
                         />
                       </td>
                     </tr>
