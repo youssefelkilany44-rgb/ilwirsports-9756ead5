@@ -1,7 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { getCart } from "@/lib/cart.functions";
+import { supabase } from "@/integrations/supabase/client";
+import { logQueryError } from "@/lib/query-logger";
 
 type IdleCb = (cb: () => void) => number;
 const ric: IdleCb =
@@ -10,12 +12,39 @@ const ric: IdleCb =
     : (cb: () => void) => window.setTimeout(cb, 250) as unknown as number;
 
 /**
+ * Tracks the auth session state so prefetches can be guarded — we never
+ * prefetch authed queries (like ["cart"]) until we know the user is signed in.
+ */
+function useAuthReady() {
+  const [ready, setReady] = useState<{ checked: boolean; signedIn: boolean }>({
+    checked: false,
+    signedIn: false,
+  });
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth.getSession().then(({ data }) => {
+      if (cancelled) return;
+      setReady({ checked: true, signedIn: !!data.session });
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+      setReady({ checked: true, signedIn: !!s });
+    });
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+  return ready;
+}
+
+/**
  * Background-prefetch the bottom-tab routes once the home tab is idle.
  * Preloads route components + loaders so swapping tabs feels instant.
  */
 export function usePrefetchTabs(paths: string[]) {
   const router = useRouter();
   const qc = useQueryClient();
+  const auth = useAuthReady();
   useEffect(() => {
     let cancelled = false;
     ric(() => {
@@ -24,11 +53,19 @@ export function usePrefetchTabs(paths: string[]) {
         // preloadRoute pulls in the chunk + runs the loader (which warms Query cache).
         router.preloadRoute({ to: to as any }).catch(() => {});
       }
-      // Also keep cart hot for quick add-to-cart UX.
-      qc.prefetchQuery({ queryKey: ["cart"], queryFn: () => getCart() }).catch(() => {});
+      // Guard: only warm the cart cache once we know the user is signed in,
+      // otherwise getCart() throws 401 and pollutes the cache with errors.
+      if (auth.checked && auth.signedIn) {
+        qc
+          .prefetchQuery({
+            queryKey: ["cart"],
+            queryFn: () => getCart(),
+          })
+          .catch((err) => logQueryError(["cart"], err, { source: "prefetch" }));
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [paths.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [paths.join("|"), auth.checked, auth.signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
 }
