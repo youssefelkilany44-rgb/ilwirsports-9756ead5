@@ -12,6 +12,7 @@ import { imgProps } from "@/lib/img";
 import { useAuth } from "@/lib/auth";
 import { isAuthError } from "@/lib/query-client";
 import { logQueryError } from "@/lib/query-logger";
+import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import {
   CheckCircle2,
   Trophy,
