@@ -253,6 +253,15 @@ function OnboardingPage() {
         duration_ms: 0,
       });
     }
+    // Backstop skill_selection_complete in case user moved fast through.
+    if (!skillSelectionCompleted.current) {
+      skillSelectionCompleted.current = true;
+      track("skill_selection_complete", {
+        tier: picked.skill || null,
+        selected: Boolean(picked.skill),
+        duration_ms: 0,
+      });
+    }
 
     setBusy(false);
       navigate({ to: "/login" });
