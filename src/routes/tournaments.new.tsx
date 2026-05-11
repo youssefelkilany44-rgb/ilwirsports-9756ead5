@@ -1,10 +1,11 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createTournament } from "@/lib/tournaments.functions";
+import { CompletionScene } from "@/components/ui/ilwir";
 
 export const Route = createFileRoute("/tournaments/new")({
   beforeLoad: async () => {
