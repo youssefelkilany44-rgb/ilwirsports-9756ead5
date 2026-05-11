@@ -136,7 +136,7 @@ function SessionsPage() {
     hasNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: ["nearby-sessions", { sportId, fee, when, query, lat: geo.lat, lng: geo.lng }],
+    queryKey: ["nearby-sessions", { sportId, fee, when, query, radiusKm, lat: geo.lat, lng: geo.lng }],
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) => {
       const { isAuthError } = await import("@/lib/query-client");
