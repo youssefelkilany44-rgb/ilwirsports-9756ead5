@@ -34,7 +34,7 @@ export function logQueryError(
       source: meta?.source ?? "react-query",
       message: `[${JSON.stringify(queryKey)}] ${message}`,
       stack,
-      extra: { queryKey, status, ...(meta?.extra ?? {}) },
+      context: { queryKey, status, ...(meta?.extra ?? {}) },
     });
   }
 }
