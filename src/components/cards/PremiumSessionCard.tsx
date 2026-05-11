@@ -427,6 +427,8 @@ export function PremiumSessionCard({
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
               className="overflow-hidden"
+              onClick={stop}
+              onKeyDown={stop}
             >
               <div className="mt-3 space-y-2 border-t border-border pt-3 text-[11px] text-mist">
                 {s.description && (
