@@ -202,80 +202,48 @@ export function DuaSheet({
     : "";
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          className="fixed inset-0 z-[100] flex items-end justify-center bg-onyx/70 backdrop-blur-md sm:items-center sm:p-4"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Sports duas"
-        >
-          <motion.div
-            onClick={(e) => e.stopPropagation()}
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", damping: 32, stiffness: 320 }}
-            className="relative flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-[2rem] border-t border-emerald-core/30 bg-gradient-onyx pb-[max(env(safe-area-inset-bottom),1rem)] shadow-emerald-soft sm:rounded-3xl sm:border"
-          >
-            {/* Ambient glow */}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute -top-24 left-1/2 h-56 w-[120%] -translate-x-1/2 rounded-full bg-emerald-core/20 blur-3xl"
-            />
-            {/* Drift particles */}
-            <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-              {Array.from({ length: 10 }).map((_, i) => (
-                <span
-                  key={i}
-                  className="absolute bottom-0 rounded-full bg-emerald-glow/40"
-                  style={{
-                    left: `${(i * 11) % 100}%`,
-                    width: 2 + (i % 3),
-                    height: 2 + (i % 3),
-                    animation: `ilwir-float ${14 + i}s linear ${i * 1.2}s infinite`,
-                    // @ts-expect-error css var
-                    "--tx": `${(i % 2 ? -1 : 1) * 20}px`,
-                    boxShadow: "0 0 8px var(--emerald-glow)",
-                  }}
-                />
-              ))}
-            </div>
+    <PremiumSheet
+      open={open}
+      onClose={onClose}
+      tone="emerald"
+      className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden p-0 pb-[max(env(safe-area-inset-bottom),1rem)]"
+    >
+      {/* Drift particles */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        {Array.from({ length: 10 }).map((_, i) => (
+          <span
+            key={i}
+            className="absolute bottom-0 rounded-full bg-emerald-glow/40"
+            style={{
+              left: `${(i * 11) % 100}%`,
+              width: 2 + (i % 3),
+              height: 2 + (i % 3),
+              animation: `ilwir-float ${14 + i}s linear ${i * 1.2}s infinite`,
+              // @ts-expect-error css var
+              "--tx": `${(i % 2 ? -1 : 1) * 20}px`,
+              boxShadow: "0 0 8px var(--emerald-glow)",
+            }}
+          />
+        ))}
+      </div>
 
-            {/* Live region for screen readers */}
-            <div
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-              className="sr-only"
-            >
-              {liveAnnouncement}
-            </div>
+      {/* Live region for screen readers */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {liveAnnouncement}
+      </div>
 
-            {/* Grab handle */}
-            <div className="relative z-10 flex justify-center pt-3">
-              <div className="h-1 w-12 rounded-full bg-pearl/20" />
-            </div>
+      {/* Grab handle */}
+      <div className="relative z-10 flex justify-center pt-3">
+        <div className="h-1 w-12 rounded-full bg-pearl/20" />
+      </div>
 
-            <div className="relative z-10 flex items-start justify-between gap-3 px-6 pt-3">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-                  Sports Duas
-                </p>
-                <p className="font-display text-lg font-bold text-pearl">Soul before sport</p>
-              </div>
-              <button
-                onClick={() => { haptic(8); onClose(); }}
-                className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
-                aria-label="Close sports duas"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <div className="relative z-10 px-6 pt-3">
+        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+          Sports Duas
+        </p>
+        <p className="font-display text-lg font-bold text-pearl">Soul before sport</p>
+        <span aria-hidden className="mt-3 block h-px w-12 rounded-full bg-gradient-emerald" />
+      </div>
 
             {/* Categories */}
             <div
