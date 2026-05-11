@@ -153,6 +153,9 @@ function OnboardingPage() {
   // Sport-selection lifecycle guards.
   const sportSelectionStarted = useRef(false);
   const sportSelectionCompleted = useRef(false);
+  // Skill-selection lifecycle guards.
+  const skillSelectionStarted = useRef(false);
+  const skillSelectionCompleted = useRef(false);
   const prevStep = useRef<number>(0);
 
   useEffect(() => {
