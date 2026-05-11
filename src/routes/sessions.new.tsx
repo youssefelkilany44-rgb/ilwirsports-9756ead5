@@ -255,29 +255,120 @@ function NewSessionPage() {
     if (!canAdvance(0)) return toast.error("Title, sport and start time are required");
     if (!canAdvance(1)) return toast.error("Pick a venue on the map");
     setSubmitting(true);
+
+    // Build optimistic row used to inject into list caches before the server responds.
+    const tempId = `optimistic-${Date.now()}`;
+    const optimisticRow: any = {
+      id: tempId,
+      title: form.title,
+      description: form.description || null,
+      sport_id: form.sport_id,
+      sports: form.sport_name ? { name: form.sport_name, slug: null } : null,
+      start_at: new Date(form.start_at).toISOString(),
+      end_at: form.end_at ? new Date(form.end_at).toISOString() : null,
+      venue_name: form.venue_name || null,
+      venue_address: form.venue_address || null,
+      lat: form.lat,
+      lng: form.lng,
+      capacity: Number(form.capacity) || 10,
+      fee_cents: form.fee_mode === "free" ? 0 : Number(form.fee_cents) || 0,
+      currency: form.currency,
+      visibility: form.visibility,
+      min_skill: form.min_skill === "any" ? null : form.min_skill,
+      status: "scheduled",
+      host_id: null,
+      club_id: null,
+      qr_token: null,
+      _optimistic: true,
+    };
+
+    // Optimistic injection — nearby list & my-sessions cache
+    const touchedKeys: any[] = [];
+    qc.getQueryCache()
+      .findAll({ queryKey: ["nearby-sessions"] })
+      .forEach((q) => {
+        const prev = q.state.data as any;
+        if (prev?.items) {
+          touchedKeys.push({ key: q.queryKey, prev });
+          qc.setQueryData(q.queryKey, { ...prev, items: [optimisticRow, ...prev.items] });
+        } else if (prev?.pages) {
+          touchedKeys.push({ key: q.queryKey, prev });
+          const pages = prev.pages.map((p: any, i: number) =>
+            i === 0 ? { ...p, items: [optimisticRow, ...(p.items ?? [])] } : p,
+          );
+          qc.setQueryData(q.queryKey, { ...prev, pages });
+        }
+      });
+    qc.getQueryCache()
+      .findAll({ queryKey: ["my-sessions"] })
+      .forEach((q) => {
+        const prev = q.state.data as any;
+        if (prev?.hosting) {
+          touchedKeys.push({ key: q.queryKey, prev });
+          qc.setQueryData(q.queryKey, { ...prev, hosting: [optimisticRow, ...prev.hosting] });
+        }
+      });
+
+    // Show cinematic completion immediately while server is in flight.
+    setCompletion({ id: tempId, title: form.title });
+
     try {
       const row: any = await create({
         data: {
           title: form.title,
           description: form.description || null,
           sport_id: form.sport_id,
-          start_at: new Date(form.start_at).toISOString(),
-          end_at: form.end_at ? new Date(form.end_at).toISOString() : null,
-          venue_name: form.venue_name || null,
-          venue_address: form.venue_address || null,
+          start_at: optimisticRow.start_at,
+          end_at: optimisticRow.end_at,
+          venue_name: optimisticRow.venue_name,
+          venue_address: optimisticRow.venue_address,
           lat: form.lat,
           lng: form.lng,
-          capacity: Number(form.capacity) || 10,
-          fee_cents: form.fee_mode === "free" ? 0 : Number(form.fee_cents) || 0,
+          capacity: optimisticRow.capacity,
+          fee_cents: optimisticRow.fee_cents,
           currency: form.currency,
           visibility: form.visibility,
           min_skill: form.min_skill === "any" ? null : form.min_skill,
           recurrence_rule: form.recurrence_rule,
         },
       });
+
+      // Replace optimistic id with real row in caches & seed the detail cache.
+      qc.getQueryCache()
+        .findAll({ queryKey: ["nearby-sessions"] })
+        .forEach((q) => {
+          const cur = q.state.data as any;
+          if (cur?.items) {
+            qc.setQueryData(q.queryKey, {
+              ...cur,
+              items: cur.items.map((x: any) => (x.id === tempId ? { ...row, sports: optimisticRow.sports } : x)),
+            });
+          } else if (cur?.pages) {
+            qc.setQueryData(q.queryKey, {
+              ...cur,
+              pages: cur.pages.map((p: any) => ({
+                ...p,
+                items: (p.items ?? []).map((x: any) =>
+                  x.id === tempId ? { ...row, sports: optimisticRow.sports } : x,
+                ),
+              })),
+            });
+          }
+        });
+      qc.setQueryData(["session", row.id], {
+        session: { ...row, sports: optimisticRow.sports },
+        participants: [],
+        host: null,
+      });
+
+      setLiveSessionId(row.id);
       setCompletion({ id: row.id, title: form.title });
+      clearDraft();
     } catch (e: any) {
-      toast.error(e.message ?? "Failed to create");
+      // Rollback optimistic injections
+      touchedKeys.forEach(({ key, prev }) => qc.setQueryData(key, prev));
+      setCompletion(null);
+      toast.error(e?.message ?? "Failed to create");
     } finally {
       setSubmitting(false);
     }
@@ -291,6 +382,14 @@ function NewSessionPage() {
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
   };
   const back = () => setStep((s) => Math.max(0, s - 1));
+
+  // Prefetch the session detail route as soon as the wizard is ready to submit.
+  useEffect(() => {
+    if (step === STEPS.length - 1) {
+      router.preloadRoute({ to: "/sessions" }).catch(() => {});
+    }
+  }, [step, router]);
+
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
