@@ -246,6 +246,8 @@ export function PremiumSessionCard({
       style={styleVars}
       role="button"
       tabIndex={0}
+      aria-label={`Open session ${s.title}`}
+      data-testid="premium-session-card"
       onClick={open}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -325,7 +327,10 @@ export function PremiumSessionCard({
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-1">
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold tabular-nums text-mist">
+            <span
+              className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold tabular-nums text-mist"
+              aria-label={`${taken} of ${total} joined`}
+            >
               {taken}/{total}
             </span>
             <motion.span
@@ -335,6 +340,7 @@ export function PremiumSessionCard({
               transition={transitions.spring}
               className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em]"
               style={{ background: slotsTone.bg, color: slotsTone.fg }}
+              aria-label={full ? "Session full" : `${remaining} slots left`}
             >
               {full ? "Full" : `${remaining} left`}
             </motion.span>
