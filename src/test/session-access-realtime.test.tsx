@@ -16,8 +16,8 @@ vi.mock("@tanstack/react-start", () => ({
 // callback bumps this and the next refetch returns the new row.
 const state: { rows: any[] } = { rows: [] };
 
-const listFn = vi.fn(async () => state.rows);
-const decideFn = vi.fn(async () => ({ ok: true }));
+const listFn = vi.fn(async (_a?: any) => state.rows);
+const decideFn = vi.fn(async (_a?: any) => ({ ok: true }));
 vi.mock("@/lib/sessions.functions", () => ({
   listSessionAccessRequests: (a: any) => listFn(a),
   decideSessionAccessRequest: (a: any) => decideFn(a),
