@@ -93,7 +93,7 @@ describe("cart optimistic rollback", () => {
     render(withClient(qc, <CartHarness qc={qc} fail={false} />));
     await waitFor(() => expect(screen.getByTestId("qty").textContent).toBe("2"));
     fireEvent.click(screen.getByText("bump"));
-    expect(screen.getByTestId("qty").textContent).toBe("5");
+    await waitFor(() => expect(screen.getByTestId("qty").textContent).toBe("5"));
     expect(screen.getByTestId("subtotal").textContent).toBe("5000");
   });
 
@@ -103,7 +103,7 @@ describe("cart optimistic rollback", () => {
     await waitFor(() => expect(screen.getByTestId("qty").textContent).toBe("2"));
     fireEvent.click(screen.getByText("bump"));
     // Optimistic flip
-    expect(screen.getByTestId("qty").textContent).toBe("5");
+    await waitFor(() => expect(screen.getByTestId("qty").textContent).toBe("5"));
     // Rollback after rejection
     await waitFor(() => expect(screen.getByTestId("qty").textContent).toBe("2"));
     expect(screen.getByTestId("subtotal").textContent).toBe("2000");
@@ -179,7 +179,7 @@ describe("session join/leave optimistic rollback", () => {
     render(withClient(qc, <SessionHarness qc={qc} action="join" fail={true} />));
     await waitFor(() => expect(screen.getByTestId("joined-count").textContent).toBe("0"));
     fireEvent.click(screen.getByText("join"));
-    expect(screen.getByTestId("joined-count").textContent).toBe("1");
+    await waitFor(() => expect(screen.getByTestId("joined-count").textContent).toBe("1"));
     await waitFor(() => expect(screen.getByTestId("joined-count").textContent).toBe("0"));
   });
 
@@ -196,7 +196,7 @@ describe("session join/leave optimistic rollback", () => {
     render(withClient(qc, <SessionHarness qc={qc} action="leave" fail={true} />));
     await waitFor(() => expect(screen.getByTestId("joined-count").textContent).toBe("1"));
     fireEvent.click(screen.getByText("leave"));
-    expect(screen.getByTestId("joined-count").textContent).toBe("0");
+    await waitFor(() => expect(screen.getByTestId("joined-count").textContent).toBe("0"));
     await waitFor(() => expect(screen.getByTestId("joined-count").textContent).toBe("1"));
   });
 });
