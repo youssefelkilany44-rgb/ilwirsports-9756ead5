@@ -98,6 +98,12 @@ function OnboardingPage() {
       };
     });
 
+  // Fire a one-time `onboarding_started` event the first time this page mounts
+  // for a given browser. Backstop is `trackOnce`'s localStorage key.
+  useEffect(() => {
+    trackOnce("onboarding_started", "onboarding_started");
+  }, []);
+
   const total = 5;
   const progress = ((step + 1) / total) * 100;
 

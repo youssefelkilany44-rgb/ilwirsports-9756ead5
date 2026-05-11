@@ -2,6 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { TrendingDown, Users, Trophy, Loader2, Download } from "lucide-react";
+import {
+  isAnalyticsDebugEnabled,
+  setAnalyticsDebugEnabled,
+} from "@/components/AnalyticsDebugOverlay";
 
 function downloadCSV(filename: string, rows: (string | number)[][]) {
   const esc = (v: string | number) => {
@@ -176,6 +180,8 @@ function AdminAnalyticsPage() {
         </div>
       </header>
 
+      <DebugOverlayToggle />
+
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <Stat icon={Users} label="Started (Step 1)" value={stepStart} />
         <Stat icon={Trophy} label="Completed" value={funnel.completed} />
@@ -305,5 +311,42 @@ function Stat({
       </div>
       <div className="mt-2 font-display text-2xl text-emerald-50">{value}</div>
     </div>
+  );
+}
+
+function DebugOverlayToggle() {
+  const [on, setOn] = useState(false);
+  useEffect(() => setOn(isAnalyticsDebugEnabled()), []);
+  const toggle = () => {
+    const next = !on;
+    setAnalyticsDebugEnabled(next);
+    setOn(next);
+  };
+  return (
+    <section className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="font-display text-sm font-semibold text-emerald-50">
+            Analytics debug overlay
+          </h2>
+          <p className="mt-1 text-xs text-emerald-200/60">
+            Show a floating panel of recent analytics events on every page. Stored
+            locally in this browser only.
+          </p>
+        </div>
+        <button
+          onClick={toggle}
+          aria-pressed={on}
+          className={
+            "inline-flex h-7 w-12 items-center rounded-full border transition " +
+            (on
+              ? "border-emerald-500 bg-emerald-500/30 justify-end"
+              : "border-emerald-900/60 bg-black/40 justify-start")
+          }
+        >
+          <span className="mx-0.5 h-6 w-6 rounded-full bg-emerald-100" />
+        </button>
+      </div>
+    </section>
   );
 }
