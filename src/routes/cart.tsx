@@ -78,7 +78,6 @@ function CartPage() {
   });
 
   if (isLoading) return <FullPageLoader label="Loading cart" />;
-  const lapsed = useIsAuthLapsed();
   const items = (data?.items ?? []) as any[];
   if (lapsed && items.length === 0) {
     return (
