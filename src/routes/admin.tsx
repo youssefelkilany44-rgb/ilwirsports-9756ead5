@@ -33,6 +33,7 @@ import {
   Bell,
   Command as CommandIcon,
   Plus,
+  Activity,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin")({
@@ -76,6 +77,7 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
     items: [
       { to: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
       { to: "/admin/analytics", label: "Analytics", icon: LineChart },
+      { to: "/admin/perf", label: "Performance", icon: Activity },
       { to: "/admin/import-verify", label: "Import Verify", icon: LineChart },
       { to: "/admin/import-audit", label: "Import Audit", icon: Receipt },
       { to: "/admin/permissions-test", label: "Permissions Test", icon: ShieldCheck },

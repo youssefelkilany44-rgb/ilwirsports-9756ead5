@@ -49,7 +49,10 @@ export const SmartImage = forwardRef<HTMLImageElement, Props>(function SmartImag
             const ms = performance.now() - tRef.current;
             // `complete` + duration ~0 means it was already decoded from cache.
             const cached = ms < 8;
-            logImageLoad({ url: src, ms, width, cached });
+            // Pass the actual rendered URL (post Supabase transform) so the
+            // PerformanceResourceTiming lookup matches what the network saw.
+            const renderedUrl = (e.currentTarget as HTMLImageElement).currentSrc || props.src || src;
+            logImageLoad({ url: renderedUrl, ms, width, cached, surface });
           }
         } catch {
           // ignore perf failures

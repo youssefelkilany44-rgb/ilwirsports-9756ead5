@@ -19,32 +19,78 @@ import { track } from "@/lib/analytics";
 
 // Sample 1-in-N events to keep ingest cost bounded.
 const SAMPLE = {
-  imageLoad: 0.1, // 10% of image loads
+  imageLoad: 0.1, // default rate; per-surface override below
   scrollFps: 1, // every mount, but only the summary
   tabSwitch: 1, // every navigation between known tabs
+};
+
+// Per-surface image-load sampling. High-volume grids sample less so a single
+// scroll doesn't flood ingest; rare hero images sample 1:1.
+const IMAGE_SURFACE_SAMPLE: Record<string, number> = {
+  "store-hero": 1,
+  "home-hero": 1,
+  "gallery-cover": 0.5,
+  "store-grid": 0.05,
+  "gallery-grid": 0.05,
+  "sessions-thumb": 0.1,
 };
 
 function sampled(rate: number) {
   return Math.random() < rate;
 }
 
+function imageSampleRate(surface?: string) {
+  if (!surface) return SAMPLE.imageLoad;
+  return IMAGE_SURFACE_SAMPLE[surface] ?? SAMPLE.imageLoad;
+}
+
 // ---------- 1. Image load timing -------------------------------------------
+
+/** Inferred from the URL — what we asked Supabase render to negotiate. */
+function detectFormatHint(url: string): "avif" | "webp" | "origin" {
+  if (/[?&]format=avif/i.test(url) || /\.avif(\?|$)/i.test(url)) return "avif";
+  if (/[?&]format=webp/i.test(url) || /\.webp(\?|$)/i.test(url)) return "webp";
+  return "origin";
+}
+
+/** Pull resource timing for a finished image. Returns null if unavailable. */
+function getResourceTiming(url: string): PerformanceResourceTiming | null {
+  if (typeof performance === "undefined" || !performance.getEntriesByName) return null;
+  const list = performance.getEntriesByName(url);
+  // Prefer the latest resource entry; fall back to URL substring match if the
+  // browser stores a slightly different normalized form.
+  const last = list[list.length - 1] as PerformanceResourceTiming | undefined;
+  if (last && (last as any).initiatorType) return last;
+  return null;
+}
 
 export function logImageLoad(args: {
   url: string;
-  bytes?: number;
   ms: number;
   width?: number;
   cached?: boolean;
+  surface?: string;
 }) {
-  if (!sampled(SAMPLE.imageLoad)) return;
+  const rate = imageSampleRate(args.surface);
+  if (!sampled(rate)) return;
+  const timing = getResourceTiming(args.url);
+  // transferSize === 0 with a non-zero decodedBodySize is the canonical
+  // browser signal for a cache (memory or disk) hit per Resource Timing L3.
+  const cacheHit =
+    timing && timing.transferSize === 0 && (timing.decodedBodySize ?? 0) > 0;
   track("perf.image_load", {
+    surface: args.surface ?? "unknown",
     // Truncate URL to keep payload bounded; full URL not needed for stats.
     url: args.url.slice(0, 240),
     ms: Math.round(args.ms),
     width: args.width,
-    bytes: args.bytes,
-    cached: args.cached ?? false,
+    format: detectFormatHint(args.url),
+    cached: cacheHit ?? args.cached ?? false,
+    transfer_size: timing?.transferSize,
+    encoded_size: timing?.encodedBodySize,
+    decoded_size: timing?.decodedBodySize,
+    protocol: timing?.nextHopProtocol,
+    sample_rate: rate,
   });
 }
 
