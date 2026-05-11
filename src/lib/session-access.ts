@@ -43,3 +43,51 @@ export function isPrivateAccessError(message?: string | null): boolean {
     m.includes("private session")
   );
 }
+
+/**
+ * Pure invite-token state evaluator. Mirrors the SQL gate in
+ * `redeem_session_invite` and `has_session_invite` so the client can render
+ * accurate "expired" / "revoked" states and so we can unit-test the rules
+ * without round-tripping the database.
+ */
+export type InviteRecord = {
+  revoked_at?: string | Date | null;
+  expires_at?: string | Date | null;
+};
+
+export type InviteState = "active" | "revoked" | "expired";
+
+export function evaluateInviteState(
+  inv: InviteRecord,
+  now: Date = new Date(),
+): InviteState {
+  if (inv.revoked_at) return "revoked";
+  if (inv.expires_at) {
+    const exp =
+      inv.expires_at instanceof Date ? inv.expires_at : new Date(inv.expires_at);
+    if (exp.getTime() <= now.getTime()) return "expired";
+  }
+  return "active";
+}
+
+export function canRedeemInvite(
+  inv: InviteRecord,
+  now: Date = new Date(),
+): boolean {
+  return evaluateInviteState(inv, now) === "active";
+}
+
+/**
+ * The visibility set we expose through discovery surfaces (feed, map,
+ * search, realtime). Private and unlisted sessions MUST never appear here
+ * — they are reachable only through their direct URL after invite redemption.
+ */
+export const DISCOVERABLE_VISIBILITIES: ReadonlyArray<Visibility> = [
+  "public",
+  "club",
+];
+
+export function isDiscoverableVisibility(v: string | null | undefined): boolean {
+  return DISCOVERABLE_VISIBILITIES.includes((v ?? "public") as Visibility);
+}
+
