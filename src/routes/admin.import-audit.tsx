@@ -379,9 +379,8 @@ function ImportAuditPage() {
               const isOpen = openTable === r.table;
               const canDrill = r.status === "diff" || r.status === "match";
               return (
-                <>
+                <FragmentRow key={r.table}>
                   <tr
-                    key={r.table}
                     className={`border-t border-emerald-900/30 ${canDrill ? "cursor-pointer hover:bg-emerald-500/[0.03]" : ""}`}
                     onClick={() => canDrill && toggleDrill(r.table)}
                   >
