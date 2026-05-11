@@ -77,7 +77,7 @@ afterEach(() => cleanup());
 describe("PremiumSessionCard › Start matching CTA", () => {
   it("navigates to /sessions with sport, skill, gender, and all tags joined", () => {
     render(<PremiumSessionCard s={baseSession} />);
-    fireEvent.click(screen.getByRole("button", { name: /start matching/i }));
+    fireEvent.click(screen.getByLabelText(/start matching with these filters/i));
 
     expect(navigateMock).toHaveBeenCalledTimes(1);
     const arg = navigateMock.mock.calls[0][0] as any;
@@ -103,7 +103,7 @@ describe("PremiumSessionCard › Start matching CTA", () => {
         }}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: /start matching/i }));
+    fireEvent.click(screen.getByLabelText(/start matching with these filters/i));
 
     expect(navigateMock).toHaveBeenCalledTimes(1);
     const arg = navigateMock.mock.calls[0][0] as any;
@@ -117,7 +117,7 @@ describe("PremiumSessionCard › Start matching CTA", () => {
 
   it("does not open the session detail when Start matching is clicked (stops propagation)", () => {
     render(<PremiumSessionCard s={baseSession} />);
-    fireEvent.click(screen.getByRole("button", { name: /start matching/i }));
+    fireEvent.click(screen.getByLabelText(/start matching with these filters/i));
 
     // Only the discovery navigation should have fired — never a navigate to
     // the session detail route.
