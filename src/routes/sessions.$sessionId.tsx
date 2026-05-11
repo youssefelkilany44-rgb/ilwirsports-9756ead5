@@ -24,6 +24,7 @@ import {
   joinSession,
   leaveSession,
   redeemSessionInvite,
+  requestSessionAccess,
 } from "@/lib/sessions.functions";
 import { CapacityBar } from "@/components/sessions/CapacityBar";
 import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingModal";
@@ -31,9 +32,14 @@ import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
+import { AccessChip } from "@/components/sessions/AccessChip";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
-import { evaluateSessionAccess, isPrivateAccessError } from "@/lib/session-access";
+import {
+  evaluateSessionAccess,
+  isApprovalRequiredError,
+  isPrivateAccessError,
+} from "@/lib/session-access";
 import { SessionInvitesSection } from "@/components/sessions/SessionInvitesSection";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
