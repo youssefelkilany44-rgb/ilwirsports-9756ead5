@@ -1,58 +1,97 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, Calendar, Shield, BookOpen, ShoppingBag, User } from "lucide-react";
+import { motion, LayoutGroup } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { usePrefetchTabs } from "@/lib/prefetch";
 import { markTabSwitchStart } from "@/lib/perf";
+import { transitions, tapStrong } from "@/lib/motion";
 
-type Tab = { to: string; label: string; icon: typeof Home; exact?: boolean };
+type Tab = {
+  to: string;
+  label: string;
+  icon: typeof Home;
+  exact?: boolean;
+  accent: "home" | "sessions" | "clubs" | "deen" | "store" | "profile";
+};
+
 const tabs: Tab[] = [
-  { to: "/", label: "Home", icon: Home, exact: true },
-  { to: "/sessions", label: "Sessions", icon: Calendar },
-  { to: "/clubs", label: "Clubs", icon: Shield },
-  { to: "/deen", label: "Deen", icon: BookOpen },
-  { to: "/store", label: "Store", icon: ShoppingBag },
-  { to: "/profile", label: "Profile", icon: User },
+  { to: "/", label: "Home", icon: Home, exact: true, accent: "home" },
+  { to: "/sessions", label: "Sessions", icon: Calendar, accent: "sessions" },
+  { to: "/clubs", label: "Clubs", icon: Shield, accent: "clubs" },
+  { to: "/deen", label: "Deen", icon: BookOpen, accent: "deen" },
+  { to: "/store", label: "Store", icon: ShoppingBag, accent: "store" },
+  { to: "/profile", label: "Profile", icon: User, accent: "profile" },
 ];
 
 const TAB_PATHS = tabs.map((t) => t.to);
 
 export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  // Background-prefetch sibling tab routes (chunk + loader) when the browser
-  // is idle so cross-tab navigation feels instant.
   usePrefetchTabs(TAB_PATHS.filter((p) => p !== path));
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-background/85 backdrop-blur-xl">
-      <ul className="mx-auto flex max-w-screen-sm items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
-        {tabs.map(({ to, label, icon: Icon, exact }) => {
-          const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
-          return (
-            <li key={to} className="flex-1">
-              <Link
-                to={to as "/"}
-                onClick={() => markTabSwitchStart(to)}
-                className={cn(
-                  "group relative flex flex-col items-center gap-1 rounded-xl py-1.5 text-[10px] font-medium uppercase tracking-[0.14em] transition",
-                  active ? "text-pearl" : "text-mist hover:text-pearl"
-                )}
-              >
-                <span
+    <nav
+      aria-label="Primary"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-background/85 backdrop-blur-2xl"
+    >
+      {/* Hairline accent that tints with the active tab */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 -top-px h-px"
+        style={{
+          background:
+            "linear-gradient(90deg, transparent, color-mix(in oklab, var(--tab-accent) 70%, transparent), transparent)",
+        }}
+      />
+      <LayoutGroup id="bottom-nav">
+        <ul className="mx-auto flex max-w-screen-sm items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
+          {tabs.map(({ to, label, icon: Icon, exact, accent }) => {
+            const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
+            return (
+              <li key={to} className="flex-1" data-tab-accent={accent}>
+                <Link
+                  to={to as "/"}
+                  onClick={() => markTabSwitchStart(to)}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
-                    "grid h-9 w-9 place-items-center rounded-xl transition",
-                    active
-                      ? "bg-gradient-emerald text-primary-foreground shadow-emerald-soft"
-                      : "bg-transparent"
+                    "group relative flex flex-col items-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors",
+                    active ? "text-pearl" : "text-mist hover:text-pearl",
                   )}
                 >
-                  <Icon className="h-[18px] w-[18px]" />
-                </span>
-                {label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+                  <motion.span
+                    whileTap={tapStrong}
+                    transition={transitions.spring}
+                    className={cn(
+                      "relative grid h-10 w-10 place-items-center rounded-2xl transition-colors",
+                      active ? "text-onyx" : "text-mist group-hover:text-pearl",
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="bottom-nav-active"
+                        transition={transitions.springSoft}
+                        className="absolute inset-0 rounded-2xl bg-gradient-to-br from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
+                      />
+                    )}
+                    <Icon className="relative h-[18px] w-[18px]" strokeWidth={active ? 2.4 : 2} />
+                  </motion.span>
+                  <span className="relative">
+                    {label}
+                    {active && (
+                      <motion.span
+                        layoutId="bottom-nav-underline"
+                        transition={transitions.springSoft}
+                        className="absolute -bottom-1 left-1/2 h-[2px] w-6 -translate-x-1/2 rounded-full"
+                        style={{ background: "var(--tab-accent)" }}
+                      />
+                    )}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </LayoutGroup>
     </nav>
   );
 }
