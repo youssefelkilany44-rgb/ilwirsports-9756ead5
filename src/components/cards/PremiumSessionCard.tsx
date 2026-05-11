@@ -140,10 +140,15 @@ export function PremiumSessionCard({
   const navigate = useNavigate();
   const reduce = useReducedMotion();
   const meta = getSportMeta(s.sports?.name ?? null);
-  const tone = (meta?.tone ?? "emerald") as Tone;
+  // Card-level tone overrides so visually-similar pitch sports don't share a
+  // palette. Futsal gets a distinct cyan card while Football keeps emerald.
+  const sportName = s.sports?.name ?? "";
+  const CARD_TONE_OVERRIDES: Record<string, Tone> = {
+    Futsal: "cyan",
+  };
+  const tone = (CARD_TONE_OVERRIDES[sportName] ?? meta?.tone ?? "emerald") as Tone;
   const palette = TONE[tone];
   const emoji = meta?.emoji ?? "🏆";
-  const sportName = s.sports?.name ?? "";
   const sportVariants = SPORT_MOTION[sportName];
 
   // Realtime joined count -----------------------------------------------------
