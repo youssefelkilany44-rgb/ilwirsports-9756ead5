@@ -105,7 +105,7 @@ const DEFAULT_FORM = {
   currency: "MYR" as (typeof CURRENCIES)[number],
   visibility: "public" as "public" | "private" | "club" | "unlisted",
   min_skill: null as string | null,
-  access: "recommend" as "open" | "recommend" | "enforce",
+  access: "open" as "open" | "private",
   gender: "mixed" as "mixed" | "men" | "women",
   recurrence_rule: null as string | null,
   game_template: null as null | "casual" | "king_stay" | "league" | "mini_playoff",
