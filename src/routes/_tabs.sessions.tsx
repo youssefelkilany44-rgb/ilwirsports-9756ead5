@@ -262,8 +262,19 @@ function SessionsPage() {
 
   const list = useMemo<any[]>(() => {
     const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
-    return skill ? all.filter((s: any) => !s.min_skill || s.min_skill === skill) : all;
-  }, [data, skill]);
+    return all.filter((s: any) => {
+      if (skill !== "any" && s.min_skill && s.min_skill !== skill) return false;
+      if (gender !== "any" && s.gender && s.gender !== "any" && s.gender !== gender) return false;
+      if (visibility !== "any" && s.visibility && s.visibility !== visibility) return false;
+      if (barakah && !s.prayer_break) return false;
+      if (liveOnly) {
+        const cap = Math.max(1, s.capacity ?? 0);
+        const taken = Math.max(0, s.joined_count ?? 0);
+        if (taken >= cap) return false;
+      }
+      return true;
+    });
+  }, [data, skill, gender, visibility, barakah, liveOnly]);
 
   const mapMarkers = useMemo(
     () =>
