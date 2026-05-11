@@ -73,11 +73,18 @@ const DISTANCE_OPTIONS = [
 ] as const;
 
 function SessionsPage() {
-  const { highlight, sport: sportSlug, skill, tag } = Route.useSearch();
+  const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = Route.useSearch();
   const geo = useGeoStore();
   const [sportId, setSportId] = useState<string | null>(null);
   const [fee, setFee] = useState<"any" | "free" | "paid">("any");
   const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">("any");
+  const [skill, setSkill] = useState<"any" | "beginner" | "intermediate" | "advanced" | "pro">("any");
+  const [gender, setGender] = useState<"any" | "male" | "female">("any");
+  const [visibility, setVisibility] = useState<"any" | "public" | "private" | "club">("any");
+  const [radiusKm, setRadiusKm] = useState<number>(50);
+  const [barakah, setBarakah] = useState<boolean>(false);
+  const [liveOnly, setLiveOnly] = useState<boolean>(false);
+  const [moreOpen, setMoreOpen] = useState<boolean>(false);
   const [query, setQuery] = useState("");
   const [showMap, setShowMap] = useState(false);
   const highlightRef = useRef<HTMLDivElement | null>(null);
@@ -106,6 +113,16 @@ function SessionsPage() {
       if (found) setSportId(found.id);
     }
   }, [sportSlug, sports]);
+  useEffect(() => {
+    if (skillFromUrl && ["beginner", "intermediate", "advanced", "pro"].includes(skillFromUrl)) {
+      setSkill(skillFromUrl as any);
+    }
+  }, [skillFromUrl]);
+  useEffect(() => {
+    if (genderFromUrl && ["male", "female"].includes(genderFromUrl)) {
+      setGender(genderFromUrl as any);
+    }
+  }, [genderFromUrl]);
   useEffect(() => {
     if (tag && !query) setQuery(tag);
   }, [tag]); // eslint-disable-line react-hooks/exhaustive-deps
