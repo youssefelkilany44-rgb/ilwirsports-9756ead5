@@ -226,8 +226,9 @@ vi.mock("sonner", () => ({
 beforeEach(() => {
   inviteListState.rows = sharedServer.list({ callerId: "host-1" });
   // Stub clipboard to avoid "Could not copy" toast in jsdom
-  Object.assign(navigator, {
-    clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText: vi.fn().mockResolvedValue(undefined) },
+    configurable: true,
   });
 });
 
