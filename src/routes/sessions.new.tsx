@@ -789,6 +789,34 @@ function SettingsStep({
         )}
       </Field>
 
+      {(form.sport_name === "Football" || form.sport_name === "Futsal") && (
+        <Field
+          label="Play format"
+          hint={
+            form.sport_name === "Football"
+              ? "Pick the on-pitch format — e.g. 5-a-side or full 11s."
+              : "Pick the futsal format — most courts run 5v5."
+          }
+        >
+          <div className="grid grid-cols-4 gap-1.5">
+            {(form.sport_name === "Football"
+              ? ["5v5", "7v7", "9v9", "11v11"]
+              : ["4v4", "5v5", "6v6"]
+            ).map((f) => (
+              <Pill
+                key={f}
+                active={form.play_format === f}
+                onClick={() =>
+                  update({ play_format: form.play_format === f ? null : f })
+                }
+              >
+                {f}
+              </Pill>
+            ))}
+          </div>
+        </Field>
+      )}
+
       <Field label="Game template" hint="Match format style">
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           {[
