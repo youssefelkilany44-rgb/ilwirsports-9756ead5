@@ -207,9 +207,9 @@ export function PremiumSessionCard({
       setJoinState(status === "waitlist" ? "waitlist" : "joined");
       setLiveCount((c) => Math.min(total, c + 1));
     } catch (err: any) {
-      setErrorMsg(err?.message ?? "Try again");
+      setErrorMsg(err?.message ?? "Couldn't join — tap to retry");
       setJoinState("error");
-      setTimeout(() => setJoinState("idle"), 1800);
+      // Keep error visible so the user can deliberately tap to retry.
     }
   };
 
@@ -221,7 +221,7 @@ export function PremiumSessionCard({
         sport: s.sports?.slug ?? undefined,
         skill: s.min_skill ?? undefined,
         gender: s.gender && s.gender !== "any" ? s.gender : undefined,
-        tag: s.tags?.[0] ?? undefined,
+        tag: s.tags && s.tags.length > 0 ? s.tags.join(" ") : undefined,
       } as any,
     });
   };
@@ -427,6 +427,8 @@ export function PremiumSessionCard({
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
               className="overflow-hidden"
+              onClick={stop}
+              onKeyDown={stop}
             >
               <div className="mt-3 space-y-2 border-t border-border pt-3 text-[11px] text-mist">
                 {s.description && (
@@ -494,18 +496,34 @@ export function PremiumSessionCard({
             <button
               type="button"
               onClick={handleMatch}
+              aria-label="Start matching with these filters"
               className="inline-flex items-center gap-1 rounded-full border border-border bg-[var(--surface-glass)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-pearl backdrop-blur transition-colors hover:[border-color:color-mix(in_oklab,var(--card-glow)_55%,transparent)]"
             >
               <Sparkles className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
-              Match
+              Start matching
             </button>
 
-            <JoinPill
-              joinState={joinState}
-              full={full}
-              errorMsg={errorMsg}
-              onClick={handleJoin}
-            />
+            <div className="flex flex-col items-end gap-0.5">
+              <JoinPill
+                joinState={joinState}
+                full={full}
+                errorMsg={errorMsg}
+                onClick={handleJoin}
+              />
+              <AnimatePresence>
+                {joinState === "error" && errorMsg && (
+                  <motion.span
+                    key="err-cap"
+                    initial={{ opacity: 0, y: -2 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="text-[9px] uppercase tracking-[0.18em] text-rose-400"
+                  >
+                    {errorMsg}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
       </div>
