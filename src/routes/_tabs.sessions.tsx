@@ -20,6 +20,10 @@ export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
     highlight: typeof s.highlight === "string" ? s.highlight : undefined,
     filter: typeof s.filter === "string" ? s.filter : undefined,
+    sport: typeof s.sport === "string" ? s.sport : undefined,
+    skill: typeof s.skill === "string" ? s.skill : undefined,
+    gender: typeof s.gender === "string" ? s.gender : undefined,
+    tag: typeof s.tag === "string" ? s.tag : undefined,
   }),
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
@@ -43,14 +47,14 @@ const WHEN_OPTIONS = [
 ] as const;
 
 function SessionsPage() {
-  const { highlight } = Route.useSearch();
+  const { highlight, sport: sportSlug, skill, tag } = Route.useSearch();
   const geo = useGeoStore();
   const [sportId, setSportId] = useState<string | null>(null);
   const [fee, setFee] = useState<"any" | "free" | "paid">("any");
   const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">("any");
   const [query, setQuery] = useState("");
   const [showMap, setShowMap] = useState(false);
-  const highlightRef = useRef<HTMLAnchorElement | null>(null);
+  const highlightRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (geo.status === "idle") geo.request();
@@ -68,6 +72,17 @@ function SessionsPage() {
       return data ?? [];
     }),
   });
+
+  // Apply incoming "Start matching" filters from a tapped card.
+  useEffect(() => {
+    if (sportSlug && sports?.length) {
+      const found = sports.find((s) => s.slug === sportSlug || s.name === sportSlug);
+      if (found) setSportId(found.id);
+    }
+  }, [sportSlug, sports]);
+  useEffect(() => {
+    if (tag && !query) setQuery(tag);
+  }, [tag]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchNearby = useServerFn(listNearbySessions);
   const lapsed = useIsAuthLapsed();
@@ -202,10 +217,10 @@ function SessionsPage() {
     };
   }, [sportId, fee, when, query, geo.lat, geo.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const list = useMemo<any[]>(
-    () => (data?.pages ?? []).flatMap((p: any) => p?.items ?? []),
-    [data],
-  );
+  const list = useMemo<any[]>(() => {
+    const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
+    return skill ? all.filter((s: any) => !s.min_skill || s.min_skill === skill) : all;
+  }, [data, skill]);
 
   const mapMarkers = useMemo(
     () =>
@@ -356,7 +371,7 @@ function SessionRow({
 }: {
   s: any;
   highlighted?: boolean;
-  innerRef?: React.Ref<HTMLAnchorElement>;
+  innerRef?: React.Ref<HTMLDivElement>;
 }) {
   return <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} />;
 }
@@ -378,7 +393,7 @@ function SessionsList({
   list: any[];
   isLoading: boolean;
   highlight: string | null;
-  highlightRef: React.MutableRefObject<HTMLAnchorElement | null>;
+  highlightRef: React.MutableRefObject<HTMLDivElement | null>;
   sentinelRef: React.MutableRefObject<HTMLDivElement | null>;
   isFetchingNextPage: boolean;
   hasNextPage: boolean;
