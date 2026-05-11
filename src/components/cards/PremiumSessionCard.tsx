@@ -527,10 +527,12 @@ export function PremiumSessionCard({
                 c.tone === "skill" && "bg-gold/12 text-gold",
                 c.tone === "gender" && "bg-[var(--card-soft)] text-[color:var(--card-glow)]",
                 c.tone === "template" && "border border-border bg-[var(--surface-glass)] text-pearl/85",
+                c.tone === "host" && "bg-[var(--card-soft)] text-[color:var(--card-glow)]",
                 (!c.tone || c.tone === "muted") && "border border-border bg-[var(--surface-glass)] text-mist",
               )}
             >
               {c.tone === "skill" && <Flame className="h-2.5 w-2.5" />}
+              {c.tone === "host" && <Crown className="h-2.5 w-2.5" />}
               {c.label}
             </span>
           ))}
