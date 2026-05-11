@@ -1,14 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Download, FileText, RefreshCcw, Loader2 } from "lucide-react";
+import { Download, FileText, RefreshCcw, Loader2, ChevronRight, ChevronDown } from "lucide-react";
 
 export const Route = createFileRoute("/admin/import-audit")({
   head: () => ({ meta: [{ title: "Import Audit Report · ILWIR" }] }),
   component: ImportAuditPage,
 });
 
-// Tables touched by the CSV import. Expected counts reflect the import that ran.
+const DEFAULT_BATCH = "Initial CSV import (post auth-user remap)";
+
 const AUDIT_TABLES: { table: string; expected: number; conflict: string; notes: string }[] = [
   { table: "sports", expected: 11, conflict: "DO NOTHING", notes: "Reference data" },
   { table: "shipping_rates", expected: 2, conflict: "DO NOTHING", notes: "Reference data" },
@@ -40,6 +41,12 @@ function csvEscape(v: any) {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+function todayISO(offset = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return d.toISOString().slice(0, 10);
+}
+
 function ImportAuditPage() {
   const [rows, setRows] = useState<Row[]>(
     AUDIT_TABLES.map((t) => ({ ...t, actual: null, status: "pending" })),
@@ -47,24 +54,31 @@ function ImportAuditPage() {
   const [loading, setLoading] = useState(false);
   const [ranAt, setRanAt] = useState<string | null>(null);
 
+  // Export metadata
+  const [batchLabel, setBatchLabel] = useState(DEFAULT_BATCH);
+  const [from, setFrom] = useState(todayISO(-30));
+  const [to, setTo] = useState(todayISO(1));
+
+  // Drilldown
+  const [openTable, setOpenTable] = useState<string | null>(null);
+  const [drill, setDrill] = useState<Record<string, { loading: boolean; rows: any[]; error?: string }>>({});
+
   async function load() {
     setLoading(true);
-    const next: Row[] = [];
-    for (const t of AUDIT_TABLES) {
+    const next: Row[] = AUDIT_TABLES.map((t) => ({ ...t, actual: null, status: "pending" }));
+    setRows(next);
+    for (let i = 0; i < AUDIT_TABLES.length; i++) {
+      const t = AUDIT_TABLES[i];
       const { count, error } = await supabase
         .from(t.table as any)
         .select("*", { count: "exact", head: true });
       if (error) {
-        next.push({ ...t, actual: null, status: "error", error: error.message });
+        next[i] = { ...t, actual: null, status: "error", error: error.message };
       } else {
         const actual = count ?? 0;
-        next.push({
-          ...t,
-          actual,
-          status: actual === t.expected ? "match" : "diff",
-        });
+        next[i] = { ...t, actual, status: actual === t.expected ? "match" : "diff" };
       }
-      setRows([...next, ...AUDIT_TABLES.slice(next.length).map((x) => ({ ...x, actual: null, status: "pending" as const }))]);
+      setRows([...next]);
     }
     setRanAt(new Date().toLocaleString());
     setLoading(false);
@@ -75,15 +89,65 @@ function ImportAuditPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const totalExpected = rows.reduce((s, r) => s + r.expected, 0);
-  const totalActual = rows.reduce((s, r) => s + (r.actual ?? 0), 0);
-  const matches = rows.filter((r) => r.status === "match").length;
-  const diffs = rows.filter((r) => r.status === "diff").length;
-  const errors = rows.filter((r) => r.status === "error").length;
+  async function loadDrill(table: string) {
+    setDrill((p) => ({ ...p, [table]: { loading: true, rows: [] } }));
+    const { data, error } = await supabase
+      .from(table as any)
+      .select("*")
+      .limit(50);
+    setDrill((p) => ({
+      ...p,
+      [table]: { loading: false, rows: (data ?? []) as any[], error: error?.message },
+    }));
+  }
+
+  function toggleDrill(table: string) {
+    if (openTable === table) {
+      setOpenTable(null);
+      return;
+    }
+    setOpenTable(table);
+    if (!drill[table]) loadDrill(table);
+  }
+
+  const totals = useMemo(() => {
+    const expected = rows.reduce((s, r) => s + r.expected, 0);
+    const actual = rows.reduce((s, r) => s + (r.actual ?? 0), 0);
+    const matches = rows.filter((r) => r.status === "match").length;
+    const diffs = rows.filter((r) => r.status === "diff");
+    const errors = rows.filter((r) => r.status === "error");
+    return { expected, actual, matches, diffs, errors };
+  }, [rows]);
+
+  function metaHeader(): string[][] {
+    return [
+      ["Generated at", new Date().toLocaleString()],
+      ["Batch label", batchLabel],
+      ["Date range", `${from} → ${to}`],
+      ["Tables", String(rows.length)],
+      ["Matches", String(totals.matches)],
+      ["Discrepancies", String(totals.diffs.length)],
+      ["Errors", String(totals.errors.length)],
+      ["Total expected", String(totals.expected)],
+      ["Total actual", String(totals.actual)],
+      ["Total delta", String(totals.actual - totals.expected)],
+    ];
+  }
 
   function exportCSV() {
-    const header = ["Table", "Expected", "Actual", "Delta", "Conflict handling", "Status", "Notes"];
-    const lines = [header.map(csvEscape).join(",")];
+    const lines: string[] = [];
+    lines.push("# Import Audit Report");
+    metaHeader().forEach(([k, v]) => lines.push(`# ${k}: ${csvEscape(v).replace(/^"|"$/g, "")}`));
+    lines.push("");
+    if (totals.diffs.length || totals.errors.length) {
+      lines.push("# Discrepancy summary");
+      totals.diffs.forEach((d) =>
+        lines.push(`#   ${d.table}: expected ${d.expected}, actual ${d.actual}, delta ${(d.actual ?? 0) - d.expected}`),
+      );
+      totals.errors.forEach((d) => lines.push(`#   ${d.table}: ERROR ${d.error}`));
+      lines.push("");
+    }
+    lines.push(["Table", "Expected", "Actual", "Delta", "Conflict handling", "Status", "Notes"].map(csvEscape).join(","));
     for (const r of rows) {
       lines.push(
         [
@@ -100,7 +164,7 @@ function ImportAuditPage() {
       );
     }
     lines.push(
-      ["TOTAL", totalExpected, totalActual, totalActual - totalExpected, "", "", `matches=${matches} diffs=${diffs} errors=${errors}`]
+      ["TOTAL", totals.expected, totals.actual, totals.actual - totals.expected, "", "", ""]
         .map(csvEscape)
         .join(","),
     );
@@ -108,7 +172,7 @@ function ImportAuditPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `import-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `import-audit-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -119,8 +183,12 @@ function ImportAuditPage() {
     const style = `
       <style>
         body { font-family: -apple-system, system-ui, sans-serif; padding: 32px; color: #111; }
-        h1 { margin: 0 0 4px; font-size: 20px; }
-        .sub { color: #555; font-size: 12px; margin-bottom: 20px; }
+        h1 { margin: 0 0 4px; font-size: 22px; }
+        h2 { margin: 24px 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .12em; color: #555; }
+        .sub { color: #555; font-size: 12px; margin-bottom: 16px; }
+        .meta { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; font-size: 12px; margin-bottom: 16px; }
+        .meta dt { color: #666; }
+        .meta dd { margin: 0; }
         table { width: 100%; border-collapse: collapse; font-size: 12px; }
         th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
         th { background: #f5f5f5; font-weight: 600; }
@@ -129,29 +197,40 @@ function ImportAuditPage() {
         .err { color: #b91c1c; font-weight: 600; }
         .num { text-align: right; font-variant-numeric: tabular-nums; }
         tfoot td { font-weight: 600; background: #fafafa; }
-        .summary { display: flex; gap: 24px; margin: 12px 0 24px; font-size: 12px; }
-        .summary div { padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; }
+        .summary-box { padding: 8px 12px; border: 1px solid #e0c89a; background: #fffaf0; border-radius: 6px; font-size: 12px; margin-bottom: 12px; }
+        ul { margin: 4px 0 0; padding-left: 18px; }
       </style>`;
-    const summary = `
-      <div class="summary">
-        <div>Tables: <strong>${rows.length}</strong></div>
-        <div>Matches: <strong class="ok">${matches}</strong></div>
-        <div>Discrepancies: <strong class="diff">${diffs}</strong></div>
-        <div>Errors: <strong class="err">${errors}</strong></div>
-        <div>Total expected: <strong>${totalExpected}</strong></div>
-        <div>Total actual: <strong>${totalActual}</strong></div>
-      </div>`;
+    const meta = metaHeader()
+      .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
+      .join("");
+    const discrepancyBlock =
+      totals.diffs.length || totals.errors.length
+        ? `<div class="summary-box">
+            <strong>Tables that differed:</strong>
+            <ul>
+              ${totals.diffs
+                .map(
+                  (d) =>
+                    `<li><code>${d.table}</code>: expected ${d.expected}, actual ${d.actual} (delta ${(d.actual ?? 0) - d.expected})</li>`,
+                )
+                .join("")}
+              ${totals.errors
+                .map((d) => `<li class="err"><code>${d.table}</code>: ${d.error}</li>`)
+                .join("")}
+            </ul>
+          </div>`
+        : `<div class="summary-box ok"><strong>All tables match expected counts.</strong></div>`;
     const body = rows
       .map(
         (r) => `
       <tr>
-        <td>${r.table}</td>
+        <td><code>${r.table}</code></td>
         <td class="num">${r.expected}</td>
         <td class="num">${r.actual ?? "—"}</td>
         <td class="num">${r.actual == null ? "—" : r.actual - r.expected}</td>
         <td>${r.conflict}</td>
         <td class="${r.status === "match" ? "ok" : r.status === "diff" ? "diff" : "err"}">${r.status}</td>
-        <td>${r.error ? `${r.notes} <br/><em>${r.error}</em>` : r.notes}</td>
+        <td>${r.error ? `${r.notes}<br/><em>${r.error}</em>` : r.notes}</td>
       </tr>`,
       )
       .join("");
@@ -159,8 +238,11 @@ function ImportAuditPage() {
       <html><head><title>Import Audit Report</title>${style}</head>
       <body>
         <h1>Import Audit Report</h1>
-        <div class="sub">Generated ${new Date().toLocaleString()}</div>
-        ${summary}
+        <div class="sub">${batchLabel}</div>
+        <dl class="meta">${meta}</dl>
+        <h2>Discrepancy summary</h2>
+        ${discrepancyBlock}
+        <h2>Per-table results</h2>
         <table>
           <thead><tr>
             <th>Table</th><th class="num">Expected</th><th class="num">Actual</th>
@@ -168,8 +250,8 @@ function ImportAuditPage() {
           </tr></thead>
           <tbody>${body}</tbody>
           <tfoot><tr>
-            <td>TOTAL</td><td class="num">${totalExpected}</td><td class="num">${totalActual}</td>
-            <td class="num">${totalActual - totalExpected}</td><td></td><td></td><td></td>
+            <td>TOTAL</td><td class="num">${totals.expected}</td><td class="num">${totals.actual}</td>
+            <td class="num">${totals.actual - totals.expected}</td><td></td><td></td><td></td>
           </tr></tfoot>
         </table>
         <script>setTimeout(() => window.print(), 250);</script>
@@ -216,83 +298,279 @@ function ImportAuditPage() {
         </div>
       </header>
 
+      {/* Export metadata controls */}
+      <section className="rounded-xl border border-emerald-900/40 bg-black/30 p-4 grid gap-3 md:grid-cols-3">
+        <div className="md:col-span-1">
+          <label className="block text-[10px] uppercase tracking-[0.18em] text-emerald-200/60">
+            Batch label
+          </label>
+          <input
+            value={batchLabel}
+            onChange={(e) => setBatchLabel(e.target.value)}
+            className="mt-1 w-full rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-sm text-emerald-100"
+          />
+        </div>
+        <div>
+          <label className="block text-[10px] uppercase tracking-[0.18em] text-emerald-200/60">
+            From
+          </label>
+          <input
+            type="date"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+            className="mt-1 w-full rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-sm text-emerald-100"
+          />
+        </div>
+        <div>
+          <label className="block text-[10px] uppercase tracking-[0.18em] text-emerald-200/60">
+            To
+          </label>
+          <input
+            type="date"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            className="mt-1 w-full rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-sm text-emerald-100"
+          />
+        </div>
+      </section>
+
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Tables" value={rows.length} />
-        <Stat label="Matches" value={matches} tone="ok" />
-        <Stat label="Discrepancies" value={diffs} tone={diffs ? "warn" : "muted"} />
-        <Stat label="Errors" value={errors} tone={errors ? "err" : "muted"} />
+        <Stat label="Matches" value={totals.matches} tone="ok" />
+        <Stat label="Discrepancies" value={totals.diffs.length} tone={totals.diffs.length ? "warn" : "muted"} />
+        <Stat label="Errors" value={totals.errors.length} tone={totals.errors.length ? "err" : "muted"} />
       </section>
+
+      {totals.diffs.length > 0 && (
+        <section className="rounded-xl border border-amber-500/30 bg-amber-500/[0.03] p-4">
+          <h2 className="text-xs uppercase tracking-[0.2em] text-amber-200/80">
+            Discrepancies — click a table to drill in
+          </h2>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {totals.diffs.map((d) => (
+              <button
+                key={d.table}
+                onClick={() => toggleDrill(d.table)}
+                className="rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-100 hover:bg-amber-500/20"
+              >
+                {d.table} <span className="text-amber-300/80">{(d.actual ?? 0) - d.expected > 0 ? "+" : ""}{(d.actual ?? 0) - d.expected}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="overflow-hidden rounded-xl border border-emerald-900/40 bg-black/30">
         <table className="w-full text-xs">
           <thead className="bg-emerald-950/40 text-emerald-200/60">
             <tr>
+              <th className="w-6"></th>
               <th className="px-3 py-2 text-left font-medium">Table</th>
               <th className="px-3 py-2 text-right font-medium">Expected</th>
               <th className="px-3 py-2 text-right font-medium">Actual</th>
               <th className="px-3 py-2 text-right font-medium">Delta</th>
-              <th className="px-3 py-2 text-left font-medium">Conflict handling</th>
+              <th className="px-3 py-2 text-left font-medium">Conflict</th>
               <th className="px-3 py-2 text-left font-medium">Status</th>
               <th className="px-3 py-2 text-left font-medium">Notes</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.table} className="border-t border-emerald-900/30">
-                <td className="px-3 py-2 font-mono text-emerald-50">{r.table}</td>
-                <td className="px-3 py-2 text-right text-emerald-100">{r.expected}</td>
-                <td className="px-3 py-2 text-right text-emerald-100">
-                  {r.actual ?? <Loader2 className="ml-auto h-3 w-3 animate-spin" />}
-                </td>
-                <td
-                  className={`px-3 py-2 text-right ${
-                    r.actual == null
-                      ? "text-emerald-200/40"
-                      : r.actual - r.expected === 0
-                        ? "text-emerald-300"
-                        : "text-amber-300"
-                  }`}
-                >
-                  {r.actual == null ? "—" : r.actual - r.expected}
-                </td>
-                <td className="px-3 py-2 text-emerald-200/70">{r.conflict}</td>
-                <td className="px-3 py-2">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] ${
-                      r.status === "match"
-                        ? "bg-emerald-500/10 text-emerald-200 ring-1 ring-emerald-400/30"
-                        : r.status === "diff"
-                          ? "bg-amber-500/10 text-amber-200 ring-1 ring-amber-400/30"
-                          : r.status === "error"
-                            ? "bg-rose-500/10 text-rose-200 ring-1 ring-rose-400/30"
-                            : "bg-emerald-900/30 text-emerald-200/50"
-                    }`}
+            {rows.map((r) => {
+              const isOpen = openTable === r.table;
+              const canDrill = r.status === "diff" || r.status === "match";
+              return (
+                <>
+                  <tr
+                    key={r.table}
+                    className={`border-t border-emerald-900/30 ${canDrill ? "cursor-pointer hover:bg-emerald-500/[0.03]" : ""}`}
+                    onClick={() => canDrill && toggleDrill(r.table)}
                   >
-                    {r.status}
-                  </span>
-                </td>
-                <td className="px-3 py-2 text-emerald-200/60">
-                  {r.notes}
-                  {r.error && (
-                    <div className="mt-0.5 text-rose-300/80">{r.error}</div>
+                    <td className="px-2 text-emerald-200/40">
+                      {canDrill ? (
+                        isOpen ? (
+                          <ChevronDown className="h-3 w-3" />
+                        ) : (
+                          <ChevronRight className="h-3 w-3" />
+                        )
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-emerald-50">{r.table}</td>
+                    <td className="px-3 py-2 text-right text-emerald-100">{r.expected}</td>
+                    <td className="px-3 py-2 text-right text-emerald-100">
+                      {r.actual ?? <Loader2 className="ml-auto h-3 w-3 animate-spin" />}
+                    </td>
+                    <td
+                      className={`px-3 py-2 text-right ${
+                        r.actual == null
+                          ? "text-emerald-200/40"
+                          : r.actual - r.expected === 0
+                            ? "text-emerald-300"
+                            : "text-amber-300"
+                      }`}
+                    >
+                      {r.actual == null ? "—" : r.actual - r.expected}
+                    </td>
+                    <td className="px-3 py-2 text-emerald-200/70">{r.conflict}</td>
+                    <td className="px-3 py-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] ${
+                          r.status === "match"
+                            ? "bg-emerald-500/10 text-emerald-200 ring-1 ring-emerald-400/30"
+                            : r.status === "diff"
+                              ? "bg-amber-500/10 text-amber-200 ring-1 ring-amber-400/30"
+                              : r.status === "error"
+                                ? "bg-rose-500/10 text-rose-200 ring-1 ring-rose-400/30"
+                                : "bg-emerald-900/30 text-emerald-200/50"
+                        }`}
+                      >
+                        {r.status}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-emerald-200/60">
+                      {r.notes}
+                      {r.error && <div className="mt-0.5 text-rose-300/80">{r.error}</div>}
+                    </td>
+                  </tr>
+                  {isOpen && (
+                    <tr key={r.table + ":drill"} className="bg-black/40">
+                      <td></td>
+                      <td colSpan={7} className="px-3 py-3">
+                        <Drilldown
+                          table={r.table}
+                          expected={r.expected}
+                          actual={r.actual}
+                          state={drill[r.table]}
+                          onReload={() => loadDrill(r.table)}
+                        />
+                      </td>
+                    </tr>
                   )}
-                </td>
-              </tr>
-            ))}
+                </>
+              );
+            })}
           </tbody>
           <tfoot>
             <tr className="border-t border-emerald-900/40 bg-emerald-950/30">
+              <td></td>
               <td className="px-3 py-2 font-semibold text-emerald-100">TOTAL</td>
-              <td className="px-3 py-2 text-right font-semibold text-emerald-100">{totalExpected}</td>
-              <td className="px-3 py-2 text-right font-semibold text-emerald-100">{totalActual}</td>
+              <td className="px-3 py-2 text-right font-semibold text-emerald-100">{totals.expected}</td>
+              <td className="px-3 py-2 text-right font-semibold text-emerald-100">{totals.actual}</td>
               <td className="px-3 py-2 text-right font-semibold text-emerald-100">
-                {totalActual - totalExpected}
+                {totals.actual - totals.expected}
               </td>
               <td colSpan={3} />
             </tr>
           </tfoot>
         </table>
       </section>
+    </div>
+  );
+}
+
+function Drilldown({
+  table,
+  expected,
+  actual,
+  state,
+  onReload,
+}: {
+  table: string;
+  expected: number;
+  actual: number | null;
+  state?: { loading: boolean; rows: any[]; error?: string };
+  onReload: () => void;
+}) {
+  const delta = actual == null ? null : actual - expected;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-[11px] text-emerald-200/70">
+          <span className="font-mono text-emerald-100">{table}</span> · expected{" "}
+          <strong className="text-emerald-100">{expected}</strong>, actual{" "}
+          <strong className="text-emerald-100">{actual ?? "—"}</strong>
+          {delta != null && delta !== 0 && (
+            <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-200">
+              delta {delta > 0 ? "+" : ""}
+              {delta} {delta > 0 ? "extra row(s)" : "missing row(s)"}
+            </span>
+          )}
+        </div>
+        <button
+          onClick={onReload}
+          className="inline-flex items-center gap-1 rounded-md border border-emerald-900/50 bg-black/30 px-2 py-0.5 text-[10px] text-emerald-200/70 hover:bg-emerald-950/30"
+        >
+          <RefreshCcw className="h-3 w-3" /> Reload sample
+        </button>
+      </div>
+      {!state || state.loading ? (
+        <div className="flex items-center gap-2 text-xs text-emerald-200/50">
+          <Loader2 className="h-3 w-3 animate-spin" /> Loading sample rows…
+        </div>
+      ) : state.error ? (
+        <p className="text-xs text-rose-300">{state.error}</p>
+      ) : state.rows.length === 0 ? (
+        <p className="text-xs text-emerald-200/40">No rows visible.</p>
+      ) : (
+        <SampleTable rows={state.rows} />
+      )}
+      <p className="text-[10px] text-emerald-200/40">
+        Showing up to 50 rows visible to the current admin session. Conflict-handled
+        inserts (DO NOTHING / DO UPDATE) typically explain {delta != null && delta < 0 ? "missing" : "extra"} rows
+        — auto-created rows from triggers (e.g. <code>handle_new_user</code>,
+        <code> clubs_after_insert</code>) account for most positive deltas.
+      </p>
+    </div>
+  );
+}
+
+function SampleTable({ rows }: { rows: any[] }) {
+  const cols = useMemo(() => {
+    const keys = new Set<string>();
+    rows.forEach((r) => Object.keys(r).forEach((k) => keys.add(k)));
+    const ordered = ["id", "user_id", "created_by", "owner_id", "name", "title", "created_at"];
+    const arr = [
+      ...ordered.filter((k) => keys.has(k)),
+      ...Array.from(keys).filter((k) => !ordered.includes(k)),
+    ];
+    return arr.slice(0, 6);
+  }, [rows]);
+  return (
+    <div className="overflow-x-auto rounded-md border border-emerald-900/40">
+      <table className="w-full text-[11px]">
+        <thead className="bg-emerald-950/40 text-emerald-200/60">
+          <tr>
+            {cols.map((c) => (
+              <th key={c} className="px-2 py-1.5 text-left font-medium">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i} className="border-t border-emerald-900/30">
+              {cols.map((c) => {
+                const v = r[c];
+                const s =
+                  v == null
+                    ? "—"
+                    : typeof v === "object"
+                      ? JSON.stringify(v)
+                      : String(v);
+                return (
+                  <td
+                    key={c}
+                    className="max-w-[18rem] truncate px-2 py-1 font-mono text-emerald-100/80"
+                    title={s}
+                  >
+                    {s}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -316,9 +594,7 @@ function Stat({
           : "text-emerald-100";
   return (
     <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
-      <div className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/60">
-        {label}
-      </div>
+      <div className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/60">{label}</div>
       <div className={`mt-1 font-display text-2xl ${cls}`}>{value}</div>
     </div>
   );
