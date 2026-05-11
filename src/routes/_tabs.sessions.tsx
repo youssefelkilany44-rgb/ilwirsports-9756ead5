@@ -63,7 +63,6 @@ const VISIBILITY_OPTIONS = [
   { v: "any", label: "All access" },
   { v: "public", label: "Public" },
   { v: "club", label: "Club" },
-  { v: "private", label: "Private" },
 ] as const;
 const DISTANCE_OPTIONS = [
   { v: 5, label: "5 km" },
