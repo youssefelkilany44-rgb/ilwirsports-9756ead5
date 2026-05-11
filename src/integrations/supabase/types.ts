@@ -1248,10 +1248,13 @@ export type Database = {
           end_at: string | null
           featured: boolean
           fee_cents: number
+          game_template: string | null
           host_id: string
           id: string
+          include_host: boolean
           lat: number | null
           lng: number | null
+          min_games_per_team: number | null
           min_skill: Database["public"]["Enums"]["skill_level"] | null
           parent_session_id: string | null
           qr_token: string | null
@@ -1274,10 +1277,13 @@ export type Database = {
           end_at?: string | null
           featured?: boolean
           fee_cents?: number
+          game_template?: string | null
           host_id: string
           id?: string
+          include_host?: boolean
           lat?: number | null
           lng?: number | null
+          min_games_per_team?: number | null
           min_skill?: Database["public"]["Enums"]["skill_level"] | null
           parent_session_id?: string | null
           qr_token?: string | null
@@ -1300,10 +1306,13 @@ export type Database = {
           end_at?: string | null
           featured?: boolean
           fee_cents?: number
+          game_template?: string | null
           host_id?: string
           id?: string
+          include_host?: boolean
           lat?: number | null
           lng?: number | null
+          min_games_per_team?: number | null
           min_skill?: Database["public"]["Enums"]["skill_level"] | null
           parent_session_id?: string | null
           qr_token?: string | null
