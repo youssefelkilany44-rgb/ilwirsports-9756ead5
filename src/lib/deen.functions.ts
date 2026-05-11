@@ -103,6 +103,10 @@ export const getDeenFeed = createServerFn({ method: "POST" })
         prayer_reminder_enabled: true,
         dhikr_reminder_enabled: true,
         dua_reminder_enabled: true,
+        haptic_enabled: true,
+        dua_swipe_sensitivity: "medium",
+        last_dua_index: 0,
+        last_dua_category: "all",
       },
     };
   });
