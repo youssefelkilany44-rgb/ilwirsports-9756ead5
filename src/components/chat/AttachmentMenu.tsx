@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Image as ImageIcon, X } from "lucide-react";
+import { tap, transitions } from "@/lib/motion";
 
 export function AttachmentMenu({
   onPickImage,
@@ -22,29 +24,51 @@ export function AttachmentMenu({
 
   return (
     <div ref={wrapRef} className="relative">
-      <button
+      <motion.button
         type="button"
         disabled={disabled}
+        whileTap={tap}
+        transition={transitions.spring}
         onClick={() => setOpen((o) => !o)}
-        className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-mist disabled:opacity-50"
+        className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-mist transition-colors hover:text-pearl hover:border-[var(--hairline-strong)] disabled:opacity-50"
         aria-label="Attach"
+        aria-expanded={open}
       >
-        {open ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-      </button>
-      {open && (
-        <div className="absolute bottom-14 left-0 z-40 w-44 overflow-hidden rounded-2xl border border-border bg-card shadow-emerald-soft">
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              fileRef.current?.click();
-            }}
-            className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-pearl hover:bg-emerald-core/10"
+        <motion.span
+          key={open ? "x" : "plus"}
+          initial={{ rotate: -45, opacity: 0 }}
+          animate={{ rotate: 0, opacity: 1 }}
+          transition={transitions.spring}
+        >
+          {open ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+        </motion.span>
+      </motion.button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: 8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+            transition={transitions.springSoft}
+            className="absolute bottom-14 left-0 z-40 w-44 overflow-hidden rounded-2xl border border-[var(--hairline-strong)] bg-card shadow-depth-3 backdrop-blur-xl"
           >
-            <ImageIcon className="h-4 w-4 text-emerald-glow" /> Photo
-          </button>
-        </div>
-      )}
+            <motion.button
+              type="button"
+              whileTap={tap}
+              transition={transitions.spring}
+              onClick={() => {
+                setOpen(false);
+                fileRef.current?.click();
+              }}
+              className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-pearl hover:bg-emerald-core/10"
+            >
+              <ImageIcon className="h-4 w-4 text-emerald-glow" /> Photo
+            </motion.button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <input
         ref={fileRef}
         type="file"

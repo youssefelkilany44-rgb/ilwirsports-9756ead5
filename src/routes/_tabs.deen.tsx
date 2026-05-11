@@ -15,6 +15,7 @@ import { haptic, milestoneHaptic, setHapticEnabled } from "@/lib/haptics";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DuaSheet, type Dua, type DuaCategoryKey, type SwipeSensitivity } from "@/components/deen/DuaSheet";
+import { GoldDrift } from "@/components/deen/GoldDrift";
 import { withAuthFallback } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
@@ -399,53 +400,67 @@ function DeenPage() {
 
   return (
     <div className="pb-10">
-      <section className="px-5 pt-5">
-        <div className="flex items-start justify-between gap-3">
+      <section className="relative px-5 pt-6">
+        <GoldDrift />
+        <div className="relative flex items-start justify-between gap-3">
           <div>
-            <h1 className="font-display text-3xl font-bold text-pearl">Deen</h1>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">Bismillāh</p>
+            <h1 className="mt-1 font-display text-3xl font-bold text-pearl">Deen</h1>
             <p className="mt-1 text-sm text-mist">
               Discipline of the soul before discipline of the body.
             </p>
+            <span aria-hidden className="mt-3 block h-px w-14 rounded-full bg-gradient-gold" />
           </div>
-          <div className="flex items-center gap-2">
-            <button
+          <div className="relative flex items-center gap-2">
+            <motion.button
+              whileTap={{ scale: 0.94 }}
+              transition={{ type: "spring", stiffness: 380, damping: 28 }}
               onClick={() => setSettingsOpen(true)}
-              className="grid h-9 w-9 place-items-center rounded-2xl border border-border bg-card text-mist"
+              className="grid h-9 w-9 place-items-center rounded-2xl border border-border bg-card/70 text-mist backdrop-blur-xl transition-colors hover:text-pearl hover:border-[var(--hairline-strong)]"
               aria-label="Deen settings"
             >
               <SettingsIcon className="h-4 w-4" />
-            </button>
-            <button
+            </motion.button>
+            <motion.button
+              whileTap={{ scale: 0.94 }}
+              transition={{ type: "spring", stiffness: 380, damping: 28 }}
               onClick={() => setBarakah(!barakah)}
               className={cn(
-                "flex flex-col items-center gap-1 rounded-2xl border px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] transition",
+                "flex flex-col items-center gap-1 rounded-2xl border px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] transition-[border-color,box-shadow,color] duration-[var(--dur-base)] ease-[var(--ease-spring)]",
                 barakah
-                  ? "border-gold/50 bg-gold/10 text-gold shadow-gold-soft"
-                  : "border-border bg-card text-mist",
+                  ? "border-[var(--border-active-gold)] bg-gold/10 text-gold glow-gold-sm premium-shine"
+                  : "border-border bg-card/70 text-mist backdrop-blur-xl hover:text-pearl",
               )}
               aria-pressed={barakah}
             >
               {barakah ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               Barakah
-            </button>
+            </motion.button>
           </div>
         </div>
       </section>
 
       {!barakah && (
-        <section className="mx-5 mt-5 rounded-3xl border border-gold/30 bg-card p-5 text-center shadow-gold-soft">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
+        <section className="relative mx-5 mt-5 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-active-gold)] bg-gradient-onyx p-5 text-center shadow-depth-2 glow-gold-sm">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -top-16 left-1/2 h-40 w-72 -translate-x-1/2 rounded-full blur-3xl"
+            style={{ background: "oklch(0.78 0.12 82 / 0.18)" }}
+          />
+          <p className="relative text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
             Barakah Mode
           </p>
-          <p className="mt-2 font-display text-base font-bold text-pearl">
+          <p className="relative mt-2 font-display text-base font-bold text-pearl">
             Activate Barakah to unlock your Prayer Tracker, Quran reflections, and dhikr counter.
           </p>
-          <button
+          <motion.button
+            whileTap={{ scale: 0.96 }}
+            transition={{ type: "spring", stiffness: 380, damping: 28 }}
             onClick={() => setBarakah(true)}
-            className="mt-4 inline-flex rounded-full bg-gradient-gold px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
+            className="relative mt-4 inline-flex rounded-full bg-gradient-gold px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx glow-gold-md premium-shine"
           >
             Turn on Barakah
-          </button>
+          </motion.button>
         </section>
       )}
 

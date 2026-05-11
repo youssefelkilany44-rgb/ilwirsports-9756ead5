@@ -1,6 +1,11 @@
 import { Calendar, Copy, Share2 } from "lucide-react";
+import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { buildIcs, downloadIcs } from "@/lib/ics";
+import { tap, transitions } from "@/lib/motion";
+
+const tile =
+  "flex flex-col items-center gap-1 rounded-2xl border border-border bg-card py-3 text-[11px] font-semibold uppercase tracking-[0.18em] shadow-depth-1 transition-[border-color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-spring)]";
 
 export function ShareSheet({
   session,
@@ -23,24 +28,30 @@ export function ShareSheet({
 
   return (
     <div className="grid grid-cols-3 gap-2">
-      <button
+      <motion.button
+        whileTap={tap}
+        transition={transitions.spring}
         onClick={() => {
           navigator.clipboard.writeText(url);
           toast.success("Link copied");
         }}
-        className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card py-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist hover:text-pearl"
+        className={`${tile} text-mist hover:text-pearl hover:border-[var(--hairline-strong)]`}
       >
         <Copy className="h-4 w-4" /> Copy
-      </button>
-      <a
+      </motion.button>
+      <motion.a
+        whileTap={tap}
+        transition={transitions.spring}
         href={`https://wa.me/?text=${encodeURIComponent(msg)}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card py-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-glow"
+        className={`${tile} text-emerald-glow hover:border-[var(--border-active-emerald)] hover:glow-emerald-sm`}
       >
         <Share2 className="h-4 w-4" /> WhatsApp
-      </a>
-      <button
+      </motion.a>
+      <motion.button
+        whileTap={tap}
+        transition={transitions.spring}
         onClick={() => {
           const ics = buildIcs({
             uid: session.id,
@@ -53,10 +64,10 @@ export function ShareSheet({
           });
           downloadIcs(`${session.title.replace(/\W+/g, "-").toLowerCase()}.ics`, ics);
         }}
-        className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card py-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold"
+        className={`${tile} text-gold hover:border-[var(--border-active-gold)] hover:glow-gold-sm`}
       >
         <Calendar className="h-4 w-4" /> Calendar
-      </button>
+      </motion.button>
     </div>
   );
 }
