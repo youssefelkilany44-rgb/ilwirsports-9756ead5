@@ -574,21 +574,24 @@ function ImportAuditPage() {
 }
 
 function Drilldown({
-  table,
-  expected,
-  actual,
+  row,
   state,
   onReload,
+  debugOpen,
+  onToggleDebug,
 }: {
-  table: string;
-  expected: number;
-  actual: number | null;
+  row: Row;
   state?: { loading: boolean; rows: any[]; error?: string };
   onReload: () => void;
+  debugOpen: boolean;
+  onToggleDebug: () => void;
 }) {
+  const { table, expected, actual } = row;
   const delta = actual == null ? null : actual - expected;
+  const bd = breakdown(row);
+  const queries = debugQueries(row);
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-[11px] text-emerald-200/70">
           <span className="font-mono text-emerald-100">{table}</span> · expected{" "}
@@ -601,13 +604,67 @@ function Drilldown({
             </span>
           )}
         </div>
-        <button
-          onClick={onReload}
-          className="inline-flex items-center gap-1 rounded-md border border-emerald-900/50 bg-black/30 px-2 py-0.5 text-[10px] text-emerald-200/70 hover:bg-emerald-950/30"
-        >
-          <RefreshCcw className="h-3 w-3" /> Reload sample
-        </button>
+        <div className="flex gap-1.5">
+          <button
+            onClick={onToggleDebug}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] ${
+              debugOpen
+                ? "border-sky-400/40 bg-sky-500/15 text-sky-100"
+                : "border-emerald-900/50 bg-black/30 text-emerald-200/70 hover:bg-emerald-950/30"
+            }`}
+          >
+            <Bug className="h-3 w-3" /> {debugOpen ? "Hide debug" : "Debug queries"}
+          </button>
+          <button
+            onClick={onReload}
+            className="inline-flex items-center gap-1 rounded-md border border-emerald-900/50 bg-black/30 px-2 py-0.5 text-[10px] text-emerald-200/70 hover:bg-emerald-950/30"
+          >
+            <RefreshCcw className="h-3 w-3" /> Reload sample
+          </button>
+        </div>
       </div>
+
+      {/* Conflict breakdown */}
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+        <BdStat label="Imported (CSV)" value={bd.imported} tone="ok" />
+        <BdStat label="DO NOTHING" value={bd.doNothing} />
+        <BdStat label="DO UPDATE" value={bd.upserted} tone={bd.upserted ? "ok" : "muted"} />
+        <BdStat
+          label="Trigger-created"
+          value={bd.triggerCreated}
+          tone={bd.triggerCreated ? "warn" : "muted"}
+          hint={bd.triggerNote}
+        />
+        <BdStat
+          label="Unaccounted"
+          value={bd.unaccounted}
+          tone={bd.unaccounted === 0 ? "muted" : bd.unaccounted > 0 ? "warn" : "err"}
+        />
+      </div>
+
+      {debugOpen && (
+        <div className="rounded-md border border-sky-400/20 bg-sky-500/[0.04] p-3">
+          <div className="mb-2 flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-sky-200/80">
+            <Bug className="h-3 w-3" /> Reconciliation queries used for {table}
+          </div>
+          <div className="space-y-2">
+            {queries.map((q) => (
+              <div key={q.label} className="rounded border border-sky-400/10 bg-black/40 p-2">
+                <div className="text-[10px] font-semibold text-sky-100">{q.label}</div>
+                <pre className="mt-1 overflow-x-auto whitespace-pre-wrap text-[11px] text-emerald-100/85">
+{q.sql}
+                </pre>
+                <div className="mt-1 text-[10px] text-emerald-200/50">{q.rest}</div>
+              </div>
+            ))}
+            <div className="text-[10px] text-emerald-200/50">
+              Counts come from PostgREST <code>HEAD</code> with <code>Prefer: count=exact</code>;
+              RLS applies, so the “actual” reflects what the current admin session can see.
+            </div>
+          </div>
+        </div>
+      )}
+
       {!state || state.loading ? (
         <div className="flex items-center gap-2 text-xs text-emerald-200/50">
           <Loader2 className="h-3 w-3 animate-spin" /> Loading sample rows…
@@ -625,6 +682,36 @@ function Drilldown({
         — auto-created rows from triggers (e.g. <code>handle_new_user</code>,
         <code> clubs_after_insert</code>) account for most positive deltas.
       </p>
+    </div>
+  );
+}
+
+function BdStat({
+  label,
+  value,
+  tone = "muted",
+  hint,
+}: {
+  label: string;
+  value: number;
+  tone?: "ok" | "warn" | "err" | "muted";
+  hint?: string;
+}) {
+  const cls =
+    tone === "ok"
+      ? "text-emerald-200"
+      : tone === "warn"
+        ? "text-amber-200"
+        : tone === "err"
+          ? "text-rose-200"
+          : "text-emerald-100/80";
+  return (
+    <div
+      className="rounded-md border border-emerald-900/40 bg-black/30 px-2 py-1.5"
+      title={hint}
+    >
+      <div className="text-[9px] uppercase tracking-[0.16em] text-emerald-200/60">{label}</div>
+      <div className={`mt-0.5 font-display text-base ${cls}`}>{value}</div>
     </div>
   );
 }
