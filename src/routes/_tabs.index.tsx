@@ -200,7 +200,16 @@ function HomePage() {
   return (
     <div>
       {/* Hero greeting */}
-      <section className="px-5 pt-5">
+      <section className="relative px-5 pt-6">
+        {/* Aurora wash */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 -top-6 h-56 -z-10"
+          style={{
+            background:
+              "radial-gradient(60% 70% at 30% 0%, oklch(0.68 0.16 158 / 0.22), transparent 70%), radial-gradient(40% 60% at 90% 10%, oklch(0.78 0.12 82 / 0.14), transparent 70%)",
+          }}
+        />
         <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
           As-salāmu ʿalaykum, {greetingName}
         </p>
@@ -209,6 +218,7 @@ function HomePage() {
           <br />
           Play with <span className="text-gradient-gold">ikhlas</span>.
         </h1>
+        <span aria-hidden className="mt-3 block h-px w-16 rounded-full bg-gradient-emerald" />
       </section>
 
       <LiveNearYou count={liveCount} liveSessionId={liveSessionId ?? undefined} />
@@ -216,12 +226,20 @@ function HomePage() {
       {/* Quick stats */}
       <section className="mx-5 mt-5 grid grid-cols-3 gap-2.5">
         {[
-          { label: "Sessions", value: String(stats.sessions) },
-          { label: "Clubs", value: String(clubs.length) },
-          { label: "MVPs", value: String(stats.mvps) },
+          { label: "Sessions", value: String(stats.sessions), tone: "emerald" as const },
+          { label: "Clubs", value: String(clubs.length), tone: "emerald" as const },
+          { label: "MVPs", value: String(stats.mvps), tone: "gold" as const },
         ].map((s) => (
-          <div key={s.label} className="rounded-2xl border border-border bg-card p-3 text-center shadow-elegant">
-            <p className="font-display text-xl font-bold text-pearl">{s.value}</p>
+          <div
+            key={s.label}
+            className={
+              "rounded-2xl border bg-[var(--surface-glass)] p-3 text-center backdrop-blur-xl shadow-depth-1 transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] " +
+              (s.tone === "gold"
+                ? "border-[var(--border-active-gold)] glow-gold-sm"
+                : "border-[var(--border-active-emerald)] glow-emerald-sm")
+            }
+          >
+            <p className={"font-display text-xl font-bold " + (s.tone === "gold" ? "text-gold" : "text-pearl")}>{s.value}</p>
             <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{s.label}</p>
           </div>
         ))}
