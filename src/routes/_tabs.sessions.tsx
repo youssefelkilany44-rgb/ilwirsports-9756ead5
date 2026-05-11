@@ -73,6 +73,17 @@ function SessionsPage() {
     }),
   });
 
+  // Apply incoming "Start matching" filters from a tapped card.
+  useEffect(() => {
+    if (sportSlug && sports?.length) {
+      const found = sports.find((s) => s.slug === sportSlug || s.name === sportSlug);
+      if (found) setSportId(found.id);
+    }
+  }, [sportSlug, sports]);
+  useEffect(() => {
+    if (tag && !query) setQuery(tag);
+  }, [tag]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const fetchNearby = useServerFn(listNearbySessions);
   const lapsed = useIsAuthLapsed();
   const {
