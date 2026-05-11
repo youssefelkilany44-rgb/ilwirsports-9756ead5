@@ -944,7 +944,7 @@ function SettingsStep({
         )}
       </Field>
 
-      <Field label="Visibility & Access">
+      <Field label="Visibility">
         <div className="grid grid-cols-2 gap-1.5">
           {VIS.map((opt) => {
             const Icon = opt.icon;
@@ -962,6 +962,28 @@ function SettingsStep({
         </div>
         <p className="mt-1.5 text-[11px] text-mist">
           {VIS.find((v) => v.v === form.visibility)?.hint}
+        </p>
+      </Field>
+
+      <Field label="Access">
+        <div className="grid grid-cols-2 gap-1.5">
+          <Pill
+            active={form.access === "open"}
+            onClick={() => update({ access: "open" })}
+          >
+            Open
+          </Pill>
+          <Pill
+            active={form.access === "private"}
+            onClick={() => update({ access: "private" })}
+          >
+            Private
+          </Pill>
+        </div>
+        <p className="mt-1.5 text-[11px] text-mist">
+          {form.access === "open"
+            ? "Anyone who can see this session can join directly."
+            : "Players must request to join — you approve each one."}
         </p>
       </Field>
 
