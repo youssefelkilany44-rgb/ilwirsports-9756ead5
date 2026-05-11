@@ -156,6 +156,37 @@ function AdminAnalyticsPage() {
     downloadCSV(`onboarding-dropoff-${new Date().toISOString().slice(0, 10)}.csv`, data);
   };
 
+  const exportEvents = () => {
+    if (!rows) return;
+    const fromMs = filterFrom ? new Date(filterFrom).getTime() : -Infinity;
+    const toMs = filterTo ? new Date(filterTo).getTime() + 86_399_000 : Infinity;
+    const stepNum = filterStep === "all" ? null : Number(filterStep);
+    const filtered = rows.filter((r) => {
+      const t = new Date(r.created_at).getTime();
+      if (t < fromMs || t > toMs) return false;
+      if (stepNum != null) {
+        const s = (r.props && (r.props as any).step) as number | undefined;
+        if (s !== stepNum) return false;
+      }
+      return true;
+    });
+    const data: (string | number)[][] = [
+      ["Created At", "Event", "Step", "User ID", "Props"],
+    ];
+    filtered.forEach((r) => {
+      const s = (r.props && (r.props as any).step) as number | undefined;
+      data.push([
+        r.created_at,
+        r.name,
+        s ?? "",
+        r.user_id ?? "",
+        JSON.stringify(r.props ?? {}),
+      ]);
+    });
+    const tag = [filterFrom || "all", filterTo || "all", filterStep].join("_");
+    downloadCSV(`onboarding-events-${tag}.csv`, data);
+  };
+
   return (
     <div className="p-6 space-y-8">
       <header className="flex items-start justify-between gap-3">
