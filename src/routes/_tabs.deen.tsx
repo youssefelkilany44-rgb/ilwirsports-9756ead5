@@ -178,6 +178,8 @@ function useDailyReminders(settings: DeenSettings | undefined) {
         if (shouldFire(c.time, fired[c.key] ?? null, today)) {
           try {
             new Notification(`ILWIR · ${c.title}`, { body: c.body });
+            // Gentle pulse so the reminder is felt as well as seen.
+            milestoneHaptic([10, 40, 14]);
             fired[c.key] = today;
           } catch {}
         }
