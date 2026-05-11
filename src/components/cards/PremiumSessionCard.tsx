@@ -179,7 +179,26 @@ export function PremiumSessionCard({
   const almostFull = !full && pct >= 70;
 
   const startMs = new Date(s.start_at).getTime();
+  const minsToStart = Math.round((startMs - Date.now()) / 60000);
   const isLive = startMs - Date.now() <= 90 * 60 * 1000 && startMs - Date.now() > -3600 * 1000;
+
+  // Energy: hot (live or fast-filling soon), buzzing (>=60% full), warm (>=30%), quiet
+  const energy: "hot" | "buzzing" | "warm" | "quiet" =
+    s.energy ??
+    (isLive || (pct >= 50 && minsToStart < 180)
+      ? "hot"
+      : pct >= 60
+        ? "buzzing"
+        : pct >= 30
+          ? "warm"
+          : "quiet");
+  const energyMeta: Record<typeof energy, { label: string; bg: string; fg: string; pulse?: boolean }> = {
+    hot:     { label: "Hot",     bg: "color-mix(in oklab, oklch(0.70 0.20 25) 22%, transparent)", fg: "oklch(0.88 0.15 25)", pulse: true },
+    buzzing: { label: "Buzzing", bg: "color-mix(in oklab, var(--gold) 18%, transparent)",          fg: "var(--gold)" },
+    warm:    { label: "Warm",    bg: "var(--card-soft)",                                            fg: "var(--card-glow)" },
+    quiet:   { label: "Chill",   bg: "var(--surface-glass)",                                        fg: "var(--mist)" },
+  } as const;
+  const eMeta = energyMeta[energy];
 
   const fee = (s.fee_cents ?? 0) > 0
     ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)}`
