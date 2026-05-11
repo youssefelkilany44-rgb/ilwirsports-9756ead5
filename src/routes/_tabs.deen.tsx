@@ -771,8 +771,14 @@ function DeenPage() {
         duas={duas}
         bookmarks={bookmarks}
         initialCategory={duaInitialCategory}
+        initialIndex={duaInitialIndex}
+        swipeSensitivity={(settings?.dua_swipe_sensitivity as SwipeSensitivity) ?? "medium"}
         onToggleBookmark={(id, next) =>
           bookmarkMut.mutate({ duaId: id, bookmarked: next })
+        }
+        onIndexChange={(i) => persistDuaPosition({ last_dua_index: i })}
+        onCategoryChange={(c) =>
+          persistDuaPosition({ last_dua_category: c, last_dua_index: 0 })
         }
       />
 
