@@ -331,7 +331,8 @@ function OnboardingPage() {
 
   return (
     <div className="relative flex min-h-dvh flex-col bg-background">
-      
+      {step === 4 && <FinaleAtmosphere />}
+
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-[40vh]"
