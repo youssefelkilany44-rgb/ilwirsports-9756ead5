@@ -373,6 +373,8 @@ export function SessionDetailPage() {
         </div>
       </section>
 
+      {isHost && <SessionInvitesSection sessionId={sessionId} />}
+
       {(isHost || (myPart && myPart.status !== "waitlist")) && (
         <section className="mt-6 px-5">
           <Link
