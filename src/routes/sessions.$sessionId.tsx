@@ -20,6 +20,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   cancelSession,
+  cancelSessionAccessRequest,
+  getMySessionAccessRequest,
   getSessionDetail,
   joinSession,
   leaveSession,
@@ -41,6 +43,7 @@ import {
   isPrivateAccessError,
 } from "@/lib/session-access";
 import { SessionInvitesSection } from "@/components/sessions/SessionInvitesSection";
+import { SessionAccessRequestsSection } from "@/components/sessions/SessionAccessRequestsSection";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
