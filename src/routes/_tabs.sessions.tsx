@@ -46,6 +46,31 @@ const WHEN_OPTIONS = [
   { v: "tomorrow", label: "Tomorrow" },
   { v: "week", label: "This week" },
 ] as const;
+const SKILL_OPTIONS = [
+  { v: "any", label: "All skills" },
+  { v: "beginner", label: "Beginner" },
+  { v: "intermediate", label: "Intermediate" },
+  { v: "advanced", label: "Advanced" },
+  { v: "pro", label: "Pro" },
+] as const;
+const GENDER_OPTIONS = [
+  { v: "any", label: "Mixed" },
+  { v: "male", label: "Men" },
+  { v: "female", label: "Women" },
+] as const;
+const VISIBILITY_OPTIONS = [
+  { v: "any", label: "All access" },
+  { v: "public", label: "Public" },
+  { v: "club", label: "Club" },
+  { v: "private", label: "Private" },
+] as const;
+const DISTANCE_OPTIONS = [
+  { v: 5, label: "5 km" },
+  { v: 10, label: "10 km" },
+  { v: 25, label: "25 km" },
+  { v: 50, label: "50 km" },
+  { v: 100, label: "100 km" },
+] as const;
 
 function SessionsPage() {
   const { highlight, sport: sportSlug, skill, tag } = Route.useSearch();
