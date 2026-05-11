@@ -48,15 +48,23 @@ function ProfilePage() {
       </section>
 
       {/* Stats */}
-      <section className="mx-5 mt-5 grid grid-cols-4 gap-2 rounded-3xl border border-border bg-card p-2 shadow-elegant">
+      <section className="mx-5 mt-5 grid grid-cols-4 gap-2">
         {[
-          { l: "Sessions", v: "47" },
-          { l: "Goals", v: "62" },
-          { l: "MVPs", v: "9" },
-          { l: "Streak", v: "21d" },
+          { l: "Sessions", v: "47", tone: "emerald" as const },
+          { l: "Goals", v: "62", tone: "emerald" as const },
+          { l: "MVPs", v: "9", tone: "gold" as const },
+          { l: "Streak", v: "21d", tone: "emerald" as const },
         ].map((s) => (
-          <div key={s.l} className="rounded-2xl py-3 text-center">
-            <p className="font-display text-lg font-bold text-pearl">{s.v}</p>
+          <div
+            key={s.l}
+            className={
+              "rounded-2xl border bg-[var(--surface-glass)] py-3 text-center backdrop-blur-xl shadow-depth-1 transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] " +
+              (s.tone === "gold"
+                ? "border-[var(--border-active-gold)] glow-gold-sm"
+                : "border-[var(--border-active-emerald)] glow-emerald-sm")
+            }
+          >
+            <p className={"font-display text-lg font-bold " + (s.tone === "gold" ? "text-gold" : "text-pearl")}>{s.v}</p>
             <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{s.l}</p>
           </div>
         ))}
