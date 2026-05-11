@@ -777,7 +777,66 @@ function SettingsStep({
         )}
       </Field>
 
-      <Field label="Fee">
+      <Field label="Game template" hint="Match format style">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          {[
+            { v: "casual", l: "Casual" },
+            { v: "king_stay", l: "King Stay" },
+            { v: "league", l: "League" },
+            { v: "mini_playoff", l: "Mini Playoff" },
+          ].map((t) => (
+            <Pill
+              key={t.v}
+              active={form.game_template === t.v}
+              onClick={() =>
+                update({ game_template: form.game_template === t.v ? null : t.v })
+              }
+            >
+              {t.l}
+            </Pill>
+          ))}
+        </div>
+      </Field>
+
+      {form.game_template && (
+        <Field label="Min games per team" hint="Each team is scheduled toward this minimum game target.">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
+            <button
+              type="button"
+              onClick={() =>
+                update({ min_games_per_team: Math.max(1, (Number(form.min_games_per_team) || 1) - 1) })
+              }
+              className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            <span className="font-display text-2xl font-bold text-pearl">
+              {form.min_games_per_team ?? 2}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                update({ min_games_per_team: Math.min(50, (Number(form.min_games_per_team) || 1) + 1) })
+              }
+              className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+        </Field>
+      )}
+
+      <Field label="Player setup" hint={form.include_host ? `Host counts as 1. Total spots: ${form.capacity}` : `Host is excluded. Total with host: ${Number(form.capacity) + 1}`}>
+        <div className="grid grid-cols-2 gap-1.5">
+          <Pill active={form.include_host} onClick={() => update({ include_host: true })}>
+            Include host
+          </Pill>
+          <Pill active={!form.include_host} onClick={() => update({ include_host: false })}>
+            Exclude host
+          </Pill>
+        </div>
+      </Field>
+
         <div className="grid grid-cols-3 gap-1.5">
           {FEE_MODES.map((m) => (
             <Pill
