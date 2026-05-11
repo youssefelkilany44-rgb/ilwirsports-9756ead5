@@ -72,6 +72,16 @@ function NewClubPage() {
 
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+      <CompletionScene
+        open={!!completion}
+        tone="mixed"
+        eyebrow="Club founded"
+        title={completion ? `${completion.name} is born.` : ""}
+        subtitle="Plant your flag. Recruit your players. Build the legacy."
+        icon={Shield}
+        autoCloseMs={1800}
+        onDone={() => completion && navigate({ to: "/clubs/$clubId", params: { clubId: completion.id } })}
+      />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur">
         <Link
           to="/clubs"
