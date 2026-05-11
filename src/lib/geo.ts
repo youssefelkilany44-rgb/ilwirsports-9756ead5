@@ -11,6 +11,96 @@ type GeoState = {
   loadArea: () => Promise<void>;
 };
 
+/**
+ * Reverse-geocode cache + throttle.
+ *
+ * Nominatim's usage policy asks for ≤1 request/sec and aggressive client-side
+ * caching. We:
+ *   - snap (lat,lng) to a ~1km grid (3 decimal places) so tiny GPS jitter
+ *     reuses the same cached label.
+ *   - persist resolved labels in localStorage for 24h so reloads + slight
+ *     location changes don't re-hit the network.
+ *   - enforce a 1.2s minimum gap between outbound requests.
+ */
+const AREA_CACHE_KEY = "ilwir.geo.areaCache.v1";
+const AREA_TTL_MS = 24 * 60 * 60 * 1000;
+const MIN_REQUEST_GAP_MS = 1200;
+const GRID_DECIMALS = 3; // ~111m at the equator
+
+type AreaCacheEntry = { area: string | null; ts: number };
+type AreaCache = Record<string, AreaCacheEntry>;
+
+function gridKey(lat: number, lng: number): string {
+  return `${lat.toFixed(GRID_DECIMALS)},${lng.toFixed(GRID_DECIMALS)}`;
+}
+
+function readCache(): AreaCache {
+  if (typeof localStorage === "undefined") return {};
+  try {
+    return JSON.parse(localStorage.getItem(AREA_CACHE_KEY) || "{}") as AreaCache;
+  } catch {
+    return {};
+  }
+}
+
+function writeCache(cache: AreaCache) {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(AREA_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    /* quota — ignore */
+  }
+}
+
+let lastRequestAt = 0;
+let inflight: Promise<string | null> | null = null;
+let inflightKey: string | null = null;
+
+export async function reverseGeocodeArea(
+  lat: number,
+  lng: number,
+): Promise<string | null> {
+  const key = gridKey(lat, lng);
+  const cache = readCache();
+  const hit = cache[key];
+  if (hit && Date.now() - hit.ts < AREA_TTL_MS) return hit.area;
+
+  if (inflight && inflightKey === key) return inflight;
+
+  const wait = Math.max(0, MIN_REQUEST_GAP_MS - (Date.now() - lastRequestAt));
+  inflightKey = key;
+  inflight = (async () => {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    lastRequestAt = Date.now();
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&lat=${lat}&lon=${lng}`,
+        { headers: { Accept: "application/json" } },
+      );
+      if (!res.ok) throw new Error(`reverse-geocode ${res.status}`);
+      const json = (await res.json()) as { address?: Record<string, string> };
+      const a = json.address ?? {};
+      const area =
+        a.suburb ||
+        a.neighbourhood ||
+        a.city ||
+        a.town ||
+        a.village ||
+        a.county ||
+        a.state ||
+        null;
+      const next = readCache();
+      next[key] = { area, ts: Date.now() };
+      writeCache(next);
+      return area;
+    } finally {
+      inflight = null;
+      inflightKey = null;
+    }
+  })();
+  return inflight;
+}
+
 export const useGeoStore = create<GeoState>((set, get) => ({
   lat: null,
   lng: null,
@@ -41,30 +131,15 @@ export const useGeoStore = create<GeoState>((set, get) => ({
     );
   },
   loadArea: async () => {
-    const { lat, lng, areaStatus } = get();
+    const { lat, lng, areaStatus, area: prevArea } = get();
     if (lat == null || lng == null) return;
     if (areaStatus === "loading") return;
     set({ areaStatus: "loading" });
     try {
-      // OSM Nominatim free endpoint. Coarse zoom keeps us at city/area level
-      // and avoids leaking street-level addresses to the UI.
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&lat=${lat}&lon=${lng}`,
-        { headers: { Accept: "application/json" } },
-      );
-      if (!res.ok) throw new Error(`reverse-geocode ${res.status}`);
-      const json = (await res.json()) as { address?: Record<string, string> };
-      const a = json.address ?? {};
-      const area =
-        a.suburb ||
-        a.neighbourhood ||
-        a.city ||
-        a.town ||
-        a.village ||
-        a.county ||
-        a.state ||
-        null;
-      set({ area, areaStatus: area ? "ready" : "error" });
+      const area = await reverseGeocodeArea(lat, lng);
+      // Keep last known good label if the new lookup returns null but we had one.
+      const finalArea = area ?? prevArea ?? null;
+      set({ area: finalArea, areaStatus: finalArea ? "ready" : "error" });
     } catch {
       set({ areaStatus: "error" });
     }
