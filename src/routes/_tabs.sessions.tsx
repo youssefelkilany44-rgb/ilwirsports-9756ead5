@@ -50,7 +50,7 @@ function SessionsPage() {
   const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">("any");
   const [query, setQuery] = useState("");
   const [showMap, setShowMap] = useState(false);
-  const highlightRef = useRef<HTMLAnchorElement | null>(null);
+  const highlightRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (geo.status === "idle") geo.request();
@@ -356,7 +356,7 @@ function SessionRow({
 }: {
   s: any;
   highlighted?: boolean;
-  innerRef?: React.Ref<HTMLAnchorElement>;
+  innerRef?: React.Ref<HTMLDivElement>;
 }) {
   return <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} />;
 }
@@ -378,7 +378,7 @@ function SessionsList({
   list: any[];
   isLoading: boolean;
   highlight: string | null;
-  highlightRef: React.MutableRefObject<HTMLAnchorElement | null>;
+  highlightRef: React.MutableRefObject<HTMLDivElement | null>;
   sentinelRef: React.MutableRefObject<HTMLDivElement | null>;
   isFetchingNextPage: boolean;
   hasNextPage: boolean;
