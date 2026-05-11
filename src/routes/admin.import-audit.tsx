@@ -433,6 +433,12 @@ function ImportAuditPage() {
             className="mt-1 w-full rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-sm text-emerald-100"
           />
         </div>
+        {detectedNote && (
+          <p className="md:col-span-3 -mt-1 text-[11px] text-emerald-300/70">
+            <Wand2 className="mr-1 inline h-3 w-3" />
+            {detectedNote}
+          </p>
+        )}
       </section>
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
