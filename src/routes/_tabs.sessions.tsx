@@ -476,26 +476,70 @@ function SessionsPage() {
   );
 }
 
+function PillRow({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Divider() {
+  return <span className="mx-1 w-px self-stretch bg-border" />;
+}
+
 function Pill({
   children,
   active,
   onClick,
+  groupId,
+  tone = "emerald",
 }: {
   children: React.ReactNode;
   active?: boolean;
   onClick?: () => void;
+  groupId?: string;
+  tone?: "emerald" | "gold";
 }) {
+  const isGold = tone === "gold";
   return (
     <button
       onClick={onClick}
+      aria-pressed={!!active}
       className={cn(
-        "relative shrink-0 overflow-hidden rounded-full border px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition-[color,border-color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-spring)] active:scale-[0.96]",
+        "relative shrink-0 overflow-hidden rounded-full border px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition-[color,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] active:scale-[0.96]",
         active
-          ? "border-[var(--border-active-emerald)] bg-emerald-core/15 text-emerald-glow glow-emerald-sm"
+          ? isGold
+            ? "border-[color:color-mix(in_oklab,var(--gold)_60%,transparent)] text-gold"
+            : "border-[var(--border-active-emerald)] text-emerald-glow"
           : "border-border bg-card text-mist hover:text-pearl hover:border-[var(--hairline-strong)]",
       )}
     >
-      {children}
+      {active && (
+        <motion.span
+          layoutId={groupId ? `pill-active-${groupId}` : undefined}
+          transition={{ type: "spring", stiffness: 380, damping: 32 }}
+          className={cn(
+            "absolute inset-0 -z-0 rounded-full",
+            isGold
+              ? "bg-gold/15 shadow-[0_0_18px_-4px_color-mix(in_oklab,var(--gold)_55%,transparent)]"
+              : "bg-emerald-core/15 glow-emerald-sm",
+          )}
+          aria-hidden
+        />
+      )}
+      <span className="relative z-10">{children}</span>
     </button>
   );
 }
