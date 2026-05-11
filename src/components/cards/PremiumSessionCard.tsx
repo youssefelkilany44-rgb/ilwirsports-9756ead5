@@ -59,7 +59,7 @@ export type PremiumSession = {
   joined_count?: number | null;
   fee_cents?: number | null;
   currency?: string | null;
-  visibility?: "public" | "private" | "club" | null;
+  visibility?: "public" | "private" | "club" | "unlisted" | null;
   min_skill?: "beginner" | "intermediate" | "advanced" | "pro" | null;
   gender?: "any" | "male" | "female" | null;
   status?: string | null;
