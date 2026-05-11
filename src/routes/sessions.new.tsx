@@ -28,6 +28,7 @@ function NewSessionPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [completion, setCompletion] = useState<{ id: string; title: string } | null>(null);
   const [form, setForm] = useState<any>({
     title: "",
     description: "",
