@@ -22,9 +22,21 @@ function CartPage() {
   const qc = useQueryClient();
   const nav = useNavigate();
 
+  const EMPTY_CART = { cartId: null, items: [], subtotal: 0, shipping: 0, total: 0 };
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["cart"],
-    queryFn: () => fetchCart(),
+    queryFn: async () => {
+      try {
+        const res = await fetchCart();
+        return res ?? EMPTY_CART;
+      } catch (err) {
+        // Log structured error then surface a safe empty cart so the UI
+        // (and prefetch consumers like Sessions) keep rendering.
+        const { logQueryError } = await import("@/lib/query-logger");
+        logQueryError(["cart"], err, { source: "cart.query" });
+        return EMPTY_CART;
+      }
+    },
   });
   const mut = useMutation({
     mutationFn: (v: { id: string; quantity: number }) => updateItem({ data: v }),

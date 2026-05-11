@@ -12,6 +12,7 @@ import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { reportClientError } from "@/lib/error-reporter";
 import { useTabSwitchTti } from "@/lib/perf";
+import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 
 import appCss from "../styles.css?url";
 
@@ -147,7 +148,9 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <QueryErrorBoundary>
+        <Outlet />
+      </QueryErrorBoundary>
       {!hideBottomNav && <BottomNav />}
       <Toaster theme="dark" position="top-center" richColors />
     </QueryClientProvider>

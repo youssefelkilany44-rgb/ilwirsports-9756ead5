@@ -39,6 +39,11 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
+        // Always log structured query errors so production crashes are
+        // diagnosable, even when the UI silently falls back to cached data.
+        void import("./query-logger").then(({ logQueryError }) =>
+          logQueryError(query.queryKey, error, { source: "query-cache" }),
+        );
         if (query.state.data !== undefined) return;
         if (isAuthError(error)) return;
         notify(userMessage(error, "Couldn't load. Tap retry to try again."));
