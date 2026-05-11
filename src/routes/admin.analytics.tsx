@@ -40,6 +40,9 @@ const STEPS = [
 function AdminAnalyticsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [filterFrom, setFilterFrom] = useState<string>("");
+  const [filterTo, setFilterTo] = useState<string>("");
+  const [filterStep, setFilterStep] = useState<string>("all");
 
   useEffect(() => {
     (async () => {
@@ -153,6 +156,37 @@ function AdminAnalyticsPage() {
     downloadCSV(`onboarding-dropoff-${new Date().toISOString().slice(0, 10)}.csv`, data);
   };
 
+  const exportEvents = () => {
+    if (!rows) return;
+    const fromMs = filterFrom ? new Date(filterFrom).getTime() : -Infinity;
+    const toMs = filterTo ? new Date(filterTo).getTime() + 86_399_000 : Infinity;
+    const stepNum = filterStep === "all" ? null : Number(filterStep);
+    const filtered = rows.filter((r) => {
+      const t = new Date(r.created_at).getTime();
+      if (t < fromMs || t > toMs) return false;
+      if (stepNum != null) {
+        const s = (r.props && (r.props as any).step) as number | undefined;
+        if (s !== stepNum) return false;
+      }
+      return true;
+    });
+    const data: (string | number)[][] = [
+      ["Created At", "Event", "Step", "User ID", "Props"],
+    ];
+    filtered.forEach((r) => {
+      const s = (r.props && (r.props as any).step) as number | undefined;
+      data.push([
+        r.created_at,
+        r.name,
+        s ?? "",
+        r.user_id ?? "",
+        JSON.stringify(r.props ?? {}),
+      ]);
+    });
+    const tag = [filterFrom || "all", filterTo || "all", filterStep].join("_");
+    downloadCSV(`onboarding-events-${tag}.csv`, data);
+  };
+
   return (
     <div className="p-6 space-y-8">
       <header className="flex items-start justify-between gap-3">
@@ -164,7 +198,46 @@ function AdminAnalyticsPage() {
             Step-by-step drop-off and sport selection analysis.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+            From
+            <input
+              type="date"
+              value={filterFrom}
+              onChange={(e) => setFilterFrom(e.target.value)}
+              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+            />
+          </label>
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+            To
+            <input
+              type="date"
+              value={filterTo}
+              onChange={(e) => setFilterTo(e.target.value)}
+              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+            />
+          </label>
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+            Step
+            <select
+              value={filterStep}
+              onChange={(e) => setFilterStep(e.target.value)}
+              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+            >
+              <option value="all">All</option>
+              {STEPS.map((s) => (
+                <option key={s.step} value={s.step}>
+                  {s.step + 1}. {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            onClick={exportEvents}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
+          >
+            <Download className="h-3.5 w-3.5" /> Events CSV
+          </button>
           <button
             onClick={exportFunnel}
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
