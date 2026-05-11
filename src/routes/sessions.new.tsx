@@ -462,6 +462,26 @@ function NewSessionPage() {
         ))}
       </div>
 
+      {draftRestored && (
+        <motion.div
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mx-5 mt-3 flex items-center gap-2 rounded-xl border border-gold/30 bg-gold/10 px-3 py-2"
+        >
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold" />
+          <p className="flex-1 text-[11px] text-pearl">
+            Picked up where you left off — your draft is restored.
+          </p>
+          <button
+            type="button"
+            onClick={discardDraft}
+            className="rounded-full border border-border bg-card/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition hover:text-pearl"
+          >
+            Discard
+          </button>
+        </motion.div>
+      )}
+
       <div className="relative z-10 px-5 pt-6">
         <AnimatePresence mode="wait">
           <motion.div
@@ -477,7 +497,14 @@ function NewSessionPage() {
             )}
             {step === 1 && <VenueStep form={form} update={update} />}
             {step === 2 && <SettingsStep form={form} update={update} sportMeta={sportMeta} />}
-            {step === 3 && <ReviewStep form={form} sportMeta={sportMeta} tagline={tagline} />}
+            {step === 3 && (
+              <ReviewStep
+                form={form}
+                sportMeta={sportMeta}
+                tagline={tagline}
+                liveSessionId={liveSessionId}
+              />
+            )}
           </motion.div>
         </AnimatePresence>
       </div>
