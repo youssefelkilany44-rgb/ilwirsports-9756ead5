@@ -3,10 +3,11 @@ import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createClub } from "@/lib/clubs.functions";
+import { CompletionScene } from "@/components/ui/ilwir";
 
 export const Route = createFileRoute("/clubs/new")({
   beforeLoad: async () => {
