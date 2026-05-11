@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { getCart } from "@/lib/cart.functions";
 
 type IdleCb = (cb: () => void) => number;
 const ric: IdleCb =
