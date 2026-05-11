@@ -1205,56 +1205,64 @@ function FinaleAtmosphere() {
             "linear-gradient(180deg, oklch(0.16 0.015 160) 0%, oklch(0.11 0.01 160) 55%, oklch(0.08 0.005 160) 100%)",
         }}
       />
-      {/* Deep emerald wash */}
+      {/* Deep emerald wash — top-left */}
       <motion.div
         className="absolute inset-0"
-        animate={{ opacity: [0.45, 0.78, 0.45] }}
-        transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
+        animate={{ opacity: [0.55, 0.85, 0.55] }}
+        transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
         style={{
           background:
-            "radial-gradient(65% 55% at 25% 18%, oklch(0.55 0.14 160 / 0.38), transparent 72%)",
+            "radial-gradient(70% 55% at 18% 12%, oklch(0.48 0.14 160 / 0.42), transparent 70%)",
         }}
       />
       {/* Gold halo bottom-right */}
       <motion.div
         className="absolute inset-0"
-        animate={{ opacity: [0.3, 0.65, 0.3], scale: [1, 1.06, 1] }}
-        transition={{ duration: 8, repeat: Infinity, ease: "easeInOut", delay: 1.2 }}
+        animate={{ opacity: [0.35, 0.6, 0.35], scale: [1, 1.05, 1] }}
+        transition={{ duration: 11, repeat: Infinity, ease: "easeInOut", delay: 1.5 }}
         style={{
           background:
-            "radial-gradient(55% 45% at 78% 88%, oklch(0.78 0.13 80 / 0.32), transparent 72%)",
+            "radial-gradient(60% 50% at 85% 92%, oklch(0.72 0.12 80 / 0.28), transparent 72%)",
         }}
       />
       {/* Soft spotlight beam from above */}
       <motion.div
-        className="absolute inset-x-0 top-0 h-2/3"
-        animate={{ opacity: [0.18, 0.32, 0.18] }}
-        transition={{ duration: 9, repeat: Infinity, ease: "easeInOut", delay: 0.4 }}
+        className="absolute inset-x-0 top-0 h-[70vh]"
+        animate={{ opacity: [0.16, 0.28, 0.16] }}
+        transition={{ duration: 10, repeat: Infinity, ease: "easeInOut", delay: 0.4 }}
         style={{
           background:
-            "linear-gradient(180deg, oklch(0.95 0.04 90 / 0.22), transparent 60%)",
+            "linear-gradient(180deg, oklch(0.95 0.04 90 / 0.18), transparent 70%)",
           maskImage:
-            "radial-gradient(60% 80% at 50% 0%, #000 30%, transparent 70%)",
+            "radial-gradient(55% 80% at 50% 0%, #000 30%, transparent 75%)",
           WebkitMaskImage:
-            "radial-gradient(60% 80% at 50% 0%, #000 30%, transparent 70%)",
+            "radial-gradient(55% 80% at 50% 0%, #000 30%, transparent 75%)",
         }}
       />
-      {/* Subtle vignette to anchor the cards */}
+      {/* Vignette to anchor center */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            "radial-gradient(70% 60% at 50% 55%, transparent 55%, oklch(0.13 0 0 / 0.45) 100%)",
+            "radial-gradient(80% 70% at 50% 50%, transparent 50%, oklch(0.06 0 0 / 0.7) 100%)",
         }}
       />
       {/* Slow rotating conic shimmer */}
       <motion.div
-        className="absolute inset-[-30%] opacity-[0.07]"
+        className="absolute inset-[-40%] opacity-[0.05]"
         animate={{ rotate: 360 }}
-        transition={{ duration: 80, repeat: Infinity, ease: "linear" }}
+        transition={{ duration: 120, repeat: Infinity, ease: "linear" }}
         style={{
           background:
-            "conic-gradient(from 0deg, transparent, oklch(0.78 0.13 80 / 0.55), transparent 30%, oklch(0.55 0.14 160 / 0.55), transparent 60%)",
+            "conic-gradient(from 0deg, transparent, oklch(0.78 0.13 80 / 0.45), transparent 28%, oklch(0.55 0.14 160 / 0.5), transparent 62%)",
+        }}
+      />
+      {/* Fine grain noise via SVG for premium texture */}
+      <div
+        className="absolute inset-0 opacity-[0.04] mix-blend-overlay"
+        style={{
+          backgroundImage:
+            "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.7'/></svg>\")",
         }}
       />
       {/* Floating particles */}
