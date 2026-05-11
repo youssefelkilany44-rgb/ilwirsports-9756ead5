@@ -1,0 +1,126 @@
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Inbox, Clock, Check, X, Ban } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { listMyAccessRequests } from "@/lib/sessions.functions";
+
+type Row = {
+  id: string;
+  session_id: string;
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  message: string | null;
+  created_at: string;
+  decided_at?: string | null;
+  sessions?: {
+    title?: string | null;
+    start_at?: string | null;
+    host_id?: string | null;
+  } | null;
+};
+
+function formatRelative(iso: string) {
+  const t = new Date(iso).getTime();
+  const diff = Date.now() - t;
+  const m = Math.round(diff / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.round(h / 24);
+  if (d < 7) return `${d}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
+const STATUS_META = {
+  pending: { label: "Pending", Icon: Clock, cls: "bg-gold/15 text-gold" },
+  approved: {
+    label: "Approved",
+    Icon: Check,
+    cls: "bg-emerald-core/15 text-emerald-glow",
+  },
+  rejected: {
+    label: "Declined",
+    Icon: X,
+    cls: "bg-destructive/15 text-destructive",
+  },
+  cancelled: { label: "Withdrawn", Icon: Ban, cls: "bg-muted text-mist" },
+} as const;
+
+export function MySessionAccessRequestsSection({
+  currentSessionId,
+}: {
+  currentSessionId?: string;
+}) {
+  const listFn = useServerFn(listMyAccessRequests);
+  const { data } = useQuery({
+    queryKey: ["my-access-requests"],
+    queryFn: () => listFn({ data: { limit: 50 } }),
+  });
+  const rows = (data ?? []) as Row[];
+  if (rows.length === 0) return null;
+
+  return (
+    <section className="mt-6 px-5" data-testid="my-access-requests-section">
+      <div className="mb-3 flex items-center gap-2">
+        <Inbox className="h-3.5 w-3.5 text-emerald-glow" />
+        <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+          My access requests
+        </h3>
+      </div>
+      <ul className="space-y-2">
+        {rows.map((r) => {
+          const meta = STATUS_META[r.status];
+          const Icon = meta.Icon;
+          const isCurrent = r.session_id === currentSessionId;
+          return (
+            <li
+              key={r.id}
+              className="rounded-2xl border border-border bg-card px-3 py-2.5"
+            >
+              <div className="flex items-start gap-3">
+                <div
+                  className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${meta.cls}`}
+                >
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <Link
+                      to="/sessions/$sessionId"
+                      params={{ sessionId: r.session_id }}
+                      className="truncate text-sm font-semibold text-pearl hover:text-emerald-glow"
+                    >
+                      {r.sessions?.title ?? "Session"}
+                    </Link>
+                    {isCurrent && (
+                      <span className="rounded-full bg-emerald-core/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
+                        This one
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-mist">
+                    <Clock className="h-3 w-3" />
+                    <span>requested {formatRelative(r.created_at)}</span>
+                    {r.decided_at && (
+                      <span>· decided {formatRelative(r.decided_at)}</span>
+                    )}
+                  </div>
+                  {r.message && (
+                    <p className="mt-1.5 truncate rounded-lg bg-background/60 px-2 py-1 text-[11px] italic text-pearl/90">
+                      “{r.message}”
+                    </p>
+                  )}
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] ${meta.cls}`}
+                >
+                  {meta.label}
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

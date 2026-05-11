@@ -622,15 +622,46 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
       .eq("id", data.request_id);
     if (error) throw new Error(error.message);
 
+    // Look up the host's display name so the notification reads
+    // "Approved by Alex" instead of a generic title.
+    const { data: hostProf } = await supabase
+      .from("profiles")
+      .select("display_name, username")
+      .eq("id", userId)
+      .maybeSingle();
+    const hostName =
+      (hostProf as any)?.display_name ?? (hostProf as any)?.username ?? "the host";
+    const sessTitle = (req as any).sessions?.title ?? "";
+
     await supabase.rpc("create_notification", {
       _user_id: req.user_id,
       _type: "session_access_decision",
       _title:
         data.decision === "approved"
-          ? "Access approved"
-          : "Access request declined",
-      _body: (req as any).sessions?.title ?? "",
+          ? `Access approved by ${hostName}`
+          : `Access declined by ${hostName}`,
+      _body: sessTitle,
       _link: `/sessions/${req.session_id}`,
     });
     return { ok: true };
   });
+
+export const listMyAccessRequests = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { limit?: number }) =>
+    z.object({ limit: z.number().int().min(1).max(100).default(50) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: rows, error } = await supabase
+      .from("session_access_requests")
+      .select(
+        "id, session_id, status, message, created_at, decided_at, sessions:session_id(title, start_at, host_id)",
+      )
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(data.limit);
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
