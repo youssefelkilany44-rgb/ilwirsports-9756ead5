@@ -72,6 +72,11 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
         refetchOnWindowFocus: false,
         refetchOnReconnect: true,
         placeholderData: (prev: unknown) => prev,
+        // Auth lapses (401/403) should NEVER propagate to React error
+        // boundaries — that's what triggers the catastrophic SSR error-page
+        // HTML. Components keep `data: undefined` and render their normal
+        // empty/loading state until the auth guard redirects to /login.
+        throwOnError: (error) => !isAuthError(error),
       },
       mutations: {
         retry: (failureCount, error) => {
@@ -80,6 +85,7 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
           return failureCount < 1;
         },
         retryDelay: 1000,
+        throwOnError: (error) => !isAuthError(error),
       },
     },
   });
