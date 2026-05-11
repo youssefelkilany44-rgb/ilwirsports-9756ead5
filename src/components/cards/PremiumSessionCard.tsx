@@ -229,18 +229,6 @@ export function PremiumSessionCard({
     e.stopPropagation();
     e.preventDefault();
   };
-  const handleMatch = (e: React.SyntheticEvent) => {
-    stop(e);
-    void navigate({
-      to: "/sessions",
-      search: {
-        sport: s.sports?.slug ?? undefined,
-        skill: s.min_skill ?? undefined,
-        gender: s.gender && s.gender !== "any" ? s.gender : undefined,
-        tag: s.tags && s.tags.length > 0 ? s.tags.join(" ") : undefined,
-      } as any,
-    });
-  };
   const handleJoinNav = (e: React.SyntheticEvent) => {
     stop(e);
     open();
