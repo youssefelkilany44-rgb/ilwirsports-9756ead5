@@ -63,10 +63,16 @@ function HomeFallback({ error, reset }: { error: Error; reset: () => void }) {
           className="rounded-full border border-border bg-card px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl"
         >
           Browse sessions
-        </Link>
-      </div>
-    </div>
-  );
+function fmtTime(iso: string) {
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      weekday: "short",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch {
+    return "TBD";
+  }
 }
 
 function HomePage() {
@@ -76,9 +82,6 @@ function HomePage() {
     queryFn: () => fetchFeed({ data: {} as any }),
   });
 
-  const greetingName =
-    (data?.profile?.display_name?.split(" ")[0]) ?? "akhi";
-
   if (isLoading || !data) {
     return (
       <div className="grid place-items-center py-20 text-mist">
@@ -87,17 +90,9 @@ function HomePage() {
     );
   }
 
-  const {
-    sessions = [],
-    liveCount = 0,
-    liveSessionId = null,
-    clubs = [],
-    products = [],
-    sponsors = [],
-    whatsapp = [],
-    stats = { sessions: 0, mvps: 0 },
-    featuredTournament = null,
-  } = (data ?? {}) as any;
+  const feed: HomeFeed = normalizeHomeFeed(data);
+  const greetingName = feed.profile?.display_name?.split(" ")[0] ?? "akhi";
+  const { sessions, liveCount, liveSessionId, clubs, products, sponsors, whatsapp, stats, featuredTournament } = feed;
 
   return (
     <div>
