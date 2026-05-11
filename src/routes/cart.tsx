@@ -6,6 +6,8 @@ import { getCart, updateCartItem } from "@/lib/cart.functions";
 import { Trash2, Minus, Plus, ShoppingBag, ArrowRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FullPageLoader } from "@/components/ui/loading";
+import { useIsAuthLapsed } from "@/lib/auth-lapse";
+import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 
 export const Route = createFileRoute("/cart")({
   head: () => ({ meta: [{ title: "Cart — ILWIR" }] }),
@@ -21,6 +23,7 @@ function CartPage() {
   const updateItem = useServerFn(updateCartItem);
   const qc = useQueryClient();
   const nav = useNavigate();
+  const lapsed = useIsAuthLapsed();
 
   const EMPTY_CART = { cartId: null, items: [], subtotal: 0, shipping: 0, total: 0 };
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
@@ -75,6 +78,15 @@ function CartPage() {
   });
 
   if (isLoading) return <FullPageLoader label="Loading cart" />;
+  const items = (data?.items ?? []) as any[];
+  if (lapsed && items.length === 0) {
+    return (
+      <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
+        <h1 className="font-display text-3xl font-bold text-pearl">Cart</h1>
+        <AuthLapseEmpty title="Sign in to view your cart" />
+      </div>
+    );
+  }
   if (isError) {
     return (
       <div className="mx-auto max-w-2xl p-8 text-center">
@@ -86,7 +98,6 @@ function CartPage() {
       </div>
     );
   }
-  const items = (data?.items ?? []) as any[];
 
   return (
     <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">

@@ -10,6 +10,9 @@ import { useGeoStore } from "@/lib/geo";
 import { supabase } from "@/integrations/supabase/client";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { useScrollFps } from "@/lib/perf";
+import { withAuthFallback, withAuthFallbackArray } from "@/lib/query-client";
+import { useIsAuthLapsed } from "@/lib/auth-lapse";
+import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -53,13 +56,18 @@ function SessionsPage() {
 
   const { data: sports } = useQuery({
     queryKey: ["sports"],
-    queryFn: async () => {
-      const { data } = await supabase.from("sports").select("id,name,slug").order("name");
+    queryFn: withAuthFallbackArray<{ id: string; name: string; slug: string }>(async () => {
+      const { data, error } = await supabase
+        .from("sports")
+        .select("id,name,slug")
+        .order("name");
+      if (error) throw error;
       return data ?? [];
-    },
+    }),
   });
 
   const fetchNearby = useServerFn(listNearbySessions);
+  const lapsed = useIsAuthLapsed();
   const {
     data,
     isLoading,
@@ -69,20 +77,32 @@ function SessionsPage() {
   } = useInfiniteQuery({
     queryKey: ["nearby-sessions", { sportId, fee, when, query, lat: geo.lat, lng: geo.lng }],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) =>
-      fetchNearby({
-        data: {
-          lat: geo.lat,
-          lng: geo.lng,
-          radius_km: 100,
-          sport_id: sportId,
-          fee,
-          when,
-          query: query || null,
-          limit: 30,
-          cursor: pageParam,
-        },
-      }) as any,
+    queryFn: async ({ pageParam }) => {
+      const { isAuthError } = await import("@/lib/query-client");
+      const { markAuthLapse, isAuthLapsed } = await import("@/lib/auth-lapse");
+      if (isAuthLapsed()) return { items: [], nextCursor: null };
+      try {
+        return (await fetchNearby({
+          data: {
+            lat: geo.lat,
+            lng: geo.lng,
+            radius_km: 100,
+            sport_id: sportId,
+            fee,
+            when,
+            query: query || null,
+            limit: 30,
+            cursor: pageParam,
+          },
+        })) as any;
+      } catch (err) {
+        if (isAuthError(err)) {
+          markAuthLapse();
+          return { items: [], nextCursor: null };
+        }
+        throw err;
+      }
+    },
     getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
     placeholderData: (prev) => prev,
     staleTime: 30_000,
@@ -419,6 +439,7 @@ function SessionsList({
   hasNextPage: boolean;
 }) {
   const parentRef = useRef<HTMLDivElement | null>(null);
+  const lapsed = useIsAuthLapsed();
   const rowVirtualizer = useVirtualizer({
     count: list.length,
     getScrollElement: () => (typeof window !== "undefined" ? (document.scrollingElement as HTMLElement) : null),
@@ -443,6 +464,7 @@ function SessionsList({
     );
   }
   if (!isLoading && list.length === 0) {
+    if (lapsed) return <AuthLapseEmpty />;
     return (
       <section className="mt-6 px-5">
         <div className="rounded-3xl border border-border bg-card p-8 text-center">

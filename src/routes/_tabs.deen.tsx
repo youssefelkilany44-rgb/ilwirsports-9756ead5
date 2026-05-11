@@ -15,7 +15,9 @@ import { haptic, milestoneHaptic, setHapticEnabled } from "@/lib/haptics";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DuaSheet, type Dua, type DuaCategoryKey, type SwipeSensitivity } from "@/components/deen/DuaSheet";
-import { isAuthError } from "@/lib/query-client";
+import { withAuthFallback } from "@/lib/query-client";
+import { useIsAuthLapsed } from "@/lib/auth-lapse";
+import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import {
   BookOpen,
   Heart,
@@ -211,16 +213,10 @@ function DeenPage() {
   const settingsFn = useServerFn(updateDeenSettings);
   const qc = useQueryClient();
 
+  const lapsed = useIsAuthLapsed();
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["deen-feed"],
-    queryFn: async () => {
-      try {
-        return await feedFn();
-      } catch (err) {
-        if (isAuthError(err)) return null as any;
-        throw err;
-      }
-    },
+    queryFn: withAuthFallback<any>(() => feedFn() as any),
     retry: 1,
   });
 
@@ -381,6 +377,7 @@ function DeenPage() {
   const weekMax = useMemo(() => Math.max(5, ...weekly.map((w: any) => w.count)), [weekly]);
 
   if (isLoading) return <DeenSkeleton />;
+  if (lapsed && !data) return <AuthLapseEmpty />;
 
   if (isError) {
     return (

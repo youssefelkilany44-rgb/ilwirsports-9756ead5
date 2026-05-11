@@ -1,0 +1,236 @@
+/**
+ * 401 / 403 fallback tests.
+ *
+ * For every authenticated React Query (cart, my-clubs, clubs, deen-feed,
+ * my-orders, nearby-sessions, sports), verify that:
+ *   1. A simulated 401 from the server fn does NOT throw out of useQuery,
+ *      and the rendered output matches its safe empty state — never an
+ *      error boundary or the catastrophic SSR error-page HTML.
+ *   2. The global auth-lapse flag is set, so subsequent queries
+ *      short-circuit (no retry storm).
+ *   3. After clearAuthLapse() the next call fires the network again.
+ *
+ * Each query uses the typed `withAuthFallback` / `withAuthFallbackArray`
+ * wrappers to enforce the fallback contract.
+ */
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { render, screen, waitFor, cleanup } from "@testing-library/react";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
+import React from "react";
+
+import {
+  withAuthFallback,
+  withAuthFallbackArray,
+  isAuthError,
+} from "@/lib/query-client";
+import {
+  isAuthLapsed,
+  clearAuthLapse,
+  __resetAuthLapseForTests,
+} from "@/lib/auth-lapse";
+
+class HttpError extends Error {
+  status: number;
+  constructor(status: number, msg = "HTTP error") {
+    super(msg);
+    this.status = status;
+  }
+}
+
+function renderWith(qc: QueryClient, ui: React.ReactNode) {
+  return render(
+    <QueryClientProvider client={qc}>{ui}</QueryClientProvider>,
+  );
+}
+
+function makeClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: (count, err) => {
+          if (isAuthError(err) || isAuthLapsed()) return false;
+          return count < 2;
+        },
+        // Critical: matches the production app default — auth errors must
+        // NEVER be thrown into a React error boundary.
+        throwOnError: (err) => !isAuthError(err),
+      },
+    },
+  });
+}
+
+beforeEach(() => {
+  cleanup();
+  __resetAuthLapseForTests();
+});
+
+// ---------- Generic harness -------------------------------------------------
+
+function GenericHarness({
+  queryKey,
+  queryFn,
+  isEmpty,
+  emptyText,
+}: {
+  queryKey: unknown[];
+  queryFn: () => Promise<any>;
+  isEmpty: (data: any) => boolean;
+  emptyText: string;
+}) {
+  const { data, isLoading } = useQuery({ queryKey, queryFn });
+  if (isLoading) return <div>loading…</div>;
+  if (isEmpty(data)) return <p>{emptyText}</p>;
+  return <p>data:{JSON.stringify(data)}</p>;
+}
+
+// ---------- Per-query cases -------------------------------------------------
+
+type Case = {
+  name: string;
+  key: unknown[];
+  server: ReturnType<typeof vi.fn>;
+  status: number;
+  array?: boolean;
+  fallback?: any;
+  isEmpty: (data: any) => boolean;
+  emptyText: string;
+};
+
+const CASES: Case[] = [
+  {
+    name: "cart",
+    key: ["cart"],
+    server: vi.fn(async () => { throw new HttpError(401); }),
+    status: 401,
+    fallback: { items: [], subtotal: 0, total: 0, shipping: 0 },
+    isEmpty: (d) => !d || (d.items?.length ?? 0) === 0,
+    emptyText: "your cart is empty",
+  },
+  {
+    name: "my-clubs",
+    key: ["my-clubs"],
+    server: vi.fn(async () => { throw new HttpError(403); }),
+    status: 403,
+    array: true,
+    isEmpty: (d) => (d?.length ?? 0) === 0,
+    emptyText: "no clubs yet",
+  },
+  {
+    name: "clubs",
+    key: ["clubs", ""],
+    server: vi.fn(async () => { throw new HttpError(401); }),
+    status: 401,
+    array: true,
+    isEmpty: (d) => (d?.length ?? 0) === 0,
+    emptyText: "no clubs yet",
+  },
+  {
+    name: "deen-feed",
+    key: ["deen-feed"],
+    server: vi.fn(async () => { throw new HttpError(401); }),
+    status: 401,
+    isEmpty: (d) => d == null,
+    emptyText: "session expired",
+  },
+  {
+    name: "my-orders",
+    key: ["my-orders"],
+    server: vi.fn(async () => { throw new HttpError(401); }),
+    status: 401,
+    array: true,
+    isEmpty: (d) => (d?.length ?? 0) === 0,
+    emptyText: "you have no orders",
+  },
+  {
+    name: "nearby-sessions",
+    key: ["nearby-sessions", { sportId: null }],
+    server: vi.fn(async () => { throw new HttpError(401); }),
+    status: 401,
+    fallback: { items: [], nextCursor: null },
+    isEmpty: (d) => !d || (d.items?.length ?? 0) === 0,
+    emptyText: "no sessions",
+  },
+  {
+    name: "sports",
+    key: ["sports"],
+    server: vi.fn(async () => { throw new HttpError(403); }),
+    status: 403,
+    array: true,
+    isEmpty: (d) => (d?.length ?? 0) === 0,
+    emptyText: "no sports",
+  },
+];
+
+describe("Authenticated queries: 401 / 403 fallback contract", () => {
+  for (const c of CASES) {
+    it(`[${c.name}] resolves to safe empty state on ${c.status} (no error boundary)`, async () => {
+      const qc = makeClient();
+
+      const wrapped = c.array
+        ? withAuthFallbackArray<any>(c.server as any)
+        : c.fallback === undefined
+          ? withAuthFallback<any>(c.server as any)
+          : withAuthFallback<any>(c.server as any, () => c.fallback);
+
+      renderWith(
+        qc,
+        <GenericHarness
+          queryKey={c.key}
+          queryFn={wrapped as any}
+          isEmpty={c.isEmpty}
+          emptyText={c.emptyText}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText(c.emptyText)).toBeTruthy();
+      });
+
+      // Server fn called exactly once — no retry storm.
+      expect(c.server).toHaveBeenCalledTimes(1);
+      // Auth-lapse flag now set globally.
+      expect(isAuthLapsed()).toBe(true);
+    });
+  }
+
+  it("retry guard: lapse short-circuits subsequent queries until cleared", async () => {
+    const qc = makeClient();
+
+    const fnA = vi.fn(async () => {
+      throw new HttpError(401);
+    });
+    const fnB = vi.fn(async () => ["item"]);
+
+    const wrappedA = withAuthFallbackArray<string>(fnA as any);
+    const wrappedB = withAuthFallbackArray<string>(fnB as any);
+
+    // First call lapses.
+    await wrappedA();
+    expect(fnA).toHaveBeenCalledTimes(1);
+    expect(isAuthLapsed()).toBe(true);
+
+    // Second call short-circuits — returns [] WITHOUT firing the fn.
+    const result = await wrappedB();
+    expect(result).toEqual([]);
+    expect(fnB).toHaveBeenCalledTimes(0);
+
+    // Once auth recovers, queries fire again.
+    clearAuthLapse();
+    const result2 = await wrappedB();
+    expect(result2).toEqual(["item"]);
+    expect(fnB).toHaveBeenCalledTimes(1);
+  });
+
+  it("non-auth errors still throw normally (not silenced by fallback)", async () => {
+    const fn500 = vi.fn(async () => {
+      throw new HttpError(500);
+    });
+    const wrapped = withAuthFallbackArray<string>(fn500 as any);
+    await expect(wrapped()).rejects.toMatchObject({ status: 500 });
+    expect(isAuthLapsed()).toBe(false);
+  });
+});

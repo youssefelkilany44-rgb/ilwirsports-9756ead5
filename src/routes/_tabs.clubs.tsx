@@ -4,7 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, Search, Users, Crown, Loader2 } from "lucide-react";
 import { listClubs, listMyClubs } from "@/lib/clubs.functions";
-import { withAuthFallback } from "@/lib/query-client";
+import { withAuthFallbackArray } from "@/lib/query-client";
+import { useIsAuthLapsed } from "@/lib/auth-lapse";
+import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 
 export const Route = createFileRoute("/_tabs/clubs")({
   head: () => ({ meta: [{ title: "Clubs — ILWIR" }] }),
@@ -15,14 +17,15 @@ function ClubsPage() {
   const [search, setSearch] = useState("");
   const fetchMy = useServerFn(listMyClubs);
   const fetchAll = useServerFn(listClubs);
+  const lapsed = useIsAuthLapsed();
 
   const { data: myClubs, isLoading: loadingMine } = useQuery({
     queryKey: ["my-clubs"],
-    queryFn: withAuthFallback(() => fetchMy(), [] as any),
+    queryFn: withAuthFallbackArray<any>(() => fetchMy() as any),
   });
   const { data: all, isLoading } = useQuery({
     queryKey: ["clubs", search],
-    queryFn: withAuthFallback(() => fetchAll({ data: search ? { search } : {} }), [] as any),
+    queryFn: withAuthFallbackArray<any>(() => fetchAll({ data: search ? { search } : {} }) as any),
   });
 
   return (
@@ -101,6 +104,8 @@ function ClubsPage() {
           <div className="flex justify-center py-8 text-mist">
             <Loader2 className="h-5 w-5 animate-spin" />
           </div>
+        ) : lapsed && (all?.length ?? 0) === 0 ? (
+          <AuthLapseEmpty />
         ) : (all?.length ?? 0) === 0 ? (
           <p className="rounded-2xl border border-dashed border-border bg-card/50 p-6 text-center text-sm text-mist">
             No clubs yet. Be the first to start one.
