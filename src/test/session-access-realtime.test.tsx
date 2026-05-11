@@ -29,18 +29,15 @@ vi.mock("sonner", () => ({
 
 // Capture the realtime handler so the test can fire a synthetic INSERT.
 const channelHandlers: { cb: ((payload: any) => void) | null } = { cb: null };
-const removeChannel = vi.fn();
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     channel: (_n: string) => ({
       on: (_e: string, _filter: any, cb: (p: any) => void) => {
         channelHandlers.cb = cb;
-        return {
-          subscribe: () => ({ unsubscribe: () => {} }),
-        };
+        return { subscribe: () => ({ unsubscribe: () => {} }) };
       },
     }),
-    removeChannel,
+    removeChannel: () => {},
   },
 }));
 
