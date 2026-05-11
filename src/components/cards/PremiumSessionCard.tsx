@@ -43,6 +43,8 @@ import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { supabase } from "@/integrations/supabase/client";
+import { formatDistance, useDistanceStore } from "@/lib/distance";
+import { useGeoStore } from "@/lib/geo";
 
 export type PremiumSession = {
   id: string;
@@ -150,6 +152,17 @@ export function PremiumSessionCard({
   const palette = TONE[tone];
   const emoji = meta?.emoji ?? "🏆";
   const sportVariants = SPORT_MOTION[sportName];
+
+  // Distance preferences + GPS area for the right-aligned distance pill.
+  const distUnit = useDistanceStore((s) => s.unit);
+  const distPrecision = useDistanceStore((s) => s.precision);
+  const area = useGeoStore((g) => g.area);
+  const distanceLabel =
+    formatDistance(s.distance_km ?? null, {
+      unit: distUnit,
+      precision: distPrecision,
+      away: true,
+    }) ?? area ?? "Nearby";
 
   // Realtime joined count -----------------------------------------------------
   const [liveCount, setLiveCount] = React.useState<number>(s.joined_count ?? 0);
@@ -447,9 +460,9 @@ export function PremiumSessionCard({
                 color: "var(--card-glow)",
                 boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 28%, transparent)",
               }}
-              aria-label={s.distance_km != null ? `${s.distance_km.toFixed(1)} km away` : "Nearby"}
+              aria-label={distanceLabel}
             >
-              {s.distance_km != null ? `${s.distance_km.toFixed(1)} km away` : "Nearby"}
+              {distanceLabel}
               <ChevronRight className="h-3 w-3" />
             </span>
           </p>

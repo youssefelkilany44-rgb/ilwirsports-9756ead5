@@ -9,6 +9,7 @@ import { Search, Plus, MapPinned, Loader2, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { useGeoStore } from "@/lib/geo";
+import { useDistanceStore, type DistancePrecision, type DistanceUnit } from "@/lib/distance";
 import { supabase } from "@/integrations/supabase/client";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { useScrollFps } from "@/lib/perf";
@@ -87,6 +88,8 @@ function SessionsPage() {
   const [moreOpen, setMoreOpen] = useState<boolean>(false);
   const [query, setQuery] = useState("");
   const [showMap, setShowMap] = useState(false);
+  const [sortMode, setSortMode] = useState<"soonest" | "nearest">("soonest");
+  const distancePrefs = useDistanceStore();
   const highlightRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -262,7 +265,7 @@ function SessionsPage() {
 
   const list = useMemo<any[]>(() => {
     const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
-    return all.filter((s: any) => {
+    const filtered = all.filter((s: any) => {
       if (skill !== "any" && s.min_skill && s.min_skill !== skill) return false;
       if (gender !== "any" && s.gender && s.gender !== "any" && s.gender !== gender) return false;
       if (visibility !== "any" && s.visibility && s.visibility !== visibility) return false;
@@ -274,7 +277,17 @@ function SessionsPage() {
       }
       return true;
     });
-  }, [data, skill, gender, visibility, barakah, liveOnly]);
+    if (sortMode === "nearest") {
+      // Sessions without a known distance fall to the bottom so users always
+      // see geo-localized results first when they pick "Nearest".
+      return [...filtered].sort((a, b) => {
+        const da = a.distance_km ?? Number.POSITIVE_INFINITY;
+        const db = b.distance_km ?? Number.POSITIVE_INFINITY;
+        return da - db;
+      });
+    }
+    return filtered;
+  }, [data, skill, gender, visibility, barakah, liveOnly, sortMode]);
 
   const mapMarkers = useMemo(
     () =>
@@ -388,6 +401,45 @@ function SessionsPage() {
                 onClick={() => setGender(o.v as any)}
               >
                 {o.label}
+              </Pill>
+            ))}
+          </PillRow>
+
+          <PillRow className="mt-2">
+            <Pill
+              groupId="sort"
+              active={sortMode === "soonest"}
+              onClick={() => setSortMode("soonest")}
+            >
+              Soonest
+            </Pill>
+            <Pill
+              groupId="sort"
+              active={sortMode === "nearest"}
+              onClick={() => setSortMode("nearest")}
+            >
+              Nearest
+            </Pill>
+            <Divider />
+            {(["auto", "km", "mi"] as DistanceUnit[]).map((u) => (
+              <Pill
+                groupId="dist-unit"
+                key={u}
+                active={distancePrefs.unit === u}
+                onClick={() => distancePrefs.setUnit(u)}
+              >
+                {u === "auto" ? "Auto" : u.toUpperCase()}
+              </Pill>
+            ))}
+            <Divider />
+            {([0.1, 0.5, 1] as DistancePrecision[]).map((p) => (
+              <Pill
+                groupId="dist-precision"
+                key={p}
+                active={distancePrefs.precision === p}
+                onClick={() => distancePrefs.setPrecision(p)}
+              >
+                ±{p} km
               </Pill>
             ))}
           </PillRow>
