@@ -9,6 +9,9 @@ import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { getHomeFeed } from "@/lib/home.functions";
 import { normalizeHomeFeed, type HomeFeed } from "@/lib/home-feed";
 import { imgProps } from "@/lib/img";
+import { useAuth } from "@/lib/auth";
+import { isAuthError } from "@/lib/query-client";
+import { logQueryError } from "@/lib/query-logger";
 import {
   CheckCircle2,
   Trophy,
