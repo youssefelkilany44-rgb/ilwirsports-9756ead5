@@ -313,3 +313,40 @@ function Stat({
     </div>
   );
 }
+
+function DebugOverlayToggle() {
+  const [on, setOn] = useState(false);
+  useEffect(() => setOn(isAnalyticsDebugEnabled()), []);
+  const toggle = () => {
+    const next = !on;
+    setAnalyticsDebugEnabled(next);
+    setOn(next);
+  };
+  return (
+    <section className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="font-display text-sm font-semibold text-emerald-50">
+            Analytics debug overlay
+          </h2>
+          <p className="mt-1 text-xs text-emerald-200/60">
+            Show a floating panel of recent analytics events on every page. Stored
+            locally in this browser only.
+          </p>
+        </div>
+        <button
+          onClick={toggle}
+          aria-pressed={on}
+          className={
+            "inline-flex h-7 w-12 items-center rounded-full border transition " +
+            (on
+              ? "border-emerald-500 bg-emerald-500/30 justify-end"
+              : "border-emerald-900/60 bg-black/40 justify-start")
+          }
+        >
+          <span className="mx-0.5 h-6 w-6 rounded-full bg-emerald-100" />
+        </button>
+      </div>
+    </section>
+  );
+}
