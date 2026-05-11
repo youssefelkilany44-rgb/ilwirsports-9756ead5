@@ -84,21 +84,32 @@ function ProfilePage() {
       {/* Quick links */}
       <section className="mx-5 mt-4 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">
         {[
-          { icon: BarChart3, label: "Match history", value: "47 played" },
-          { icon: ImageIcon, label: "Gallery", value: "23 photos" },
-          { icon: Award, label: "ILWIR+ membership", value: "Active" },
-        ].map((row) => (
-          <button key={row.label} className="flex w-full items-center gap-3 px-4 py-4 text-left">
-            <div className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-core/15">
-              <row.icon className="h-4 w-4 text-emerald-glow" />
-            </div>
-            <div className="flex-1">
-              <p className="font-display text-sm font-semibold text-pearl">{row.label}</p>
-              <p className="text-[11px] text-mist">{row.value}</p>
-            </div>
-            <ChevronRight className="h-4 w-4 text-mist" />
-          </button>
-        ))}
+          { icon: BarChart3, label: "Match history", value: "47 played", to: null as null | "/gallery" },
+          { icon: ImageIcon, label: "Gallery", value: "Albums & media", to: "/gallery" as const },
+          { icon: Award, label: "ILWIR+ membership", value: "Active", to: null },
+        ].map((row) => {
+          const inner = (
+            <>
+              <div className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-core/15">
+                <row.icon className="h-4 w-4 text-emerald-glow" />
+              </div>
+              <div className="flex-1">
+                <p className="font-display text-sm font-semibold text-pearl">{row.label}</p>
+                <p className="text-[11px] text-mist">{row.value}</p>
+              </div>
+              <ChevronRight className="h-4 w-4 text-mist" />
+            </>
+          );
+          return row.to ? (
+            <Link key={row.label} to={row.to} className="flex w-full items-center gap-3 px-4 py-4 text-left">
+              {inner}
+            </Link>
+          ) : (
+            <button key={row.label} className="flex w-full items-center gap-3 px-4 py-4 text-left">
+              {inner}
+            </button>
+          );
+        })}
       </section>
 
       <div className="mx-5 mt-4">
