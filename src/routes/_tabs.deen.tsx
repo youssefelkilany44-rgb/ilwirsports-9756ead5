@@ -378,7 +378,7 @@ function DeenPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const weekly = data?.weekly ?? [];
-  const weekMax = useMemo(() => Math.max(5, ...weekly.map((w) => w.count)), [weekly]);
+  const weekMax = useMemo(() => Math.max(5, ...weekly.map((w: any) => w.count)), [weekly]);
 
   if (isLoading) return <DeenSkeleton />;
 
