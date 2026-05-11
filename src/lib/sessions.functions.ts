@@ -19,6 +19,9 @@ const SessionInput = z.object({
   visibility: z.enum(["public", "private", "club"]).default("public"),
   min_skill: z.enum(["beginner", "intermediate", "advanced", "pro"]).optional().nullable(),
   recurrence_rule: z.string().optional().nullable(),
+  game_template: z.enum(["casual", "king_stay", "league", "mini_playoff"]).optional().nullable(),
+  min_games_per_team: z.number().int().min(1).max(50).optional().nullable(),
+  include_host: z.boolean().optional().default(true),
 });
 
 export const createSession = createServerFn({ method: "POST" })
