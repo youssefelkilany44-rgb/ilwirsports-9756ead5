@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import useEmblaCarousel from "embla-carousel-react";
 import {
-  X,
   ChevronLeft,
   ChevronRight,
   Bookmark,
@@ -20,6 +19,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptics";
+import { PremiumSheet } from "@/components/ui/ilwir";
+import { tap, transitions } from "@/lib/motion";
 
 export type Dua = {
   id: string;
