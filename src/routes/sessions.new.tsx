@@ -805,33 +805,59 @@ function SettingsStep({
         </div>
       </Field>
 
-      {form.game_template && (
-        <Field label="Min games per team" hint="Each team is scheduled toward this minimum game target.">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
-            <button
-              type="button"
-              onClick={() =>
-                update({ min_games_per_team: Math.max(1, (Number(form.min_games_per_team) || 1) - 1) })
-              }
-              className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
-            >
-              <Minus className="h-4 w-4" />
-            </button>
-            <span className="font-display text-2xl font-bold text-pearl">
-              {form.min_games_per_team ?? 2}
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                update({ min_games_per_team: Math.min(50, (Number(form.min_games_per_team) || 1) + 1) })
-              }
-              className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
-        </Field>
-      )}
+      {form.game_template && (() => {
+        const n = Number(form.min_games_per_team);
+        const invalid =
+          form.min_games_per_team == null ||
+          !Number.isInteger(n) ||
+          n < 1 ||
+          n > 50;
+        return (
+          <Field
+            label="Min games per team"
+            hint="Each team is scheduled toward this minimum game target. Allowed: 1–50."
+            error={invalid ? "Min games per team must be a whole number between 1 and 50." : null}
+          >
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
+              <button
+                type="button"
+                onClick={() =>
+                  update({ min_games_per_team: Math.max(1, (Number(form.min_games_per_team) || 2) - 1) })
+                }
+                className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                step={1}
+                inputMode="numeric"
+                value={form.min_games_per_team ?? ""}
+                placeholder="2"
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "") return update({ min_games_per_team: null });
+                  const parsed = parseInt(v, 10);
+                  if (Number.isNaN(parsed)) return;
+                  update({ min_games_per_team: Math.max(1, Math.min(50, parsed)) });
+                }}
+                className="w-20 bg-transparent text-center font-display text-2xl font-bold text-pearl outline-none"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  update({ min_games_per_team: Math.min(50, (Number(form.min_games_per_team) || 1) + 1) })
+                }
+                className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+          </Field>
+        );
+      })()}
 
       <Field label="Player setup" hint={form.include_host ? `Host counts as 1. Total spots: ${form.capacity}` : `Host is excluded. Total with host: ${Number(form.capacity) + 1}`}>
         <div className="grid grid-cols-2 gap-1.5">
