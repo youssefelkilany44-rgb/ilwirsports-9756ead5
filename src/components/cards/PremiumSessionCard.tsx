@@ -334,7 +334,42 @@ export function PremiumSessionCard({
 
           <div className="min-w-0 flex-1">
             {/* Photo-1 style emoji-rich title line */}
-            <h3 className="font-display text-[15px] font-bold leading-tight text-pearl">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {s.ai_pick && (
+                <motion.span
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={transitions.spring}
+                  aria-label="AI recommended for you"
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em]"
+                  style={{
+                    background: "linear-gradient(135deg, color-mix(in oklab, var(--gold) 28%, transparent), color-mix(in oklab, var(--card-glow) 24%, transparent))",
+                    color: "var(--gold)",
+                    boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--gold) 40%, transparent)",
+                  }}
+                >
+                  <Wand2 className="h-2.5 w-2.5" /> AI Pick
+                </motion.span>
+              )}
+              <motion.span
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={transitions.spring}
+                aria-label={`Energy: ${eMeta.label}`}
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em]"
+                style={{ background: eMeta.bg, color: eMeta.fg }}
+              >
+                <Zap className="h-2.5 w-2.5" />
+                {eMeta.label}
+                {eMeta.pulse && (
+                  <span className="relative inline-flex h-1.5 w-1.5">
+                    <span className="absolute inset-0 rounded-full" style={{ background: eMeta.fg }} />
+                    <span className="absolute inset-0 animate-ping rounded-full" style={{ background: eMeta.fg }} />
+                  </span>
+                )}
+              </motion.span>
+            </div>
+            <h3 className="mt-1 font-display text-[15px] font-bold leading-tight text-pearl">
               <span aria-hidden className="mr-1">{emoji}</span>
               <span className="truncate">{s.title}</span>
             </h3>
