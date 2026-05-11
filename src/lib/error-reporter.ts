@@ -11,32 +11,61 @@ export type ReportPayload = {
 const recent = new Map<string, number>();
 const DEDUPE_MS = 30_000;
 
+/**
+ * Normalize a stack trace for fingerprinting:
+ *  - drop the leading message line
+ *  - strip URLs, query strings, and line:col suffixes
+ *  - keep only the top 5 frames
+ *  - lower-case + collapse whitespace
+ */
+export function normalizeStack(stack?: string | null): string {
+  if (!stack) return "";
+  const lines = stack.split("\n").map((l) => l.trim()).filter(Boolean);
+  // Drop the first line if it looks like a message ("TypeError: ...")
+  const frames = lines[0]?.match(/^[A-Z][\w]*Error/) ? lines.slice(1) : lines;
+  return frames
+    .slice(0, 5)
+    .map((f) =>
+      f
+        .replace(/https?:\/\/[^\s)]+/g, "")
+        .replace(/\?[^\s)]*/g, "")
+        .replace(/:\d+:\d+/g, "")
+        .replace(/\s+/g, " ")
+        .toLowerCase(),
+    )
+    .join(" | ");
+}
+
+export function buildDedupeKey(source: string, message: string, stack?: string | null): string {
+  const msg = (message || "").slice(0, 200);
+  const norm = normalizeStack(stack);
+  return `${source}::${msg}::${norm}`;
+}
+
 export async function reportClientError(p: ReportPayload): Promise<void> {
   try {
-    const key = `${p.source}::${p.message}`;
+    const dedupeKey = buildDedupeKey(p.source, p.message, p.stack);
     const now = Date.now();
-    const last = recent.get(key);
+    const last = recent.get(dedupeKey);
     if (last && now - last < DEDUPE_MS) return;
-    recent.set(key, now);
+    recent.set(dedupeKey, now);
 
     const { data: sess } = await supabase.auth.getSession();
-    const userId = sess.session?.user?.id ?? null;
     const sessionId = sess.session?.access_token
       ? sess.session.access_token.slice(-12)
       : null;
 
-    await supabase.from("client_errors").insert({
-      user_id: userId,
-      session_id: sessionId,
-      route: p.route ?? (typeof window !== "undefined" ? window.location.pathname : null),
-      source: p.source,
-      message: p.message.slice(0, 2000),
-      stack: p.stack ? p.stack.slice(0, 8000) : null,
-      user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
-      context: (p.context ?? {}) as any,
-    });
+    await supabase.rpc("report_client_error", {
+      _source: p.source,
+      _message: p.message.slice(0, 2000),
+      _stack: p.stack ? p.stack.slice(0, 8000) : null,
+      _route: p.route ?? (typeof window !== "undefined" ? window.location.pathname : null),
+      _user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+      _session_id: sessionId,
+      _context: (p.context ?? {}) as any,
+      _dedupe_key: dedupeKey,
+    } as any);
   } catch (e) {
-    // Don't let reporter errors break the app
     console.warn("[error-reporter] failed", e);
   }
 }
