@@ -47,6 +47,56 @@ function todayISO(offset = 0) {
   return d.toISOString().slice(0, 10);
 }
 
+// Tables where downstream triggers auto-insert extra rows on import
+const TRIGGER_CREATES_EXTRA: Record<string, string> = {
+  profiles: "handle_new_user (auth signup) creates a profile row",
+  user_roles: "handle_new_user assigns the default 'user' role",
+  club_members: "clubs_after_insert adds the owner as a member",
+  carts: "ensure_cart trigger creates a cart on first activity",
+};
+
+function breakdown(row: Row) {
+  const expected = row.expected;
+  const actual = row.actual ?? 0;
+  const isUpsert = row.conflict.includes("DO UPDATE");
+  const triggerNote = TRIGGER_CREATES_EXTRA[row.table];
+  const delta = actual - expected;
+  // imported rows that landed via DO NOTHING (new) or DO UPDATE (merged)
+  const imported = expected;
+  // positive deltas are most often trigger-created rows
+  const triggerCreated = triggerNote && delta > 0 ? Math.min(delta, expected) : 0;
+  const upserted = isUpsert ? expected : 0;
+  const doNothing = !isUpsert ? expected : 0;
+  const unaccounted = actual - imported - triggerCreated;
+  return { imported, doNothing, upserted, triggerCreated, unaccounted, triggerNote };
+}
+
+// Build the SQL/PostgREST equivalents used to reconcile a table
+function debugQueries(row: Row) {
+  return [
+    {
+      label: "Actual row count",
+      sql: `select count(*) from public.${row.table};`,
+      rest: `GET /rest/v1/${row.table}?select=*  (Prefer: count=exact, head)`,
+    },
+    {
+      label: "Expected baseline",
+      sql: `-- expected = ${row.expected} (from imported CSV: ${row.table}.csv)`,
+      rest: `Source: AUDIT_TABLES[${row.table}].expected`,
+    },
+    {
+      label: "Drilldown sample",
+      sql: `select * from public.${row.table} order by 1 limit 50;`,
+      rest: `GET /rest/v1/${row.table}?select=*&limit=50`,
+    },
+    {
+      label: "Latest created_at (batch detection)",
+      sql: `select min(created_at), max(created_at) from public.${row.table};`,
+      rest: `GET /rest/v1/${row.table}?select=created_at&order=created_at.desc&limit=1`,
+    },
+  ];
+}
+
 function ImportAuditPage() {
   const [rows, setRows] = useState<Row[]>(
     AUDIT_TABLES.map((t) => ({ ...t, actual: null, status: "pending" })),
