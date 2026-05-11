@@ -196,32 +196,6 @@ describe("Authenticated queries: 401 / 403 fallback contract", () => {
       expect(isAuthLapsed()).toBe(true);
     });
   }
-      // an error boundary, this would surface as an uncaught render.
-      const errors: unknown[] = [];
-      const origConsoleError = console.error;
-      console.error = (...args: unknown[]) => errors.push(args);
-
-      try {
-        renderWith(qc, ui);
-        // Wait past the loading state.
-        await waitFor(() => {
-          expect(screen.getByText(c.emptyText)).toBeTruthy();
-        });
-
-        // Server fn called exactly once — no retry storm.
-        expect(c.server).toHaveBeenCalledTimes(1);
-
-        // Auth-lapse flag now set globally.
-        expect(isAuthLapsed()).toBe(true);
-      } finally {
-        console.error = origConsoleError;
-      }
-
-      // No React error boundary / "HTTPError" / unhandled escape.
-      const joined = errors.map((a: any) => JSON.stringify(a)).join(" ");
-      expect(joined).not.toMatch(/error boundary|unhandled|HTTPError/i);
-    });
-  }
 
   it("retry guard: lapse short-circuits subsequent queries until cleared", async () => {
     const qc = makeClient();
