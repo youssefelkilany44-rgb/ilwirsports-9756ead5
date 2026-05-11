@@ -4,9 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight, Check, Loader2,
   Trophy, Goal, CircleDot, Target, Dribbble, Hand,
-  Footprints, Bike, Volleyball, Dumbbell, Mountain,
-  Waves, Swords, Crosshair, Flag, Snowflake, Anchor,
-  Gamepad2, Heart, TrendingUp, Zap,
+  Volleyball,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -36,32 +34,15 @@ type SportMeta = {
   emoji: string;
 };
 const sportsList: SportMeta[] = [
-  { name: "Football",      icon: Trophy,     desc: "11-a-side. The beautiful game.",   from: "#10b981", to: "#059669", emoji: "⚽" },
-  { name: "Futsal",        icon: Goal,       desc: "Fast 5-a-side indoor.",            from: "#f59e0b", to: "#ea580c", emoji: "🥅" },
-  { name: "Badminton",     icon: CircleDot,  desc: "Smashes & rallies.",               from: "#a78bfa", to: "#7c3aed", emoji: "🏸" },
-  { name: "Pickleball",    icon: Target,     desc: "Paddle court craze.",              from: "#84cc16", to: "#16a34a", emoji: "🥒" },
-  { name: "Basketball",    icon: Dribbble,   desc: "Hoops & fastbreaks.",              from: "#fb923c", to: "#dc2626", emoji: "🏀" },
-  { name: "Netball",       icon: Hand,       desc: "Pass, pivot, shoot.",              from: "#f472b6", to: "#db2777", emoji: "🏐" },
-  { name: "Running",       icon: Footprints, desc: "Roads, parks, dawns.",             from: "#fbbf24", to: "#f97316", emoji: "🏃" },
-  { name: "Cycling",       icon: Bike,       desc: "Long rides & sprints.",            from: "#22d3ee", to: "#0284c7", emoji: "🚴" },
-  { name: "Volleyball",    icon: Volleyball, desc: "Sets, spikes, blocks.",            from: "#fde047", to: "#f59e0b", emoji: "🏐" },
-  { name: "Gym/Fitness",   icon: Dumbbell,   desc: "Lift, train, recover.",            from: "#ef4444", to: "#991b1b", emoji: "💪" },
-  { name: "Hiking",        icon: Mountain,   desc: "Trails & summits.",                from: "#65a30d", to: "#15803d", emoji: "🥾" },
-  { name: "Tennis",        icon: CircleDot,  desc: "Serves & baseline duels.",         from: "#bef264", to: "#65a30d", emoji: "🎾" },
-  { name: "Table Tennis",  icon: Target,     desc: "Quick paddles, quicker points.",   from: "#f87171", to: "#dc2626", emoji: "🏓" },
-  { name: "Swimming",      icon: Waves,      desc: "Laps, strokes, stamina.",          from: "#38bdf8", to: "#0369a1", emoji: "🏊" },
-  { name: "Padel",         icon: CircleDot,  desc: "Glass-walled doubles.",            from: "#5eead4", to: "#0d9488", emoji: "🎾" },
-  { name: "Squash",        icon: CircleDot,  desc: "Four walls, fast feet.",           from: "#fdba74", to: "#c2410c", emoji: "🎾" },
-  { name: "Cricket",       icon: Target,     desc: "Bat, ball, boundary.",             from: "#facc15", to: "#a16207", emoji: "🏏" },
-  { name: "Rugby",         icon: Goal,       desc: "Brotherhood through contact.",     from: "#a3a3a3", to: "#404040", emoji: "🏉" },
-  { name: "Archery",       icon: Crosshair,  desc: "Bow, breath, bullseye.",           from: "#fca5a5", to: "#b91c1c", emoji: "🏹" },
-  { name: "Equestrian",    icon: Trophy,     desc: "Horse & rider as one.",            from: "#d6a77a", to: "#78350f", emoji: "🐎" },
-  { name: "Golf",          icon: Flag,       desc: "Fairways & focus.",                from: "#86efac", to: "#15803d", emoji: "⛳" },
-  { name: "Skating",       icon: Snowflake,  desc: "Glide, edge, flow.",               from: "#7dd3fc", to: "#1e40af", emoji: "⛸️" },
-  { name: "Martial Arts",  icon: Swords,     desc: "Discipline of the body.",          from: "#fb7185", to: "#9f1239", emoji: "🥋" },
-  { name: "Climbing",      icon: TrendingUp, desc: "Hold, reach, send.",               from: "#fdba74", to: "#9a3412", emoji: "🧗" },
-  { name: "Surfing",       icon: Anchor,     desc: "Read the wave, ride it.",          from: "#67e8f9", to: "#0e7490", emoji: "🏄" },
-  { name: "Skateboarding", icon: Zap,        desc: "Tricks, lines, flow.",             from: "#c084fc", to: "#6d28d9", emoji: "🛹" },
+  { name: "Badminton",   icon: CircleDot,  desc: "Smashes & rallies.",             from: "#a78bfa", to: "#7c3aed", emoji: "🏸" },
+  { name: "Basketball",  icon: Dribbble,   desc: "Hoops & fastbreaks.",            from: "#fb923c", to: "#dc2626", emoji: "🏀" },
+  { name: "Football",    icon: Trophy,     desc: "11-a-side. The beautiful game.", from: "#10b981", to: "#059669", emoji: "⚽" },
+  { name: "Futsal",      icon: Goal,       desc: "Fast 5-a-side indoor.",          from: "#f59e0b", to: "#ea580c", emoji: "🥅" },
+  { name: "Netball",     icon: Hand,       desc: "Pass, pivot, shoot.",            from: "#f472b6", to: "#db2777", emoji: "🏐" },
+  { name: "Padel",       icon: CircleDot,  desc: "Glass-walled doubles.",          from: "#5eead4", to: "#0d9488", emoji: "🎾" },
+  { name: "Pickleball",  icon: Target,     desc: "Paddle court craze.",            from: "#84cc16", to: "#16a34a", emoji: "🥒" },
+  { name: "Tennis",      icon: CircleDot,  desc: "Serves & baseline duels.",       from: "#bef264", to: "#65a30d", emoji: "🎾" },
+  { name: "Volleyball",  icon: Volleyball, desc: "Sets, spikes, blocks.",          from: "#fde047", to: "#f59e0b", emoji: "🏐" },
 ];
 const skills = ["beginner", "intermediate", "advanced", "pro"] as const;
 type SkillMeta = {
