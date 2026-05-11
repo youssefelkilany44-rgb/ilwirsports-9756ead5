@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { LiveNearYou } from "@/components/LiveNearYou";
@@ -38,36 +40,80 @@ function HomeRoute() {
 
 function HomeFallback({ error, reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const ctx = {
+    route: typeof window !== "undefined" ? window.location.pathname : "/",
+    userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "n/a",
+    timestamp: new Date().toISOString(),
+  };
   return (
-    <div className="mx-5 my-12 rounded-3xl border border-border bg-card p-6 text-center shadow-elegant">
-      <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-muted">
-        <AlertTriangle className="h-5 w-5 text-gold" />
+    <>
+      <div className="mx-5 my-12 rounded-3xl border border-border bg-card p-6 text-center shadow-elegant">
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-muted">
+          <AlertTriangle className="h-5 w-5 text-gold" />
+        </div>
+        <h2 className="mt-3 font-display text-lg font-bold text-pearl">We hit a snag loading your feed</h2>
+        <p className="mt-1 text-[12px] text-mist">The error has been reported. You can retry below.</p>
+        <pre className="mt-3 max-h-24 overflow-auto rounded-xl border border-border bg-graphite/60 p-2 text-left text-[10px] text-mist">
+          {error.message}
+        </pre>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <button
+            onClick={() => {
+              reset();
+              router.invalidate();
+            }}
+            className="rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-primary-foreground"
+          >
+            Try again
+          </button>
+          <button
+            onClick={() => setOpen(true)}
+            className="rounded-full border border-border bg-card px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl"
+          >
+            Error details
+          </button>
+          <Link
+            to="/sessions"
+            className="rounded-full border border-border bg-card px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl"
+          >
+            Browse sessions
+          </Link>
+        </div>
       </div>
-      <h2 className="mt-3 font-display text-lg font-bold text-pearl">We hit a snag loading your feed</h2>
-      <p className="mt-1 text-[12px] text-mist">The error has been reported. You can retry below.</p>
-      <pre className="mt-3 max-h-24 overflow-auto rounded-xl border border-border bg-graphite/60 p-2 text-left text-[10px] text-mist">
-        {error.message}
-      </pre>
-      <div className="mt-4 flex justify-center gap-2">
-        <button
-          onClick={() => {
-            reset();
-            router.invalidate();
-          }}
-          className="rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-primary-foreground"
-        >
-          Try again
-        </button>
-        <Link
-          to="/sessions"
-          className="rounded-full border border-border bg-card px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl"
-        >
-          Browse sessions
-        </Link>
-      </div>
-    </div>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Error details</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-[12px]">
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Message</p>
+              <p className="mt-1 break-words font-mono text-pearl">{error.message}</p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Stack trace</p>
+              <pre className="mt-1 max-h-64 overflow-auto rounded-md border border-border bg-graphite/60 p-2 font-mono text-[10px] text-mist">
+                {error.stack ?? "no stack available"}
+              </pre>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Report context</p>
+              <pre className="mt-1 max-h-32 overflow-auto rounded-md border border-border bg-graphite/60 p-2 font-mono text-[10px] text-mist">
+                {JSON.stringify({ source: "home-feed", ...ctx }, null, 2)}
+              </pre>
+            </div>
+            <p className="text-[10px] text-mist">
+              This information has been reported automatically. You can copy it for support.
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
+
 
 function fmtTime(iso: string) {
   try {
