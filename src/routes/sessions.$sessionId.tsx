@@ -103,16 +103,9 @@ function SessionDetailPage() {
       const r: any = await join({ data: { id: sessionId } });
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       if (r?.status === "waitlist") {
-        toast.success("Added to waitlist");
+        setJoinedScene("waitlist");
       } else {
-        toast.success("You're in. Bismillah!", {
-          action: {
-            label: "Open chat",
-            onClick: () =>
-              navigate({ to: "/sessions/$sessionId/chat", params: { sessionId } }),
-          },
-        });
-        navigate({ to: "/sessions/$sessionId/chat", params: { sessionId } });
+        setJoinedScene("joined");
       }
     } catch (e: any) {
       // Roll back optimistic update.
