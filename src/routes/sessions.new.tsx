@@ -1,7 +1,7 @@
-import { createFileRoute, redirect, useNavigate, Link } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate, useRouter, Link } from "@tanstack/react-router";
 import { ALLOWED_SPORTS, SPORT_META, getSportMeta } from "@/lib/allowed-sports";
-import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -85,33 +85,93 @@ function toLocalInput(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+const DRAFT_KEY = "ilwir:session-wizard-draft:v1";
+
+const DEFAULT_FORM = {
+  title: "",
+  description: "",
+  sport_id: null as string | null,
+  sport_name: null as string | null,
+  start_at: "",
+  end_at: "",
+  venue_name: "",
+  venue_address: "",
+  lat: null as number | null,
+  lng: null as number | null,
+  capacity: 12,
+  fee_mode: "free" as "free" | "split" | "fixed",
+  fee_cents: 0,
+  currency: "MYR" as (typeof CURRENCIES)[number],
+  visibility: "public" as "public" | "private" | "club",
+  min_skill: null as string | null,
+  access: "recommend" as "open" | "recommend" | "enforce",
+  gender: "mixed" as "mixed" | "men" | "women",
+  recurrence_rule: null as string | null,
+};
+
 function NewSessionPage() {
   const navigate = useNavigate();
+  const router = useRouter();
+  const qc = useQueryClient();
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [completion, setCompletion] = useState<{ id: string; title: string } | null>(null);
-  const [form, setForm] = useState<any>({
-    title: "",
-    description: "",
-    sport_id: null as string | null,
-    sport_name: null as string | null,
-    start_at: "",
-    end_at: "",
-    venue_name: "",
-    venue_address: "",
-    lat: null as number | null,
-    lng: null as number | null,
-    capacity: 12,
-    fee_mode: "free" as "free" | "split" | "fixed",
-    fee_cents: 0,
-    currency: "MYR" as (typeof CURRENCIES)[number],
-    visibility: "public" as "public" | "private" | "club",
-    min_skill: null as string | null,
-    access: "recommend" as "open" | "recommend" | "enforce",
-    gender: "mixed" as "mixed" | "men" | "women",
-    recurrence_rule: null as string | null,
-  });
+  // Live session id, set immediately after server returns — drives realtime slots indicator.
+  const [liveSessionId, setLiveSessionId] = useState<string | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const hydratedRef = useRef(false);
+  const [form, setForm] = useState<any>(DEFAULT_FORM);
   const update = (p: Partial<typeof form>) => setForm((f: any) => ({ ...f, ...p }));
+
+  // Restore draft on mount
+  useEffect(() => {
+    if (typeof window === "undefined" || hydratedRef.current) return;
+    hydratedRef.current = true;
+    try {
+      const raw = window.localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && parsed.form) {
+          setForm({ ...DEFAULT_FORM, ...parsed.form });
+          setStep(Math.min(STEPS.length - 1, Math.max(0, parsed.step ?? 0)));
+          setDraftRestored(true);
+        }
+      }
+    } catch {}
+  }, []);
+
+  // Persist draft (debounced via timeout)
+  useEffect(() => {
+    if (typeof window === "undefined" || !hydratedRef.current) return;
+    const t = window.setTimeout(() => {
+      try {
+        // skip empty drafts
+        const meaningful =
+          form.title || form.sport_id || form.start_at || form.lat || form.venue_address;
+        if (!meaningful) return;
+        window.localStorage.setItem(
+          DRAFT_KEY,
+          JSON.stringify({ form, step, savedAt: Date.now() }),
+        );
+      } catch {}
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [form, step]);
+
+  const clearDraft = () => {
+    try {
+      window.localStorage.removeItem(DRAFT_KEY);
+    } catch {}
+    setDraftRestored(false);
+  };
+
+  const discardDraft = () => {
+    clearDraft();
+    setForm(DEFAULT_FORM);
+    setStep(0);
+    toast.success("Draft cleared");
+  };
+
 
   const { data: sports } = useQuery({
     queryKey: ["sports", "wizard"],
@@ -195,29 +255,120 @@ function NewSessionPage() {
     if (!canAdvance(0)) return toast.error("Title, sport and start time are required");
     if (!canAdvance(1)) return toast.error("Pick a venue on the map");
     setSubmitting(true);
+
+    // Build optimistic row used to inject into list caches before the server responds.
+    const tempId = `optimistic-${Date.now()}`;
+    const optimisticRow: any = {
+      id: tempId,
+      title: form.title,
+      description: form.description || null,
+      sport_id: form.sport_id,
+      sports: form.sport_name ? { name: form.sport_name, slug: null } : null,
+      start_at: new Date(form.start_at).toISOString(),
+      end_at: form.end_at ? new Date(form.end_at).toISOString() : null,
+      venue_name: form.venue_name || null,
+      venue_address: form.venue_address || null,
+      lat: form.lat,
+      lng: form.lng,
+      capacity: Number(form.capacity) || 10,
+      fee_cents: form.fee_mode === "free" ? 0 : Number(form.fee_cents) || 0,
+      currency: form.currency,
+      visibility: form.visibility,
+      min_skill: form.min_skill === "any" ? null : form.min_skill,
+      status: "scheduled",
+      host_id: null,
+      club_id: null,
+      qr_token: null,
+      _optimistic: true,
+    };
+
+    // Optimistic injection — nearby list & my-sessions cache
+    const touchedKeys: any[] = [];
+    qc.getQueryCache()
+      .findAll({ queryKey: ["nearby-sessions"] })
+      .forEach((q) => {
+        const prev = q.state.data as any;
+        if (prev?.items) {
+          touchedKeys.push({ key: q.queryKey, prev });
+          qc.setQueryData(q.queryKey, { ...prev, items: [optimisticRow, ...prev.items] });
+        } else if (prev?.pages) {
+          touchedKeys.push({ key: q.queryKey, prev });
+          const pages = prev.pages.map((p: any, i: number) =>
+            i === 0 ? { ...p, items: [optimisticRow, ...(p.items ?? [])] } : p,
+          );
+          qc.setQueryData(q.queryKey, { ...prev, pages });
+        }
+      });
+    qc.getQueryCache()
+      .findAll({ queryKey: ["my-sessions"] })
+      .forEach((q) => {
+        const prev = q.state.data as any;
+        if (prev?.hosting) {
+          touchedKeys.push({ key: q.queryKey, prev });
+          qc.setQueryData(q.queryKey, { ...prev, hosting: [optimisticRow, ...prev.hosting] });
+        }
+      });
+
+    // Show cinematic completion immediately while server is in flight.
+    setCompletion({ id: tempId, title: form.title });
+
     try {
       const row: any = await create({
         data: {
           title: form.title,
           description: form.description || null,
           sport_id: form.sport_id,
-          start_at: new Date(form.start_at).toISOString(),
-          end_at: form.end_at ? new Date(form.end_at).toISOString() : null,
-          venue_name: form.venue_name || null,
-          venue_address: form.venue_address || null,
+          start_at: optimisticRow.start_at,
+          end_at: optimisticRow.end_at,
+          venue_name: optimisticRow.venue_name,
+          venue_address: optimisticRow.venue_address,
           lat: form.lat,
           lng: form.lng,
-          capacity: Number(form.capacity) || 10,
-          fee_cents: form.fee_mode === "free" ? 0 : Number(form.fee_cents) || 0,
+          capacity: optimisticRow.capacity,
+          fee_cents: optimisticRow.fee_cents,
           currency: form.currency,
           visibility: form.visibility,
           min_skill: form.min_skill === "any" ? null : form.min_skill,
           recurrence_rule: form.recurrence_rule,
         },
       });
+
+      // Replace optimistic id with real row in caches & seed the detail cache.
+      qc.getQueryCache()
+        .findAll({ queryKey: ["nearby-sessions"] })
+        .forEach((q) => {
+          const cur = q.state.data as any;
+          if (cur?.items) {
+            qc.setQueryData(q.queryKey, {
+              ...cur,
+              items: cur.items.map((x: any) => (x.id === tempId ? { ...row, sports: optimisticRow.sports } : x)),
+            });
+          } else if (cur?.pages) {
+            qc.setQueryData(q.queryKey, {
+              ...cur,
+              pages: cur.pages.map((p: any) => ({
+                ...p,
+                items: (p.items ?? []).map((x: any) =>
+                  x.id === tempId ? { ...row, sports: optimisticRow.sports } : x,
+                ),
+              })),
+            });
+          }
+        });
+      qc.setQueryData(["session", row.id], {
+        session: { ...row, sports: optimisticRow.sports },
+        participants: [],
+        host: null,
+      });
+
+      setLiveSessionId(row.id);
       setCompletion({ id: row.id, title: form.title });
+      clearDraft();
     } catch (e: any) {
-      toast.error(e.message ?? "Failed to create");
+      // Rollback optimistic injections
+      touchedKeys.forEach(({ key, prev }) => qc.setQueryData(key, prev));
+      setCompletion(null);
+      toast.error(e?.message ?? "Failed to create");
     } finally {
       setSubmitting(false);
     }
@@ -231,6 +382,14 @@ function NewSessionPage() {
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
   };
   const back = () => setStep((s) => Math.max(0, s - 1));
+
+  // Prefetch the session detail route as soon as the wizard is ready to submit.
+  useEffect(() => {
+    if (step === STEPS.length - 1) {
+      router.preloadRoute({ to: "/sessions" }).catch(() => {});
+    }
+  }, [step, router]);
+
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
@@ -303,6 +462,26 @@ function NewSessionPage() {
         ))}
       </div>
 
+      {draftRestored && (
+        <motion.div
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mx-5 mt-3 flex items-center gap-2 rounded-xl border border-gold/30 bg-gold/10 px-3 py-2"
+        >
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold" />
+          <p className="flex-1 text-[11px] text-pearl">
+            Picked up where you left off — your draft is restored.
+          </p>
+          <button
+            type="button"
+            onClick={discardDraft}
+            className="rounded-full border border-border bg-card/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition hover:text-pearl"
+          >
+            Discard
+          </button>
+        </motion.div>
+      )}
+
       <div className="relative z-10 px-5 pt-6">
         <AnimatePresence mode="wait">
           <motion.div
@@ -318,7 +497,14 @@ function NewSessionPage() {
             )}
             {step === 1 && <VenueStep form={form} update={update} />}
             {step === 2 && <SettingsStep form={form} update={update} sportMeta={sportMeta} />}
-            {step === 3 && <ReviewStep form={form} sportMeta={sportMeta} tagline={tagline} />}
+            {step === 3 && (
+              <ReviewStep
+                form={form}
+                sportMeta={sportMeta}
+                tagline={tagline}
+                liveSessionId={liveSessionId}
+              />
+            )}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -699,16 +885,60 @@ function ReviewStep({
   form,
   sportMeta,
   tagline,
+  liveSessionId,
 }: {
   form: any;
   sportMeta: ReturnType<typeof getSportMeta>;
   tagline: string;
+  liveSessionId: string | null;
 }) {
   const feeLabel =
     form.fee_mode === "free"
       ? "Free"
       : `${form.currency} ${(form.fee_cents / 100).toFixed(2)}${form.fee_mode === "split" ? " · split" : ""}`;
   const start = form.start_at ? new Date(form.start_at) : null;
+
+  // Live joined count — host counts as 1 by default; subscribes to realtime once a session exists.
+  const [joinedCount, setJoinedCount] = useState(1);
+  useEffect(() => {
+    if (!liveSessionId) {
+      setJoinedCount(1);
+      return;
+    }
+    let cancelled = false;
+    const refresh = async () => {
+      const { count } = await supabase
+        .from("session_participants")
+        .select("id", { count: "exact", head: true })
+        .eq("session_id", liveSessionId)
+        .eq("status", "joined");
+      if (!cancelled && typeof count === "number") setJoinedCount(count);
+    };
+    refresh();
+    const ch = supabase
+      .channel(`wizard-slots-${liveSessionId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_participants",
+          filter: `session_id=eq.${liveSessionId}`,
+        },
+        () => {
+          refresh();
+        },
+      )
+      .subscribe();
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(ch);
+    };
+  }, [liveSessionId]);
+
+  const remaining = Math.max(0, Number(form.capacity) - joinedCount);
+  const pct = Math.min(1, joinedCount / Math.max(1, Number(form.capacity)));
+
   return (
     <div className="space-y-4">
       <PremiumCard tone="emerald" pad="lg" className="relative overflow-hidden">
@@ -751,6 +981,44 @@ function ReviewStep({
           <Stat k="Skill" v={form.min_skill ?? "Any"} />
           <Stat k="Recurrence" v={RECURRENCE.find((r) => r.v === form.recurrence_rule)?.l ?? "One-off"} />
         </div>
+      </PremiumCard>
+
+      {/* Live remaining slots */}
+      <PremiumCard tone="emerald" pad="md" className="relative overflow-hidden">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="relative grid h-2 w-2 place-items-center">
+              <span className="absolute inset-0 animate-ping rounded-full bg-emerald-glow/60" />
+              <span className="relative h-2 w-2 rounded-full bg-emerald-glow" />
+            </span>
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+              {liveSessionId ? "Live · slots remaining" : "Slots opening"}
+            </p>
+          </div>
+          <motion.span
+            key={remaining}
+            initial={{ scale: 0.7, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: "spring", stiffness: 360, damping: 24 }}
+            className="font-display text-2xl font-bold text-pearl"
+          >
+            {remaining}
+            <span className="ml-1 text-[11px] font-semibold text-mist">/ {form.capacity}</span>
+          </motion.span>
+        </div>
+        <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-background/60">
+          <motion.div
+            className="h-full bg-gradient-emerald shadow-emerald-soft"
+            initial={false}
+            animate={{ width: `${pct * 100}%` }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          />
+        </div>
+        <p className="mt-2 text-[11px] text-mist">
+          {liveSessionId
+            ? `${joinedCount} player${joinedCount === 1 ? "" : "s"} in. Updates instantly as players tap join.`
+            : `You're in as host — ${remaining} spots will open the moment you publish.`}
+        </p>
       </PremiumCard>
 
       <PremiumCard tone="gold" pad="md" className="flex items-center gap-3">
