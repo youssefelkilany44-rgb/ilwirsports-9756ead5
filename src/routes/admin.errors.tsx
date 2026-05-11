@@ -1,0 +1,261 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Loader2, Search, RefreshCw, ChevronRight } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+export const Route = createFileRoute("/admin/errors")({
+  head: () => ({
+    meta: [{ title: "Client Errors · Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
+  }),
+  component: ClientErrorsPage,
+});
+
+type ErrRow = {
+  id: string;
+  source: string | null;
+  message: string;
+  stack: string | null;
+  route: string | null;
+  user_id: string | null;
+  session_id: string | null;
+  user_agent: string | null;
+  context: Record<string, unknown> | null;
+  occurrences: number;
+  first_seen_at: string;
+  last_seen_at: string;
+  created_at: string;
+};
+
+function todayMinus(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+function ClientErrorsPage() {
+  const [route, setRoute] = useState("");
+  const [userId, setUserId] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [from, setFrom] = useState(todayMinus(7));
+  const [to, setTo] = useState(todayMinus(0));
+  const [q, setQ] = useState("");
+  const [selected, setSelected] = useState<ErrRow | null>(null);
+
+  const { data, isLoading, refetch, isFetching } = useQuery({
+    queryKey: ["client_errors", { route, userId, sessionId, from, to, q }],
+    queryFn: async () => {
+      let query = supabase
+        .from("client_errors")
+        .select(
+          "id,source,message,stack,route,user_id,session_id,user_agent,context,occurrences,first_seen_at,last_seen_at,created_at",
+        )
+        .order("last_seen_at", { ascending: false })
+        .limit(500);
+      if (route) query = query.ilike("route", `%${route}%`);
+      if (userId) query = query.eq("user_id", userId);
+      if (sessionId) query = query.eq("session_id", sessionId);
+      if (q) query = query.ilike("message", `%${q}%`);
+      if (from) query = query.gte("last_seen_at", `${from}T00:00:00Z`);
+      if (to) query = query.lte("last_seen_at", `${to}T23:59:59Z`);
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data ?? []) as ErrRow[];
+    },
+  });
+
+  const totals = useMemo(() => {
+    const rows = data ?? [];
+    return {
+      groups: rows.length,
+      occurrences: rows.reduce((acc, r) => acc + (r.occurrences ?? 1), 0),
+      affectedUsers: new Set(rows.map((r) => r.user_id).filter(Boolean)).size,
+    };
+  }, [data]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setSelected(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-emerald-50">Client errors</h1>
+          <p className="text-[12px] text-emerald-200/60">
+            Frontend crashes captured from the app — grouped by source + message + normalized stack.
+          </p>
+        </div>
+        <button
+          onClick={() => refetch()}
+          className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+          Refresh
+        </button>
+      </header>
+
+      {/* Filters */}
+      <section className="grid grid-cols-1 gap-2 rounded-lg border border-emerald-300/10 bg-[#04141a] p-3 md:grid-cols-6">
+        <label className="flex items-center gap-1.5 rounded-md border border-emerald-300/10 bg-[#02080a] px-2">
+          <Search className="h-3.5 w-3.5 text-emerald-200/40" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search message…"
+            className="w-full bg-transparent py-1.5 text-[12px] text-emerald-50 placeholder:text-emerald-200/30 focus:outline-none"
+          />
+        </label>
+        <input
+          value={route}
+          onChange={(e) => setRoute(e.target.value)}
+          placeholder="Route (e.g. /)"
+          className="rounded-md border border-emerald-300/10 bg-[#02080a] px-2 py-1.5 text-[12px] text-emerald-50 placeholder:text-emerald-200/30"
+        />
+        <input
+          value={userId}
+          onChange={(e) => setUserId(e.target.value)}
+          placeholder="User ID (uuid)"
+          className="rounded-md border border-emerald-300/10 bg-[#02080a] px-2 py-1.5 text-[12px] font-mono text-emerald-50 placeholder:text-emerald-200/30"
+        />
+        <input
+          value={sessionId}
+          onChange={(e) => setSessionId(e.target.value)}
+          placeholder="Session ID (last 12 of token)"
+          className="rounded-md border border-emerald-300/10 bg-[#02080a] px-2 py-1.5 text-[12px] font-mono text-emerald-50 placeholder:text-emerald-200/30"
+        />
+        <input
+          type="date"
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+          className="rounded-md border border-emerald-300/10 bg-[#02080a] px-2 py-1.5 text-[12px] text-emerald-50"
+        />
+        <input
+          type="date"
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+          className="rounded-md border border-emerald-300/10 bg-[#02080a] px-2 py-1.5 text-[12px] text-emerald-50"
+        />
+      </section>
+
+      {/* Totals */}
+      <section className="grid grid-cols-3 gap-2">
+        <Stat label="Error groups" value={totals.groups} />
+        <Stat label="Total occurrences" value={totals.occurrences} />
+        <Stat label="Affected users" value={totals.affectedUsers} />
+      </section>
+
+      {/* Table */}
+      <section className="overflow-hidden rounded-lg border border-emerald-300/10 bg-[#04141a]">
+        {isLoading ? (
+          <div className="grid place-items-center py-16 text-emerald-200/60">
+            <Loader2 className="h-5 w-5 animate-spin" />
+          </div>
+        ) : (data ?? []).length === 0 ? (
+          <p className="py-16 text-center text-[12px] text-emerald-200/60">No errors match those filters.</p>
+        ) : (
+          <table className="w-full text-left text-[12px]">
+            <thead className="bg-[#02080a] text-[10px] uppercase tracking-[0.18em] text-emerald-200/50">
+              <tr>
+                <th className="px-3 py-2">Last seen</th>
+                <th className="px-3 py-2">Source</th>
+                <th className="px-3 py-2">Message</th>
+                <th className="px-3 py-2">Route</th>
+                <th className="px-3 py-2 text-right">Count</th>
+                <th className="px-3 py-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {(data ?? []).map((r) => (
+                <tr
+                  key={r.id}
+                  className="cursor-pointer border-t border-emerald-300/5 hover:bg-emerald-300/5"
+                  onClick={() => setSelected(r)}
+                >
+                  <td className="px-3 py-2 font-mono text-[11px] text-emerald-200/70">
+                    {new Date(r.last_seen_at).toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 text-emerald-300">{r.source ?? "—"}</td>
+                  <td className="max-w-[420px] truncate px-3 py-2 text-emerald-50">{r.message}</td>
+                  <td className="px-3 py-2 font-mono text-emerald-200/70">{r.route ?? "—"}</td>
+                  <td className="px-3 py-2 text-right font-mono text-emerald-50">{r.occurrences}</td>
+                  <td className="px-3 py-2 text-emerald-200/40">
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <Dialog open={!!selected} onOpenChange={(v) => !v && setSelected(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Error detail</DialogTitle>
+          </DialogHeader>
+          {selected && (
+            <div className="space-y-3 text-[12px]">
+              <Field k="Source" v={selected.source ?? "—"} />
+              <Field k="Message" v={selected.message} mono />
+              <Field k="Route" v={selected.route ?? "—"} mono />
+              <div className="grid grid-cols-2 gap-2">
+                <Field k="Occurrences" v={String(selected.occurrences)} />
+                <Field k="First seen" v={new Date(selected.first_seen_at).toLocaleString()} />
+                <Field k="Last seen" v={new Date(selected.last_seen_at).toLocaleString()} />
+                <Field k="User" v={selected.user_id ?? "anonymous"} mono />
+                <Field k="Session" v={selected.session_id ?? "—"} mono />
+              </div>
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">Stack</p>
+                <pre className="mt-1 max-h-72 overflow-auto rounded-md border border-emerald-300/10 bg-[#02080a] p-2 font-mono text-[10px] text-emerald-200/80">
+                  {selected.stack ?? "no stack"}
+                </pre>
+              </div>
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">Context</p>
+                <pre className="mt-1 max-h-40 overflow-auto rounded-md border border-emerald-300/10 bg-[#02080a] p-2 font-mono text-[10px] text-emerald-200/80">
+                  {JSON.stringify(selected.context ?? {}, null, 2)}
+                </pre>
+              </div>
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">User agent</p>
+                <p className="mt-1 break-words font-mono text-[11px] text-emerald-200/80">
+                  {selected.user_agent ?? "—"}
+                </p>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-lg border border-emerald-300/10 bg-[#04141a] p-3">
+      <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">{label}</p>
+      <p className="font-display text-2xl font-bold text-emerald-50">{value}</p>
+    </div>
+  );
+}
+
+function Field({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
+  return (
+    <div>
+      <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">{k}</p>
+      <p className={`mt-0.5 break-words text-emerald-50 ${mono ? "font-mono text-[11px]" : ""}`}>{v}</p>
+    </div>
+  );
+}
