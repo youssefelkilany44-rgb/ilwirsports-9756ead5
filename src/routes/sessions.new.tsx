@@ -837,6 +837,7 @@ function SettingsStep({
         </div>
       </Field>
 
+      <Field label="Fee">
         <div className="grid grid-cols-3 gap-1.5">
           {FEE_MODES.map((m) => (
             <Pill
