@@ -28,6 +28,7 @@ function NewClubPage() {
   const [description, setDescription] = useState("");
   const [sportId, setSportId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [completion, setCompletion] = useState<{ id: string; name: string } | null>(null);
 
   const { data: sports } = useQuery({
     queryKey: ["sports"],
