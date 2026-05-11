@@ -170,17 +170,45 @@ export function SessionDetailPage() {
   }
 
   const requestAccessFn = useServerFn(requestSessionAccess);
-  const [accessRequested, setAccessRequested] = useState(false);
+  const cancelAccessFn = useServerFn(cancelSessionAccessRequest);
+  const getMyAccessReqFn = useServerFn(getMySessionAccessRequest);
+  const isPrivateAccess = (s as any).access === "private";
+
+  const { data: myAccessReq } = useQuery({
+    queryKey: ["my-access-request", sessionId, me?.id],
+    queryFn: () => getMyAccessReqFn({ data: { session_id: sessionId } }),
+    enabled: !!me?.id && isPrivateAccess && me?.id !== s.host_id,
+  });
+  const myReqStatus = (myAccessReq as any)?.status as
+    | "pending"
+    | "approved"
+    | "rejected"
+    | "cancelled"
+    | undefined;
+
   async function doRequestAccess() {
     setActing(true);
     try {
       await requestAccessFn({ data: { session_id: sessionId } });
-      setAccessRequested(true);
       toast.success("Request sent", {
         description: "The host will review your request shortly.",
       });
+      qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me?.id] });
     } catch (e: any) {
       toast.error(e.message ?? "Could not send request");
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function doCancelRequest() {
+    setActing(true);
+    try {
+      await cancelAccessFn({ data: { session_id: sessionId } });
+      toast.success("Request withdrawn");
+      qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me?.id] });
+    } catch (e: any) {
+      toast.error(e.message ?? "Could not withdraw request");
     } finally {
       setActing(false);
     }
