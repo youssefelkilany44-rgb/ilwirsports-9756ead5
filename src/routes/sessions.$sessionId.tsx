@@ -24,6 +24,7 @@ import { CapacityBar } from "@/components/sessions/CapacityBar";
 import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingModal";
 import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
+import { PremiumButton } from "@/components/ui/ilwir";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -318,37 +319,21 @@ function SessionDetailPage() {
       <div className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 flex gap-2 border-t border-border bg-background/90 p-4 backdrop-blur">
         {isHost ? (
           <>
-            <button
-              onClick={doCancel}
-              disabled={acting || s.status === "cancelled"}
-              className="flex-1 rounded-full border border-destructive/40 bg-destructive/10 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-destructive disabled:opacity-50"
-            >
-              <Trash2 className="mr-1 inline h-3 w-3" /> Cancel session
-            </button>
-            <Link
-              to="/sessions/$sessionId/qr"
-              params={{ sessionId }}
-              className="flex-1 rounded-full bg-gradient-emerald py-3 text-center text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
-            >
-              Show QR
+            <PremiumButton variant="danger" size="md" onClick={doCancel} disabled={acting || s.status === "cancelled"} className="flex-1 uppercase tracking-[0.22em]">
+              <Trash2 className="h-3.5 w-3.5" /> Cancel
+            </PremiumButton>
+            <Link to="/sessions/$sessionId/qr" params={{ sessionId }} className="flex-1">
+              <PremiumButton variant="primary" size="md" className="w-full uppercase tracking-[0.22em]">Show QR</PremiumButton>
             </Link>
           </>
         ) : myPart ? (
-          <button
-            onClick={doLeave}
-            disabled={acting}
-            className="flex-1 rounded-full border border-border bg-card py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-50"
-          >
+          <PremiumButton variant="ghost" size="md" onClick={doLeave} loading={acting} disabled={acting} className="flex-1 uppercase tracking-[0.22em]">
             {myPart.status === "waitlist" ? "Leave waitlist" : "Leave session"}
-          </button>
+          </PremiumButton>
         ) : (
-          <button
-            onClick={() => setShowDua(true)}
-            disabled={acting || s.status === "cancelled"}
-            className="flex-1 rounded-full bg-gradient-emerald py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft disabled:opacity-50"
-          >
+          <PremiumButton variant="primary" size="md" onClick={() => setShowDua(true)} disabled={acting || s.status === "cancelled"} className="flex-1 uppercase tracking-[0.22em]">
             {joinedCount >= s.capacity ? "Join waitlist" : "Quick join"}
-          </button>
+          </PremiumButton>
         )}
       </div>
     </div>
