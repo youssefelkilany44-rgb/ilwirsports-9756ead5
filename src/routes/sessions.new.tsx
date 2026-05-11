@@ -941,18 +941,22 @@ function SettingsStep({
         )}
       </Field>
 
-      <Field label="Visibility">
-        <div className="grid grid-cols-3 gap-1.5">
-          {VIS.map((v) => (
-            <Pill
-              key={v.v}
-              active={form.visibility === v.v}
-              onClick={() => update({ visibility: v.v })}
-              icon={<v.icon className="h-3.5 w-3.5" />}
-            >
-              {v.l}
-            </Pill>
-          ))}
+      <Field label="Access">
+        <div className="grid grid-cols-2 gap-1.5">
+          <Pill
+            active={form.visibility === "public"}
+            onClick={() => update({ visibility: "public" })}
+            icon={<Globe2 className="h-3.5 w-3.5" />}
+          >
+            Open session
+          </Pill>
+          <Pill
+            active={form.visibility === "private"}
+            onClick={() => update({ visibility: "private" })}
+            icon={<Lock className="h-3.5 w-3.5" />}
+          >
+            Private
+          </Pill>
         </div>
       </Field>
 
