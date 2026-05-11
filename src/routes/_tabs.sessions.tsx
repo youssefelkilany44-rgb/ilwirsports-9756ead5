@@ -1,7 +1,8 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { Search, Plus, MapPinned, Loader2, MapPin, Users, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listNearbySessions } from "@/lib/sessions.functions";
@@ -58,9 +59,16 @@ function SessionsPage() {
   });
 
   const fetchNearby = useServerFn(listNearbySessions);
-  const { data: sessions, isLoading } = useQuery({
+  const {
+    data,
+    isLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: ["nearby-sessions", { sportId, fee, when, query, lat: geo.lat, lng: geo.lng }],
-    queryFn: () =>
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
       fetchNearby({
         data: {
           lat: geo.lat,
@@ -70,12 +78,20 @@ function SessionsPage() {
           fee,
           when,
           query: query || null,
-          limit: 60,
+          limit: 30,
+          cursor: pageParam,
         },
-      }),
+      }) as any,
+    getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
+    placeholderData: (prev) => prev,
+    staleTime: 30_000,
   });
 
-  const list = sessions ?? [];
+  const list = useMemo<any[]>(
+    () => (data?.pages ?? []).flatMap((p: any) => p?.items ?? []),
+    [data],
+  );
+
   const mapMarkers = useMemo(
     () =>
       list
@@ -83,6 +99,21 @@ function SessionsPage() {
         .map((s: any) => ({ id: s.id, lat: s.lat, lng: s.lng, title: s.title })),
     [list],
   );
+
+  // Sentinel-based infinite scroll.
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!sentinelRef.current || !hasNextPage) return;
+    const el = sentinelRef.current;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !isFetchingNextPage) fetchNextPage();
+      },
+      { rootMargin: "400px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, list.length]);
 
   useEffect(() => {
     if (!highlight || !list.length) return;
