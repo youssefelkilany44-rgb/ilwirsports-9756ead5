@@ -23,6 +23,7 @@ function CartPage() {
   const updateItem = useServerFn(updateCartItem);
   const qc = useQueryClient();
   const nav = useNavigate();
+  const lapsed = useIsAuthLapsed();
 
   const EMPTY_CART = { cartId: null, items: [], subtotal: 0, shipping: 0, total: 0 };
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
