@@ -37,9 +37,12 @@ import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
 import { Route as AdminRolesRouteImport } from './routes/admin.roles'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminQrRouteImport } from './routes/admin.qr'
+import { Route as AdminPermissionsTestRouteImport } from './routes/admin.permissions-test'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
+import { Route as AdminImportVerifyRouteImport } from './routes/admin.import-verify'
+import { Route as AdminImportAuditRouteImport } from './routes/admin.import-audit'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
 import { Route as TabsSessionsRouteImport } from './routes/_tabs.sessions'
@@ -192,6 +195,11 @@ const AdminQrRoute = AdminQrRouteImport.update({
   path: '/qr',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminPermissionsTestRoute = AdminPermissionsTestRouteImport.update({
+  id: '/permissions-test',
+  path: '/permissions-test',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
@@ -205,6 +213,16 @@ const AdminOrdersRoute = AdminOrdersRouteImport.update({
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminImportVerifyRoute = AdminImportVerifyRouteImport.update({
+  id: '/import-verify',
+  path: '/import-verify',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminImportAuditRoute = AdminImportAuditRouteImport.update({
+  id: '/import-audit',
+  path: '/import-audit',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
@@ -287,9 +305,12 @@ export interface FileRoutesByFullPath {
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/admin/import-audit': typeof AdminImportAuditRoute
+  '/admin/import-verify': typeof AdminImportVerifyRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/roles': typeof AdminRolesRoute
@@ -329,9 +350,12 @@ export interface FileRoutesByTo {
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/admin/import-audit': typeof AdminImportAuditRoute
+  '/admin/import-verify': typeof AdminImportVerifyRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/roles': typeof AdminRolesRoute
@@ -375,9 +399,12 @@ export interface FileRoutesById {
   '/_tabs/sessions': typeof TabsSessionsRoute
   '/_tabs/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/admin/import-audit': typeof AdminImportAuditRoute
+  '/admin/import-verify': typeof AdminImportVerifyRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/roles': typeof AdminRolesRoute
@@ -422,9 +449,12 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/store'
     | '/admin/analytics'
+    | '/admin/import-audit'
+    | '/admin/import-verify'
     | '/admin/login'
     | '/admin/orders'
     | '/admin/payments'
+    | '/admin/permissions-test'
     | '/admin/qr'
     | '/admin/reports'
     | '/admin/roles'
@@ -464,9 +494,12 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/store'
     | '/admin/analytics'
+    | '/admin/import-audit'
+    | '/admin/import-verify'
     | '/admin/login'
     | '/admin/orders'
     | '/admin/payments'
+    | '/admin/permissions-test'
     | '/admin/qr'
     | '/admin/reports'
     | '/admin/roles'
@@ -509,9 +542,12 @@ export interface FileRouteTypes {
     | '/_tabs/sessions'
     | '/_tabs/store'
     | '/admin/analytics'
+    | '/admin/import-audit'
+    | '/admin/import-verify'
     | '/admin/login'
     | '/admin/orders'
     | '/admin/payments'
+    | '/admin/permissions-test'
     | '/admin/qr'
     | '/admin/reports'
     | '/admin/roles'
@@ -758,6 +794,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminQrRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/permissions-test': {
+      id: '/admin/permissions-test'
+      path: '/permissions-test'
+      fullPath: '/admin/permissions-test'
+      preLoaderRoute: typeof AdminPermissionsTestRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/payments': {
       id: '/admin/payments'
       path: '/payments'
@@ -777,6 +820,20 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/admin/login'
       preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/import-verify': {
+      id: '/admin/import-verify'
+      path: '/import-verify'
+      fullPath: '/admin/import-verify'
+      preLoaderRoute: typeof AdminImportVerifyRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/import-audit': {
+      id: '/admin/import-audit'
+      path: '/import-audit'
+      fullPath: '/admin/import-audit'
+      preLoaderRoute: typeof AdminImportAuditRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/analytics': {
@@ -888,9 +945,12 @@ const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
 
 interface AdminRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
+  AdminImportAuditRoute: typeof AdminImportAuditRoute
+  AdminImportVerifyRoute: typeof AdminImportVerifyRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
+  AdminPermissionsTestRoute: typeof AdminPermissionsTestRoute
   AdminQrRoute: typeof AdminQrRoute
   AdminReportsRoute: typeof AdminReportsRoute
   AdminRolesRoute: typeof AdminRolesRoute
@@ -903,9 +963,12 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
+  AdminImportAuditRoute: AdminImportAuditRoute,
+  AdminImportVerifyRoute: AdminImportVerifyRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminOrdersRoute: AdminOrdersRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
+  AdminPermissionsTestRoute: AdminPermissionsTestRoute,
   AdminQrRoute: AdminQrRoute,
   AdminReportsRoute: AdminReportsRoute,
   AdminRolesRoute: AdminRolesRoute,
