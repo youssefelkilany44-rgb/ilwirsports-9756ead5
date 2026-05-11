@@ -107,10 +107,23 @@ function OnboardingPage() {
       };
     });
 
-  // Fire a one-time `onboarding_started` event the first time this page mounts
-  // for a given browser. Backstop is `trackOnce`'s localStorage key.
+  // Hardened `onboarding_started`: per-tab guard via sessionStorage + module
+  // ref, plus localStorage backstop via `trackOnce`. Cannot fire more than
+  // once per tab, even across remounts / fast-refresh.
+  const startedThisTab = useRef(false);
   useEffect(() => {
-    trackOnce("onboarding_started", "onboarding_started");
+    if (startedThisTab.current) return;
+    startedThisTab.current = true;
+    let firedInTab = false;
+    try {
+      firedInTab = sessionStorage.getItem("ilwir.onboarding.started") === "1";
+      if (!firedInTab) sessionStorage.setItem("ilwir.onboarding.started", "1");
+    } catch {
+      // storage unavailable — fall through; trackOnce still gates by browser
+    }
+    if (!firedInTab) {
+      trackOnce("onboarding_started", "onboarding_started");
+    }
   }, []);
 
   const total = 5;
@@ -119,6 +132,14 @@ function OnboardingPage() {
   // Dedupe step views and sports_shown across re-renders/back-forward navs.
   const seenSteps = useRef<Set<number>>(new Set());
   const shownSports = useRef(false);
+  // Per-step entry timestamps for `step_N_timing` events.
+  const stepEnteredAt = useRef<number>(Date.now());
+  const stepTimedFired = useRef<Set<number>>(new Set());
+  // Sport-selection lifecycle guards.
+  const sportSelectionStarted = useRef(false);
+  const sportSelectionCompleted = useRef(false);
+  const prevStep = useRef<number>(0);
+
   useEffect(() => {
     if (!seenSteps.current.has(step)) {
       seenSteps.current.add(step);
@@ -128,7 +149,29 @@ function OnboardingPage() {
       shownSports.current = true;
       track("onboarding_sports_shown", { sports: sportsList.map((s) => s.name) });
     }
-  }, [step]);
+    if (step === 1 && !sportSelectionStarted.current) {
+      sportSelectionStarted.current = true;
+      track("sport_selection_start", { available: sportsList.length });
+    }
+    // Fire timing for the step we just LEFT (prevStep), capped to once each.
+    const left = prevStep.current;
+    if (left !== step && !stepTimedFired.current.has(left)) {
+      const dur = Date.now() - stepEnteredAt.current;
+      stepTimedFired.current.add(left);
+      track(`step_${left + 1}_timing`, { step: left, duration_ms: dur });
+      // Sport picker complete fires the first time the user moves off step 1.
+      if (left === 1 && !sportSelectionCompleted.current) {
+        sportSelectionCompleted.current = true;
+        track("sport_selection_complete", {
+          selected_count: picked.sports.length,
+          sports: picked.sports,
+          duration_ms: dur,
+        });
+      }
+    }
+    stepEnteredAt.current = Date.now();
+    prevStep.current = step;
+  }, [step, picked.sports]);
 
   // Idempotency for completion: ref guards same-tab double-taps, the
   // `onboarded` profile flag guards reloads / different devices, and
