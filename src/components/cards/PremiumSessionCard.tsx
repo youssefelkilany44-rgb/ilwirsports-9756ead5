@@ -73,6 +73,7 @@ export type PremiumSession = {
   game_template?: "casual" | "king_stay" | "league" | "mini_playoff" | null;
   min_games_per_team?: number | null;
   include_host?: boolean | null;
+  play_format?: string | null;
   sports?: { name?: string | null; slug?: string | null } | null;
 };
 
