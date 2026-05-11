@@ -55,6 +55,16 @@ function NewTournament() {
 
   return (
     <div className="min-h-screen pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+      <CompletionScene
+        open={!!done}
+        tone="mixed"
+        eyebrow="Tournament live"
+        title={done ? `${done.name} is set.` : ""}
+        subtitle="The bracket is open. Invite teams and let the rivalry begin."
+        icon={Trophy}
+        autoCloseMs={1900}
+        onDone={() => done && nav({ to: "/tournaments/$tournamentId", params: { tournamentId: done.id } })}
+      />
       <div className="px-4 pt-6 flex items-center gap-3">
         <button onClick={() => history.back()} className="p-2 -ml-2">
           <ArrowLeft className="size-5" />
