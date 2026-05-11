@@ -509,14 +509,58 @@ export const requestSessionAccess = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message);
 
+    // Look up the requester's display name so the notification reads
+    // "Alex requested access" instead of a generic title.
+    const { data: prof } = await supabase
+      .from("profiles")
+      .select("display_name, username")
+      .eq("id", userId)
+      .maybeSingle();
+    const requesterName =
+      (prof as any)?.display_name ?? (prof as any)?.username ?? "Someone";
+
     await supabase.rpc("create_notification", {
       _user_id: sess.host_id,
       _type: "session_access_request",
-      _title: "New access request",
+      _title: `${requesterName} requested access`,
       _body: sess.title,
       _link: `/sessions/${data.session_id}`,
     });
     return row;
+  });
+
+export const getMySessionAccessRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: row, error } = await supabase
+      .from("session_access_requests")
+      .select("id, status, message, created_at, decided_at")
+      .eq("session_id", data.session_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const cancelSessionAccessRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { error } = await supabase
+      .from("session_access_requests")
+      .update({ status: "cancelled", decided_at: new Date().toISOString() })
+      .eq("session_id", data.session_id)
+      .eq("user_id", userId)
+      .eq("status", "pending");
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });
 
 export const listSessionAccessRequests = createServerFn({ method: "GET" })
