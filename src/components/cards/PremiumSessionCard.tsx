@@ -47,6 +47,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatDistance, useDistanceStore } from "@/lib/distance";
 import { useGeoStore } from "@/lib/geo";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
+import { AccessChip } from "@/components/sessions/AccessChip";
 
 export type PremiumSession = {
   id: string;
