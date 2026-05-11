@@ -204,10 +204,6 @@ export function PremiumSessionCard({
     ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)}`
     : "Free";
   const venueName = s.venue_name?.trim() || s.venue_address?.split(",")[0]?.trim() || "Venue TBD";
-  const venueArea =
-    s.venue_name && s.venue_address
-      ? s.venue_address.split(",").slice(1).join(",").trim() || s.venue_address.split(",")[0]?.trim() || null
-      : null;
 
   // Slots-left pill tone shifts as the session fills.
   const slotsTone = full
