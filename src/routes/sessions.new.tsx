@@ -255,10 +255,17 @@ function NewSessionPage() {
     return Number.isInteger(n) && n >= 1 && n <= 50;
   }
 
+  function playFormatRequired() {
+    return form.sport_name === "Football" || form.sport_name === "Futsal";
+  }
+  function playFormatValid() {
+    return !playFormatRequired() || !!form.play_format;
+  }
+
   function canAdvance(s: number) {
     if (s === 0) return !!form.title && !!form.sport_id && !!form.start_at;
     if (s === 1) return !!form.lat && !!form.lng;
-    if (s === 2) return form.capacity >= 2 && minGamesValid();
+    if (s === 2) return form.capacity >= 2 && minGamesValid() && playFormatValid();
     return true;
   }
 
@@ -266,6 +273,10 @@ function NewSessionPage() {
     if (!canAdvance(0)) return toast.error("Title, sport and start time are required");
     if (!canAdvance(1)) return toast.error("Pick a venue on the map");
     if (!minGamesValid()) return toast.error("Min games per team must be between 1 and 50");
+    if (!playFormatValid())
+      return toast.error(
+        `Pick a play format for your ${form.sport_name} session`,
+      );
     setSubmitting(true);
 
     // Build optimistic row used to inject into list caches before the server responds.
@@ -794,11 +805,11 @@ function SettingsStep({
 
       {(form.sport_name === "Football" || form.sport_name === "Futsal") && (
         <Field
-          label="Play format"
+          label="Play format *"
           hint={
             form.sport_name === "Football"
-              ? "Pick the on-pitch format — e.g. 5-a-side or full 11s."
-              : "Pick the futsal format — most courts run 5v5."
+              ? "Required — pick the on-pitch format (e.g. 5-a-side or full 11s)."
+              : "Required — pick the futsal format (most courts run 5v5)."
           }
         >
           <div className="grid grid-cols-4 gap-1.5">
@@ -809,14 +820,17 @@ function SettingsStep({
               <Pill
                 key={f}
                 active={form.play_format === f}
-                onClick={() =>
-                  update({ play_format: form.play_format === f ? null : f })
-                }
+                onClick={() => update({ play_format: f })}
               >
                 {f}
               </Pill>
             ))}
           </div>
+          {!form.play_format && (
+            <p className="mt-1.5 text-[11px] text-amber-300/80">
+              ⚠ Choose a play format to continue.
+            </p>
+          )}
         </Field>
       )}
 
