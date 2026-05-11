@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeHomeFeed } from "./home-feed";
+import { normalizeHomeFeed } from "@/lib/home-feed";
 
 describe("normalizeHomeFeed", () => {
   it("returns full empty shape for undefined input", () => {
