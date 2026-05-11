@@ -350,9 +350,20 @@ function SessionDetailPage() {
             {myPart.status === "waitlist" ? "Leave waitlist" : "Leave session"}
           </PremiumButton>
         ) : (
-          <PremiumButton variant="primary" size="md" onClick={() => setShowDua(true)} disabled={acting || s.status === "cancelled"} className="flex-1 uppercase tracking-[0.22em]">
-            {joinedCount >= s.capacity ? "Join waitlist" : "Quick join"}
-          </PremiumButton>
+          <div className="flex flex-1 flex-col gap-1">
+            <PremiumButton variant="primary" size="md" onClick={() => setShowDua(true)} disabled={acting || s.status === "cancelled"} className="w-full uppercase tracking-[0.22em]">
+              {joinedCount >= s.capacity
+                ? "Join waitlist"
+                : s.visibility === "public"
+                  ? "Request to Join"
+                  : "Request to Join"}
+            </PremiumButton>
+            {s.fee_cents > 0 && (
+              <span className="text-center text-[11px] text-mist">
+                Join cost: {s.currency} {(s.fee_cents / 100).toFixed(2)} per person
+              </span>
+            )}
+          </div>
         )}
       </div>
     </div>
