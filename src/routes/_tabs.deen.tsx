@@ -305,15 +305,66 @@ function DeenPage() {
   const duas = (data?.duas ?? []) as Dua[];
   const bookmarks = new Set<string>(data?.bookmarks ?? []);
 
+  // Celebrate streak milestone changes with a stronger pulse (bypasses cooldown).
+  const lastStreakRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (lastStreakRef.current === null) {
+      lastStreakRef.current = streak;
+      return;
+    }
+    if (streak > lastStreakRef.current) {
+      milestoneHaptic([14, 50, 20, 50, 28]);
+    }
+    lastStreakRef.current = streak;
+  }, [streak]);
+
+  // Celebrate hitting the dhikr target.
+  const lastDhikrTargetHit = useRef(false);
+  useEffect(() => {
+    const hit = dhikrTarget > 0 && dhikr >= dhikrTarget;
+    if (hit && !lastDhikrTargetHit.current) {
+      milestoneHaptic([12, 40, 18, 40, 24]);
+    }
+    lastDhikrTargetHit.current = hit;
+  }, [dhikr, dhikrTarget]);
+
   const [cardIdx, setCardIdx] = useState(0);
   const activeCard = cards[cardIdx % Math.max(1, cards.length)];
 
   const [duaOpen, setDuaOpen] = useState(false);
-  const [duaInitialCategory, setDuaInitialCategory] = useState<DuaCategoryKey>("all");
+  const [duaInitialCategory, setDuaInitialCategory] = useState<DuaCategoryKey>(
+    (settings?.last_dua_category as DuaCategoryKey) ?? "all",
+  );
+  const [duaInitialIndex, setDuaInitialIndex] = useState<number>(settings?.last_dua_index ?? 0);
+  // Sync resume state once when settings first land.
+  const resumeHydrated = useRef(false);
+  useEffect(() => {
+    if (resumeHydrated.current) return;
+    if (!settings) return;
+    resumeHydrated.current = true;
+    setDuaInitialCategory((settings.last_dua_category as DuaCategoryKey) ?? "all");
+    setDuaInitialIndex(settings.last_dua_index ?? 0);
+  }, [settings]);
+
   const featuredDua = duas[0];
   const openDuas = (category: DuaCategoryKey) => {
     setDuaInitialCategory(category);
+    // Resume index only when reopening the same category we left off in.
+    if (settings && category === (settings.last_dua_category as DuaCategoryKey)) {
+      setDuaInitialIndex(settings.last_dua_index ?? 0);
+    } else {
+      setDuaInitialIndex(0);
+    }
     setDuaOpen(true);
+  };
+
+  // Debounced persistence of the last opened dua position.
+  const duaPersistTimer = useRef<number | null>(null);
+  const persistDuaPosition = (patch: Partial<DeenSettings>) => {
+    if (duaPersistTimer.current) window.clearTimeout(duaPersistTimer.current);
+    duaPersistTimer.current = window.setTimeout(() => {
+      settingsMut.mutate(patch);
+    }, 500);
   };
 
   const [settingsOpen, setSettingsOpen] = useState(false);
