@@ -49,6 +49,7 @@ function SessionDetailPage() {
   const qc = useQueryClient();
   const [showDua, setShowDua] = useState(false);
   const [acting, setActing] = useState(false);
+  const [joinedScene, setJoinedScene] = useState<"joined" | "waitlist" | null>(null);
 
   const fetchDetail = useServerFn(getSessionDetail);
   const join = useServerFn(joinSession);
