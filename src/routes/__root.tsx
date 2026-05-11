@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
+import { reportClientError } from "@/lib/error-reporter";
 
 import appCss from "../styles.css?url";
 
