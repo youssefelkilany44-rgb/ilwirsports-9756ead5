@@ -16,7 +16,18 @@ import { evaluateInviteState } from "@/lib/session-access";
  * the host revoke or resend (re-issue) any invite. Mirrors the SQL gate so
  * the surfaced state is honest about expiry/revocation.
  */
-export function SessionInvitesSection({ sessionId }: { sessionId: string }) {
+export function SessionInvitesSection({
+  sessionId,
+  isHost = true,
+}: {
+  sessionId: string;
+  /**
+   * Defense-in-depth gate. Even though the route only mounts this section
+   * for hosts, the component itself refuses to load or render invite data
+   * when called with `isHost={false}` and surfaces an access-denied UI.
+   */
+  isHost?: boolean;
+}) {
   const qc = useQueryClient();
   const listFn = useServerFn(listSessionInvites);
   const createFn = useServerFn(createSessionInvite);
@@ -25,6 +36,7 @@ export function SessionInvitesSection({ sessionId }: { sessionId: string }) {
   const { data: invites = [], isLoading, refetch } = useQuery({
     queryKey: ["session-invites", sessionId],
     queryFn: () => listFn({ data: { session_id: sessionId } }),
+    enabled: isHost,
   });
 
   const linkOrigin = useMemo(
