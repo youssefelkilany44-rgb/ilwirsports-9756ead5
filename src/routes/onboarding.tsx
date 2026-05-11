@@ -63,6 +63,21 @@ const sportsList: SportMeta[] = [
   { name: "Skateboarding", icon: Zap,        desc: "Tricks, lines, flow.",             from: "#c084fc", to: "#6d28d9", emoji: "🛹" },
 ];
 const skills = ["beginner", "intermediate", "advanced", "pro"] as const;
+type SkillMeta = {
+  name: typeof skills[number];
+  label: string;
+  desc: string;
+  from: string;
+  to: string;
+  emoji: string;
+  level: number; // 1..4 bars
+};
+const skillMeta: SkillMeta[] = [
+  { name: "beginner",     label: "Beginner",     desc: "Just lacing up. Learning the ropes.",     from: "#34d399", to: "#059669", emoji: "🌱", level: 1 },
+  { name: "intermediate", label: "Intermediate", desc: "Solid fundamentals. Playing weekly.",      from: "#38bdf8", to: "#0369a1", emoji: "⚡", level: 2 },
+  { name: "advanced",     label: "Advanced",     desc: "Sharp technique. Competing seriously.",    from: "#a78bfa", to: "#6d28d9", emoji: "🔥", level: 3 },
+  { name: "pro",          label: "Pro",          desc: "Elite tier. Train, perform, dominate.",    from: "#fbbf24", to: "#b45309", emoji: "👑", level: 4 },
+];
 const positions = ["GK", "DF", "MF", "FW", "Any"];
 const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
 
@@ -348,22 +363,16 @@ function OnboardingPage() {
 
             {step === 2 && (
               <Step title="Skill level" sub="Be honest. Workrate beats hype.">
-                <div className="space-y-2">
-                  {skills.map((s) => {
-                    const on = picked.skill === s;
-                    return (
-                      <button
-                        key={s}
-                        onClick={() => setPicked({ ...picked, skill: s })}
-                        className={cn(
-                          "w-full rounded-2xl border px-4 py-4 text-left text-sm font-semibold capitalize transition",
-                          on ? "border-emerald-core bg-emerald-core/15 text-emerald-glow" : "border-border bg-card text-pearl",
-                        )}
-                      >
-                        {s}
-                      </button>
-                    );
-                  })}
+                <div className="space-y-2.5">
+                  {skillMeta.map((m, i) => (
+                    <SkillCard
+                      key={m.name}
+                      meta={m}
+                      selected={picked.skill === m.name}
+                      onSelect={() => setPicked({ ...picked, skill: m.name })}
+                      index={i}
+                    />
+                  ))}
                 </div>
               </Step>
             )}
@@ -618,6 +627,207 @@ function SportTile({
         </span>
         <span className="mt-0.5 block text-[11px] leading-snug text-mist">
           {sport.desc}
+        </span>
+      </span>
+    </motion.button>
+  );
+}
+
+/**
+ * Premium skill card — animated tap ripple, per-tier gradient identity,
+ * progression bar that fills with a spring, glow pulse, and check stamp.
+ */
+function SkillCard({
+  meta,
+  selected,
+  onSelect,
+  index,
+}: {
+  meta: SkillMeta;
+  selected: boolean;
+  onSelect: () => void;
+  index: number;
+}) {
+  const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
+
+  const handleTap = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (selected) return onSelect();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const id = Date.now() + Math.random();
+    setRipples((r) => [...r, { id, x: e.clientX - rect.left, y: e.clientY - rect.top }]);
+    setTimeout(() => setRipples((r) => r.filter((p) => p.id !== id)), 700);
+    onSelect();
+  };
+
+  return (
+    <motion.button
+      type="button"
+      onClick={handleTap}
+      initial={{ opacity: 0, y: 14 }}
+      animate={{
+        opacity: 1,
+        y: selected ? -2 : 0,
+        scale: selected ? 1.015 : 1,
+      }}
+      transition={{
+        delay: Math.min(index * 0.05, 0.2),
+        type: "spring",
+        stiffness: 320,
+        damping: 22,
+      }}
+      whileTap={{ scale: 0.97 }}
+      whileHover={{ y: -2 }}
+      aria-pressed={selected}
+      className={cn(
+        "group relative isolate flex w-full items-center gap-4 overflow-hidden rounded-2xl border px-4 py-4 text-left",
+        "transition-[border-color,box-shadow] duration-300 ease-out",
+        selected
+          ? "border-transparent text-pearl"
+          : "border-border bg-card hover:border-emerald-core/40",
+      )}
+      style={
+        selected
+          ? {
+              backgroundImage: `linear-gradient(135deg, ${meta.from}26, ${meta.to}40)`,
+              boxShadow: `0 0 0 1px ${meta.from}66, 0 14px 38px -14px ${meta.to}aa, inset 0 1px 0 ${meta.from}33`,
+            }
+          : undefined
+      }
+    >
+      {/* Soft glow pulse on select */}
+      <AnimatePresence>
+        {selected && (
+          <motion.span
+            aria-hidden
+            key="glow"
+            initial={{ opacity: 0.7, scale: 0.6 }}
+            animate={{ opacity: 0, scale: 1.3 }}
+            transition={{ duration: 0.75, ease: "easeOut" }}
+            className="pointer-events-none absolute -inset-1 -z-10 rounded-3xl blur-2xl"
+            style={{ background: `radial-gradient(closest-side, ${meta.from}80, transparent 70%)` }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Ripple stack */}
+      <span className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-2xl">
+        <AnimatePresence>
+          {ripples.map((r) => (
+            <motion.span
+              key={r.id}
+              initial={{ opacity: 0.45, scale: 0 }}
+              animate={{ opacity: 0, scale: 5 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.65, ease: "easeOut" }}
+              style={{
+                left: r.x - 50,
+                top: r.y - 50,
+                background: `radial-gradient(circle, ${meta.from} 0%, transparent 70%)`,
+              }}
+              className="absolute h-24 w-24 rounded-full"
+            />
+          ))}
+        </AnimatePresence>
+      </span>
+
+      {/* Emoji medallion */}
+      <motion.span
+        animate={
+          selected
+            ? { rotate: [0, -12, 10, 0], scale: [1, 1.2, 1.08] }
+            : { rotate: 0, scale: 1 }
+        }
+        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        className={cn(
+          "relative grid h-12 w-12 shrink-0 place-items-center rounded-xl text-2xl",
+          "transition-shadow duration-300",
+          selected ? "shadow-lg" : "bg-muted",
+        )}
+        style={
+          selected
+            ? {
+                backgroundImage: `linear-gradient(135deg, ${meta.from}, ${meta.to})`,
+                boxShadow: `0 8px 22px -8px ${meta.to}cc, inset 0 1px 0 #ffffff33`,
+              }
+            : undefined
+        }
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "transition-all duration-300",
+            selected ? "drop-shadow-[0_2px_4px_rgba(0,0,0,0.4)]" : "opacity-80 grayscale",
+          )}
+        >
+          {meta.emoji}
+        </span>
+      </motion.span>
+
+      {/* Body */}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between gap-2">
+          <span
+            className="font-display text-base font-bold text-pearl"
+            style={selected ? { textShadow: `0 0 18px ${meta.from}80` } : undefined}
+          >
+            {meta.label}
+          </span>
+          <AnimatePresence>
+            {selected && (
+              <motion.span
+                key="check"
+                initial={{ scale: 0, rotate: -90, opacity: 0 }}
+                animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                exit={{ scale: 0, opacity: 0 }}
+                transition={{ type: "spring", stiffness: 500, damping: 18 }}
+                className="grid h-5 w-5 place-items-center rounded-full"
+                style={{
+                  backgroundImage: `linear-gradient(135deg, ${meta.from}, ${meta.to})`,
+                  boxShadow: `0 4px 12px -2px ${meta.to}aa`,
+                }}
+              >
+                <Check className="h-3 w-3 text-white" strokeWidth={3} />
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </span>
+        <span className="mt-0.5 block text-[11px] leading-snug text-mist">
+          {meta.desc}
+        </span>
+
+        {/* Progression bars */}
+        <span className="mt-2 flex items-center gap-1">
+          {[1, 2, 3, 4].map((i) => {
+            const filled = i <= meta.level;
+            return (
+              <motion.span
+                key={i}
+                aria-hidden
+                initial={false}
+                animate={{
+                  opacity: filled ? 1 : 0.25,
+                  scaleY: selected && filled ? [1, 1.4, 1] : 1,
+                }}
+                transition={{
+                  delay: selected ? i * 0.06 : 0,
+                  duration: 0.45,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="h-1.5 flex-1 origin-bottom rounded-full"
+                style={{
+                  background: filled
+                    ? selected
+                      ? `linear-gradient(90deg, ${meta.from}, ${meta.to})`
+                      : `linear-gradient(90deg, ${meta.from}aa, ${meta.to}aa)`
+                    : "hsl(var(--muted))",
+                  boxShadow:
+                    selected && filled
+                      ? `0 0 12px -2px ${meta.from}cc`
+                      : undefined,
+                }}
+              />
+            );
+          })}
         </span>
       </span>
     </motion.button>
