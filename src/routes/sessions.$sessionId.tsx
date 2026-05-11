@@ -217,16 +217,32 @@ export function SessionDetailPage() {
           {s.title}
         </h1>
         {isHost && (
-          <Link
-            to="/sessions/$sessionId/qr"
-            params={{ sessionId }}
-            className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-emerald-glow"
-            aria-label="Show QR"
-          >
-            <QrCode className="h-4 w-4" />
-          </Link>
+          <>
+            <button
+              onClick={() => setShowPrivacy(true)}
+              className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-pearl"
+              aria-label="Manage privacy"
+            >
+              <ShieldCheck className="h-4 w-4" />
+            </button>
+            <Link
+              to="/sessions/$sessionId/qr"
+              params={{ sessionId }}
+              className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-emerald-glow"
+              aria-label="Show QR"
+            >
+              <QrCode className="h-4 w-4" />
+            </Link>
+          </>
         )}
       </header>
+      <PrivacyManagerSheet
+        sessionId={sessionId}
+        visibility={(s.visibility ?? "public") as any}
+        open={showPrivacy}
+        onClose={() => setShowPrivacy(false)}
+        onChanged={() => qc.invalidateQueries({ queryKey: ["session", sessionId] })}
+      />
 
       <section className="px-5 pt-4">
         <div className="rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant">
