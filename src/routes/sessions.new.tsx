@@ -107,6 +107,9 @@ const DEFAULT_FORM = {
   access: "recommend" as "open" | "recommend" | "enforce",
   gender: "mixed" as "mixed" | "men" | "women",
   recurrence_rule: null as string | null,
+  game_template: null as null | "casual" | "king_stay" | "league" | "mini_playoff",
+  min_games_per_team: null as number | null,
+  include_host: true,
 };
 
 function NewSessionPage() {
