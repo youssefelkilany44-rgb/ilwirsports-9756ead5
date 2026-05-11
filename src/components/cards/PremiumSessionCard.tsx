@@ -263,6 +263,9 @@ export function PremiumSessionCard({
   const templateLabel =
     (s.game_template && TEMPLATE_LABEL[s.game_template]) || "Open Format";
   chipList.push({ label: templateLabel, tone: "template" });
+  if (s.play_format) {
+    chipList.push({ label: s.play_format, tone: "template" });
+  }
   if (s.min_games_per_team && s.min_games_per_team > 0) {
     chipList.push({
       label: `Min ${s.min_games_per_team} ${s.min_games_per_team === 1 ? "Game" : "Games"}/Team`,
