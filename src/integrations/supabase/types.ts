@@ -1534,6 +1534,10 @@ export type Database = {
           dhikr_target: number
           dua_reminder_enabled: boolean
           dua_reminder_time: string
+          dua_swipe_sensitivity: string
+          haptic_enabled: boolean
+          last_dua_category: string
+          last_dua_index: number
           prayer_reminder_enabled: boolean
           prayer_reminder_time: string
           reminders_enabled: boolean
@@ -1547,6 +1551,10 @@ export type Database = {
           dhikr_target?: number
           dua_reminder_enabled?: boolean
           dua_reminder_time?: string
+          dua_swipe_sensitivity?: string
+          haptic_enabled?: boolean
+          last_dua_category?: string
+          last_dua_index?: number
           prayer_reminder_enabled?: boolean
           prayer_reminder_time?: string
           reminders_enabled?: boolean
@@ -1560,6 +1568,10 @@ export type Database = {
           dhikr_target?: number
           dua_reminder_enabled?: boolean
           dua_reminder_time?: string
+          dua_swipe_sensitivity?: string
+          haptic_enabled?: boolean
+          last_dua_category?: string
+          last_dua_index?: number
           prayer_reminder_enabled?: boolean
           prayer_reminder_time?: string
           reminders_enabled?: boolean
