@@ -425,22 +425,62 @@ export function SessionDetailPage() {
           <PremiumButton variant="ghost" size="md" onClick={doLeave} loading={acting} disabled={acting} className="flex-1 uppercase tracking-[0.22em]">
             {myPart.status === "waitlist" ? "Leave waitlist" : "Leave session"}
           </PremiumButton>
-        ) : (
-          <div className="flex flex-1 flex-col gap-1">
-            <PremiumButton variant="primary" size="md" onClick={() => setShowDua(true)} disabled={acting || s.status === "cancelled"} className="w-full uppercase tracking-[0.22em]">
-              {joinedCount >= s.capacity
-                ? "Join waitlist"
-                : s.visibility === "public"
-                  ? "Request to Join"
-                  : "Request to Join"}
-            </PremiumButton>
-            {s.fee_cents > 0 && (
-              <span className="text-center text-[11px] text-mist">
-                Join cost: {s.currency} {(s.fee_cents / 100).toFixed(2)} per person
-              </span>
-            )}
-          </div>
-        )}
+        ) : (() => {
+            const access = evaluateSessionAccess({
+              visibility: s.visibility,
+              hostId: s.host_id,
+              clubId: s.club_id,
+              userId: me?.id ?? null,
+              // The detail endpoint doesn't expose membership/invite state to
+              // non-participants, so we let the server make the final call —
+              // but we still surface a clear "invite required" hint up front
+              // for any non-public session the user isn't already part of.
+              isClubMember: false,
+              hasInvite: false,
+            });
+            const blocked =
+              !access.allowed && access.reason === "invite_required";
+            return (
+              <div className="flex flex-1 flex-col gap-1">
+                {blocked ? (
+                  <>
+                    <PremiumButton
+                      variant="ghost"
+                      size="md"
+                      disabled
+                      className="w-full uppercase tracking-[0.22em]"
+                    >
+                      Invite required
+                    </PremiumButton>
+                    <a
+                      href={`mailto:?subject=${encodeURIComponent("Request to join: " + s.title)}&body=${encodeURIComponent("Hi, could I get an invite to your session?")}`}
+                      className="text-center text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-glow underline-offset-2 hover:underline"
+                    >
+                      Request access from host
+                    </a>
+                  </>
+                ) : (
+                  <>
+                    <PremiumButton
+                      variant="primary"
+                      size="md"
+                      onClick={() => setShowDua(true)}
+                      disabled={acting || s.status === "cancelled"}
+                      className="w-full uppercase tracking-[0.22em]"
+                    >
+                      {joinedCount >= s.capacity ? "Join waitlist" : "Request to Join"}
+                    </PremiumButton>
+                    {s.fee_cents > 0 && (
+                      <span className="text-center text-[11px] text-mist">
+                        Join cost: {s.currency} {(s.fee_cents / 100).toFixed(2)} per person
+                      </span>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })()
+        }
       </div>
     </div>
   );
