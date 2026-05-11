@@ -126,4 +126,32 @@ describe("PremiumSessionCard › Start matching CTA", () => {
     );
     expect(detailCalls).toHaveLength(0);
   });
+
+  it("primary CTA navigates to the session detail page (Request to Join lives there)", () => {
+    render(<PremiumSessionCard s={baseSession} />);
+    fireEvent.click(screen.getByRole("button", { name: /\+ join session/i }));
+
+    expect(navigateMock).toHaveBeenCalledTimes(1);
+    const arg = navigateMock.mock.calls[0][0] as any;
+    expect(arg.to).toBe("/sessions/$sessionId");
+    expect(arg.params).toEqual({ sessionId: "sess-1" });
+  });
+
+  it("primary CTA reads 'Join Waitlist' when the session is full", () => {
+    render(
+      <PremiumSessionCard
+        s={{ ...baseSession, id: "sess-3", joined_count: baseSession.capacity }}
+      />,
+    );
+    expect(screen.getByLabelText(/join waitlist/i)).toBeTruthy();
+  });
+
+  it("primary CTA reads 'Request to Join' for private/club sessions", () => {
+    render(
+      <PremiumSessionCard
+        s={{ ...baseSession, id: "sess-4", visibility: "private" }}
+      />,
+    );
+    expect(screen.getByLabelText(/request to join/i)).toBeTruthy();
+  });
 });
