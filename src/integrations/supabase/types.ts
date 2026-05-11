@@ -1206,6 +1206,42 @@ export type Database = {
         }
         Relationships: []
       }
+      session_invites: {
+        Row: {
+          created_at: string
+          created_by: string
+          expires_at: string | null
+          id: string
+          invited_user_id: string | null
+          revoked_at: string | null
+          session_id: string
+          token: string | null
+          used_count: number
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          expires_at?: string | null
+          id?: string
+          invited_user_id?: string | null
+          revoked_at?: string | null
+          session_id: string
+          token?: string | null
+          used_count?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expires_at?: string | null
+          id?: string
+          invited_user_id?: string | null
+          revoked_at?: string | null
+          session_id?: string
+          token?: string | null
+          used_count?: number
+        }
+        Relationships: []
+      }
       session_participants: {
         Row: {
           id: string
@@ -1898,11 +1934,36 @@ export type Database = {
         }
         Returns: string
       }
+      get_session_by_invite_token: {
+        Args: { _token: string }
+        Returns: {
+          capacity: number
+          currency: string
+          description: string
+          end_at: string
+          fee_cents: number
+          host_id: string
+          id: string
+          lat: number
+          lng: number
+          sport_id: string
+          start_at: string
+          status: Database["public"]["Enums"]["session_status"]
+          title: string
+          venue_address: string
+          venue_name: string
+          visibility: Database["public"]["Enums"]["session_visibility"]
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
+        Returns: boolean
+      }
+      has_session_invite: {
+        Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
       is_club_admin: {
@@ -1911,6 +1972,10 @@ export type Database = {
       }
       is_club_member: {
         Args: { _club_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_session_host: {
+        Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
       is_session_participant: {
@@ -1923,6 +1988,7 @@ export type Database = {
         Args: { _session_id: string }
         Returns: Database["public"]["Enums"]["participant_status"]
       }
+      redeem_session_invite: { Args: { _token: string }; Returns: string }
       report_client_error: {
         Args: {
           _context?: Json
@@ -1975,7 +2041,7 @@ export type Database = {
         | "message"
         | "gallery_item"
       session_status: "scheduled" | "live" | "completed" | "cancelled"
-      session_visibility: "public" | "private" | "club"
+      session_visibility: "public" | "private" | "club" | "unlisted"
       skill_level: "beginner" | "intermediate" | "advanced" | "pro"
       tournament_format: "single_elim" | "round_robin"
       tournament_status: "draft" | "open" | "live" | "completed"
@@ -2147,7 +2213,7 @@ export const Constants = {
         "gallery_item",
       ],
       session_status: ["scheduled", "live", "completed", "cancelled"],
-      session_visibility: ["public", "private", "club"],
+      session_visibility: ["public", "private", "club", "unlisted"],
       skill_level: ["beginner", "intermediate", "advanced", "pro"],
       tournament_format: ["single_elim", "round_robin"],
       tournament_status: ["draft", "open", "live", "completed"],
