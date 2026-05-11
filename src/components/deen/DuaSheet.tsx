@@ -482,11 +482,10 @@ export function DuaSheet({
                     </span>
                   </button>
                 </div>
-              </div>
-            )}
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       )}
-    </AnimatePresence>
+    </PremiumSheet>
   );
 }
+
