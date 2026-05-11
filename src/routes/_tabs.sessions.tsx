@@ -357,65 +357,7 @@ function SessionRow({
   highlighted?: boolean;
   innerRef?: React.Ref<HTMLAnchorElement>;
 }) {
-  const start = new Date(s.start_at);
-  return (
-    <Link
-      ref={innerRef as any}
-      to="/sessions/$sessionId"
-      params={{ sessionId: s.id }}
-      className={cn(
-        "block rounded-3xl border bg-card p-4 transition hover:border-emerald-core/40",
-        highlighted
-          ? "border-emerald-core ring-2 ring-emerald-core/40 shadow-emerald-soft animate-pulse"
-          : "border-border",
-      )}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="rounded-full bg-emerald-core/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow">
-              {s.sports?.name ?? "Sport"}
-            </span>
-            {s.fee_cents > 0 ? (
-              <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
-                {(s.currency ?? "MYR")} {(s.fee_cents / 100).toFixed(0)}
-              </span>
-            ) : (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
-                Free
-              </span>
-            )}
-          </div>
-          <h3 className="mt-2 font-display text-base font-bold leading-tight text-pearl">
-            {s.title}
-          </h3>
-          <div className="mt-2 grid grid-cols-2 gap-y-1 text-[11px] text-mist">
-            <span className="flex items-center gap-1.5">
-              <MapPin className="h-3 w-3 text-emerald-core" />
-              {s.venue_name ?? s.venue_address?.split(",")[0] ?? "TBD"}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Clock className="h-3 w-3 text-emerald-core" />
-              {start.toLocaleString(undefined, {
-                weekday: "short",
-                hour: "numeric",
-                minute: "2-digit",
-              })}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Users className="h-3 w-3 text-emerald-core" />
-              cap {s.capacity}
-            </span>
-            {s.distance_km != null && (
-              <span className="text-right text-[10px] uppercase tracking-[0.2em] text-emerald-glow">
-                {s.distance_km.toFixed(1)} km
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-    </Link>
-  );
+  return <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} />;
 }
 
 /**
