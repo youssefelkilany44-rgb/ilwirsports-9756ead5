@@ -247,16 +247,23 @@ function NewSessionPage() {
     return seeds[Math.min(2, Math.max(0, form.title.length % 3))];
   }, [sportMeta, form.title, form.venue_name, form.capacity]);
 
+  function minGamesValid() {
+    if (!form.game_template) return true;
+    const n = Number(form.min_games_per_team);
+    return Number.isInteger(n) && n >= 1 && n <= 50;
+  }
+
   function canAdvance(s: number) {
     if (s === 0) return !!form.title && !!form.sport_id && !!form.start_at;
     if (s === 1) return !!form.lat && !!form.lng;
-    if (s === 2) return form.capacity >= 2;
+    if (s === 2) return form.capacity >= 2 && minGamesValid();
     return true;
   }
 
   async function submit() {
     if (!canAdvance(0)) return toast.error("Title, sport and start time are required");
     if (!canAdvance(1)) return toast.error("Pick a venue on the map");
+    if (!minGamesValid()) return toast.error("Min games per team must be between 1 and 50");
     setSubmitting(true);
 
     // Build optimistic row used to inject into list caches before the server responds.
@@ -798,33 +805,59 @@ function SettingsStep({
         </div>
       </Field>
 
-      {form.game_template && (
-        <Field label="Min games per team" hint="Each team is scheduled toward this minimum game target.">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
-            <button
-              type="button"
-              onClick={() =>
-                update({ min_games_per_team: Math.max(1, (Number(form.min_games_per_team) || 1) - 1) })
-              }
-              className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
-            >
-              <Minus className="h-4 w-4" />
-            </button>
-            <span className="font-display text-2xl font-bold text-pearl">
-              {form.min_games_per_team ?? 2}
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                update({ min_games_per_team: Math.min(50, (Number(form.min_games_per_team) || 1) + 1) })
-              }
-              className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
-        </Field>
-      )}
+      {form.game_template && (() => {
+        const n = Number(form.min_games_per_team);
+        const invalid =
+          form.min_games_per_team == null ||
+          !Number.isInteger(n) ||
+          n < 1 ||
+          n > 50;
+        return (
+          <Field
+            label="Min games per team"
+            hint="Each team is scheduled toward this minimum game target. Allowed: 1–50."
+            error={invalid ? "Min games per team must be a whole number between 1 and 50." : null}
+          >
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
+              <button
+                type="button"
+                onClick={() =>
+                  update({ min_games_per_team: Math.max(1, (Number(form.min_games_per_team) || 2) - 1) })
+                }
+                className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                step={1}
+                inputMode="numeric"
+                value={form.min_games_per_team ?? ""}
+                placeholder="2"
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "") return update({ min_games_per_team: null });
+                  const parsed = parseInt(v, 10);
+                  if (Number.isNaN(parsed)) return;
+                  update({ min_games_per_team: Math.max(1, Math.min(50, parsed)) });
+                }}
+                className="w-20 bg-transparent text-center font-display text-2xl font-bold text-pearl outline-none"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  update({ min_games_per_team: Math.min(50, (Number(form.min_games_per_team) || 1) + 1) })
+                }
+                className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+          </Field>
+        );
+      })()}
 
       <Field label="Player setup" hint={form.include_host ? `Host counts as 1. Total spots: ${form.capacity}` : `Host is excluded. Total with host: ${Number(form.capacity) + 1}`}>
         <div className="grid grid-cols-2 gap-1.5">
@@ -1102,19 +1135,26 @@ function ReviewStep({
 function Field({
   label,
   hint,
+  error,
   children,
 }: {
   label: string;
   hint?: string;
+  error?: string | null;
   children: React.ReactNode;
 }) {
   return (
     <label className="block">
       <div className="mb-1.5 flex items-baseline justify-between">
         <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">{label}</span>
-        {hint && <span className="text-[10px] text-mist/70">{hint}</span>}
+        {hint && !error && <span className="text-[10px] text-mist/70">{hint}</span>}
       </div>
       {children}
+      {error && (
+        <p className="mt-1.5 text-[11px] font-medium text-destructive" role="alert">
+          {error}
+        </p>
+      )}
     </label>
   );
 }
