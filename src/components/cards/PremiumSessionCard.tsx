@@ -624,30 +624,6 @@ export function PremiumSessionCard({
           {ctaLabel}
         </motion.button>
 
-        {/* Footer micro-actions: Start matching + expand */}
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={handleMatch}
-            aria-label="Start matching with these filters"
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-[var(--surface-glass)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-pearl backdrop-blur transition-colors hover:[border-color:color-mix(in_oklab,var(--card-glow)_55%,transparent)]"
-          >
-            <Sparkles className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
-            Start matching
-          </button>
-          <button
-            type="button"
-            onClick={(e) => { stop(e); setExpanded((v) => !v); }}
-            aria-expanded={expanded}
-            aria-label={expanded ? "Hide details" : "Show details"}
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-[var(--surface-glass)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-pearl"
-          >
-            {expanded ? "Hide" : "Details"}
-            <motion.span animate={{ rotate: expanded ? 180 : 0 }} transition={{ duration: 0.2 }}>
-              <ChevronDown className="h-3 w-3" />
-            </motion.span>
-          </button>
-        </div>
       </div>
     </motion.div>
   );
