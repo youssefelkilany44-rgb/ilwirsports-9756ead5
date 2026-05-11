@@ -22,6 +22,7 @@ const SessionInput = z.object({
   game_template: z.enum(["casual", "king_stay", "league", "mini_playoff"]).optional().nullable(),
   min_games_per_team: z.number().int().min(1).max(50).optional().nullable(),
   include_host: z.boolean().optional().default(true),
+  gender: z.enum(["any", "male", "female"]).optional().nullable(),
 });
 
 export const createSession = createServerFn({ method: "POST" })
