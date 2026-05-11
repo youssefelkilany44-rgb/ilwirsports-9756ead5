@@ -331,7 +331,8 @@ function OnboardingPage() {
 
   return (
     <div className="relative flex min-h-dvh flex-col bg-background">
-      
+      {step === 4 && <FinaleAtmosphere />}
+
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-[40vh]"
@@ -461,35 +462,32 @@ function OnboardingPage() {
             )}
 
             {step === 4 && (
-              <div className="relative">
-                <FinaleAtmosphere />
-                <Step title="Jersey size" sub="So your club drop fits right.">
-                  <div
-                    role="radiogroup"
-                    aria-label="Select your jersey size"
-                    className="grid grid-cols-2 gap-3 sm:gap-3.5"
-                  >
-                    {sizes.map((s, i) => (
-                      <SizeCard
-                        key={s}
-                        size={s}
-                        selected={picked.size === s}
-                        onSelect={() => {
-                          const wasSelected = picked.size === s;
-                          setPicked({ ...picked, size: wasSelected ? "" : s });
-                          track(
-                            wasSelected
-                              ? "onboarding_size_deselected"
-                              : "onboarding_size_selected",
-                            { size: s },
-                          );
-                        }}
-                        index={i}
-                      />
-                    ))}
-                  </div>
-                </Step>
-              </div>
+              <Step title="Jersey size" sub="So your club drop fits right.">
+                <div
+                  role="radiogroup"
+                  aria-label="Select your jersey size"
+                  className="grid grid-cols-2 gap-3 sm:gap-3.5"
+                >
+                  {sizes.map((s, i) => (
+                    <SizeCard
+                      key={s}
+                      size={s}
+                      selected={picked.size === s}
+                      onSelect={() => {
+                        const wasSelected = picked.size === s;
+                        setPicked({ ...picked, size: wasSelected ? "" : s });
+                        track(
+                          wasSelected
+                            ? "onboarding_size_deselected"
+                            : "onboarding_size_selected",
+                          { size: s },
+                        );
+                      }}
+                      index={i}
+                    />
+                  ))}
+                </div>
+              </Step>
             )}
           </motion.div>
         </AnimatePresence>
