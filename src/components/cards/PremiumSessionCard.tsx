@@ -271,11 +271,9 @@ export function PremiumSessionCard({
     league: "League",
     mini_playoff: "Mini Playoff",
   };
-  // Always show a template chip — fall back to "Open Format" when unset so
-  // the layout stays balanced for older sessions without game_template.
-  const templateLabel =
-    (s.game_template && TEMPLATE_LABEL[s.game_template]) || "Open Format";
-  chipList.push({ label: templateLabel, tone: "template" });
+  if (s.game_template && TEMPLATE_LABEL[s.game_template]) {
+    chipList.push({ label: TEMPLATE_LABEL[s.game_template], tone: "template" });
+  }
   if (s.play_format) {
     chipList.push({ label: s.play_format, tone: "template" });
   }
