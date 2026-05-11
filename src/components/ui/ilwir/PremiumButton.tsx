@@ -36,9 +36,10 @@ const buttonVariants = cva(
   },
 );
 
-type Props = Omit<HTMLMotionProps<"button">, "ref"> &
+type Props = Omit<HTMLMotionProps<"button">, "ref" | "children"> &
   VariantProps<typeof buttonVariants> & {
     loading?: boolean;
+    children?: React.ReactNode;
   };
 
 export const PremiumButton = React.forwardRef<HTMLButtonElement, Props>(
