@@ -179,19 +179,37 @@ export const listNearbySessions = createServerFn({ method: "POST" })
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
 
-    // Joined player counts in one round-trip so cards can show
-    // realtime "X/Y · N left" instead of just capacity.
+    // Joined player counts + host profiles in parallel so cards can show
+    // realtime "X/Y · N left" and "Hosted by …" without per-card fetches.
     const ids = (rows ?? []).map((r: any) => r.id);
-    let countMap: Record<string, number> = {};
-    if (ids.length) {
-      const { data: parts } = await supabase
-        .from("session_participants")
-        .select("session_id")
-        .in("session_id", ids)
-        .eq("status", "joined");
-      for (const p of parts ?? []) {
-        countMap[p.session_id] = (countMap[p.session_id] ?? 0) + 1;
-      }
+    const hostIds = Array.from(
+      new Set((rows ?? []).map((r: any) => r.host_id).filter(Boolean)),
+    );
+    const [partsRes, profilesRes] = await Promise.all([
+      ids.length
+        ? supabase
+            .from("session_participants")
+            .select("session_id")
+            .in("session_id", ids)
+            .eq("status", "joined")
+        : Promise.resolve({ data: [] as any[] }),
+      hostIds.length
+        ? supabase
+            .from("profiles")
+            .select("id,display_name,username,avatar_url")
+            .in("id", hostIds)
+        : Promise.resolve({ data: [] as any[] }),
+    ]);
+    const countMap: Record<string, number> = {};
+    for (const p of (partsRes as any).data ?? []) {
+      countMap[p.session_id] = (countMap[p.session_id] ?? 0) + 1;
+    }
+    const hostMap: Record<string, { name: string | null; avatar: string | null }> = {};
+    for (const pr of (profilesRes as any).data ?? []) {
+      hostMap[pr.id] = {
+        name: pr.display_name ?? pr.username ?? null,
+        avatar: pr.avatar_url ?? null,
+      };
     }
 
     const items = (rows ?? []).map((r: any) => {
@@ -199,7 +217,14 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       if (data.lat != null && data.lng != null && r.lat != null && r.lng != null) {
         distance_km = haversine(data.lat, data.lng, r.lat, r.lng);
       }
-      return { ...r, distance_km, joined_count: countMap[r.id] ?? 0 };
+      const host = r.host_id ? hostMap[r.host_id] : null;
+      return {
+        ...r,
+        distance_km,
+        joined_count: countMap[r.id] ?? 0,
+        host_name: host?.name ?? null,
+        host_avatar_url: host?.avatar ?? null,
+      };
     });
 
     const filtered =
