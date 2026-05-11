@@ -206,7 +206,7 @@ function AdminShell() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#02080a] text-emerald-50 [background-image:radial-gradient(60rem_40rem_at_-10%_-10%,rgba(16,185,129,0.06),transparent_60%),radial-gradient(50rem_30rem_at_110%_10%,rgba(16,185,129,0.04),transparent_60%)]">
+    <div data-tab-accent="admin" className="admin-shell min-h-dvh bg-[#02080a] text-emerald-50 [background-image:radial-gradient(60rem_40rem_at_-10%_-10%,rgba(16,185,129,0.06),transparent_60%),radial-gradient(50rem_30rem_at_110%_10%,rgba(16,185,129,0.04),transparent_60%)]">
       <div className="flex">
         {/* Desktop sidebar */}
         <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-emerald-900/30 bg-black/50 backdrop-blur-xl md:flex md:flex-col">

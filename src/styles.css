@@ -112,6 +112,52 @@
   --shadow-elegant: 0 20px 50px -20px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.04);
   --shadow-emerald: 0 20px 60px -25px oklch(0.68 0.16 158 / 0.45);
   --shadow-gold: 0 20px 60px -25px oklch(0.78 0.12 82 / 0.35);
+
+  /* === ILWIR unified system tokens === */
+  /* Motion */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 420ms;
+  --dur-cinematic: 700ms;
+
+  /* Surfaces (semantic layers) */
+  --surface-1: var(--onyx);
+  --surface-2: var(--obsidian);
+  --surface-3: var(--graphite);
+  --surface-glass: oklch(1 0 0 / 0.04);
+  --surface-elevated: oklch(0.20 0 0);
+
+  /* Hairlines & active borders */
+  --hairline: oklch(1 0 0 / 0.07);
+  --hairline-strong: oklch(1 0 0 / 0.14);
+  --border-active-emerald: oklch(0.68 0.16 158 / 0.55);
+  --border-active-gold: oklch(0.78 0.12 82 / 0.55);
+
+  /* Glow scale */
+  --glow-emerald-sm: 0 0 0 1px oklch(0.68 0.16 158 / 0.25), 0 6px 18px -8px oklch(0.68 0.16 158 / 0.45);
+  --glow-emerald-md: 0 0 0 1px oklch(0.68 0.16 158 / 0.35), 0 14px 38px -14px oklch(0.68 0.16 158 / 0.55);
+  --glow-emerald-lg: 0 0 0 1px oklch(0.78 0.17 156 / 0.45), 0 26px 70px -20px oklch(0.68 0.16 158 / 0.65);
+  --glow-gold-sm: 0 0 0 1px oklch(0.78 0.12 82 / 0.30), 0 6px 18px -8px oklch(0.78 0.12 82 / 0.40);
+  --glow-gold-md: 0 0 0 1px oklch(0.78 0.12 82 / 0.40), 0 14px 38px -14px oklch(0.78 0.12 82 / 0.50);
+  --glow-gold-lg: 0 0 0 1px oklch(0.86 0.08 84 / 0.55), 0 26px 70px -20px oklch(0.78 0.12 82 / 0.60);
+
+  /* Depth (layered shadows for cards/sheets) */
+  --shadow-1: 0 1px 0 oklch(1 0 0 / 0.04) inset, 0 8px 22px -14px oklch(0 0 0 / 0.55);
+  --shadow-2: 0 1px 0 oklch(1 0 0 / 0.05) inset, 0 18px 40px -20px oklch(0 0 0 / 0.65);
+  --shadow-3: 0 1px 0 oklch(1 0 0 / 0.06) inset, 0 30px 60px -24px oklch(0 0 0 / 0.7);
+  --shadow-4: 0 1px 0 oklch(1 0 0 / 0.08) inset, 0 50px 90px -30px oklch(0 0 0 / 0.8);
+
+  /* Radii (named) */
+  --radius-pill: 999px;
+  --radius-card: 1.25rem;
+  --radius-sheet: 1.75rem;
+
+  /* Tab accent map (consumed via CSS var --tab-accent) */
+  --tab-accent: var(--emerald-core);
+  --tab-accent-glow: var(--emerald-glow);
 }
 
 .barakah {
@@ -176,6 +222,64 @@
   .shadow-elegant      { box-shadow: var(--shadow-elegant); }
   .shadow-emerald-soft { box-shadow: var(--shadow-emerald); }
   .shadow-gold-soft    { box-shadow: var(--shadow-gold); }
+
+  /* Unified depth & glow utilities */
+  .shadow-depth-1 { box-shadow: var(--shadow-1); }
+  .shadow-depth-2 { box-shadow: var(--shadow-2); }
+  .shadow-depth-3 { box-shadow: var(--shadow-3); }
+  .shadow-depth-4 { box-shadow: var(--shadow-4); }
+  .glow-emerald-sm { box-shadow: var(--glow-emerald-sm); }
+  .glow-emerald-md { box-shadow: var(--glow-emerald-md); }
+  .glow-emerald-lg { box-shadow: var(--glow-emerald-lg); }
+  .glow-gold-sm    { box-shadow: var(--glow-gold-sm); }
+  .glow-gold-md    { box-shadow: var(--glow-gold-md); }
+  .glow-gold-lg    { box-shadow: var(--glow-gold-lg); }
+  .hairline-soft   { border: 1px solid var(--hairline); }
+  .hairline-strong { border: 1px solid var(--hairline-strong); }
+
+  /* Tab-scoped accent so chrome and active states tint per section */
+  [data-tab-accent="home"]      { --tab-accent: var(--emerald-glow); --tab-accent-glow: var(--gold-soft); }
+  [data-tab-accent="sessions"]  { --tab-accent: var(--emerald-core); --tab-accent-glow: var(--emerald-glow); }
+  [data-tab-accent="clubs"]     { --tab-accent: var(--gold);         --tab-accent-glow: var(--gold-soft); }
+  [data-tab-accent="deen"]      { --tab-accent: var(--gold-soft);    --tab-accent-glow: var(--gold); }
+  [data-tab-accent="store"]     { --tab-accent: var(--emerald-glow); --tab-accent-glow: var(--gold-soft); }
+  [data-tab-accent="profile"]   { --tab-accent: var(--emerald-deep); --tab-accent-glow: var(--emerald-core); }
+  [data-tab-accent="onboarding"]{ --tab-accent: var(--emerald-core); --tab-accent-glow: var(--gold); }
+  [data-tab-accent="admin"]     { --tab-accent: var(--mist);          --tab-accent-glow: var(--mist); }
+
+  /* Calm, dense feel for the admin console */
+  .admin-shell {
+    --dur-base: var(--dur-fast);
+    --dur-slow: 220ms;
+  }
+  .admin-shell * { animation-duration: var(--dur-fast) !important; }
+
+  /* Shared shine sweep for premium CTAs */
+  @keyframes ilwir-shine {
+    0%   { transform: translateX(-120%); }
+    60%  { transform: translateX(160%); }
+    100% { transform: translateX(160%); }
+  }
+  .premium-shine { position: relative; overflow: hidden; }
+  .premium-shine::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: linear-gradient(115deg, transparent 38%, oklch(1 0 0 / 0.22) 50%, transparent 62%);
+    transform: translateX(-120%);
+    animation: ilwir-shine 4.2s var(--ease-out-quart) infinite;
+    pointer-events: none;
+  }
+
+  /* Breathing pulse for hero/CTA elements */
+  @keyframes ilwir-pulse-soft {
+    0%, 100% { opacity: 0.55; transform: scale(1); }
+    50%      { opacity: 1;    transform: scale(1.02); }
+  }
+  .pulse-soft { animation: ilwir-pulse-soft 3.6s var(--ease-out-quart) infinite; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .premium-shine::after, .pulse-soft { animation: none !important; }
+  }
 
   .glass {
     background: oklch(1 0 0 / 0.04);
