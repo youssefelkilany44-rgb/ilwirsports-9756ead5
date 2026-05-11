@@ -148,7 +148,9 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <QueryErrorBoundary>
+        <Outlet />
+      </QueryErrorBoundary>
       {!hideBottomNav && <BottomNav />}
       <Toaster theme="dark" position="top-center" richColors />
     </QueryClientProvider>
