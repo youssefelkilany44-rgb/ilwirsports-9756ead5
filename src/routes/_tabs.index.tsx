@@ -117,18 +117,6 @@ function HomeFallback({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 
-function fmtTime(iso: string) {
-  try {
-    return new Date(iso).toLocaleString(undefined, {
-      weekday: "short",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  } catch {
-    return "TBD";
-  }
-}
-
 function HomeSkeleton() {
   return (
     <div className="animate-pulse">
