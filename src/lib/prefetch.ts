@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { getCart } from "@/lib/cart.functions";
 
 type IdleCb = (cb: () => void) => number;
 const ric: IdleCb =
@@ -24,7 +25,7 @@ export function usePrefetchTabs(paths: string[]) {
         router.preloadRoute({ to: to as any }).catch(() => {});
       }
       // Also keep cart hot for quick add-to-cart UX.
-      qc.prefetchQuery({ queryKey: ["cart"] }).catch(() => {});
+      qc.prefetchQuery({ queryKey: ["cart"], queryFn: () => getCart() }).catch(() => {});
     });
     return () => {
       cancelled = true;
