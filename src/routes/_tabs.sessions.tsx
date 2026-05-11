@@ -439,6 +439,7 @@ function SessionsList({
   hasNextPage: boolean;
 }) {
   const parentRef = useRef<HTMLDivElement | null>(null);
+  const lapsed = useIsAuthLapsed();
   const rowVirtualizer = useVirtualizer({
     count: list.length,
     getScrollElement: () => (typeof window !== "undefined" ? (document.scrollingElement as HTMLElement) : null),
