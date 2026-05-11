@@ -1,4 +1,5 @@
 import { QueryCache, QueryClient, MutationCache } from "@tanstack/react-query";
+import { isAuthLapsed, markAuthLapse } from "./auth-lapse";
 
 export function extractStatus(err: unknown): number | undefined {
   if (!err || typeof err !== "object") return undefined;
@@ -36,20 +37,66 @@ async function toastError(message: string) {
 
 /**
  * Wrap a queryFn so 401/403 (auth lapse) resolves to a typed empty fallback
- * instead of throwing. Use for authenticated React Queries so a session lapse
- * never surfaces an error boundary or the SSR error-page HTML — the route's
- * auth guard will redirect to /login on its own.
+ * instead of throwing. The route's auth guard redirects to /login on its
+ * own — this just keeps the UI rendering its safe empty state in the meantime.
+ *
+ * Three typed forms are provided so callers never need `as any`:
+ *
+ *   // 1. Explicit fallback — T is inferred from `fn`, fallback must match T.
+ *   withAuthFallback(() => listClubs(), [])
+ *
+ *   // 2. Lazy fallback — same, but the empty value is constructed on demand.
+ *   withAuthFallback(() => getCart(), () => EMPTY_CART)
+ *
+ *   // 3. Nullable form — no fallback arg, returns `T | null` on lapse.
+ *   withAuthFallback(() => getDeenFeed())
  */
 export function withAuthFallback<T>(
   fn: () => Promise<T>,
   fallback: T | (() => T),
-): () => Promise<T> {
+): () => Promise<T>;
+export function withAuthFallback<T>(
+  fn: () => Promise<T>,
+): () => Promise<T | null>;
+export function withAuthFallback<T>(
+  fn: () => Promise<T>,
+  fallback?: T | (() => T),
+): () => Promise<T | null> {
+  const hasFallback = arguments.length > 1;
+  const resolve = (): T | null => {
+    if (!hasFallback) return null;
+    return typeof fallback === "function" ? (fallback as () => T)() : (fallback as T);
+  };
   return async () => {
+    // If we already know auth has lapsed, don't re-fire the protected fn —
+    // returning the fallback breaks any retry loop until the guard navigates
+    // the user to /login (which clears the lapse on sign-in).
+    if (isAuthLapsed()) return resolve();
     try {
       return await fn();
     } catch (err) {
       if (isAuthError(err)) {
-        return typeof fallback === "function" ? (fallback as () => T)() : fallback;
+        markAuthLapse();
+        return resolve();
+      }
+      throw err;
+    }
+  };
+}
+
+/** Convenience: typed empty-array fallback (no `as any` at call sites). */
+export function withAuthFallbackArray<T>(
+  fn: () => Promise<readonly T[] | T[] | null | undefined>,
+): () => Promise<T[]> {
+  return async () => {
+    if (isAuthLapsed()) return [];
+    try {
+      const v = await fn();
+      return (v ?? []) as T[];
+    } catch (err) {
+      if (isAuthError(err)) {
+        markAuthLapse();
+        return [];
       }
       throw err;
     }
