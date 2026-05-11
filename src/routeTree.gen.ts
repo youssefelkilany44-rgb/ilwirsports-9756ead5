@@ -38,6 +38,7 @@ import { Route as AdminRolesRouteImport } from './routes/admin.roles'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminQrRouteImport } from './routes/admin.qr'
 import { Route as AdminPermissionsTestRouteImport } from './routes/admin.permissions-test'
+import { Route as AdminPerfRouteImport } from './routes/admin.perf'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
@@ -201,6 +202,11 @@ const AdminPermissionsTestRoute = AdminPermissionsTestRouteImport.update({
   path: '/permissions-test',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminPerfRoute = AdminPerfRouteImport.update({
+  id: '/perf',
+  path: '/perf',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
@@ -317,6 +323,7 @@ export interface FileRoutesByFullPath {
   '/admin/login': typeof AdminLoginRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/perf': typeof AdminPerfRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
@@ -363,6 +370,7 @@ export interface FileRoutesByTo {
   '/admin/login': typeof AdminLoginRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/perf': typeof AdminPerfRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
@@ -413,6 +421,7 @@ export interface FileRoutesById {
   '/admin/login': typeof AdminLoginRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/perf': typeof AdminPerfRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
@@ -464,6 +473,7 @@ export interface FileRouteTypes {
     | '/admin/login'
     | '/admin/orders'
     | '/admin/payments'
+    | '/admin/perf'
     | '/admin/permissions-test'
     | '/admin/qr'
     | '/admin/reports'
@@ -510,6 +520,7 @@ export interface FileRouteTypes {
     | '/admin/login'
     | '/admin/orders'
     | '/admin/payments'
+    | '/admin/perf'
     | '/admin/permissions-test'
     | '/admin/qr'
     | '/admin/reports'
@@ -559,6 +570,7 @@ export interface FileRouteTypes {
     | '/admin/login'
     | '/admin/orders'
     | '/admin/payments'
+    | '/admin/perf'
     | '/admin/permissions-test'
     | '/admin/qr'
     | '/admin/reports'
@@ -813,6 +825,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPermissionsTestRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/perf': {
+      id: '/admin/perf'
+      path: '/perf'
+      fullPath: '/admin/perf'
+      preLoaderRoute: typeof AdminPerfRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/payments': {
       id: '/admin/payments'
       path: '/payments'
@@ -970,6 +989,7 @@ interface AdminRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
+  AdminPerfRoute: typeof AdminPerfRoute
   AdminPermissionsTestRoute: typeof AdminPermissionsTestRoute
   AdminQrRoute: typeof AdminQrRoute
   AdminReportsRoute: typeof AdminReportsRoute
@@ -989,6 +1009,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
   AdminOrdersRoute: AdminOrdersRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
+  AdminPerfRoute: AdminPerfRoute,
   AdminPermissionsTestRoute: AdminPermissionsTestRoute,
   AdminQrRoute: AdminQrRoute,
   AdminReportsRoute: AdminReportsRoute,
