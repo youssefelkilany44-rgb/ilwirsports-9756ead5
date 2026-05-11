@@ -113,11 +113,12 @@ function TournamentDetail() {
 
   async function handleRegister() {
     if (!teamName.trim()) return;
+    const tn = teamName.trim();
     setBusy(true);
     try {
-      await reg({ data: { tournament_id: tournamentId, name: teamName.trim() } });
+      await reg({ data: { tournament_id: tournamentId, name: tn } });
       setTeamName("");
-      toast.success("Team registered");
+      setRegisteredName(tn);
       qc.invalidateQueries({ queryKey: ["t-teams", tournamentId] });
     } catch (e) {
       toast.error((e as Error).message);
