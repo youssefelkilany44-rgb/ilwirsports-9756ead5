@@ -1183,20 +1183,28 @@ function PositionCard({
  * 10 particles, GPU transforms only.
  */
 function FinaleAtmosphere() {
-  const particles = Array.from({ length: 16 }, (_, i) => ({
+  const particles = Array.from({ length: 22 }, (_, i) => ({
     id: i,
-    left: (i * 23 + 7) % 100,
-    delay: (i * 0.55) % 5,
-    duration: 8 + (i % 5) * 1.6,
-    size: 1.5 + (i % 4) * 0.8,
-    gold: i % 3 === 0,
-    drift: (i % 2 === 0 ? 1 : -1) * (10 + (i % 3) * 8),
+    left: (i * 17 + 5) % 100,
+    delay: (i * 0.43) % 6,
+    duration: 11 + (i % 6) * 1.8,
+    size: 1.2 + (i % 4) * 0.7,
+    gold: i % 4 === 0,
+    drift: (i % 2 === 0 ? 1 : -1) * (14 + (i % 4) * 10),
   }));
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute -inset-x-6 -top-12 -bottom-8 -z-10 overflow-hidden"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
     >
+      {/* Base deep gradient floor */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(180deg, oklch(0.16 0.015 160) 0%, oklch(0.11 0.01 160) 55%, oklch(0.08 0.005 160) 100%)",
+        }}
+      />
       {/* Deep emerald wash */}
       <motion.div
         className="absolute inset-0"
