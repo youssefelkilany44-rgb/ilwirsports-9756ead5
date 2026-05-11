@@ -9,7 +9,7 @@
  *     expired tokens surface the SQL error message verbatim and the
  *     redeemed user does NOT see the private session leak into discovery.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import React from "react";
 import {
