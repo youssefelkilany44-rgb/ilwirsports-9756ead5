@@ -112,6 +112,9 @@ function ImportAuditPage() {
   // Drilldown
   const [openTable, setOpenTable] = useState<string | null>(null);
   const [drill, setDrill] = useState<Record<string, { loading: boolean; rows: any[]; error?: string }>>({});
+  const [debugFor, setDebugFor] = useState<string | null>(null);
+  const [autoDetecting, setAutoDetecting] = useState(false);
+  const [detectedNote, setDetectedNote] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -134,8 +137,47 @@ function ImportAuditPage() {
     setLoading(false);
   }
 
+  // Probe each imported table for its created_at extremes and pick the
+  // tightest window that still contains every row of the latest import burst.
+  async function autoDetectBatch() {
+    setAutoDetecting(true);
+    setDetectedNote(null);
+    const results = await Promise.all(
+      AUDIT_TABLES.map(async (t) => {
+        const { data } = await supabase
+          .from(t.table as any)
+          .select("created_at")
+          .order("created_at", { ascending: false })
+          .limit(1);
+        const ts = (data as any)?.[0]?.created_at as string | undefined;
+        return ts ? new Date(ts).getTime() : null;
+      }),
+    );
+    const stamps = results.filter((x): x is number => !!x).sort((a, b) => b - a);
+    if (!stamps.length) {
+      setDetectedNote("No created_at timestamps found across imported tables.");
+      setAutoDetecting(false);
+      return;
+    }
+    const latest = stamps[0];
+    // cluster: include any timestamp within 48h of the latest (covers a multi-day batch)
+    const clusterEarliest = stamps.filter((t) => latest - t <= 48 * 3600 * 1000).at(-1)!;
+    const fromD = new Date(clusterEarliest - 24 * 3600 * 1000);
+    const toD = new Date(latest + 24 * 3600 * 1000);
+    setFrom(fromD.toISOString().slice(0, 10));
+    setTo(toD.toISOString().slice(0, 10));
+    setBatchLabel(
+      `Auto-detected batch · ${new Date(clusterEarliest).toLocaleString()} → ${new Date(latest).toLocaleString()}`,
+    );
+    setDetectedNote(
+      `Detected from ${AUDIT_TABLES.length} tables. Latest insert: ${new Date(latest).toLocaleString()}.`,
+    );
+    setAutoDetecting(false);
+  }
+
   useEffect(() => {
     load();
+    autoDetectBatch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
