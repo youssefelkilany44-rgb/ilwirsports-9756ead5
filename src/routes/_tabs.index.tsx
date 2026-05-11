@@ -52,16 +52,16 @@ function HomePage() {
   }
 
   const {
-    sessions,
-    liveCount,
-    liveSessionId,
-    clubs,
-    products,
-    sponsors,
-    whatsapp,
-    stats,
-    featuredTournament,
-  } = data;
+    sessions = [],
+    liveCount = 0,
+    liveSessionId = null,
+    clubs = [],
+    products = [],
+    sponsors = [],
+    whatsapp = [],
+    stats = { sessions: 0, mvps: 0 },
+    featuredTournament = null,
+  } = (data ?? {}) as any;
 
   return (
     <div>
