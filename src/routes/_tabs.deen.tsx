@@ -219,6 +219,11 @@ function DeenPage() {
   const settings = data?.settings as DeenSettings | undefined;
   useDailyReminders(settings);
 
+  // Keep the shared haptic util in sync with the user's preference.
+  useEffect(() => {
+    setHapticEnabled(settings?.haptic_enabled ?? true);
+  }, [settings?.haptic_enabled]);
+
   const toggle = useMutation({
     mutationFn: (input: { prayer: string; done: boolean }) => toggleFn({ data: input } as any),
     onMutate: async (input) => {
