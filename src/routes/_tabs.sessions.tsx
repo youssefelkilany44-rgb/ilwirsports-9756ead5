@@ -88,6 +88,51 @@ function SessionsPage() {
     staleTime: 30_000,
   });
 
+  // Background-prefetch the most likely next filter combinations on idle so
+  // tapping a different fee/when/sport pill shows results instantly.
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const ric: (cb: () => void) => number =
+      "requestIdleCallback" in window
+        ? (window as any).requestIdleCallback.bind(window)
+        : (cb: () => void) => window.setTimeout(cb, 250) as unknown as number;
+    const handle = ric(() => {
+      const variants: Array<{ fee: typeof fee; when: typeof when }> = [];
+      const fees: Array<typeof fee> = ["any", "free", "paid"];
+      const whens: Array<typeof when> = ["any", "today", "tomorrow", "week"];
+      for (const f of fees) for (const w of whens) {
+        if (f === fee && w === when) continue;
+        variants.push({ fee: f, when: w });
+      }
+      // Cap to keep memory + bandwidth bounded.
+      for (const v of variants.slice(0, 6)) {
+        const key = ["nearby-sessions", { sportId, fee: v.fee, when: v.when, query, lat: geo.lat, lng: geo.lng }];
+        qc.prefetchInfiniteQuery({
+          queryKey: key,
+          initialPageParam: null as string | null,
+          queryFn: () =>
+            fetchNearby({
+              data: {
+                lat: geo.lat,
+                lng: geo.lng,
+                radius_km: 100,
+                sport_id: sportId,
+                fee: v.fee,
+                when: v.when,
+                query: query || null,
+                limit: 30,
+                cursor: null,
+              },
+            }) as any,
+        }).catch(() => {});
+      }
+    });
+    return () => {
+      if ("cancelIdleCallback" in window) (window as any).cancelIdleCallback(handle);
+    };
+  }, [sportId, fee, when, query, geo.lat, geo.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const list = useMemo<any[]>(
     () => (data?.pages ?? []).flatMap((p: any) => p?.items ?? []),
     [data],
