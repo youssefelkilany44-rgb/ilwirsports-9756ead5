@@ -270,7 +270,8 @@ export function PremiumSessionCard({
   }
   if (s.min_skill) chipList.push({ label: cap(s.min_skill), tone: "skill" });
   if (s.gender === "male") chipList.push({ label: "Men Only", tone: "gender" });
-  if (s.gender === "female") chipList.push({ label: "Women Only", tone: "gender" });
+  else if (s.gender === "female") chipList.push({ label: "Women Only", tone: "gender" });
+  else chipList.push({ label: "Mixed", tone: "gender" });
   for (const t of (s.tags ?? []).slice(0, 2)) chipList.push({ label: t, tone: "muted" });
 
   return (
