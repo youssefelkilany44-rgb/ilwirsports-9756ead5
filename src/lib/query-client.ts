@@ -34,6 +34,28 @@ async function toastError(message: string) {
   }
 }
 
+/**
+ * Wrap a queryFn so 401/403 (auth lapse) resolves to a typed empty fallback
+ * instead of throwing. Use for authenticated React Queries so a session lapse
+ * never surfaces an error boundary or the SSR error-page HTML — the route's
+ * auth guard will redirect to /login on its own.
+ */
+export function withAuthFallback<T>(
+  fn: () => Promise<T>,
+  fallback: T | (() => T),
+): () => Promise<T> {
+  return async () => {
+    try {
+      return await fn();
+    } catch (err) {
+      if (isAuthError(err)) {
+        return typeof fallback === "function" ? (fallback as () => T)() : fallback;
+      }
+      throw err;
+    }
+  };
+}
+
 export function createAppQueryClient(opts?: { onToast?: (msg: string) => void }) {
   const notify = opts?.onToast ?? ((m: string) => void toastError(m));
   return new QueryClient({
