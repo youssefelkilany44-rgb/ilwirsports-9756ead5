@@ -388,7 +388,7 @@ function SessionsList({
   const rowVirtualizer = useVirtualizer({
     count: list.length,
     getScrollElement: () => (typeof window !== "undefined" ? (document.scrollingElement as HTMLElement) : null),
-    estimateSize: () => 168, // px — typical SessionRow incl. spacing
+    estimateSize: () => 240, // px — typical PremiumSessionCard incl. spacing
     overscan: 6,
     measureElement: (el) => el.getBoundingClientRect().height,
   });
