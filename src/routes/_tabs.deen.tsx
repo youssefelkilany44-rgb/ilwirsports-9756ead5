@@ -614,6 +614,7 @@ function DeenPage() {
               </div>
               <button
                 onClick={() => {
+                  haptic(8);
                   setDhikrLocal(0);
                   scheduleFlush(0);
                 }}
@@ -626,6 +627,10 @@ function DeenPage() {
             <button
               onClick={() => {
                 const next = dhikr + 1;
+                // Subtle pulse on every tick (rate-limited by haptic cooldown).
+                haptic(8);
+                // Light celebration at every 33 — traditional dhikr cycle.
+                if (next > 0 && next % 33 === 0) milestoneHaptic([10, 30, 14]);
                 setDhikrLocal(next);
                 scheduleFlush(next);
               }}
