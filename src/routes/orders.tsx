@@ -2,7 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getMyOrders } from "@/lib/orders.functions";
-import { withAuthFallback } from "@/lib/query-client";
+import { withAuthFallbackArray } from "@/lib/query-client";
+import { useIsAuthLapsed } from "@/lib/auth-lapse";
+import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
