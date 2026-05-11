@@ -286,6 +286,7 @@ function NewSessionPage() {
       fee_cents: form.fee_mode === "free" ? 0 : Number(form.fee_cents) || 0,
       currency: form.currency,
       visibility: form.visibility,
+      access: form.access,
       min_skill: form.min_skill === "any" ? null : form.min_skill,
       gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
       play_format: form.play_format ?? null,
