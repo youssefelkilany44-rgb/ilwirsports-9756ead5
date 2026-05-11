@@ -258,7 +258,7 @@ function SessionsPage() {
         qc.cancelQueries({ queryKey: key }).catch(() => {});
       }
     };
-  }, [sportId, fee, when, query, geo.lat, geo.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sportId, fee, when, query, radiusKm, geo.lat, geo.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = useMemo<any[]>(() => {
     const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
