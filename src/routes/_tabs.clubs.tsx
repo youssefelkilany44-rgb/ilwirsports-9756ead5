@@ -4,7 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, Search, Users, Crown, Loader2 } from "lucide-react";
 import { listClubs, listMyClubs } from "@/lib/clubs.functions";
-import { withAuthFallback } from "@/lib/query-client";
+import { withAuthFallbackArray } from "@/lib/query-client";
+import { useIsAuthLapsed } from "@/lib/auth-lapse";
+import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 
 export const Route = createFileRoute("/_tabs/clubs")({
   head: () => ({ meta: [{ title: "Clubs — ILWIR" }] }),
@@ -15,14 +17,15 @@ function ClubsPage() {
   const [search, setSearch] = useState("");
   const fetchMy = useServerFn(listMyClubs);
   const fetchAll = useServerFn(listClubs);
+  const lapsed = useIsAuthLapsed();
 
   const { data: myClubs, isLoading: loadingMine } = useQuery({
     queryKey: ["my-clubs"],
-    queryFn: withAuthFallback(() => fetchMy(), [] as any),
+    queryFn: withAuthFallbackArray<any>(() => fetchMy() as any),
   });
   const { data: all, isLoading } = useQuery({
     queryKey: ["clubs", search],
-    queryFn: withAuthFallback(() => fetchAll({ data: search ? { search } : {} }), [] as any),
+    queryFn: withAuthFallbackArray<any>(() => fetchAll({ data: search ? { search } : {} }) as any),
   });
 
   return (
