@@ -153,6 +153,17 @@ export function PremiumSessionCard({
   const emoji = meta?.emoji ?? "🏆";
   const sportVariants = SPORT_MOTION[sportName];
 
+  // Distance preferences + GPS area for the right-aligned distance pill.
+  const distUnit = useDistanceStore((s) => s.unit);
+  const distPrecision = useDistanceStore((s) => s.precision);
+  const area = useGeoStore((g) => g.area);
+  const distanceLabel =
+    formatDistance(s.distance_km ?? null, {
+      unit: distUnit,
+      precision: distPrecision,
+      away: true,
+    }) ?? area ?? "Nearby";
+
   // Realtime joined count -----------------------------------------------------
   const [liveCount, setLiveCount] = React.useState<number>(s.joined_count ?? 0);
   React.useEffect(() => {
