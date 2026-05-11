@@ -243,8 +243,17 @@ export function PremiumSessionCard({
     "--card-ink": palette.ink,
   } as React.CSSProperties;
 
-  // Tag chips list (skill, gender, then up to 2 free tags).
-  const chipList: Array<{ label: string; tone?: "muted" | "skill" | "gender" }> = [];
+  // Tag chips list (template, skill, gender, then up to 2 free tags).
+  const chipList: Array<{ label: string; tone?: "muted" | "skill" | "gender" | "template" }> = [];
+  const TEMPLATE_LABEL: Record<string, string> = {
+    casual: "Casual",
+    king_stay: "King Stay",
+    league: "League",
+    mini_playoff: "Mini Playoff",
+  };
+  if (s.game_template && TEMPLATE_LABEL[s.game_template]) {
+    chipList.push({ label: TEMPLATE_LABEL[s.game_template], tone: "template" });
+  }
   if (s.min_skill) chipList.push({ label: cap(s.min_skill), tone: "skill" });
   if (s.gender === "male") chipList.push({ label: "Men Only", tone: "gender" });
   if (s.gender === "female") chipList.push({ label: "Women Only", tone: "gender" });
