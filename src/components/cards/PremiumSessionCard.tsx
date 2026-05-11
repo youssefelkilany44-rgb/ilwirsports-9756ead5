@@ -65,7 +65,11 @@ export type PremiumSession = {
   tags?: string[] | null;
   distance_km?: number | null;
   host_name?: string | null;
+  host_avatar_url?: string | null;
   is_host?: boolean | null;
+  ai_pick?: boolean | null;
+  ai_reason?: string | null;
+  energy?: "hot" | "buzzing" | "warm" | "quiet" | null;
   sports?: { name?: string | null; slug?: string | null } | null;
 };
 
