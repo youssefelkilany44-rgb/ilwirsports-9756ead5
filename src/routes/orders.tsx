@@ -27,15 +27,21 @@ const STATUS_COLOR: Record<string, string> = {
 
 function OrdersPage() {
   const fn = useServerFn(getMyOrders);
-  const { data, isLoading } = useQuery({ queryKey: ["my-orders"], queryFn: withAuthFallback(() => fn(), [] as any) });
+  const lapsed = useIsAuthLapsed();
+  const { data, isLoading } = useQuery({
+    queryKey: ["my-orders"],
+    queryFn: withAuthFallbackArray<any>(() => fn() as any),
+  });
 
   if (isLoading) return <div className="p-8 text-mist">Loading…</div>;
-  const orders = (data ?? []) as any[];
+  const orders = data ?? [];
 
   return (
     <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
       <h1 className="font-display text-3xl font-bold text-pearl">My orders</h1>
-      {orders.length === 0 ? (
+      {lapsed && orders.length === 0 ? (
+        <AuthLapseEmpty />
+      ) : orders.length === 0 ? (
         <p className="mt-6 text-mist">You don't have any orders yet.</p>
       ) : (
         <div className="mt-5 space-y-3">
