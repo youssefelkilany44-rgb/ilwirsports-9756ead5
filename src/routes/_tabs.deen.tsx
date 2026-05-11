@@ -1048,14 +1048,15 @@ function SettingsModal({
           </div>
         </div>
 
-        <button
-          onClick={save}
-          className="mt-6 w-full rounded-full bg-gradient-emerald py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
-        >
-          Save reminders
-        </button>
-      </div>
-    </div>
+      <PremiumButton
+        variant="primary"
+        size="lg"
+        onClick={save}
+        className="mt-6 w-full uppercase tracking-[0.22em]"
+      >
+        Save reminders
+      </PremiumButton>
+    </PremiumSheet>
   );
 }
 
