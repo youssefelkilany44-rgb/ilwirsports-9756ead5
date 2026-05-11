@@ -461,34 +461,44 @@ function OnboardingPage() {
             )}
 
             {step === 4 && (
-              <Step title="Jersey size" sub="So your club drop fits right.">
-                <div className="grid grid-cols-3 gap-2">
-                  {sizes.map((s) => {
-                    const on = picked.size === s;
-                    return (
-                      <button
+              <div className="relative">
+                <FinaleAtmosphere />
+                <Step title="Jersey size" sub="So your club drop fits right.">
+                  <div
+                    role="radiogroup"
+                    aria-label="Select your jersey size"
+                    className="grid grid-cols-3 gap-2.5"
+                  >
+                    {sizes.map((s, i) => (
+                      <SizeCard
                         key={s}
-                        onClick={() => setPicked({ ...picked, size: s })}
-                        className={cn(
-                          "rounded-2xl border py-5 font-display text-lg font-bold transition",
-                          on ? "border-gold bg-gold/15 text-gold" : "border-border bg-card text-pearl",
-                        )}
-                      >
-                        {s}
-                      </button>
-                    );
-                  })}
-                </div>
-              </Step>
+                        size={s}
+                        selected={picked.size === s}
+                        onSelect={() => {
+                          const wasSelected = picked.size === s;
+                          setPicked({ ...picked, size: wasSelected ? "" : s });
+                          track(
+                            wasSelected
+                              ? "onboarding_size_deselected"
+                              : "onboarding_size_selected",
+                            { size: s },
+                          );
+                        }}
+                        index={i}
+                      />
+                    ))}
+                  </div>
+                </Step>
+              </div>
             )}
           </motion.div>
         </AnimatePresence>
 
-        <div className="mt-6 flex items-center gap-2">
+        <div className="relative z-10 mt-6 flex items-center gap-2">
           {step > 0 && (
             <button
               onClick={() => setStep((s) => s - 1)}
-              className="rounded-full border border-border bg-card px-4 py-3 text-[12px] font-semibold uppercase tracking-[0.18em] text-mist"
+              className="rounded-full border border-border bg-card px-4 py-3 text-[12px] font-semibold uppercase tracking-[0.18em] text-mist transition hover:border-emerald-core/40"
             >
               Back
             </button>
@@ -496,18 +506,18 @@ function OnboardingPage() {
           {step < total - 1 ? (
             <button
               onClick={() => setStep((s) => s + 1)}
-              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft"
+              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition active:scale-[0.98]"
             >
               Continue <ArrowRight className="h-4 w-4" />
             </button>
           ) : (
-            <button
+            <FinaleCTA
+              busy={busy}
+              ready={
+                picked.sports.length > 0 && Boolean(picked.skill) && Boolean(picked.size)
+              }
               onClick={finish}
-              disabled={busy}
-              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-gold px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-onyx shadow-gold-soft disabled:opacity-60"
-            >
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />} Bismillah · enter ILWIR
-            </button>
+            />
           )}
         </div>
       </main>
@@ -1162,6 +1172,359 @@ function PositionCard({
       <span className="sr-only" aria-live="polite">
         {selected ? `${meta.label} selected.` : ""}
       </span>
+    </motion.button>
+  );
+}
+
+/**
+ * Finale atmosphere — soft emerald + gold ambient gradients, breathing
+ * radial pulses, and a handful of slow-floating particles. Pointer-events
+ * disabled so it never interferes with selection. Kept lightweight: only
+ * 10 particles, GPU transforms only.
+ */
+function FinaleAtmosphere() {
+  const particles = Array.from({ length: 10 }, (_, i) => ({
+    id: i,
+    left: (i * 37) % 100,
+    delay: (i * 0.6) % 4,
+    duration: 7 + (i % 4) * 1.4,
+    size: 2 + (i % 3),
+    gold: i % 2 === 0,
+  }));
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute -inset-x-6 -top-10 -bottom-6 -z-10 overflow-hidden"
+    >
+      {/* Breathing emerald base */}
+      <motion.div
+        className="absolute inset-0"
+        animate={{ opacity: [0.55, 0.85, 0.55] }}
+        transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+        style={{
+          background:
+            "radial-gradient(60% 50% at 30% 20%, oklch(0.55 0.14 160 / 0.35), transparent 70%)",
+        }}
+      />
+      {/* Breathing gold halo */}
+      <motion.div
+        className="absolute inset-0"
+        animate={{ opacity: [0.35, 0.7, 0.35], scale: [1, 1.05, 1] }}
+        transition={{ duration: 7.5, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+        style={{
+          background:
+            "radial-gradient(55% 45% at 75% 85%, oklch(0.78 0.13 80 / 0.28), transparent 70%)",
+        }}
+      />
+      {/* Slow rotating conic shimmer */}
+      <motion.div
+        className="absolute inset-[-30%] opacity-[0.08]"
+        animate={{ rotate: 360 }}
+        transition={{ duration: 60, repeat: Infinity, ease: "linear" }}
+        style={{
+          background:
+            "conic-gradient(from 0deg, transparent, oklch(0.78 0.13 80 / 0.5), transparent 30%, oklch(0.55 0.14 160 / 0.5), transparent 60%)",
+        }}
+      />
+      {/* Floating particles */}
+      {particles.map((p) => (
+        <motion.span
+          key={p.id}
+          className="absolute rounded-full"
+          style={{
+            left: `${p.left}%`,
+            bottom: -10,
+            width: p.size,
+            height: p.size,
+            background: p.gold
+              ? "oklch(0.85 0.14 80 / 0.85)"
+              : "oklch(0.78 0.16 160 / 0.8)",
+            boxShadow: p.gold
+              ? "0 0 8px oklch(0.85 0.14 80 / 0.6)"
+              : "0 0 8px oklch(0.78 0.16 160 / 0.55)",
+          }}
+          animate={{
+            y: [0, -340, -380],
+            opacity: [0, 0.9, 0],
+            x: [0, p.id % 2 === 0 ? 18 : -22, 0],
+          }}
+          transition={{
+            duration: p.duration,
+            repeat: Infinity,
+            delay: p.delay,
+            ease: "easeOut",
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Premium jersey size card — gold gradient identity, glow pulse, ripple,
+ * spring scale, check stamp, and full radio a11y.
+ */
+function SizeCard({
+  size,
+  selected,
+  onSelect,
+  index,
+}: {
+  size: string;
+  selected: boolean;
+  onSelect: () => void;
+  index: number;
+}) {
+  const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
+  const FROM = "#fbbf24";
+  const TO = "#b45309";
+
+  const triggerRipple = (x: number, y: number) => {
+    const id = Date.now() + Math.random();
+    setRipples((r) => [...r, { id, x, y }]);
+    setTimeout(() => setRipples((r) => r.filter((p) => p.id !== id)), 700);
+  };
+
+  const fire = (x: number, y: number) => {
+    if (selected) {
+      haptic(8);
+    } else {
+      haptic([10, 30, 14]);
+      triggerRipple(x, y);
+    }
+    onSelect();
+  };
+
+  const handleTap = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    fire(e.clientX - rect.left, e.clientY - rect.top);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      const rect = e.currentTarget.getBoundingClientRect();
+      fire(rect.width / 2, rect.height / 2);
+    }
+  };
+
+  return (
+    <motion.button
+      type="button"
+      onClick={handleTap}
+      onKeyDown={handleKeyDown}
+      role="radio"
+      aria-checked={selected}
+      aria-label={`Jersey size ${size}`}
+      tabIndex={0}
+      initial={{ opacity: 0, y: 10, scale: 0.94 }}
+      animate={{
+        opacity: 1,
+        y: selected ? -3 : 0,
+        scale: selected ? 1.04 : 1,
+      }}
+      transition={{
+        delay: Math.min(index * 0.04, 0.18),
+        type: "spring",
+        stiffness: 340,
+        damping: 22,
+      }}
+      whileTap={{ scale: 0.94 }}
+      whileHover={{ y: -2 }}
+      className={cn(
+        "group relative isolate flex aspect-square w-full items-center justify-center overflow-hidden rounded-2xl border font-display text-xl font-black tracking-wide",
+        "transition-[border-color,box-shadow] duration-300 ease-out",
+        "focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        selected
+          ? "border-transparent text-onyx"
+          : "border-border bg-card text-pearl hover:border-gold/40",
+      )}
+      style={
+        selected
+          ? {
+              backgroundImage: `linear-gradient(150deg, ${FROM}, ${TO})`,
+              boxShadow: `0 0 0 1px ${FROM}cc, 0 18px 40px -16px ${TO}cc, inset 0 1px 0 #ffffff66`,
+            }
+          : undefined
+      }
+    >
+      {/* Glow pulse */}
+      <AnimatePresence>
+        {selected && (
+          <motion.span
+            aria-hidden
+            key="glow"
+            initial={{ opacity: 0.7, scale: 0.6 }}
+            animate={{ opacity: 0, scale: 1.4 }}
+            transition={{ duration: 0.85, ease: "easeOut" }}
+            className="pointer-events-none absolute -inset-2 -z-10 rounded-3xl blur-2xl"
+            style={{ background: `radial-gradient(closest-side, ${FROM}99, transparent 70%)` }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Ripple stack */}
+      <span className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-2xl">
+        <AnimatePresence>
+          {ripples.map((r) => (
+            <motion.span
+              key={r.id}
+              initial={{ opacity: 0.45, scale: 0 }}
+              animate={{ opacity: 0, scale: 5 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.65, ease: "easeOut" }}
+              style={{
+                left: r.x - 40,
+                top: r.y - 40,
+                background: `radial-gradient(circle, ${FROM} 0%, transparent 70%)`,
+              }}
+              className="absolute h-20 w-20 rounded-full"
+            />
+          ))}
+        </AnimatePresence>
+      </span>
+
+      {/* Subtle shine sweep on select */}
+      <AnimatePresence>
+        {selected && (
+          <motion.span
+            aria-hidden
+            key="shine"
+            initial={{ x: "-120%" }}
+            animate={{ x: "140%" }}
+            transition={{ duration: 0.9, ease: "easeOut" }}
+            className="pointer-events-none absolute inset-y-0 w-1/2 -skew-x-12"
+            style={{
+              background:
+                "linear-gradient(90deg, transparent, #ffffff80, transparent)",
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <motion.span
+        animate={selected ? { scale: [1, 1.18, 1.04] } : { scale: 1 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        style={selected ? { textShadow: `0 1px 0 #ffffff60` } : undefined}
+      >
+        {size}
+      </motion.span>
+
+      {/* Check stamp */}
+      <AnimatePresence>
+        {selected && (
+          <motion.span
+            key="check"
+            initial={{ scale: 0, rotate: -90, opacity: 0 }}
+            animate={{ scale: 1, rotate: 0, opacity: 1 }}
+            exit={{ scale: 0, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 500, damping: 18 }}
+            className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-onyx ring-2 ring-gold"
+          >
+            <Check className="h-3 w-3 text-gold" strokeWidth={3} />
+          </motion.span>
+        )}
+      </AnimatePresence>
+
+      <span className="sr-only" aria-live="polite">
+        {selected ? `Size ${size} selected.` : ""}
+      </span>
+    </motion.button>
+  );
+}
+
+/**
+ * Final CTA — premium gold glow, breathing pulse when ready, intelligent
+ * loading state with progress shimmer, and a celebratory tap response.
+ */
+function FinaleCTA({
+  busy,
+  ready,
+  onClick,
+}: {
+  busy: boolean;
+  ready: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <motion.button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      aria-busy={busy}
+      aria-label="Bismillah, enter ILWIR"
+      whileTap={{ scale: 0.97 }}
+      animate={
+        ready && !busy
+          ? { boxShadow: [
+              "0 10px 30px -12px rgba(251,191,36,0.55), 0 0 0 0 rgba(251,191,36,0.0)",
+              "0 14px 38px -12px rgba(251,191,36,0.85), 0 0 0 6px rgba(251,191,36,0.18)",
+              "0 10px 30px -12px rgba(251,191,36,0.55), 0 0 0 0 rgba(251,191,36,0.0)",
+            ] }
+          : { boxShadow: "0 10px 28px -14px rgba(251,191,36,0.45)" }
+      }
+      transition={{ duration: 2.4, repeat: ready && !busy ? Infinity : 0, ease: "easeInOut" }}
+      className={cn(
+        "relative isolate flex flex-1 items-center justify-center gap-2 overflow-hidden rounded-full px-6 py-4 font-display text-sm font-bold uppercase tracking-[0.22em] text-onyx",
+        "bg-gradient-gold transition-opacity",
+        "focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "disabled:cursor-wait",
+      )}
+      style={{ opacity: busy ? 0.95 : ready ? 1 : 0.85 }}
+    >
+      {/* Inner shine sweep loop when ready */}
+      {ready && !busy && (
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12"
+          style={{
+            background:
+              "linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent)",
+          }}
+          animate={{ x: ["0%", "420%"] }}
+          transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut", repeatDelay: 0.6 }}
+        />
+      )}
+
+      {/* Loading progress bar overlay */}
+      {busy && (
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] origin-left"
+          style={{
+            background: "linear-gradient(90deg, #1a1a1a40, #1a1a1a, #1a1a1a40)",
+          }}
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: [0, 0.7, 0.95] }}
+          transition={{ duration: 1.6, ease: "easeOut" }}
+        />
+      )}
+
+      <AnimatePresence mode="wait" initial={false}>
+        {busy ? (
+          <motion.span
+            key="loading"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            className="flex items-center gap-2"
+          >
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Entering…
+          </motion.span>
+        ) : (
+          <motion.span
+            key="ready"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            className="flex items-center gap-2"
+          >
+            Bismillah · enter ILWIR
+            <ArrowRight className="h-4 w-4" />
+          </motion.span>
+        )}
+      </AnimatePresence>
     </motion.button>
   );
 }
