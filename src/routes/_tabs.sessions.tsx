@@ -77,22 +77,32 @@ function SessionsPage() {
   } = useInfiniteQuery({
     queryKey: ["nearby-sessions", { sportId, fee, when, query, lat: geo.lat, lng: geo.lng }],
     initialPageParam: null as string | null,
-    queryFn: withAuthFallback<any>(({ pageParam }: any = {}) =>
-      fetchNearby({
-        data: {
-          lat: geo.lat,
-          lng: geo.lng,
-          radius_km: 100,
-          sport_id: sportId,
-          fee,
-          when,
-          query: query || null,
-          limit: 30,
-          cursor: pageParam,
-        },
-      }) as any,
-      () => ({ items: [], nextCursor: null }),
-    ) as any,
+    queryFn: async ({ pageParam }) => {
+      const { isAuthError } = await import("@/lib/query-client");
+      const { markAuthLapse, isAuthLapsed } = await import("@/lib/auth-lapse");
+      if (isAuthLapsed()) return { items: [], nextCursor: null };
+      try {
+        return (await fetchNearby({
+          data: {
+            lat: geo.lat,
+            lng: geo.lng,
+            radius_km: 100,
+            sport_id: sportId,
+            fee,
+            when,
+            query: query || null,
+            limit: 30,
+            cursor: pageParam,
+          },
+        })) as any;
+      } catch (err) {
+        if (isAuthError(err)) {
+          markAuthLapse();
+          return { items: [], nextCursor: null };
+        }
+        throw err;
+      }
+    },
     getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
     placeholderData: (prev) => prev,
     staleTime: 30_000,
