@@ -376,6 +376,14 @@ function ImportAuditPage() {
             Re-run
           </button>
           <button
+            onClick={autoDetectBatch}
+            disabled={autoDetecting}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
+            title="Probe each imported table for its latest created_at and prefill the batch range"
+          >
+            {autoDetecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+            Auto-detect batch
+          <button
             onClick={exportCSV}
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-500/20"
           >
