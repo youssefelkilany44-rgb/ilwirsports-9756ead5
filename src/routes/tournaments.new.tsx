@@ -45,7 +45,7 @@ function NewTournament() {
         },
       });
       toast.success("Tournament created");
-      nav({ to: "/tournaments/$tournamentId", params: { tournamentId: t.id } });
+      setDone({ id: t.id, name: name.trim() });
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
