@@ -31,6 +31,7 @@ function TournamentDetail() {
   const [tab, setTab] = useState<Tab>("overview");
   const [teamName, setTeamName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [registeredName, setRegisteredName] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null));
