@@ -189,35 +189,15 @@ function SessionsPage() {
         )}
       </section>
 
-      <section className="mt-6 space-y-3 px-5">
-        {isLoading && (
-          <div className="flex items-center justify-center py-10 text-mist">
-            <Loader2 className="h-5 w-5 animate-spin" />
-          </div>
-        )}
-        {!isLoading && list.length === 0 && (
-          <div className="rounded-3xl border border-border bg-card p-8 text-center">
-            <p className="font-display text-lg font-bold text-pearl">No sessions yet</p>
-            <p className="mt-1 text-sm text-mist">
-              Be the first to host one in your area.
-            </p>
-            <Link
-              to="/sessions/new"
-              className="mt-4 inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
-            >
-              Host a session
-            </Link>
-          </div>
-        )}
-        {list.map((s: any) => (
-          <SessionRow
-            key={s.id}
-            s={s}
-            highlighted={highlight === s.id}
-            innerRef={highlight === s.id ? highlightRef : undefined}
-          />
-        ))}
-      </section>
+      <SessionsList
+        list={list}
+        isLoading={isLoading}
+        highlight={highlight ?? null}
+        highlightRef={highlightRef}
+        sentinelRef={sentinelRef}
+        isFetchingNextPage={isFetchingNextPage}
+        hasNextPage={!!hasNextPage}
+      />
 
       <Link
         to="/sessions/new"
