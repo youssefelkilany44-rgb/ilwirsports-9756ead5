@@ -25,7 +25,7 @@ const STATUS_COLOR: Record<string, string> = {
 
 function OrdersPage() {
   const fn = useServerFn(getMyOrders);
-  const { data, isLoading } = useQuery({ queryKey: ["my-orders"], queryFn: () => fn() });
+  const { data, isLoading } = useQuery({ queryKey: ["my-orders"], queryFn: withAuthFallback(() => fn(), [] as any) });
 
   if (isLoading) return <div className="p-8 text-mist">Loading…</div>;
   const orders = (data ?? []) as any[];
