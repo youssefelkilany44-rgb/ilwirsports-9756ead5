@@ -337,30 +337,112 @@ function SessionsPage() {
           </button>
         </div>
 
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-          <Pill active={!sportId} onClick={() => setSportId(null)}>
-            All
-          </Pill>
-          {sports?.map((s: any) => (
-            <Pill key={s.id} active={sportId === s.id} onClick={() => setSportId(s.id)}>
-              {s.name}
+        <LayoutGroup id="sessions-filters">
+          <PillRow>
+            <Pill groupId="sport" active={!sportId} onClick={() => setSportId(null)}>
+              All sports
             </Pill>
-          ))}
-        </div>
+            {sports?.map((s: any) => (
+              <Pill
+                groupId="sport"
+                key={s.id}
+                active={sportId === s.id}
+                onClick={() => setSportId(s.id)}
+              >
+                {s.name}
+              </Pill>
+            ))}
+          </PillRow>
 
-        <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
-          {FEE_OPTIONS.map((o) => (
-            <Pill key={o.v} active={fee === o.v} onClick={() => setFee(o.v)}>
-              {o.label}
+          <PillRow className="mt-2">
+            {WHEN_OPTIONS.map((o) => (
+              <Pill groupId="when" key={o.v} active={when === o.v} onClick={() => setWhen(o.v)}>
+                {o.label}
+              </Pill>
+            ))}
+            <Divider />
+            {FEE_OPTIONS.map((o) => (
+              <Pill groupId="fee" key={o.v} active={fee === o.v} onClick={() => setFee(o.v)}>
+                {o.label}
+              </Pill>
+            ))}
+          </PillRow>
+
+          <PillRow className="mt-2">
+            {SKILL_OPTIONS.map((o) => (
+              <Pill
+                groupId="skill"
+                key={o.v}
+                active={skill === o.v}
+                onClick={() => setSkill(o.v as any)}
+              >
+                {o.label}
+              </Pill>
+            ))}
+            <Divider />
+            {GENDER_OPTIONS.map((o) => (
+              <Pill
+                groupId="gender"
+                key={o.v}
+                active={gender === o.v}
+                onClick={() => setGender(o.v as any)}
+              >
+                {o.label}
+              </Pill>
+            ))}
+          </PillRow>
+
+          <PillRow className="mt-2">
+            {DISTANCE_OPTIONS.map((o) => (
+              <Pill
+                groupId="distance"
+                key={o.v}
+                active={radiusKm === o.v}
+                onClick={() => setRadiusKm(o.v)}
+              >
+                {o.label}
+              </Pill>
+            ))}
+            <Divider />
+            <Pill
+              groupId="live"
+              active={liveOnly}
+              onClick={() => setLiveOnly((v) => !v)}
+            >
+              Has slots
             </Pill>
-          ))}
-          <span className="mx-1 w-px self-stretch bg-border" />
-          {WHEN_OPTIONS.map((o) => (
-            <Pill key={o.v} active={when === o.v} onClick={() => setWhen(o.v)}>
-              {o.label}
+            <Pill
+              groupId="barakah"
+              active={barakah}
+              onClick={() => setBarakah((v) => !v)}
+              tone="gold"
+            >
+              <Moon className="mr-1 inline h-3 w-3" /> Barakah
             </Pill>
-          ))}
-        </div>
+            <Pill
+              groupId="more"
+              active={moreOpen}
+              onClick={() => setMoreOpen((v) => !v)}
+            >
+              {moreOpen ? "Less" : "More"}
+            </Pill>
+          </PillRow>
+
+          {moreOpen && (
+            <PillRow className="mt-2">
+              {VISIBILITY_OPTIONS.map((o) => (
+                <Pill
+                  groupId="visibility"
+                  key={o.v}
+                  active={visibility === o.v}
+                  onClick={() => setVisibility(o.v as any)}
+                >
+                  {o.label}
+                </Pill>
+              ))}
+            </PillRow>
+          )}
+        </LayoutGroup>
 
         {showMap && geo.lat != null && geo.lng != null && (
           <div className="mt-4">
