@@ -432,21 +432,24 @@ export function PremiumSessionCard({
 
         {/* Sport · Venue · Host row */}
         <div className="mt-3 space-y-1 text-[11px] text-mist">
-          <p className="inline-flex items-center gap-2">
+          <p className="flex items-center gap-2">
             <span className="font-semibold text-pearl/80">{s.sports?.name ?? "Sport"}</span>
             <span className="text-mist/60">·</span>
-            <span className="inline-flex items-center gap-1 truncate" aria-label={`Location ${venueName}`}>
+            <span className="inline-flex min-w-0 flex-1 items-center gap-1 truncate" aria-label={`Location ${venueName}`}>
               <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
               <span className="truncate font-medium text-pearl/90">{venueName}</span>
             </span>
-            <span className="text-mist/60">·</span>
             <span
               data-testid="card-distance"
-              className="inline-flex items-center gap-0.5 text-[10px] uppercase tracking-[0.18em]"
-              style={{ color: "var(--card-glow)" }}
+              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em]"
+              style={{
+                background: "color-mix(in oklab, var(--card-core) 14%, transparent)",
+                color: "var(--card-glow)",
+                boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 28%, transparent)",
+              }}
               aria-label={s.distance_km != null ? `${s.distance_km.toFixed(1)} km away` : "Nearby"}
             >
-              {s.distance_km != null ? `${s.distance_km.toFixed(1)} km` : "Nearby"}
+              {s.distance_km != null ? `${s.distance_km.toFixed(1)} km away` : "Nearby"}
               <ChevronRight className="h-3 w-3" />
             </span>
           </p>
