@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { track, trackOnce } from "@/lib/analytics";
+import { haptic } from "@/lib/haptics";
 
 export const Route = createFileRoute("/onboarding")({
   beforeLoad: async () => {
@@ -153,6 +154,9 @@ function OnboardingPage() {
   // Sport-selection lifecycle guards.
   const sportSelectionStarted = useRef(false);
   const sportSelectionCompleted = useRef(false);
+  // Skill-selection lifecycle guards.
+  const skillSelectionStarted = useRef(false);
+  const skillSelectionCompleted = useRef(false);
   const prevStep = useRef<number>(0);
 
   useEffect(() => {
@@ -167,6 +171,10 @@ function OnboardingPage() {
     if (step === 1 && !sportSelectionStarted.current) {
       sportSelectionStarted.current = true;
       track("sport_selection_start", { available: sportsList.length });
+    }
+    if (step === 2 && !skillSelectionStarted.current) {
+      skillSelectionStarted.current = true;
+      track("skill_selection_start", { available: skillMeta.length });
     }
     // Fire timing for the step we just LEFT (prevStep), capped to once each.
     const left = prevStep.current;
@@ -183,10 +191,19 @@ function OnboardingPage() {
           duration_ms: dur,
         });
       }
+      // Skill picker complete fires the first time the user moves off step 2.
+      if (left === 2 && !skillSelectionCompleted.current) {
+        skillSelectionCompleted.current = true;
+        track("skill_selection_complete", {
+          tier: picked.skill || null,
+          selected: Boolean(picked.skill),
+          duration_ms: dur,
+        });
+      }
     }
     stepEnteredAt.current = Date.now();
     prevStep.current = step;
-  }, [step, picked.sports]);
+  }, [step, picked.sports, picked.skill]);
 
   // Idempotency for completion: ref guards same-tab double-taps, the
   // `onboarded` profile flag guards reloads / different devices, and
@@ -233,6 +250,15 @@ function OnboardingPage() {
       track("sport_selection_complete", {
         selected_count: picked.sports.length,
         sports: picked.sports,
+        duration_ms: 0,
+      });
+    }
+    // Backstop skill_selection_complete in case user moved fast through.
+    if (!skillSelectionCompleted.current) {
+      skillSelectionCompleted.current = true;
+      track("skill_selection_complete", {
+        tier: picked.skill || null,
+        selected: Boolean(picked.skill),
         duration_ms: 0,
       });
     }
@@ -363,13 +389,26 @@ function OnboardingPage() {
 
             {step === 2 && (
               <Step title="Skill level" sub="Be honest. Workrate beats hype.">
-                <div className="space-y-2.5">
+                <div
+                  role="radiogroup"
+                  aria-label="Select your skill level"
+                  className="space-y-2.5"
+                >
                   {skillMeta.map((m, i) => (
                     <SkillCard
                       key={m.name}
                       meta={m}
                       selected={picked.skill === m.name}
-                      onSelect={() => setPicked({ ...picked, skill: m.name })}
+                      onSelect={() => {
+                        const wasSelected = picked.skill === m.name;
+                        setPicked({ ...picked, skill: wasSelected ? "" : m.name });
+                        track(
+                          wasSelected
+                            ? "onboarding_skill_deselected"
+                            : "onboarding_skill_selected",
+                          { tier: m.name, level: m.level },
+                        );
+                      }}
                       index={i}
                     />
                   ))}
@@ -650,19 +689,48 @@ function SkillCard({
 }) {
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
 
-  const handleTap = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (selected) return onSelect();
-    const rect = e.currentTarget.getBoundingClientRect();
+  const triggerRipple = (x: number, y: number) => {
     const id = Date.now() + Math.random();
-    setRipples((r) => [...r, { id, x: e.clientX - rect.left, y: e.clientY - rect.top }]);
+    setRipples((r) => [...r, { id, x, y }]);
     setTimeout(() => setRipples((r) => r.filter((p) => p.id !== id)), 700);
+  };
+
+  const handleTap = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (selected) {
+      // Deselect — lighter, single short tick.
+      haptic(8);
+      onSelect();
+      return;
+    }
+    // Select — slightly more pronounced double tick (works on Android;
+    // iOS Safari ignores Vibration API silently — no error, no harm).
+    haptic([10, 30, 14]);
+    const rect = e.currentTarget.getBoundingClientRect();
+    triggerRipple(e.clientX - rect.left, e.clientY - rect.top);
     onSelect();
   };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      if (selected) {
+        haptic(8);
+      } else {
+        haptic([10, 30, 14]);
+        const rect = e.currentTarget.getBoundingClientRect();
+        triggerRipple(rect.width / 2, rect.height / 2);
+      }
+      onSelect();
+    }
+  };
+
+  const a11yLabel = `${meta.label} skill — ${meta.desc} Tier ${meta.level} of 4.`;
 
   return (
     <motion.button
       type="button"
       onClick={handleTap}
+      onKeyDown={handleKeyDown}
       initial={{ opacity: 0, y: 14 }}
       animate={{
         opacity: 1,
@@ -677,10 +745,14 @@ function SkillCard({
       }}
       whileTap={{ scale: 0.97 }}
       whileHover={{ y: -2 }}
-      aria-pressed={selected}
+      role="radio"
+      aria-checked={selected}
+      aria-label={a11yLabel}
+      tabIndex={0}
       className={cn(
         "group relative isolate flex w-full items-center gap-4 overflow-hidden rounded-2xl border px-4 py-4 text-left",
         "transition-[border-color,box-shadow] duration-300 ease-out",
+        "focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         selected
           ? "border-transparent text-pearl"
           : "border-border bg-card hover:border-emerald-core/40",
@@ -795,39 +867,51 @@ function SkillCard({
           {meta.desc}
         </span>
 
-        {/* Progression bars */}
-        <span className="mt-2 flex items-center gap-1">
+        {/* Progression bars — fill smoothly to the tier on select,
+            revert cleanly to a dim baseline on deselect. */}
+        <span
+          className="mt-2 flex items-center gap-1"
+          aria-label={`Tier ${meta.level} of 4`}
+          role="img"
+        >
           {[1, 2, 3, 4].map((i) => {
-            const filled = i <= meta.level;
+            const inTier = i <= meta.level;
             return (
-              <motion.span
+              <span
                 key={i}
                 aria-hidden
-                initial={false}
-                animate={{
-                  opacity: filled ? 1 : 0.25,
-                  scaleY: selected && filled ? [1, 1.4, 1] : 1,
-                }}
-                transition={{
-                  delay: selected ? i * 0.06 : 0,
-                  duration: 0.45,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                className="h-1.5 flex-1 origin-bottom rounded-full"
-                style={{
-                  background: filled
-                    ? selected
+                className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-muted/60"
+              >
+                <motion.span
+                  className="absolute inset-y-0 left-0 origin-left rounded-full"
+                  initial={false}
+                  animate={{
+                    scaleX: selected ? (inTier ? 1 : 0.15) : inTier ? 0.55 : 0.1,
+                    opacity: selected ? (inTier ? 1 : 0.2) : inTier ? 0.55 : 0.18,
+                  }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 260,
+                    damping: 26,
+                    delay: selected && inTier ? (i - 1) * 0.07 : 0,
+                  }}
+                  style={{
+                    width: "100%",
+                    background: inTier
                       ? `linear-gradient(90deg, ${meta.from}, ${meta.to})`
-                      : `linear-gradient(90deg, ${meta.from}aa, ${meta.to}aa)`
-                    : "hsl(var(--muted))",
-                  boxShadow:
-                    selected && filled
-                      ? `0 0 12px -2px ${meta.from}cc`
-                      : undefined,
-                }}
-              />
+                      : `linear-gradient(90deg, ${meta.from}55, ${meta.to}55)`,
+                    boxShadow:
+                      selected && inTier
+                        ? `0 0 10px -1px ${meta.from}cc`
+                        : undefined,
+                  }}
+                />
+              </span>
             );
           })}
+        </span>
+        <span className="sr-only" aria-live="polite">
+          {selected ? `${meta.label} selected.` : ""}
         </span>
       </span>
     </motion.button>
