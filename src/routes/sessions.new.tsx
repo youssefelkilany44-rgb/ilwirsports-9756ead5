@@ -885,16 +885,60 @@ function ReviewStep({
   form,
   sportMeta,
   tagline,
+  liveSessionId,
 }: {
   form: any;
   sportMeta: ReturnType<typeof getSportMeta>;
   tagline: string;
+  liveSessionId: string | null;
 }) {
   const feeLabel =
     form.fee_mode === "free"
       ? "Free"
       : `${form.currency} ${(form.fee_cents / 100).toFixed(2)}${form.fee_mode === "split" ? " · split" : ""}`;
   const start = form.start_at ? new Date(form.start_at) : null;
+
+  // Live joined count — host counts as 1 by default; subscribes to realtime once a session exists.
+  const [joinedCount, setJoinedCount] = useState(1);
+  useEffect(() => {
+    if (!liveSessionId) {
+      setJoinedCount(1);
+      return;
+    }
+    let cancelled = false;
+    const refresh = async () => {
+      const { count } = await supabase
+        .from("session_participants")
+        .select("id", { count: "exact", head: true })
+        .eq("session_id", liveSessionId)
+        .eq("status", "joined");
+      if (!cancelled && typeof count === "number") setJoinedCount(count);
+    };
+    refresh();
+    const ch = supabase
+      .channel(`wizard-slots-${liveSessionId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_participants",
+          filter: `session_id=eq.${liveSessionId}`,
+        },
+        () => {
+          refresh();
+        },
+      )
+      .subscribe();
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(ch);
+    };
+  }, [liveSessionId]);
+
+  const remaining = Math.max(0, Number(form.capacity) - joinedCount);
+  const pct = Math.min(1, joinedCount / Math.max(1, Number(form.capacity)));
+
   return (
     <div className="space-y-4">
       <PremiumCard tone="emerald" pad="lg" className="relative overflow-hidden">
@@ -937,6 +981,44 @@ function ReviewStep({
           <Stat k="Skill" v={form.min_skill ?? "Any"} />
           <Stat k="Recurrence" v={RECURRENCE.find((r) => r.v === form.recurrence_rule)?.l ?? "One-off"} />
         </div>
+      </PremiumCard>
+
+      {/* Live remaining slots */}
+      <PremiumCard tone="emerald" pad="md" className="relative overflow-hidden">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="relative grid h-2 w-2 place-items-center">
+              <span className="absolute inset-0 animate-ping rounded-full bg-emerald-glow/60" />
+              <span className="relative h-2 w-2 rounded-full bg-emerald-glow" />
+            </span>
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+              {liveSessionId ? "Live · slots remaining" : "Slots opening"}
+            </p>
+          </div>
+          <motion.span
+            key={remaining}
+            initial={{ scale: 0.7, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: "spring", stiffness: 360, damping: 24 }}
+            className="font-display text-2xl font-bold text-pearl"
+          >
+            {remaining}
+            <span className="ml-1 text-[11px] font-semibold text-mist">/ {form.capacity}</span>
+          </motion.span>
+        </div>
+        <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-background/60">
+          <motion.div
+            className="h-full bg-gradient-emerald shadow-emerald-soft"
+            initial={false}
+            animate={{ width: `${pct * 100}%` }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          />
+        </div>
+        <p className="mt-2 text-[11px] text-mist">
+          {liveSessionId
+            ? `${joinedCount} player${joinedCount === 1 ? "" : "s"} in. Updates instantly as players tap join.`
+            : `You're in as host — ${remaining} spots will open the moment you publish.`}
+        </p>
       </PremiumCard>
 
       <PremiumCard tone="gold" pad="md" className="flex items-center gap-3">
