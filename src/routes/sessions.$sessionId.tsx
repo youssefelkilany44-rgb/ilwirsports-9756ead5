@@ -36,6 +36,8 @@ import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const Route = createFileRoute("/sessions/$sessionId")({
+  validateSearch: (s: Record<string, unknown>) =>
+    z.object({ invite: z.string().min(8).max(120).optional() }).parse(s),
   beforeLoad: async ({ params }) => {
     if (!UUID_RE.test(params.sessionId)) {
       throw redirect({ to: "/sessions" });
@@ -50,11 +52,33 @@ export const Route = createFileRoute("/sessions/$sessionId")({
 
 export function SessionDetailPage() {
   const { sessionId } = Route.useParams();
+  const { invite } = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [showDua, setShowDua] = useState(false);
   const [acting, setActing] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
   const [joinedScene, setJoinedScene] = useState<"joined" | "waitlist" | null>(null);
+
+  const redeem = useServerFn(redeemSessionInvite);
+  useEffect(() => {
+    if (!invite) return;
+    let cancel = false;
+    (async () => {
+      try {
+        await redeem({ data: { token: invite } });
+        if (!cancel) {
+          toast.success("Invite accepted");
+          qc.invalidateQueries({ queryKey: ["session", sessionId] });
+        }
+      } catch (e: any) {
+        if (!cancel) toast.error(e.message ?? "Invalid invite");
+      }
+    })();
+    return () => {
+      cancel = true;
+    };
+  }, [invite, redeem, qc, sessionId]);
 
   const fetchDetail = useServerFn(getSessionDetail);
   const join = useServerFn(joinSession);
