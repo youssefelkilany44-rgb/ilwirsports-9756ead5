@@ -88,6 +88,8 @@ function SessionsPage() {
   const [moreOpen, setMoreOpen] = useState<boolean>(false);
   const [query, setQuery] = useState("");
   const [showMap, setShowMap] = useState(false);
+  const [sortMode, setSortMode] = useState<"soonest" | "nearest">("soonest");
+  const distancePrefs = useDistanceStore();
   const highlightRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
