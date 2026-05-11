@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, Trash2, Loader2, Plus, RefreshCw, Link2, User } from "lucide-react";
+import { Copy, Trash2, Loader2, Plus, RefreshCw, Link2, User, Lock } from "lucide-react";
 import { toast } from "sonner";
 import {
   createSessionInvite,
@@ -16,7 +16,18 @@ import { evaluateInviteState } from "@/lib/session-access";
  * the host revoke or resend (re-issue) any invite. Mirrors the SQL gate so
  * the surfaced state is honest about expiry/revocation.
  */
-export function SessionInvitesSection({ sessionId }: { sessionId: string }) {
+export function SessionInvitesSection({
+  sessionId,
+  isHost = true,
+}: {
+  sessionId: string;
+  /**
+   * Defense-in-depth gate. Even though the route only mounts this section
+   * for hosts, the component itself refuses to load or render invite data
+   * when called with `isHost={false}` and surfaces an access-denied UI.
+   */
+  isHost?: boolean;
+}) {
   const qc = useQueryClient();
   const listFn = useServerFn(listSessionInvites);
   const createFn = useServerFn(createSessionInvite);
@@ -25,6 +36,7 @@ export function SessionInvitesSection({ sessionId }: { sessionId: string }) {
   const { data: invites = [], isLoading, refetch } = useQuery({
     queryKey: ["session-invites", sessionId],
     queryFn: () => listFn({ data: { session_id: sessionId } }),
+    enabled: isHost,
   });
 
   const linkOrigin = useMemo(
@@ -101,6 +113,19 @@ export function SessionInvitesSection({ sessionId }: { sessionId: string }) {
     } catch (e: any) {
       toast.error(e.message);
     }
+  }
+
+  if (!isHost) {
+    return (
+      <section className="mt-6 px-5" data-testid="invites-access-denied">
+        <div className="flex items-center gap-2 rounded-2xl border border-rose-400/40 bg-rose-400/5 p-3 text-rose-200">
+          <Lock className="h-4 w-4" />
+          <p className="text-[12px] font-semibold">
+            Only the host can view or manage invites for this session.
+          </p>
+        </div>
+      </section>
+    );
   }
 
   return (
