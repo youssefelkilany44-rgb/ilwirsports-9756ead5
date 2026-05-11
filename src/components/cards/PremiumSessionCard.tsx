@@ -220,7 +220,7 @@ export function PremiumSessionCard({
       : "+ Join Session";
 
   // UI state ------------------------------------------------------------------
-  const [expanded, setExpanded] = React.useState(false);
+  
 
   const open = () => {
     void navigate({ to: "/sessions/$sessionId", params: { sessionId: s.id } });
@@ -228,18 +228,6 @@ export function PremiumSessionCard({
   const stop = (e: React.SyntheticEvent) => {
     e.stopPropagation();
     e.preventDefault();
-  };
-  const handleMatch = (e: React.SyntheticEvent) => {
-    stop(e);
-    void navigate({
-      to: "/sessions",
-      search: {
-        sport: s.sports?.slug ?? undefined,
-        skill: s.min_skill ?? undefined,
-        gender: s.gender && s.gender !== "any" ? s.gender : undefined,
-        tag: s.tags && s.tags.length > 0 ? s.tags.join(" ") : undefined,
-      } as any,
-    });
   };
   const handleJoinNav = (e: React.SyntheticEvent) => {
     stop(e);
@@ -569,40 +557,6 @@ export function PremiumSessionCard({
           </div>
         </div>
 
-        {/* Expandable detail drawer */}
-        <AnimatePresence initial={false}>
-          {expanded && (
-            <motion.div
-              key="expanded"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="overflow-hidden"
-              onClick={stop}
-              onKeyDown={stop}
-            >
-              <div className="mt-3 space-y-2 border-t border-border pt-3 text-[11px] text-mist">
-                {s.description && (
-                  <p className="leading-relaxed text-pearl/80 line-clamp-4">{s.description}</p>
-                )}
-                {s.tags && s.tags.length > 2 && (
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {s.tags.slice(2).map((t) => (
-                      <span
-                        key={t}
-                        className="rounded-full border border-border bg-[var(--surface-glass)] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.2em] text-mist"
-                      >
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         {/* Primary CTA — full-width, gold, navigates to detail */}
         <motion.button
           type="button"
@@ -624,30 +578,6 @@ export function PremiumSessionCard({
           {ctaLabel}
         </motion.button>
 
-        {/* Footer micro-actions: Start matching + expand */}
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={handleMatch}
-            aria-label="Start matching with these filters"
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-[var(--surface-glass)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-pearl backdrop-blur transition-colors hover:[border-color:color-mix(in_oklab,var(--card-glow)_55%,transparent)]"
-          >
-            <Sparkles className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
-            Start matching
-          </button>
-          <button
-            type="button"
-            onClick={(e) => { stop(e); setExpanded((v) => !v); }}
-            aria-expanded={expanded}
-            aria-label={expanded ? "Hide details" : "Show details"}
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-[var(--surface-glass)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-pearl"
-          >
-            {expanded ? "Hide" : "Details"}
-            <motion.span animate={{ rotate: expanded ? 180 : 0 }} transition={{ duration: 0.2 }}>
-              <ChevronDown className="h-3 w-3" />
-            </motion.span>
-          </button>
-        </div>
       </div>
     </motion.div>
   );
