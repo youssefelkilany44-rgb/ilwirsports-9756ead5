@@ -38,6 +38,7 @@ import {
   Calendar,
   Zap,
   Wand2,
+  Link2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
