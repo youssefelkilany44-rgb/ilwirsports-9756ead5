@@ -5,6 +5,8 @@ import {
   ArrowRight, Check, Loader2,
   Trophy, Goal, CircleDot, Target, Dribbble, Hand,
   Footprints, Bike, Volleyball, Dumbbell, Mountain,
+  Waves, Swords, Crosshair, Flag, Snowflake, Anchor,
+  Gamepad2, Heart, TrendingUp, Zap,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
