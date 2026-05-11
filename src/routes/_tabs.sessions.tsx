@@ -217,10 +217,10 @@ function SessionsPage() {
     };
   }, [sportId, fee, when, query, geo.lat, geo.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const list = useMemo<any[]>(
-    () => (data?.pages ?? []).flatMap((p: any) => p?.items ?? []),
-    [data],
-  );
+  const list = useMemo<any[]>(() => {
+    const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
+    return skill ? all.filter((s: any) => !s.min_skill || s.min_skill === skill) : all;
+  }, [data, skill]);
 
   const mapMarkers = useMemo(
     () =>
