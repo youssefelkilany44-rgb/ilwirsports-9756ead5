@@ -251,6 +251,7 @@ export function SessionDetailPage() {
               {s.sports?.name ?? "Sport"}
             </span>
             <PrivacyBadge visibility={s.visibility} />
+            <AccessBadge visibility={s.visibility} />
             {s.fee_cents > 0 ? (
               <span className="rounded-full bg-gold/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
                 {s.currency} {(s.fee_cents / 100).toFixed(2)} · pay at venue
