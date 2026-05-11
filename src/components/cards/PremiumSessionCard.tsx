@@ -277,7 +277,7 @@ export function PremiumSessionCard({
   } else if (s.include_host === true) {
     chipList.push({ label: "Host playing", tone: "host" });
   }
-  if (s.min_skill) chipList.push({ label: cap(s.min_skill), tone: "skill" });
+  chipList.push({ label: s.min_skill ? cap(s.min_skill) : "All Levels", tone: "skill" });
   if (s.gender === "male") chipList.push({ label: "Men Only", tone: "gender" });
   else if (s.gender === "female") chipList.push({ label: "Women Only", tone: "gender" });
   else chipList.push({ label: "Mixed", tone: "gender" });
@@ -439,15 +439,16 @@ export function PremiumSessionCard({
               <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
               <span className="truncate font-medium text-pearl/90">{venueName}</span>
             </span>
-            {s.distance_km != null && (
-              <>
-                <span className="text-mist/60">·</span>
-                <span className="inline-flex items-center gap-0.5 text-[10px] uppercase tracking-[0.18em]" style={{ color: "var(--card-glow)" }}>
-                  {s.distance_km.toFixed(1)} km
-                  <ChevronRight className="h-3 w-3" />
-                </span>
-              </>
-            )}
+            <span className="text-mist/60">·</span>
+            <span
+              data-testid="card-distance"
+              className="inline-flex items-center gap-0.5 text-[10px] uppercase tracking-[0.18em]"
+              style={{ color: "var(--card-glow)" }}
+              aria-label={s.distance_km != null ? `${s.distance_km.toFixed(1)} km away` : "Nearby"}
+            >
+              {s.distance_km != null ? `${s.distance_km.toFixed(1)} km` : "Nearby"}
+              <ChevronRight className="h-3 w-3" />
+            </span>
           </p>
           {s.host_name && (
             <p className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-mist">
@@ -532,6 +533,7 @@ export function PremiumSessionCard({
           {chipList.map((c) => (
             <span
               key={c.label}
+              data-testid={c.label && /^(\d+v\d+)$/i.test(c.label) ? "card-play-format" : undefined}
               className={cn(
                 "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]",
                 c.tone === "skill" && "bg-gold/12 text-gold",
