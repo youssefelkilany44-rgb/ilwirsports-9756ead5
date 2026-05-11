@@ -24,34 +24,43 @@ export const Route = createFileRoute("/onboarding")({
   component: OnboardingPage,
 });
 
-type SportMeta = { name: string; icon: LucideIcon; desc: string };
+type SportMeta = {
+  name: string;
+  icon: LucideIcon;
+  desc: string;
+  /** from / to colors for the active gradient + glow */
+  from: string;
+  to: string;
+  /** emoji used as a vibrant 3D-style accent next to the lucide icon */
+  emoji: string;
+};
 const sportsList: SportMeta[] = [
-  { name: "Football",      icon: Trophy,     desc: "11-a-side. The beautiful game." },
-  { name: "Futsal",        icon: Goal,       desc: "Fast 5-a-side indoor." },
-  { name: "Badminton",     icon: CircleDot,  desc: "Smashes & rallies." },
-  { name: "Pickleball",    icon: Target,     desc: "Paddle court craze." },
-  { name: "Basketball",    icon: Dribbble,   desc: "Hoops & fastbreaks." },
-  { name: "Netball",       icon: Hand,       desc: "Pass, pivot, shoot." },
-  { name: "Running",       icon: Footprints, desc: "Roads, parks, dawns." },
-  { name: "Cycling",       icon: Bike,       desc: "Long rides & sprints." },
-  { name: "Volleyball",    icon: Volleyball, desc: "Sets, spikes, blocks." },
-  { name: "Gym/Fitness",   icon: Dumbbell,   desc: "Lift, train, recover." },
-  { name: "Hiking",        icon: Mountain,   desc: "Trails & summits." },
-  { name: "Tennis",        icon: CircleDot,  desc: "Serves & baseline duels." },
-  { name: "Table Tennis",  icon: Target,     desc: "Quick paddles, quicker points." },
-  { name: "Swimming",      icon: Waves,      desc: "Laps, strokes, stamina." },
-  { name: "Padel",         icon: CircleDot,  desc: "Glass-walled doubles." },
-  { name: "Squash",        icon: CircleDot,  desc: "Four walls, fast feet." },
-  { name: "Cricket",       icon: Target,     desc: "Bat, ball, boundary." },
-  { name: "Rugby",         icon: Goal,       desc: "Brotherhood through contact." },
-  { name: "Archery",       icon: Crosshair,  desc: "Bow, breath, bullseye." },
-  { name: "Equestrian",    icon: Trophy,     desc: "Horse & rider as one." },
-  { name: "Golf",          icon: Flag,       desc: "Fairways & focus." },
-  { name: "Skating",       icon: Snowflake,  desc: "Glide, edge, flow." },
-  { name: "Martial Arts",  icon: Swords,     desc: "Discipline of the body." },
-  { name: "Climbing",      icon: TrendingUp, desc: "Hold, reach, send." },
-  { name: "Surfing",       icon: Anchor,     desc: "Read the wave, ride it." },
-  { name: "Skateboarding", icon: Zap,        desc: "Tricks, lines, flow." },
+  { name: "Football",      icon: Trophy,     desc: "11-a-side. The beautiful game.",   from: "#10b981", to: "#059669", emoji: "⚽" },
+  { name: "Futsal",        icon: Goal,       desc: "Fast 5-a-side indoor.",            from: "#f59e0b", to: "#ea580c", emoji: "🥅" },
+  { name: "Badminton",     icon: CircleDot,  desc: "Smashes & rallies.",               from: "#a78bfa", to: "#7c3aed", emoji: "🏸" },
+  { name: "Pickleball",    icon: Target,     desc: "Paddle court craze.",              from: "#84cc16", to: "#16a34a", emoji: "🥒" },
+  { name: "Basketball",    icon: Dribbble,   desc: "Hoops & fastbreaks.",              from: "#fb923c", to: "#dc2626", emoji: "🏀" },
+  { name: "Netball",       icon: Hand,       desc: "Pass, pivot, shoot.",              from: "#f472b6", to: "#db2777", emoji: "🏐" },
+  { name: "Running",       icon: Footprints, desc: "Roads, parks, dawns.",             from: "#fbbf24", to: "#f97316", emoji: "🏃" },
+  { name: "Cycling",       icon: Bike,       desc: "Long rides & sprints.",            from: "#22d3ee", to: "#0284c7", emoji: "🚴" },
+  { name: "Volleyball",    icon: Volleyball, desc: "Sets, spikes, blocks.",            from: "#fde047", to: "#f59e0b", emoji: "🏐" },
+  { name: "Gym/Fitness",   icon: Dumbbell,   desc: "Lift, train, recover.",            from: "#ef4444", to: "#991b1b", emoji: "💪" },
+  { name: "Hiking",        icon: Mountain,   desc: "Trails & summits.",                from: "#65a30d", to: "#15803d", emoji: "🥾" },
+  { name: "Tennis",        icon: CircleDot,  desc: "Serves & baseline duels.",         from: "#bef264", to: "#65a30d", emoji: "🎾" },
+  { name: "Table Tennis",  icon: Target,     desc: "Quick paddles, quicker points.",   from: "#f87171", to: "#dc2626", emoji: "🏓" },
+  { name: "Swimming",      icon: Waves,      desc: "Laps, strokes, stamina.",          from: "#38bdf8", to: "#0369a1", emoji: "🏊" },
+  { name: "Padel",         icon: CircleDot,  desc: "Glass-walled doubles.",            from: "#5eead4", to: "#0d9488", emoji: "🎾" },
+  { name: "Squash",        icon: CircleDot,  desc: "Four walls, fast feet.",           from: "#fdba74", to: "#c2410c", emoji: "🎾" },
+  { name: "Cricket",       icon: Target,     desc: "Bat, ball, boundary.",             from: "#facc15", to: "#a16207", emoji: "🏏" },
+  { name: "Rugby",         icon: Goal,       desc: "Brotherhood through contact.",     from: "#a3a3a3", to: "#404040", emoji: "🏉" },
+  { name: "Archery",       icon: Crosshair,  desc: "Bow, breath, bullseye.",           from: "#fca5a5", to: "#b91c1c", emoji: "🏹" },
+  { name: "Equestrian",    icon: Trophy,     desc: "Horse & rider as one.",            from: "#d6a77a", to: "#78350f", emoji: "🐎" },
+  { name: "Golf",          icon: Flag,       desc: "Fairways & focus.",                from: "#86efac", to: "#15803d", emoji: "⛳" },
+  { name: "Skating",       icon: Snowflake,  desc: "Glide, edge, flow.",               from: "#7dd3fc", to: "#1e40af", emoji: "⛸️" },
+  { name: "Martial Arts",  icon: Swords,     desc: "Discipline of the body.",          from: "#fb7185", to: "#9f1239", emoji: "🥋" },
+  { name: "Climbing",      icon: TrendingUp, desc: "Hold, reach, send.",               from: "#fdba74", to: "#9a3412", emoji: "🧗" },
+  { name: "Surfing",       icon: Anchor,     desc: "Read the wave, ride it.",          from: "#67e8f9", to: "#0e7490", emoji: "🏄" },
+  { name: "Skateboarding", icon: Zap,        desc: "Tricks, lines, flow.",             from: "#c084fc", to: "#6d28d9", emoji: "🛹" },
 ];
 const skills = ["beginner", "intermediate", "advanced", "pro"] as const;
 const positions = ["GK", "DF", "MF", "FW", "Any"];
@@ -246,44 +255,17 @@ function OnboardingPage() {
             )}
 
             {step === 1 && (
-              <Step title="Pick your sports" sub="Select all that you play.">
-                <div className="grid grid-cols-2 gap-2">
-                  {sportsList.map((s) => {
-                    const on = picked.sports.includes(s.name);
-                    const Icon = s.icon;
-                    return (
-                      <button
-                        key={s.name}
-                        onClick={() => toggleSport(s.name)}
-                        className={cn(
-                          "flex items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition",
-                          on
-                            ? "border-emerald-core bg-emerald-core/15"
-                            : "border-border bg-card",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl",
-                            on ? "bg-emerald-core/25 text-emerald-glow" : "bg-muted text-mist",
-                          )}
-                        >
-                          <Icon className="h-4.5 w-4.5" strokeWidth={2.2} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-center justify-between gap-2">
-                            <span className={cn("text-sm font-semibold", on ? "text-emerald-glow" : "text-pearl")}>
-                              {s.name}
-                            </span>
-                            {on && <Check className="h-4 w-4 text-emerald-glow" />}
-                          </span>
-                          <span className="mt-0.5 block text-[11px] leading-snug text-mist">
-                            {s.desc}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
+              <Step title="Pick your sports" sub="Tap the sports you play. They light up just for you.">
+                <div className="grid grid-cols-2 gap-2.5">
+                  {sportsList.map((s, i) => (
+                    <SportTile
+                      key={s.name}
+                      sport={s}
+                      selected={picked.sports.includes(s.name)}
+                      onToggle={() => toggleSport(s.name)}
+                      index={i}
+                    />
+                  ))}
                 </div>
               </Step>
             )}
@@ -394,5 +376,174 @@ function Step({ title, sub, children }: { title: string; sub: string; children: 
       <p className="mt-2 text-sm text-mist">{sub}</p>
       <div className="mt-6">{children}</div>
     </>
+  );
+}
+
+/**
+ * Premium sport tile with vibrant per-sport gradient, animated emoji + lucide
+ * icon stack, ripple tap feedback, glow pulse on select, and spring scale.
+ */
+function SportTile({
+  sport,
+  selected,
+  onToggle,
+  index,
+}: {
+  sport: SportMeta;
+  selected: boolean;
+  onToggle: () => void;
+  index: number;
+}) {
+  const Icon = sport.icon;
+  const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
+
+  const handleTap = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const id = Date.now() + Math.random();
+    setRipples((r) => [...r, { id, x: e.clientX - rect.left, y: e.clientY - rect.top }]);
+    setTimeout(() => setRipples((r) => r.filter((p) => p.id !== id)), 650);
+    onToggle();
+  };
+
+  return (
+    <motion.button
+      type="button"
+      onClick={handleTap}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: Math.min(index * 0.025, 0.4), duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      whileTap={{ scale: 0.96 }}
+      whileHover={{ y: -2 }}
+      aria-pressed={selected}
+      className={cn(
+        "group relative isolate flex items-start gap-3 overflow-hidden rounded-2xl border px-3.5 py-3 text-left",
+        "transition-[border-color,box-shadow,transform] duration-300 ease-out",
+        selected
+          ? "border-transparent text-pearl"
+          : "border-border bg-card hover:border-emerald-core/40",
+      )}
+      style={
+        selected
+          ? {
+              backgroundImage: `linear-gradient(135deg, ${sport.from}26, ${sport.to}40)`,
+              boxShadow: `0 0 0 1px ${sport.from}66, 0 10px 30px -12px ${sport.to}80, inset 0 1px 0 ${sport.from}33`,
+            }
+          : undefined
+      }
+    >
+      {/* Glow pulse on select */}
+      <AnimatePresence>
+        {selected && (
+          <motion.span
+            aria-hidden
+            key="glow"
+            initial={{ opacity: 0.7, scale: 0.6 }}
+            animate={{ opacity: 0, scale: 1.4 }}
+            transition={{ duration: 0.7, ease: "easeOut" }}
+            className="pointer-events-none absolute -inset-1 -z-10 rounded-3xl blur-2xl"
+            style={{ background: `radial-gradient(closest-side, ${sport.from}80, transparent 70%)` }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Ripple stack */}
+      <span className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-2xl">
+        <AnimatePresence>
+          {ripples.map((r) => (
+            <motion.span
+              key={r.id}
+              initial={{ opacity: 0.4, scale: 0 }}
+              animate={{ opacity: 0, scale: 4 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.6, ease: "easeOut" }}
+              style={{
+                left: r.x - 40,
+                top: r.y - 40,
+                background: `radial-gradient(circle, ${sport.from} 0%, transparent 70%)`,
+              }}
+              className="absolute h-20 w-20 rounded-full"
+            />
+          ))}
+        </AnimatePresence>
+      </span>
+
+      {/* Icon block */}
+      <motion.span
+        animate={
+          selected
+            ? { rotate: [0, -10, 8, 0], scale: [1, 1.18, 1.05] }
+            : { rotate: 0, scale: 1 }
+        }
+        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+        className={cn(
+          "relative mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl text-lg",
+          "transition-shadow duration-300",
+          selected ? "shadow-lg" : "bg-muted text-mist",
+        )}
+        style={
+          selected
+            ? {
+                backgroundImage: `linear-gradient(135deg, ${sport.from}, ${sport.to})`,
+                boxShadow: `0 6px 18px -6px ${sport.to}cc, inset 0 1px 0 #ffffff33`,
+              }
+            : undefined
+        }
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "absolute text-xl transition-all duration-300",
+            selected
+              ? "opacity-100 scale-110 drop-shadow-[0_2px_4px_rgba(0,0,0,0.4)]"
+              : "opacity-0 scale-75",
+          )}
+        >
+          {sport.emoji}
+        </span>
+        <Icon
+          className={cn(
+            "h-4.5 w-4.5 transition-opacity duration-300",
+            selected ? "opacity-0" : "opacity-100",
+          )}
+          strokeWidth={2.2}
+        />
+      </motion.span>
+
+      {/* Text */}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between gap-2">
+          <span
+            className={cn(
+              "text-sm font-semibold transition-colors",
+              selected ? "text-pearl" : "text-pearl",
+            )}
+            style={selected ? { textShadow: `0 0 18px ${sport.from}80` } : undefined}
+          >
+            {sport.name}
+          </span>
+          <AnimatePresence>
+            {selected && (
+              <motion.span
+                key="check"
+                initial={{ scale: 0, rotate: -90, opacity: 0 }}
+                animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                exit={{ scale: 0, opacity: 0 }}
+                transition={{ type: "spring", stiffness: 500, damping: 18 }}
+                className="grid h-5 w-5 place-items-center rounded-full"
+                style={{
+                  backgroundImage: `linear-gradient(135deg, ${sport.from}, ${sport.to})`,
+                  boxShadow: `0 4px 12px -2px ${sport.to}aa`,
+                }}
+              >
+                <Check className="h-3 w-3 text-white" strokeWidth={3} />
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </span>
+        <span className="mt-0.5 block text-[11px] leading-snug text-mist">
+          {sport.desc}
+        </span>
+      </span>
+    </motion.button>
   );
 }
