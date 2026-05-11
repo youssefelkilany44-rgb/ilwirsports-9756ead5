@@ -176,6 +176,10 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       )
       .gte("start_at", new Date().toISOString())
       .neq("status", "cancelled")
+      // Explicitly exclude private/unlisted from discovery; RLS also enforces
+      // this, but the explicit filter keeps club sessions surfacing for
+      // members while keeping private/unlisted off all feeds, maps and search.
+      .in("visibility", ["public", "club"])
       .order("start_at", { ascending: true })
       .limit(data.limit);
 
