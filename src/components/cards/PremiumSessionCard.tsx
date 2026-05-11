@@ -246,6 +246,8 @@ export function PremiumSessionCard({
       style={styleVars}
       role="button"
       tabIndex={0}
+      aria-label={`Open session ${s.title}`}
+      data-testid="premium-session-card"
       onClick={open}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
