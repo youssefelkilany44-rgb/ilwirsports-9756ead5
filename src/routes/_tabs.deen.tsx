@@ -15,7 +15,9 @@ import { haptic, milestoneHaptic, setHapticEnabled } from "@/lib/haptics";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DuaSheet, type Dua, type DuaCategoryKey, type SwipeSensitivity } from "@/components/deen/DuaSheet";
-import { isAuthError } from "@/lib/query-client";
+import { withAuthFallback } from "@/lib/query-client";
+import { useIsAuthLapsed } from "@/lib/auth-lapse";
+import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import {
   BookOpen,
   Heart,
