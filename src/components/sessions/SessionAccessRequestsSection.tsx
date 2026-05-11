@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
-import { Check, X, Loader2, ShieldQuestion } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, X, Loader2, ShieldQuestion, Clock } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import {
   decideSessionAccessRequest,
   listSessionAccessRequests,
@@ -14,12 +15,26 @@ type Req = {
   status: "pending" | "approved" | "rejected" | "cancelled";
   message: string | null;
   created_at: string;
+  decided_at?: string | null;
   profiles?: {
     display_name?: string | null;
     username?: string | null;
     avatar_url?: string | null;
   } | null;
 };
+
+function formatRelative(iso: string) {
+  const t = new Date(iso).getTime();
+  const diff = Date.now() - t;
+  const m = Math.round(diff / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.round(h / 24);
+  if (d < 7) return `${d}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
 
 export function SessionAccessRequestsSection({
   sessionId,
@@ -35,6 +50,31 @@ export function SessionAccessRequestsSection({
     queryKey: ["session-access-requests", sessionId],
     queryFn: () => listFn({ data: { session_id: sessionId } }),
   });
+
+  // Realtime: new pending requests, approvals, cancellations all surface
+  // instantly without a manual refresh.
+  useEffect(() => {
+    const ch = supabase
+      .channel(`access-requests:${sessionId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_access_requests",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        () => {
+          qc.invalidateQueries({
+            queryKey: ["session-access-requests", sessionId],
+          });
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [sessionId, qc]);
 
   const reqs = (data ?? []) as Req[];
   const pending = reqs.filter((r) => r.status === "pending");
@@ -74,73 +114,102 @@ export function SessionAccessRequestsSection({
         <ul className="space-y-2">
           {[...pending, ...decided].map((r) => {
             const name =
-              r.profiles?.display_name ?? r.profiles?.username ?? "Player";
-            const initial = name[0]?.toUpperCase() ?? "?";
+              r.profiles?.display_name ??
+              (r.profiles?.username ? `@${r.profiles.username}` : "Player");
+            const username = r.profiles?.username ? `@${r.profiles.username}` : null;
+            const initial = (r.profiles?.display_name ?? r.profiles?.username ?? "?")[0]?.toUpperCase();
+            const decisionLabel =
+              r.status === "approved"
+                ? "Approved"
+                : r.status === "rejected"
+                  ? "Declined"
+                  : r.status === "cancelled"
+                    ? "Withdrawn"
+                    : null;
             return (
               <li
                 key={r.id}
                 data-testid="access-request-row"
-                className="flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2.5"
+                className="rounded-2xl border border-border bg-card px-3 py-2.5"
               >
-                <div className="grid h-9 w-9 place-items-center rounded-full bg-emerald-core/15 text-[12px] font-bold text-emerald-glow">
-                  {r.profiles?.avatar_url ? (
-                    <img
-                      src={r.profiles.avatar_url}
-                      alt=""
-                      className="h-9 w-9 rounded-full object-cover"
-                    />
-                  ) : (
-                    initial
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="truncate text-sm font-semibold text-pearl">
-                    {name}
-                  </p>
-                  {r.message && (
-                    <p className="truncate text-[11px] text-mist">
-                      “{r.message}”
-                    </p>
-                  )}
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-mist">
-                    {r.status}
-                  </p>
-                </div>
-                {r.status === "pending" ? (
-                  <div className="flex gap-1.5">
-                    <button
-                      data-testid="reject-request"
-                      onClick={() => decide(r.id, "rejected")}
-                      disabled={busyId === r.id}
-                      className="grid h-8 w-8 place-items-center rounded-full border border-border text-destructive transition hover:bg-destructive/10 disabled:opacity-50"
-                      aria-label="Reject"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                    <button
-                      data-testid="approve-request"
-                      onClick={() => decide(r.id, "approved")}
-                      disabled={busyId === r.id}
-                      className="grid h-8 w-8 place-items-center rounded-full bg-emerald-core/20 text-emerald-glow transition hover:bg-emerald-core/30 disabled:opacity-50"
-                      aria-label="Approve"
-                    >
-                      {busyId === r.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Check className="h-4 w-4" />
-                      )}
-                    </button>
+                <div className="flex items-start gap-3">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 text-[12px] font-bold text-emerald-glow">
+                    {r.profiles?.avatar_url ? (
+                      <img
+                        src={r.profiles.avatar_url}
+                        alt=""
+                        className="h-10 w-10 rounded-full object-cover"
+                      />
+                    ) : (
+                      initial
+                    )}
                   </div>
-                ) : (
-                  <span
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-semibold text-pearl">
+                        {name}
+                      </p>
+                      {username && username !== name && (
+                        <span className="truncate text-[11px] text-mist">
+                          {username}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-mist">
+                      <Clock className="h-3 w-3" />
+                      <span>{formatRelative(r.created_at)}</span>
+                    </div>
+                    {r.message && (
+                      <p className="mt-1.5 rounded-lg bg-background/60 px-2 py-1 text-[12px] italic text-pearl/90">
+                        “{r.message}”
+                      </p>
+                    )}
+                  </div>
+                  {r.status === "pending" ? (
+                    <div className="flex gap-1.5">
+                      <button
+                        data-testid="reject-request"
+                        onClick={() => decide(r.id, "rejected")}
+                        disabled={busyId === r.id}
+                        className="grid h-8 w-8 place-items-center rounded-full border border-border text-destructive transition hover:bg-destructive/10 disabled:opacity-50"
+                        aria-label="Reject"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                      <button
+                        data-testid="approve-request"
+                        onClick={() => decide(r.id, "approved")}
+                        disabled={busyId === r.id}
+                        className="grid h-8 w-8 place-items-center rounded-full bg-emerald-core/20 text-emerald-glow transition hover:bg-emerald-core/30 disabled:opacity-50"
+                        aria-label="Approve"
+                      >
+                        {busyId === r.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Check className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+                {decisionLabel && (
+                  <div
                     className={
-                      r.status === "approved"
-                        ? "rounded-full bg-emerald-core/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow"
-                        : "rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist"
+                      "mt-2 flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] " +
+                      (r.status === "approved"
+                        ? "bg-emerald-core/15 text-emerald-glow"
+                        : r.status === "rejected"
+                          ? "bg-destructive/15 text-destructive"
+                          : "bg-muted text-mist")
                     }
                   >
-                    {r.status}
-                  </span>
+                    <span>{decisionLabel}</span>
+                    {r.decided_at && (
+                      <span className="text-[10px] tracking-[0.18em] opacity-80">
+                        {formatRelative(r.decided_at)}
+                      </span>
+                    )}
+                  </div>
                 )}
               </li>
             );
