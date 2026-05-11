@@ -144,8 +144,12 @@ export type Database = {
         Row: {
           context: Json | null
           created_at: string
+          dedupe_key: string | null
+          first_seen_at: string
           id: string
+          last_seen_at: string
           message: string
+          occurrences: number
           route: string | null
           session_id: string | null
           source: string | null
@@ -156,8 +160,12 @@ export type Database = {
         Insert: {
           context?: Json | null
           created_at?: string
+          dedupe_key?: string | null
+          first_seen_at?: string
           id?: string
+          last_seen_at?: string
           message: string
+          occurrences?: number
           route?: string | null
           session_id?: string | null
           source?: string | null
@@ -168,8 +176,12 @@ export type Database = {
         Update: {
           context?: Json | null
           created_at?: string
+          dedupe_key?: string | null
+          first_seen_at?: string
           id?: string
+          last_seen_at?: string
           message?: string
+          occurrences?: number
           route?: string | null
           session_id?: string | null
           source?: string | null
@@ -1895,6 +1907,19 @@ export type Database = {
       join_session: {
         Args: { _session_id: string }
         Returns: Database["public"]["Enums"]["participant_status"]
+      }
+      report_client_error: {
+        Args: {
+          _context?: Json
+          _dedupe_key?: string
+          _message: string
+          _route?: string
+          _session_id?: string
+          _source: string
+          _stack?: string
+          _user_agent?: string
+        }
+        Returns: string
       }
     }
     Enums: {
