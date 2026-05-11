@@ -247,16 +247,23 @@ function NewSessionPage() {
     return seeds[Math.min(2, Math.max(0, form.title.length % 3))];
   }, [sportMeta, form.title, form.venue_name, form.capacity]);
 
+  function minGamesValid() {
+    if (!form.game_template) return true;
+    const n = Number(form.min_games_per_team);
+    return Number.isInteger(n) && n >= 1 && n <= 50;
+  }
+
   function canAdvance(s: number) {
     if (s === 0) return !!form.title && !!form.sport_id && !!form.start_at;
     if (s === 1) return !!form.lat && !!form.lng;
-    if (s === 2) return form.capacity >= 2;
+    if (s === 2) return form.capacity >= 2 && minGamesValid();
     return true;
   }
 
   async function submit() {
     if (!canAdvance(0)) return toast.error("Title, sport and start time are required");
     if (!canAdvance(1)) return toast.error("Pick a venue on the map");
+    if (!minGamesValid()) return toast.error("Min games per team must be between 1 and 50");
     setSubmitting(true);
 
     // Build optimistic row used to inject into list caches before the server responds.
