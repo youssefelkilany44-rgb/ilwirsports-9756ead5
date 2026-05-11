@@ -405,6 +405,46 @@ function SessionsPage() {
             ))}
           </PillRow>
 
+          <PillRow className="mt-2" data-testid="sort-distance-row">
+            <Pill
+              groupId="sort"
+              active={sortMode === "soonest"}
+              onClick={() => setSortMode("soonest")}
+            >
+              Soonest
+            </Pill>
+            <Pill
+              groupId="sort"
+              active={sortMode === "nearest"}
+              onClick={() => setSortMode("nearest")}
+              data-testid="sort-nearest"
+            >
+              Nearest
+            </Pill>
+            <Divider />
+            {(["auto", "km", "mi"] as DistanceUnit[]).map((u) => (
+              <Pill
+                groupId="dist-unit"
+                key={u}
+                active={distancePrefs.unit === u}
+                onClick={() => distancePrefs.setUnit(u)}
+              >
+                {u === "auto" ? "Auto" : u.toUpperCase()}
+              </Pill>
+            ))}
+            <Divider />
+            {([0.1, 0.5, 1] as DistancePrecision[]).map((p) => (
+              <Pill
+                groupId="dist-precision"
+                key={p}
+                active={distancePrefs.precision === p}
+                onClick={() => distancePrefs.setPrecision(p)}
+              >
+                ±{p} km
+              </Pill>
+            ))}
+          </PillRow>
+
           <PillRow className="mt-2">
             {DISTANCE_OPTIONS.map((o) => (
               <Pill
