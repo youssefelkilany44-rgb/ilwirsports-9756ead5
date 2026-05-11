@@ -80,6 +80,21 @@ const skillMeta: SkillMeta[] = [
   { name: "pro",          label: "Pro",          desc: "Elite tier. Train, perform, dominate.",    from: "#fbbf24", to: "#b45309", emoji: "👑", level: 4 },
 ];
 const positions = ["GK", "DF", "MF", "FW", "Any"];
+type PositionMeta = {
+  code: string;
+  label: string;
+  desc: string;
+  from: string;
+  to: string;
+  emoji: string;
+};
+const positionMeta: PositionMeta[] = [
+  { code: "GK",  label: "Goalkeeper",  desc: "Last line. Calm hands.",     from: "#fbbf24", to: "#b45309", emoji: "🧤" },
+  { code: "DF",  label: "Defender",    desc: "Wall it. Win it back.",      from: "#38bdf8", to: "#0369a1", emoji: "🛡️" },
+  { code: "MF",  label: "Midfielder",  desc: "Engine. Tempo. Vision.",     from: "#34d399", to: "#047857", emoji: "🎯" },
+  { code: "FW",  label: "Forward",     desc: "Find the net. End it.",      from: "#fb7185", to: "#9f1239", emoji: "⚡" },
+  { code: "Any", label: "Anywhere",    desc: "Wherever the team needs.",   from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+];
 const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
 
 const code = [
