@@ -43,7 +43,7 @@ export const Route = createFileRoute("/sessions/$sessionId")({
   component: SessionDetailPage,
 });
 
-function SessionDetailPage() {
+export function SessionDetailPage() {
   const { sessionId } = Route.useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
