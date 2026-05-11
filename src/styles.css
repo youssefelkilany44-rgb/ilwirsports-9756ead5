@@ -201,6 +201,25 @@
     border-color: var(--color-emerald-core);
   }
   .input::placeholder { color: var(--color-mist); }
+
+  .premium-input {
+    width: 100%;
+    border-radius: 1rem;
+    border: 1px solid var(--color-border);
+    background: color-mix(in oklab, var(--color-card) 85%, transparent);
+    padding: 0.85rem 1rem;
+    font-size: 0.9rem;
+    color: var(--color-pearl);
+    outline: none;
+    transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+    backdrop-filter: blur(8px);
+  }
+  .premium-input:focus {
+    border-color: color-mix(in oklab, var(--color-emerald-core) 70%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-emerald-core) 18%, transparent);
+    background: color-mix(in oklab, var(--color-card) 95%, transparent);
+  }
+  .premium-input::placeholder { color: color-mix(in oklab, var(--color-mist) 75%, transparent); }
 }
 
 @layer utilities {
