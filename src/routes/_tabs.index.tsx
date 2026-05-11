@@ -261,47 +261,7 @@ function HomePage() {
       ) : (
         <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2">
           {sessions.map((s: any) => (
-            <Link
-              key={s.id}
-              to="/sessions/$sessionId"
-              params={{ sessionId: s.id }}
-              className="snap-start min-w-[260px] rounded-3xl border border-border bg-card p-4 shadow-elegant transition hover:border-emerald-core/40"
-            >
-              <div className="flex items-center gap-1.5">
-                <span className="rounded-full bg-emerald-core/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow">
-                  {s.sports?.name ?? "Sport"}
-                </span>
-                {s.fee_cents > 0 ? (
-                  <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
-                    {(s.currency ?? "MYR")} {(s.fee_cents / 100).toFixed(0)}
-                  </span>
-                ) : (
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
-                    Free
-                  </span>
-                )}
-              </div>
-              <h3 className="mt-2 font-display text-[15px] font-bold leading-tight text-pearl line-clamp-2">
-                {s.title}
-              </h3>
-              <div className="mt-2 grid grid-cols-1 gap-y-1 text-[11px] text-mist">
-                <span className="flex items-center gap-1.5 truncate">
-                  <MapPin className="h-3 w-3 text-emerald-core shrink-0" />
-                  {s.venue_name ?? s.venue_address?.split(",")[0] ?? "TBD"}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <Clock className="h-3 w-3 text-emerald-core" />
-                  {fmtTime(s.start_at)}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <Users className="h-3 w-3 text-emerald-core" />
-                  cap {s.capacity}
-                </span>
-              </div>
-              <div className="mt-3 text-right text-[10px] uppercase tracking-[0.2em] text-emerald-glow">
-                Quick join →
-              </div>
-            </Link>
+            <PremiumSessionCard key={s.id} s={s} variant="carousel" />
           ))}
         </div>
       )}
