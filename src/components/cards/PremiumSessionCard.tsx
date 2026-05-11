@@ -72,6 +72,7 @@ export type PremiumSession = {
   energy?: "hot" | "buzzing" | "warm" | "quiet" | null;
   game_template?: "casual" | "king_stay" | "league" | "mini_playoff" | null;
   min_games_per_team?: number | null;
+  include_host?: boolean | null;
   sports?: { name?: string | null; slug?: string | null } | null;
 };
 
@@ -243,16 +244,29 @@ export function PremiumSessionCard({
     "--card-ink": palette.ink,
   } as React.CSSProperties;
 
-  // Tag chips list (template, skill, gender, then up to 2 free tags).
-  const chipList: Array<{ label: string; tone?: "muted" | "skill" | "gender" | "template" }> = [];
+  // Tag chips list (template, min-games, host, skill, gender, then up to 2 free tags).
+  const chipList: Array<{ label: string; tone?: "muted" | "skill" | "gender" | "template" | "host" }> = [];
   const TEMPLATE_LABEL: Record<string, string> = {
     casual: "Casual",
     king_stay: "King Stay",
     league: "League",
     mini_playoff: "Mini Playoff",
   };
-  if (s.game_template && TEMPLATE_LABEL[s.game_template]) {
-    chipList.push({ label: TEMPLATE_LABEL[s.game_template], tone: "template" });
+  // Always show a template chip — fall back to "Open Format" when unset so
+  // the layout stays balanced for older sessions without game_template.
+  const templateLabel =
+    (s.game_template && TEMPLATE_LABEL[s.game_template]) || "Open Format";
+  chipList.push({ label: templateLabel, tone: "template" });
+  if (s.min_games_per_team && s.min_games_per_team > 0) {
+    chipList.push({
+      label: `Min ${s.min_games_per_team} ${s.min_games_per_team === 1 ? "Game" : "Games"}/Team`,
+      tone: "muted",
+    });
+  }
+  if (s.include_host === false) {
+    chipList.push({ label: "Host not playing", tone: "host" });
+  } else if (s.include_host === true) {
+    chipList.push({ label: "Host playing", tone: "host" });
   }
   if (s.min_skill) chipList.push({ label: cap(s.min_skill), tone: "skill" });
   if (s.gender === "male") chipList.push({ label: "Men Only", tone: "gender" });
@@ -513,10 +527,12 @@ export function PremiumSessionCard({
                 c.tone === "skill" && "bg-gold/12 text-gold",
                 c.tone === "gender" && "bg-[var(--card-soft)] text-[color:var(--card-glow)]",
                 c.tone === "template" && "border border-border bg-[var(--surface-glass)] text-pearl/85",
+                c.tone === "host" && "bg-[var(--card-soft)] text-[color:var(--card-glow)]",
                 (!c.tone || c.tone === "muted") && "border border-border bg-[var(--surface-glass)] text-mist",
               )}
             >
               {c.tone === "skill" && <Flame className="h-2.5 w-2.5" />}
+              {c.tone === "host" && <Crown className="h-2.5 w-2.5" />}
               {c.label}
             </span>
           ))}
