@@ -38,6 +38,7 @@ import {
   Settings as SettingsIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 
 export const Route = createFileRoute("/_tabs/deen")({
   head: () => ({
