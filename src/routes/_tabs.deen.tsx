@@ -377,6 +377,7 @@ function DeenPage() {
   const weekMax = useMemo(() => Math.max(5, ...weekly.map((w: any) => w.count)), [weekly]);
 
   if (isLoading) return <DeenSkeleton />;
+  if (lapsed && !data) return <AuthLapseEmpty />;
 
   if (isError) {
     return (
