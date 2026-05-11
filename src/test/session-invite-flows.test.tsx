@@ -50,9 +50,9 @@ const createFn = vi.fn(async ({ data }: any) => ({
 const revokeFn = vi.fn(async () => ({ ok: true }));
 
 vi.mock("@/lib/sessions.functions", () => ({
-  listSessionInvites: (...a: any[]) => listFn(...a),
-  createSessionInvite: (...a: any[]) => createFn(...a),
-  revokeSessionInvite: (...a: any[]) => revokeFn(...a),
+  listSessionInvites: (a: any) => listFn(a),
+  createSessionInvite: (a: any) => createFn(a),
+  revokeSessionInvite: (a: any) => revokeFn(a),
 }));
 
 vi.mock("sonner", () => ({
@@ -60,13 +60,6 @@ vi.mock("sonner", () => ({
 }));
 
 afterEach(() => cleanup());
-function afterEach(fn: () => void) {
-  // Re-export so cleanup runs without dragging in vitest globals top-level
-  // (kept here to match the rest of the file's style).
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const v = require("vitest");
-  v.afterEach(fn);
-}
 
 beforeEach(() => {
   inviteListState.rows = [];
