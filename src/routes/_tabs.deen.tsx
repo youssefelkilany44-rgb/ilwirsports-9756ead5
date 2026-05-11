@@ -213,16 +213,10 @@ function DeenPage() {
   const settingsFn = useServerFn(updateDeenSettings);
   const qc = useQueryClient();
 
+  const lapsed = useIsAuthLapsed();
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["deen-feed"],
-    queryFn: async () => {
-      try {
-        return await feedFn();
-      } catch (err) {
-        if (isAuthError(err)) return null as any;
-        throw err;
-      }
-    },
+    queryFn: withAuthFallback<any>(() => feedFn() as any),
     retry: 1,
   });
 
