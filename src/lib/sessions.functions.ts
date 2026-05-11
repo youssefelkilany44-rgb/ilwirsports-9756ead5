@@ -424,7 +424,20 @@ export const revokeSessionInvite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase } = context as any;
+    const { supabase, userId } = context as any;
+    // Defense-in-depth: enforce host even if a caller bypasses the UI.
+    // Look up the invite's session and verify the caller is its host.
+    const { data: inv, error: lookupErr } = await supabase
+      .from("session_invites")
+      .select("session_id, sessions:session_id(host_id)")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (lookupErr) throw new Error(lookupErr.message);
+    if (!inv) throw new Error("Invite not found");
+    const hostId = (inv as any).sessions?.host_id;
+    if (!hostId || hostId !== userId) {
+      throw new Error("Only the host can revoke invites");
+    }
     const { error } = await supabase
       .from("session_invites")
       .update({ revoked_at: new Date().toISOString() })
