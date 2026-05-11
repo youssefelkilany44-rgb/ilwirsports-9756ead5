@@ -1,15 +1,32 @@
 import { createFileRoute, redirect, useNavigate, Link } from "@tanstack/react-router";
-import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
-import { useState } from "react";
+import { ALLOWED_SPORTS, SPORT_META, getSportMeta } from "@/lib/allowed-sports";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, ArrowRight, Loader2, Flame } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Flame,
+  Loader2,
+  Lock,
+  Minus,
+  Plus,
+  Repeat,
+  Shield,
+  Sparkles,
+  Users,
+  Eye,
+  Globe2,
+  UsersRound,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createSession } from "@/lib/sessions.functions";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
-import { CompletionScene } from "@/components/ui/ilwir";
+import { CompletionScene, PremiumButton, PremiumCard } from "@/components/ui/ilwir";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/sessions/new")({
   beforeLoad: async () => {
@@ -21,8 +38,52 @@ export const Route = createFileRoute("/sessions/new")({
   component: NewSessionPage,
 });
 
-const SKILL = ["beginner", "intermediate", "advanced", "pro"] as const;
-const VIS = ["public", "private", "club"] as const;
+const STEPS = ["Basics", "Venue", "Settings", "Review"] as const;
+const SKILL = ["any", "beginner", "intermediate", "advanced", "pro"] as const;
+const VIS = [
+  { v: "public", l: "Public", icon: Globe2, hint: "Anyone can find" },
+  { v: "private", l: "Private", icon: Lock, hint: "Invite only" },
+  { v: "club", l: "Club", icon: Shield, hint: "Members only" },
+] as const;
+const GENDER = [
+  { v: "mixed", l: "Mixed" },
+  { v: "men", l: "Men only" },
+  { v: "women", l: "Women only" },
+] as const;
+const ACCESS = [
+  { v: "open", l: "Open", hint: "All skills welcome" },
+  { v: "recommend", l: "Recommend", hint: "Suggest the level" },
+  { v: "enforce", l: "Enforce", hint: "Strict gating" },
+] as const;
+const CURRENCIES = ["MYR", "SGD", "USD", "GBP", "AUD"] as const;
+const FEE_MODES = [
+  { v: "free", l: "Free" },
+  { v: "split", l: "Split equally" },
+  { v: "fixed", l: "Fixed price" },
+] as const;
+const RECURRENCE = [
+  { v: null as string | null, l: "One-off" },
+  { v: "FREQ=DAILY", l: "Daily" },
+  { v: "FREQ=WEEKLY", l: "Weekly" },
+  { v: "FREQ=WEEKLY;INTERVAL=2", l: "Biweekly" },
+  { v: "FREQ=MONTHLY", l: "Monthly" },
+] as const;
+
+const TONE_RING: Record<string, string> = {
+  emerald: "from-emerald-core/30 to-emerald-glow/10",
+  gold: "from-gold/30 to-amber-300/10",
+  sky: "from-sky-400/30 to-cyan-300/10",
+  rose: "from-rose-400/30 to-pink-300/10",
+  violet: "from-violet-400/30 to-fuchsia-300/10",
+  amber: "from-amber-400/30 to-orange-300/10",
+  cyan: "from-cyan-400/30 to-teal-300/10",
+  lime: "from-lime-400/30 to-emerald-300/10",
+};
+
+function toLocalInput(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 function NewSessionPage() {
   const navigate = useNavigate();
@@ -32,48 +93,128 @@ function NewSessionPage() {
   const [form, setForm] = useState<any>({
     title: "",
     description: "",
-    sport_id: null,
+    sport_id: null as string | null,
+    sport_name: null as string | null,
     start_at: "",
     end_at: "",
     venue_name: "",
     venue_address: "",
-    lat: null,
-    lng: null,
+    lat: null as number | null,
+    lng: null as number | null,
     capacity: 12,
+    fee_mode: "free" as "free" | "split" | "fixed",
     fee_cents: 0,
-    visibility: "public",
-    min_skill: null,
-    recurrence_rule: null,
+    currency: "MYR" as (typeof CURRENCIES)[number],
+    visibility: "public" as "public" | "private" | "club",
+    min_skill: null as string | null,
+    access: "recommend" as "open" | "recommend" | "enforce",
+    gender: "mixed" as "mixed" | "men" | "women",
+    recurrence_rule: null as string | null,
   });
   const update = (p: Partial<typeof form>) => setForm((f: any) => ({ ...f, ...p }));
 
   const { data: sports } = useQuery({
-    queryKey: ["sports"],
+    queryKey: ["sports", "wizard"],
     queryFn: async () => {
-      const { data } = await supabase.from("sports").select("id,name").in("name", ALLOWED_SPORTS as unknown as string[]).order("name");
+      const { data } = await supabase
+        .from("sports")
+        .select("id,name")
+        .in("name", ALLOWED_SPORTS as unknown as string[])
+        .order("name");
       return data ?? [];
     },
+    staleTime: 5 * 60 * 1000,
   });
+
+  const sportMeta = getSportMeta(form.sport_name);
+
+  // AI suggestions: when sport changes, gently nudge capacity & duration & title.
+  useEffect(() => {
+    if (!sportMeta) return;
+    setForm((f: any) => {
+      const next: any = { ...f };
+      if (!f.title) {
+        const seed = sportMeta.titleSeeds[0];
+        next.title = seed;
+      }
+      // nudge capacity to recommended if the user hasn't strayed far
+      if (
+        f.capacity === 12 ||
+        f.capacity < sportMeta.capacityRange[0] ||
+        f.capacity > sportMeta.capacityRange[1]
+      ) {
+        next.capacity = sportMeta.recommendedCapacity;
+      }
+      // auto-derive end_at when start_at exists
+      if (f.start_at) {
+        const start = new Date(f.start_at);
+        if (!isNaN(start.getTime())) {
+          const end = new Date(start.getTime() + sportMeta.defaultDurationMin * 60000);
+          next.end_at = toLocalInput(end);
+        }
+      }
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sportMeta?.name]);
+
+  // Auto-update end when start changes if no end set or end <= start
+  useEffect(() => {
+    if (!form.start_at || !sportMeta) return;
+    const start = new Date(form.start_at);
+    if (isNaN(start.getTime())) return;
+    const cur = form.end_at ? new Date(form.end_at) : null;
+    if (!cur || cur.getTime() <= start.getTime()) {
+      const end = new Date(start.getTime() + sportMeta.defaultDurationMin * 60000);
+      setForm((f: any) => ({ ...f, end_at: toLocalInput(end) }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.start_at]);
 
   const create = useServerFn(createSession);
 
+  const tagline = useMemo(() => {
+    if (!sportMeta) return "";
+    const venue = form.venue_name?.split(",")[0] || "your spot";
+    const seeds = [
+      `${form.title || sportMeta.titleSeeds[0]} at ${venue}`,
+      `Brotherhood ${sportMeta.name} under the lights`,
+      `Squad up for ${sportMeta.name} — only ${form.capacity} spots`,
+    ];
+    return seeds[Math.min(2, Math.max(0, form.title.length % 3))];
+  }, [sportMeta, form.title, form.venue_name, form.capacity]);
+
+  function canAdvance(s: number) {
+    if (s === 0) return !!form.title && !!form.sport_id && !!form.start_at;
+    if (s === 1) return !!form.lat && !!form.lng;
+    if (s === 2) return form.capacity >= 2;
+    return true;
+  }
+
   async function submit() {
-    if (!form.title || !form.start_at) {
-      toast.error("Title and start time are required");
-      return;
-    }
+    if (!canAdvance(0)) return toast.error("Title, sport and start time are required");
+    if (!canAdvance(1)) return toast.error("Pick a venue on the map");
     setSubmitting(true);
     try {
       const row: any = await create({
         data: {
-          ...form,
+          title: form.title,
+          description: form.description || null,
+          sport_id: form.sport_id,
           start_at: new Date(form.start_at).toISOString(),
           end_at: form.end_at ? new Date(form.end_at).toISOString() : null,
-          fee_cents: Number(form.fee_cents) || 0,
+          venue_name: form.venue_name || null,
+          venue_address: form.venue_address || null,
+          lat: form.lat,
+          lng: form.lng,
           capacity: Number(form.capacity) || 10,
+          fee_cents: form.fee_mode === "free" ? 0 : Number(form.fee_cents) || 0,
+          currency: form.currency,
+          visibility: form.visibility,
+          min_skill: form.min_skill === "any" ? null : form.min_skill,
+          recurrence_rule: form.recurrence_rule,
         },
       });
-      toast.success("Session created");
       setCompletion({ id: row.id, title: form.title });
     } catch (e: any) {
       toast.error(e.message ?? "Failed to create");
@@ -82,316 +223,651 @@ function NewSessionPage() {
     }
   }
 
-  const steps = ["Basics", "Venue", "Capacity", "Review"];
-  const next = () => setStep((s) => Math.min(steps.length - 1, s + 1));
+  const next = () => {
+    if (!canAdvance(step)) {
+      toast.error("Finish this step first");
+      return;
+    }
+    setStep((s) => Math.min(STEPS.length - 1, s + 1));
+  };
   const back = () => setStep((s) => Math.max(0, s - 1));
 
   return (
-    <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+    <div className="relative min-h-screen overflow-hidden bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+      {/* Ambient atmosphere */}
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 h-[55vh] bg-gradient-to-b blur-3xl opacity-50 transition-opacity duration-700",
+          TONE_RING[sportMeta?.tone ?? "emerald"],
+        )}
+      />
+      <FloatingParticles tone={sportMeta?.tone ?? "emerald"} />
+
       <CompletionScene
         open={!!completion}
         tone="emerald"
         eyebrow="Session live"
         title={completion ? `${completion.title} is on.` : ""}
-        subtitle="Your matchday is locked in. Rally your squad and step on."
+        subtitle={tagline || "Your matchday is locked in. Rally your squad and step on."}
         icon={Flame}
         autoCloseMs={1700}
-        onDone={() => completion && navigate({ to: "/sessions/$sessionId", params: { sessionId: completion.id } })}
+        onDone={() =>
+          completion && navigate({ to: "/sessions/$sessionId", params: { sessionId: completion.id } })
+        }
       />
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
-        <Link to="/sessions" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist">
+
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border/60 bg-background/80 px-5 py-3 backdrop-blur-xl">
+        <Link
+          to="/sessions"
+          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist transition hover:border-emerald-core/40 hover:text-pearl"
+        >
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div className="flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-            Step {step + 1} / {steps.length}
+            Step {step + 1} of {STEPS.length}
           </p>
-          <h1 className="font-display text-lg font-bold text-pearl">{steps[step]}</h1>
+          <h1 className="font-display text-lg font-bold text-pearl">{STEPS[step]}</h1>
         </div>
+        {sportMeta && (
+          <motion.span
+            key={sportMeta.name}
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="grid h-9 w-9 place-items-center rounded-full border border-emerald-core/40 bg-emerald-core/10 text-lg shadow-emerald-soft"
+            aria-hidden
+          >
+            {sportMeta.emoji}
+          </motion.span>
+        )}
       </header>
 
-      <div className="mx-2 mt-3 flex gap-1">
-        {steps.map((_, i) => (
-          <div
-            key={i}
-            className={
-              "h-1 flex-1 rounded-full transition " +
-              (i <= step ? "bg-gradient-emerald" : "bg-muted")
-            }
-          />
+      <div className="mx-5 mt-3 flex gap-1.5">
+        {STEPS.map((label, i) => (
+          <div key={label} className="flex-1">
+            <div
+              className={cn(
+                "h-1 rounded-full transition-all duration-500",
+                i <= step ? "bg-gradient-emerald shadow-emerald-soft" : "bg-muted",
+              )}
+            />
+            <p
+              className={cn(
+                "mt-1.5 text-[9px] font-bold uppercase tracking-[0.2em] transition-colors",
+                i === step ? "text-emerald-glow" : "text-mist/60",
+              )}
+            >
+              {label}
+            </p>
+          </div>
         ))}
       </div>
 
-      <div className="px-5 pt-6">
+      <div className="relative z-10 px-5 pt-6">
         <AnimatePresence mode="wait">
           <motion.div
             key={step}
-            initial={{ opacity: 0, x: 20 }}
+            initial={{ opacity: 0, x: 16 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.2 }}
-            className="space-y-4"
+            exit={{ opacity: 0, x: -16 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="space-y-5"
           >
             {step === 0 && (
-              <>
-                <Field label="Title">
-                  <input
-                    value={form.title}
-                    onChange={(e) => update({ title: e.target.value })}
-                    placeholder="Sunday Futsal — Brotherhood League"
-                    className="input"
-                  />
-                </Field>
-                <Field label="Sport">
-                  <div className="flex flex-wrap gap-2">
-                    {sports?.map((s: any) => (
-                      <button
-                        type="button"
-                        key={s.id}
-                        onClick={() => update({ sport_id: s.id })}
-                        className={
-                          "rounded-full border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition " +
-                          (form.sport_id === s.id
-                            ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
-                            : "border-border bg-card text-mist")
-                        }
-                      >
-                        {s.name}
-                      </button>
-                    ))}
-                  </div>
-                </Field>
-                <Field label="Description (optional)">
-                  <textarea
-                    rows={3}
-                    value={form.description}
-                    onChange={(e) => update({ description: e.target.value })}
-                    className="input"
-                  />
-                </Field>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Start">
-                    <input
-                      type="datetime-local"
-                      value={form.start_at}
-                      onChange={(e) => update({ start_at: e.target.value })}
-                      className="input"
-                    />
-                  </Field>
-                  <Field label="End">
-                    <input
-                      type="datetime-local"
-                      value={form.end_at}
-                      onChange={(e) => update({ end_at: e.target.value })}
-                      className="input"
-                    />
-                  </Field>
-                </div>
-              </>
+              <BasicsStep form={form} update={update} sports={sports ?? []} sportMeta={sportMeta} />
             )}
-
-            {step === 1 && (
-              <>
-                <Field label="Venue name">
-                  <input
-                    value={form.venue_name}
-                    onChange={(e) => update({ venue_name: e.target.value })}
-                    placeholder="Padang Astaka"
-                    className="input"
-                  />
-                </Field>
-                <VenueMapPicker
-                  value={{ lat: form.lat, lng: form.lng, address: form.venue_address }}
-                  onChange={(v) =>
-                    update({ lat: v.lat, lng: v.lng, venue_address: v.address ?? form.venue_address })
-                  }
-                />
-                <Field label="Address">
-                  <input
-                    value={form.venue_address}
-                    onChange={(e) => update({ venue_address: e.target.value })}
-                    className="input"
-                  />
-                </Field>
-              </>
-            )}
-
-            {step === 2 && (
-              <>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Capacity">
-                    <input
-                      type="number"
-                      min={2}
-                      max={200}
-                      value={form.capacity}
-                      onChange={(e) => update({ capacity: e.target.value })}
-                      className="input"
-                    />
-                  </Field>
-                  <Field label="Fee (MYR)">
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.5"
-                      value={form.fee_cents / 100}
-                      onChange={(e) =>
-                        update({ fee_cents: Math.round(parseFloat(e.target.value || "0") * 100) })
-                      }
-                      className="input"
-                    />
-                  </Field>
-                </div>
-                <Field label="Visibility">
-                  <div className="flex gap-2">
-                    {VIS.map((v) => (
-                      <button
-                        type="button"
-                        key={v}
-                        onClick={() => update({ visibility: v })}
-                        className={
-                          "flex-1 rounded-full border px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] " +
-                          (form.visibility === v
-                            ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
-                            : "border-border bg-card text-mist")
-                        }
-                      >
-                        {v}
-                      </button>
-                    ))}
-                  </div>
-                </Field>
-                <Field label="Minimum skill (optional)">
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => update({ min_skill: null })}
-                      className={
-                        "rounded-full border px-3 py-1.5 text-[11px] font-semibold uppercase " +
-                        (!form.min_skill
-                          ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
-                          : "border-border bg-card text-mist")
-                      }
-                    >
-                      Any
-                    </button>
-                    {SKILL.map((s) => (
-                      <button
-                        type="button"
-                        key={s}
-                        onClick={() => update({ min_skill: s })}
-                        className={
-                          "rounded-full border px-3 py-1.5 text-[11px] font-semibold uppercase " +
-                          (form.min_skill === s
-                            ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
-                            : "border-border bg-card text-mist")
-                        }
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                </Field>
-                <Field label="Recurrence (optional)">
-                  <div className="flex flex-wrap gap-2">
-                    {[
-                      { v: null, l: "One-off" },
-                      { v: "FREQ=DAILY", l: "Daily" },
-                      { v: "FREQ=WEEKLY", l: "Weekly" },
-                      { v: "FREQ=WEEKLY;INTERVAL=2", l: "Biweekly" },
-                    ].map((o) => (
-                      <button
-                        type="button"
-                        key={o.l}
-                        onClick={() => update({ recurrence_rule: o.v })}
-                        className={
-                          "rounded-full border px-3 py-1.5 text-[11px] font-semibold uppercase " +
-                          (form.recurrence_rule === o.v
-                            ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
-                            : "border-border bg-card text-mist")
-                        }
-                      >
-                        {o.l}
-                      </button>
-                    ))}
-                  </div>
-                </Field>
-              </>
-            )}
-
-            {step === 3 && (
-              <div className="space-y-3 rounded-3xl border border-border bg-card p-5">
-                <ReviewRow k="Title" v={form.title || "—"} />
-                <ReviewRow
-                  k="When"
-                  v={
-                    form.start_at
-                      ? new Date(form.start_at).toLocaleString()
-                      : "—"
-                  }
-                />
-                <ReviewRow k="Venue" v={form.venue_name || form.venue_address || "—"} />
-                <ReviewRow
-                  k="Capacity / Fee"
-                  v={`${form.capacity} · ${
-                    form.fee_cents > 0 ? `MYR ${(form.fee_cents / 100).toFixed(2)}` : "Free"
-                  }`}
-                />
-                <ReviewRow k="Visibility" v={form.visibility} />
-                <ReviewRow k="Skill" v={form.min_skill ?? "Any"} />
-                <ReviewRow k="Recurrence" v={form.recurrence_rule ?? "One-off"} />
-              </div>
-            )}
+            {step === 1 && <VenueStep form={form} update={update} />}
+            {step === 2 && <SettingsStep form={form} update={update} sportMeta={sportMeta} />}
+            {step === 3 && <ReviewStep form={form} sportMeta={sportMeta} tagline={tagline} />}
           </motion.div>
         </AnimatePresence>
       </div>
 
-      <div className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 flex gap-2 border-t border-border bg-background/90 p-4 backdrop-blur">
-        {step > 0 && (
-          <button
-            onClick={back}
-            className="flex-1 rounded-full border border-border bg-card py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist"
-          >
-            <ArrowLeft className="mr-1 inline h-3 w-3" /> Back
-          </button>
-        )}
-        {step < 3 ? (
-          <button
-            onClick={next}
-            className="flex-1 rounded-full bg-gradient-emerald py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
-          >
-            Next <ArrowRight className="ml-1 inline h-3 w-3" />
-          </button>
-        ) : (
-          <button
-            disabled={submitting}
-            onClick={submit}
-            className="flex-1 rounded-full bg-gradient-emerald py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft disabled:opacity-60"
-          >
-            {submitting ? <Loader2 className="inline h-4 w-4 animate-spin" /> : "Create session"}
-          </button>
-        )}
+      {/* Sticky bottom action bar */}
+      <div className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 border-t border-border/60 bg-background/85 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-2xl gap-2.5">
+          {step > 0 && (
+            <PremiumButton variant="ghost" size="lg" onClick={back} className="flex-1">
+              <ArrowLeft className="h-4 w-4" /> Back
+            </PremiumButton>
+          )}
+          {step < STEPS.length - 1 ? (
+            <PremiumButton
+              variant="primary"
+              size="lg"
+              onClick={next}
+              disabled={!canAdvance(step)}
+              className="flex-[2]"
+            >
+              Next <ArrowRight className="h-4 w-4" />
+            </PremiumButton>
+          ) : (
+            <PremiumButton
+              variant="primary"
+              size="lg"
+              loading={submitting}
+              onClick={submit}
+              className="flex-[2]"
+            >
+              <Sparkles className="h-4 w-4" /> Create session
+            </PremiumButton>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+/* ───────────────────────── Step 1 — Basics ───────────────────────── */
+function BasicsStep({
+  form,
+  update,
+  sports,
+  sportMeta,
+}: {
+  form: any;
+  update: (p: any) => void;
+  sports: { id: string; name: string }[];
+  sportMeta: ReturnType<typeof getSportMeta>;
+}) {
+  const titleSuggestions = sportMeta?.titleSeeds ?? [];
+  return (
+    <div className="space-y-5">
+      <Field label="Session title" hint="AI suggests names from your sport & venue">
+        <input
+          value={form.title}
+          onChange={(e) => update({ title: e.target.value })}
+          placeholder={sportMeta ? `e.g. ${sportMeta.titleSeeds[0]}` : "Sunday Futsal — Brotherhood"}
+          className="premium-input"
+        />
+        {titleSuggestions.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {titleSuggestions.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => update({ title: t })}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-core/25 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-glow transition hover:bg-emerald-core/20"
+              >
+                <Sparkles className="h-3 w-3" /> {t}
+              </button>
+            ))}
+          </div>
+        )}
+      </Field>
+
+      <Field label="Sport" hint="Pick the vibe — settings auto-tune">
+        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+          {sports.map((s) => {
+            const meta = SPORT_META[s.name];
+            const active = form.sport_id === s.id;
+            return (
+              <motion.button
+                key={s.id}
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={() => update({ sport_id: s.id, sport_name: s.name })}
+                className={cn(
+                  "group relative flex aspect-square flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border bg-card p-2 transition-all duration-300",
+                  active
+                    ? "border-emerald-core/70 shadow-emerald-soft"
+                    : "border-border hover:border-emerald-core/30",
+                )}
+              >
+                <div
+                  className={cn(
+                    "absolute inset-0 bg-gradient-to-br opacity-0 transition-opacity duration-500",
+                    TONE_RING[meta?.tone ?? "emerald"],
+                    active && "opacity-100",
+                  )}
+                />
+                {active && (
+                  <motion.span
+                    layoutId="sport-ring"
+                    className="absolute inset-0 rounded-2xl ring-2 ring-emerald-glow/60"
+                  />
+                )}
+                <motion.span
+                  animate={active ? { rotate: [0, -8, 6, 0], scale: [1, 1.15, 1] } : {}}
+                  transition={{ duration: 0.6, ease: "easeOut" }}
+                  className="relative text-2xl"
+                  aria-hidden
+                >
+                  {meta?.emoji ?? "🏆"}
+                </motion.span>
+                <span
+                  className={cn(
+                    "relative text-center text-[10px] font-bold uppercase tracking-[0.12em] leading-tight",
+                    active ? "text-pearl" : "text-mist",
+                  )}
+                >
+                  {s.name}
+                </span>
+                {active && (
+                  <motion.span
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-emerald-core text-[8px] text-onyx"
+                  >
+                    <Check className="h-3 w-3" />
+                  </motion.span>
+                )}
+              </motion.button>
+            );
+          })}
+        </div>
+      </Field>
+
+      <Field label="Description" hint="Optional — set the energy">
+        <textarea
+          rows={3}
+          value={form.description}
+          onChange={(e) => update({ description: e.target.value })}
+          placeholder="What's the vibe? Casual? Competitive? Bring water 💦"
+          className="premium-input resize-none"
+        />
+      </Field>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Starts">
+          <input
+            type="datetime-local"
+            value={form.start_at}
+            min={toLocalInput(new Date())}
+            onChange={(e) => update({ start_at: e.target.value })}
+            className="premium-input"
+          />
+        </Field>
+        <Field label="Ends">
+          <input
+            type="datetime-local"
+            value={form.end_at}
+            min={form.start_at || toLocalInput(new Date())}
+            onChange={(e) => update({ end_at: e.target.value })}
+            className="premium-input"
+          />
+        </Field>
+      </div>
+      {sportMeta && (
+        <p className="flex items-center gap-1.5 text-[11px] text-mist">
+          <Sparkles className="h-3 w-3 text-emerald-glow" />
+          Auto-set to {sportMeta.defaultDurationMin} min based on {sportMeta.name}.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/* ───────────────────────── Step 2 — Venue ───────────────────────── */
+function VenueStep({ form, update }: { form: any; update: (p: any) => void }) {
+  return (
+    <div className="space-y-4">
+      <Field label="Venue name" hint="What players will see on the card">
+        <input
+          value={form.venue_name}
+          onChange={(e) => update({ venue_name: e.target.value })}
+          placeholder="Padang Astaka"
+          className="premium-input"
+        />
+      </Field>
+      <VenueMapPicker
+        value={{ lat: form.lat, lng: form.lng, address: form.venue_address }}
+        onChange={(v) =>
+          update({
+            lat: v.lat,
+            lng: v.lng,
+            venue_address: v.address ?? form.venue_address,
+            venue_name: form.venue_name || (v.address ?? "").split(",")[0] || form.venue_name,
+          })
+        }
+      />
+      <Field label="Address">
+        <input
+          value={form.venue_address}
+          onChange={(e) => update({ venue_address: e.target.value })}
+          placeholder="Search above or tap on the map"
+          className="premium-input"
+        />
+      </Field>
+    </div>
+  );
+}
+
+/* ───────────────────────── Step 3 — Settings ───────────────────────── */
+function SettingsStep({
+  form,
+  update,
+  sportMeta,
+}: {
+  form: any;
+  update: (p: any) => void;
+  sportMeta: ReturnType<typeof getSportMeta>;
+}) {
+  const [min, max] = sportMeta?.capacityRange ?? [2, 200];
+  const tooFew = sportMeta && form.capacity < min;
+  const tooMany = sportMeta && form.capacity > max;
+  return (
+    <div className="space-y-5">
+      <Field label="Capacity" hint={sportMeta ? `Recommended: ${sportMeta.recommendedCapacity}` : undefined}>
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
+          <button
+            type="button"
+            onClick={() => update({ capacity: Math.max(2, Number(form.capacity) - 1) })}
+            className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
+          >
+            <Minus className="h-4 w-4" />
+          </button>
+          <div className="flex flex-1 flex-col items-center">
+            <motion.span
+              key={form.capacity}
+              initial={{ scale: 0.85, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="font-display text-3xl font-bold text-pearl"
+            >
+              {form.capacity}
+            </motion.span>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
+              <Users className="mr-1 inline h-3 w-3" /> players
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => update({ capacity: Math.min(200, Number(form.capacity) + 1) })}
+            className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+        </div>
+        {(tooFew || tooMany) && (
+          <p className="mt-1.5 text-[11px] text-amber-300/80">
+            ⚠ {tooFew ? `Most ${sportMeta!.name} sessions need ${min}+ players.` : `That's a lot for ${sportMeta!.name} — capped recommendations are ${max}.`}
+          </p>
+        )}
+      </Field>
+
+      <Field label="Fee">
+        <div className="grid grid-cols-3 gap-1.5">
+          {FEE_MODES.map((m) => (
+            <Pill
+              key={m.v}
+              active={form.fee_mode === m.v}
+              onClick={() => update({ fee_mode: m.v, fee_cents: m.v === "free" ? 0 : form.fee_cents })}
+            >
+              {m.l}
+            </Pill>
+          ))}
+        </div>
+        {form.fee_mode !== "free" && (
+          <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
+            <input
+              type="number"
+              min={0}
+              step="0.5"
+              value={form.fee_cents / 100}
+              onChange={(e) =>
+                update({ fee_cents: Math.round(parseFloat(e.target.value || "0") * 100) })
+              }
+              className="premium-input"
+              placeholder="0.00"
+            />
+            <select
+              value={form.currency}
+              onChange={(e) => update({ currency: e.target.value })}
+              className="premium-input min-w-[5rem]"
+            >
+              {CURRENCIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+        )}
+      </Field>
+
+      <Field label="Visibility">
+        <div className="grid grid-cols-3 gap-1.5">
+          {VIS.map((v) => (
+            <Pill
+              key={v.v}
+              active={form.visibility === v.v}
+              onClick={() => update({ visibility: v.v })}
+              icon={<v.icon className="h-3.5 w-3.5" />}
+            >
+              {v.l}
+            </Pill>
+          ))}
+        </div>
+      </Field>
+
+      <Field label="Skill level">
+        <div className="flex flex-wrap gap-1.5">
+          {SKILL.map((s) => (
+            <Pill
+              key={s}
+              active={(form.min_skill ?? "any") === s}
+              onClick={() => update({ min_skill: s === "any" ? null : s })}
+            >
+              {s}
+            </Pill>
+          ))}
+        </div>
+      </Field>
+
+      <Field label="Skill access">
+        <div className="grid grid-cols-3 gap-1.5">
+          {ACCESS.map((a) => (
+            <Pill
+              key={a.v}
+              active={form.access === a.v}
+              onClick={() => update({ access: a.v })}
+            >
+              {a.l}
+            </Pill>
+          ))}
+        </div>
+      </Field>
+
+      <Field label="Gender">
+        <div className="grid grid-cols-3 gap-1.5">
+          {GENDER.map((g) => (
+            <Pill key={g.v} active={form.gender === g.v} onClick={() => update({ gender: g.v })} icon={<UsersRound className="h-3.5 w-3.5" />}>
+              {g.l}
+            </Pill>
+          ))}
+        </div>
+      </Field>
+
+      <Field label="Recurrence">
+        <div className="flex flex-wrap gap-1.5">
+          {RECURRENCE.map((r) => (
+            <Pill
+              key={r.l}
+              active={form.recurrence_rule === r.v}
+              onClick={() => update({ recurrence_rule: r.v })}
+              icon={<Repeat className="h-3.5 w-3.5" />}
+            >
+              {r.l}
+            </Pill>
+          ))}
+        </div>
+      </Field>
+    </div>
+  );
+}
+
+/* ───────────────────────── Step 4 — Review ───────────────────────── */
+function ReviewStep({
+  form,
+  sportMeta,
+  tagline,
+}: {
+  form: any;
+  sportMeta: ReturnType<typeof getSportMeta>;
+  tagline: string;
+}) {
+  const feeLabel =
+    form.fee_mode === "free"
+      ? "Free"
+      : `${form.currency} ${(form.fee_cents / 100).toFixed(2)}${form.fee_mode === "split" ? " · split" : ""}`;
+  const start = form.start_at ? new Date(form.start_at) : null;
+  return (
+    <div className="space-y-4">
+      <PremiumCard tone="emerald" pad="lg" className="relative overflow-hidden">
+        <div
+          className={cn(
+            "pointer-events-none absolute -inset-px bg-gradient-to-br opacity-60 blur-2xl",
+            TONE_RING[sportMeta?.tone ?? "emerald"],
+          )}
+        />
+        <div className="relative flex items-start gap-4">
+          <motion.div
+            animate={{ scale: [1, 1.05, 1], rotate: [0, 4, 0] }}
+            transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+            className="grid h-16 w-16 place-items-center rounded-2xl border border-emerald-core/40 bg-emerald-core/15 text-3xl shadow-emerald-soft"
+          >
+            {sportMeta?.emoji ?? "🏆"}
+          </motion.div>
+          <div className="flex-1">
+            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+              {sportMeta?.name ?? "Session"}
+            </p>
+            <h2 className="mt-0.5 font-display text-xl font-bold leading-tight text-pearl">
+              {form.title || "Untitled session"}
+            </h2>
+            {tagline && (
+              <p className="mt-1.5 flex items-start gap-1 text-[12px] italic text-mist">
+                <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
+                {tagline}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="relative mt-5 grid grid-cols-2 gap-3 text-[12px]">
+          <Stat k="When" v={start ? start.toLocaleString() : "—"} />
+          <Stat k="Venue" v={form.venue_name || form.venue_address || "—"} />
+          <Stat k="Capacity" v={`${form.capacity} players`} />
+          <Stat k="Fee" v={feeLabel} />
+          <Stat k="Visibility" v={form.visibility} />
+          <Stat k="Gender" v={form.gender} />
+          <Stat k="Skill" v={form.min_skill ?? "Any"} />
+          <Stat k="Recurrence" v={RECURRENCE.find((r) => r.v === form.recurrence_rule)?.l ?? "One-off"} />
+        </div>
+      </PremiumCard>
+
+      <PremiumCard tone="gold" pad="md" className="flex items-center gap-3">
+        <Eye className="h-4 w-4 text-gold" />
+        <p className="text-[12px] text-mist">
+          <span className="font-semibold text-pearl">{form.capacity} spots</span> open. Players near
+          you will see this within seconds.
+        </p>
+      </PremiumCard>
+    </div>
+  );
+}
+
+/* ───────────────────────── Primitives ───────────────────────── */
+function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
-        {label}
-      </span>
+      <div className="mb-1.5 flex items-baseline justify-between">
+        <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">{label}</span>
+        {hint && <span className="text-[10px] text-mist/70">{hint}</span>}
+      </div>
       {children}
     </label>
   );
 }
 
-function ReviewRow({ k, v }: { k: string; v: string }) {
+function Pill({
+  active,
+  onClick,
+  children,
+  icon,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  icon?: React.ReactNode;
+}) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-mist">{k}</span>
-      <span className="text-right text-sm text-pearl">{v}</span>
+    <motion.button
+      type="button"
+      whileTap={{ scale: 0.94 }}
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-[11px] font-bold uppercase tracking-[0.16em] transition",
+        active
+          ? "border-emerald-core bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
+          : "border-border bg-card text-mist hover:border-emerald-core/30 hover:text-pearl",
+      )}
+    >
+      {icon}
+      {children}
+    </motion.button>
+  );
+}
+
+function Stat({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="rounded-xl border border-border/60 bg-background/40 p-2.5">
+      <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-mist">{k}</p>
+      <p className="mt-0.5 truncate text-[13px] font-semibold capitalize text-pearl">{v}</p>
+    </div>
+  );
+}
+
+function FloatingParticles({ tone }: { tone: string }) {
+  const items = useMemo(
+    () =>
+      Array.from({ length: 14 }).map((_, i) => ({
+        id: i,
+        x: Math.random() * 100,
+        delay: Math.random() * 6,
+        duration: 8 + Math.random() * 6,
+        size: 2 + Math.random() * 3,
+      })),
+    [],
+  );
+  const color =
+    tone === "gold"
+      ? "bg-gold/40"
+      : tone === "rose"
+        ? "bg-rose-300/40"
+        : tone === "violet"
+          ? "bg-violet-300/40"
+          : tone === "amber"
+            ? "bg-amber-300/40"
+            : tone === "cyan"
+              ? "bg-cyan-300/40"
+              : tone === "sky"
+                ? "bg-sky-300/40"
+                : tone === "lime"
+                  ? "bg-lime-300/40"
+                  : "bg-emerald-glow/40";
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+      {items.map((p) => (
+        <motion.span
+          key={p.id}
+          initial={{ y: "110%", opacity: 0 }}
+          animate={{ y: "-10%", opacity: [0, 0.8, 0] }}
+          transition={{
+            duration: p.duration,
+            delay: p.delay,
+            repeat: Infinity,
+            ease: "linear",
+          }}
+          style={{ left: `${p.x}%`, width: p.size, height: p.size }}
+          className={cn("absolute rounded-full blur-[1px]", color)}
+        />
+      ))}
     </div>
   );
 }
