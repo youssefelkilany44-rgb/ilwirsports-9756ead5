@@ -28,23 +28,6 @@ const SessionInput = z.object({
   play_format: z.string().max(20).optional().nullable(),
 });
 
-// Allowed play_format values per sport. Anything else is silently dropped to
-// null so the card never displays a nonsensical format like "11v11" Padel.
-export const PLAY_FORMATS_BY_SPORT: Record<string, readonly string[]> = {
-  Football: ["5v5", "7v7", "9v9", "11v11"],
-  Futsal: ["4v4", "5v5", "6v6"],
-};
-
-export function sanitizePlayFormat(
-  sportName: string | null | undefined,
-  value: string | null | undefined,
-): string | null {
-  if (!value) return null;
-  const allowed = sportName ? PLAY_FORMATS_BY_SPORT[sportName] : undefined;
-  if (!allowed) return null;
-  return allowed.includes(value) ? value : null;
-}
-
 export const createSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: z.infer<typeof SessionInput>) => SessionInput.parse(d))
