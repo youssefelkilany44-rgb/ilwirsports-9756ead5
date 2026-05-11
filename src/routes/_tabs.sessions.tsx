@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Search, Plus, MapPinned, Loader2 } from "lucide-react";
+import { motion, LayoutGroup } from "framer-motion";
+import { Search, Plus, MapPinned, Loader2, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { useGeoStore } from "@/lib/geo";
@@ -45,13 +46,45 @@ const WHEN_OPTIONS = [
   { v: "tomorrow", label: "Tomorrow" },
   { v: "week", label: "This week" },
 ] as const;
+const SKILL_OPTIONS = [
+  { v: "any", label: "All skills" },
+  { v: "beginner", label: "Beginner" },
+  { v: "intermediate", label: "Intermediate" },
+  { v: "advanced", label: "Advanced" },
+  { v: "pro", label: "Pro" },
+] as const;
+const GENDER_OPTIONS = [
+  { v: "any", label: "Mixed" },
+  { v: "male", label: "Men" },
+  { v: "female", label: "Women" },
+] as const;
+const VISIBILITY_OPTIONS = [
+  { v: "any", label: "All access" },
+  { v: "public", label: "Public" },
+  { v: "club", label: "Club" },
+  { v: "private", label: "Private" },
+] as const;
+const DISTANCE_OPTIONS = [
+  { v: 5, label: "5 km" },
+  { v: 10, label: "10 km" },
+  { v: 25, label: "25 km" },
+  { v: 50, label: "50 km" },
+  { v: 100, label: "100 km" },
+] as const;
 
 function SessionsPage() {
-  const { highlight, sport: sportSlug, skill, tag } = Route.useSearch();
+  const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = Route.useSearch();
   const geo = useGeoStore();
   const [sportId, setSportId] = useState<string | null>(null);
   const [fee, setFee] = useState<"any" | "free" | "paid">("any");
   const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">("any");
+  const [skill, setSkill] = useState<"any" | "beginner" | "intermediate" | "advanced" | "pro">("any");
+  const [gender, setGender] = useState<"any" | "male" | "female">("any");
+  const [visibility, setVisibility] = useState<"any" | "public" | "private" | "club">("any");
+  const [radiusKm, setRadiusKm] = useState<number>(50);
+  const [barakah, setBarakah] = useState<boolean>(false);
+  const [liveOnly, setLiveOnly] = useState<boolean>(false);
+  const [moreOpen, setMoreOpen] = useState<boolean>(false);
   const [query, setQuery] = useState("");
   const [showMap, setShowMap] = useState(false);
   const highlightRef = useRef<HTMLDivElement | null>(null);
@@ -81,6 +114,16 @@ function SessionsPage() {
     }
   }, [sportSlug, sports]);
   useEffect(() => {
+    if (skillFromUrl && ["beginner", "intermediate", "advanced", "pro"].includes(skillFromUrl)) {
+      setSkill(skillFromUrl as any);
+    }
+  }, [skillFromUrl]);
+  useEffect(() => {
+    if (genderFromUrl && ["male", "female"].includes(genderFromUrl)) {
+      setGender(genderFromUrl as any);
+    }
+  }, [genderFromUrl]);
+  useEffect(() => {
     if (tag && !query) setQuery(tag);
   }, [tag]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -93,7 +136,7 @@ function SessionsPage() {
     hasNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: ["nearby-sessions", { sportId, fee, when, query, lat: geo.lat, lng: geo.lng }],
+    queryKey: ["nearby-sessions", { sportId, fee, when, query, radiusKm, lat: geo.lat, lng: geo.lng }],
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) => {
       const { isAuthError } = await import("@/lib/query-client");
@@ -104,7 +147,7 @@ function SessionsPage() {
           data: {
             lat: geo.lat,
             lng: geo.lng,
-            radius_km: 100,
+            radius_km: radiusKm,
             sport_id: sportId,
             fee,
             when,
@@ -158,7 +201,7 @@ function SessionsPage() {
       // Cap to keep memory + bandwidth bounded.
       for (const v of variants.slice(0, 6)) {
         if (controller.signal.aborted) return;
-        const key = ["nearby-sessions", { sportId, fee: v.fee, when: v.when, query, lat: geo.lat, lng: geo.lng }];
+        const key = ["nearby-sessions", { sportId, fee: v.fee, when: v.when, query, radiusKm, lat: geo.lat, lng: geo.lng }];
 
         // Dedupe: skip if a recent successful result is already cached.
         const state = qc.getQueryState(key);
@@ -191,7 +234,7 @@ function SessionsPage() {
               data: {
                 lat: geo.lat,
                 lng: geo.lng,
-                radius_km: 100,
+                radius_km: radiusKm,
                 sport_id: sportId,
                 fee: v.fee,
                 when: v.when,
@@ -215,12 +258,23 @@ function SessionsPage() {
         qc.cancelQueries({ queryKey: key }).catch(() => {});
       }
     };
-  }, [sportId, fee, when, query, geo.lat, geo.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sportId, fee, when, query, radiusKm, geo.lat, geo.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = useMemo<any[]>(() => {
     const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
-    return skill ? all.filter((s: any) => !s.min_skill || s.min_skill === skill) : all;
-  }, [data, skill]);
+    return all.filter((s: any) => {
+      if (skill !== "any" && s.min_skill && s.min_skill !== skill) return false;
+      if (gender !== "any" && s.gender && s.gender !== "any" && s.gender !== gender) return false;
+      if (visibility !== "any" && s.visibility && s.visibility !== visibility) return false;
+      if (barakah && !s.prayer_break) return false;
+      if (liveOnly) {
+        const cap = Math.max(1, s.capacity ?? 0);
+        const taken = Math.max(0, s.joined_count ?? 0);
+        if (taken >= cap) return false;
+      }
+      return true;
+    });
+  }, [data, skill, gender, visibility, barakah, liveOnly]);
 
   const mapMarkers = useMemo(
     () =>
@@ -283,30 +337,112 @@ function SessionsPage() {
           </button>
         </div>
 
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-          <Pill active={!sportId} onClick={() => setSportId(null)}>
-            All
-          </Pill>
-          {sports?.map((s: any) => (
-            <Pill key={s.id} active={sportId === s.id} onClick={() => setSportId(s.id)}>
-              {s.name}
+        <LayoutGroup id="sessions-filters">
+          <PillRow>
+            <Pill groupId="sport" active={!sportId} onClick={() => setSportId(null)}>
+              All sports
             </Pill>
-          ))}
-        </div>
+            {sports?.map((s: any) => (
+              <Pill
+                groupId="sport"
+                key={s.id}
+                active={sportId === s.id}
+                onClick={() => setSportId(s.id)}
+              >
+                {s.name}
+              </Pill>
+            ))}
+          </PillRow>
 
-        <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
-          {FEE_OPTIONS.map((o) => (
-            <Pill key={o.v} active={fee === o.v} onClick={() => setFee(o.v)}>
-              {o.label}
+          <PillRow className="mt-2">
+            {WHEN_OPTIONS.map((o) => (
+              <Pill groupId="when" key={o.v} active={when === o.v} onClick={() => setWhen(o.v)}>
+                {o.label}
+              </Pill>
+            ))}
+            <Divider />
+            {FEE_OPTIONS.map((o) => (
+              <Pill groupId="fee" key={o.v} active={fee === o.v} onClick={() => setFee(o.v)}>
+                {o.label}
+              </Pill>
+            ))}
+          </PillRow>
+
+          <PillRow className="mt-2">
+            {SKILL_OPTIONS.map((o) => (
+              <Pill
+                groupId="skill"
+                key={o.v}
+                active={skill === o.v}
+                onClick={() => setSkill(o.v as any)}
+              >
+                {o.label}
+              </Pill>
+            ))}
+            <Divider />
+            {GENDER_OPTIONS.map((o) => (
+              <Pill
+                groupId="gender"
+                key={o.v}
+                active={gender === o.v}
+                onClick={() => setGender(o.v as any)}
+              >
+                {o.label}
+              </Pill>
+            ))}
+          </PillRow>
+
+          <PillRow className="mt-2">
+            {DISTANCE_OPTIONS.map((o) => (
+              <Pill
+                groupId="distance"
+                key={o.v}
+                active={radiusKm === o.v}
+                onClick={() => setRadiusKm(o.v)}
+              >
+                {o.label}
+              </Pill>
+            ))}
+            <Divider />
+            <Pill
+              groupId="live"
+              active={liveOnly}
+              onClick={() => setLiveOnly((v) => !v)}
+            >
+              Has slots
             </Pill>
-          ))}
-          <span className="mx-1 w-px self-stretch bg-border" />
-          {WHEN_OPTIONS.map((o) => (
-            <Pill key={o.v} active={when === o.v} onClick={() => setWhen(o.v)}>
-              {o.label}
+            <Pill
+              groupId="barakah"
+              active={barakah}
+              onClick={() => setBarakah((v) => !v)}
+              tone="gold"
+            >
+              <Moon className="mr-1 inline h-3 w-3" /> Barakah
             </Pill>
-          ))}
-        </div>
+            <Pill
+              groupId="more"
+              active={moreOpen}
+              onClick={() => setMoreOpen((v) => !v)}
+            >
+              {moreOpen ? "Less" : "More"}
+            </Pill>
+          </PillRow>
+
+          {moreOpen && (
+            <PillRow className="mt-2">
+              {VISIBILITY_OPTIONS.map((o) => (
+                <Pill
+                  groupId="visibility"
+                  key={o.v}
+                  active={visibility === o.v}
+                  onClick={() => setVisibility(o.v as any)}
+                >
+                  {o.label}
+                </Pill>
+              ))}
+            </PillRow>
+          )}
+        </LayoutGroup>
 
         {showMap && geo.lat != null && geo.lng != null && (
           <div className="mt-4">
@@ -340,26 +476,70 @@ function SessionsPage() {
   );
 }
 
+function PillRow({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Divider() {
+  return <span className="mx-1 w-px self-stretch bg-border" />;
+}
+
 function Pill({
   children,
   active,
   onClick,
+  groupId,
+  tone = "emerald",
 }: {
   children: React.ReactNode;
   active?: boolean;
   onClick?: () => void;
+  groupId?: string;
+  tone?: "emerald" | "gold";
 }) {
+  const isGold = tone === "gold";
   return (
     <button
       onClick={onClick}
+      aria-pressed={!!active}
       className={cn(
-        "relative shrink-0 overflow-hidden rounded-full border px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition-[color,border-color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-spring)] active:scale-[0.96]",
+        "relative shrink-0 overflow-hidden rounded-full border px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition-[color,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] active:scale-[0.96]",
         active
-          ? "border-[var(--border-active-emerald)] bg-emerald-core/15 text-emerald-glow glow-emerald-sm"
+          ? isGold
+            ? "border-[color:color-mix(in_oklab,var(--gold)_60%,transparent)] text-gold"
+            : "border-[var(--border-active-emerald)] text-emerald-glow"
           : "border-border bg-card text-mist hover:text-pearl hover:border-[var(--hairline-strong)]",
       )}
     >
-      {children}
+      {active && (
+        <motion.span
+          layoutId={groupId ? `pill-active-${groupId}` : undefined}
+          transition={{ type: "spring", stiffness: 380, damping: 32 }}
+          className={cn(
+            "absolute inset-0 -z-0 rounded-full",
+            isGold
+              ? "bg-gold/15 shadow-[0_0_18px_-4px_color-mix(in_oklab,var(--gold)_55%,transparent)]"
+              : "bg-emerald-core/15 glow-emerald-sm",
+          )}
+          aria-hidden
+        />
+      )}
+      <span className="relative z-10">{children}</span>
     </button>
   );
 }
