@@ -566,6 +566,9 @@ function SessionRow({
  */
 function SessionsList({
   list,
+  rawCount,
+  genderFilter,
+  onClearGender,
   isLoading,
   highlight,
   highlightRef,
@@ -574,6 +577,9 @@ function SessionsList({
   hasNextPage,
 }: {
   list: any[];
+  rawCount: number;
+  genderFilter: "any" | "male" | "female";
+  onClearGender: () => void;
   isLoading: boolean;
   highlight: string | null;
   highlightRef: React.MutableRefObject<HTMLDivElement | null>;
@@ -608,6 +614,29 @@ function SessionsList({
   }
   if (!isLoading && list.length === 0) {
     if (lapsed) return <AuthLapseEmpty />;
+    // Filter-only empty state: nearby sessions exist, but the active gender
+    // filter excluded them all. Surface that clearly so the user knows the
+    // results are filtered and how to undo it.
+    if (rawCount > 0 && genderFilter !== "any") {
+      const label = genderFilter === "male" ? "Men only" : "Women only";
+      return (
+        <section className="mt-6 px-5" data-testid="sessions-empty-filtered">
+          <div className="rounded-3xl border border-border bg-card p-8 text-center">
+            <p className="font-display text-lg font-bold text-pearl">No matches for {label}</p>
+            <p className="mt-1 text-sm text-mist">
+              Nearby sessions are filtered by gender. Try switching to Mixed to see everything.
+            </p>
+            <button
+              type="button"
+              onClick={onClearGender}
+              className="mt-4 inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+            >
+              Show all genders
+            </button>
+          </div>
+        </section>
+      );
+    }
     return (
       <section className="mt-6 px-5">
         <div className="rounded-3xl border border-border bg-card p-8 text-center">
