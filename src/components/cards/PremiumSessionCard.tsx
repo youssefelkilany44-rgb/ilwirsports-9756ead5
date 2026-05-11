@@ -427,9 +427,36 @@ export function PremiumSessionCard({
             )}
           </p>
           {s.host_name && (
-            <p className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.18em] text-mist">
+            <p className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-mist">
+              {s.host_avatar_url ? (
+                <img
+                  src={s.host_avatar_url}
+                  alt=""
+                  className="h-4 w-4 rounded-full object-cover ring-1 ring-[color:var(--card-glow)]/40"
+                />
+              ) : (
+                <span
+                  aria-hidden
+                  className="grid h-4 w-4 place-items-center rounded-full text-[8px] font-bold"
+                  style={{ background: "var(--card-soft)", color: "var(--card-glow)" }}
+                >
+                  {s.host_name.charAt(0).toUpperCase()}
+                </span>
+              )}
               {s.is_host ? <Crown className="h-2.5 w-2.5 text-gold" /> : null}
               Hosted by <span className="text-pearl/80">{s.host_name}</span>
+            </p>
+          )}
+          {s.ai_pick && s.ai_reason && (
+            <p
+              className="mt-1 flex items-start gap-1.5 rounded-lg px-2 py-1 text-[10px] leading-snug"
+              style={{
+                background: "color-mix(in oklab, var(--gold) 8%, transparent)",
+                color: "var(--gold)",
+              }}
+            >
+              <Wand2 className="mt-0.5 h-2.5 w-2.5 shrink-0" />
+              <span className="font-medium normal-case tracking-normal">{s.ai_reason}</span>
             </p>
           )}
         </div>
