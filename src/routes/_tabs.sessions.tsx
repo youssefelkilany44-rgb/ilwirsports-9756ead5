@@ -201,7 +201,7 @@ function SessionsPage() {
       // Cap to keep memory + bandwidth bounded.
       for (const v of variants.slice(0, 6)) {
         if (controller.signal.aborted) return;
-        const key = ["nearby-sessions", { sportId, fee: v.fee, when: v.when, query, lat: geo.lat, lng: geo.lng }];
+        const key = ["nearby-sessions", { sportId, fee: v.fee, when: v.when, query, radiusKm, lat: geo.lat, lng: geo.lng }];
 
         // Dedupe: skip if a recent successful result is already cached.
         const state = qc.getQueryState(key);
