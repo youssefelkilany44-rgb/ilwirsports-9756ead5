@@ -34,6 +34,7 @@ import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
 import { evaluateSessionAccess, isPrivateAccessError } from "@/lib/session-access";
+import { SessionInvitesSection } from "@/components/sessions/SessionInvitesSection";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -371,6 +372,8 @@ export function SessionDetailPage() {
           ))}
         </div>
       </section>
+
+      {isHost && <SessionInvitesSection sessionId={sessionId} />}
 
       {(isHost || (myPart && myPart.status !== "waitlist")) && (
         <section className="mt-6 px-5">
