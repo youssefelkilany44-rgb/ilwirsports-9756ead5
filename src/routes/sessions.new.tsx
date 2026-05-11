@@ -805,11 +805,11 @@ function SettingsStep({
 
       {(form.sport_name === "Football" || form.sport_name === "Futsal") && (
         <Field
-          label="Play format"
+          label="Play format *"
           hint={
             form.sport_name === "Football"
-              ? "Pick the on-pitch format — e.g. 5-a-side or full 11s."
-              : "Pick the futsal format — most courts run 5v5."
+              ? "Required — pick the on-pitch format (e.g. 5-a-side or full 11s)."
+              : "Required — pick the futsal format (most courts run 5v5)."
           }
         >
           <div className="grid grid-cols-4 gap-1.5">
@@ -820,14 +820,17 @@ function SettingsStep({
               <Pill
                 key={f}
                 active={form.play_format === f}
-                onClick={() =>
-                  update({ play_format: form.play_format === f ? null : f })
-                }
+                onClick={() => update({ play_format: f })}
               >
                 {f}
               </Pill>
             ))}
           </div>
+          {!form.play_format && (
+            <p className="mt-1.5 text-[11px] text-amber-300/80">
+              ⚠ Choose a play format to continue.
+            </p>
+          )}
         </Field>
       )}
 
