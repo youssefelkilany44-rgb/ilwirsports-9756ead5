@@ -557,40 +557,6 @@ export function PremiumSessionCard({
           </div>
         </div>
 
-        {/* Expandable detail drawer */}
-        <AnimatePresence initial={false}>
-          {expanded && (
-            <motion.div
-              key="expanded"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="overflow-hidden"
-              onClick={stop}
-              onKeyDown={stop}
-            >
-              <div className="mt-3 space-y-2 border-t border-border pt-3 text-[11px] text-mist">
-                {s.description && (
-                  <p className="leading-relaxed text-pearl/80 line-clamp-4">{s.description}</p>
-                )}
-                {s.tags && s.tags.length > 2 && (
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {s.tags.slice(2).map((t) => (
-                      <span
-                        key={t}
-                        className="rounded-full border border-border bg-[var(--surface-glass)] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.2em] text-mist"
-                      >
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         {/* Primary CTA — full-width, gold, navigates to detail */}
         <motion.button
           type="button"
