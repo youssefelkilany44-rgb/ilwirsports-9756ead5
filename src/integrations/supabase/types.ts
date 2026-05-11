@@ -401,8 +401,11 @@ export type Database = {
           cover_url: string | null
           created_at: string
           created_by: string
+          description: string | null
           id: string
+          is_public: boolean
           session_id: string | null
+          sponsor_id: string | null
           title: string
         }
         Insert: {
@@ -410,8 +413,11 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           created_by: string
+          description?: string | null
           id?: string
+          is_public?: boolean
           session_id?: string | null
+          sponsor_id?: string | null
           title: string
         }
         Update: {
@@ -419,8 +425,11 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           created_by?: string
+          description?: string | null
           id?: string
+          is_public?: boolean
           session_id?: string | null
+          sponsor_id?: string | null
           title?: string
         }
         Relationships: [
@@ -440,33 +449,77 @@ export type Database = {
           },
         ]
       }
+      gallery_comments: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          item_id: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          item_id: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          item_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gallery_comments_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "gallery_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gallery_items: {
         Row: {
           album_id: string
           caption: string | null
           created_at: string
+          height: number | null
           id: string
           is_video: boolean
+          storage_path: string | null
+          tags: string[]
           uploader_id: string
           url: string
+          width: number | null
         }
         Insert: {
           album_id: string
           caption?: string | null
           created_at?: string
+          height?: number | null
           id?: string
           is_video?: boolean
+          storage_path?: string | null
+          tags?: string[]
           uploader_id: string
           url: string
+          width?: number | null
         }
         Update: {
           album_id?: string
           caption?: string | null
           created_at?: string
+          height?: number | null
           id?: string
           is_video?: boolean
+          storage_path?: string | null
+          tags?: string[]
           uploader_id?: string
           url?: string
+          width?: number | null
         }
         Relationships: [
           {
@@ -474,6 +527,35 @@ export type Database = {
             columns: ["album_id"]
             isOneToOne: false
             referencedRelation: "gallery_albums"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gallery_likes: {
+        Row: {
+          created_at: string
+          id: string
+          item_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          item_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          item_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gallery_likes_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "gallery_items"
             referencedColumns: ["id"]
           },
         ]
