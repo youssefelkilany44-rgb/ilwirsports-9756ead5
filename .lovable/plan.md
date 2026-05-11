@@ -1,97 +1,63 @@
-# ILWIR Unified Premium Design System
+## Goal
 
-Goal: every screen feels visually connected and emotionally satisfying, with each tab keeping its own personality. Sporty & energetic motion baseline. Admin gets the same tokens but a calmer, denser variant.
+Redesign `PremiumSessionCard` to combine the structural clarity of photo 1 with the energy of photo 2, and make the primary CTA route to the existing session detail page (photo 3) where the user submits a Request to Join. Keep the dark ILWIR aesthetic everywhere the card is used (Sessions list, Home carousel).
 
-## 1. Foundations — design tokens (`src/styles.css`)
+## Card layout (single dark variant)
 
-Add a single source of truth so every component pulls from the same scales.
+Top row
+- Sport medallion circle on the left (existing emoji + sport-motion animation, kept).
+- Title line built like photo 1: `⚽ 5v5 FUTSAL  📅 Sat 16 May  ⏰ 8:45 PM` — emojis inline, 2-line clamp.
+- Top-right cluster: capacity ratio chip `3/20` + a live "X left" pill (color-shifts: emerald when plenty, gold when ≤30%, rose when full → "Full"). Drives off the existing realtime `liveCount`.
 
-- **Motion tokens**: `--ease-spring`, `--ease-out-quart`, `--dur-fast` (140ms), `--dur-base` (220ms), `--dur-slow` (420ms), `--dur-cinematic` (700ms).
-- **Glow scale**: `--glow-sm/md/lg/xl` (emerald + gold variants) used by buttons, cards, active tabs, modals.
-- **Shadow scale**: `--shadow-1` (rest), `--shadow-2` (hover), `--shadow-3` (lifted/active), `--shadow-4` (modal/finale).
-- **Surface scale**: `--surface-1` (onyx), `--surface-2` (obsidian), `--surface-3` (graphite), `--surface-glass`, `--surface-elevated`.
-- **Border treatments**: `--hairline`, `--hairline-strong`, `--border-active-emerald`, `--border-active-gold`.
-- **Radii**: standardize to `--radius-card` (1.25rem), `--radius-pill`, `--radius-sheet`.
-- **Typography hierarchy**: `--text-display`, `--text-h1/h2/h3`, `--text-body`, `--text-meta`, `--text-overline` (with letter-spacing presets — overlines stay 0.2em uppercase).
-- **Spacing rhythm**: lock card padding to `p-4`/`p-5`/`p-6` only; section gaps to `space-y-5`/`space-y-7`.
-- **Tab accent map** (one accent per tab, used for active states & section motifs):
-  - Home → emerald-glow + gold sparks
-  - Sessions → emerald-core (energy)
-  - Clubs → gold (brotherhood)
-  - Deen → gold-soft (calm)
-  - Store → pearl + emerald
-  - Profile → emerald-deep
-  - Onboarding → emerald + gold finale
-  - Admin → graphite + cool emerald (no glow)
+Sub-header row
+- Sport name + venue + start time on one muted line (photo 1 style).
+- Host line below with crown when `is_host`.
 
-## 2. Shared interaction primitives (`src/components/ui/ilwir/`)
+Meta chips row (photo 1 bottom strip)
+- Fee chip: `Free` or `RM 11.00` (gold accent when paid).
+- Status chip: `Open` / `Almost full` / `Full` / `Live`.
+- Tag chips: skill (`Casual`, `Intermediate`…), gender (`Men Only`, `Women Only`, hidden for `any`), plus first 1–2 `tags[]` entries.
+- Right side: `3.0 km away ›` pill.
 
-New thin wrappers over existing shadcn primitives so every tab uses the same building blocks.
+Prayer-break banner (photo 2)
+- Conditional, sits above the progress + CTA when `prayer_break === true`.
+- Computes Maghrib-ish copy from `start_at`: `🕌 Prayer break planned during this session`. (No new data — uses existing flag.)
 
-- `PremiumButton` — variants `primary` (emerald gradient + glow), `gold` (CTA, breathing pulse), `ghost`, `danger`. Built-in framer-motion tap (`scale: 0.97`), shine sweep on primary, focus ring on `--ring`.
-- `PremiumCard` — base card with `--shadow-1`, hover lifts to `--shadow-2`, optional `tone` prop (`emerald | gold | neutral`) controls accent border + glow.
-- `PremiumTab` / `Segmented` — pill segmented control with sliding active indicator (shared layoutId).
-- `PremiumIconButton` — 36/40/44 sizes, consistent ring + tap feedback.
-- `PremiumInput` / `PremiumSelect` — focus emerald hairline, label float, subtle inner gradient.
-- `PremiumModal` / `PremiumSheet` — shared backdrop blur, spring entry, gold underline on header.
-- `SectionHeader` (refresh existing) — overline + display title + accent rule.
-- `Sparkline` / `StatChip` — reusable telemetry chips.
-- `MotionPresets` (`src/lib/motion.ts`) — exported variants: `fadeUp`, `pop`, `spring`, `cardEnter`, `staggerChildren`, `cinematic`. All other files import from here — no per-file timings.
+Capacity progress + slots-left (photo 2)
+- Existing animated progress bar, restyled thicker (h-1.5) with the gold gradient when ≥70% full.
+- Right-aligned label: `2 Slots Left` in gold; switches to `Full — join waitlist` at capacity.
 
-## 3. Global chrome refresh
+Primary CTA (photo 2 style, photo 3 destination)
+- Full-width gold gradient button: `+ Join Session` (or `Request to Join` when private/club; `Join Waitlist` when full).
+- Tapping CTA OR anywhere on the card navigates to `/sessions/$sessionId` (photo 3). No more inline join. Removes JoinPill states entirely from the card.
+- Keeps `Start matching` as a small ghost pill in the action row alongside the expand chevron.
 
-- **TopBar**: animated logo glyph (subtle breathing emerald), Barakah toggle uses `PremiumButton gold` variant, notification dot pulses with shared `pulse-ring`.
-- **BottomNav**: shared `layoutId` underline that slides between tabs, active icon gets a soft glow tinted by the tab's accent (so the nav itself reinforces tab personality), spring tap feedback, prefetch unchanged.
-- **PageTransition**: single shared transition (fade + 8px rise, spring) wrapping `<Outlet />` so route changes feel cohesive.
+Expandable detail drawer
+- Stays, with tap-safe stopPropagation. Used for description / extra tags / recurrence / prayer details without leaving the list.
 
-## 4. Per-tab personality pass
+## Detail page (photo 3) alignment
 
-Each tab keeps shared primitives but gets a signature hero motif and one custom interaction.
+`src/routes/sessions.$sessionId.tsx` already exists and already renders the detail with a join action; no structural rewrite. Two small alignments only:
+- Ensure the primary action label reads `Request to Join` (with `Join Waitlist` when full, `Cancel Request` when pending) so it matches the language now used on the card CTA.
+- Ensure the cost subline `Join cost: MYR X per person` is shown under the button when `fee_cents > 0` (photo 3).
 
-- **Home (`_tabs.index.tsx`)** — emerald aurora hero, "Live Near You" upgrade with shared `pulse-ring`, horizontal scrollers use snap + edge fade.
-- **Sessions (`_tabs.sessions.tsx`)** — energetic: capacity bars animate fill on mount, filter chips use segmented pill, "Quick join" CTA = `PremiumButton primary` with shine.
-- **Clubs (`_tabs.clubs.tsx`)** — brotherhood: gold crest ring on hover, banner parallax tilt on tap, member-count chip uses gold accent.
-- **Deen (`_tabs.deen.tsx`)** — calm motif: subtle gold particle drift behind hero, prayer cards use `--ease-out-quart` slow transitions, Arabic typography preserved, dua sheet uses `PremiumSheet`.
-- **Store (`_tabs.store.tsx`)** — apparel feel: ProductCard hover does a soft fabric-shimmer sweep, price chip emerald, CTA pill gold.
-- **Profile (`_tabs.profile.tsx`)** — emerald-deep header gradient, stat tiles use `StatChip`, settings rows use shared list item with chevron tap feedback.
-- **Onboarding (`onboarding.tsx`)** — already premium; align step transitions, progress bar, and earlier-step cards to the new tokens so the finale doesn't feel like a different app. Reuse `FinaleAtmosphere` particle system as the shared `BarakahBackdrop` upgrade.
+These are surface-level copy/conditional tweaks inside the existing detail screen — no new routes, no schema changes, no new server functions.
 
-## 5. Modals, inputs, selectors everywhere
+## Files touched
 
-Sweep these files to use the new primitives (one PR-sized batch per area):
-- Sheets/modals: `DuaSheet`, `DuaBeforeLeavingModal`, `ShareSheet`, `AttachmentMenu`, `GalleryLightbox`.
-- Inputs across `login.tsx`, `forgot-password.tsx`, `reset-password.tsx`, `sessions.new.tsx`, `clubs.new.tsx`, `checkout.tsx`, `cart.tsx`.
-- Selectors/segmented: `_tabs.sessions.tsx` filters, `tournaments.*` tabs, `gallery.tsx` album switcher.
-
-## 6. Admin — lighter variant
-
-- New CSS scope `.admin-shell` overrides motion to `--dur-fast`, disables breathing glows and particles, keeps shared tokens for color/typography.
-- `AdminCard`, `AdminTable` reuse `PremiumCard` with `tone="neutral"` and tighter padding.
-- Bottom nav hidden under `/admin/*` (already partially the case); top bar gets a "ADMIN" overline chip.
-- No CTA pulses, no shine sweeps — feedback is limited to 120ms scale + border color change.
-
-## 7. Sweep plan (execution order in one build pass)
-
-1. Tokens + motion presets + `ilwir/` primitives (no visual regression yet — pure additions).
-2. Refactor TopBar, BottomNav, AppShell, PageTransition to use them.
-3. Onboarding — port to shared tokens and primitives (keeps current finale intent).
-4. Home → Sessions → Clubs → Deen → Store → Profile (one tab per commit-sized chunk).
-5. Modals/inputs sweep across remaining routes.
-6. Admin lighter variant.
-7. Visual QA at 390×844 (current preview), then 768 and 1280.
-
-## Technical notes
-
-- All animations go through `framer-motion` using variants from `src/lib/motion.ts`. Respect `prefers-reduced-motion` in the preset itself so individual files don't repeat the check.
-- Color usage stays via semantic tokens — no raw oklch/hex in components.
-- `BarakahBackdrop` becomes the canonical ambient layer; `FinaleAtmosphere` collapses into a `<BarakahBackdrop intensity="finale" />` prop.
-- Keep all data fetching, server functions, RLS, and route structure unchanged — this is a presentation-layer pass.
-- No new dependencies expected; framer-motion is already in use.
+- `src/components/cards/PremiumSessionCard.tsx` — full layout rebuild as above. Removes `JoinPill`, `joinState`, `errorMsg`, `handleJoin`, and the `joinSession` import. CTA becomes a `Link`/`navigate` to detail. Keeps realtime subscription, expand drawer, sport motion, Start-matching pill.
+- `src/routes/sessions.$sessionId.tsx` — copy + cost subline tweaks only.
+- `src/test/start-matching-cta.test.tsx` — keep; still asserts CTA filters since Start-matching pill is unchanged. Add one extra assertion: clicking the primary `Join Session` button navigates to `/sessions/$sessionId` with the right `sessionId`.
 
 ## Out of scope
 
-- Backend, auth, RLS, server functions.
-- New features or content.
-- Light mode (project is dark-only by design).
+- No light card variant.
+- No new database fields, prayer-time API, or scheduling logic — `prayer_break` boolean drives the banner.
+- No changes to home-feed data shape, Sessions list filters, or `listNearbySessions` server function.
+- Sponsor tile, AI personalization, store redesign — separate scopes.
 
-Deliverable after approval: a single implementation pass following the order in section 7, with visual QA notes per tab.
+## Risks / edge cases
+
+- Removing inline join means the optimistic-join cache update on the card disappears; the detail page is the single source of truth for joining (it already updates the same caches).
+- Title line with three emojis must stay readable at 390px width — uses `truncate` on the date/time tail and a 2-line clamp on the title block.
+- "X left" pill colors must be derived from the realtime `liveCount`, not the prop, to stay in sync as players join from other devices.

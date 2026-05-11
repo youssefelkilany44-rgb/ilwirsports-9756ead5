@@ -1,15 +1,21 @@
 /**
- * PremiumSessionCard — ILWIR ultra-premium session card.
+ * PremiumSessionCard — ILWIR session card.
  *
- * Sport-personalized iconography + micro-animation, realtime joined-count,
- * expandable detail drawer, "Start matching" filter shortcut, and a
- * cinematic Join button (idle → loading → joined → error). One card to
- * rule the Sessions tab list, the home "tonight" carousel, and any future
- * surface (club detail upcoming, etc.).
+ * Mixes the structural clarity of a clean booking-style card (emoji-rich
+ * title, slots-left pill, distance, tag chips) with the energetic ILWIR
+ * dark surface (gold capacity gradient, prayer-break banner, big CTA).
+ *
+ * Tapping the card or the primary CTA always navigates to the session
+ * detail screen, where the user submits a Request to Join. The card itself
+ * never joins inline — joining is single-source-of-truth on the detail
+ * page so optimistic state, dua confirmation, and waitlist all stay in
+ * one place.
+ *
+ * Realtime joined-count keeps the "X left" pill, slots-left label, and
+ * progress bar in sync as players join from any device.
  */
 import * as React from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import {
   AnimatePresence,
   motion,
@@ -28,15 +34,13 @@ import {
   Crown,
   ChevronDown,
   Sparkles,
-  Loader2,
-  Check,
-  AlertCircle,
+  ChevronRight,
+  Calendar,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { supabase } from "@/integrations/supabase/client";
-import { joinSession } from "@/lib/sessions.functions";
 
 export type PremiumSession = {
   id: string;
@@ -65,8 +69,6 @@ export type PremiumSession = {
 
 type Tone = "emerald" | "gold" | "sky" | "rose" | "violet" | "amber" | "cyan" | "lime";
 
-// oklch palette for sport-specific accent. Keeps everything in the design
-// token vocabulary without polluting the global stylesheet for one-offs.
 const TONE: Record<Tone, { core: string; glow: string; soft: string; ink: string }> = {
   emerald: { core: "oklch(0.68 0.16 158)", glow: "oklch(0.82 0.17 156)", soft: "oklch(0.82 0.17 156 / 0.18)", ink: "oklch(0.96 0.02 156)" },
   gold:    { core: "oklch(0.78 0.12 82)",  glow: "oklch(0.88 0.10 84)",  soft: "oklch(0.86 0.10 84 / 0.18)",  ink: "oklch(0.18 0.02 80)"  },
@@ -78,39 +80,34 @@ const TONE: Record<Tone, { core: string; glow: string; soft: string; ink: string
   lime:    { core: "oklch(0.80 0.18 130)", glow: "oklch(0.88 0.18 130)", soft: "oklch(0.85 0.18 130 / 0.18)", ink: "oklch(0.18 0.02 130)" },
 };
 
-// Per-sport emblem motion. Each sport gets a distinct on-hover/idle animation
-// rooted in its real-world physicality so cards feel alive without becoming
-// noisy. Falls back to a gentle pulse for unknown sports.
 const SPORT_MOTION: Record<string, Variants> = {
-  Football:        { idle: { rotate: 0 },        hover: { rotate: 360, transition: { duration: 1.4, ease: "easeInOut" } } },
-  Futsal:          { idle: { rotate: 0 },        hover: { rotate: -360, transition: { duration: 1.2, ease: "easeInOut" } } },
-  Basketball:      { idle: { y: 0 },             hover: { y: [0, -6, 0, -3, 0], transition: { duration: 0.9, ease: "easeOut" } } },
-  Volleyball:      { idle: { y: 0 },             hover: { y: [0, -8, 0], transition: { duration: 0.7 } } },
-  Badminton:       { idle: { rotate: 0 },        hover: { rotate: [0, -18, 18, -10, 0], transition: { duration: 0.9 } } },
-  Tennis:          { idle: { x: 0 },             hover: { x: [0, -4, 4, -2, 0], transition: { duration: 0.7 } } },
-  Padel:           { idle: { x: 0 },             hover: { x: [0, 4, -4, 2, 0], transition: { duration: 0.7 } } },
-  Pickleball:      { idle: { rotate: 0 },        hover: { rotate: [0, 12, -8, 4, 0], transition: { duration: 0.7 } } },
-  Netball:         { idle: { scale: 1 },         hover: { scale: [1, 1.18, 0.96, 1.08, 1], transition: { duration: 0.7 } } },
-  Cricket:         { idle: { rotate: 0 },        hover: { rotate: [0, -25, 0], transition: { duration: 0.6 } } },
-  Rugby:           { idle: { rotate: 0 },        hover: { rotate: [0, 25, -10, 0], transition: { duration: 0.7 } } },
-  "Sepak Takraw":  { idle: { rotate: 0 },        hover: { rotate: 360, transition: { duration: 1.6, ease: "easeInOut" } } },
-  "Table Tennis":  { idle: { x: 0 },             hover: { x: [0, -6, 6, -3, 3, 0], transition: { duration: 0.6 } } },
-  Running:         { idle: { x: 0 },             hover: { x: [0, 4, 0], transition: { duration: 0.5, repeat: 1 } } },
-  Cycling:         { idle: { rotate: 0 },        hover: { rotate: 360, transition: { duration: 1.0, ease: "linear" } } },
-  Swimming:        { idle: { y: 0 },             hover: { y: [0, -3, 3, -2, 0], transition: { duration: 0.9 } } },
-  Hiking:          { idle: { rotate: 0 },        hover: { rotate: [0, -10, 10, 0], transition: { duration: 0.8 } } },
-  "Gym/Fitness":   { idle: { scale: 1 },         hover: { scale: [1, 1.18, 1], transition: { duration: 0.5, repeat: 1 } } },
-  Esports:         { idle: { rotate: 0 },        hover: { rotate: [0, -8, 8, -4, 0], transition: { duration: 0.6 } } },
+  Football:        { idle: { rotate: 0 },  hover: { rotate: 360, transition: { duration: 1.4, ease: "easeInOut" } } },
+  Futsal:          { idle: { rotate: 0 },  hover: { rotate: -360, transition: { duration: 1.2, ease: "easeInOut" } } },
+  Basketball:      { idle: { y: 0 },       hover: { y: [0, -6, 0, -3, 0], transition: { duration: 0.9, ease: "easeOut" } } },
+  Volleyball:      { idle: { y: 0 },       hover: { y: [0, -8, 0], transition: { duration: 0.7 } } },
+  Badminton:       { idle: { rotate: 0 },  hover: { rotate: [0, -18, 18, -10, 0], transition: { duration: 0.9 } } },
+  Tennis:          { idle: { x: 0 },       hover: { x: [0, -4, 4, -2, 0], transition: { duration: 0.7 } } },
+  Padel:           { idle: { x: 0 },       hover: { x: [0, 4, -4, 2, 0], transition: { duration: 0.7 } } },
+  Pickleball:      { idle: { rotate: 0 },  hover: { rotate: [0, 12, -8, 4, 0], transition: { duration: 0.7 } } },
+  Netball:         { idle: { scale: 1 },   hover: { scale: [1, 1.18, 0.96, 1.08, 1], transition: { duration: 0.7 } } },
+  Cricket:         { idle: { rotate: 0 },  hover: { rotate: [0, -25, 0], transition: { duration: 0.6 } } },
+  Rugby:           { idle: { rotate: 0 },  hover: { rotate: [0, 25, -10, 0], transition: { duration: 0.7 } } },
+  "Sepak Takraw":  { idle: { rotate: 0 },  hover: { rotate: 360, transition: { duration: 1.6, ease: "easeInOut" } } },
+  "Table Tennis":  { idle: { x: 0 },       hover: { x: [0, -6, 6, -3, 3, 0], transition: { duration: 0.6 } } },
+  Running:         { idle: { x: 0 },       hover: { x: [0, 4, 0], transition: { duration: 0.5, repeat: 1 } } },
+  Cycling:         { idle: { rotate: 0 },  hover: { rotate: 360, transition: { duration: 1.0, ease: "linear" } } },
+  Swimming:        { idle: { y: 0 },       hover: { y: [0, -3, 3, -2, 0], transition: { duration: 0.9 } } },
+  Hiking:          { idle: { rotate: 0 },  hover: { rotate: [0, -10, 10, 0], transition: { duration: 0.8 } } },
+  "Gym/Fitness":   { idle: { scale: 1 },   hover: { scale: [1, 1.18, 1], transition: { duration: 0.5, repeat: 1 } } },
+  Esports:         { idle: { rotate: 0 },  hover: { rotate: [0, -8, 8, -4, 0], transition: { duration: 0.6 } } },
 };
 
-function fmtTime(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+function fmtDate(iso: string) {
+  return new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 }
-
+function fmtTime(iso: string) {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
 function relativeStart(iso: string) {
   const diffMin = Math.round((new Date(iso).getTime() - Date.now()) / 60000);
   if (diffMin <= 0) return "Live";
@@ -118,8 +115,6 @@ function relativeStart(iso: string) {
   if (diffMin < 24 * 60) return `in ${Math.round(diffMin / 60)}h`;
   return `in ${Math.round(diffMin / (24 * 60))}d`;
 }
-
-type JoinState = "idle" | "loading" | "joined" | "waitlist" | "error";
 
 export function PremiumSessionCard({
   s,
@@ -141,7 +136,7 @@ export function PremiumSessionCard({
   const sportName = s.sports?.name ?? "";
   const sportVariants = SPORT_MOTION[sportName];
 
-  // --- Realtime joined count -------------------------------------------------
+  // Realtime joined count -----------------------------------------------------
   const [liveCount, setLiveCount] = React.useState<number>(s.joined_count ?? 0);
   React.useEffect(() => {
     setLiveCount(s.joined_count ?? 0);
@@ -169,50 +164,46 @@ export function PremiumSessionCard({
     };
   }, [s.id]);
 
+  // Derived numbers -----------------------------------------------------------
   const taken = Math.max(0, liveCount);
   const total = Math.max(1, s.capacity ?? 0);
-  const pct = Math.min(100, (taken / total) * 100);
   const remaining = Math.max(0, total - taken);
+  const pct = Math.min(100, (taken / total) * 100);
   const full = remaining === 0;
+  const almostFull = !full && pct >= 70;
+
   const startMs = new Date(s.start_at).getTime();
   const isLive = startMs - Date.now() <= 90 * 60 * 1000 && startMs - Date.now() > -3600 * 1000;
-  const fee = (s.fee_cents ?? 0) > 0
-    ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(0)}`
-    : "Free";
-  const venue = s.venue_name ?? s.venue_address?.split(",")[0] ?? "TBD";
 
-  // --- UI state --------------------------------------------------------------
+  const fee = (s.fee_cents ?? 0) > 0
+    ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)}`
+    : "Free";
+  const venue = s.venue_name ?? s.venue_address?.split(",")[0] ?? "Venue TBD";
+
+  // Slots-left pill tone shifts as the session fills.
+  const slotsTone = full
+    ? { bg: "color-mix(in oklab, oklch(0.65 0.20 25) 22%, transparent)", fg: "oklch(0.85 0.15 22)" }
+    : almostFull
+      ? { bg: "color-mix(in oklab, var(--gold) 18%, transparent)", fg: "var(--gold)" }
+      : { bg: "var(--card-soft)", fg: "var(--card-glow)" };
+
+  const statusLabel = full ? "Full" : almostFull ? "Almost full" : isLive ? "Live" : "Open";
+  const ctaLabel = full
+    ? "Join Waitlist"
+    : s.visibility === "private" || s.visibility === "club"
+      ? "Request to Join"
+      : "+ Join Session";
+
+  // UI state ------------------------------------------------------------------
   const [expanded, setExpanded] = React.useState(false);
-  const [joinState, setJoinState] = React.useState<JoinState>("idle");
-  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
-  const join = useServerFn(joinSession);
 
   const open = () => {
     void navigate({ to: "/sessions/$sessionId", params: { sessionId: s.id } });
   };
-
   const stop = (e: React.SyntheticEvent) => {
     e.stopPropagation();
     e.preventDefault();
   };
-
-  const handleJoin = async (e: React.SyntheticEvent) => {
-    stop(e);
-    if (joinState === "loading" || joinState === "joined" || joinState === "waitlist") return;
-    setJoinState("loading");
-    setErrorMsg(null);
-    try {
-      const res: any = await join({ data: { id: s.id } });
-      const status = res?.status ?? (full ? "waitlist" : "joined");
-      setJoinState(status === "waitlist" ? "waitlist" : "joined");
-      setLiveCount((c) => Math.min(total, c + 1));
-    } catch (err: any) {
-      setErrorMsg(err?.message ?? "Couldn't join — tap to retry");
-      setJoinState("error");
-      // Keep error visible so the user can deliberately tap to retry.
-    }
-  };
-
   const handleMatch = (e: React.SyntheticEvent) => {
     stop(e);
     void navigate({
@@ -225,6 +216,10 @@ export function PremiumSessionCard({
       } as any,
     });
   };
+  const handleJoinNav = (e: React.SyntheticEvent) => {
+    stop(e);
+    open();
+  };
 
   const styleVars = {
     "--card-core": palette.core,
@@ -232,6 +227,13 @@ export function PremiumSessionCard({
     "--card-soft": palette.soft,
     "--card-ink": palette.ink,
   } as React.CSSProperties;
+
+  // Tag chips list (skill, gender, then up to 2 free tags).
+  const chipList: Array<{ label: string; tone?: "muted" | "skill" | "gender" }> = [];
+  if (s.min_skill) chipList.push({ label: cap(s.min_skill), tone: "skill" });
+  if (s.gender === "male") chipList.push({ label: "Men Only", tone: "gender" });
+  if (s.gender === "female") chipList.push({ label: "Women Only", tone: "gender" });
+  for (const t of (s.tags ?? []).slice(0, 2)) chipList.push({ label: t, tone: "muted" });
 
   return (
     <motion.div
@@ -253,7 +255,7 @@ export function PremiumSessionCard({
       }}
       className={cn(
         "group relative block cursor-pointer overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)]",
-        variant === "carousel" && "min-w-[280px] snap-start",
+        variant === "carousel" && "min-w-[300px] snap-start",
         highlighted
           ? "ring-2 ring-[color:var(--card-glow)] [border-color:color-mix(in_oklab,var(--card-glow)_55%,transparent)]"
           : "border-border hover:[border-color:color-mix(in_oklab,var(--card-core)_45%,transparent)]",
@@ -279,7 +281,7 @@ export function PremiumSessionCard({
       />
 
       <div className="relative p-4">
-        {/* Header */}
+        {/* Header row: medallion + title block + slots pill */}
         <div className="flex items-start gap-3">
           <motion.div
             variants={reduce ? undefined : sportVariants}
@@ -304,117 +306,174 @@ export function PremiumSessionCard({
           </motion.div>
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span
-                className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]"
-                style={{ background: "var(--card-soft)", color: "var(--card-glow)" }}
-              >
-                {s.sports?.name ?? "Sport"}
-              </span>
-              {fee === "Free" ? (
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
-                  Free
-                </span>
-              ) : (
-                <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
-                  {fee}
-                </span>
-              )}
-              {s.visibility === "private" && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
-                  <Lock className="h-2.5 w-2.5" /> Private
-                </span>
-              )}
-              {s.visibility === "club" && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
-                  <Shield className="h-2.5 w-2.5" /> Club
-                </span>
-              )}
-              {s.recurrence_rule && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
-                  <Repeat className="h-2.5 w-2.5" /> Weekly
-                </span>
-              )}
-              {s.prayer_break && (
-                <span
-                  className="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]"
-                  style={{ background: "color-mix(in oklab, var(--gold) 14%, transparent)", color: "var(--gold)" }}
-                >
-                  <Moon className="h-2.5 w-2.5" /> Prayer break
-                </span>
-              )}
-              {isLive && (
-                <span
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]"
-                  style={{ background: "var(--card-soft)", color: "var(--card-glow)" }}
-                >
-                  <span className="relative inline-flex h-1.5 w-1.5">
-                    <span className="absolute inset-0 rounded-full" style={{ background: "var(--card-glow)" }} />
-                    <span className="absolute inset-0 animate-ping rounded-full" style={{ background: "var(--card-glow)" }} />
-                  </span>
-                  Live
-                </span>
-              )}
-            </div>
-
-            <h3 className="mt-2 font-display text-[15px] font-bold leading-tight text-pearl line-clamp-2">
-              {s.title}
+            {/* Photo-1 style emoji-rich title line */}
+            <h3 className="font-display text-[15px] font-bold leading-tight text-pearl">
+              <span aria-hidden className="mr-1">{emoji}</span>
+              <span className="truncate">{s.title}</span>
             </h3>
-            {s.host_name && (
-              <p className="mt-0.5 inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.18em] text-mist">
-                {s.is_host ? <Crown className="h-2.5 w-2.5 text-gold" /> : null}
-                Hosted by <span className="text-pearl/80">{s.host_name}</span>
-              </p>
-            )}
+            <p className="mt-1 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-mist">
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+                {fmtDate(s.start_at)}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+                {fmtTime(s.start_at)}
+              </span>
+              <span className="text-[10px] uppercase tracking-[0.2em] text-mist/70">{relativeStart(s.start_at)}</span>
+            </p>
+          </div>
+
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold tabular-nums text-mist">
+              {taken}/{total}
+            </span>
+            <motion.span
+              key={`left-${remaining}-${full ? "f" : "o"}`}
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={transitions.spring}
+              className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em]"
+              style={{ background: slotsTone.bg, color: slotsTone.fg }}
+            >
+              {full ? "Full" : `${remaining} left`}
+            </motion.span>
           </div>
         </div>
 
-        {/* Info grid */}
-        <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-mist">
-          <span className="inline-flex items-center gap-1.5 truncate">
-            <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
-            <span className="truncate">{venue}</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Clock className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
-            {fmtTime(s.start_at)}
-          </span>
-          <motion.span
-            key={`count-${taken}`}
-            initial={{ scale: 1 }}
-            animate={{ scale: [1, 1.06, 1] }}
-            transition={{ duration: 0.45 }}
-            className="inline-flex items-center gap-1.5"
-          >
-            <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
-            {taken}/{total} {full ? "· full" : `· ${remaining} left`}
-          </motion.span>
-          {s.distance_km != null ? (
-            <span className="inline-flex items-center gap-1.5 justify-self-end text-[10px] uppercase tracking-[0.2em]" style={{ color: "var(--card-glow)" }}>
-              {s.distance_km.toFixed(1)} km
+        {/* Sport · Venue · Host row */}
+        <div className="mt-3 space-y-1 text-[11px] text-mist">
+          <p className="inline-flex items-center gap-2">
+            <span className="font-semibold text-pearl/80">{s.sports?.name ?? "Sport"}</span>
+            <span className="text-mist/60">·</span>
+            <span className="inline-flex items-center gap-1 truncate">
+              <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
+              <span className="truncate">{venue}</span>
             </span>
-          ) : s.min_skill ? (
-            <span className="inline-flex items-center gap-1.5 justify-self-end text-[10px] uppercase tracking-[0.2em] text-gold">
-              <Flame className="h-3 w-3" /> {s.min_skill}
-            </span>
-          ) : (
-            <span />
+            {s.distance_km != null && (
+              <>
+                <span className="text-mist/60">·</span>
+                <span className="inline-flex items-center gap-0.5 text-[10px] uppercase tracking-[0.18em]" style={{ color: "var(--card-glow)" }}>
+                  {s.distance_km.toFixed(1)} km
+                  <ChevronRight className="h-3 w-3" />
+                </span>
+              </>
+            )}
+          </p>
+          {s.host_name && (
+            <p className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.18em] text-mist">
+              {s.is_host ? <Crown className="h-2.5 w-2.5 text-gold" /> : null}
+              Hosted by <span className="text-pearl/80">{s.host_name}</span>
+            </p>
           )}
         </div>
 
-        {/* Capacity bar */}
-        <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted">
-          <motion.div
-            className="h-full rounded-full"
-            initial={false}
-            animate={{ width: `${pct}%` }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        {/* Photo-1 chip strip: fee, status, skill, gender, tags */}
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          {fee === "Free" ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
+              Free
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+              {fee}
+            </span>
+          )}
+          <span
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]"
             style={{
               background: full
-                ? "var(--gradient-gold)"
-                : "linear-gradient(90deg, var(--card-core), var(--card-glow))",
+                ? "color-mix(in oklab, oklch(0.65 0.20 25) 18%, transparent)"
+                : isLive
+                  ? "var(--card-soft)"
+                  : "color-mix(in oklab, var(--card-core) 14%, transparent)",
+              color: full ? "oklch(0.85 0.15 22)" : "var(--card-glow)",
             }}
-          />
+          >
+            {isLive && (
+              <span className="relative inline-flex h-1.5 w-1.5">
+                <span className="absolute inset-0 rounded-full" style={{ background: "var(--card-glow)" }} />
+                <span className="absolute inset-0 animate-ping rounded-full" style={{ background: "var(--card-glow)" }} />
+              </span>
+            )}
+            {statusLabel}
+          </span>
+          {s.visibility === "private" && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
+              <Lock className="h-2.5 w-2.5" /> Private
+            </span>
+          )}
+          {s.visibility === "club" && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
+              <Shield className="h-2.5 w-2.5" /> Club
+            </span>
+          )}
+          {s.recurrence_rule && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
+              <Repeat className="h-2.5 w-2.5" /> Weekly
+            </span>
+          )}
+          {chipList.map((c) => (
+            <span
+              key={c.label}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]",
+                c.tone === "skill" && "bg-gold/12 text-gold",
+                c.tone === "gender" && "bg-[var(--card-soft)] text-[color:var(--card-glow)]",
+                (!c.tone || c.tone === "muted") && "border border-border bg-[var(--surface-glass)] text-mist",
+              )}
+            >
+              {c.tone === "skill" && <Flame className="h-2.5 w-2.5" />}
+              {c.label}
+            </span>
+          ))}
+        </div>
+
+        {/* Prayer-break banner (photo 2) */}
+        {s.prayer_break && (
+          <div
+            className="mt-3 flex items-center gap-2 rounded-xl border px-3 py-2 text-[11px]"
+            style={{
+              background: "color-mix(in oklab, var(--gold) 10%, transparent)",
+              borderColor: "color-mix(in oklab, var(--gold) 35%, transparent)",
+              color: "var(--gold)",
+            }}
+          >
+            <Moon className="h-3.5 w-3.5 shrink-0" />
+            <span className="font-semibold">10-min prayer break planned during this session</span>
+          </div>
+        )}
+
+        {/* Capacity progress + slots-left label (photo 2) */}
+        <div className="mt-3">
+          <div className="mb-1 flex items-center justify-between text-[11px]">
+            <span className="inline-flex items-center gap-1 text-mist">
+              <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+              <motion.span key={`pl-${taken}`} initial={{ scale: 1 }} animate={{ scale: [1, 1.06, 1] }} transition={{ duration: 0.45 }}>
+                {taken}/{total} Players
+              </motion.span>
+            </span>
+            <span
+              className="text-[10px] font-bold uppercase tracking-[0.2em]"
+              style={{ color: full ? "oklch(0.85 0.15 22)" : almostFull ? "var(--gold)" : "var(--card-glow)" }}
+            >
+              {full ? "Full — join waitlist" : `${remaining} ${remaining === 1 ? "Slot" : "Slots"} Left`}
+            </span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+            <motion.div
+              className="h-full rounded-full"
+              initial={false}
+              animate={{ width: `${pct}%` }}
+              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+              style={{
+                background:
+                  full || almostFull
+                    ? "var(--gradient-gold)"
+                    : "linear-gradient(90deg, var(--card-core), var(--card-glow))",
+              }}
+            />
+          </div>
         </div>
 
         {/* Expandable detail drawer */}
@@ -432,33 +491,11 @@ export function PremiumSessionCard({
             >
               <div className="mt-3 space-y-2 border-t border-border pt-3 text-[11px] text-mist">
                 {s.description && (
-                  <p className="text-pearl/80 leading-relaxed line-clamp-4">{s.description}</p>
+                  <p className="leading-relaxed text-pearl/80 line-clamp-4">{s.description}</p>
                 )}
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-                  {s.min_skill && (
-                    <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] text-gold">
-                      <Flame className="h-3 w-3" /> {s.min_skill}
-                    </span>
-                  )}
-                  {s.gender && s.gender !== "any" && (
-                    <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em]">
-                      <Shield className="h-3 w-3" /> {s.gender}
-                    </span>
-                  )}
-                  {s.recurrence_rule && (
-                    <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em]">
-                      <Repeat className="h-3 w-3" /> Weekly
-                    </span>
-                  )}
-                  {s.prayer_break && (
-                    <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] text-gold">
-                      <Moon className="h-3 w-3" /> Prayer break
-                    </span>
-                  )}
-                </div>
-                {s.tags && s.tags.length > 0 && (
+                {s.tags && s.tags.length > 2 && (
                   <div className="flex flex-wrap gap-1 pt-1">
-                    {s.tags.map((t) => (
+                    {s.tags.slice(2).map((t) => (
                       <span
                         key={t}
                         className="rounded-full border border-border bg-[var(--surface-glass)] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.2em] text-mist"
@@ -473,186 +510,56 @@ export function PremiumSessionCard({
           )}
         </AnimatePresence>
 
-        {/* Action row */}
+        {/* Primary CTA — full-width, gold, navigates to detail */}
+        <motion.button
+          type="button"
+          onClick={handleJoinNav}
+          whileTap={{ scale: 0.97 }}
+          transition={transitions.spring}
+          className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 overflow-hidden rounded-full text-[12px] font-bold uppercase tracking-[0.22em]"
+          style={{
+            background: full
+              ? "linear-gradient(135deg, oklch(0.65 0.20 25), oklch(0.78 0.18 22))"
+              : "var(--gradient-gold)",
+            color: full ? "white" : "oklch(0.18 0.02 80)",
+            boxShadow: full
+              ? "0 12px 32px -12px oklch(0.65 0.20 25 / 0.6)"
+              : "0 12px 32px -12px color-mix(in oklab, var(--gold) 60%, transparent)",
+          }}
+          aria-label={ctaLabel}
+        >
+          {ctaLabel}
+        </motion.button>
+
+        {/* Footer micro-actions: Start matching + expand */}
         <div className="mt-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
-              {relativeStart(s.start_at)}
-            </span>
-            <button
-              type="button"
-              onClick={(e) => { stop(e); setExpanded((v) => !v); }}
-              aria-expanded={expanded}
-              aria-label={expanded ? "Hide details" : "Show details"}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-border bg-[var(--surface-glass)] text-mist transition-colors hover:text-pearl"
-            >
-              <motion.span animate={{ rotate: expanded ? 180 : 0 }} transition={{ duration: 0.2 }}>
-                <ChevronDown className="h-3 w-3" />
-              </motion.span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleMatch}
-              aria-label="Start matching with these filters"
-              className="inline-flex items-center gap-1 rounded-full border border-border bg-[var(--surface-glass)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-pearl backdrop-blur transition-colors hover:[border-color:color-mix(in_oklab,var(--card-glow)_55%,transparent)]"
-            >
-              <Sparkles className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
-              Start matching
-            </button>
-
-            <div className="flex flex-col items-end gap-0.5">
-              <JoinPill
-                joinState={joinState}
-                full={full}
-                errorMsg={errorMsg}
-                onClick={handleJoin}
-              />
-              <AnimatePresence>
-                {joinState === "error" && errorMsg && (
-                  <motion.span
-                    key="err-cap"
-                    initial={{ opacity: 0, y: -2 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    className="text-[9px] uppercase tracking-[0.18em] text-rose-400"
-                  >
-                    {errorMsg}
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={handleMatch}
+            aria-label="Start matching with these filters"
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-[var(--surface-glass)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-pearl backdrop-blur transition-colors hover:[border-color:color-mix(in_oklab,var(--card-glow)_55%,transparent)]"
+          >
+            <Sparkles className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+            Start matching
+          </button>
+          <button
+            type="button"
+            onClick={(e) => { stop(e); setExpanded((v) => !v); }}
+            aria-expanded={expanded}
+            aria-label={expanded ? "Hide details" : "Show details"}
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-[var(--surface-glass)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-pearl"
+          >
+            {expanded ? "Hide" : "Details"}
+            <motion.span animate={{ rotate: expanded ? 180 : 0 }} transition={{ duration: 0.2 }}>
+              <ChevronDown className="h-3 w-3" />
+            </motion.span>
+          </button>
         </div>
       </div>
     </motion.div>
   );
 }
 
-function JoinPill({
-  joinState,
-  full,
-  errorMsg,
-  onClick,
-}: {
-  joinState: JoinState;
-  full: boolean;
-  errorMsg: string | null;
-  onClick: (e: React.SyntheticEvent) => void;
-}) {
-  const baseStyle = {
-    background: full
-      ? "var(--gradient-gold)"
-      : "linear-gradient(135deg, var(--card-core), var(--card-glow))",
-    color: "var(--card-ink)",
-    boxShadow: "0 8px 24px -12px var(--card-core)",
-  } as React.CSSProperties;
-
-  const success = joinState === "joined" || joinState === "waitlist";
-
-  return (
-    <motion.button
-      type="button"
-      onClick={onClick}
-      disabled={joinState === "loading" || success}
-      whileTap={{ scale: 0.94 }}
-      transition={transitions.spring}
-      className="relative inline-flex h-7 min-w-[112px] items-center justify-center gap-1 overflow-hidden rounded-full px-3 text-[10px] font-bold uppercase tracking-[0.22em] transition-transform"
-      style={
-        joinState === "error"
-          ? {
-              background: "color-mix(in oklab, oklch(0.65 0.20 25) 80%, transparent)",
-              color: "white",
-              boxShadow: "0 8px 24px -12px oklch(0.65 0.20 25)",
-            }
-          : success
-            ? {
-                background: "linear-gradient(135deg, oklch(0.68 0.16 158), oklch(0.82 0.17 156))",
-                color: "oklch(0.18 0.02 156)",
-                boxShadow: "0 10px 28px -10px oklch(0.68 0.16 158)",
-              }
-            : baseStyle
-      }
-    >
-      <AnimatePresence mode="wait" initial={false}>
-        {joinState === "loading" ? (
-          <motion.span
-            key="loading"
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            className="inline-flex items-center gap-1"
-          >
-            <Loader2 className="h-3 w-3 animate-spin" />
-            Joining
-          </motion.span>
-        ) : joinState === "joined" ? (
-          <motion.span
-            key="joined"
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={transitions.spring}
-            className="inline-flex items-center gap-1"
-          >
-            <Check className="h-3 w-3" />
-            You're in
-          </motion.span>
-        ) : joinState === "waitlist" ? (
-          <motion.span
-            key="waitlist"
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={transitions.spring}
-            className="inline-flex items-center gap-1"
-          >
-            <Check className="h-3 w-3" />
-            Waitlisted
-          </motion.span>
-        ) : joinState === "error" ? (
-          <motion.span
-            key="error"
-            initial={{ opacity: 0, x: -4 }}
-            animate={{ opacity: 1, x: [0, -3, 3, -2, 2, 0] }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.4 }}
-            className="inline-flex items-center gap-1"
-            title={errorMsg ?? "Try again"}
-          >
-            <AlertCircle className="h-3 w-3" />
-            Retry
-          </motion.span>
-        ) : (
-          <motion.span
-            key="idle"
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            className="inline-flex items-center gap-1"
-          >
-            {full ? "Join waitlist" : "Quick join"}
-            <span aria-hidden>→</span>
-          </motion.span>
-        )}
-      </AnimatePresence>
-
-      {/* Success bloom */}
-      <AnimatePresence>
-        {success && (
-          <motion.span
-            key="bloom"
-            aria-hidden
-            initial={{ scale: 0, opacity: 0.7 }}
-            animate={{ scale: 4, opacity: 0 }}
-            transition={{ duration: 0.7, ease: "easeOut" }}
-            className="pointer-events-none absolute inset-0 rounded-full"
-            style={{ background: "radial-gradient(circle, var(--card-glow) 0%, transparent 60%)" }}
-          />
-        )}
-      </AnimatePresence>
-    </motion.button>
-  );
+function cap(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
