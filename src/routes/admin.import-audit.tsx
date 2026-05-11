@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Download, FileText, RefreshCcw, Loader2, ChevronRight, ChevronDown } from "lucide-react";
 
@@ -379,7 +379,7 @@ function ImportAuditPage() {
               const isOpen = openTable === r.table;
               const canDrill = r.status === "diff" || r.status === "match";
               return (
-                <FragmentRow key={r.table}>
+                <Fragment key={r.table}>
                   <tr
                     className={`border-t border-emerald-900/30 ${canDrill ? "cursor-pointer hover:bg-emerald-500/[0.03]" : ""}`}
                     onClick={() => canDrill && toggleDrill(r.table)}
@@ -444,7 +444,7 @@ function ImportAuditPage() {
                       </td>
                     </tr>
                   )}
-                </FragmentRow>
+                </Fragment>
               );
             })}
           </tbody>
