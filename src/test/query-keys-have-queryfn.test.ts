@@ -90,7 +90,7 @@ function findOffenders(): Hit[] {
 
 describe("query-key registrations", () => {
   it("every queryKey registration declares a queryFn", () => {
-    const offenders = findQueryKeyRegistrations();
+    const offenders = findOffenders();
     if (offenders.length > 0) {
       const msg = offenders
         .map((h) => `  - ${h.file}:${h.line} → ${h.snippet}`)
