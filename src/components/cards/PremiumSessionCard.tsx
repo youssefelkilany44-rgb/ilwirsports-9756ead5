@@ -70,6 +70,8 @@ export type PremiumSession = {
   ai_pick?: boolean | null;
   ai_reason?: string | null;
   energy?: "hot" | "buzzing" | "warm" | "quiet" | null;
+  game_template?: "casual" | "king_stay" | "league" | "mini_playoff" | null;
+  min_games_per_team?: number | null;
   sports?: { name?: string | null; slug?: string | null } | null;
 };
 
@@ -241,8 +243,17 @@ export function PremiumSessionCard({
     "--card-ink": palette.ink,
   } as React.CSSProperties;
 
-  // Tag chips list (skill, gender, then up to 2 free tags).
-  const chipList: Array<{ label: string; tone?: "muted" | "skill" | "gender" }> = [];
+  // Tag chips list (template, skill, gender, then up to 2 free tags).
+  const chipList: Array<{ label: string; tone?: "muted" | "skill" | "gender" | "template" }> = [];
+  const TEMPLATE_LABEL: Record<string, string> = {
+    casual: "Casual",
+    king_stay: "King Stay",
+    league: "League",
+    mini_playoff: "Mini Playoff",
+  };
+  if (s.game_template && TEMPLATE_LABEL[s.game_template]) {
+    chipList.push({ label: TEMPLATE_LABEL[s.game_template], tone: "template" });
+  }
   if (s.min_skill) chipList.push({ label: cap(s.min_skill), tone: "skill" });
   if (s.gender === "male") chipList.push({ label: "Men Only", tone: "gender" });
   if (s.gender === "female") chipList.push({ label: "Women Only", tone: "gender" });
@@ -501,6 +512,7 @@ export function PremiumSessionCard({
                 "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]",
                 c.tone === "skill" && "bg-gold/12 text-gold",
                 c.tone === "gender" && "bg-[var(--card-soft)] text-[color:var(--card-glow)]",
+                c.tone === "template" && "border border-border bg-[var(--surface-glass)] text-pearl/85",
                 (!c.tone || c.tone === "muted") && "border border-border bg-[var(--surface-glass)] text-mist",
               )}
             >
