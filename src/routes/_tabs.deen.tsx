@@ -982,6 +982,63 @@ function SettingsModal({
           />
         </div>
 
+        <label className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+          <span className="min-w-0">
+            <span className="block text-sm text-pearl">Haptic feedback</span>
+            <span className="block text-[11px] text-mist">
+              Gentle vibrations for taps, swipes, streaks &amp; reminders.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={hapticOn}
+            onChange={(e) => {
+              setHapticOn(e.target.checked);
+              setHapticEnabled(e.target.checked);
+              if (e.target.checked) haptic(14, { force: true });
+            }}
+            className="h-5 w-5 accent-emerald-500"
+            aria-label="Toggle haptic feedback"
+          />
+        </label>
+
+        <div className="mt-4 rounded-2xl border border-border bg-card p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+            Dua swipe sensitivity
+          </p>
+          <p className="mt-1 text-[11px] text-mist">
+            How easily a flick advances to the next dua card.
+          </p>
+          <div
+            className="mt-3 grid grid-cols-3 gap-2"
+            role="radiogroup"
+            aria-label="Dua swipe sensitivity"
+          >
+            {(["low", "medium", "high"] as const).map((s) => {
+              const active = sensitivity === s;
+              return (
+                <button
+                  key={s}
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    setSensitivity(s);
+                    haptic(8);
+                  }}
+                  className={cn(
+                    "rounded-xl border px-2 py-2 text-[10px] font-bold uppercase tracking-[0.2em] transition",
+                    active
+                      ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
+                      : "border-border bg-onyx text-mist",
+                  )}
+                >
+                  {s}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <button
           onClick={save}
           className="mt-6 w-full rounded-full bg-gradient-emerald py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
