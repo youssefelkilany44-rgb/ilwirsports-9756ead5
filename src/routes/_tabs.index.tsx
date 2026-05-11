@@ -9,6 +9,9 @@ import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { getHomeFeed } from "@/lib/home.functions";
 import { normalizeHomeFeed, type HomeFeed } from "@/lib/home-feed";
 import { imgProps } from "@/lib/img";
+import { useAuth } from "@/lib/auth";
+import { isAuthError } from "@/lib/query-client";
+import { logQueryError } from "@/lib/query-logger";
 import {
   CheckCircle2,
   Trophy,
@@ -158,23 +161,36 @@ function HomeSkeleton() {
 
 function HomePage() {
   const fetchFeed = useServerFn(getHomeFeed);
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const { data, isLoading } = useQuery({
     queryKey: ["home-feed"],
-    queryFn: () => fetchFeed({ data: {} as any }),
+    // Only fire once the Supabase session has hydrated, otherwise the protected
+    // server fn 401s and the SSR/React tree shows an error state on first paint.
+    enabled: isAuthenticated,
+    queryFn: async () => {
+      try {
+        return await fetchFeed({ data: {} as any });
+      } catch (err) {
+        // 401/403 means the session lapsed — return an empty feed instead of
+        // throwing so the UI keeps rendering and the _tabs guard can redirect.
+        if (isAuthError(err)) return normalizeHomeFeed(null);
+        logQueryError(["home-feed"], err, { source: "home-feed.query" });
+        throw err;
+      }
+    },
+    retry: (count, err) => !isAuthError(err) && count < 2,
     staleTime: 60_000,
     gcTime: 10 * 60_000,
     placeholderData: (prev) => prev,
   });
 
-  if (isLoading && !data) {
+  // While auth is still resolving OR the first fetch is in-flight, show the
+  // skeleton — never the bare spinner — so the layout stays stable.
+  if (authLoading || (isLoading && !data)) {
     return <HomeSkeleton />;
   }
   if (!data) {
-    return (
-      <div className="grid place-items-center py-20 text-mist">
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </div>
-    );
+    return <HomeSkeleton />;
   }
 
   const feed: HomeFeed = normalizeHomeFeed(data);
