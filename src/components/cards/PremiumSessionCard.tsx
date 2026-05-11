@@ -416,9 +416,10 @@ export function PremiumSessionCard({
           <p className="inline-flex items-center gap-2">
             <span className="font-semibold text-pearl/80">{s.sports?.name ?? "Sport"}</span>
             <span className="text-mist/60">·</span>
-            <span className="inline-flex items-center gap-1 truncate">
+            <span className="inline-flex items-center gap-1 truncate" aria-label={`Location ${venueName}${venueArea ? `, ${venueArea}` : ""}`}>
               <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
-              <span className="truncate">{venue}</span>
+              <span className="truncate font-medium text-pearl/90">{venueName}</span>
+              {venueArea && <span className="truncate text-mist/70">· {venueArea}</span>}
             </span>
             {s.distance_km != null && (
               <>
