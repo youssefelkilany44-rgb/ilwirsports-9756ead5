@@ -1,0 +1,129 @@
+/**
+ * Verifies the "Start matching" CTA on PremiumSessionCard navigates to the
+ * Sessions discovery feed with the card's sport, skill, gender, and ALL tags
+ * applied as search params (and stops propagation so the card itself does
+ * not also open the session detail).
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import React from "react";
+
+const navigateMock = vi.fn();
+
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => navigateMock,
+}));
+
+vi.mock("@tanstack/react-start", () => ({
+  useServerFn: (fn: unknown) => fn,
+}));
+
+vi.mock("@/lib/sessions.functions", () => ({
+  joinSession: vi.fn(async () => ({ status: "joined" })),
+}));
+
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    channel: () => ({
+      on: () => ({ subscribe: () => ({}) }),
+    }),
+    removeChannel: () => {},
+  },
+}));
+
+// Flatten framer-motion to plain elements so happy-dom doesn't choke on
+// animation internals and AnimatePresence renders children synchronously.
+vi.mock("framer-motion", () => {
+  const passthrough = (tag: string) =>
+    React.forwardRef<HTMLElement, any>(
+      ({ children, whileHover, whileTap, animate, initial, exit, transition, variants, ...rest }, ref) =>
+        React.createElement(tag, { ref, ...rest }, children),
+    );
+  const motion = new Proxy(
+    {},
+    {
+      get: (_t, key: string) => passthrough(key),
+    },
+  );
+  return {
+    motion,
+    AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+    useReducedMotion: () => true,
+  };
+});
+
+import { PremiumSessionCard, type PremiumSession } from "@/components/cards/PremiumSessionCard";
+
+const baseSession: PremiumSession = {
+  id: "sess-1",
+  title: "Friday Padel",
+  start_at: new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString(),
+  capacity: 4,
+  joined_count: 1,
+  fee_cents: 0,
+  currency: "MYR",
+  visibility: "public",
+  min_skill: "intermediate",
+  gender: "female",
+  tags: ["doubles", "competitive", "evening"],
+  sports: { name: "Padel", slug: "padel" },
+};
+
+beforeEach(() => {
+  navigateMock.mockReset();
+});
+afterEach(() => cleanup());
+
+describe("PremiumSessionCard › Start matching CTA", () => {
+  it("navigates to /sessions with sport, skill, gender, and all tags joined", () => {
+    render(<PremiumSessionCard s={baseSession} />);
+    fireEvent.click(screen.getByLabelText(/start matching with these filters/i));
+
+    expect(navigateMock).toHaveBeenCalledTimes(1);
+    const arg = navigateMock.mock.calls[0][0] as any;
+    expect(arg.to).toBe("/sessions");
+    expect(arg.search).toEqual({
+      sport: "padel",
+      skill: "intermediate",
+      gender: "female",
+      tag: "doubles competitive evening",
+    });
+  });
+
+  it("omits gender when set to 'any' and omits tag when none provided", () => {
+    render(
+      <PremiumSessionCard
+        s={{
+          ...baseSession,
+          id: "sess-2",
+          gender: "any",
+          tags: [],
+          min_skill: "beginner",
+          sports: { name: "Football", slug: "football" },
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText(/start matching with these filters/i));
+
+    expect(navigateMock).toHaveBeenCalledTimes(1);
+    const arg = navigateMock.mock.calls[0][0] as any;
+    expect(arg.search).toEqual({
+      sport: "football",
+      skill: "beginner",
+      gender: undefined,
+      tag: undefined,
+    });
+  });
+
+  it("does not open the session detail when Start matching is clicked (stops propagation)", () => {
+    render(<PremiumSessionCard s={baseSession} />);
+    fireEvent.click(screen.getByLabelText(/start matching with these filters/i));
+
+    // Only the discovery navigation should have fired — never a navigate to
+    // the session detail route.
+    const detailCalls = navigateMock.mock.calls.filter(
+      ([arg]) => (arg as any)?.to === "/sessions/$sessionId",
+    );
+    expect(detailCalls).toHaveLength(0);
+  });
+});
