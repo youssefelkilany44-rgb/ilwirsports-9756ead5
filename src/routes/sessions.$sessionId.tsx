@@ -11,6 +11,8 @@ import {
   Loader2,
   Trash2,
   MessageCircle,
+  Trophy,
+  Clock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,7 +26,7 @@ import { CapacityBar } from "@/components/sessions/CapacityBar";
 import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingModal";
 import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
-import { PremiumButton } from "@/components/ui/ilwir";
+import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -47,6 +49,7 @@ function SessionDetailPage() {
   const qc = useQueryClient();
   const [showDua, setShowDua] = useState(false);
   const [acting, setActing] = useState(false);
+  const [joinedScene, setJoinedScene] = useState<"joined" | "waitlist" | null>(null);
 
   const fetchDetail = useServerFn(getSessionDetail);
   const join = useServerFn(joinSession);
@@ -100,16 +103,9 @@ function SessionDetailPage() {
       const r: any = await join({ data: { id: sessionId } });
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       if (r?.status === "waitlist") {
-        toast.success("Added to waitlist");
+        setJoinedScene("waitlist");
       } else {
-        toast.success("You're in. Bismillah!", {
-          action: {
-            label: "Open chat",
-            onClick: () =>
-              navigate({ to: "/sessions/$sessionId/chat", params: { sessionId } }),
-          },
-        });
-        navigate({ to: "/sessions/$sessionId/chat", params: { sessionId } });
+        setJoinedScene("joined");
       }
     } catch (e: any) {
       // Roll back optimistic update.
@@ -161,6 +157,29 @@ function SessionDetailPage() {
 
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+      <CompletionScene
+        open={joinedScene === "joined"}
+        tone="emerald"
+        eyebrow="You're in"
+        title="Step on the pitch."
+        subtitle="Bismillah — your spot is locked. The squad is waiting in the chat."
+        icon={Trophy}
+        autoCloseMs={1700}
+        onDone={() => {
+          setJoinedScene(null);
+          navigate({ to: "/sessions/$sessionId/chat", params: { sessionId } });
+        }}
+      />
+      <CompletionScene
+        open={joinedScene === "waitlist"}
+        tone="gold"
+        eyebrow="Waitlist secured"
+        title="You're next in line."
+        subtitle="We'll ping you the moment a spot opens. Stay warm."
+        icon={Clock}
+        autoCloseMs={1700}
+        onDone={() => setJoinedScene(null)}
+      />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <Link to="/sessions" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist">
           <ArrowLeft className="h-4 w-4" />

@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, Flame } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createSession } from "@/lib/sessions.functions";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
+import { CompletionScene } from "@/components/ui/ilwir";
 
 export const Route = createFileRoute("/sessions/new")({
   beforeLoad: async () => {
@@ -27,6 +28,7 @@ function NewSessionPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [completion, setCompletion] = useState<{ id: string; title: string } | null>(null);
   const [form, setForm] = useState<any>({
     title: "",
     description: "",
@@ -72,7 +74,7 @@ function NewSessionPage() {
         },
       });
       toast.success("Session created");
-      navigate({ to: "/sessions/$sessionId", params: { sessionId: row.id } });
+      setCompletion({ id: row.id, title: form.title });
     } catch (e: any) {
       toast.error(e.message ?? "Failed to create");
     } finally {
@@ -86,6 +88,16 @@ function NewSessionPage() {
 
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+      <CompletionScene
+        open={!!completion}
+        tone="emerald"
+        eyebrow="Session live"
+        title={completion ? `${completion.title} is on.` : ""}
+        subtitle="Your matchday is locked in. Rally your squad and step on."
+        icon={Flame}
+        autoCloseMs={1700}
+        onDone={() => completion && navigate({ to: "/sessions/$sessionId", params: { sessionId: completion.id } })}
+      />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <Link to="/sessions" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist">
           <ArrowLeft className="h-4 w-4" />

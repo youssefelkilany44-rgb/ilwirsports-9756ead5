@@ -1,6 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { CheckCircle2 } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Sparkles } from "lucide-react";
 import { z } from "zod";
+import { CompletionScene, PremiumButton } from "@/components/ui/ilwir";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
@@ -10,26 +11,36 @@ export const Route = createFileRoute("/checkout/success")({
 
 function SuccessPage() {
   const { order_id } = Route.useSearch();
+  const nav = useNavigate();
   return (
-    <div className="mx-auto max-w-md p-8 text-center">
-      <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500/15 text-emerald-400">
-        <CheckCircle2 className="h-8 w-8" />
-      </div>
-      <h1 className="mt-4 font-display text-2xl font-bold text-pearl">Order received</h1>
-      <p className="mt-2 text-sm text-mist">
-        We've recorded your payment. You'll be notified once it's confirmed.
-      </p>
-      {order_id && (
-        <p className="mt-3 font-mono text-xs text-mist">Ref · {order_id.slice(0, 8)}</p>
-      )}
-      <div className="mt-6 flex flex-col gap-2">
-        <Link to="/orders" className="rounded-full bg-pearl px-4 py-2 text-sm font-bold text-onyx">
+    <CompletionScene
+      open
+      tone="gold"
+      eyebrow="Order received"
+      title="Bismillah — your order is in."
+      subtitle={
+        order_id
+          ? `Reference · ${order_id.slice(0, 8)}. We'll notify you once it's confirmed.`
+          : "We've recorded your payment. We'll notify you once it's confirmed."
+      }
+      icon={Sparkles}
+    >
+      <div className="flex flex-col gap-3">
+        <PremiumButton
+          variant="gold"
+          onClick={() => nav({ to: "/orders" })}
+          className="w-full"
+        >
           View my orders
-        </Link>
-        <Link to="/store" className="text-xs uppercase tracking-[0.2em] text-mist">
+        </PremiumButton>
+        <PremiumButton
+          variant="ghost"
+          onClick={() => nav({ to: "/store" })}
+          className="w-full"
+        >
           Continue shopping
-        </Link>
+        </PremiumButton>
       </div>
-    </div>
+    </CompletionScene>
   );
 }

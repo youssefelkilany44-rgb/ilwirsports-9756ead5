@@ -1,10 +1,11 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createTournament } from "@/lib/tournaments.functions";
+import { CompletionScene } from "@/components/ui/ilwir";
 
 export const Route = createFileRoute("/tournaments/new")({
   beforeLoad: async () => {
@@ -26,6 +27,7 @@ function NewTournament() {
   const [feeMyr, setFeeMyr] = useState(0);
   const [startsAt, setStartsAt] = useState("");
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ id: string; name: string } | null>(null);
 
   async function submit() {
     if (busy) return;
@@ -43,7 +45,7 @@ function NewTournament() {
         },
       });
       toast.success("Tournament created");
-      nav({ to: "/tournaments/$tournamentId", params: { tournamentId: t.id } });
+      setDone({ id: t.id, name: name.trim() });
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -53,6 +55,16 @@ function NewTournament() {
 
   return (
     <div className="min-h-screen pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+      <CompletionScene
+        open={!!done}
+        tone="mixed"
+        eyebrow="Tournament live"
+        title={done ? `${done.name} is set.` : ""}
+        subtitle="The bracket is open. Invite teams and let the rivalry begin."
+        icon={Trophy}
+        autoCloseMs={1900}
+        onDone={() => done && nav({ to: "/tournaments/$tournamentId", params: { tournamentId: done.id } })}
+      />
       <div className="px-4 pt-6 flex items-center gap-3">
         <button onClick={() => history.back()} className="p-2 -ml-2">
           <ArrowLeft className="size-5" />

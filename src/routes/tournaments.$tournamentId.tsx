@@ -15,6 +15,7 @@ import { Bracket } from "@/components/tournaments/Bracket";
 import { StandingsTable } from "@/components/tournaments/StandingsTable";
 import { LeaderboardList } from "@/components/tournaments/LeaderboardList";
 import type { MatchRow } from "@/components/tournaments/MatchCard";
+import { CompletionScene } from "@/components/ui/ilwir";
 
 export const Route = createFileRoute("/tournaments/$tournamentId")({
   head: () => ({ meta: [{ title: "Tournament — ILWIR" }] }),
@@ -30,6 +31,7 @@ function TournamentDetail() {
   const [tab, setTab] = useState<Tab>("overview");
   const [teamName, setTeamName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [registeredName, setRegisteredName] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null));
@@ -111,11 +113,12 @@ function TournamentDetail() {
 
   async function handleRegister() {
     if (!teamName.trim()) return;
+    const tn = teamName.trim();
     setBusy(true);
     try {
-      await reg({ data: { tournament_id: tournamentId, name: teamName.trim() } });
+      await reg({ data: { tournament_id: tournamentId, name: tn } });
       setTeamName("");
-      toast.success("Team registered");
+      setRegisteredName(tn);
       qc.invalidateQueries({ queryKey: ["t-teams", tournamentId] });
     } catch (e) {
       toast.error((e as Error).message);
@@ -154,6 +157,16 @@ function TournamentDetail() {
 
   return (
     <div className="min-h-screen pb-24">
+      <CompletionScene
+        open={!!registeredName}
+        tone="mixed"
+        eyebrow="Team registered"
+        title={registeredName ? `${registeredName} is in the bracket.` : ""}
+        subtitle="Sharpen your strategy. The first whistle is coming."
+        icon={Trophy}
+        autoCloseMs={1700}
+        onDone={() => setRegisteredName(null)}
+      />
       <div className="px-4 pt-6 flex items-center gap-3">
         <button onClick={() => history.back()} className="p-2 -ml-2">
           <ArrowLeft className="size-5" />

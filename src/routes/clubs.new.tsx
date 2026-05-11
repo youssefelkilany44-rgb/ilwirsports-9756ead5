@@ -3,10 +3,11 @@ import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createClub } from "@/lib/clubs.functions";
+import { CompletionScene } from "@/components/ui/ilwir";
 
 export const Route = createFileRoute("/clubs/new")({
   beforeLoad: async () => {
@@ -27,6 +28,7 @@ function NewClubPage() {
   const [description, setDescription] = useState("");
   const [sportId, setSportId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [completion, setCompletion] = useState<{ id: string; name: string } | null>(null);
 
   const { data: sports } = useQuery({
     queryKey: ["sports"],
@@ -60,7 +62,7 @@ function NewClubPage() {
         },
       });
       toast.success("Club created. Lead from the front.");
-      navigate({ to: "/clubs/$clubId", params: { clubId: club.id } });
+      setCompletion({ id: club.id, name: name.trim() });
     } catch (e: any) {
       toast.error(e?.message ?? "Could not create club");
     } finally {
@@ -70,6 +72,16 @@ function NewClubPage() {
 
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+      <CompletionScene
+        open={!!completion}
+        tone="mixed"
+        eyebrow="Club founded"
+        title={completion ? `${completion.name} is born.` : ""}
+        subtitle="Plant your flag. Recruit your players. Build the legacy."
+        icon={Shield}
+        autoCloseMs={1800}
+        onDone={() => completion && navigate({ to: "/clubs/$clubId", params: { clubId: completion.id } })}
+      />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur">
         <Link
           to="/clubs"
