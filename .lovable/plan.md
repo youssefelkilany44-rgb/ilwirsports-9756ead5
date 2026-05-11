@@ -1,38 +1,49 @@
 
-# Import uploaded data from original project
+# Import all CSV exports (round 2 — gaps now filled)
 
-You uploaded 9 CSV exports. I'll import them via the Lovable Cloud insert tool (no schema changes — the tables already exist with the right columns).
+You uploaded the missing tables (`clubs`, `tournaments`, `user_roles`, `user_sports`, `duas`, `dua_bookmarks`, `sponsors`, `shipping_rates`). Combined with round 1, I can now import everything end-to-end — but **no auth user exists yet** in this project, which blocks every row tied to user `ddc1d58e…`.
 
-## Order of import (respects foreign keys)
+## Step 0 — blocker
 
-1. **sports** — upsert by `id`. Most rows already exist; this just ensures any missing slugs (pickleball, volleyball, gym-fitness, hiking, netball) are present.
-2. **profiles** — 1 row for user `ddc1d58e…` (jooo). Insert with `ON CONFLICT (id) DO UPDATE` so it merges with the auto-created profile from `handle_new_user`.
-3. **carts** — 1 row, depends on profile.
-4. **club_members** — 1 row. ⚠ References `club_id = 2ea64c53-f948-4e5c-aa34-7132594c6807` which is **NOT in the uploads**. I'll skip this row and flag it (see Gaps below).
-5. **gallery_albums** — 3 rows, depend on profile (`created_by`).
-6. **prayer_logs** — 5 rows for today's 5 prayers.
-7. **user_deen_settings** — 1 row, upsert by `user_id`.
-8. **tournament_teams** — 1 row. ⚠ References `tournament_id = 2adeb274…` which is **NOT in the uploads**. Skip and flag.
-9. **analytics_events** — 36 rows, no FK constraints, safe last.
+`select id from auth.users` returns 0 rows. Until you sign up, I can only import data with no user FK.
 
-## Gaps you'll want to fix
+You said "I'll sign up first, then re-run." → please open the app, create an account, then reply **"done"** (or paste your new user id). I'll grab the latest auth user automatically and remap every CSV row's `user_id` / `created_by` / `owner_id` / `captain_id` / `uploader_id` / `voter_id` from `ddc1d58e…` to your new id.
 
-These rows reference IDs that weren't exported, so I can't import them cleanly:
+## Import order (after sign-up)
 
-- **club_members** row → needs the `clubs` table export (club `2ea64c53…`).
-- **tournament_teams** row → needs the `tournaments` table export (tournament `2adeb274…`).
+Phase A — no user FK, safe anytime:
+1. `sports` — upsert by id
+2. `shipping_rates` — upsert by id
+3. `sponsors` — upsert by id
+4. `duas` — upsert by id
 
-If you re-export those two tables (and their dependencies like `tournament_matches` if any), I'll import them in a follow-up.
+Phase B — depend on the new auth user:
+5. `profiles` — upsert by id (merges with the auto-created row from `handle_new_user`)
+6. `user_roles` — upsert (`user`, `admin`)
+7. `user_sports` — 4 rows (Football GK, Cycling, Gym, Netball)
+8. `carts`
+9. `clubs` (1 row, owner = remapped user)
+10. `club_members` (1 row, owner role)
+11. `gallery_albums` (3 rows)
+12. `prayer_logs` (5 rows for 2026-05-11)
+13. `user_deen_settings` (upsert by user_id)
+14. `dua_bookmarks` (1 row)
+15. `tournaments` (1 row, `klklkk`)
+16. `tournament_teams` (1 row, captain = remapped user)
+17. `analytics_events` (36 rows)
 
-## What I will NOT do
+## What I'll do per-table
 
-- No schema migrations — all target columns already exist.
-- No password / auth user creation. The user `ddc1d58e…` must already exist in `auth.users` for the profile insert to satisfy implicit references; if not, you'll need to sign up with that email first or I'll generate a new UUID and remap.
+- One `supabase--insert` call per table with a multi-row `INSERT … ON CONFLICT (id) DO NOTHING` (or `DO UPDATE` where the row should win, e.g. profiles, user_deen_settings).
+- Remap user IDs in SQL using a single CTE (`with new_uid as (select id from auth.users order by created_at desc limit 1)`) so I never hardcode the new uuid.
+- Skip any row whose referenced FK is still missing and report it.
 
-## Auth user precheck
+## Things I will NOT do
 
-Before running the inserts I'll run one read query: `select id from auth.users where id = 'ddc1d58e-b26f-4a2c-b788-bbee5a2e37fa'`. If missing, I'll stop and ask you whether to (a) sign up that user first, or (b) remap all rows to your current logged-in user id.
+- No schema migrations.
+- No password reset / admin user create — you sign up normally.
+- No storage file copy. The `sponsor` logo URL still points at the old project's storage bucket; it'll keep working as a remote URL but won't live in this project's storage. Tell me if you want me to download + re-upload it.
 
 ## Deliverable
 
-After approval: a sequence of `supabase--insert` calls (one per table), then a short report of rows inserted vs skipped.
+After you sign up: the inserts run, then a one-line summary per table (`inserted N, skipped M`).
