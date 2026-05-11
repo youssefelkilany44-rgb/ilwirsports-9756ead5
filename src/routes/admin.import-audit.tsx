@@ -444,7 +444,7 @@ function ImportAuditPage() {
                       </td>
                     </tr>
                   )}
-                </>
+                </FragmentRow>
               );
             })}
           </tbody>
