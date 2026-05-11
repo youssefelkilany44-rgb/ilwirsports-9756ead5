@@ -56,13 +56,18 @@ function SessionsPage() {
 
   const { data: sports } = useQuery({
     queryKey: ["sports"],
-    queryFn: async () => {
-      const { data } = await supabase.from("sports").select("id,name,slug").order("name");
+    queryFn: withAuthFallbackArray<{ id: string; name: string; slug: string }>(async () => {
+      const { data, error } = await supabase
+        .from("sports")
+        .select("id,name,slug")
+        .order("name");
+      if (error) throw error;
       return data ?? [];
-    },
+    }),
   });
 
   const fetchNearby = useServerFn(listNearbySessions);
+  const lapsed = useIsAuthLapsed();
   const {
     data,
     isLoading,
@@ -72,7 +77,7 @@ function SessionsPage() {
   } = useInfiniteQuery({
     queryKey: ["nearby-sessions", { sportId, fee, when, query, lat: geo.lat, lng: geo.lng }],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) =>
+    queryFn: withAuthFallback<any>(({ pageParam }: any = {}) =>
       fetchNearby({
         data: {
           lat: geo.lat,
@@ -86,6 +91,8 @@ function SessionsPage() {
           cursor: pageParam,
         },
       }) as any,
+      () => ({ items: [], nextCursor: null }),
+    ) as any,
     getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
     placeholderData: (prev) => prev,
     staleTime: 30_000,
