@@ -48,9 +48,24 @@ export const createSession = createServerFn({ method: "POST" })
   .inputValidator((d: z.infer<typeof SessionInput>) => SessionInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+    // Sanitize play_format against the sport so callers can't sneak in
+    // a "11v11" futsal or arbitrary string. Invalid values fall back to null.
+    let sportName: string | null = null;
+    if (data.sport_id) {
+      const { data: sportRow } = await supabase
+        .from("sports")
+        .select("name")
+        .eq("id", data.sport_id)
+        .maybeSingle();
+      sportName = sportRow?.name ?? null;
+    }
+    const cleaned = {
+      ...data,
+      play_format: sanitizePlayFormat(sportName, data.play_format),
+    };
     const { data: row, error } = await supabase
       .from("sessions")
-      .insert({ ...data, host_id: userId })
+      .insert({ ...cleaned, host_id: userId })
       .select("*")
       .single();
     if (error) throw new Error(error.message);
