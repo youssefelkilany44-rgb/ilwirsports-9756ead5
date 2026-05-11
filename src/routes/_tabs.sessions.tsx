@@ -303,3 +303,97 @@ function SessionRow({
     </Link>
   );
 }
+
+/**
+ * Window-virtualized session list. Only renders the rows currently in the
+ * viewport (plus a small overscan), so the page stays smooth even with
+ * thousands of paginated sessions in memory.
+ */
+function SessionsList({
+  list,
+  isLoading,
+  highlight,
+  highlightRef,
+  sentinelRef,
+  isFetchingNextPage,
+  hasNextPage,
+}: {
+  list: any[];
+  isLoading: boolean;
+  highlight: string | null;
+  highlightRef: React.MutableRefObject<HTMLAnchorElement | null>;
+  sentinelRef: React.MutableRefObject<HTMLDivElement | null>;
+  isFetchingNextPage: boolean;
+  hasNextPage: boolean;
+}) {
+  const parentRef = useRef<HTMLDivElement | null>(null);
+  const rowVirtualizer = useVirtualizer({
+    count: list.length,
+    getScrollElement: () => (typeof window !== "undefined" ? (document.scrollingElement as HTMLElement) : null),
+    estimateSize: () => 168, // px — typical SessionRow incl. spacing
+    overscan: 6,
+    measureElement: (el) => el.getBoundingClientRect().height,
+  });
+
+  if (isLoading && list.length === 0) {
+    return (
+      <section className="mt-6 space-y-3 px-5">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} className="h-40 animate-pulse rounded-3xl border border-border bg-card" />
+        ))}
+      </section>
+    );
+  }
+  if (!isLoading && list.length === 0) {
+    return (
+      <section className="mt-6 px-5">
+        <div className="rounded-3xl border border-border bg-card p-8 text-center">
+          <p className="font-display text-lg font-bold text-pearl">No sessions yet</p>
+          <p className="mt-1 text-sm text-mist">Be the first to host one in your area.</p>
+          <Link
+            to="/sessions/new"
+            className="mt-4 inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+          >
+            Host a session
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  const items = rowVirtualizer.getVirtualItems();
+  const totalSize = rowVirtualizer.getTotalSize();
+
+  return (
+    <section className="mt-6 px-5">
+      <div ref={parentRef} className="relative" style={{ height: totalSize }}>
+        {items.map((vi) => {
+          const s = list[vi.index];
+          if (!s) return null;
+          return (
+            <div
+              key={s.id}
+              data-index={vi.index}
+              ref={rowVirtualizer.measureElement}
+              className="absolute inset-x-0 pb-3"
+              style={{ transform: `translateY(${vi.start}px)` }}
+            >
+              <SessionRow
+                s={s}
+                highlighted={highlight === s.id}
+                innerRef={highlight === s.id ? highlightRef : undefined}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <div ref={sentinelRef} className="flex h-12 items-center justify-center">
+        {isFetchingNextPage ? (
+          <Loader2 className="h-4 w-4 animate-spin text-mist" />
+        ) : !hasNextPage && list.length > 0 ? (
+          <span className="text-[10px] uppercase tracking-[0.3em] text-mist">End of list</span>
+        ) : null}
+      </div>
+    </section>
+  );
+}
