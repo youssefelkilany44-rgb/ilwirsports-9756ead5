@@ -104,6 +104,8 @@ function ClubsPage() {
           <div className="flex justify-center py-8 text-mist">
             <Loader2 className="h-5 w-5 animate-spin" />
           </div>
+        ) : lapsed && (all?.length ?? 0) === 0 ? (
+          <AuthLapseEmpty />
         ) : (all?.length ?? 0) === 0 ? (
           <p className="rounded-2xl border border-dashed border-border bg-card/50 p-6 text-center text-sm text-mist">
             No clubs yet. Be the first to start one.
