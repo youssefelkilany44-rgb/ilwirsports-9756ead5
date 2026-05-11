@@ -40,6 +40,9 @@ const STEPS = [
 function AdminAnalyticsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [filterFrom, setFilterFrom] = useState<string>("");
+  const [filterTo, setFilterTo] = useState<string>("");
+  const [filterStep, setFilterStep] = useState<string>("all");
 
   useEffect(() => {
     (async () => {
