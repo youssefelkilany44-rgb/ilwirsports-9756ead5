@@ -471,6 +471,8 @@ export function SessionDetailPage() {
             });
             const blocked =
               !access.allowed && access.reason === "invite_required";
+            const needsApproval =
+              access.allowed && (s as any).access === "private" && me?.id !== s.host_id;
             return (
               <div className="flex flex-1 flex-col gap-1">
                 {blocked ? (
@@ -489,6 +491,22 @@ export function SessionDetailPage() {
                     >
                       Request access from host
                     </a>
+                  </>
+                ) : needsApproval ? (
+                  <>
+                    <PremiumButton
+                      variant="primary"
+                      size="md"
+                      onClick={doRequestAccess}
+                      loading={acting}
+                      disabled={acting || accessRequested || s.status === "cancelled"}
+                      className="w-full uppercase tracking-[0.22em]"
+                    >
+                      {accessRequested ? "Request sent" : "Request access"}
+                    </PremiumButton>
+                    <span className="text-center text-[11px] text-mist">
+                      Private session — the host approves each player.
+                    </span>
                   </>
                 ) : (
                   <>
