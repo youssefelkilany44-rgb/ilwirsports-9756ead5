@@ -74,7 +74,7 @@ function NewSessionPage() {
         },
       });
       toast.success("Session created");
-      navigate({ to: "/sessions/$sessionId", params: { sessionId: row.id } });
+      setCompletion({ id: row.id, title: form.title });
     } catch (e: any) {
       toast.error(e.message ?? "Failed to create");
     } finally {
