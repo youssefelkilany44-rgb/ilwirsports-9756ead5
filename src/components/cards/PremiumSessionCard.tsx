@@ -221,7 +221,7 @@ export function PremiumSessionCard({
         sport: s.sports?.slug ?? undefined,
         skill: s.min_skill ?? undefined,
         gender: s.gender && s.gender !== "any" ? s.gender : undefined,
-        tag: s.tags?.[0] ?? undefined,
+        tag: s.tags && s.tags.length > 0 ? s.tags.join(" ") : undefined,
       } as any,
     });
   };
