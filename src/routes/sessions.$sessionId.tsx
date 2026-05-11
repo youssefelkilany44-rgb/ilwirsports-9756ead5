@@ -11,6 +11,8 @@ import {
   Loader2,
   Trash2,
   MessageCircle,
+  Trophy,
+  Clock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
