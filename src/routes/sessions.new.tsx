@@ -285,6 +285,7 @@ function NewSessionPage() {
       currency: form.currency,
       visibility: form.visibility,
       min_skill: form.min_skill === "any" ? null : form.min_skill,
+      gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
       status: "scheduled",
       host_id: null,
       club_id: null,
@@ -343,6 +344,7 @@ function NewSessionPage() {
           game_template: form.game_template,
           min_games_per_team: form.min_games_per_team,
           include_host: form.include_host,
+          gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
         },
       });
 
