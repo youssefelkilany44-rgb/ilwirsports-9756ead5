@@ -27,6 +27,7 @@ function NewTournament() {
   const [feeMyr, setFeeMyr] = useState(0);
   const [startsAt, setStartsAt] = useState("");
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ id: string; name: string } | null>(null);
 
   async function submit() {
     if (busy) return;
