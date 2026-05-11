@@ -2,6 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { TrendingDown, Users, Trophy, Loader2, Download } from "lucide-react";
+import {
+  isAnalyticsDebugEnabled,
+  setAnalyticsDebugEnabled,
+} from "@/components/AnalyticsDebugOverlay";
 
 function downloadCSV(filename: string, rows: (string | number)[][]) {
   const esc = (v: string | number) => {
@@ -175,6 +179,8 @@ function AdminAnalyticsPage() {
           </button>
         </div>
       </header>
+
+      <DebugOverlayToggle />
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <Stat icon={Users} label="Started (Step 1)" value={stepStart} />
