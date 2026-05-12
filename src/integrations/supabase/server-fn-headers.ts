@@ -19,7 +19,7 @@ const RETRY_DELAYS_MS = [0, 50, 150, 400];
 // session and don't need to be reported.
 let firstDelayLogged = false;
 
-async function getAccessTokenWithRetry(): Promise<string | null> {
+export async function getAccessTokenWithRetry(): Promise<string | null> {
   const start =
     typeof performance !== "undefined" ? performance.now() : Date.now();
   let attempts = 0;
@@ -60,6 +60,11 @@ async function getAccessTokenWithRetry(): Promise<string | null> {
     }
   }
   return null;
+}
+
+/** Test-only: reset the one-shot telemetry flag. */
+export function __resetHydrationTelemetryForTests() {
+  firstDelayLogged = false;
 }
 
 export const attachSupabaseAuthHeader = createMiddleware({ type: "function" }).client(
