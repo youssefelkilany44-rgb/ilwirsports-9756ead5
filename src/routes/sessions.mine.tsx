@@ -53,6 +53,7 @@ function MySessionsPage() {
   const navigate = useNavigate();
   const [active, setActive] = useState<TabId>(tab ?? "active");
   const fn = useServerFn(listMySessionsGrouped);
+  const qc = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ["my-sessions"],
     queryFn: () => fn({ data: {} }),
@@ -64,6 +65,50 @@ function MySessionsPage() {
     if (active === "nearby") return [];
     return ((data as any)[active] ?? []) as any[];
   }, [data, active]);
+
+  // ───── AI motivational labels for the visible cards
+  const motivationInputs = useMemo(
+    () =>
+      list.slice(0, 24).map((s: any) => ({
+        id: s.id,
+        title: s.title,
+        sport: s.sports?.name ?? s.sport_name ?? null,
+        start_at: s.start_at,
+        capacity: s.capacity,
+        is_host: !!s._hosting,
+        status: s.status,
+      })),
+    [list],
+  );
+  const { data: motivationData } = useSessionMotivations(motivationInputs);
+  const labels = (motivationData?.labels ?? {}) as Record<string, string>;
+
+  // ───── Realtime: refresh hub on payment approval / venue confirmation
+  useEffect(() => {
+    let userId: string | null = null;
+    let ch: ReturnType<typeof supabase.channel> | null = null;
+    supabase.auth.getUser().then(({ data: u }) => {
+      userId = u.user?.id ?? null;
+      if (!userId) return;
+      ch = supabase
+        .channel(`my-sessions-${userId}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "participant_payments", filter: `user_id=eq.${userId}` },
+          () => qc.invalidateQueries({ queryKey: ["my-sessions"] }),
+        )
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "session_participants", filter: `user_id=eq.${userId}` },
+          () => qc.invalidateQueries({ queryKey: ["my-sessions"] }),
+        )
+        .subscribe();
+    });
+    return () => {
+      if (ch) supabase.removeChannel(ch);
+    };
+  }, [qc]);
+
 
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+2rem)]">
