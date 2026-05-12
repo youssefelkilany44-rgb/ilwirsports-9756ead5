@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 const SOON_MS = 7 * 86400_000; // highlight when ≤7 days left
 
-function useNowTick(intervalMs = 60_000) {
+function useNowTick(intervalMs = 30_000) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), intervalMs);
@@ -21,11 +21,11 @@ function useNowTick(intervalMs = 60_000) {
 }
 
 function formatCountdown(msLeft: number) {
-  if (msLeft <= 0) return "0d 0h";
+  if (msLeft <= 0) return "0d 0h 0m";
   const days = Math.floor(msLeft / 86400_000);
   const hours = Math.floor((msLeft % 86400_000) / 3600_000);
   const mins = Math.floor((msLeft % 3600_000) / 60_000);
-  if (days > 0) return `${days}d ${hours}h`;
+  if (days > 0) return `${days}d ${hours}h ${mins}m`;
   if (hours > 0) return `${hours}h ${mins}m`;
   return `${mins}m`;
 }
