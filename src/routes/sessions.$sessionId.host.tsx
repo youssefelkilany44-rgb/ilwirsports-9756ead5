@@ -16,6 +16,7 @@ import {
   Crown,
   Lock,
   Download,
+  ScanLine,
 } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
