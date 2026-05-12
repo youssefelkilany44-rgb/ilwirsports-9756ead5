@@ -29,6 +29,14 @@ export interface FloatingActionButtonProps {
   hideOnScroll?: boolean;
   /** Visually hidden completely (e.g. when a sheet/modal is open). */
   hidden?: boolean;
+  /** Hide automatically when the bottom nav is absent. */
+  hideWhenNoBottomNav?: boolean;
+  /** CSS selector for elements the FAB should never visually collide with. */
+  avoidSelectors?: string;
+  /** Minimum gap around avoided elements before the FAB hides. */
+  collisionPadding?: number;
+  /** Permanently collapse the pill into icon-only on constrained views. */
+  compact?: boolean;
   className?: string;
 }
 
@@ -40,11 +48,18 @@ export function FloatingActionButton({
   extendable = true,
   hideOnScroll = true,
   hidden = false,
+  hideWhenNoBottomNav = false,
+  avoidSelectors = "[data-fab-avoid]",
+  collisionPadding = 18,
+  compact = false,
   className,
 }: FloatingActionButtonProps) {
   const reduce = useReducedMotion();
   const [scrolledPast, setScrolledPast] = React.useState(false);
   const [scrollHidden, setScrollHidden] = React.useState(false);
+  const [collisionHidden, setCollisionHidden] = React.useState(false);
+  const [bottomNavHeight, setBottomNavHeight] = React.useState<number | null>(null);
+  const fabRef = React.useRef<HTMLDivElement | null>(null);
   const lastY = React.useRef(0);
 
   React.useEffect(() => {
@@ -71,24 +86,88 @@ export function FloatingActionButton({
     return () => window.removeEventListener("scroll", onScroll);
   }, [hideOnScroll, extendable]);
 
-  const visible = !hidden && !scrollHidden;
-  const expanded = extendable ? !scrolledPast : false;
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
+    const sync = () => setBottomNavHeight(nav?.offsetHeight ?? 0);
+    sync();
+    if (!nav || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(nav);
+    window.addEventListener("resize", sync, { passive: true });
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", sync);
+    };
+  }, []);
+
+  const shouldRender = !hidden && !scrollHidden && !(hideWhenNoBottomNav && bottomNavHeight === 0);
+  const expanded = compact ? false : extendable ? !scrolledPast : false;
+  const bottomOffset =
+    bottomNavHeight && bottomNavHeight > 0
+      ? `calc(${bottomNavHeight}px + var(--fab-gap))`
+      : "calc(env(safe-area-inset-bottom) + var(--fab-gap))";
+  const visible = shouldRender && !collisionHidden;
+
+  React.useEffect(() => {
+    if (typeof window === "undefined" || !avoidSelectors || !shouldRender) {
+      setCollisionHidden(false);
+      return;
+    }
+    let raf = 0;
+    const checkCollision = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const fab = fabRef.current;
+        if (!fab) return;
+        const a = fab.getBoundingClientRect();
+        const candidates = Array.from(document.querySelectorAll<HTMLElement>(avoidSelectors));
+        const collides = candidates.some((el) => {
+          if (el.contains(fab)) return false;
+          const b = el.getBoundingClientRect();
+          if (b.width === 0 || b.height === 0) return false;
+          return !(
+            a.right + collisionPadding < b.left ||
+            a.left - collisionPadding > b.right ||
+            a.bottom + collisionPadding < b.top ||
+            a.top - collisionPadding > b.bottom
+          );
+        });
+        setCollisionHidden(collides);
+      });
+    };
+    checkCollision();
+    window.addEventListener("scroll", checkCollision, { passive: true });
+    window.addEventListener("resize", checkCollision, { passive: true });
+    const mo = new MutationObserver(checkCollision);
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", checkCollision);
+      window.removeEventListener("resize", checkCollision);
+      mo.disconnect();
+    };
+  }, [avoidSelectors, collisionPadding, shouldRender, expanded, bottomOffset]);
 
   return (
     <div
       className={cn(
-        "pointer-events-none fixed inset-x-0 z-40 flex justify-end px-5",
+        "pointer-events-none fixed inset-x-0 z-40 flex justify-end px-[var(--fab-edge-gutter)]",
         className,
       )}
-      style={{ bottom: "var(--fab-offset)" }}
+      style={{ bottom: bottomOffset }}
       aria-hidden={!visible}
     >
       <AnimatePresence initial={false}>
-        {visible && (
+        {shouldRender && (
           <motion.div
             key="fab"
+            ref={fabRef}
             initial={{ opacity: 0, y: 24, scale: 0.9 }}
             animate={
+              collisionHidden
+                ? { opacity: 0, y: 18, scale: 0.92 }
+                :
               reduce
                 ? { opacity: 1, y: 0, scale: 1 }
                 : {
@@ -103,7 +182,7 @@ export function FloatingActionButton({
                   }
             }
             exit={{ opacity: 0, y: 18, scale: 0.92, transition: { duration: 0.18 } }}
-            className="pointer-events-auto"
+            className={cn("pointer-events-auto", collisionHidden && "pointer-events-none")}
           >
             <motion.div whileTap={tap} transition={transitions.spring}>
               <Link

@@ -66,10 +66,17 @@
   /* Standard offset between sticky action bars / FABs and the bottom nav.
      Keeps every floating element visually separated from the tabs and the
      iOS/Android home indicator (already included in --bottom-nav-h). */
-  --action-bar-gap: 0.5rem;
-  --fab-gap: 1.25rem;
+  --action-bar-gap: 0.75rem;
+  --fab-gap: clamp(1.5rem, 4.5vw, 2rem);
+  --fab-size: 3.5rem;
+  --fab-edge-gutter: clamp(1.25rem, 5vw, 2rem);
+  --fab-content-gap: clamp(1rem, 4vw, 1.25rem);
   --action-bar-offset: calc(var(--bottom-nav-h) + var(--action-bar-gap));
-  --fab-offset: calc(var(--bottom-nav-h) + var(--fab-gap));
+  --fab-offset: max(
+    calc(env(safe-area-inset-bottom) + var(--fab-gap)),
+    calc(var(--bottom-nav-h) + var(--fab-gap))
+  );
+  --fab-clearance: calc(var(--fab-size) + var(--fab-gap) + var(--fab-content-gap));
 
   /* Soft top shadow used by sticky action bars so they float above the
      tabs without looking heavy. Tuned for both light and dark backgrounds. */
