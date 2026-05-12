@@ -52,6 +52,31 @@ import { Sparkles as SparklesIcon } from "lucide-react";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function SessionDetailUnavailable({ message }: { message: string }) {
+  return (
+    <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+2rem)]">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
+        <Link to="/sessions" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist">
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+        <h1 className="flex-1 truncate font-display text-base font-bold text-pearl">Session</h1>
+      </header>
+      <main className="flex min-h-[60vh] items-center justify-center px-5 text-center">
+        <div className="max-w-sm rounded-3xl border border-border bg-gradient-onyx p-6 shadow-elegant">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
+            <Calendar className="h-5 w-5" />
+          </div>
+          <h2 className="mt-4 font-display text-xl font-bold text-pearl">Session not ready</h2>
+          <p className="mt-2 text-sm leading-relaxed text-mist">{message}</p>
+          <Link to="/sessions" className="mt-5 inline-flex rounded-full bg-primary px-5 py-2 text-sm font-bold uppercase tracking-[0.18em] text-primary-foreground">
+            Back to sessions
+          </Link>
+        </div>
+      </main>
+    </div>
+  );
+}
+
 export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (s: Record<string, unknown>) =>
     z.object({ invite: z.string().min(8).max(120).optional() }).parse(s),
@@ -186,12 +211,19 @@ export function SessionDetailPage() {
     | "cancelled"
     | undefined;
 
-  if (isLoading || !data || !s) {
+  if (isLoading || !data) {
     return (
       <div className="flex min-h-screen items-center justify-center text-mist">
         <Loader2 className="h-5 w-5 animate-spin" />
       </div>
     );
+  }
+
+  if (!s) {
+    const reason = (data as any)?.error === "NOT_FOUND"
+      ? "This session may be private, cancelled, or no longer available."
+      : "We couldn't load this session right now. Please return to sessions and try again.";
+    return <SessionDetailUnavailable message={reason} />;
   }
 
   async function doJoin() {
