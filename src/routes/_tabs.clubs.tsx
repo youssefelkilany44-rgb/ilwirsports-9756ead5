@@ -152,13 +152,12 @@ function ClubsPage() {
         )}
       </section>
 
-      <Link
+      <FloatingActionButton
         to="/clubs/new"
-        className="fixed bottom-[calc(var(--bottom-nav-h)+1rem)] right-5 z-40 grid h-14 w-14 place-items-center rounded-full bg-gradient-emerald text-primary-foreground shadow-emerald-soft"
-        aria-label="Create club"
-      >
-        <Plus className="h-6 w-6" />
-      </Link>
+        icon={<Plus className="h-6 w-6" strokeWidth={2.4} />}
+        label="Club"
+        ariaLabel="Create club"
+      />
     </div>
   );
 }
