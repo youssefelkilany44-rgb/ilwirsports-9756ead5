@@ -244,9 +244,18 @@ function SessionInfoPage() {
 
   async function handleShare() {
     const url = `${window.location.origin}/sessions/${sessionId}/info`;
+    const startsLine = session?.start_at
+      ? ` · ${new Date(session.start_at).toLocaleString(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })}`
+      : "";
     const shareData = {
       title: session?.title ?? "ILWIR Session",
-      text: `Join us: ${session?.title ?? "ILWIR Session"}`,
+      text: `Join us: ${session?.title ?? "ILWIR Session"}${startsLine}`,
       url,
     };
     try {
