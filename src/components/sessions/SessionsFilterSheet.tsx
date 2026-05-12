@@ -274,14 +274,24 @@ function Group({
   hint?: string;
   children: React.ReactNode;
 }) {
+  const labelId = React.useId();
   return (
-    <div className="mt-4 first:mt-1">
+    <section
+      role="group"
+      aria-labelledby={labelId}
+      className="mt-4 first:mt-1"
+    >
       <div className="mb-2 flex items-baseline justify-between">
-        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-mist">{label}</p>
-        {hint && <span className="text-[10px] text-mist/70">{hint}</span>}
+        <p
+          id={labelId}
+          className="text-[10px] font-bold uppercase tracking-[0.28em] text-mist"
+        >
+          {label}
+        </p>
+        {hint && <span className="text-[10px] text-mist/70" aria-live="polite">{hint}</span>}
       </div>
       {children}
-    </div>
+    </section>
   );
 }
 
