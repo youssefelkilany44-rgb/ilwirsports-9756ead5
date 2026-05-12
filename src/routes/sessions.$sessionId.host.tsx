@@ -489,6 +489,38 @@ function PollCard({
           {closed ? "Closed" : "Live"}
         </span>
       </div>
+
+      {closed && total > 0 && (() => {
+        const winners = (poll.options as string[])
+          .map((label, i) => ({ label, votes: counts[i] }))
+          .filter((o) => o.votes === maxVotes);
+        const tie = winners.length > 1;
+        const pct = Math.round((maxVotes / total) * 100);
+        return (
+          <div className="mt-3 flex items-center gap-3 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-3">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold/15 text-gold">
+              <Crown className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
+                {tie ? "Tied winners" : "Winner"}
+              </p>
+              <p className="truncate font-display text-sm font-bold text-pearl">
+                {winners.map((w) => w.label).join(" · ")}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="font-display text-lg font-bold leading-none text-pearl">
+                {pct}%
+              </p>
+              <p className="text-[9px] uppercase tracking-[0.22em] text-mist">
+                {maxVotes} votes
+              </p>
+            </div>
+          </div>
+        );
+      })()}
+
       <div className="mt-3 space-y-2">
         {(poll.options as string[]).map((opt, i) => {
           const c = counts[i];
