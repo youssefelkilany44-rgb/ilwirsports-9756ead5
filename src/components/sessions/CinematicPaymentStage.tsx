@@ -73,7 +73,26 @@ export function CinematicPaymentStage({
   const inputRef = useRef<HTMLInputElement>(null);
   const venueFn = useServerFn(choosePayAtVenue);
   const submitFn = useServerFn(submitReceipt);
+  const refundFn = useServerFn(requestRefund);
+  const decideFn = useServerFn(decidePayment);
+  const myPayFn = useServerFn(getMyPayment);
   const qc = useQueryClient();
+  const [refundOpen, setRefundOpen] = useState(false);
+  const [hostRejectOpen, setHostRejectOpen] = useState(false);
+
+  const myPay = useQuery({
+    queryKey: ["my-payment", sessionId],
+    queryFn: () => myPayFn({ data: { session_id: sessionId } }),
+    enabled: !hostMode,
+    refetchInterval: 12_000,
+  });
+  const status: string | null = (myPay.data as any)?.status ?? null;
+  const paymentRowId: string | undefined =
+    paymentId ?? (myPay.data as any)?.id;
+  const rejectionReason: string | null =
+    (myPay.data as any)?.rejection_reason ?? null;
+  const step = statusToStep(status);
+  const showTimeline = !hostMode && !!status;
 
   function pickFile(f: File | null) {
     if (!f) return;
