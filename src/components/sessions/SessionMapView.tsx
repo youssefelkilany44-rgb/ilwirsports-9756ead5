@@ -80,29 +80,15 @@ export function SessionMapView({
         if (onSelect) mk.on("click", () => onSelect(m.id));
         mk.addTo(markerLayerRef.current);
       });
-      // Re-measure on container resize, tab visibility, orientation change,
-      // and window resize so the map renders correctly when sheets/tabs open
-      // or the device rotates.
-      const map = mapRef.current!;
-      const invalidate = () => {
-        try { map.invalidateSize(false); } catch { /* unmounted */ }
-      };
-      const ro = typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(() => invalidate())
-        : null;
-      if (ro && ref.current) ro.observe(ref.current);
-      const onVis = () => { if (!document.hidden) invalidate(); };
-      window.addEventListener("resize", invalidate);
-      window.addEventListener("orientationchange", invalidate);
-      document.addEventListener("visibilitychange", onVis);
-      // Initial post-mount kick (covers being mounted hidden inside a tab).
-      const kick = window.setTimeout(invalidate, 0);
+      // rAF-batched resize + body.modal-open driven full input lock so the
+      // map can't be panned/zoomed (mouse, wheel, touch, trackpad, keys)
+      // while a sheet is open over it.
+      const invalidate = createInvalidator(() => mapRef.current);
+      const detachResize = attachResizeListeners(ref.current, invalidate);
+      const detachLock = installModalLock(() => mapRef.current);
       cleanup = () => {
-        window.clearTimeout(kick);
-        ro?.disconnect();
-        window.removeEventListener("resize", invalidate);
-        window.removeEventListener("orientationchange", invalidate);
-        document.removeEventListener("visibilitychange", onVis);
+        detachResize();
+        detachLock();
         mapRef.current?.remove();
         mapRef.current = null;
       };
