@@ -303,7 +303,7 @@ function HistoryList({ items }: { items: any[] }) {
         const expired = exp ? msLeft <= 0 : false;
         const expiringSoon = !!exp && !expired && msLeft <= SOON_MS;
         return (
-          <li key={h.reward_code} className={cn(
+          <li key={h.reward_code} id={`history-${h.reward_code}`} className={cn(
             "flex items-center gap-3 px-4 py-3.5 transition",
             expiringSoon && "bg-destructive/5",
           )}>
