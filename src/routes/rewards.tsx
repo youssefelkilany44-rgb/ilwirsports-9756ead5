@@ -111,24 +111,36 @@ function RewardsPage() {
           </div>
         ) : (
           <ol className="relative divide-y divide-border/60">
-            {data!.history.map((h: any) => (
-              <li key={h.reward_code} className="flex items-center gap-3 px-4 py-3.5">
-                <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-gold text-onyx">
-                  <Gift className="h-4 w-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-display text-sm font-bold text-pearl">
-                    {h.percent}% · {h.label}
-                  </p>
-                  <p className="text-[11px] text-mist">
-                    Unlocked at Lv {h.level} · {fmtDate(h.unlocked_at)}
-                  </p>
-                </div>
-                <span className="rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-gold">
-                  {h.reward_code}
-                </span>
-              </li>
-            ))}
+            {data!.history.map((h: any) => {
+              const exp = h.expires_at ? new Date(h.expires_at) : null;
+              const expired = exp ? exp.getTime() < Date.now() : false;
+              return (
+                <li key={h.reward_code} className="flex items-center gap-3 px-4 py-3.5">
+                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-gold text-onyx">
+                    <Gift className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-display text-sm font-bold text-pearl">
+                      {h.percent}% · {h.label}
+                    </p>
+                    <p className="text-[11px] text-mist">
+                      Unlocked at Lv {h.level} · {fmtDate(h.unlocked_at)}
+                      {exp && (
+                        <span className={cn("ml-1", expired ? "text-destructive" : "text-mist")}>
+                          · {expired ? "Expired" : "Expires"} {fmtDate(h.expires_at)}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <span className={cn(
+                    "rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest",
+                    expired ? "border-border text-mist line-through" : "border-gold/40 bg-gold/10 text-gold",
+                  )}>
+                    {h.reward_code}
+                  </span>
+                </li>
+              );
+            })}
           </ol>
         )}
       </div>
@@ -143,35 +155,55 @@ function RewardsPage() {
   );
 }
 
-function RewardRow({ reward }: { reward: { code: string; percent: number; label: string; level: number; unlocked: boolean; levelsAway: number } }) {
-  const copy = () => {
-    navigator.clipboard.writeText(reward.code);
-    toast.success(`${reward.code} copied`);
+function RewardRow({ reward }: { reward: { code: string; percent: number; label: string; level: number; unlocked: boolean; levelsAway: number; expiresAt?: string | null; expired?: boolean } }) {
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(reward.code);
+      toast.success(`${reward.code} copied to clipboard`);
+    } catch {
+      toast.error("Could not copy");
+    }
   };
+  const exp = reward.expiresAt ? new Date(reward.expiresAt) : null;
+  const expired = !!reward.expired;
+  const daysLeft = exp && !expired ? Math.max(0, Math.ceil((exp.getTime() - Date.now()) / 86400000)) : null;
   return (
     <div className={cn(
       "relative overflow-hidden rounded-2xl border p-4 backdrop-blur-xl",
-      reward.unlocked
+      reward.unlocked && !expired
         ? "border-[var(--border-active-gold)] bg-card/70 glow-gold-sm"
         : "border-border bg-card/40 opacity-80",
     )}>
       <div className="flex items-center gap-3">
         <div className={cn(
           "grid h-12 w-12 place-items-center rounded-xl",
-          reward.unlocked ? "bg-gradient-gold" : "bg-card border border-border",
+          reward.unlocked && !expired ? "bg-gradient-gold" : "bg-card border border-border",
         )}>
-          {reward.unlocked ? <Gift className="h-5 w-5 text-onyx" /> : <Lock className="h-4 w-4 text-mist" />}
+          {reward.unlocked ? <Gift className={cn("h-5 w-5", expired ? "text-mist" : "text-onyx")} /> : <Lock className="h-4 w-4 text-mist" />}
         </div>
         <div className="flex-1 min-w-0">
-          <p className={cn("font-display text-base font-bold", reward.unlocked ? "text-pearl" : "text-mist")}>
+          <p className={cn("font-display text-base font-bold", reward.unlocked && !expired ? "text-pearl" : "text-mist")}>
             {reward.percent}% off · {reward.label}
           </p>
           <p className="text-[11px] text-mist">
-            {reward.unlocked ? `Code unlocked at Lv ${reward.level}` : `Reach Lv ${reward.level} (${reward.levelsAway} to go)`}
+            {reward.unlocked
+              ? `Code unlocked at Lv ${reward.level}`
+              : `Reach Lv ${reward.level} (${reward.levelsAway} to go)`}
           </p>
         </div>
         {reward.unlocked ? (
-          <button onClick={copy} className="flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-widest text-gold">
+          <button
+            type="button"
+            onClick={copy}
+            disabled={expired}
+            aria-label={`Copy code ${reward.code}`}
+            className={cn(
+              "flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-widest transition",
+              expired
+                ? "border-border text-mist line-through opacity-60"
+                : "border-gold/40 bg-gold/10 text-gold hover:bg-gold/20",
+            )}
+          >
             {reward.code} <Copy className="h-3 w-3" />
           </button>
         ) : (
@@ -181,8 +213,17 @@ function RewardRow({ reward }: { reward: { code: string; percent: number; label:
         )}
       </div>
       {reward.unlocked && (
-        <div className="mt-2 flex items-center gap-1 text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
-          <Check className="h-3 w-3" /> Active
+        <div className="mt-2 flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.22em]">
+          <span className={cn("flex items-center gap-1", expired ? "text-destructive" : "text-emerald-glow")}>
+            <Check className="h-3 w-3" /> {expired ? "Expired" : "Active"}
+          </span>
+          {exp && (
+            <span className={cn(expired ? "text-destructive" : "text-mist")}>
+              {expired
+                ? `Ended ${exp.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`
+                : `Expires ${exp.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}${daysLeft !== null ? ` · ${daysLeft}d left` : ""}`}
+            </span>
+          )}
         </div>
       )}
     </div>

@@ -38,7 +38,7 @@ async function fetchIdentityCore(supabase: any, userId: string) {
     profileRes, sessionsAttendedRes, sessionsHostedRes, mvpRes,
     prayerRes, clubsRes, rankingRes, xpSumRes, xpFeedRes, duaRes,
   ] = await Promise.all([
-    supabase.from("profiles").select("id,display_name,username,avatar_url,bio,location,jersey_size").eq("id", userId).maybeSingle(),
+    supabase.from("profiles").select("id,display_name,username,avatar_url,bio,location,jersey_size,reminder_time,reminder_timezone,reminders_enabled").eq("id", userId).maybeSingle(),
     supabase.from("session_participants").select("id", { count: "exact", head: true }).eq("user_id", userId).in("status", ["joined","attended"]),
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("host_id", userId),
     supabase.from("tournament_matches").select("id", { count: "exact", head: true }).eq("mvp_user_id", userId),
@@ -46,7 +46,7 @@ async function fetchIdentityCore(supabase: any, userId: string) {
     supabase.from("club_members").select("club_id,role,clubs(name,logo_url,slug)").eq("user_id", userId).limit(6),
     supabase.from("club_rankings").select("points,wins,losses,mvp_count").eq("user_id", userId),
     supabase.from("xp_events").select("amount").eq("user_id", userId),
-    supabase.from("xp_events").select("id,amount,reason,ref_type,ref_id,metadata,created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(150),
+    supabase.from("xp_events").select("id,amount,reason,ref_type,ref_id,metadata,created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
     supabase.from("dua_bookmarks").select("created_at,duas(title,category)").eq("user_id", userId).order("created_at", { ascending: false }).limit(3),
   ]);
 
@@ -85,7 +85,20 @@ async function fetchIdentityCore(supabase: any, userId: string) {
       category: d.duas?.category ?? null,
       at: d.created_at,
     })),
+    whyDeen: buildWhyDeen(streak, (duaRes.data ?? []).map((d: any) => d.duas?.title).filter(Boolean)),
   };
+}
+
+function buildWhyDeen(streak: number, recentTitles: string[]) {
+  const streakBit =
+    streak >= 14 ? `Your ${streak}-day prayer streak is strong — the plan pushes depth (longer dhikr, Quran reflection).`
+    : streak >= 5 ? `Your ${streak}-day streak is solid — the plan protects it and adds one new habit.`
+    : streak >= 1 ? `You're rebuilding (${streak}-day streak) — the plan focuses on the 5 daily prayers first.`
+    : `Your streak is at zero — the plan offers a gentle restart, no guilt.`;
+  const duaBit = recentTitles.length
+    ? ` Because you recently engaged "${recentTitles[0]}", we reinforce that theme.`
+    : ` No duas bookmarked yet, so we suggest a foundational athlete dhikr.`;
+  return streakBit + duaBit;
 }
 
 async function syncRewardUnlocks(supabase: any, userId: string, level: number) {
@@ -121,17 +134,22 @@ export const getRewards = createServerFn({ method: "GET" })
     await syncRewardUnlocks(supabase, userId, level);
     const { data: history } = await supabase
       .from("reward_unlocks")
-      .select("reward_code,level,percent,label,unlocked_at")
+      .select("reward_code,level,percent,label,unlocked_at,expires_at")
       .eq("user_id", userId)
       .order("unlocked_at", { ascending: false });
 
+    const now = Date.now();
     const rewards = REWARDS.map((r) => {
       const h = (history ?? []).find((x: any) => x.reward_code === r.code);
+      const expiresAt = h?.expires_at ?? null;
+      const expired = expiresAt ? new Date(expiresAt).getTime() < now : false;
       return {
         ...r,
         unlocked: level >= r.level,
         levelsAway: Math.max(0, r.level - level),
         unlockedAt: h?.unlocked_at ?? null,
+        expiresAt,
+        expired,
       };
     });
     const next = rewards.find((r) => !r.unlocked) ?? null;
@@ -262,4 +280,59 @@ export const togglePlanItem = createServerFn({ method: "POST" })
       if (error) return { ok: false, error: error.message };
     }
     return { ok: true, error: null };
+  });
+
+// ============== Reminder settings ==============
+
+export const updateReminderSettings = createServerFn({ method: "POST" })
+  .inputValidator(z.object({
+    reminder_time: z.string().regex(/^\d{2}:\d{2}$/, "HH:MM"),
+    reminder_timezone: z.string().min(1).max(64),
+    reminders_enabled: z.boolean(),
+  }))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        reminder_time: data.reminder_time,
+        reminder_timezone: data.reminder_timezone,
+        reminders_enabled: data.reminders_enabled,
+      })
+      .eq("id", userId);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, error: null };
+  });
+
+// ============== Paginated XP feed ==============
+
+export const getXpFeedPage = createServerFn({ method: "GET" })
+  .inputValidator(z.object({
+    cursor: z.string().nullish(),
+    limit: z.number().int().min(1).max(100).default(30),
+    reasons: z.array(z.string()).nullish(),
+    sort: z.enum(["newest", "oldest"]).default("newest"),
+  }))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const ascending = data.sort === "oldest";
+    let q = supabase
+      .from("xp_events")
+      .select("id,amount,reason,ref_type,ref_id,metadata,created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending })
+      .limit(data.limit + 1);
+
+    if (data.reasons && data.reasons.length > 0) q = q.in("reason", data.reasons);
+    if (data.cursor) {
+      q = ascending ? q.gt("created_at", data.cursor) : q.lt("created_at", data.cursor);
+    }
+    const { data: rows, error } = await q;
+    if (error) return { items: [], nextCursor: null, error: error.message };
+    const items = (rows ?? []).slice(0, data.limit);
+    const hasMore = (rows ?? []).length > data.limit;
+    const nextCursor = hasMore ? items[items.length - 1].created_at : null;
+    return { items, nextCursor, error: null };
   });
