@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { attachResizeListeners, createInvalidator, installModalLock } from "@/lib/leaflet-resize";
 
 type Marker = {
   id: string;
