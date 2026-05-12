@@ -126,6 +126,53 @@ export function SessionDetailPage() {
   const isHost = me?.id === s.host_id;
   const myPart = participants.find((p) => p.user_id === me?.id);
 
+  // ───── AI personalized motivational hero label
+  const { data: motivationData } = useSessionMotivations([
+    {
+      id: s.id,
+      title: s.title,
+      sport: s.sports?.name ?? null,
+      start_at: s.start_at,
+      capacity: s.capacity,
+      joined: joinedCount,
+      is_host: isHost,
+      status: s.status,
+    },
+  ]);
+  const heroMotivation = motivationData?.labels?.[s.id];
+
+  // ───── Realtime: flip QR pass + cards when payment is approved or
+  // venue confirmation lands. The QrAttendancePass also subscribes, but
+  // mirroring the invalidation here keeps the page-level state in sync.
+  useEffect(() => {
+    if (!me?.id) return;
+    const ch = supabase
+      .channel(`detail-${sessionId}-${me.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "participant_payments", filter: `session_id=eq.${sessionId}` },
+        (payload: any) => {
+          const row = payload.new ?? payload.old;
+          if (row?.user_id === me.id || isHost) {
+            qc.invalidateQueries({ queryKey: ["session", sessionId] });
+            qc.invalidateQueries({ queryKey: ["attendance-pass", sessionId] });
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "session_participants", filter: `session_id=eq.${sessionId}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ["session", sessionId] });
+          qc.invalidateQueries({ queryKey: ["attendance-pass", sessionId] });
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [me?.id, sessionId, qc, isHost]);
+
   async function doJoin() {
     setShowDua(false);
     setActing(true);
