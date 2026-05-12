@@ -2,32 +2,22 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy, History, Clock, AlertTriangle, ArrowUpDown } from "lucide-react";
+import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy, History, Clock, AlertTriangle, ArrowUpDown, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { getRewards, checkRewardExpiryAlerts } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
+import { formatCountdown, computeCountdown } from "@/lib/countdown";
 
-const SOON_MS = 7 * 86400_000; // highlight when ≤7 days left
-
-function useNowTick(intervalMs = 30_000) {
+function useNowTick(intervalMs = 30_000): [number, () => void] {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), intervalMs);
     return () => clearInterval(id);
   }, [intervalMs]);
-  return now;
-}
-
-function formatCountdown(msLeft: number) {
-  if (msLeft <= 0) return "0d 0h 0m";
-  const days = Math.floor(msLeft / 86400_000);
-  const hours = Math.floor((msLeft % 86400_000) / 3600_000);
-  const mins = Math.floor((msLeft % 3600_000) / 60_000);
-  if (days > 0) return `${days}d ${hours}h ${mins}m`;
-  if (hours > 0) return `${hours}h ${mins}m`;
-  return `${mins}m`;
+  const refresh = useCallback(() => setNow(Date.now()), []);
+  return [now, refresh];
 }
 
 function fmtDate(iso: string) {
@@ -72,6 +62,31 @@ function RewardsPage() {
     });
   }, [data, sortMode]);
 
+  // Shared clock so every countdown ticks together and the manual refresh works for all of them.
+  const [now, refreshNow] = useNowTick();
+
+  // aria-live announcements when an unlocked code crosses into "expired".
+  const seenExpiredRef = useRef<Set<string>>(new Set());
+  const [announcement, setAnnouncement] = useState<string>("");
+  useEffect(() => {
+    const items: Array<{ code: string; label: string; percent: number; expiresAt?: string | null; unlocked: boolean }> = data?.rewards ?? [];
+    const newlyExpired: string[] = [];
+    for (const r of items) {
+      if (!r.unlocked || !r.expiresAt) continue;
+      const { expired } = computeCountdown(r.expiresAt, now);
+      if (expired && !seenExpiredRef.current.has(r.code)) {
+        seenExpiredRef.current.add(r.code);
+        newlyExpired.push(`${r.percent}% off ${r.label} (${r.code})`);
+      }
+    }
+    if (newlyExpired.length === 1) {
+      setAnnouncement(`Reward expired: ${newlyExpired[0]}. The countdown reached zero.`);
+    } else if (newlyExpired.length > 1) {
+      setAnnouncement(`${newlyExpired.length} rewards just expired: ${newlyExpired.join(", ")}.`);
+    }
+  }, [data, now]);
+
+  const reducedMotion = useReducedMotion();
   const [highlightCode, setHighlightCode] = useState<string | null>(null);
   const jumpToHistory = (code: string) => {
     const el = document.getElementById(`history-${code}`);
@@ -79,9 +94,11 @@ function RewardsPage() {
       toast.message("No history entry yet for this code");
       return;
     }
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
     setHighlightCode(code);
-    window.setTimeout(() => setHighlightCode((c) => (c === code ? null : c)), 1700);
+    // Non-animated highlight stays a bit longer so reduced-motion users still notice it.
+    const ms = reducedMotion ? 3500 : 1700;
+    window.setTimeout(() => setHighlightCode((c) => (c === code ? null : c)), ms);
   };
 
   const pct = data ? Math.min(100, Math.round((data.xpIntoLevel / data.xpForNext) * 100)) : 0;
@@ -144,32 +161,49 @@ function RewardsPage() {
         </div>
       </motion.div>
 
+      {/* aria-live region announces newly-expired rewards to screen readers. */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {announcement}
+      </div>
+
       {/* Reward grid */}
       <div className="mt-6 flex items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-bold text-pearl">Discount unlocks</h2>
           <p className="mt-1 text-[12px] text-mist">Apply at checkout in the ILWIR Store. Tap a code to jump to history.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setSortMode((m) => (m === "default" ? "expiry" : "default"))}
-          className={cn(
-            "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] transition",
-            sortMode === "expiry"
-              ? "border-gold/50 bg-gold/15 text-gold"
-              : "border-border bg-card/60 text-mist hover:text-pearl",
-          )}
-          aria-label="Toggle sort"
-        >
-          <ArrowUpDown className="h-3 w-3" />
-          {sortMode === "expiry" ? "Soonest expiry" : "Default order"}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => { refreshNow(); toast.success("Countdowns refreshed"); }}
+            className="flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist transition hover:text-pearl"
+            aria-label="Refresh countdowns now"
+            title="Force-refresh all reward countdowns"
+          >
+            <RefreshCw className="h-3 w-3" />
+            Refresh
+          </button>
+          <button
+            type="button"
+            onClick={() => setSortMode((m) => (m === "default" ? "expiry" : "default"))}
+            className={cn(
+              "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] transition",
+              sortMode === "expiry"
+                ? "border-gold/50 bg-gold/15 text-gold"
+                : "border-border bg-card/60 text-mist hover:text-pearl",
+            )}
+            aria-label="Toggle sort"
+          >
+            <ArrowUpDown className="h-3 w-3" />
+            {sortMode === "expiry" ? "Soonest expiry" : "Default order"}
+          </button>
+        </div>
       </div>
 
       <div className="mt-3 space-y-3">
         {isLoading && <div className="h-24 animate-pulse rounded-2xl border border-border bg-card/50" />}
         {sortedRewards.map((r) => (
-          <RewardRow key={r.code} reward={r} onJump={jumpToHistory} />
+          <RewardRow key={r.code} reward={r} now={now} onJump={jumpToHistory} />
         ))}
       </div>
 
@@ -184,7 +218,7 @@ function RewardsPage() {
             No tiers unlocked yet — earn XP to activate your first discount.
           </div>
         ) : (
-          <HistoryList items={data!.history} highlightCode={highlightCode} />
+          <HistoryList items={data!.history} highlightCode={highlightCode} now={now} reducedMotion={!!reducedMotion} />
         )}
       </div>
 
@@ -198,8 +232,7 @@ function RewardsPage() {
   );
 }
 
-function RewardRow({ reward, onJump }: { reward: { code: string; percent: number; label: string; level: number; unlocked: boolean; levelsAway: number; expiresAt?: string | null; expired?: boolean }; onJump?: (code: string) => void }) {
-  const now = useNowTick();
+function RewardRow({ reward, now, onJump }: { reward: { code: string; percent: number; label: string; level: number; unlocked: boolean; levelsAway: number; expiresAt?: string | null; expired?: boolean }; now: number; onJump?: (code: string) => void }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(reward.code);
@@ -209,9 +242,8 @@ function RewardRow({ reward, onJump }: { reward: { code: string; percent: number
     }
   };
   const exp = reward.expiresAt ? new Date(reward.expiresAt) : null;
-  const msLeft = exp ? exp.getTime() - now : 0;
+  const { msLeft, expiringSoon } = computeCountdown(reward.expiresAt, now);
   const expired = !!reward.expired || (exp ? msLeft <= 0 : false);
-  const expiringSoon = !!exp && !expired && msLeft <= SOON_MS;
   return (
     <div className={cn(
       "relative overflow-hidden rounded-2xl border p-4 backdrop-blur-xl transition",
@@ -297,22 +329,25 @@ function estimateXpToLevel(target: number): number {
   return acc;
 }
 
-function HistoryList({ items, highlightCode }: { items: any[]; highlightCode?: string | null }) {
-  const now = useNowTick();
+function HistoryList({ items, highlightCode, now, reducedMotion }: { items: any[]; highlightCode?: string | null; now: number; reducedMotion?: boolean }) {
   return (
     <ol className="relative divide-y divide-border/60">
       {items.map((h: any) => {
-        const exp = h.expires_at ? new Date(h.expires_at) : null;
-        const msLeft = exp ? exp.getTime() - now : 0;
-        const expired = exp ? msLeft <= 0 : false;
-        const expiringSoon = !!exp && !expired && msLeft <= SOON_MS;
+        const { msLeft, expired, expiringSoon } = computeCountdown(h.expires_at, now);
         const isHighlighted = highlightCode === h.reward_code;
         return (
-          <li key={h.reward_code} id={`history-${h.reward_code}`} className={cn(
-            "flex items-center gap-3 px-4 py-3.5 transition",
-            expiringSoon && "bg-destructive/5",
-            isHighlighted && "flash-highlight",
-          )}>
+          <li
+            key={h.reward_code}
+            id={`history-${h.reward_code}`}
+            aria-current={isHighlighted ? "true" : undefined}
+            className={cn(
+              "flex items-center gap-3 px-4 py-3.5 transition",
+              expiringSoon && "bg-destructive/5",
+              isHighlighted && (reducedMotion
+                // Non-animated alternative: solid ring + bg so the focus is still obvious.
+                ? "bg-gold/10 ring-2 ring-gold/70"
+                : "flash-highlight"),
+            )}>
             <div className={cn(
               "grid h-10 w-10 place-items-center rounded-xl text-onyx",
               expired ? "bg-card border border-border" : "bg-gradient-gold",
@@ -325,7 +360,7 @@ function HistoryList({ items, highlightCode }: { items: any[]; highlightCode?: s
               </p>
               <p className="text-[11px] text-mist">
                 Unlocked at Lv {h.level} · {fmtDate(h.unlocked_at)}
-                {exp && (
+                {h.expires_at && (
                   <span className={cn("ml-1 font-mono tabular-nums", expired ? "text-destructive" : expiringSoon ? "text-destructive font-bold" : "text-mist")}>
                     · {expired ? `Expired ${fmtDate(h.expires_at)}` : `${formatCountdown(msLeft)} left`}
                   </span>
