@@ -361,13 +361,18 @@ export function SessionDetailPage() {
     }
   }
 
-  function openHostOperations(event: React.MouseEvent<HTMLAnchorElement>) {
+  function openHostOperations(event: any) {
     console.info("[debug] Host Operations clicked", {
       sessionId,
       currentUserId: me?.id ?? null,
       hostId: s?.host_id ?? null,
       isHost,
     });
+
+    if (hostOpsNavigating) {
+      event.preventDefault();
+      return;
+    }
 
     if (!sessionId || !UUID_RE.test(sessionId)) {
       event.preventDefault();
