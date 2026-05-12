@@ -295,10 +295,10 @@ function ProfilePage() {
       )}
 
       {/* ============ AI Identity Plan ============ */}
-      <AiPlanCard />
+      <AiPlanCard whyDeen={(data as any)?.whyDeen ?? null} profile={profile ?? null} />
 
       {/* ============ XP Activity Feed ============ */}
-      <XpActivityFeed events={data?.xpFeed ?? []} />
+      <XpActivityFeed />
 
       {/* ============ Quick links ============ */}
       <section className="mx-5 mt-6 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">
