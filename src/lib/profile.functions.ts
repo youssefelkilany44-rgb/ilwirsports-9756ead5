@@ -150,7 +150,7 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" })
     }
 
     const recentDeen = core.deenRecent.length
-      ? core.deenRecent.map((d) => `- ${d.title}${d.category ? ` (${d.category})` : ""}`).join("\n")
+      ? core.deenRecent.map((d: any) => `- ${d.title}${d.category ? ` (${d.category})` : ""}`).join("\n")
       : "- (none logged yet)";
 
     const streakNote =
