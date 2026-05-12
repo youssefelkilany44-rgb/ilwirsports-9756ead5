@@ -139,17 +139,32 @@ export const decidePayment = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Send a message in the host<->participant payment thread. */
+/** Send a message in the host<->participant payment thread.
+ * Supports text + image media + reply threading. */
 export const sendPaymentMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { session_id: string; participant_id: string; body: string }) =>
-    z
-      .object({
-        session_id: z.string().uuid(),
-        participant_id: z.string().uuid(),
-        body: z.string().trim().min(1).max(2000),
-      })
-      .parse(d),
+  .inputValidator(
+    (d: {
+      session_id: string;
+      participant_id: string;
+      body?: string;
+      media_url?: string;
+      kind?: "text" | "image" | "system";
+      reply_to?: string;
+    }) =>
+      z
+        .object({
+          session_id: z.string().uuid(),
+          participant_id: z.string().uuid(),
+          body: z.string().trim().max(2000).optional(),
+          media_url: z.string().url().max(1000).optional(),
+          kind: z.enum(["text", "image", "system"]).optional(),
+          reply_to: z.string().uuid().optional(),
+        })
+        .refine((v) => !!(v.body && v.body.length) || !!v.media_url, {
+          message: "Message body or media is required",
+        })
+        .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -159,7 +174,10 @@ export const sendPaymentMessage = createServerFn({ method: "POST" })
         session_id: data.session_id,
         participant_id: data.participant_id,
         sender_id: userId,
-        body: data.body,
+        body: data.body ?? null,
+        media_url: data.media_url ?? null,
+        kind: data.kind ?? (data.media_url ? "image" : "text"),
+        reply_to: data.reply_to ?? null,
       })
       .select("*")
       .single();
