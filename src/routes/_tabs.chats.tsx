@@ -299,8 +299,8 @@ function ScopeTabs({
 }) {
   return (
     <LayoutGroup id="chats-scope">
-      <div className="mt-4 -mx-4 overflow-x-auto no-scrollbar">
-        <div className="flex gap-1.5 px-4">
+      <div className="mt-4 -mx-4 overflow-x-auto overflow-y-hidden no-scrollbar [-webkit-overflow-scrolling:touch]">
+        <div className="flex flex-nowrap gap-1.5 px-4 w-max">
           {TABS.map((t) => {
             const active = scope === t.id;
             const showBadge = t.id === "unread" && unread > 0;
