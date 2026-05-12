@@ -43,40 +43,16 @@ export const Route = createFileRoute("/_tabs/sessions")({
   component: SessionsPage,
 });
 
-const FEE_OPTIONS = [
-  { v: "any", label: "All" },
-  { v: "free", label: "Free" },
-  { v: "paid", label: "Paid" },
-] as const;
 const WHEN_OPTIONS = [
   { v: "any", label: "Anytime" },
   { v: "today", label: "Today" },
   { v: "tomorrow", label: "Tomorrow" },
   { v: "week", label: "This week" },
 ] as const;
-const SKILL_OPTIONS = [
-  { v: "any", label: "All skills" },
-  { v: "beginner", label: "Beginner" },
-  { v: "intermediate", label: "Intermediate" },
-  { v: "advanced", label: "Advanced" },
-  { v: "pro", label: "Pro" },
-] as const;
-const GENDER_OPTIONS = [
-  { v: "any", label: "Mixed" },
-  { v: "male", label: "Men" },
-  { v: "female", label: "Women" },
-] as const;
-const VISIBILITY_OPTIONS = [
-  { v: "any", label: "All access" },
-  { v: "public", label: "Public" },
-  { v: "club", label: "Club" },
-] as const;
-const DISTANCE_OPTIONS = [
-  { v: 5, label: "5 km" },
-  { v: 10, label: "10 km" },
-  { v: 25, label: "25 km" },
-  { v: 50, label: "50 km" },
-  { v: 100, label: "100 km" },
+const FEE_OPTIONS = [
+  { v: "any", label: "All" },
+  { v: "free", label: "Free" },
+  { v: "paid", label: "Paid" },
 ] as const;
 
 function SessionsPage() {
@@ -85,18 +61,24 @@ function SessionsPage() {
   const [sportId, setSportId] = useState<string | null>(null);
   const [fee, setFee] = useState<"any" | "free" | "paid">("any");
   const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">("any");
-  const [skill, setSkill] = useState<"any" | "beginner" | "intermediate" | "advanced" | "pro">("any");
-  const [gender, setGender] = useState<"any" | "male" | "female">("any");
-  const [visibility, setVisibility] = useState<"any" | "public" | "club">("any");
-  const [radiusKm, setRadiusKm] = useState<number>(50);
-  const [barakah, setBarakah] = useState<boolean>(false);
-  const [liveOnly, setLiveOnly] = useState<boolean>(false);
-  const [moreOpen, setMoreOpen] = useState<boolean>(false);
+  const [filters, setFilters] = useState<SessionsFilterValues>(DEFAULT_FILTERS);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [showMap, setShowMap] = useState(false);
-  const [sortMode, setSortMode] = useState<"soonest" | "nearest">("soonest");
   const distancePrefs = useDistanceStore();
   const highlightRef = useRef<HTMLDivElement | null>(null);
+
+  // Mirror the sheet's distance display picks into the global distance store
+  // so cards format their distance the same way.
+  useEffect(() => {
+    if (distancePrefs.unit !== filters.distanceUnit) distancePrefs.setUnit(filters.distanceUnit);
+    if (distancePrefs.precision !== filters.distancePrecision) distancePrefs.setPrecision(filters.distancePrecision);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters.distanceUnit, filters.distancePrecision]);
+
+  const { skill, gender, visibility, radiusKm, sortMode, barakah, liveOnly } = filters;
+  const setGender = (v: SessionsFilterValues["gender"]) => setFilters((p) => ({ ...p, gender: v }));
+  const activeAdvanced = activeFilterCount(filters);
 
   useEffect(() => {
     if (geo.status === "idle") geo.request();
