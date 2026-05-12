@@ -1962,6 +1962,39 @@ export type Database = {
         }
         Relationships: []
       }
+      xp_events: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          metadata: Json
+          reason: Database["public"]["Enums"]["xp_reason"]
+          ref_id: string | null
+          ref_type: string | null
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          metadata?: Json
+          reason: Database["public"]["Enums"]["xp_reason"]
+          ref_id?: string | null
+          ref_type?: string | null
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          metadata?: Json
+          reason?: Database["public"]["Enums"]["xp_reason"]
+          ref_id?: string | null
+          ref_type?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -1970,6 +2003,17 @@ export type Database = {
       admin_broadcast_notification: {
         Args: { _body: string; _link?: string; _title: string }
         Returns: number
+      }
+      award_xp: {
+        Args: {
+          _amount: number
+          _meta?: Json
+          _reason: Database["public"]["Enums"]["xp_reason"]
+          _ref_id?: string
+          _ref_type?: string
+          _user_id: string
+        }
+        Returns: undefined
       }
       create_notification: {
         Args: {
@@ -2092,6 +2136,14 @@ export type Database = {
       skill_level: "beginner" | "intermediate" | "advanced" | "pro"
       tournament_format: "single_elim" | "round_robin"
       tournament_status: "draft" | "open" | "live" | "completed"
+      xp_reason:
+        | "session_joined"
+        | "session_attended"
+        | "session_hosted"
+        | "mvp"
+        | "prayer"
+        | "streak_bonus"
+        | "manual"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2264,6 +2316,15 @@ export const Constants = {
       skill_level: ["beginner", "intermediate", "advanced", "pro"],
       tournament_format: ["single_elim", "round_robin"],
       tournament_status: ["draft", "open", "live", "completed"],
+      xp_reason: [
+        "session_joined",
+        "session_attended",
+        "session_hosted",
+        "mvp",
+        "prayer",
+        "streak_bonus",
+        "manual",
+      ],
     },
   },
 } as const
