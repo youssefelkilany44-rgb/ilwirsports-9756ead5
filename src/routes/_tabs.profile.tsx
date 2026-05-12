@@ -887,6 +887,33 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
           </label>
         </div>
 
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">Frequency</span>
+            <select
+              value={frequency}
+              disabled={!enabled}
+              onChange={(e) => setFrequency(e.target.value as "daily" | "once")}
+              className="mt-1 w-full rounded-xl border border-border bg-background/60 px-2 py-2 text-sm text-pearl disabled:opacity-50"
+            >
+              <option value="daily">Daily</option>
+              <option value="once">Once per week</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">Reward expiry alert</span>
+            <div className="mt-1 flex items-center gap-2">
+              <input
+                type="number" min={1} max={60}
+                value={expiryDays}
+                onChange={(e) => setExpiryDays(Math.max(1, Math.min(60, +e.target.value || 1)))}
+                className="w-full rounded-xl border border-border bg-background/60 px-3 py-2 font-mono text-sm text-pearl"
+              />
+              <span className="text-[11px] text-mist">days</span>
+            </div>
+          </label>
+        </div>
+
         {nextReminder ? (
           <div className="mt-4 flex items-center gap-3 rounded-2xl border border-emerald-glow/30 bg-emerald-core/10 px-3 py-3">
             <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
