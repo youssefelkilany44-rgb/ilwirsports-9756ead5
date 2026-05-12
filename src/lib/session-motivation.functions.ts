@@ -131,8 +131,9 @@ ${lines}`;
       }
       return { labels: out };
     } catch {
-      return {
-        labels: Object.fromEntries(sessions.map((s) => [s.id, fallbackLabel(s.id)])) as Record<string, string>,
-      };
+      return fallbackResult();
+    }
+    } catch {
+      return fallbackResult();
     }
   });
