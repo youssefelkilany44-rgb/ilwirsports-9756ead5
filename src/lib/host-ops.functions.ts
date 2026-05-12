@@ -135,6 +135,100 @@ export const createSessionPoll = createServerFn({ method: "POST" })
     return row;
   });
 
+/** Detailed results for a single poll (host-or-participant view). */
+export const getPollResults = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { poll_id: string }) =>
+    z.object({ poll_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { data: row, error } = await supabase
+      .from("session_poll_results")
+      .select("*")
+      .eq("poll_id", data.poll_id)
+      .single();
+    if (error) throw new Error(error.message);
+    const opts: string[] = (row.options as string[]) ?? [];
+    const counts: { option_index: number; votes: number }[] = row.counts ?? [];
+    const total: number = row.total_votes ?? 0;
+    const breakdown = opts.map((label, i) => {
+      const votes =
+        counts.find((c) => c.option_index === i)?.votes ?? 0;
+      return {
+        index: i,
+        label,
+        votes,
+        pct: total ? Math.round((votes / total) * 1000) / 10 : 0,
+      };
+    });
+    const winnerVotes = Math.max(0, ...breakdown.map((b) => b.votes));
+    return {
+      poll_id: row.poll_id,
+      session_id: row.session_id,
+      question: row.question,
+      closes_at: row.closes_at,
+      closed_at: row.closed_at,
+      total,
+      breakdown: breakdown.map((b) => ({
+        ...b,
+        winner: total > 0 && b.votes === winnerVotes,
+      })),
+    };
+  });
+
+/** Host closes a poll (no further votes accepted). */
+export const closePoll = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { poll_id: string }) =>
+    z.object({ poll_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { error } = await supabase.rpc("close_session_poll", {
+      _poll_id: data.poll_id,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Host export — CSV string of poll vote breakdown. */
+export const exportPollSummary = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { poll_id: string }) =>
+    z.object({ poll_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: row, error } = await supabase
+      .from("session_poll_results")
+      .select("*, session_polls!inner(session_id)")
+      .eq("poll_id", data.poll_id)
+      .single();
+    if (error) throw new Error(error.message);
+    await assertHost(supabase, userId, row.session_id);
+    const opts: string[] = (row.options as string[]) ?? [];
+    const counts: { option_index: number; votes: number }[] = row.counts ?? [];
+    const total: number = row.total_votes ?? 0;
+    const lines = [
+      ["Question", row.question].join(","),
+      ["Total votes", String(total)].join(","),
+      ["Closed at", row.closed_at ?? ""].join(","),
+      "",
+      ["Option", "Votes", "Percent"].join(","),
+      ...opts.map((label, i) => {
+        const votes = counts.find((c) => c.option_index === i)?.votes ?? 0;
+        const pct = total ? ((votes / total) * 100).toFixed(1) : "0.0";
+        return [
+          `"${label.replace(/"/g, '""')}"`,
+          String(votes),
+          `${pct}%`,
+        ].join(",");
+      }),
+    ];
+    return { csv: lines.join("\n"), filename: `poll-${data.poll_id}.csv` };
+  });
+
 /** Participant or host casts a vote. */
 export const voteSessionPoll = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
