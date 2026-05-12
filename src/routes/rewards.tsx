@@ -1,0 +1,158 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { motion, useReducedMotion } from "framer-motion";
+import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/lib/auth";
+import { getRewards } from "@/lib/profile.functions";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/rewards")({
+  head: () => ({ meta: [{ title: "Rewards — ILWIR" }] }),
+  component: RewardsPage,
+});
+
+function RewardsPage() {
+  const { user } = useAuth();
+  const reduced = useReducedMotion();
+  const fn = useServerFn(getRewards);
+  const { data, isLoading } = useQuery({
+    queryKey: ["rewards", user?.id],
+    queryFn: () => fn({}),
+    enabled: !!user,
+    staleTime: 30_000,
+  });
+
+  const pct = data ? Math.min(100, Math.round((data.xpIntoLevel / data.xpForNext) * 100)) : 0;
+  const next = data?.next;
+  const xpToNextReward = next && data
+    ? Math.max(0, estimateXpToLevel(next.level) - data.xp)
+    : 0;
+
+  return (
+    <div className="mx-auto w-full max-w-screen-sm px-5 pb-12 pt-5">
+      <div className="mb-4 flex items-center gap-3">
+        <Link to="/profile" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl">
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+        <div>
+          <p className="text-[10px] uppercase tracking-[0.3em] text-mist">ILWIR</p>
+          <h1 className="font-display text-2xl font-bold text-pearl">Rewards</h1>
+        </div>
+      </div>
+
+      {/* Hero */}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+        className="relative overflow-hidden rounded-[28px] border border-border/70 bg-card/70 p-5 backdrop-blur-2xl shadow-depth-2"
+      >
+        {!reduced && (
+          <motion.div aria-hidden className="pointer-events-none absolute -inset-1 opacity-25"
+            style={{ background: "conic-gradient(from 0deg, transparent 0deg, color-mix(in oklab, var(--gold) 45%, transparent) 60deg, transparent 140deg)" }}
+            animate={{ rotate: 360 }} transition={{ duration: 22, repeat: Infinity, ease: "linear" }}
+          />
+        )}
+        <div className="relative flex items-start justify-between">
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.3em] text-mist">Your tier</p>
+            <p className={cn("mt-1 bg-gradient-to-r bg-clip-text font-display text-3xl font-bold text-transparent", data?.tier.grad ?? "from-emerald-400 to-emerald-300")}>
+              {data?.tier.name ?? "—"}
+            </p>
+            <p className="mt-1 text-[11px] text-mist">Level {data?.level ?? "—"} · {data?.xp ?? 0} XP earned</p>
+          </div>
+          <div className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-gold shadow-elegant">
+            <Trophy className="h-6 w-6 text-onyx" />
+          </div>
+        </div>
+
+        <div className="relative mt-4">
+          <div className="h-3 overflow-hidden rounded-full border border-border/60 bg-background/60">
+            <motion.div className="h-full rounded-full"
+              style={{ background: "linear-gradient(90deg, var(--emerald-core), var(--emerald-glow), var(--gold))" }}
+              initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 1, ease: [0.22,1,0.36,1] }}
+            />
+          </div>
+          {next && (
+            <p className="mt-2 text-[11px] text-mist">
+              <span className="text-emerald-glow font-semibold">{xpToNextReward} XP</span> to unlock <span className="text-pearl font-semibold">{next.percent}% off — {next.label}</span>
+            </p>
+          )}
+          {!next && data && (
+            <p className="mt-2 text-[11px] text-gold">All rewards unlocked. Legend status confirmed.</p>
+          )}
+        </div>
+      </motion.div>
+
+      {/* Reward grid */}
+      <h2 className="mt-6 font-display text-lg font-bold text-pearl">Discount unlocks</h2>
+      <p className="mt-1 text-[12px] text-mist">Apply at checkout in the ILWIR Store.</p>
+
+      <div className="mt-3 space-y-3">
+        {isLoading && <div className="h-24 animate-pulse rounded-2xl border border-border bg-card/50" />}
+        {data?.rewards.map((r) => (
+          <RewardRow key={r.code} reward={r} />
+        ))}
+      </div>
+
+      <Link
+        to="/store"
+        className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-emerald px-4 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-onyx shadow-emerald-soft"
+      >
+        <Sparkles className="h-4 w-4" /> Visit Store
+      </Link>
+    </div>
+  );
+}
+
+function RewardRow({ reward }: { reward: { code: string; percent: number; label: string; level: number; unlocked: boolean; levelsAway: number } }) {
+  const copy = () => {
+    navigator.clipboard.writeText(reward.code);
+    toast.success(`${reward.code} copied`);
+  };
+  return (
+    <div className={cn(
+      "relative overflow-hidden rounded-2xl border p-4 backdrop-blur-xl",
+      reward.unlocked
+        ? "border-[var(--border-active-gold)] bg-card/70 glow-gold-sm"
+        : "border-border bg-card/40 opacity-80",
+    )}>
+      <div className="flex items-center gap-3">
+        <div className={cn(
+          "grid h-12 w-12 place-items-center rounded-xl",
+          reward.unlocked ? "bg-gradient-gold" : "bg-card border border-border",
+        )}>
+          {reward.unlocked ? <Gift className="h-5 w-5 text-onyx" /> : <Lock className="h-4 w-4 text-mist" />}
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className={cn("font-display text-base font-bold", reward.unlocked ? "text-pearl" : "text-mist")}>
+            {reward.percent}% off · {reward.label}
+          </p>
+          <p className="text-[11px] text-mist">
+            {reward.unlocked ? `Code unlocked at Lv ${reward.level}` : `Reach Lv ${reward.level} (${reward.levelsAway} to go)`}
+          </p>
+        </div>
+        {reward.unlocked ? (
+          <button onClick={copy} className="flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-widest text-gold">
+            {reward.code} <Copy className="h-3 w-3" />
+          </button>
+        ) : (
+          <div className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-[10px] uppercase tracking-widest text-mist">
+            <Lock className="h-3 w-3" /> Locked
+          </div>
+        )}
+      </div>
+      {reward.unlocked && (
+        <div className="mt-2 flex items-center gap-1 text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
+          <Check className="h-3 w-3" /> Active
+        </div>
+      )}
+    </div>
+  );
+}
+
+function estimateXpToLevel(target: number): number {
+  let need = 200, acc = 0;
+  for (let i = 1; i < target; i++) { acc += need; need = Math.round(need * 1.25); }
+  return acc;
+}
