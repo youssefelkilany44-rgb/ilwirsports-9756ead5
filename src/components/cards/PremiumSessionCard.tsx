@@ -760,7 +760,25 @@ function PhotographerChip() {
           />
         )}
       </motion.span>
-      <span className="relative">Photo</span>
+      <span
+        className="relative bg-clip-text"
+        style={
+          reduce
+            ? { color: "oklch(0.96 0.10 90)" }
+            : {
+                color: "transparent",
+                backgroundImage:
+                  "linear-gradient(110deg, oklch(0.86 0.10 88) 0%, oklch(0.86 0.10 88) 35%, oklch(1 0.02 95) 48%, oklch(1 0.05 95) 52%, oklch(0.86 0.10 88) 65%, oklch(0.86 0.10 88) 100%)",
+                backgroundSize: "250% 100%",
+                WebkitBackgroundClip: "text",
+                backgroundClip: "text",
+                animation: "photo-shine 2.4s linear infinite",
+              }
+        }
+      >
+        Photo
+        <style>{`@keyframes photo-shine { 0% { background-position: 200% 0; } 100% { background-position: -50% 0; } }`}</style>
+      </span>
     </motion.span>
   );
 }
