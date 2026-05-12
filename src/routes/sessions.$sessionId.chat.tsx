@@ -707,8 +707,14 @@ function ChatPage() {
         <>
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
             {messages.length === 0 ? (
-              <div className="mt-16 text-center text-sm text-mist">
-                No messages yet. Say salam to your team.
+              <div className="mt-12 mx-auto max-w-sm rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.04] to-transparent backdrop-blur-xl px-6 py-10 text-center">
+                <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-[var(--emerald-core)]/40 to-[var(--gold)]/20 glow-emerald-sm">
+                  <Radio className="h-6 w-6 text-pearl" />
+                </div>
+                <h3 className="mt-4 font-display text-xl text-pearl">The room is open.</h3>
+                <p className="mt-1 text-sm text-mist">
+                  Drop a salam, share the game plan, or fire a voice note to ignite the squad.
+                </p>
               </div>
             ) : (
               <ul className="space-y-3">
