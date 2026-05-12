@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -13,10 +13,19 @@ import {
   Radio,
   Trophy,
   ChevronRight,
+  Share2,
+  Navigation,
+  LogIn,
+  LogOut,
+  CheckCircle2,
+  CircleDot,
+  Flag,
 } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { transitions, tapStrong } from "@/lib/motion";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/sessions_/$sessionId/info")({
   beforeLoad: async () => {
@@ -55,11 +64,50 @@ function SessionInfoPage() {
   const [hostAvatar, setHostAvatar] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now());
+  const [me, setMe] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
+  }, []);
+
+  // Hydrate participants from DB
+  async function reloadParticipants(hostId: string | null) {
+    const { data: parts } = await supabase
+      .from("session_participants")
+      .select("user_id, status")
+      .eq("session_id", sessionId)
+      .in("status", ["joined", "attended"]);
+
+    const ids = Array.from(new Set((parts ?? []).map((p) => p.user_id)));
+    const profileMap = new Map<string, { display_name: string | null; avatar_url: string | null }>();
+    if (ids.length) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id, display_name, avatar_url")
+        .in("id", ids);
+      for (const p of profs ?? []) {
+        profileMap.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url });
+      }
+    }
+    setParticipants(
+      (parts ?? []).map((p) => {
+        const prof = profileMap.get(p.user_id);
+        return {
+          user_id: p.user_id,
+          status: p.status,
+          display_name: prof?.display_name ?? null,
+          avatar_url: prof?.avatar_url ?? null,
+          is_host: p.user_id === hostId,
+        };
+      }),
+    );
+  }
 
   useEffect(() => {
     let active = true;
@@ -84,44 +132,125 @@ function SessionInfoPage() {
         }
       }
 
-      const { data: parts } = await supabase
-        .from("session_participants")
-        .select("user_id, status")
-        .eq("session_id", sessionId)
-        .in("status", ["joined", "attended"]);
-
-      const ids = Array.from(new Set((parts ?? []).map((p) => p.user_id)));
-      let profileMap = new Map<string, { display_name: string | null; avatar_url: string | null }>();
-      if (ids.length) {
-        const { data: profs } = await supabase
-          .from("profiles")
-          .select("id, display_name, avatar_url")
-          .in("id", ids);
-        for (const p of profs ?? []) {
-          profileMap.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url });
-        }
-      }
-
-      if (active) {
-        setParticipants(
-          (parts ?? []).map((p) => {
-            const prof = profileMap.get(p.user_id);
-            return {
-              user_id: p.user_id,
-              status: p.status,
-              display_name: prof?.display_name ?? null,
-              avatar_url: prof?.avatar_url ?? null,
-              is_host: p.user_id === s?.host_id,
-            };
-          }),
-        );
-        setLoading(false);
-      }
+      await reloadParticipants(s?.host_id ?? null);
+      if (active) setLoading(false);
     })();
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
+
+  // Realtime: subscribe to session_participants changes for this session
+  useEffect(() => {
+    if (!session) return;
+    const channel = supabase
+      .channel(`session-info:${sessionId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_participants",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        () => {
+          reloadParticipants(session.host_id ?? null);
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "sessions",
+          filter: `id=eq.${sessionId}`,
+        },
+        (payload) => {
+          setSession((prev) => (prev ? { ...prev, ...(payload.new as any) } : prev));
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, session?.host_id]);
+
+  const myStatus = useMemo(
+    () => (me ? participants.find((p) => p.user_id === me)?.status ?? null : null),
+    [participants, me],
+  );
+  const isHost = !!(me && session?.host_id && me === session.host_id);
+  const joined = myStatus === "joined" || myStatus === "attended";
+  const isFull = !!(session?.capacity && participants.length >= session.capacity);
+
+  async function handleJoin() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.rpc("join_session", { _session_id: sessionId });
+      if (error) throw error;
+      toast.success("You're in. See you on the pitch.");
+      await reloadParticipants(session?.host_id ?? null);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not join session");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleLeave() {
+    if (busy || !me) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase
+        .from("session_participants")
+        .update({ status: "cancelled" })
+        .eq("session_id", sessionId)
+        .eq("user_id", me);
+      if (error) throw error;
+      toast.success("You've left this session.");
+      await reloadParticipants(session?.host_id ?? null);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not leave session");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleShare() {
+    const url = `${window.location.origin}/sessions/${sessionId}/info`;
+    const shareData = {
+      title: session?.title ?? "ILWIR Session",
+      text: `Join us: ${session?.title ?? "ILWIR Session"}`,
+      url,
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+        return;
+      }
+    } catch {
+      // fall through to clipboard
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Session link copied.");
+    } catch {
+      toast.error("Couldn't copy link.");
+    }
+  }
+
+  function openInMaps() {
+    const q = encodeURIComponent(session?.venue_address ?? session?.venue_name ?? "");
+    if (!q) return;
+    const isApple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+    const url = isApple
+      ? `https://maps.apple.com/?q=${q}`
+      : `https://www.google.com/maps/search/?api=1&query=${q}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
 
   if (loading) {
     return (
@@ -148,6 +277,7 @@ function SessionInfoPage() {
   }
 
   const isLive = session.status === "live";
+  const isCompleted = session.status === "completed";
   const startMs = session.start_at ? new Date(session.start_at).getTime() : null;
   const diffMs = startMs ? startMs - now : null;
   const countdown = formatCountdown(diffMs);
@@ -165,8 +295,14 @@ function SessionInfoPage() {
       })
     : null;
 
+  const stage: "scheduled" | "live" | "completed" = isCompleted
+    ? "completed"
+    : isLive
+      ? "live"
+      : "scheduled";
+
   return (
-    <div data-tab-accent="chats" className="relative min-h-screen bg-background pb-20">
+    <div data-tab-accent="chats" className="relative min-h-screen bg-background pb-32">
       {/* Ambient glow */}
       <div
         aria-hidden
@@ -204,6 +340,15 @@ function SessionInfoPage() {
               {session.title ?? "Session"}
             </h1>
           </div>
+          <motion.button
+            whileTap={tapStrong}
+            transition={transitions.spring}
+            onClick={handleShare}
+            className="grid h-10 w-10 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl backdrop-blur-xl"
+            aria-label="Share session"
+          >
+            <Share2 className="h-4 w-4" />
+          </motion.button>
           <Link
             to="/sessions/$sessionId"
             params={{ sessionId }}
@@ -259,6 +404,9 @@ function SessionInfoPage() {
               <Crown className="h-3 w-3 text-[var(--gold)]" />
             </div>
           )}
+
+          {/* Status timeline */}
+          <StatusTimeline stage={stage} />
         </motion.section>
 
         {/* Detail tiles */}
@@ -289,18 +437,33 @@ function SessionInfoPage() {
           />
         </section>
 
-        {/* Address */}
-        {session.venue_address && (
+        {/* Address with Open in Maps */}
+        {(session.venue_address || session.venue_name) && (
           <motion.section
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ ...transitions.spring, delay: 0.05 }}
             className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xl"
           >
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
-              Address
-            </p>
-            <p className="mt-1 text-sm text-pearl">{session.venue_address}</p>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
+                  Address
+                </p>
+                <p className="mt-1 text-sm text-pearl">
+                  {session.venue_address ?? session.venue_name}
+                </p>
+              </div>
+              <motion.button
+                whileTap={tapStrong}
+                transition={transitions.spring}
+                onClick={openInMaps}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--emerald-glow)]/30 bg-[var(--emerald-core)]/15 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--emerald-glow)]"
+              >
+                <Navigation className="h-3.5 w-3.5" />
+                Maps
+              </motion.button>
+            </div>
           </motion.section>
         )}
 
@@ -310,6 +473,13 @@ function SessionInfoPage() {
             <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
               Squad ({participants.length})
             </p>
+            <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] text-[var(--emerald-glow)]">
+              <span className="relative inline-flex h-1.5 w-1.5">
+                <span className="absolute inset-0 animate-ping rounded-full bg-[var(--emerald-glow)] opacity-70" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--emerald-glow)]" />
+              </span>
+              Live
+            </span>
           </div>
           {participants.length === 0 ? (
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center backdrop-blur-xl">
@@ -320,6 +490,7 @@ function SessionInfoPage() {
               {participants.map((p, i) => (
                 <motion.li
                   key={p.user_id}
+                  layout
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ ...transitions.spring, delay: Math.min(i * 0.02, 0.2) }}
@@ -339,6 +510,11 @@ function SessionInfoPage() {
                       {p.is_host && (
                         <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
                           <Crown className="h-2.5 w-2.5" /> Host
+                        </span>
+                      )}
+                      {p.user_id === me && (
+                        <span className="inline-flex items-center rounded-full bg-[var(--emerald-core)]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--emerald-glow)]">
+                          You
                         </span>
                       )}
                     </div>
@@ -367,6 +543,119 @@ function SessionInfoPage() {
           </Link>
         </motion.div>
       </main>
+
+      {/* Sticky join/leave action bar */}
+      {!isCompleted && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-background/85 px-4 py-3 backdrop-blur-2xl">
+          <div className="mx-auto flex max-w-screen-md items-center gap-2">
+            <motion.button
+              whileTap={tapStrong}
+              transition={transitions.spring}
+              onClick={handleShare}
+              className="grid h-12 w-12 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl"
+              aria-label="Share"
+            >
+              <Share2 className="h-4 w-4" />
+            </motion.button>
+            {isHost ? (
+              <div className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/10 px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--gold)]">
+                <Crown className="h-3.5 w-3.5" /> You're hosting
+              </div>
+            ) : joined ? (
+              <motion.button
+                whileTap={tapStrong}
+                transition={transitions.spring}
+                onClick={handleLeave}
+                disabled={busy}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl disabled:opacity-60"
+              >
+                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
+                Leave session
+              </motion.button>
+            ) : (
+              <motion.button
+                whileTap={tapStrong}
+                transition={transitions.spring}
+                onClick={handleJoin}
+                disabled={busy || isFull}
+                className={cn(
+                  "flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-onyx disabled:opacity-60",
+                  isFull
+                    ? "bg-white/10 text-mist"
+                    : "bg-gradient-to-r from-[var(--emerald-core)] to-[var(--emerald-glow)] glow-emerald-sm",
+                )}
+              >
+                {busy ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <LogIn className="h-3.5 w-3.5" />
+                )}
+                {isFull ? "Session full · Join waitlist" : "Join session"}
+              </motion.button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatusTimeline({ stage }: { stage: "scheduled" | "live" | "completed" }) {
+  const steps: { id: typeof stage; label: string; icon: typeof CircleDot }[] = [
+    { id: "scheduled", label: "Scheduled", icon: CircleDot },
+    { id: "live", label: "Live", icon: Radio },
+    { id: "completed", label: "Completed", icon: Flag },
+  ];
+  const currentIdx = steps.findIndex((s) => s.id === stage);
+  return (
+    <div className="mt-5 rounded-2xl border border-white/10 bg-onyx/40 p-3">
+      <div className="relative flex items-center justify-between">
+        <span
+          aria-hidden
+          className="absolute left-3 right-3 top-1/2 h-0.5 -translate-y-1/2 bg-white/10"
+        />
+        <span
+          aria-hidden
+          className="absolute left-3 top-1/2 h-0.5 -translate-y-1/2 bg-gradient-to-r from-[var(--emerald-core)] to-[var(--emerald-glow)] transition-[width] duration-500"
+          style={{ width: `calc(${currentIdx === 0 ? 0 : currentIdx === 1 ? 50 : 100}% - 1.5rem)` }}
+        />
+        {steps.map((s, i) => {
+          const passed = i < currentIdx;
+          const active = i === currentIdx;
+          const Icon = passed ? CheckCircle2 : s.icon;
+          return (
+            <div key={s.id} className="relative flex flex-col items-center gap-1.5">
+              <span
+                className={cn(
+                  "grid h-8 w-8 place-items-center rounded-full border backdrop-blur-xl transition-colors",
+                  active
+                    ? "border-[var(--emerald-glow)]/60 bg-gradient-to-br from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm"
+                    : passed
+                      ? "border-[var(--emerald-glow)]/40 bg-[var(--emerald-core)]/30 text-[var(--emerald-glow)]"
+                      : "border-white/10 bg-white/[0.03] text-mist",
+                )}
+              >
+                {active && s.id === "live" ? (
+                  <span className="relative inline-flex h-2 w-2">
+                    <span className="absolute inset-0 animate-ping rounded-full bg-onyx opacity-70" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-onyx" />
+                  </span>
+                ) : (
+                  <Icon className="h-3.5 w-3.5" />
+                )}
+              </span>
+              <span
+                className={cn(
+                  "text-[9px] font-bold uppercase tracking-[0.18em]",
+                  active ? "text-pearl" : passed ? "text-[var(--emerald-glow)]" : "text-mist",
+                )}
+              >
+                {s.label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
