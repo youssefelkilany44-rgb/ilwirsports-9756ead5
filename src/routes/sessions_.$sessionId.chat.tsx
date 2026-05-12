@@ -515,13 +515,27 @@ function ChatPage() {
     setText("");
   }
 
-  async function sendImage(file: File) {
+  const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+  const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
+  async function sendImage(file: File, retryId?: string) {
     if (!meId) return;
-    if (file.size > 8 * 1024 * 1024) {
+    // Client-side validation
+    const type = file.type || "";
+    if (!ALLOWED_IMAGE_TYPES.includes(type)) {
+      toast.error("Unsupported image type. Use JPG, PNG, WEBP or GIF.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
       toast.error("Image too large (max 8MB)");
       return;
     }
-    const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
+    if (file.size === 0) {
+      toast.error("Image is empty");
+      return;
+    }
+
+    const ext = (type.split("/")[1] ?? "jpg").replace("jpeg", "jpg");
     const path = `${sessionId}/${meId}/${crypto.randomUUID()}.${ext}`;
 
     // Read dimensions
@@ -536,21 +550,25 @@ function ChatPage() {
       img.src = url;
     });
 
-    const up = await supabase.storage.from("chat-media").upload(path, file, {
-      contentType: file.type || "image/jpeg",
-    });
-    if (up.error) {
-      toast.error(up.error.message);
-      return;
-    }
-    // Bucket is private — issue a long-lived signed URL (10 years).
+    const fail = (reason: string) => {
+      toast.error(reason);
+      setFailedUploads((prev) => {
+        const id = retryId ?? crypto.randomUUID();
+        const next = prev.filter((u) => u.id !== id);
+        return [...next, { id, file, reason }];
+      });
+    };
+
+    const up = await supabase.storage
+      .from("chat-media")
+      .upload(path, file, { contentType: type });
+    if (up.error) return fail(up.error.message);
+
     const { data: signed, error: signErr } = await supabase.storage
       .from("chat-media")
       .createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
-    if (signErr || !signed) {
-      toast.error(signErr?.message ?? "Could not sign media URL");
-      return;
-    }
+    if (signErr || !signed) return fail(signErr?.message ?? "Could not sign media URL");
+
     const { error } = await supabase.from("session_chat_messages").insert({
       session_id: sessionId,
       user_id: meId,
@@ -559,7 +577,10 @@ function ChatPage() {
       media_width: dims.w,
       media_height: dims.h,
     });
-    if (error) toast.error(error.message);
+    if (error) return fail(error.message);
+
+    // Success — clear retry entry
+    if (retryId) setFailedUploads((prev) => prev.filter((u) => u.id !== retryId));
   }
 
   async function sendVoice(blob: Blob, durationMs: number) {
