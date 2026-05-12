@@ -650,12 +650,37 @@ function SessionRow({
   s,
   highlighted,
   innerRef,
+  chatEligible,
+  unread,
 }: {
   s: any;
   highlighted?: boolean;
   innerRef?: React.Ref<HTMLDivElement>;
+  chatEligible?: boolean;
+  unread?: number;
 }) {
-  return <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} />;
+  return (
+    <div className="relative">
+      <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} />
+      {chatEligible && (
+        <>
+          {/* Full-card overlay link: tapping a joined/hosted row routes
+              straight to the session chat thread, no detail page detour. */}
+          <Link
+            to="/sessions/$sessionId/chat"
+            params={{ sessionId: s.id }}
+            aria-label={`Open chat for ${s.title ?? "session"}${unread ? `, ${unread} unread` : ""}`}
+            className="absolute inset-0 z-10 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+          />
+          {unread ? (
+            <span className="pointer-events-none absolute right-3 top-3 z-20 inline-grid h-5 min-w-5 place-items-center rounded-full bg-[var(--emerald-glow)] px-1.5 text-[10px] font-bold text-onyx shadow-[0_0_12px_-2px_var(--emerald-glow)]">
+              {unread > 9 ? "9+" : unread}
+            </span>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -856,6 +881,8 @@ function SessionsList({
                 s={s}
                 highlighted={highlight === s.id}
                 innerRef={highlight === s.id ? highlightRef : undefined}
+                chatEligible={eligibleIds.includes(s.id)}
+                unread={unreadMap[s.id] ?? 0}
               />
             </div>
           );
