@@ -278,12 +278,20 @@ function OnboardingPage() {
 
     const { error: pErr } = await supabase
       .from("profiles")
-      .update({ jersey_size: picked.size, onboarded: true })
+      .update({ onboarded: true })
       .eq("id", userId);
     if (pErr) {
       completing.current = false;
       setBusy(false);
       return toast.error(pErr.message);
+    }
+    const { error: ppErr } = await supabase
+      .from("profiles_private")
+      .upsert({ id: userId, jersey_size: picked.size }, { onConflict: "id" });
+    if (ppErr) {
+      completing.current = false;
+      setBusy(false);
+      return toast.error(ppErr.message);
     }
     const { data: sports } = await supabase
       .from("sports")
