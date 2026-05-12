@@ -4,19 +4,26 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { motion, LayoutGroup } from "framer-motion";
-import { Search, Plus, MapPinned, Loader2, Moon } from "lucide-react";
+import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
+import { Search, MapPinned, Loader2, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { useGeoStore } from "@/lib/geo";
-import { useDistanceStore, type DistancePrecision, type DistanceUnit } from "@/lib/distance";
+import { useDistanceStore } from "@/lib/distance";
 import { supabase } from "@/integrations/supabase/client";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { useScrollFps } from "@/lib/perf";
-import { withAuthFallback, withAuthFallbackArray } from "@/lib/query-client";
+import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
+import {
+  SessionsFilterSheet,
+  DEFAULT_FILTERS,
+  activeFilterCount,
+  type SessionsFilterValues,
+} from "@/components/sessions/SessionsFilterSheet";
+import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -36,40 +43,16 @@ export const Route = createFileRoute("/_tabs/sessions")({
   component: SessionsPage,
 });
 
-const FEE_OPTIONS = [
-  { v: "any", label: "All" },
-  { v: "free", label: "Free" },
-  { v: "paid", label: "Paid" },
-] as const;
 const WHEN_OPTIONS = [
   { v: "any", label: "Anytime" },
   { v: "today", label: "Today" },
   { v: "tomorrow", label: "Tomorrow" },
   { v: "week", label: "This week" },
 ] as const;
-const SKILL_OPTIONS = [
-  { v: "any", label: "All skills" },
-  { v: "beginner", label: "Beginner" },
-  { v: "intermediate", label: "Intermediate" },
-  { v: "advanced", label: "Advanced" },
-  { v: "pro", label: "Pro" },
-] as const;
-const GENDER_OPTIONS = [
-  { v: "any", label: "Mixed" },
-  { v: "male", label: "Men" },
-  { v: "female", label: "Women" },
-] as const;
-const VISIBILITY_OPTIONS = [
-  { v: "any", label: "All access" },
-  { v: "public", label: "Public" },
-  { v: "club", label: "Club" },
-] as const;
-const DISTANCE_OPTIONS = [
-  { v: 5, label: "5 km" },
-  { v: 10, label: "10 km" },
-  { v: 25, label: "25 km" },
-  { v: 50, label: "50 km" },
-  { v: 100, label: "100 km" },
+const FEE_OPTIONS = [
+  { v: "any", label: "All" },
+  { v: "free", label: "Free" },
+  { v: "paid", label: "Paid" },
 ] as const;
 
 function SessionsPage() {
@@ -78,18 +61,24 @@ function SessionsPage() {
   const [sportId, setSportId] = useState<string | null>(null);
   const [fee, setFee] = useState<"any" | "free" | "paid">("any");
   const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">("any");
-  const [skill, setSkill] = useState<"any" | "beginner" | "intermediate" | "advanced" | "pro">("any");
-  const [gender, setGender] = useState<"any" | "male" | "female">("any");
-  const [visibility, setVisibility] = useState<"any" | "public" | "club">("any");
-  const [radiusKm, setRadiusKm] = useState<number>(50);
-  const [barakah, setBarakah] = useState<boolean>(false);
-  const [liveOnly, setLiveOnly] = useState<boolean>(false);
-  const [moreOpen, setMoreOpen] = useState<boolean>(false);
+  const [filters, setFilters] = useState<SessionsFilterValues>(DEFAULT_FILTERS);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [showMap, setShowMap] = useState(false);
-  const [sortMode, setSortMode] = useState<"soonest" | "nearest">("soonest");
   const distancePrefs = useDistanceStore();
   const highlightRef = useRef<HTMLDivElement | null>(null);
+
+  // Mirror the sheet's distance display picks into the global distance store
+  // so cards format their distance the same way.
+  useEffect(() => {
+    if (distancePrefs.unit !== filters.distanceUnit) distancePrefs.setUnit(filters.distanceUnit);
+    if (distancePrefs.precision !== filters.distancePrecision) distancePrefs.setPrecision(filters.distancePrecision);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters.distanceUnit, filters.distancePrecision]);
+
+  const { skill, gender, visibility, radiusKm, sortMode, barakah, liveOnly } = filters;
+  const setGender = (v: SessionsFilterValues["gender"]) => setFilters((p) => ({ ...p, gender: v }));
+  const activeAdvanced = activeFilterCount(filters);
 
   useEffect(() => {
     if (geo.status === "idle") geo.request();
@@ -117,7 +106,7 @@ function SessionsPage() {
   }, [sportSlug, sports]);
   useEffect(() => {
     if (skillFromUrl && ["beginner", "intermediate", "advanced", "pro"].includes(skillFromUrl)) {
-      setSkill(skillFromUrl as any);
+      setFilters((p) => ({ ...p, skill: skillFromUrl as any }));
     }
   }, [skillFromUrl]);
   useEffect(() => {
@@ -349,8 +338,9 @@ function SessionsPage() {
           </button>
         </div>
 
+        {/* Sport selector — primary, scrollable, single row */}
         <LayoutGroup id="sessions-filters">
-          <PillRow>
+          <PillRow className="mt-4">
             <Pill groupId="sport" active={!sportId} onClick={() => setSportId(null)}>
               All sports
             </Pill>
@@ -366,133 +356,53 @@ function SessionsPage() {
             ))}
           </PillRow>
 
-          <PillRow className="mt-2">
-            {WHEN_OPTIONS.map((o) => (
-              <Pill groupId="when" key={o.v} active={when === o.v} onClick={() => setWhen(o.v)}>
-                {o.label}
-              </Pill>
-            ))}
-            <Divider />
-            {FEE_OPTIONS.map((o) => (
-              <Pill groupId="fee" key={o.v} active={fee === o.v} onClick={() => setFee(o.v)}>
-                {o.label}
-              </Pill>
-            ))}
-          </PillRow>
-
-          <PillRow className="mt-2">
-            {SKILL_OPTIONS.map((o) => (
-              <Pill
-                groupId="skill"
-                key={o.v}
-                active={skill === o.v}
-                onClick={() => setSkill(o.v as any)}
-              >
-                {o.label}
-              </Pill>
-            ))}
-            <Divider />
-            {GENDER_OPTIONS.map((o) => (
-              <Pill
-                groupId="gender"
-                key={o.v}
-                active={gender === o.v}
-                onClick={() => setGender(o.v as any)}
-              >
-                {o.label}
-              </Pill>
-            ))}
-          </PillRow>
-
-          <PillRow className="mt-2">
-            <Pill
-              groupId="sort"
-              active={sortMode === "soonest"}
-              onClick={() => setSortMode("soonest")}
-            >
-              Soonest
-            </Pill>
-            <Pill
-              groupId="sort"
-              active={sortMode === "nearest"}
-              onClick={() => setSortMode("nearest")}
-            >
-              Nearest
-            </Pill>
-            <Divider />
-            {(["auto", "km", "mi"] as DistanceUnit[]).map((u) => (
-              <Pill
-                groupId="dist-unit"
-                key={u}
-                active={distancePrefs.unit === u}
-                onClick={() => distancePrefs.setUnit(u)}
-              >
-                {u === "auto" ? "Auto" : u.toUpperCase()}
-              </Pill>
-            ))}
-            <Divider />
-            {([0.1, 0.5, 1] as DistancePrecision[]).map((p) => (
-              <Pill
-                groupId="dist-precision"
-                key={p}
-                active={distancePrefs.precision === p}
-                onClick={() => distancePrefs.setPrecision(p)}
-              >
-                ±{p} km
-              </Pill>
-            ))}
-          </PillRow>
-
-          <PillRow className="mt-2">
-            {DISTANCE_OPTIONS.map((o) => (
-              <Pill
-                groupId="distance"
-                key={o.v}
-                active={radiusKm === o.v}
-                onClick={() => setRadiusKm(o.v)}
-              >
-                {o.label}
-              </Pill>
-            ))}
-            <Divider />
-            <Pill
-              groupId="live"
-              active={liveOnly}
-              onClick={() => setLiveOnly((v) => !v)}
-            >
-              Has slots
-            </Pill>
-            <Pill
-              groupId="barakah"
-              active={barakah}
-              onClick={() => setBarakah((v) => !v)}
-              tone="gold"
-            >
-              <Moon className="mr-1 inline h-3 w-3" /> Barakah
-            </Pill>
-            <Pill
-              groupId="more"
-              active={moreOpen}
-              onClick={() => setMoreOpen((v) => !v)}
-            >
-              {moreOpen ? "Less" : "More"}
-            </Pill>
-          </PillRow>
-
-          {moreOpen && (
-            <PillRow className="mt-2">
-              {VISIBILITY_OPTIONS.map((o) => (
-                <Pill
-                  groupId="visibility"
-                  key={o.v}
-                  active={visibility === o.v}
-                  onClick={() => setVisibility(o.v as any)}
-                >
+          {/* Smart bar — only essentials inline. Everything else lives in
+              the Filters drawer to keep the surface breathable. */}
+          <div className="mt-3 flex items-center gap-2">
+            <PillRow className="flex-1">
+              {WHEN_OPTIONS.map((o) => (
+                <Pill groupId="when" key={o.v} active={when === o.v} onClick={() => setWhen(o.v)}>
+                  {o.label}
+                </Pill>
+              ))}
+              <Divider />
+              {FEE_OPTIONS.map((o) => (
+                <Pill groupId="fee" key={o.v} active={fee === o.v} onClick={() => setFee(o.v)}>
                   {o.label}
                 </Pill>
               ))}
             </PillRow>
-          )}
+            <button
+              type="button"
+              onClick={() => setFilterSheetOpen(true)}
+              aria-label="Open filters"
+              className={cn(
+                "relative grid h-10 shrink-0 place-items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold uppercase tracking-[0.18em] transition active:scale-[0.96]",
+                activeAdvanced > 0
+                  ? "border-[var(--border-active-emerald,_color-mix(in_oklab,var(--emerald-glow)_60%,transparent))] bg-emerald-core/15 text-emerald-glow shadow-[0_0_22px_-8px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
+                  : "border-border bg-card text-pearl/85",
+              )}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                Filters
+              </span>
+              <AnimatePresence>
+                {activeAdvanced > 0 && (
+                  <motion.span
+                    key={activeAdvanced}
+                    initial={{ scale: 0, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0, opacity: 0 }}
+                    transition={{ type: "spring", stiffness: 380, damping: 26 }}
+                    className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[9px] font-bold text-onyx shadow-[0_0_12px_-2px_color-mix(in_oklab,var(--gold)_60%,transparent)]"
+                  >
+                    {activeAdvanced}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </button>
+          </div>
         </LayoutGroup>
 
         {showMap && geo.lat != null && geo.lng != null && (
@@ -519,13 +429,14 @@ function SessionsPage() {
         hasNextPage={!!hasNextPage}
       />
 
-      <Link
-        to="/sessions/new"
-        className="fixed bottom-[calc(var(--bottom-nav-h)+1rem)] right-5 z-40 grid h-14 w-14 place-items-center rounded-full bg-gradient-emerald text-primary-foreground glow-emerald-md premium-shine transition-transform duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:scale-[1.04] active:scale-[0.94]"
-        aria-label="Create session"
-      >
-        <Plus className="h-6 w-6" />
-      </Link>
+      <SessionsFilterSheet
+        open={filterSheetOpen}
+        onOpenChange={setFilterSheetOpen}
+        values={filters}
+        onChange={setFilters}
+      />
+
+      <SessionsCreateFab />
     </div>
   );
 }
