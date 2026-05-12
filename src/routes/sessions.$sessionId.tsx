@@ -260,13 +260,16 @@ export function SessionDetailPage() {
         open={joinedScene === "joined"}
         tone="emerald"
         eyebrow="You're in"
-        title="Step on the pitch."
-        subtitle="Bismillah — your spot is locked. The squad is waiting in the chat."
+        title="Bismillah — your spot is locked."
+        subtitle="The squad is waiting. Bringing you to Your Sessions…"
         icon={Trophy}
-        autoCloseMs={1700}
+        autoCloseMs={2200}
         onDone={() => {
           setJoinedScene(null);
-          navigate({ to: "/sessions/$sessionId/chat", params: { sessionId } });
+          navigate({
+            to: "/sessions/mine",
+            search: { tab: "active", highlight: sessionId },
+          });
         }}
       />
       <CompletionScene
@@ -276,8 +279,14 @@ export function SessionDetailPage() {
         title="You're next in line."
         subtitle="We'll ping you the moment a spot opens. Stay warm."
         icon={Clock}
-        autoCloseMs={1700}
-        onDone={() => setJoinedScene(null)}
+        autoCloseMs={2000}
+        onDone={() => {
+          setJoinedScene(null);
+          navigate({
+            to: "/sessions/mine",
+            search: { tab: "upcoming", highlight: sessionId },
+          });
+        }}
       />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <Link to="/sessions" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist">
