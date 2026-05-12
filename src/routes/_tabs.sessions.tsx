@@ -535,11 +535,24 @@ function SessionsPage() {
         )}
       </section>
 
+      {/* Screen-reader announcement of result counts and loading state */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {isLoading
+          ? "Loading sessions"
+          : list.length === 0
+            ? "No sessions match your filters"
+            : `${list.length} ${list.length === 1 ? "session" : "sessions"} shown${
+                activeAdvanced > 0 ? `, ${activeAdvanced} filters active` : ""
+              }${isFetchingNextPage ? ", loading more" : ""}`}
+      </p>
+
       <SessionsList
         list={list}
         rawCount={(data?.pages ?? []).reduce((n: number, p: any) => n + (p?.items?.length ?? 0), 0)}
         genderFilter={gender}
         onClearGender={() => setGender("any")}
+        onResetFilters={() => setFilters(DEFAULT_FILTERS)}
+        activeAdvanced={activeAdvanced}
         isLoading={isLoading}
         highlight={highlight ?? null}
         highlightRef={highlightRef}
@@ -548,12 +561,14 @@ function SessionsPage() {
         hasNextPage={!!hasNextPage}
       />
 
-      <SessionsFilterSheet
-        open={filterSheetOpen}
-        onOpenChange={setFilterSheetOpen}
-        values={filters}
-        onChange={setFilters}
-      />
+      <div id="sessions-filter-sheet">
+        <SessionsFilterSheet
+          open={filterSheetOpen}
+          onOpenChange={setFilterSheetOpen}
+          values={filters}
+          onChange={setFilters}
+        />
+      </div>
 
       <SessionsCreateFab />
     </div>
