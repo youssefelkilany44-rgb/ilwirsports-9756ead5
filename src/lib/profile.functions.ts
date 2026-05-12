@@ -32,7 +32,7 @@ function weekStartIso(d = new Date()) {
   return start.toISOString().slice(0, 10);
 }
 
-async function fetchIdentityCore(supabase: any, userId: string) {
+export async function fetchIdentityCore(supabase: any, userId: string) {
   const sinceIso = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
 
   const [
