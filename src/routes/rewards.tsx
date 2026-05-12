@@ -243,3 +243,54 @@ function estimateXpToLevel(target: number): number {
   for (let i = 1; i < target; i++) { acc += need; need = Math.round(need * 1.25); }
   return acc;
 }
+
+function HistoryList({ items }: { items: any[] }) {
+  const now = useNowTick();
+  return (
+    <ol className="relative divide-y divide-border/60">
+      {items.map((h: any) => {
+        const exp = h.expires_at ? new Date(h.expires_at) : null;
+        const msLeft = exp ? exp.getTime() - now : 0;
+        const expired = exp ? msLeft <= 0 : false;
+        const expiringSoon = !!exp && !expired && msLeft <= SOON_MS;
+        return (
+          <li key={h.reward_code} className={cn(
+            "flex items-center gap-3 px-4 py-3.5 transition",
+            expiringSoon && "bg-destructive/5",
+          )}>
+            <div className={cn(
+              "grid h-10 w-10 place-items-center rounded-xl text-onyx",
+              expired ? "bg-card border border-border" : "bg-gradient-gold",
+            )}>
+              <Gift className={cn("h-4 w-4", expired && "text-mist")} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-display text-sm font-bold text-pearl">
+                {h.percent}% · {h.label}
+              </p>
+              <p className="text-[11px] text-mist">
+                Unlocked at Lv {h.level} · {fmtDate(h.unlocked_at)}
+                {exp && (
+                  <span className={cn("ml-1 font-mono tabular-nums", expired ? "text-destructive" : expiringSoon ? "text-destructive font-bold" : "text-mist")}>
+                    · {expired ? `Expired ${fmtDate(h.expires_at)}` : `${formatCountdown(msLeft)} left`}
+                  </span>
+                )}
+              </p>
+            </div>
+            {expiringSoon && (
+              <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-destructive/50 bg-destructive/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-destructive animate-pulse">
+                <AlertTriangle className="h-3 w-3" /> Soon
+              </span>
+            )}
+            <span className={cn(
+              "rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest",
+              expired ? "border-border text-mist line-through" : expiringSoon ? "border-destructive/50 bg-destructive/10 text-destructive" : "border-gold/40 bg-gold/10 text-gold",
+            )}>
+              {h.reward_code}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
