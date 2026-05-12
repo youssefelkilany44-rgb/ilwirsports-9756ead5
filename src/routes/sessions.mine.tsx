@@ -248,10 +248,12 @@ function SessionHubCard({
   session: s,
   highlight,
   bucket,
+  motivational: motivationalProp,
 }: {
   session: any;
   highlight?: boolean;
   bucket: TabId;
+  motivational?: string;
 }) {
   const start = new Date(s.start_at);
   const sportName = s.sports?.name ?? s.sport_name ?? "Sport";
@@ -264,9 +266,9 @@ function SessionHubCard({
     "Squad Almost Complete",
   ];
   const motivational =
-    motivationalLabels[
-      Math.abs(hash(s.id)) % motivationalLabels.length
-    ];
+    motivationalProp ??
+    motivationalLabels[Math.abs(hash(s.id)) % motivationalLabels.length];
+
 
   return (
     <Link
