@@ -31,7 +31,7 @@ import {
 import { TypingDots } from "@/components/chat/TypingDots";
 import { reconcileUnread, seedSeen } from "@/lib/chat-unread";
 
-export const Route = createFileRoute("/sessions/$sessionId/chat")({
+export const Route = createFileRoute("/sessions_/$sessionId/chat")({
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getSession();
