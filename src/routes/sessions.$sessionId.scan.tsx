@@ -7,6 +7,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { scanAttendance } from "@/lib/attendance.functions";
+import { XpCelebration } from "@/components/sessions/XpCelebration";
 
 export const Route = createFileRoute("/sessions/$sessionId/scan")({
   beforeLoad: async () => {
@@ -28,6 +29,7 @@ function ScannerPage() {
     name: string;
     already: boolean;
   } | null>(null);
+  const [celebrate, setCelebrate] = useState<{ name: string } | null>(null);
   const lastPayload = useRef<{ payload: string; at: number } | null>(null);
 
   const scan = useServerFn(scanAttendance);
@@ -46,6 +48,7 @@ function ScannerPage() {
       const r: any = await scan({ data: { session_id: sessionId, payload } });
       const name = r.participant?.profiles?.display_name ?? "Player";
       setLast({ name, already: !!r.already });
+      if (!r.already) setCelebrate({ name });
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate?.(60);
       }
@@ -90,6 +93,19 @@ function ScannerPage() {
 
   return (
     <div className="min-h-screen bg-onyx pb-10">
+      <XpCelebration
+        open={!!celebrate}
+        rewards={
+          celebrate
+            ? [
+                `${celebrate.name} earned +120 XP`,
+                "Squad attendance trust +1",
+                "Host streak protected",
+              ]
+            : []
+        }
+        onDone={() => setCelebrate(null)}
+      />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <Link
           to="/sessions/$sessionId"

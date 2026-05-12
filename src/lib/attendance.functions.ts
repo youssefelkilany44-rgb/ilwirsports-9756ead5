@@ -64,12 +64,24 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
       }
     }
 
+    // Short-lived rotating credential — TTL keeps the QR fresh and lets the
+    // client display a live countdown / scan-readiness indicator.
+    const ttlSec = 60;
+    const issuedAt = Date.now();
+    const expiresAt = issuedAt + ttlSec * 1000;
+    const nonce = Math.random().toString(36).slice(2, 10);
     return {
       unlocked,
       reason,
       participant_id: part.id,
-      payload: unlocked ? `ilwir://attend/${data.session_id}/${part.id}` : null,
+      payload: unlocked
+        ? `ilwir://attend/${data.session_id}/${part.id}?t=${issuedAt}&n=${nonce}`
+        : null,
       attended: part.status === "attended",
+      issued_at: issuedAt,
+      expires_at: expiresAt,
+      ttl_sec: ttlSec,
+      nonce,
     };
   });
 
@@ -91,7 +103,7 @@ export const scanAttendance = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     // Parse `ilwir://attend/{sessionId}/{participantId}` or just participantId
     const m = data.payload.match(
-      /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})/i,
+      /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})(?:\?[^\s]*)?/i,
     );
     let scannedSessionId: string;
     let participantId: string;

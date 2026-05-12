@@ -47,6 +47,8 @@ import { SessionAccessRequestsSection } from "@/components/sessions/SessionAcces
 import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionAccessRequestsSection";
 import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
 import { PaymentSelector } from "@/components/sessions/PaymentSelector";
+import { useSessionMotivations } from "@/hooks/use-session-motivations";
+import { Sparkles as SparklesIcon } from "lucide-react";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -123,6 +125,53 @@ export function SessionDetailPage() {
   const joinedCount = participants.filter((p) => p.status === "joined").length;
   const isHost = me?.id === s.host_id;
   const myPart = participants.find((p) => p.user_id === me?.id);
+
+  // ───── AI personalized motivational hero label
+  const { data: motivationData } = useSessionMotivations([
+    {
+      id: s.id,
+      title: s.title,
+      sport: s.sports?.name ?? null,
+      start_at: s.start_at,
+      capacity: s.capacity,
+      joined: joinedCount,
+      is_host: isHost,
+      status: s.status,
+    },
+  ]);
+  const heroMotivation = motivationData?.labels?.[s.id];
+
+  // ───── Realtime: flip QR pass + cards when payment is approved or
+  // venue confirmation lands. The QrAttendancePass also subscribes, but
+  // mirroring the invalidation here keeps the page-level state in sync.
+  useEffect(() => {
+    if (!me?.id) return;
+    const ch = supabase
+      .channel(`detail-${sessionId}-${me.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "participant_payments", filter: `session_id=eq.${sessionId}` },
+        (payload: any) => {
+          const row = payload.new ?? payload.old;
+          if (row?.user_id === me.id || isHost) {
+            qc.invalidateQueries({ queryKey: ["session", sessionId] });
+            qc.invalidateQueries({ queryKey: ["attendance-pass", sessionId] });
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "session_participants", filter: `session_id=eq.${sessionId}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ["session", sessionId] });
+          qc.invalidateQueries({ queryKey: ["attendance-pass", sessionId] });
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [me?.id, sessionId, qc, isHost]);
 
   async function doJoin() {
     setShowDua(false);
@@ -351,6 +400,12 @@ export function SessionDetailPage() {
           </div>
 
           <h2 className="mt-3 font-display text-2xl font-bold text-pearl">{s.title}</h2>
+          {heroMotivation && (
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+              <SparklesIcon className="h-3 w-3" />
+              {heroMotivation}
+            </p>
+          )}
           {s.description && (
             <p className="mt-2 text-sm leading-relaxed text-mist">{s.description}</p>
           )}

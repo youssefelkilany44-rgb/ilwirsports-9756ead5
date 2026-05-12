@@ -1,22 +1,104 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { motion, AnimatePresence } from "framer-motion";
-import { Loader2, ShieldCheck, CheckCircle2, Clock, Lock } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import {
+  Loader2,
+  ShieldCheck,
+  CheckCircle2,
+  Clock,
+  Lock,
+  RefreshCw,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyAttendancePass } from "@/lib/attendance.functions";
+import { supabase } from "@/integrations/supabase/client";
+import { XpCelebration } from "./XpCelebration";
 
 /**
- * Cinematic QR Attendance Pass — luxury sports credential.
- * Auto-fetches pass; renders different states based on lock reason.
+ * Cinematic QR Attendance Pass with live security indicators:
+ * - rotating short-lived credential (TTL countdown)
+ * - validation state (locked / pending / live / confirmed)
+ * - scan-readiness indicator + network status
+ * - realtime updates from participant_payments and session_participants
+ * - triggers XP celebration the moment status flips to "attended"
  */
 export function QrAttendancePass({ sessionId }: { sessionId: string }) {
   const fn = useServerFn(getMyAttendancePass);
-  const { data, isLoading } = useQuery({
+  const qc = useQueryClient();
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["attendance-pass", sessionId],
     queryFn: () => fn({ data: { session_id: sessionId } }),
     refetchInterval: 15_000,
   });
+
+  // ───── Realtime: receipt approval / venue confirmation / attendance flip
+  const [me, setMe] = useState<string | null>(null);
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
+  }, []);
+
+  useEffect(() => {
+    if (!me) return;
+    const ch = supabase
+      .channel(`pass-${sessionId}-${me}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "participant_payments",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload) => {
+          const row: any = payload.new ?? payload.old;
+          if (row?.user_id === me) {
+            refetch();
+            qc.invalidateQueries({ queryKey: ["session", sessionId] });
+            qc.invalidateQueries({ queryKey: ["my-sessions"] });
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "session_participants",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload: any) => {
+          if (payload.new?.user_id === me) {
+            refetch();
+            qc.invalidateQueries({ queryKey: ["session", sessionId] });
+          }
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [me, sessionId, refetch, qc]);
+
+  // ───── XP celebration trigger on status flip
+  const [celebrate, setCelebrate] = useState(false);
+  const prevAttendedRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    const prev = prevAttendedRef.current;
+    if (prev === false && data.attended) setCelebrate(true);
+    prevAttendedRef.current = data.attended;
+  }, [data]);
+
+  // ───── Auto-rotate the credential when TTL expires (live countdown)
+  useEffect(() => {
+    if (!data?.unlocked || !(data as any).expires_at) return;
+    const ms = Math.max(1000, (data as any).expires_at - Date.now() + 250);
+    const t = setTimeout(() => refetch(), ms);
+    return () => clearTimeout(t);
+  }, [data, refetch]);
 
   if (isLoading || !data) {
     return (
@@ -30,17 +112,18 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
 
   if (data.attended) {
     return (
-      <PassFrame tone="emerald">
-        <div className="grid h-20 w-20 place-items-center rounded-full bg-emerald-core/20">
-          <CheckCircle2 className="h-10 w-10 text-emerald-glow" />
-        </div>
-        <h3 className="mt-5 font-display text-xl font-bold text-pearl">
-          Attendance confirmed
-        </h3>
-        <p className="mt-2 text-sm text-mist">
-          Barakah maintained. XP secured.
-        </p>
-      </PassFrame>
+      <>
+        <PassFrame tone="emerald">
+          <div className="grid h-20 w-20 place-items-center rounded-full bg-emerald-core/20">
+            <CheckCircle2 className="h-10 w-10 text-emerald-glow" />
+          </div>
+          <h3 className="mt-5 font-display text-xl font-bold text-pearl">
+            Attendance confirmed
+          </h3>
+          <p className="mt-2 text-sm text-mist">Barakah maintained. XP secured.</p>
+        </PassFrame>
+        <XpCelebration open={celebrate} onDone={() => setCelebrate(false)} />
+      </>
     );
   }
 
@@ -48,15 +131,43 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
     return <LockedPass reason={data.reason as any} />;
   }
 
-  return <UnlockedPass payload={data.payload!} />;
+  return (
+    <UnlockedPass
+      payload={data.payload!}
+      issuedAt={(data as any).issued_at}
+      expiresAt={(data as any).expires_at}
+      ttlSec={(data as any).ttl_sec ?? 60}
+      isFetching={isFetching}
+      onRefresh={() => refetch()}
+    />
+  );
 }
 
-function UnlockedPass({ payload }: { payload: string }) {
+function UnlockedPass({
+  payload,
+  issuedAt,
+  expiresAt,
+  ttlSec,
+  isFetching,
+  onRefresh,
+}: {
+  payload: string;
+  issuedAt: number;
+  expiresAt: number;
+  ttlSec: number;
+  isFetching: boolean;
+  onRefresh: () => void;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const [online, setOnline] = useState(
+    typeof navigator !== "undefined" ? navigator.onLine : true,
+  );
 
   useEffect(() => {
     if (!canvasRef.current) return;
+    setReady(false);
     QRCode.toCanvas(canvasRef.current, payload, {
       width: 240,
       margin: 1,
@@ -64,6 +175,25 @@ function UnlockedPass({ payload }: { payload: string }) {
       errorCorrectionLevel: "H",
     }).then(() => setReady(true));
   }, [payload]);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 500);
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
+
+  const remainMs = Math.max(0, expiresAt - now);
+  const remainSec = Math.ceil(remainMs / 1000);
+  const pct = Math.max(0, Math.min(1, remainMs / (ttlSec * 1000)));
+  const expired = remainMs <= 0;
+  const scanReady = ready && online && !expired && !isFetching;
 
   return (
     <PassFrame tone="emerald">
@@ -75,11 +205,10 @@ function UnlockedPass({ payload }: { payload: string }) {
       </p>
 
       <div className="relative mt-5">
-        {/* Animated emerald glow border */}
         <motion.div
           aria-hidden
           className="absolute -inset-3 rounded-[2rem]"
-          animate={{ opacity: [0.4, 0.8, 0.4] }}
+          animate={{ opacity: expired ? 0.15 : [0.4, 0.8, 0.4] }}
           transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
           style={{
             background:
@@ -94,38 +223,129 @@ function UnlockedPass({ payload }: { payload: string }) {
           transition={{ duration: 24, repeat: Infinity, ease: "linear" }}
         />
         <div className="relative rounded-3xl bg-pearl p-5 shadow-elegant">
-          <canvas ref={canvasRef} className={ready ? "" : "opacity-0"} />
+          <canvas
+            ref={canvasRef}
+            className={`${ready ? "" : "opacity-0"} transition-opacity ${expired ? "opacity-30 blur-[2px]" : ""}`}
+          />
           {/* Scan line overlay */}
-          <motion.div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-5 top-5 h-[240px] overflow-hidden rounded-xl"
-          >
+          {!expired && (
             <motion.div
-              className="h-[2px] w-full"
-              style={{
-                background:
-                  "linear-gradient(90deg, transparent, oklch(0.78 0.16 160 / 0.7), transparent)",
-                boxShadow: "0 0 12px oklch(0.78 0.16 160)",
-              }}
-              animate={{ y: [0, 240, 0] }}
-              transition={{ duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
-            />
-          </motion.div>
+              aria-hidden
+              className="pointer-events-none absolute inset-x-5 top-5 h-[240px] overflow-hidden rounded-xl"
+            >
+              <motion.div
+                className="h-[2px] w-full"
+                style={{
+                  background:
+                    "linear-gradient(90deg, transparent, oklch(0.78 0.16 160 / 0.7), transparent)",
+                  boxShadow: "0 0 12px oklch(0.78 0.16 160)",
+                }}
+                animate={{ y: [0, 240, 0] }}
+                transition={{ duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
+              />
+            </motion.div>
+          )}
+          {expired && (
+            <button
+              onClick={onRefresh}
+              className="absolute inset-0 grid place-items-center rounded-3xl bg-pearl/80"
+            >
+              <span className="flex items-center gap-2 rounded-full bg-onyx px-4 py-2 text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-glow">
+                <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+                Refresh credential
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="mt-5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-glow">
-        <motion.span
-          className="h-2 w-2 rounded-full bg-emerald-glow"
-          animate={{ opacity: [1, 0.3, 1], scale: [1, 0.8, 1] }}
-          transition={{ duration: 1.6, repeat: Infinity }}
-        />
-        Live · ready to scan
+      {/* ───── Live security indicators */}
+      <div className="mt-5 w-full max-w-[280px] space-y-3">
+        {/* Countdown bar */}
+        <div>
+          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.24em]">
+            <span className="text-mist">Credential</span>
+            <span className={expired ? "text-destructive" : "text-emerald-glow"}>
+              {expired ? "Expired" : `Rotates in ${remainSec}s`}
+            </span>
+          </div>
+          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-onyx">
+            <motion.div
+              className="h-full rounded-full"
+              style={{
+                background: expired
+                  ? "oklch(0.6 0.2 25)"
+                  : "linear-gradient(90deg, oklch(0.78 0.16 160), oklch(0.85 0.14 80))",
+              }}
+              animate={{ width: `${pct * 100}%` }}
+              transition={{ duration: 0.4, ease: "linear" }}
+            />
+          </div>
+        </div>
+
+        {/* Status pills */}
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          <StatusPill
+            ok={scanReady}
+            okLabel="Live · ready to scan"
+            badLabel={expired ? "Refreshing…" : "Preparing…"}
+          />
+          <StatusPill
+            ok={online}
+            okIcon={<Wifi className="h-3 w-3" />}
+            badIcon={<WifiOff className="h-3 w-3" />}
+            okLabel="Online"
+            badLabel="Offline"
+          />
+          <StatusPill
+            ok={!expired && ready}
+            okLabel="Validated"
+            badLabel="Re-issuing"
+          />
+        </div>
       </div>
+
       <p className="mt-3 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-mist">
-        <ShieldCheck className="h-3 w-3" /> Secure credential — do not screenshot
+        <ShieldCheck className="h-3 w-3" /> Secure rotating credential — do not screenshot
       </p>
     </PassFrame>
+  );
+}
+
+function StatusPill({
+  ok,
+  okLabel,
+  badLabel,
+  okIcon,
+  badIcon,
+}: {
+  ok: boolean;
+  okLabel: string;
+  badLabel: string;
+  okIcon?: React.ReactNode;
+  badIcon?: React.ReactNode;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${
+        ok
+          ? "bg-emerald-core/15 text-emerald-glow"
+          : "bg-destructive/15 text-destructive"
+      }`}
+    >
+      {ok ? (
+        okIcon ?? (
+          <motion.span
+            className="h-1.5 w-1.5 rounded-full bg-emerald-glow"
+            animate={{ opacity: [1, 0.3, 1] }}
+            transition={{ duration: 1.4, repeat: Infinity }}
+          />
+        )
+      ) : (
+        badIcon ?? <span className="h-1.5 w-1.5 rounded-full bg-destructive" />
+      )}
+      {ok ? okLabel : badLabel}
+    </span>
   );
 }
 
@@ -161,10 +381,16 @@ function LockedPass({
       <p className="mt-5 text-[10px] font-bold uppercase tracking-[0.32em] text-gold">
         Pass locked
       </p>
-      <h3 className="mt-2 font-display text-xl font-bold text-pearl">
-        {copy.title}
-      </h3>
+      <h3 className="mt-2 font-display text-xl font-bold text-pearl">{copy.title}</h3>
       <p className="mt-2 max-w-[32ch] text-center text-sm text-mist">{copy.sub}</p>
+      <p className="mt-4 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-mist">
+        <motion.span
+          className="h-1.5 w-1.5 rounded-full bg-gold"
+          animate={{ opacity: [1, 0.3, 1] }}
+          transition={{ duration: 1.6, repeat: Infinity }}
+        />
+        Listening for approval in realtime
+      </p>
     </PassFrame>
   );
 }
