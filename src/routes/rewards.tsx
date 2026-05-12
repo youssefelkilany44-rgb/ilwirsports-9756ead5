@@ -62,6 +62,31 @@ function RewardsPage() {
     });
   }, [data, sortMode]);
 
+  // Shared clock so every countdown ticks together and the manual refresh works for all of them.
+  const [now, refreshNow] = useNowTick();
+
+  // aria-live announcements when an unlocked code crosses into "expired".
+  const seenExpiredRef = useRef<Set<string>>(new Set());
+  const [announcement, setAnnouncement] = useState<string>("");
+  useEffect(() => {
+    const items: Array<{ code: string; label: string; percent: number; expiresAt?: string | null; unlocked: boolean }> = data?.rewards ?? [];
+    const newlyExpired: string[] = [];
+    for (const r of items) {
+      if (!r.unlocked || !r.expiresAt) continue;
+      const { expired } = computeCountdown(r.expiresAt, now);
+      if (expired && !seenExpiredRef.current.has(r.code)) {
+        seenExpiredRef.current.add(r.code);
+        newlyExpired.push(`${r.percent}% off ${r.label} (${r.code})`);
+      }
+    }
+    if (newlyExpired.length === 1) {
+      setAnnouncement(`Reward expired: ${newlyExpired[0]}. The countdown reached zero.`);
+    } else if (newlyExpired.length > 1) {
+      setAnnouncement(`${newlyExpired.length} rewards just expired: ${newlyExpired.join(", ")}.`);
+    }
+  }, [data, now]);
+
+  const reducedMotion = useReducedMotion();
   const [highlightCode, setHighlightCode] = useState<string | null>(null);
   const jumpToHistory = (code: string) => {
     const el = document.getElementById(`history-${code}`);
@@ -69,9 +94,11 @@ function RewardsPage() {
       toast.message("No history entry yet for this code");
       return;
     }
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
     setHighlightCode(code);
-    window.setTimeout(() => setHighlightCode((c) => (c === code ? null : c)), 1700);
+    // Non-animated highlight stays a bit longer so reduced-motion users still notice it.
+    const ms = reducedMotion ? 3500 : 1700;
+    window.setTimeout(() => setHighlightCode((c) => (c === code ? null : c)), ms);
   };
 
   const pct = data ? Math.min(100, Math.round((data.xpIntoLevel / data.xpForNext) * 100)) : 0;
