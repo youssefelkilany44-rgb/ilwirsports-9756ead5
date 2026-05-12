@@ -14,15 +14,47 @@ import { supabase } from "./client";
 
 const RETRY_DELAYS_MS = [0, 50, 150, 400];
 
+// One-shot telemetry: log only the FIRST server-fn call that had to wait
+// for the Supabase session to hydrate. Subsequent calls reuse the warm
+// session and don't need to be reported.
+let firstDelayLogged = false;
+
 async function getAccessTokenWithRetry(): Promise<string | null> {
+  const start =
+    typeof performance !== "undefined" ? performance.now() : Date.now();
+  let attempts = 0;
   for (let i = 0; i < RETRY_DELAYS_MS.length; i++) {
     if (RETRY_DELAYS_MS[i] > 0) {
       await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[i]));
     }
+    attempts++;
     try {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
-      if (token) return token;
+      if (token) {
+        // Stop retrying immediately once a valid session is available.
+        if (attempts > 1 && !firstDelayLogged) {
+          firstDelayLogged = true;
+          const waited =
+            (typeof performance !== "undefined"
+              ? performance.now()
+              : Date.now()) - start;
+          console.info(
+            "[server-fn] first call delayed waiting for Supabase session hydration",
+            { attempts, waitedMs: Math.round(waited) },
+          );
+          try {
+            window.dispatchEvent(
+              new CustomEvent("ilwir:server-fn-hydration-delay", {
+                detail: { attempts, waitedMs: Math.round(waited) },
+              }),
+            );
+          } catch {
+            // ignore
+          }
+        }
+        return token;
+      }
     } catch {
       // ignore and retry
     }
