@@ -4,19 +4,26 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { motion, LayoutGroup } from "framer-motion";
-import { Search, Plus, MapPinned, Loader2, Moon } from "lucide-react";
+import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
+import { Search, MapPinned, Loader2, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { useGeoStore } from "@/lib/geo";
-import { useDistanceStore, type DistancePrecision, type DistanceUnit } from "@/lib/distance";
+import { useDistanceStore } from "@/lib/distance";
 import { supabase } from "@/integrations/supabase/client";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { useScrollFps } from "@/lib/perf";
-import { withAuthFallback, withAuthFallbackArray } from "@/lib/query-client";
+import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
+import {
+  SessionsFilterSheet,
+  DEFAULT_FILTERS,
+  activeFilterCount,
+  type SessionsFilterValues,
+} from "@/components/sessions/SessionsFilterSheet";
+import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
