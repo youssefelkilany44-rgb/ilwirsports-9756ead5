@@ -26,6 +26,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { createSession } from "@/lib/sessions.functions";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
 import { CompletionScene, PremiumButton, PremiumCard } from "@/components/ui/ilwir";
+import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/sessions/new")({
