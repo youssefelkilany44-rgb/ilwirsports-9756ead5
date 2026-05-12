@@ -39,6 +39,27 @@ export function PremiumSheet({
 }: Props) {
   const accent = tone === "gold" ? "border-[var(--border-active-gold)] glow-gold-md" : "border-[var(--border-active-emerald)] glow-emerald-md";
 
+  // Mark <body> while open so global CSS can stop background maps (Leaflet)
+  // from stealing taps, scroll-zoom, or wheel events under the modal.
+  React.useEffect(() => {
+    if (!open || typeof document === "undefined") return;
+    const body = document.body;
+    const prev = body.dataset.modalOpenCount;
+    const next = (parseInt(prev ?? "0", 10) || 0) + 1;
+    body.dataset.modalOpenCount = String(next);
+    body.classList.add("modal-open");
+    return () => {
+      const cur = parseInt(body.dataset.modalOpenCount ?? "1", 10) || 1;
+      const after = Math.max(0, cur - 1);
+      if (after === 0) {
+        delete body.dataset.modalOpenCount;
+        body.classList.remove("modal-open");
+      } else {
+        body.dataset.modalOpenCount = String(after);
+      }
+    };
+  }, [open]);
+
   return (
     <AnimatePresence>
       {open && (
