@@ -39,6 +39,7 @@ import {
   Zap,
   Wand2,
   Link2,
+  Camera,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
@@ -79,6 +80,7 @@ export type PremiumSession = {
   min_games_per_team?: number | null;
   include_host?: boolean | null;
   play_format?: string | null;
+  photographer?: boolean | null;
   sports?: { name?: string | null; slug?: string | null } | null;
 };
 
@@ -523,7 +525,8 @@ export function PremiumSessionCard({
               <Shield className="h-2.5 w-2.5" aria-hidden="true" /> Host playing
             </span>
           )}
-          
+          {s.photographer === true && <PhotographerChip />}
+
           <AccessChip access={(s as any).access} size="xs" />
           {(s.visibility === "public" || !s.visibility) && (
             <span
@@ -654,4 +657,102 @@ export function PremiumSessionCard({
 
 function cap(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/**
+ * PhotographerChip — flashy 3D-tilting camera badge with a periodic
+ * "flash" pulse to telegraph that a photographer will be on-site.
+ * Designed to feel premium, satisfying, and attention-grabbing without
+ * dominating the chip strip.
+ */
+function PhotographerChip() {
+  const reduce = useReducedMotion();
+  return (
+    <motion.span
+      role="img"
+      aria-label="Photographer on-site"
+      title="Photographer on-site"
+      initial={{ opacity: 0, scale: 0.85 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ type: "spring", stiffness: 380, damping: 22 }}
+      className="relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-100 overflow-hidden"
+      style={{
+        background:
+          "linear-gradient(135deg, oklch(0.32 0.06 80) 0%, oklch(0.22 0.04 60) 50%, oklch(0.30 0.07 30) 100%)",
+        boxShadow:
+          "inset 0 1px 0 oklch(0.96 0.10 90 / 0.35), inset 0 -1px 0 oklch(0 0 0 / 0.5), 0 4px 14px -4px oklch(0.85 0.18 80 / 0.55)",
+        transformStyle: "preserve-3d",
+        perspective: "400px",
+      }}
+    >
+      {/* Periodic camera-flash sweep */}
+      {!reduce && (
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: [0, 0.9, 0] }}
+          transition={{ duration: 0.6, repeat: Infinity, repeatDelay: 2.4, ease: "easeOut" }}
+          style={{
+            background:
+              "radial-gradient(circle at 30% 50%, oklch(1 0 0 / 0.85) 0%, oklch(1 0 0 / 0.2) 25%, transparent 60%)",
+            mixBlendMode: "screen",
+          }}
+        />
+      )}
+      {/* Specular shine sweep */}
+      {!reduce && (
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          initial={{ x: "-120%" }}
+          animate={{ x: "140%" }}
+          transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 1.6, ease: "easeInOut" }}
+          style={{
+            background:
+              "linear-gradient(110deg, transparent 35%, oklch(1 0 0 / 0.45) 50%, transparent 65%)",
+            filter: "blur(2px)",
+          }}
+        />
+      )}
+      {/* 3D-tilting camera icon */}
+      <motion.span
+        aria-hidden
+        className="relative grid h-3.5 w-3.5 place-items-center"
+        animate={
+          reduce
+            ? undefined
+            : {
+                rotateY: [-18, 18, -18],
+                rotateX: [6, -6, 6],
+                scale: [1, 1.08, 1],
+              }
+        }
+        transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
+        style={{ transformStyle: "preserve-3d" }}
+      >
+        <Camera
+          className="h-3 w-3 text-amber-200"
+          style={{
+            filter:
+              "drop-shadow(0 0 6px oklch(0.92 0.18 88 / 0.85)) drop-shadow(0 1px 0 oklch(0 0 0 / 0.6))",
+          }}
+        />
+        {/* tiny lens flare dot */}
+        {!reduce && (
+          <motion.span
+            aria-hidden
+            className="absolute right-[1px] top-[1px] h-1 w-1 rounded-full"
+            style={{
+              background: "oklch(1 0 0)",
+              boxShadow: "0 0 6px 2px oklch(0.95 0.15 88 / 0.8)",
+            }}
+            animate={{ opacity: [0.2, 1, 0.2] }}
+            transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
+          />
+        )}
+      </motion.span>
+      <span className="relative">Photo</span>
+    </motion.span>
+  );
 }

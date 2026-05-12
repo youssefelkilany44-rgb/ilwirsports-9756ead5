@@ -27,6 +27,7 @@ const SessionInput = z.object({
   include_host: z.boolean().optional().default(true),
   gender: z.enum(["any", "male", "female"]).optional().nullable(),
   play_format: z.string().max(20).optional().nullable(),
+  photographer: z.boolean().optional().default(false),
 });
 
 export const createSession = createServerFn({ method: "POST" })

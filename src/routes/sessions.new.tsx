@@ -20,6 +20,7 @@ import {
   Eye,
   Globe2,
   UsersRound,
+  Camera,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -113,6 +114,7 @@ const DEFAULT_FORM = {
   min_games_per_team: null as number | null,
   include_host: true,
   play_format: null as string | null,
+  photographer: false,
 };
 
 function NewSessionPage() {
@@ -302,6 +304,7 @@ function NewSessionPage() {
       min_skill: form.min_skill === "any" ? null : form.min_skill,
       gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
       play_format: form.play_format ?? null,
+      photographer: !!form.photographer,
       status: "scheduled",
       host_id: null,
       club_id: null,
@@ -363,6 +366,7 @@ function NewSessionPage() {
           include_host: form.include_host,
           gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
           play_format: form.play_format ?? null,
+          photographer: !!form.photographer,
         },
       });
 
@@ -915,6 +919,17 @@ function SettingsStep({
           </Pill>
           <Pill active={!form.include_host} onClick={() => update({ include_host: false })}>
             Exclude host
+          </Pill>
+        </div>
+      </Field>
+
+      <Field label="Photographer" hint={form.photographer ? "A photographer will capture moments at this session." : "No photographer for this session."}>
+        <div className="grid grid-cols-2 gap-1.5">
+          <Pill active={form.photographer} onClick={() => update({ photographer: true })} icon={<Camera className="h-3.5 w-3.5" />}>
+            Yes
+          </Pill>
+          <Pill active={!form.photographer} onClick={() => update({ photographer: false })}>
+            No
           </Pill>
         </div>
       </Field>
