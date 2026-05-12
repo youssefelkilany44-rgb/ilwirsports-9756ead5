@@ -13,13 +13,18 @@ import {
   Loader2,
   BarChart3,
   Vote,
+  Crown,
+  Lock,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  getHostDashboard,
+  closePoll,
   createSessionPoll,
+  exportPollSummary,
+  getHostDashboard,
   voteSessionPoll,
 } from "@/lib/host-ops.functions";
 
