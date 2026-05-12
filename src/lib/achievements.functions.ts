@@ -15,7 +15,7 @@ export const getMyAchievements = createServerFn({ method: "POST" })
         .order("category", { ascending: true }),
       supabase
         .from("user_achievements")
-        .select("achievement_code, unlocked_at")
+        .select("code, unlocked_at")
         .eq("user_id", userId),
       supabase
         .from("reward_points_balance")
