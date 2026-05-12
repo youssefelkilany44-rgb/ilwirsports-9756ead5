@@ -232,8 +232,7 @@ function RewardsPage() {
   );
 }
 
-function RewardRow({ reward, onJump }: { reward: { code: string; percent: number; label: string; level: number; unlocked: boolean; levelsAway: number; expiresAt?: string | null; expired?: boolean }; onJump?: (code: string) => void }) {
-  const now = useNowTick();
+function RewardRow({ reward, now, onJump }: { reward: { code: string; percent: number; label: string; level: number; unlocked: boolean; levelsAway: number; expiresAt?: string | null; expired?: boolean }; now: number; onJump?: (code: string) => void }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(reward.code);
@@ -243,9 +242,8 @@ function RewardRow({ reward, onJump }: { reward: { code: string; percent: number
     }
   };
   const exp = reward.expiresAt ? new Date(reward.expiresAt) : null;
-  const msLeft = exp ? exp.getTime() - now : 0;
+  const { msLeft, expiringSoon } = computeCountdown(reward.expiresAt, now);
   const expired = !!reward.expired || (exp ? msLeft <= 0 : false);
-  const expiringSoon = !!exp && !expired && msLeft <= SOON_MS;
   return (
     <div className={cn(
       "relative overflow-hidden rounded-2xl border p-4 backdrop-blur-xl transition",
