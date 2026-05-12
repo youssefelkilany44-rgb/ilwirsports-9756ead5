@@ -38,7 +38,7 @@ async function fetchIdentityCore(supabase: any, userId: string) {
     profileRes, sessionsAttendedRes, sessionsHostedRes, mvpRes,
     prayerRes, clubsRes, rankingRes, xpSumRes, xpFeedRes, duaRes,
   ] = await Promise.all([
-    supabase.from("profiles").select("id,display_name,username,avatar_url,bio,location,jersey_size").eq("id", userId).maybeSingle(),
+    supabase.from("profiles").select("id,display_name,username,avatar_url,bio,location,jersey_size,reminder_time,reminder_timezone,reminders_enabled").eq("id", userId).maybeSingle(),
     supabase.from("session_participants").select("id", { count: "exact", head: true }).eq("user_id", userId).in("status", ["joined","attended"]),
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("host_id", userId),
     supabase.from("tournament_matches").select("id", { count: "exact", head: true }).eq("mvp_user_id", userId),
