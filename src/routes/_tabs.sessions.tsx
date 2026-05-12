@@ -559,6 +559,7 @@ function SessionsPage() {
         sentinelRef={sentinelRef}
         isFetchingNextPage={isFetchingNextPage}
         hasNextPage={!!hasNextPage}
+        serverFailed={(data?.pages ?? []).some((p: any) => p?.fallback === true)}
       />
 
       <div id="sessions-filter-sheet">
@@ -673,6 +674,7 @@ function SessionsList({
   sentinelRef,
   isFetchingNextPage,
   hasNextPage,
+  serverFailed,
 }: {
   list: any[];
   rawCount: number;
@@ -686,6 +688,7 @@ function SessionsList({
   sentinelRef: React.MutableRefObject<HTMLDivElement | null>;
   isFetchingNextPage: boolean;
   hasNextPage: boolean;
+  serverFailed?: boolean;
 }) {
   const parentRef = useRef<HTMLDivElement | null>(null);
   const lapsed = useIsAuthLapsed();
@@ -718,6 +721,31 @@ function SessionsList({
   }
   if (!isLoading && list.length === 0) {
     if (lapsed) return <AuthLapseEmpty />;
+    if (serverFailed) {
+      return (
+        <section
+          className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]"
+          data-testid="sessions-empty-fallback"
+        >
+          <EmptyState
+            icon={CalendarOff}
+            title="We couldn't load nearby sessions"
+            description="The discovery service is temporarily unavailable. Pull to refresh, or try again in a moment."
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof window !== "undefined") window.location.reload();
+                }}
+                className="inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+              >
+                Try again
+              </button>
+            }
+          />
+        </section>
+      );
+    }
     // Filter-only empty state: nearby sessions exist, but the active gender
     // filter excluded them all. Surface that clearly so the user knows the
     // results are filtered and how to undo it.

@@ -169,109 +169,146 @@ const NearbyInput = z.object({
 export const listNearbySessions = createServerFn({ method: "POST" })
   .inputValidator((d: z.infer<typeof NearbyInput>) => NearbyInput.parse(d))
   .handler(async ({ data }) => {
-    // Public discovery: usable signed-out (RLS still hides private/club rows
-    // for anon). Forwards the caller's bearer token when present so logged-in
-    // users see their club sessions too.
-    const { createClient } = await import("@supabase/supabase-js");
-    const { getRequest } = await import("@tanstack/react-start/server");
-    const SUPABASE_URL = process.env.SUPABASE_URL!;
-    const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY!;
-    const auth = getRequest()?.headers.get("authorization") ?? "";
-    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-      global: { headers: auth ? { Authorization: auth } : {} },
-      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-    });
-    let q = supabase
-      .from("sessions")
-      .select(
-        "id,title,description,sport_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,qr_token,game_template,min_games_per_team,include_host,gender,play_format,photographer,sports(name,slug)",
-      )
-      .gte("start_at", new Date().toISOString())
-      .neq("status", "cancelled")
-      // Explicitly exclude private/unlisted from discovery; RLS also enforces
-      // this, but the explicit filter keeps club sessions surfacing for
-      // members while keeping private/unlisted off all feeds, maps and search.
-      .in("visibility", ["public", "club"])
-      .order("start_at", { ascending: true })
-      .limit(data.limit);
+    // Public discovery: usable signed-out (RLS hides private/club rows for
+    // anon via the "sessions read public anon" policy). Forwards the caller's
+    // bearer token when present so logged-in users see their club sessions.
+    //
+    // Returns a typed JSON envelope { items, nextCursor, error?, fallback? }
+    // so the client never sees a raw thrown Response (which TanStack wraps as
+    // "Error: [object Response]" and surfaces as a blank-screen runtime error).
+    const log = (level: "info" | "warn" | "error", msg: string, extra?: any) => {
+      const line = { fn: "listNearbySessions", level, msg, ...(extra ?? {}) };
+      // eslint-disable-next-line no-console
+      (level === "error" ? console.error : console.log)(JSON.stringify(line));
+    };
 
-    if (data.cursor) q = q.gt("start_at", data.cursor);
-    if (data.sport_id) q = q.eq("sport_id", data.sport_id);
-    if (data.fee === "free") q = q.eq("fee_cents", 0);
-    if (data.fee === "paid") q = q.gt("fee_cents", 0);
-    if (data.query) q = q.ilike("title", `%${data.query}%`);
-
-    const now = new Date();
-    if (data.when === "today") {
-      const end = new Date(now); end.setHours(23, 59, 59, 999);
-      q = q.lte("start_at", end.toISOString());
-    } else if (data.when === "tomorrow") {
-      const t = new Date(now); t.setDate(t.getDate() + 1); t.setHours(0, 0, 0, 0);
-      const e = new Date(t); e.setHours(23, 59, 59, 999);
-      q = q.gte("start_at", t.toISOString()).lte("start_at", e.toISOString());
-    } else if (data.when === "week") {
-      const e = new Date(now); e.setDate(e.getDate() + 7);
-      q = q.lte("start_at", e.toISOString());
-    }
-
-    const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
-
-    // Joined player counts + host profiles in parallel so cards can show
-    // realtime "X/Y · N left" and "Hosted by …" without per-card fetches.
-    const ids = (rows ?? []).map((r: any) => r.id);
-    const hostIds = Array.from(
-      new Set((rows ?? []).map((r: any) => r.host_id).filter(Boolean)),
-    );
-    const [partsRes, profilesRes] = await Promise.all([
-      ids.length
-        ? supabase
-            .from("session_participants")
-            .select("session_id")
-            .in("session_id", ids)
-            .eq("status", "joined")
-        : Promise.resolve({ data: [] as any[] }),
-      hostIds.length
-        ? supabase
-            .from("profiles")
-            .select("id,display_name,username,avatar_url")
-            .in("id", hostIds)
-        : Promise.resolve({ data: [] as any[] }),
-    ]);
-    const countMap: Record<string, number> = {};
-    for (const p of (partsRes as any).data ?? []) {
-      countMap[p.session_id] = (countMap[p.session_id] ?? 0) + 1;
-    }
-    const hostMap: Record<string, { name: string | null; avatar: string | null }> = {};
-    for (const pr of (profilesRes as any).data ?? []) {
-      hostMap[pr.id] = {
-        name: pr.display_name ?? pr.username ?? null,
-        avatar: pr.avatar_url ?? null,
-      };
-    }
-
-    const items = (rows ?? []).map((r: any) => {
-      let distance_km: number | null = null;
-      if (data.lat != null && data.lng != null && r.lat != null && r.lng != null) {
-        distance_km = haversine(data.lat, data.lng, r.lat, r.lng);
+    try {
+      const { createClient } = await import("@supabase/supabase-js");
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const SUPABASE_URL = process.env.SUPABASE_URL;
+      const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+      if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+        log("error", "Missing Supabase env", {
+          hasUrl: !!SUPABASE_URL,
+          hasKey: !!SUPABASE_PUBLISHABLE_KEY,
+        });
+        return { items: [], nextCursor: null, error: "CONFIG_MISSING", fallback: true };
       }
-      const host = r.host_id ? hostMap[r.host_id] : null;
-      return {
-        ...r,
-        distance_km,
-        joined_count: countMap[r.id] ?? 0,
-        host_name: host?.name ?? null,
-        host_avatar_url: host?.avatar ?? null,
-      };
-    });
+      const auth = getRequest()?.headers.get("authorization") ?? "";
+      log("info", "request", {
+        hasAuth: !!auth,
+        when: data.when,
+        fee: data.fee,
+        sport_id: data.sport_id ?? null,
+        radius_km: data.radius_km,
+        hasGeo: data.lat != null && data.lng != null,
+        cursor: data.cursor ?? null,
+        limit: data.limit,
+      });
 
-    const filtered =
-      data.lat != null && data.lng != null
-        ? items.filter((r: any) => r.distance_km == null || r.distance_km <= data.radius_km)
-        : items;
+      const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        global: { headers: auth ? { Authorization: auth } : {} },
+        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+      });
+      let q = supabase
+        .from("sessions")
+        .select(
+          "id,title,description,sport_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,qr_token,game_template,min_games_per_team,include_host,gender,play_format,photographer,sports(name,slug)",
+        )
+        .gte("start_at", new Date().toISOString())
+        .neq("status", "cancelled")
+        .in("visibility", ["public", "club"])
+        .order("start_at", { ascending: true })
+        .limit(data.limit);
 
-    const nextCursor = rows && rows.length === data.limit ? rows[rows.length - 1].start_at : null;
-    return { items: filtered, nextCursor };
+      if (data.cursor) q = q.gt("start_at", data.cursor);
+      if (data.sport_id) q = q.eq("sport_id", data.sport_id);
+      if (data.fee === "free") q = q.eq("fee_cents", 0);
+      if (data.fee === "paid") q = q.gt("fee_cents", 0);
+      if (data.query) q = q.ilike("title", `%${data.query}%`);
+
+      const now = new Date();
+      if (data.when === "today") {
+        const end = new Date(now); end.setHours(23, 59, 59, 999);
+        q = q.lte("start_at", end.toISOString());
+      } else if (data.when === "tomorrow") {
+        const t = new Date(now); t.setDate(t.getDate() + 1); t.setHours(0, 0, 0, 0);
+        const e = new Date(t); e.setHours(23, 59, 59, 999);
+        q = q.gte("start_at", t.toISOString()).lte("start_at", e.toISOString());
+      } else if (data.when === "week") {
+        const e = new Date(now); e.setDate(e.getDate() + 7);
+        q = q.lte("start_at", e.toISOString());
+      }
+
+      const { data: rows, error } = await q;
+      if (error) {
+        log("error", "sessions query failed", {
+          code: (error as any).code,
+          message: error.message,
+          details: (error as any).details,
+          hint: (error as any).hint,
+        });
+        return { items: [], nextCursor: null, error: "QUERY_FAILED", fallback: true };
+      }
+
+      const ids = (rows ?? []).map((r: any) => r.id);
+      const hostIds = Array.from(
+        new Set((rows ?? []).map((r: any) => r.host_id).filter(Boolean)),
+      );
+      const [partsRes, profilesRes] = await Promise.all([
+        ids.length
+          ? supabase
+              .from("session_participants")
+              .select("session_id")
+              .in("session_id", ids)
+              .eq("status", "joined")
+          : Promise.resolve({ data: [] as any[] }),
+        hostIds.length
+          ? supabase
+              .from("profiles")
+              .select("id,display_name,username,avatar_url")
+              .in("id", hostIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
+      const countMap: Record<string, number> = {};
+      for (const p of (partsRes as any).data ?? []) {
+        countMap[p.session_id] = (countMap[p.session_id] ?? 0) + 1;
+      }
+      const hostMap: Record<string, { name: string | null; avatar: string | null }> = {};
+      for (const pr of (profilesRes as any).data ?? []) {
+        hostMap[pr.id] = {
+          name: pr.display_name ?? pr.username ?? null,
+          avatar: pr.avatar_url ?? null,
+        };
+      }
+
+      const items = (rows ?? []).map((r: any) => {
+        let distance_km: number | null = null;
+        if (data.lat != null && data.lng != null && r.lat != null && r.lng != null) {
+          distance_km = haversine(data.lat, data.lng, r.lat, r.lng);
+        }
+        const host = r.host_id ? hostMap[r.host_id] : null;
+        return {
+          ...r,
+          distance_km,
+          joined_count: countMap[r.id] ?? 0,
+          host_name: host?.name ?? null,
+          host_avatar_url: host?.avatar ?? null,
+        };
+      });
+
+      const filtered =
+        data.lat != null && data.lng != null
+          ? items.filter((r: any) => r.distance_km == null || r.distance_km <= data.radius_km)
+          : items;
+
+      const nextCursor = rows && rows.length === data.limit ? rows[rows.length - 1].start_at : null;
+      log("info", "ok", { rows: rows?.length ?? 0, returned: filtered.length });
+      return { items: filtered, nextCursor };
+    } catch (err: any) {
+      log("error", "unhandled", { message: err?.message ?? String(err), name: err?.name });
+      return { items: [], nextCursor: null, error: "SERVICE_FAILED", fallback: true };
+    }
   });
 
 export const getSessionDetail = createServerFn({ method: "POST" })
