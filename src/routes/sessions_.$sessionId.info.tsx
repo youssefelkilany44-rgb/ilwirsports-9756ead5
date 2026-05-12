@@ -326,6 +326,19 @@ function SessionInfoPage() {
         minute: "2-digit",
       })
     : null;
+  const tzLabel = (() => {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const short = session.start_at
+        ? new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
+            .formatToParts(new Date(session.start_at))
+            .find((p) => p.type === "timeZoneName")?.value
+        : null;
+      return short ? `${short} · ${tz}` : tz;
+    } catch {
+      return null;
+    }
+  })();
 
   const stage: "scheduled" | "live" | "completed" = isCompleted
     ? "completed"
