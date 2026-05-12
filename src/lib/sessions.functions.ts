@@ -677,19 +677,23 @@ export const requestSessionAccess = createServerFn({ method: "POST" })
   });
 
 export const getMySessionAccessRequest = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { session_id: string }) =>
     z.object({ session_id: z.string().uuid() }).parse(d),
   )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+  .handler(async ({ data }) => {
+    const auth = await getCallerSupabase("getMySessionAccessRequest", { session_id: data.session_id });
+    if ("error" in auth) return { status: null, error: auth.error, message: auth.message };
+    const { supabase, userId } = auth;
     const { data: row, error } = await supabase
       .from("session_access_requests")
       .select("id, status, message, created_at, decided_at")
       .eq("session_id", data.session_id)
       .eq("user_id", userId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error(JSON.stringify({ fn: "getMySessionAccessRequest", level: "error", msg: "query failed", sessionId: data.session_id, userId, code: (error as any).code, message: error.message }));
+      return { status: null, error: "QUERY_FAILED", message: error.message };
+    }
     return row;
   });
 
