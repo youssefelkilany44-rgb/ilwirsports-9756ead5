@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -29,33 +29,72 @@ import {
   voteSessionPoll,
 } from "@/lib/host-ops.functions";
 
-export const Route = createFileRoute("/sessions/$sessionId/host")({
-  beforeLoad: async () => {
+export const Route = createFileRoute("/sessions_/$sessionId/host")({
+  beforeLoad: async ({ params }) => {
     if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getSession();
     if (!data.session) throw redirect({ to: "/login" });
+    const { data: session, error } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", params.sessionId)
+      .single();
+    if (error || !session) {
+      return { hostAccessError: "This session could not be found or is no longer available." };
+    }
+    if (session.host_id !== data.session.user.id) {
+      return { hostAccessError: "Only the session host can open Host Operations." };
+    }
+    return { hostAccessError: null };
   },
   head: () => ({ meta: [{ title: "Host Dashboard — ILWIR" }] }),
   component: HostDashboard,
 });
 
+function getHostDashboardErrorMessage(error: unknown) {
+  if (error instanceof Response) {
+    if (error.status === 401) return "Please sign in again to open Host Operations.";
+    if (error.status === 403) return "Only the session host can open Host Operations.";
+    return "Host Operations is unavailable right now. Please try again.";
+  }
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (!message || message === "[object Response]") {
+    return "Host Operations is unavailable right now. Please try again.";
+  }
+  if (message.toLowerCase().includes("not the host")) {
+    return "Only the session host can open Host Operations.";
+  }
+  if (message.toLowerCase().includes("session not found")) {
+    return "This session could not be found or is no longer available.";
+  }
+  return message;
+}
+
 function HostDashboard() {
   const { sessionId } = Route.useParams();
+  const routeContext = Route.useRouteContext() as { hostAccessError?: string | null };
+  const hostAccessError = routeContext.hostAccessError ?? null;
   const fn = useServerFn(getHostDashboard);
   const { data, isLoading, error } = useQuery({
     queryKey: ["host-dashboard", sessionId],
     queryFn: () => fn({ data: { session_id: sessionId } }),
     refetchInterval: 15_000,
     retry: false,
+    enabled: !hostAccessError,
   });
 
   const [tab, setTab] = useState<"overview" | "people" | "xp" | "polls">(
     "overview",
   );
 
-  if (error) {
+  useEffect(() => {
+    if (!error) return;
+    toast.error(getHostDashboardErrorMessage(error));
+  }, [error]);
+
+  if (hostAccessError || error) {
     return (
-      <ErrorShell sessionId={sessionId} message={(error as Error).message} />
+      <ErrorShell sessionId={sessionId} message={hostAccessError ?? getHostDashboardErrorMessage(error)} />
     );
   }
 

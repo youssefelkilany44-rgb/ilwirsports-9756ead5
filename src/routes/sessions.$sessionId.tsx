@@ -102,6 +102,8 @@ export function SessionDetailPage() {
   const qc = useQueryClient();
   const [showDua, setShowDua] = useState(false);
   const [acting, setActing] = useState(false);
+  const [hostOpsNavigating, setHostOpsNavigating] = useState(false);
+  const [hostOpsError, setHostOpsError] = useState<string | null>(null);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [joinedScene, setJoinedScene] = useState<"joined" | "waitlist" | null>(null);
 
@@ -359,6 +361,39 @@ export function SessionDetailPage() {
     }
   }
 
+  function openHostOperations(event: any) {
+    console.info("[debug] Host Operations clicked", {
+      sessionId,
+      currentUserId: me?.id ?? null,
+      hostId: s?.host_id ?? null,
+      isHost,
+    });
+
+    if (hostOpsNavigating) {
+      event.preventDefault();
+      return;
+    }
+
+    if (!sessionId || !UUID_RE.test(sessionId)) {
+      event.preventDefault();
+      const message = "Host dashboard is unavailable for this session.";
+      setHostOpsError(message);
+      toast.error(message);
+      return;
+    }
+
+    if (!isHost) {
+      event.preventDefault();
+      const message = "Only the session host can open Host Operations.";
+      setHostOpsError(message);
+      toast.error(message);
+      return;
+    }
+
+    setHostOpsError(null);
+    setHostOpsNavigating(true);
+  }
+
   const start = new Date(s.start_at);
   const end = s.end_at ? new Date(s.end_at) : null;
 
@@ -576,17 +611,23 @@ export function SessionDetailPage() {
           <Link
             to="/sessions/$sessionId/host"
             params={{ sessionId }}
-            className="col-span-2 flex items-center gap-3 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 transition hover:shadow-emerald-soft active:scale-[0.99]"
+            onClick={openHostOperations}
+            aria-busy={hostOpsNavigating}
+            className={`col-span-2 flex w-full items-center gap-3 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 text-left transition hover:shadow-emerald-soft active:scale-[0.99] ${hostOpsNavigating ? "pointer-events-none opacity-70" : ""}`}
           >
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold">
-              <LayoutDashboard className="h-5 w-5" />
+              {hostOpsNavigating ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <LayoutDashboard className="h-5 w-5" />
+              )}
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
                 Host Operations
               </p>
               <p className="mt-0.5 font-display text-sm font-bold text-pearl">
-                Open the live host dashboard
+                {hostOpsNavigating ? "Opening host dashboard…" : "Open the live host dashboard"}
               </p>
               <p className="mt-1 text-[11px] text-mist">
                 Track participants, XP feed, payments & launch live polls.
@@ -594,6 +635,11 @@ export function SessionDetailPage() {
             </div>
             <ArrowRight className="h-4 w-4 shrink-0 text-gold" />
           </Link>
+          {hostOpsError && (
+            <p className="col-span-2 -mt-1 rounded-2xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-[11px] font-semibold text-destructive">
+              {hostOpsError}
+            </p>
+          )}
           <Link
             to="/sessions/$sessionId/scan"
             params={{ sessionId }}
