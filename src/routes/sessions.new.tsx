@@ -113,6 +113,7 @@ const DEFAULT_FORM = {
   min_games_per_team: null as number | null,
   include_host: true,
   play_format: null as string | null,
+  photographer: false,
 };
 
 function NewSessionPage() {
