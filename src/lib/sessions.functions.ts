@@ -102,6 +102,19 @@ export const createSession = createServerFn({ method: "POST" })
       user_id: userId,
       status: "joined",
     });
+    // Seed the session group chat with a system welcome so the thread
+    // appears in the Chats tab immediately and the deep link opens cleanly.
+    await supabase.from("session_chat_messages").insert({
+      session_id: row.id,
+      user_id: userId,
+      kind: "system",
+      body: `Welcome to ${row.title ?? "the session"} — say salaam to your team 👋`,
+    });
+    // Mark host as having read the welcome so they don't see an unread badge.
+    await supabase.from("session_chat_reads").upsert(
+      { session_id: row.id, user_id: userId, last_read_at: new Date().toISOString() },
+      { onConflict: "session_id,user_id" },
+    );
     return row;
   });
 
