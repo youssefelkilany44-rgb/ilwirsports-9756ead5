@@ -4,6 +4,46 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { sanitizePlayFormat } from "@/lib/play-format";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
+type CallerSupabaseResult =
+  | { supabase: any; userId: string }
+  | { error: "UNAUTHORIZED" | "CONFIGURATION_ERROR"; message: string };
+
+async function getCallerSupabase(
+  fn: string,
+  input?: Record<string, unknown>,
+): Promise<CallerSupabaseResult> {
+  try {
+    const { createClient } = await import("@supabase/supabase-js");
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const auth = getRequest()?.headers.get("authorization") ?? "";
+    const SUPABASE_URL = process.env.SUPABASE_URL;
+    const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+
+    if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+      console.error(JSON.stringify({ fn, level: "error", msg: "missing backend config", input }));
+      return { error: "CONFIGURATION_ERROR", message: "Backend configuration is unavailable" };
+    }
+    if (!auth) {
+      console.warn(JSON.stringify({ fn, level: "warn", msg: "missing auth header", input }));
+      return { error: "UNAUTHORIZED", message: "Sign in required" };
+    }
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      global: { headers: { Authorization: auth } },
+      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user?.id) {
+      console.warn(JSON.stringify({ fn, level: "warn", msg: "invalid auth", input, error: error?.message }));
+      return { error: "UNAUTHORIZED", message: "Sign in required" };
+    }
+    return { supabase, userId: data.user.id };
+  } catch (err: any) {
+    console.error(JSON.stringify({ fn, level: "error", msg: "auth setup failed", input, error: err?.message ?? String(err) }));
+    return { error: "UNAUTHORIZED", message: "Sign in required" };
+  }
+}
+
 const SessionInput = z.object({
   title: z.string().min(3).max(120),
   description: z.string().max(2000).optional().nullable(),
