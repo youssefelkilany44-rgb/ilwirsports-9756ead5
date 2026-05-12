@@ -420,7 +420,7 @@ function SessionsPage() {
   }, [highlight, list.length]);
 
   return (
-    <div className="pb-24">
+    <div className="pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]">
       <section className="px-5 pt-5">
         <h1 className="font-display text-3xl font-bold text-pearl">Sessions</h1>
         <p className="mt-1 text-sm text-mist">Find your game. Book a pitch. Bring barakah.</p>
@@ -570,7 +570,7 @@ function SessionsPage() {
         />
       </div>
 
-      <SessionsCreateFab hidden={filterSheetOpen} />
+      <SessionsCreateFab hidden={filterSheetOpen || list.length === 0} />
     </div>
   );
 }
@@ -705,8 +705,8 @@ function SessionsList({
 
   if (isLoading && list.length === 0) {
     return (
-      <section
-        className="mt-6 space-y-3 px-5"
+        <section
+          className="mt-6 space-y-3 px-5 pb-[var(--fab-clearance)]"
         aria-busy="true"
         aria-label="Loading sessions"
       >
@@ -785,7 +785,7 @@ function SessionsList({
   const totalSize = rowVirtualizer.getTotalSize();
 
   return (
-    <section className="mt-6 px-5" aria-label={`${list.length} sessions`}>
+    <section className="mt-6 px-5 pb-[var(--fab-clearance)]" aria-label={`${list.length} sessions`}>
       <div ref={parentRef} className="relative" style={{ height: totalSize }}>
         {items.map((vi) => {
           const s = list[vi.index];
