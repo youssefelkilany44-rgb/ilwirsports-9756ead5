@@ -6,7 +6,7 @@
 import { useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Upload,
   MapPin,
@@ -14,11 +14,20 @@ import {
   CheckCircle2,
   Image as ImageIcon,
   X,
+  Receipt,
+  ShieldCheck,
+  Undo2,
+  AlertTriangle,
+  RefreshCw,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   choosePayAtVenue,
+  decidePayment,
+  getMyPayment,
+  requestRefund,
   submitReceipt,
 } from "@/lib/payments-flow.functions";
 
@@ -26,11 +35,36 @@ type Props = {
   sessionId: string;
   feeLabel: string;
   onDone?: () => void;
+  /** When true, show host-only Reject sheet instead of participant Refund. */
+  hostMode?: boolean;
+  /** Required for hostMode: payment row id to act on. */
+  paymentId?: string;
 };
 
 type Stage = "idle" | "upload" | "venue" | "submitting" | "done";
 
-export function CinematicPaymentStage({ sessionId, feeLabel, onDone }: Props) {
+const TIMELINE: Array<{ key: string; label: string; icon: any }> = [
+  { key: "submitted", label: "Submitted", icon: Receipt },
+  { key: "approved", label: "Approved", icon: ShieldCheck },
+  { key: "refunded", label: "Refunded", icon: Undo2 },
+];
+
+function statusToStep(status?: string | null): number {
+  if (!status) return -1;
+  if (status === "pending" || status === "refund_requested") return 0;
+  if (status === "approved") return 1;
+  if (status === "refunded") return 2;
+  if (status === "rejected") return 0;
+  return -1;
+}
+
+export function CinematicPaymentStage({
+  sessionId,
+  feeLabel,
+  onDone,
+  hostMode = false,
+  paymentId,
+}: Props) {
   const [stage, setStage] = useState<Stage>("idle");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
