@@ -715,20 +715,23 @@ export const cancelSessionAccessRequest = createServerFn({ method: "POST" })
   });
 
 export const listSessionAccessRequests = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { session_id: string }) =>
     z.object({ session_id: z.string().uuid() }).parse(d),
   )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    const { data: sess } = await supabase
+  .handler(async ({ data }) => {
+    const auth = await getCallerSupabase("listSessionAccessRequests", { session_id: data.session_id });
+    if ("error" in auth) return [];
+    const { supabase, userId } = auth;
+    const { data: sess, error: sessError } = await supabase
       .from("sessions")
       .select("host_id")
       .eq("id", data.session_id)
       .maybeSingle();
-    if (!sess) throw new Error("Session not found");
-    if (sess.host_id !== userId)
-      throw new Error("Only the host can view access requests");
+    if (sessError || !sess) {
+      console.error(JSON.stringify({ fn: "listSessionAccessRequests", level: "error", msg: "session lookup failed", sessionId: data.session_id, userId, code: (sessError as any)?.code, message: sessError?.message }));
+      return [];
+    }
+    if (sess.host_id !== userId) return [];
     const { data: rows, error } = await supabase
       .from("session_access_requests")
       .select(
@@ -736,7 +739,10 @@ export const listSessionAccessRequests = createServerFn({ method: "GET" })
       )
       .eq("session_id", data.session_id)
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error(JSON.stringify({ fn: "listSessionAccessRequests", level: "error", msg: "query failed", sessionId: data.session_id, userId, code: (error as any).code, message: error.message }));
+      return [];
+    }
     return rows ?? [];
   });
 
