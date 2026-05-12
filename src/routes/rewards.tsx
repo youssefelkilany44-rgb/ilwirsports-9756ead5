@@ -2,11 +2,33 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy, History } from "lucide-react";
+import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy, History, Clock, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { getRewards } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
+
+const SOON_MS = 7 * 86400_000; // highlight when ≤7 days left
+
+function useNowTick(intervalMs = 60_000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(id);
+  }, [intervalMs]);
+  return now;
+}
+
+function formatCountdown(msLeft: number) {
+  if (msLeft <= 0) return "0d 0h";
+  const days = Math.floor(msLeft / 86400_000);
+  const hours = Math.floor((msLeft % 86400_000) / 3600_000);
+  const mins = Math.floor((msLeft % 3600_000) / 60_000);
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${mins}m`;
+  return `${mins}m`;
+}
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
