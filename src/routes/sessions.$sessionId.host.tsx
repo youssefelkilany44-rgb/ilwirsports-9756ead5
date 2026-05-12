@@ -1,0 +1,464 @@
+import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  ArrowLeft,
+  Users,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  Coins,
+  Plus,
+  Loader2,
+  BarChart3,
+  Vote,
+} from "lucide-react";
+import { toast } from "sonner";
+import { motion, AnimatePresence } from "framer-motion";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  getHostDashboard,
+  createSessionPoll,
+  voteSessionPoll,
+} from "@/lib/host-ops.functions";
+
+export const Route = createFileRoute("/sessions/$sessionId/host")({
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/login" });
+  },
+  head: () => ({ meta: [{ title: "Host Dashboard — ILWIR" }] }),
+  component: HostDashboard,
+});
+
+function HostDashboard() {
+  const { sessionId } = Route.useParams();
+  const fn = useServerFn(getHostDashboard);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["host-dashboard", sessionId],
+    queryFn: () => fn({ data: { session_id: sessionId } }),
+    refetchInterval: 15_000,
+    retry: false,
+  });
+
+  const [tab, setTab] = useState<"overview" | "people" | "xp" | "polls">(
+    "overview",
+  );
+
+  if (error) {
+    return (
+      <ErrorShell sessionId={sessionId} message={(error as Error).message} />
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background pb-20">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
+        <Link
+          to="/sessions/$sessionId"
+          params={{ sessionId }}
+          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+        <div className="flex-1 min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
+            Host Ops
+          </p>
+          <h1 className="truncate font-display text-base font-bold text-pearl">
+            {data?.session?.title ?? "Session"}
+          </h1>
+        </div>
+      </header>
+
+      <div className="flex gap-1 overflow-x-auto px-5 pt-3">
+        {(
+          [
+            ["overview", "Overview"],
+            ["people", "Participants"],
+            ["xp", "XP Feed"],
+            ["polls", "Polls"],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            onClick={() => setTab(k)}
+            className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] transition ${
+              tab === k
+                ? "bg-gradient-emerald text-onyx shadow-emerald-soft"
+                : "border border-border bg-card text-mist"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {isLoading && (
+        <div className="grid place-items-center py-16 text-mist">
+          <Loader2 className="h-5 w-5 animate-spin" />
+        </div>
+      )}
+
+      {data && (
+        <div className="px-5 pt-5">
+          {tab === "overview" && <Overview data={data} />}
+          {tab === "people" && <People data={data} />}
+          {tab === "xp" && <XpFeed feed={data.xpFeed} />}
+          {tab === "polls" && (
+            <Polls sessionId={sessionId} polls={data.polls} />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ErrorShell({ sessionId, message }: { sessionId: string; message: string }) {
+  return (
+    <div className="min-h-screen bg-background px-5 pt-20 text-center">
+      <h1 className="font-display text-lg font-bold text-pearl">
+        Host access only
+      </h1>
+      <p className="mt-2 text-sm text-mist">{message}</p>
+      <Link
+        to="/sessions/$sessionId"
+        params={{ sessionId }}
+        className="mt-5 inline-block rounded-full border border-border bg-card px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-mist"
+      >
+        Back to session
+      </Link>
+    </div>
+  );
+}
+
+function Overview({ data }: { data: any }) {
+  const cards = [
+    { label: "Joined", value: data.grouped.joined.length, icon: Users, tone: "emerald" },
+    { label: "Attended", value: data.grouped.attended.length, icon: CheckCircle2, tone: "gold" },
+    { label: "Waitlist", value: data.grouped.waitlist.length, icon: Clock, tone: "neutral" },
+    { label: "Cancelled", value: data.grouped.cancelled.length, icon: XCircle, tone: "neutral" },
+  ];
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2">
+        {cards.map((c) => (
+          <div
+            key={c.label}
+            className={`rounded-2xl border bg-card p-4 ${
+              c.tone === "emerald"
+                ? "border-emerald-core/40"
+                : c.tone === "gold"
+                  ? "border-[var(--border-active-gold)]"
+                  : "border-border"
+            }`}
+          >
+            <c.icon
+              className={`h-4 w-4 ${
+                c.tone === "emerald"
+                  ? "text-emerald-glow"
+                  : c.tone === "gold"
+                    ? "text-gold"
+                    : "text-mist"
+              }`}
+            />
+            <p className="mt-2 font-display text-2xl font-bold text-pearl">
+              {c.value}
+            </p>
+            <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
+              {c.label}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4">
+        <div className="flex items-center gap-2">
+          <Coins className="h-4 w-4 text-gold" />
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+            Payments
+          </p>
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+          <Mini label="Pending" value={data.paymentSummary.pending} />
+          <Mini label="Approved" value={data.paymentSummary.approved} />
+          <Mini label="Rejected" value={data.paymentSummary.rejected} />
+        </div>
+        <p className="mt-3 text-center text-[12px] text-mist">
+          Approved total:{" "}
+          <span className="font-display font-bold text-pearl">
+            {(data.paymentSummary.totalCents / 100).toFixed(2)}{" "}
+            {data.session.currency ?? "MYR"}
+          </span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Mini({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-xl border border-border bg-black/30 py-2">
+      <p className="font-display text-lg font-bold text-pearl">{value}</p>
+      <p className="text-[9px] uppercase tracking-[0.22em] text-mist">{label}</p>
+    </div>
+  );
+}
+
+function People({ data }: { data: any }) {
+  const groups: [string, any[]][] = [
+    ["Joined", data.grouped.joined],
+    ["Attended", data.grouped.attended],
+    ["Waitlist", data.grouped.waitlist],
+    ["Cancelled", data.grouped.cancelled],
+  ];
+  return (
+    <div className="space-y-4">
+      {groups.map(([label, rows]) =>
+        rows.length === 0 ? null : (
+          <div key={label}>
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+              {label} · {rows.length}
+            </p>
+            <div className="space-y-1.5">
+              {rows.map((p: any) => (
+                <div
+                  key={p.id}
+                  className="flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2"
+                >
+                  <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-core/15 text-[10px] font-bold text-emerald-glow">
+                    {(p.profiles?.display_name ?? "?")[0]?.toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-pearl">
+                      {p.profiles?.display_name ?? "Player"}
+                    </p>
+                    {p.profiles?.username && (
+                      <p className="truncate text-[10px] text-mist">
+                        @{p.profiles.username}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
+function XpFeed({ feed }: { feed: any[] }) {
+  if (feed.length === 0)
+    return (
+      <p className="py-12 text-center text-sm text-mist">
+        No XP earned for this session yet.
+      </p>
+    );
+  return (
+    <div className="space-y-2">
+      {feed.map((x) => (
+        <div
+          key={x.id}
+          className="flex items-center justify-between rounded-2xl border border-border bg-card px-3 py-2"
+        >
+          <div>
+            <p className="font-display text-sm font-bold text-pearl">
+              +{x.amount} XP
+            </p>
+            <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
+              {x.reason.replace(/_/g, " ")}
+            </p>
+          </div>
+          <p className="text-[11px] text-mist">
+            {new Date(x.created_at).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Polls({ sessionId, polls }: { sessionId: string; polls: any[] }) {
+  const [creating, setCreating] = useState(false);
+  const create = useServerFn(createSessionPoll);
+  const vote = useServerFn(voteSessionPoll);
+  const qc = useQueryClient();
+  const [q, setQ] = useState("");
+  const [opts, setOpts] = useState<string[]>(["", ""]);
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    const cleaned = opts.map((o) => o.trim()).filter(Boolean);
+    if (q.trim().length < 3 || cleaned.length < 2) {
+      toast.error("Add a question and at least two options");
+      return;
+    }
+    setBusy(true);
+    try {
+      await create({
+        data: {
+          session_id: sessionId,
+          question: q.trim(),
+          options: cleaned,
+          closes_in_min: 60,
+        },
+      });
+      toast.success("Poll launched");
+      setCreating(false);
+      setQ("");
+      setOpts(["", ""]);
+      qc.invalidateQueries({ queryKey: ["host-dashboard", sessionId] });
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cast(pollId: string, idx: number) {
+    try {
+      await vote({ data: { poll_id: pollId, option_index: idx } });
+      qc.invalidateQueries({ queryKey: ["host-dashboard", sessionId] });
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <button
+        onClick={() => setCreating((v) => !v)}
+        className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft"
+      >
+        <Plus className="h-4 w-4" /> Launch new poll
+      </button>
+
+      <AnimatePresence>
+        {creating && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4">
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Question (e.g. Where to eat after?)"
+                maxLength={200}
+                className="w-full rounded-xl border border-border bg-black/30 px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
+              />
+              <div className="mt-2 space-y-2">
+                {opts.map((o, i) => (
+                  <input
+                    key={i}
+                    value={o}
+                    onChange={(e) => {
+                      const c = [...opts];
+                      c[i] = e.target.value;
+                      setOpts(c);
+                    }}
+                    placeholder={`Option ${i + 1}`}
+                    maxLength={80}
+                    className="w-full rounded-xl border border-border bg-black/30 px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
+                  />
+                ))}
+                {opts.length < 6 && (
+                  <button
+                    onClick={() => setOpts([...opts, ""])}
+                    className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+                  >
+                    + Add option
+                  </button>
+                )}
+              </div>
+              <button
+                disabled={busy}
+                onClick={submit}
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-50"
+              >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Launch"}
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {polls.length === 0 && !creating && (
+        <p className="py-8 text-center text-sm text-mist">
+          No polls yet. Ask the squad something live.
+        </p>
+      )}
+
+      {polls.map((p) => (
+        <PollCard key={p.id} poll={p} onVote={(i) => cast(p.id, i)} />
+      ))}
+    </div>
+  );
+}
+
+function PollCard({
+  poll,
+  onVote,
+}: {
+  poll: any;
+  onVote: (i: number) => void;
+}) {
+  const total = poll.total || 1;
+  const closed = poll.closes_at && new Date(poll.closes_at) < new Date();
+  return (
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="font-display text-sm font-bold text-pearl">
+          {poll.question}
+        </h3>
+        <span
+          className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${
+            closed
+              ? "border border-border text-mist"
+              : "border border-emerald-core/40 text-emerald-glow"
+          }`}
+        >
+          <Vote className="h-3 w-3" />
+          {closed ? "Closed" : "Live"}
+        </span>
+      </div>
+      <div className="mt-3 space-y-2">
+        {(poll.options as string[]).map((opt, i) => {
+          const c = poll.counts[i] ?? 0;
+          const pct = Math.round((c / total) * 100);
+          return (
+            <button
+              key={i}
+              disabled={closed}
+              onClick={() => onVote(i)}
+              className="relative w-full overflow-hidden rounded-xl border border-border bg-black/30 px-3 py-2 text-left disabled:cursor-not-allowed"
+            >
+              <div
+                className="absolute inset-y-0 left-0 bg-emerald-core/20 transition-all"
+                style={{ width: `${pct}%` }}
+              />
+              <div className="relative flex items-center justify-between text-sm">
+                <span className="text-pearl">{opt}</span>
+                <span className="text-[11px] font-bold text-mist">
+                  {c} · {pct}%
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2 flex items-center gap-1 text-[10px] uppercase tracking-[0.22em] text-mist">
+        <BarChart3 className="h-3 w-3" /> {poll.total} votes
+      </p>
+    </div>
+  );
+}
