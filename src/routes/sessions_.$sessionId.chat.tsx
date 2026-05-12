@@ -73,6 +73,9 @@ function ChatPage() {
     participants: number;
     isHost: boolean;
   }>({ start_at: null, venue_name: null, status: null, host_id: null, participants: 0, isHost: false });
+  const [participantList, setParticipantList] = useState<
+    Array<{ user_id: string; display_name: string | null; avatar_url: string | null; isHost: boolean }>
+  >([]);
   const [now, setNow] = useState(() => Date.now());
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
