@@ -15,6 +15,7 @@ import { reportClientError } from "@/lib/error-reporter";
 import { useTabSwitchTti } from "@/lib/perf";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { AnalyticsDebugOverlay } from "@/components/AnalyticsDebugOverlay";
+import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 
 import appCss from "../styles.css?url";
 
