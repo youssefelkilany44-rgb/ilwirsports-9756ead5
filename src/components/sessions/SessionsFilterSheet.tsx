@@ -336,10 +336,11 @@ function Seg({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       aria-pressed={!!active}
       className={cn(
-        "shrink-0 rounded-full border px-4 py-2 text-[12px] font-semibold tracking-tight transition active:scale-[0.96]",
+        "shrink-0 rounded-full border px-4 py-2 text-[12px] font-semibold tracking-tight transition active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none",
         active
           ? "border-[var(--border-active-emerald,_color-mix(in_oklab,var(--emerald-glow)_60%,transparent))] bg-emerald-core/15 text-emerald-glow shadow-[0_0_22px_-8px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
           : "border-border bg-card text-mist hover:text-pearl",
