@@ -869,6 +869,8 @@ function SessionsList({
                 s={s}
                 highlighted={highlight === s.id}
                 innerRef={highlight === s.id ? highlightRef : undefined}
+                chatEligible={eligibleIds.includes(s.id)}
+                unread={unreadMap[s.id] ?? 0}
               />
             </div>
           );
