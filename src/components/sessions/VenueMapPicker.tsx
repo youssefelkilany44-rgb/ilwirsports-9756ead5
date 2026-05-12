@@ -75,6 +75,31 @@ export function VenueMapPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Keep the picker map sized correctly when a parent sheet animates open,
+  // a tab switches, or the device rotates.
+  useEffect(() => {
+    if (typeof window === "undefined" || !ref.current) return;
+    const invalidate = () => {
+      try { mapRef.current?.invalidateSize(false); } catch { /* not ready */ }
+    };
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => invalidate())
+      : null;
+    ro?.observe(ref.current);
+    const onVis = () => { if (!document.hidden) invalidate(); };
+    window.addEventListener("resize", invalidate);
+    window.addEventListener("orientationchange", invalidate);
+    document.addEventListener("visibilitychange", onVis);
+    const kick = window.setTimeout(invalidate, 0);
+    return () => {
+      window.clearTimeout(kick);
+      ro?.disconnect();
+      window.removeEventListener("resize", invalidate);
+      window.removeEventListener("orientationchange", invalidate);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
+
   // Try to capture user location once for distance hints (silently fails)
   useEffect(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) return;
