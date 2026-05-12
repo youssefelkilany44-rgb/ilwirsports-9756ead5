@@ -537,3 +537,7 @@ body.modal-open .leaflet-container * {
     animation: none !important;
   }
 }
+
+/* Hide scrollbars but keep scrollability — used by chat scope strips */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
