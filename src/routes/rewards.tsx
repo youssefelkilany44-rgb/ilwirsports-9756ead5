@@ -329,22 +329,25 @@ function estimateXpToLevel(target: number): number {
   return acc;
 }
 
-function HistoryList({ items, highlightCode }: { items: any[]; highlightCode?: string | null }) {
-  const now = useNowTick();
+function HistoryList({ items, highlightCode, now, reducedMotion }: { items: any[]; highlightCode?: string | null; now: number; reducedMotion?: boolean }) {
   return (
     <ol className="relative divide-y divide-border/60">
       {items.map((h: any) => {
-        const exp = h.expires_at ? new Date(h.expires_at) : null;
-        const msLeft = exp ? exp.getTime() - now : 0;
-        const expired = exp ? msLeft <= 0 : false;
-        const expiringSoon = !!exp && !expired && msLeft <= SOON_MS;
+        const { msLeft, expired, expiringSoon } = computeCountdown(h.expires_at, now);
         const isHighlighted = highlightCode === h.reward_code;
         return (
-          <li key={h.reward_code} id={`history-${h.reward_code}`} className={cn(
-            "flex items-center gap-3 px-4 py-3.5 transition",
-            expiringSoon && "bg-destructive/5",
-            isHighlighted && "flash-highlight",
-          )}>
+          <li
+            key={h.reward_code}
+            id={`history-${h.reward_code}`}
+            aria-current={isHighlighted ? "true" : undefined}
+            className={cn(
+              "flex items-center gap-3 px-4 py-3.5 transition",
+              expiringSoon && "bg-destructive/5",
+              isHighlighted && (reducedMotion
+                // Non-animated alternative: solid ring + bg so the focus is still obvious.
+                ? "bg-gold/10 ring-2 ring-gold/70"
+                : "flash-highlight"),
+            )}>
             <div className={cn(
               "grid h-10 w-10 place-items-center rounded-xl text-onyx",
               expired ? "bg-card border border-border" : "bg-gradient-gold",
