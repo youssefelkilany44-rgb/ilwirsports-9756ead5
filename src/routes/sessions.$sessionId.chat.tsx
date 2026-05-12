@@ -64,6 +64,15 @@ function ChatPage() {
   const [meId, setMeId] = useState<string | null>(null);
   const [meName, setMeName] = useState<string>("You");
   const [sessionTitle, setSessionTitle] = useState<string>("Session Chat");
+  const [sessionMeta, setSessionMeta] = useState<{
+    start_at: string | null;
+    venue_name: string | null;
+    status: string | null;
+    host_id: string | null;
+    participants: number;
+    isHost: boolean;
+  }>({ start_at: null, venue_name: null, status: null, host_id: null, participants: 0, isHost: false });
+  const [now, setNow] = useState(() => Date.now());
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
