@@ -206,7 +206,7 @@ function SessionInfoPage() {
     try {
       const { error } = await supabase
         .from("session_participants")
-        .update({ status: "cancelled" })
+        .update({ status: "left" })
         .eq("session_id", sessionId)
         .eq("user_id", me);
       if (error) throw error;
