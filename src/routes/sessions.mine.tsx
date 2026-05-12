@@ -340,11 +340,7 @@ function EmptyTab({ id }: { id: TabId }) {
   };
   const c = map[id];
   return (
-    <EmptyState
-      title={c.title}
-      description={c.sub}
-      icon={<Sparkles className="h-6 w-6 text-emerald-glow" />}
-    />
+    <EmptyState title={c.title} description={c.sub} icon={Sparkles} />
   );
 }
 
