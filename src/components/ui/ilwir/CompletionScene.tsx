@@ -75,6 +75,38 @@ export function CompletionScene({
     return () => clearTimeout(id);
   }, [open, autoCloseMs, onDone]);
 
+  // Sporty success chime (suppressed when user prefers reduced motion or muted)
+  useEffect(() => {
+    if (!open) return;
+    if (typeof window === "undefined") return;
+    try {
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+      if (localStorage.getItem("ilwir.muted") === "1") return;
+      const Ctx =
+        (window as any).AudioContext || (window as any).webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const now = ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99]; // C5 E5 G5 — uplifting major chord
+      notes.forEach((freq, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(freq, now + i * 0.08);
+        g.gain.setValueAtTime(0.0001, now + i * 0.08);
+        g.gain.exponentialRampToValueAtTime(0.18, now + i * 0.08 + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.55);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(now + i * 0.08);
+        o.stop(now + i * 0.08 + 0.6);
+      });
+      setTimeout(() => ctx.close().catch(() => {}), 1200);
+    } catch {
+      /* ignore audio failures (autoplay restrictions etc.) */
+    }
+  }, [open]);
+
   const particles = Array.from({ length: 18 }, (_, i) => ({
     id: i,
     left: (i * 23 + 7) % 100,
