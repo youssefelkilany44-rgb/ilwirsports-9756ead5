@@ -2,11 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy } from "lucide-react";
+import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy, History } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { getRewards } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
+
+function fmtDate(iso: string) {
+  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
 
 export const Route = createFileRoute("/rewards")({
   head: () => ({ meta: [{ title: "Rewards — ILWIR" }] }),
