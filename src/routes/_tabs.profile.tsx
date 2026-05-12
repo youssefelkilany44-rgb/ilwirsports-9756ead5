@@ -767,11 +767,6 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
 
   // Live "next reminder" preview computed in the selected timezone.
   // DST-correct by computing the tz offset *at the target moment*, with one refinement pass.
-  const [nowTick, setNowTick] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNowTick(Date.now()), 30_000);
-    return () => clearInterval(id);
-  }, []);
   const nextReminder = useMemo(() => {
     if (!enabled) return null;
     const m = /^(\d{2}):(\d{2})$/.exec(time);
