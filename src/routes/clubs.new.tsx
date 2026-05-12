@@ -149,7 +149,10 @@ function NewClubPage() {
         </Field>
       </div>
 
-      <div className="fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+0.5rem)] z-30 border-t border-border bg-background/90 p-4 shadow-[0_-12px_30px_-18px_rgba(0,0,0,0.6)] backdrop-blur">
+      <div
+        className="fixed inset-x-0 z-30 border-t border-border/60 bg-background/85 p-4 backdrop-blur-xl"
+        style={{ bottom: "var(--action-bar-offset)", boxShadow: "var(--action-bar-shadow)" }}
+      >
         <button
           onClick={submit}
           disabled={submitting}
