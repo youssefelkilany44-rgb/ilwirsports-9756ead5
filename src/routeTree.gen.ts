@@ -67,6 +67,7 @@ import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.roo
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
+import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
 
 const RewardsRoute = RewardsRouteImport.update({
   id: '/rewards',
@@ -360,6 +361,12 @@ const ApiPublicWebhooksHitpayRoute = ApiPublicWebhooksHitpayRouteImport.update({
   path: '/api/public/webhooks/hitpay',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicOgSessionSessionIdRoute =
+  ApiPublicOgSessionSessionIdRouteImport.update({
+    id: '/api/public/og/session/$sessionId',
+    path: '/api/public/og/session/$sessionId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof TabsIndexRoute
@@ -419,6 +426,7 @@ export interface FileRoutesByFullPath {
   '/sessions/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
+  '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
 }
 export interface FileRoutesByTo {
   '/cart': typeof CartRoute
@@ -477,6 +485,7 @@ export interface FileRoutesByTo {
   '/sessions/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
+  '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -538,6 +547,7 @@ export interface FileRoutesById {
   '/sessions_/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
+  '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -599,6 +609,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/info'
     | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
+    | '/api/public/og/session/$sessionId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/cart'
@@ -657,6 +668,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/info'
     | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
+    | '/api/public/og/session/$sessionId'
   id:
     | '__root__'
     | '/_tabs'
@@ -717,6 +729,7 @@ export interface FileRouteTypes {
     | '/sessions_/$sessionId/info'
     | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
+    | '/api/public/og/session/$sessionId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -745,6 +758,7 @@ export interface RootRouteChildren {
   SessionsSessionIdHostRoute: typeof SessionsSessionIdHostRoute
   SessionsSessionIdInfoRoute: typeof SessionsSessionIdInfoRoute
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
+  ApiPublicOgSessionSessionIdRoute: typeof ApiPublicOgSessionSessionIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1155,6 +1169,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksHitpayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/og/session/$sessionId': {
+      id: '/api/public/og/session/$sessionId'
+      path: '/api/public/og/session/$sessionId'
+      fullPath: '/api/public/og/session/$sessionId'
+      preLoaderRoute: typeof ApiPublicOgSessionSessionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1316,6 +1337,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsSessionIdHostRoute: SessionsSessionIdHostRoute,
   SessionsSessionIdInfoRoute: SessionsSessionIdInfoRoute,
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
+  ApiPublicOgSessionSessionIdRoute: ApiPublicOgSessionSessionIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

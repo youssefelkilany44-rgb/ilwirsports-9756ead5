@@ -20,11 +20,22 @@ import {
   CheckCircle2,
   CircleDot,
   Flag,
+  AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { transitions, tapStrong } from "@/lib/motion";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/sessions_/$sessionId/info")({
@@ -56,16 +67,21 @@ type ParticipantRow = {
   is_host?: boolean;
 };
 
+const PAGE_SIZE = 8;
+
 function SessionInfoPage() {
   const { sessionId } = Route.useParams();
   const [session, setSession] = useState<SessionRow | null>(null);
   const [participants, setParticipants] = useState<ParticipantRow[]>([]);
+  const [waitlist, setWaitlist] = useState<ParticipantRow[]>([]);
   const [hostName, setHostName] = useState<string | null>(null);
   const [hostAvatar, setHostAvatar] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now());
   const [me, setMe] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showAllParticipants, setShowAllParticipants] = useState(false);
+  const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -76,13 +92,14 @@ function SessionInfoPage() {
     supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
   }, []);
 
-  // Hydrate participants from DB
+  // Hydrate participants from DB (joined/attended + waitlist, ordered by joined_at)
   async function reloadParticipants(hostId: string | null) {
     const { data: parts } = await supabase
       .from("session_participants")
-      .select("user_id, status")
+      .select("user_id, status, joined_at")
       .eq("session_id", sessionId)
-      .in("status", ["joined", "attended"]);
+      .in("status", ["joined", "attended", "waitlist"])
+      .order("joined_at", { ascending: true });
 
     const ids = Array.from(new Set((parts ?? []).map((p) => p.user_id)));
     const profileMap = new Map<string, { display_name: string | null; avatar_url: string | null }>();
@@ -95,18 +112,18 @@ function SessionInfoPage() {
         profileMap.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url });
       }
     }
-    setParticipants(
-      (parts ?? []).map((p) => {
-        const prof = profileMap.get(p.user_id);
-        return {
-          user_id: p.user_id,
-          status: p.status,
-          display_name: prof?.display_name ?? null,
-          avatar_url: prof?.avatar_url ?? null,
-          is_host: p.user_id === hostId,
-        };
-      }),
-    );
+    const mapped = (parts ?? []).map((p) => {
+      const prof = profileMap.get(p.user_id);
+      return {
+        user_id: p.user_id,
+        status: p.status,
+        display_name: prof?.display_name ?? null,
+        avatar_url: prof?.avatar_url ?? null,
+        is_host: p.user_id === hostId,
+      } satisfies ParticipantRow;
+    });
+    setParticipants(mapped.filter((p) => p.status === "joined" || p.status === "attended"));
+    setWaitlist(mapped.filter((p) => p.status === "waitlist"));
   }
 
   useEffect(() => {
@@ -184,6 +201,12 @@ function SessionInfoPage() {
   const isHost = !!(me && session?.host_id && me === session.host_id);
   const joined = myStatus === "joined" || myStatus === "attended";
   const isFull = !!(session?.capacity && participants.length >= session.capacity);
+  const myWaitlistIndex = useMemo(
+    () => (me ? waitlist.findIndex((p) => p.user_id === me) : -1),
+    [waitlist, me],
+  );
+  const onWaitlist = myWaitlistIndex >= 0;
+  const myWaitlistPosition = onWaitlist ? myWaitlistIndex + 1 : null;
 
   async function handleJoin() {
     if (busy) return;
@@ -221,9 +244,18 @@ function SessionInfoPage() {
 
   async function handleShare() {
     const url = `${window.location.origin}/sessions/${sessionId}/info`;
+    const startsLine = session?.start_at
+      ? ` · ${new Date(session.start_at).toLocaleString(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })}`
+      : "";
     const shareData = {
       title: session?.title ?? "ILWIR Session",
-      text: `Join us: ${session?.title ?? "ILWIR Session"}`,
+      text: `Join us: ${session?.title ?? "ILWIR Session"}${startsLine}`,
       url,
     };
     try {
@@ -294,6 +326,19 @@ function SessionInfoPage() {
         minute: "2-digit",
       })
     : null;
+  const tzLabel = (() => {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const short = session.start_at
+        ? new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
+            .formatToParts(new Date(session.start_at))
+            .find((p) => p.type === "timeZoneName")?.value
+        : null;
+      return short ? `${short} · ${tz}` : tz;
+    } catch {
+      return null;
+    }
+  })();
 
   const stage: "scheduled" | "live" | "completed" = isCompleted
     ? "completed"
@@ -407,6 +452,40 @@ function SessionInfoPage() {
 
           {/* Status timeline */}
           <StatusTimeline stage={stage} />
+
+          {/* Live "starts in" countdown */}
+          {!isLive && !isCompleted && diffMs != null && diffMs > 0 && (
+            <div className="mt-4 rounded-2xl border border-[var(--gold)]/20 bg-gradient-to-br from-[var(--gold)]/10 to-transparent p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
+                Starts in
+              </p>
+              <p className="mt-1 font-display text-2xl text-pearl tracking-tight tabular-nums">
+                {formatLiveCountdown(diffMs)}
+              </p>
+              {tzLabel && (
+                <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist">
+                  Your local time · {tzLabel}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Waitlist position banner */}
+          {onWaitlist && myWaitlistPosition != null && (
+            <div className="mt-3 flex items-center gap-3 rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/10 p-3">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--gold)]/20 text-[var(--gold)] font-display text-lg font-bold tabular-nums">
+                #{myWaitlistPosition}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[var(--gold)]">
+                  You're on the waitlist
+                </p>
+                <p className="mt-0.5 text-xs text-pearl">
+                  Position {myWaitlistPosition} of {waitlist.length} · we'll bump you up automatically.
+                </p>
+              </div>
+            </div>
+          )}
         </motion.section>
 
         {/* Detail tiles */}
@@ -419,7 +498,7 @@ function SessionInfoPage() {
           />
           <DetailTile
             icon={Clock}
-            label="Start"
+            label={tzLabel ? `Start · ${tzLabel.split(" · ")[0]}` : "Start"}
             value={timeStr ?? "—"}
             accent="gold"
           />
@@ -486,45 +565,96 @@ function SessionInfoPage() {
               <p className="text-sm text-mist">No players have joined yet.</p>
             </div>
           ) : (
-            <ul className="space-y-2">
-              {participants.map((p, i) => (
-                <motion.li
-                  key={p.user_id}
-                  layout
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ ...transitions.spring, delay: Math.min(i * 0.02, 0.2) }}
-                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 backdrop-blur-xl"
+            <>
+              <ul className="space-y-2">
+                {(showAllParticipants ? participants : participants.slice(0, PAGE_SIZE)).map(
+                  (p, i) => (
+                    <motion.li
+                      key={p.user_id}
+                      layout
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ ...transitions.spring, delay: Math.min(i * 0.02, 0.2) }}
+                      className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 backdrop-blur-xl"
+                    >
+                      <Avatar className="h-10 w-10 border border-white/10">
+                        {p.avatar_url ? <AvatarImage src={p.avatar_url} alt={p.display_name ?? ""} /> : null}
+                        <AvatarFallback className="bg-onyx text-pearl text-xs">
+                          {(p.display_name ?? "·").slice(0, 1).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-sm font-semibold text-pearl">
+                            {p.display_name ?? "Player"}
+                          </p>
+                          {p.is_host && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
+                              <Crown className="h-2.5 w-2.5" /> Host
+                            </span>
+                          )}
+                          {p.user_id === me && (
+                            <span className="inline-flex items-center rounded-full bg-[var(--emerald-core)]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--emerald-glow)]">
+                              You
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] uppercase tracking-[0.2em] text-mist">
+                          {p.status === "attended" ? "Attended" : "Joined"}
+                        </p>
+                      </div>
+                    </motion.li>
+                  ),
+                )}
+              </ul>
+              {participants.length > PAGE_SIZE && (
+                <button
+                  onClick={() => setShowAllParticipants((v) => !v)}
+                  className="mt-2 w-full rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--emerald-glow)] backdrop-blur-xl"
                 >
-                  <Avatar className="h-10 w-10 border border-white/10">
-                    {p.avatar_url ? <AvatarImage src={p.avatar_url} alt={p.display_name ?? ""} /> : null}
-                    <AvatarFallback className="bg-onyx text-pearl text-xs">
-                      {(p.display_name ?? "·").slice(0, 1).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate text-sm font-semibold text-pearl">
-                        {p.display_name ?? "Player"}
-                      </p>
-                      {p.is_host && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
-                          <Crown className="h-2.5 w-2.5" /> Host
-                        </span>
-                      )}
+                  {showAllParticipants
+                    ? "Show less"
+                    : `View all ${participants.length} players`}
+                </button>
+              )}
+            </>
+          )}
+
+          {/* Waitlist preview */}
+          {waitlist.length > 0 && (
+            <div className="mt-5">
+              <div className="flex items-center justify-between px-1 mb-2">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
+                  Waitlist ({waitlist.length})
+                </p>
+              </div>
+              <ul className="space-y-2">
+                {waitlist.slice(0, 5).map((p, i) => (
+                  <li
+                    key={p.user_id}
+                    className="flex items-center gap-3 rounded-2xl border border-[var(--gold)]/15 bg-[var(--gold)]/[0.04] px-3 py-2 backdrop-blur-xl"
+                  >
+                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--gold)]/15 text-[var(--gold)] text-[10px] font-bold tabular-nums">
+                      #{i + 1}
+                    </span>
+                    <Avatar className="h-8 w-8 border border-white/10">
+                      {p.avatar_url ? <AvatarImage src={p.avatar_url} alt={p.display_name ?? ""} /> : null}
+                      <AvatarFallback className="bg-onyx text-pearl text-[10px]">
+                        {(p.display_name ?? "·").slice(0, 1).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <p className="truncate text-xs text-pearl flex-1">
+                      {p.display_name ?? "Player"}
                       {p.user_id === me && (
-                        <span className="inline-flex items-center rounded-full bg-[var(--emerald-core)]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--emerald-glow)]">
+                        <span className="ml-1.5 text-[9px] uppercase tracking-[0.16em] text-[var(--gold)]">
                           You
                         </span>
                       )}
-                    </div>
-                    <p className="text-[10px] uppercase tracking-[0.2em] text-mist">
-                      {p.status === "attended" ? "Attended" : "Joined"}
                     </p>
-                  </div>
-                </motion.li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </section>
 
@@ -565,7 +695,7 @@ function SessionInfoPage() {
               <motion.button
                 whileTap={tapStrong}
                 transition={transitions.spring}
-                onClick={handleLeave}
+                onClick={() => setConfirmLeaveOpen(true)}
                 disabled={busy}
                 className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl disabled:opacity-60"
               >
@@ -596,6 +726,39 @@ function SessionInfoPage() {
           </div>
         </div>
       )}
+
+      {/* Confirm Leave dialog */}
+      <AlertDialog open={confirmLeaveOpen} onOpenChange={setConfirmLeaveOpen}>
+        <AlertDialogContent className="border border-white/10 bg-background/95 backdrop-blur-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 font-display text-pearl">
+              <AlertTriangle className="h-4 w-4 text-[var(--gold)]" />
+              Leave this session?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-mist">
+              You'll lose your spot{onWaitlist ? " on the waitlist" : ""} and the squad will be notified.
+              {isFull && !onWaitlist
+                ? " The next player on the waitlist will be promoted automatically."
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-white/10 bg-white/[0.04] text-pearl hover:bg-white/[0.08]">
+              Stay in
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                setConfirmLeaveOpen(false);
+                await handleLeave();
+              }}
+              className="bg-gradient-to-r from-[var(--gold)] to-[var(--gold)]/80 text-onyx hover:opacity-90"
+            >
+              <LogOut className="mr-1.5 h-3.5 w-3.5" />
+              Leave session
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -711,4 +874,17 @@ function formatCountdown(diffMs: number | null): string | null {
   if (h < 24) return `In ${h}h`;
   const d = Math.floor(h / 24);
   return `In ${d}d`;
+}
+
+function formatLiveCountdown(diffMs: number): string {
+  if (diffMs <= 0) return "Starting now";
+  const totalSec = Math.floor(diffMs / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  if (days > 0) return `${days}d ${pad(hours)}h ${pad(minutes)}m`;
+  if (hours > 0) return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+  return `${pad(minutes)}:${pad(seconds)}`;
 }
