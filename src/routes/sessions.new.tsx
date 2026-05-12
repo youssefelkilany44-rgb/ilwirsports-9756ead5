@@ -923,6 +923,17 @@ function SettingsStep({
         </div>
       </Field>
 
+      <Field label="Photographer" hint={form.photographer ? "A photographer will capture moments at this session." : "No photographer for this session."}>
+        <div className="grid grid-cols-2 gap-1.5">
+          <Pill active={form.photographer} onClick={() => update({ photographer: true })} icon={<Camera className="h-3.5 w-3.5" />}>
+            Yes
+          </Pill>
+          <Pill active={!form.photographer} onClick={() => update({ photographer: false })}>
+            No
+          </Pill>
+        </div>
+      </Field>
+
       <Field label="Fee">
         <div className="grid grid-cols-3 gap-1.5">
           {FEE_MODES.map((m) => (
