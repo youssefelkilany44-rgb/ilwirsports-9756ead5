@@ -211,6 +211,18 @@ export function CompletionScene({
             />
           ))}
 
+          {/* Cinematic stadium burst flash (one-shot) + gold sweep */}
+          <div aria-hidden className="stadium-burst" />
+          <div
+            aria-hidden
+            className="absolute inset-0 overflow-hidden pointer-events-none"
+          >
+            <div
+              className="absolute -inset-x-1/3 top-1/2 h-32 -translate-y-1/2 shimmer-bar"
+              style={{ opacity: 0.35 }}
+            />
+          </div>
+
           {/* Content */}
           <div className="relative z-10 flex h-full flex-col items-center justify-center px-8 text-center">
             {/* Icon medallion */}
