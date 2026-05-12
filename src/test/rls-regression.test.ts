@@ -100,7 +100,7 @@ describe("RLS regression: SECURITY DEFINER execute grants", () => {
       "xp_on_prayer",
     ];
     for (const fn of fns) {
-      expect(revokeBlock, `expected REVOKE EXECUTE block to mention ${fn}`).toMatch(new RegExp(fn));
+      expect(revokeBlocks, `expected REVOKE EXECUTE block to mention ${fn}`).toMatch(new RegExp(fn));
     }
   });
 });
