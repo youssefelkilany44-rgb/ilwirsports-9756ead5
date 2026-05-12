@@ -48,6 +48,7 @@ function ScannerPage() {
       const r: any = await scan({ data: { session_id: sessionId, payload } });
       const name = r.participant?.profiles?.display_name ?? "Player";
       setLast({ name, already: !!r.already });
+      if (!r.already) setCelebrate({ name });
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate?.(60);
       }
