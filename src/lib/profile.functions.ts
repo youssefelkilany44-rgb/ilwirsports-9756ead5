@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
 
 const REWARDS = [
   { level: 3,  code: "ILWIR5",  percent: 5,  label: "Rising Discount" },
@@ -23,12 +24,19 @@ function tierFromLevel(level: number) {
   return { name: "Rookie", grad: "from-zinc-400 to-zinc-200" };
 }
 
+// ISO Monday-start week (UTC)
+function weekStartIso(d = new Date()) {
+  const day = (d.getUTCDay() + 6) % 7; // 0=Mon
+  const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day));
+  return start.toISOString().slice(0, 10);
+}
+
 async function fetchIdentityCore(supabase: any, userId: string) {
   const sinceIso = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
 
   const [
     profileRes, sessionsAttendedRes, sessionsHostedRes, mvpRes,
-    prayerRes, clubsRes, rankingRes, xpSumRes, xpFeedRes,
+    prayerRes, clubsRes, rankingRes, xpSumRes, xpFeedRes, duaRes,
   ] = await Promise.all([
     supabase.from("profiles").select("id,display_name,username,avatar_url,bio,location,jersey_size").eq("id", userId).maybeSingle(),
     supabase.from("session_participants").select("id", { count: "exact", head: true }).eq("user_id", userId).in("status", ["joined","attended"]),
@@ -38,7 +46,8 @@ async function fetchIdentityCore(supabase: any, userId: string) {
     supabase.from("club_members").select("club_id,role,clubs(name,logo_url,slug)").eq("user_id", userId).limit(6),
     supabase.from("club_rankings").select("points,wins,losses,mvp_count").eq("user_id", userId),
     supabase.from("xp_events").select("amount").eq("user_id", userId),
-    supabase.from("xp_events").select("id,amount,reason,ref_type,ref_id,metadata,created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(20),
+    supabase.from("xp_events").select("id,amount,reason,ref_type,ref_id,metadata,created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(150),
+    supabase.from("dua_bookmarks").select("created_at,duas(title,category)").eq("user_id", userId).order("created_at", { ascending: false }).limit(3),
   ]);
 
   const dates = new Set((prayerRes.data ?? []).map((r: any) => r.prayer_date));
@@ -71,7 +80,26 @@ async function fetchIdentityCore(supabase: any, userId: string) {
       { key: "streak-30", label: "30-Day Salah", tone: "gold" as const, unlocked: streak >= 30 },
     ],
     xpFeed: xpFeedRes.data ?? [],
+    deenRecent: (duaRes.data ?? []).map((d: any) => ({
+      title: d.duas?.title ?? "Dua",
+      category: d.duas?.category ?? null,
+      at: d.created_at,
+    })),
   };
+}
+
+async function syncRewardUnlocks(supabase: any, userId: string, level: number) {
+  const eligible = REWARDS.filter((r) => level >= r.level);
+  if (!eligible.length) return;
+  const rows = eligible.map((r) => ({
+    user_id: userId,
+    reward_code: r.code,
+    level: r.level,
+    percent: r.percent,
+    label: r.label,
+  }));
+  // ignore duplicates via unique constraint
+  await supabase.from("reward_unlocks").upsert(rows, { onConflict: "user_id,reward_code", ignoreDuplicates: true });
 }
 
 export const getIdentity = createServerFn({ method: "GET" })
@@ -88,13 +116,26 @@ export const getRewards = createServerFn({ method: "GET" })
     const { data: xpRows } = await supabase.from("xp_events").select("amount").eq("user_id", userId);
     const xp = (xpRows ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
     const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
-    const rewards = REWARDS.map((r) => ({
-      ...r,
-      unlocked: level >= r.level,
-      levelsAway: Math.max(0, r.level - level),
-    }));
+
+    // Persist newly-unlocked tiers, then fetch full history.
+    await syncRewardUnlocks(supabase, userId, level);
+    const { data: history } = await supabase
+      .from("reward_unlocks")
+      .select("reward_code,level,percent,label,unlocked_at")
+      .eq("user_id", userId)
+      .order("unlocked_at", { ascending: false });
+
+    const rewards = REWARDS.map((r) => {
+      const h = (history ?? []).find((x: any) => x.reward_code === r.code);
+      return {
+        ...r,
+        unlocked: level >= r.level,
+        levelsAway: Math.max(0, r.level - level),
+        unlockedAt: h?.unlocked_at ?? null,
+      };
+    });
     const next = rewards.find((r) => !r.unlocked) ?? null;
-    return { xp, level, xpIntoLevel, xpForNext, tier: tierFromLevel(level), rewards, next };
+    return { xp, level, xpIntoLevel, xpForNext, tier: tierFromLevel(level), rewards, next, history: history ?? [] };
   });
 
 export const getAiIdentityPlan = createServerFn({ method: "POST" })
@@ -105,8 +146,21 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" })
 
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) {
-      return { plan: null, error: "AI gateway not configured" };
+      return { plan: null, error: "AI gateway not configured", weekStart: weekStartIso() };
     }
+
+    const recentDeen = core.deenRecent.length
+      ? core.deenRecent.map((d) => `- ${d.title}${d.category ? ` (${d.category})` : ""}`).join("\n")
+      : "- (none logged yet)";
+
+    const streakNote =
+      core.stats.streak >= 14
+        ? "Strong streak — push depth (Quran reflection, longer dhikr blocks)."
+        : core.stats.streak >= 5
+        ? "Solid streak — protect it. Add one new dhikr habit."
+        : core.stats.streak >= 1
+        ? "Streak just started — focus on rebuilding all 5 daily prayers."
+        : "Streak broken — gentle restart, one prayer at a time, no guilt.";
 
     const prompt = `You are ILWIR's identity coach for a Muslim athlete. Tone: brotherly, brief, premium, no clichés. No emojis except sparingly. Output strict JSON.
 
@@ -116,6 +170,16 @@ User snapshot:
 - Prayer streak: ${core.stats.streak} days, prayer days this month: ${core.stats.prayerDays30}/30
 - Consistency: ${core.identity.consistency}%
 - Clubs: ${core.clubs.length}
+
+Deen behavior:
+- Last bookmarked duas/dhikr:
+${recentDeen}
+- Coaching cue based on streak: ${streakNote}
+
+Tailor the "deen" items to this real behavior:
+- If duas were recently bookmarked, reinforce one of those titles or its theme.
+- If none, suggest a foundational starter dhikr/dua relevant to athletes.
+- Always match intensity to the streak cue above.
 
 Generate a one-week identity plan. Schema:
 {
@@ -139,17 +203,63 @@ Generate a one-week identity plan. Schema:
         }),
       });
       if (!r.ok) {
-        if (r.status === 429) return { plan: null, error: "AI is busy, try again in a moment." };
-        if (r.status === 402) return { plan: null, error: "AI credits exhausted." };
-        return { plan: null, error: `AI error ${r.status}` };
+        if (r.status === 429) return { plan: null, error: "AI is busy, try again in a moment.", weekStart: weekStartIso() };
+        if (r.status === 402) return { plan: null, error: "AI credits exhausted.", weekStart: weekStartIso() };
+        return { plan: null, error: `AI error ${r.status}`, weekStart: weekStartIso() };
       }
       const j = await r.json();
       const content = j?.choices?.[0]?.message?.content ?? "";
       const cleaned = content.replace(/^```json\s*|\s*```$/g, "").trim();
       const plan = JSON.parse(cleaned);
-      return { plan, error: null };
+      return { plan, error: null, weekStart: weekStartIso() };
     } catch (e) {
       console.error("AI plan failed", e);
-      return { plan: null, error: "Could not generate plan." };
+      return { plan: null, error: "Could not generate plan.", weekStart: weekStartIso() };
     }
+  });
+
+// ============== Plan completions ==============
+
+export const getPlanCompletions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const ws = weekStartIso();
+    const { data } = await supabase
+      .from("plan_item_completions")
+      .select("category,title,completed_at")
+      .eq("user_id", userId)
+      .eq("week_start", ws);
+    return { weekStart: ws, items: data ?? [] };
+  });
+
+export const togglePlanItem = createServerFn({ method: "POST" })
+  .inputValidator(z.object({
+    category: z.enum(["sport", "deen", "challenge"]),
+    title: z.string().min(1).max(200),
+    done: z.boolean(),
+  }))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const ws = weekStartIso();
+    if (data.done) {
+      const { error } = await supabase
+        .from("plan_item_completions")
+        .upsert(
+          { user_id: userId, week_start: ws, category: data.category, title: data.title },
+          { onConflict: "user_id,week_start,category,title", ignoreDuplicates: true },
+        );
+      if (error) return { ok: false, error: error.message };
+    } else {
+      const { error } = await supabase
+        .from("plan_item_completions")
+        .delete()
+        .eq("user_id", userId)
+        .eq("week_start", ws)
+        .eq("category", data.category)
+        .eq("title", data.title);
+      if (error) return { ok: false, error: error.message };
+    }
+    return { ok: true, error: null };
   });
