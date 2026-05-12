@@ -39,8 +39,7 @@ export const Route = createFileRoute("/api/public/og/session/$sessionId")({
         let players = "";
 
         try {
-          const supabase = supabaseAdmin();
-          const { data: s } = await supabase
+          const { data: s } = await supabaseAdmin
             .from("sessions")
             .select("title, start_at, venue_name, capacity")
             .eq("id", sessionId)
