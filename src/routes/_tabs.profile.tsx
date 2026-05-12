@@ -297,41 +297,7 @@ function ProfilePage() {
       <AiPlanCard />
 
       {/* ============ XP Activity Feed ============ */}
-      <h2 className="mt-6 px-5 font-display text-lg font-bold text-pearl">XP Activity</h2>
-      <p className="px-5 text-[12px] text-mist">Every action that built your identity.</p>
-      <section className="mx-5 mt-3 overflow-hidden rounded-3xl border border-border bg-card/60 backdrop-blur-xl">
-        {(data?.xpFeed?.length ?? 0) === 0 && (
-          <div className="px-5 py-6 text-center text-[12px] text-mist">
-            No XP yet — join or host a session to start your story.
-          </div>
-        )}
-        <ul className="divide-y divide-border/60">
-          {(data?.xpFeed ?? []).slice(0, 12).map((e: any) => {
-            const meta = REASON_META[e.reason] ?? REASON_META.manual;
-            const Icon = meta.icon;
-            return (
-              <li key={e.id} className="flex items-center gap-3 px-4 py-3">
-                <div className={cn(
-                  "grid h-9 w-9 place-items-center rounded-xl",
-                  meta.tone === "gold" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
-                )}>
-                  <Icon className="h-4 w-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="truncate font-display text-sm font-semibold text-pearl">{meta.label}</p>
-                  <p className="text-[11px] text-mist">{timeAgo(e.created_at)}</p>
-                </div>
-                <p className={cn(
-                  "font-mono text-sm font-bold",
-                  e.amount >= 0 ? "text-emerald-glow" : "text-destructive",
-                )}>
-                  {e.amount >= 0 ? "+" : ""}{e.amount} XP
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <XpActivityFeed events={data?.xpFeed ?? []} />
 
       {/* ============ Quick links ============ */}
       <section className="mx-5 mt-6 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">
