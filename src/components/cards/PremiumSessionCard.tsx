@@ -80,6 +80,7 @@ export type PremiumSession = {
   min_games_per_team?: number | null;
   include_host?: boolean | null;
   play_format?: string | null;
+  photographer?: boolean | null;
   sports?: { name?: string | null; slug?: string | null } | null;
 };
 
