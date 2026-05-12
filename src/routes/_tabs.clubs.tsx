@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, Search, Users, Crown, Loader2 } from "lucide-react";
+import { FloatingActionButton } from "@/components/layout/FloatingActionButton";
 import { listClubs, listMyClubs } from "@/lib/clubs.functions";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
