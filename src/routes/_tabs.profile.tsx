@@ -416,12 +416,16 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
           <span className="rounded-full border border-emerald-glow/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">Beta</span>
         </div>
         <button
-          onClick={() => refetch()}
+          onClick={() => {
+            refetch();
+            toast.success("Regenerating your weekly plan…");
+          }}
           disabled={isFetching}
-          className="grid h-8 w-8 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl disabled:opacity-50"
-          aria-label="Regenerate plan"
+          className="flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/25 disabled:opacity-50"
+          aria-label="Refresh plan"
         >
           {isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          {isFetching ? "Refreshing" : "Refresh plan"}
         </button>
       </div>
 
