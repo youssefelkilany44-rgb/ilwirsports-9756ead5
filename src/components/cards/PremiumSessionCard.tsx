@@ -468,12 +468,6 @@ export function PremiumSessionCard({
               )}
               {s.is_host ? <Crown className="h-2.5 w-2.5 text-gold" /> : null}
               Hosted by <span className="text-pearl/80">{s.host_name}</span>
-              {s.include_host === false && (
-                <span className="ml-1 normal-case tracking-normal text-mist/70">· not playing</span>
-              )}
-              {s.include_host === true && (
-                <span className="ml-1 normal-case tracking-normal text-[color:var(--card-glow)]">· playing</span>
-              )}
             </p>
           )}
           {s.ai_pick && s.ai_reason && (
@@ -514,6 +508,19 @@ export function PremiumSessionCard({
                 <span className="absolute inset-0 animate-ping rounded-full" style={{ background: "var(--card-glow)" }} />
               </span>
               Live
+            </span>
+          )}
+          {s.include_host === true && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]"
+              style={{
+                background: "color-mix(in oklab, var(--card-core) 14%, transparent)",
+                color: "var(--card-glow)",
+                boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 28%, transparent)",
+              }}
+              aria-label="Host is playing in this session"
+            >
+              <Shield className="h-2.5 w-2.5" aria-hidden="true" /> Host playing
             </span>
           )}
           
