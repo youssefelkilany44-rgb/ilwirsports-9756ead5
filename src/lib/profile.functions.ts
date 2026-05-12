@@ -289,6 +289,8 @@ export const updateReminderSettings = createServerFn({ method: "POST" })
     reminder_time: z.string().regex(/^\d{2}:\d{2}$/, "HH:MM"),
     reminder_timezone: z.string().min(1).max(64),
     reminders_enabled: z.boolean(),
+    reminder_frequency: z.enum(["daily", "once"]).default("daily"),
+    expiry_alert_days: z.number().int().min(1).max(60).default(7),
   }))
   .middleware([requireSupabaseAuth])
   .handler(async ({ data, context }) => {
@@ -299,10 +301,61 @@ export const updateReminderSettings = createServerFn({ method: "POST" })
         reminder_time: data.reminder_time,
         reminder_timezone: data.reminder_timezone,
         reminders_enabled: data.reminders_enabled,
+        reminder_frequency: data.reminder_frequency,
+        expiry_alert_days: data.expiry_alert_days,
       })
       .eq("id", userId);
     if (error) return { ok: false, error: error.message };
     return { ok: true, error: null };
+  });
+
+// Create in-app alerts for unlocked rewards within `expiry_alert_days` of expiring.
+export const checkRewardExpiryAlerts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const { data: prof } = await supabase
+      .from("profiles").select("expiry_alert_days").eq("id", userId).maybeSingle();
+    const days = Math.max(1, Math.min(60, prof?.expiry_alert_days ?? 7));
+    const horizon = new Date(Date.now() + days * 86400_000).toISOString();
+    const nowIso = new Date().toISOString();
+
+    const { data: rows } = await supabase
+      .from("reward_unlocks")
+      .select("reward_code,percent,label,expires_at")
+      .eq("user_id", userId)
+      .not("expires_at", "is", null)
+      .lt("expires_at", horizon)
+      .gt("expires_at", nowIso);
+
+    if (!rows || rows.length === 0) return { created: 0 };
+
+    // Dedupe: skip if a notification with the same link was already created today.
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const { data: existing } = await supabase
+      .from("notifications")
+      .select("link")
+      .eq("user_id", userId)
+      .eq("type", "reward_expiry")
+      .gte("created_at", todayStart.toISOString());
+    const sentLinks = new Set((existing ?? []).map((n: any) => n.link));
+
+    let created = 0;
+    for (const r of rows) {
+      const link = `/rewards#reward-${r.reward_code}`;
+      if (sentLinks.has(link)) continue;
+      const dleft = Math.max(0, Math.ceil((new Date(r.expires_at).getTime() - Date.now()) / 86400_000));
+      const { error } = await supabase.rpc("create_notification", {
+        _user_id: userId,
+        _type: "reward_expiry",
+        _title: `Reward expiring in ${dleft}d`,
+        _body: `${r.percent}% off · ${r.label} (${r.reward_code}) — use it before it disappears.`,
+        _link: link,
+      });
+      if (!error) created += 1;
+    }
+    return { created };
   });
 
 // ============== Paginated XP feed ==============
