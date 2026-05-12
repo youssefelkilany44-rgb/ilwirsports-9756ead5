@@ -471,12 +471,19 @@ function ChatPage() {
       toast.error(up.error.message);
       return;
     }
-    const { data: pub } = supabase.storage.from("chat-media").getPublicUrl(path);
+    // Bucket is private — issue a long-lived signed URL (10 years).
+    const { data: signed, error: signErr } = await supabase.storage
+      .from("chat-media")
+      .createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
+    if (signErr || !signed) {
+      toast.error(signErr?.message ?? "Could not sign media URL");
+      return;
+    }
     const { error } = await supabase.from("session_chat_messages").insert({
       session_id: sessionId,
       user_id: meId,
       kind: "image",
-      media_url: pub.publicUrl,
+      media_url: signed.signedUrl,
       media_width: dims.w,
       media_height: dims.h,
     });
@@ -493,12 +500,18 @@ function ChatPage() {
       toast.error(up.error.message);
       return;
     }
-    const { data: pub } = supabase.storage.from("chat-media").getPublicUrl(path);
+    const { data: signed, error: signErr } = await supabase.storage
+      .from("chat-media")
+      .createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
+    if (signErr || !signed) {
+      toast.error(signErr?.message ?? "Could not sign media URL");
+      return;
+    }
     const { error } = await supabase.from("session_chat_messages").insert({
       session_id: sessionId,
       user_id: meId,
       kind: "voice",
-      media_url: pub.publicUrl,
+      media_url: signed.signedUrl,
       duration_ms: Math.round(durationMs),
     });
     if (error) toast.error(error.message);

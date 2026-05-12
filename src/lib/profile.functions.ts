@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { z } from "zod";
 
 const REWARDS = [
@@ -35,10 +36,11 @@ async function fetchIdentityCore(supabase: any, userId: string) {
   const sinceIso = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
 
   const [
-    profileRes, sessionsAttendedRes, sessionsHostedRes, mvpRes,
+    profileRes, profilePrivateRes, sessionsAttendedRes, sessionsHostedRes, mvpRes,
     prayerRes, clubsRes, rankingRes, xpSumRes, xpFeedRes, duaRes,
   ] = await Promise.all([
-    supabase.from("profiles").select("id,display_name,username,avatar_url,bio,location,jersey_size,reminder_time,reminder_timezone,reminders_enabled,reminder_frequency,expiry_alert_days,reward_expiry_alerts_enabled,expiry_alert_channel").eq("id", userId).maybeSingle(),
+    supabase.from("profiles").select("id,display_name,username,avatar_url,bio").eq("id", userId).maybeSingle(),
+    supabase.from("profiles_private").select("location,jersey_size,reminder_time,reminder_timezone,reminders_enabled,reminder_frequency,expiry_alert_days,reward_expiry_alerts_enabled,expiry_alert_channel").eq("id", userId).maybeSingle(),
     supabase.from("session_participants").select("id", { count: "exact", head: true }).eq("user_id", userId).in("status", ["joined","attended"]),
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("host_id", userId),
     supabase.from("tournament_matches").select("id", { count: "exact", head: true }).eq("mvp_user_id", userId),
@@ -66,7 +68,7 @@ async function fetchIdentityCore(supabase: any, userId: string) {
   const wins = (rankingRes.data ?? []).reduce((a: number, r: any) => a + (r.wins ?? 0), 0);
 
   return {
-    profile: profileRes.data ?? null,
+    profile: profileRes.data ? { ...profileRes.data, ...(profilePrivateRes.data ?? {}) } : null,
     identity: { level, xp, xpIntoLevel, xpForNext, tier, consistency: Math.round((dates.size / 30) * 100) },
     stats: { sessions: sessionsCount, hosted: hostedCount, mvps: mvpCount, wins, streak, prayerDays30: dates.size, clubPoints: totalPoints },
     clubs: clubsRes.data ?? [],
@@ -101,7 +103,7 @@ function buildWhyDeen(streak: number, recentTitles: string[]) {
   return streakBit + duaBit;
 }
 
-async function syncRewardUnlocks(supabase: any, userId: string, level: number) {
+async function syncRewardUnlocks(_supabase: any, userId: string, level: number) {
   const eligible = REWARDS.filter((r) => level >= r.level);
   if (!eligible.length) return;
   const rows = eligible.map((r) => ({
@@ -111,8 +113,8 @@ async function syncRewardUnlocks(supabase: any, userId: string, level: number) {
     percent: r.percent,
     label: r.label,
   }));
-  // ignore duplicates via unique constraint
-  await supabase.from("reward_unlocks").upsert(rows, { onConflict: "user_id,reward_code", ignoreDuplicates: true });
+  // Use admin client: reward_unlocks INSERT is server-only for security.
+  await supabaseAdmin.from("reward_unlocks").upsert(rows, { onConflict: "user_id,reward_code", ignoreDuplicates: true });
 }
 
 export const getIdentity = createServerFn({ method: "GET" })
@@ -298,8 +300,9 @@ export const updateReminderSettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const { error } = await supabase
-      .from("profiles")
-      .update({
+      .from("profiles_private")
+      .upsert({
+        id: userId,
         reminder_time: data.reminder_time,
         reminder_timezone: data.reminder_timezone,
         reminders_enabled: data.reminders_enabled,
@@ -307,8 +310,7 @@ export const updateReminderSettings = createServerFn({ method: "POST" })
         expiry_alert_days: data.expiry_alert_days,
         reward_expiry_alerts_enabled: data.reward_expiry_alerts_enabled,
         expiry_alert_channel: data.expiry_alert_channel,
-      })
-      .eq("id", userId);
+      }, { onConflict: "id" });
     if (error) return { ok: false, error: error.message };
     return { ok: true, error: null };
   });
@@ -319,7 +321,7 @@ export const checkRewardExpiryAlerts = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     const { data: prof } = await supabase
-      .from("profiles")
+      .from("profiles_private")
       .select("expiry_alert_days,reward_expiry_alerts_enabled,expiry_alert_channel")
       .eq("id", userId).maybeSingle();
     // Respect the independent toggle.

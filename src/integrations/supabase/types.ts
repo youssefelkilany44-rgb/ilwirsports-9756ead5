@@ -977,20 +977,8 @@ export type Database = {
           bio: string | null
           created_at: string
           display_name: string | null
-          expiry_alert_channel: string
-          expiry_alert_days: number
           id: string
-          jersey_size: string | null
-          last_reminder_week: string | null
-          location: string | null
           onboarded: boolean
-          phone: string | null
-          prayer_streak_optin: boolean
-          reminder_frequency: string
-          reminder_time: string
-          reminder_timezone: string
-          reminders_enabled: boolean
-          reward_expiry_alerts_enabled: boolean
           updated_at: string
           username: string | null
         }
@@ -999,20 +987,8 @@ export type Database = {
           bio?: string | null
           created_at?: string
           display_name?: string | null
-          expiry_alert_channel?: string
-          expiry_alert_days?: number
           id: string
-          jersey_size?: string | null
-          last_reminder_week?: string | null
-          location?: string | null
           onboarded?: boolean
-          phone?: string | null
-          prayer_streak_optin?: boolean
-          reminder_frequency?: string
-          reminder_time?: string
-          reminder_timezone?: string
-          reminders_enabled?: boolean
-          reward_expiry_alerts_enabled?: boolean
           updated_at?: string
           username?: string | null
         }
@@ -1021,13 +997,37 @@ export type Database = {
           bio?: string | null
           created_at?: string
           display_name?: string | null
+          id?: string
+          onboarded?: boolean
+          updated_at?: string
+          username?: string | null
+        }
+        Relationships: []
+      }
+      profiles_private: {
+        Row: {
+          expiry_alert_channel: string
+          expiry_alert_days: number
+          id: string
+          jersey_size: string | null
+          last_reminder_week: string | null
+          location: string | null
+          phone: string | null
+          prayer_streak_optin: boolean
+          reminder_frequency: string
+          reminder_time: string
+          reminder_timezone: string
+          reminders_enabled: boolean
+          reward_expiry_alerts_enabled: boolean
+          updated_at: string
+        }
+        Insert: {
           expiry_alert_channel?: string
           expiry_alert_days?: number
-          id?: string
+          id: string
           jersey_size?: string | null
           last_reminder_week?: string | null
           location?: string | null
-          onboarded?: boolean
           phone?: string | null
           prayer_streak_optin?: boolean
           reminder_frequency?: string
@@ -1036,9 +1036,32 @@ export type Database = {
           reminders_enabled?: boolean
           reward_expiry_alerts_enabled?: boolean
           updated_at?: string
-          username?: string | null
         }
-        Relationships: []
+        Update: {
+          expiry_alert_channel?: string
+          expiry_alert_days?: number
+          id?: string
+          jersey_size?: string | null
+          last_reminder_week?: string | null
+          location?: string | null
+          phone?: string | null
+          prayer_streak_optin?: boolean
+          reminder_frequency?: string
+          reminder_time?: string
+          reminder_timezone?: string
+          reminders_enabled?: boolean
+          reward_expiry_alerts_enabled?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_private_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       quran_cards: {
         Row: {
