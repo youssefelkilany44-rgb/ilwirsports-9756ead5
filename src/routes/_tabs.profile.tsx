@@ -443,6 +443,15 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
               <>
                 <p className="font-display text-base font-bold text-pearl">{plan.headline}</p>
                 <p className="mt-1 text-[12px] leading-relaxed text-pearl/85">{plan.summary}</p>
+                {whyDeen && (
+                  <div className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-glow/30 bg-emerald-core/10 px-3 py-2">
+                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow" />
+                    <p className="text-[11px] leading-relaxed text-pearl/80">
+                      <span className="font-bold uppercase tracking-[0.18em] text-emerald-glow">Why this plan · </span>
+                      {whyDeen}
+                    </p>
+                  </div>
+                )}
               </>
             )}
             {data?.error && !plan && (
