@@ -76,6 +76,10 @@ function ChatPage() {
   const [participantList, setParticipantList] = useState<
     Array<{ user_id: string; display_name: string | null; avatar_url: string | null; isHost: boolean }>
   >([]);
+  const [participantsVisible, setParticipantsVisible] = useState(12);
+  const [failedUploads, setFailedUploads] = useState<
+    Array<{ id: string; file: File; reason: string }>
+  >([]);
   const [now, setNow] = useState(() => Date.now());
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
@@ -511,13 +515,27 @@ function ChatPage() {
     setText("");
   }
 
-  async function sendImage(file: File) {
+  const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+  const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
+  async function sendImage(file: File, retryId?: string) {
     if (!meId) return;
-    if (file.size > 8 * 1024 * 1024) {
+    // Client-side validation
+    const type = file.type || "";
+    if (!ALLOWED_IMAGE_TYPES.includes(type)) {
+      toast.error("Unsupported image type. Use JPG, PNG, WEBP or GIF.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
       toast.error("Image too large (max 8MB)");
       return;
     }
-    const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
+    if (file.size === 0) {
+      toast.error("Image is empty");
+      return;
+    }
+
+    const ext = (type.split("/")[1] ?? "jpg").replace("jpeg", "jpg");
     const path = `${sessionId}/${meId}/${crypto.randomUUID()}.${ext}`;
 
     // Read dimensions
@@ -532,21 +550,25 @@ function ChatPage() {
       img.src = url;
     });
 
-    const up = await supabase.storage.from("chat-media").upload(path, file, {
-      contentType: file.type || "image/jpeg",
-    });
-    if (up.error) {
-      toast.error(up.error.message);
-      return;
-    }
-    // Bucket is private — issue a long-lived signed URL (10 years).
+    const fail = (reason: string) => {
+      toast.error(reason);
+      setFailedUploads((prev) => {
+        const id = retryId ?? crypto.randomUUID();
+        const next = prev.filter((u) => u.id !== id);
+        return [...next, { id, file, reason }];
+      });
+    };
+
+    const up = await supabase.storage
+      .from("chat-media")
+      .upload(path, file, { contentType: type });
+    if (up.error) return fail(up.error.message);
+
     const { data: signed, error: signErr } = await supabase.storage
       .from("chat-media")
       .createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
-    if (signErr || !signed) {
-      toast.error(signErr?.message ?? "Could not sign media URL");
-      return;
-    }
+    if (signErr || !signed) return fail(signErr?.message ?? "Could not sign media URL");
+
     const { error } = await supabase.from("session_chat_messages").insert({
       session_id: sessionId,
       user_id: meId,
@@ -555,7 +577,10 @@ function ChatPage() {
       media_width: dims.w,
       media_height: dims.h,
     });
-    if (error) toast.error(error.message);
+    if (error) return fail(error.message);
+
+    // Success — clear retry entry
+    if (retryId) setFailedUploads((prev) => prev.filter((u) => u.id !== retryId));
   }
 
   async function sendVoice(blob: Blob, durationMs: number) {
@@ -710,7 +735,7 @@ function ChatPage() {
           {/* Participant avatar row */}
           {participantList.length > 0 && (
             <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-              {participantList.slice(0, 12).map((p) => (
+              {participantList.slice(0, participantsVisible).map((p) => (
                 <div
                   key={p.user_id}
                   className="relative flex shrink-0 flex-col items-center gap-0.5"
@@ -725,7 +750,12 @@ function ChatPage() {
                     )}
                   >
                     {p.avatar_url ? (
-                      <img src={p.avatar_url} alt="" className="h-full w-full object-cover" />
+                      <img
+                        src={p.avatar_url}
+                        alt=""
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
                     ) : (
                       (p.display_name?.[0] ?? "?").toUpperCase()
                     )}
@@ -737,10 +767,15 @@ function ChatPage() {
                   </div>
                 </div>
               ))}
-              {participantList.length > 12 && (
-                <span className="shrink-0 rounded-full bg-white/[0.06] px-2 py-1 text-[9px] font-bold text-mist">
-                  +{participantList.length - 12}
-                </span>
+              {participantList.length > participantsVisible && (
+                <button
+                  type="button"
+                  onClick={() => setParticipantsVisible((n) => n + 12)}
+                  className="shrink-0 rounded-full bg-white/[0.06] px-2 py-1 text-[9px] font-bold text-mist transition hover:bg-white/[0.12] active:scale-95"
+                  aria-label={`Show ${participantList.length - participantsVisible} more participants`}
+                >
+                  +{participantList.length - participantsVisible}
+                </button>
               )}
             </div>
           )}
@@ -957,6 +992,44 @@ function ChatPage() {
               </motion.button>
             )}
           </AnimatePresence>
+
+          {failedUploads.length > 0 && (
+            <div className="fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+72px)] z-30 mx-3 space-y-1.5">
+              {failedUploads.map((u) => (
+                <div
+                  key={u.id}
+                  className="flex items-center gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 px-3 py-2 backdrop-blur-xl"
+                >
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-red-500/20 text-[10px] font-bold text-red-200">
+                    !
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[11px] font-bold text-pearl">
+                      Image upload failed
+                    </p>
+                    <p className="truncate text-[10px] text-mist">{u.reason}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void sendImage(u.file, u.id)}
+                    className="rounded-full bg-gradient-emerald px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-primary-foreground"
+                  >
+                    Retry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFailedUploads((prev) => prev.filter((x) => x.id !== u.id))
+                    }
+                    className="rounded-full px-2 py-1 text-[10px] text-mist"
+                    aria-label="Dismiss"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
 
           <form
             onSubmit={(e) => {
