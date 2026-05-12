@@ -72,12 +72,16 @@ function RewardsPage() {
     });
   }, [data, sortMode]);
 
+  const [highlightCode, setHighlightCode] = useState<string | null>(null);
   const jumpToHistory = (code: string) => {
     const el = document.getElementById(`history-${code}`);
-    if (!el) return;
+    if (!el) {
+      toast.message("No history entry yet for this code");
+      return;
+    }
     el.scrollIntoView({ behavior: "smooth", block: "center" });
-    el.classList.add("ring-2", "ring-gold/60");
-    setTimeout(() => el.classList.remove("ring-2", "ring-gold/60"), 1600);
+    setHighlightCode(code);
+    window.setTimeout(() => setHighlightCode((c) => (c === code ? null : c)), 1700);
   };
 
   const pct = data ? Math.min(100, Math.round((data.xpIntoLevel / data.xpForNext) * 100)) : 0;
