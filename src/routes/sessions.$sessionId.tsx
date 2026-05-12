@@ -201,7 +201,14 @@ export function SessionDetailPage() {
 
   const { data: myAccessReq } = useQuery({
     queryKey: ["my-access-request", sessionId, me?.id],
-    queryFn: () => getMyAccessReqFn({ data: { session_id: sessionId } }),
+    queryFn: async () => {
+      try {
+        const result = await getMyAccessReqFn({ data: { session_id: sessionId } });
+        return (result as any)?.error ? null : result;
+      } catch {
+        return null;
+      }
+    },
     enabled: !!me?.id && !!s && isPrivateAccess && me?.id !== s.host_id,
   });
   const myReqStatus = (myAccessReq as any)?.status as
@@ -247,6 +254,16 @@ export function SessionDetailPage() {
     }
     try {
       const r: any = await join({ data: { id: sessionId } });
+      if (r?.error) {
+        if (r.error === "UNAUTHORIZED") {
+          toast.error("Sign in required", {
+            description: "Please sign in again before joining this session.",
+          });
+          navigate({ to: "/login", search: { redirect: `/sessions/${sessionId}` } });
+          return;
+        }
+        throw new Error(r.message ?? "Could not join session");
+      }
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       if (r?.status === "waitlist") {
         setJoinedScene("waitlist");
