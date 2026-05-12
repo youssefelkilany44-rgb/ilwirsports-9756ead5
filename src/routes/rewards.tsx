@@ -194,7 +194,7 @@ function RewardsPage() {
   );
 }
 
-function RewardRow({ reward }: { reward: { code: string; percent: number; label: string; level: number; unlocked: boolean; levelsAway: number; expiresAt?: string | null; expired?: boolean } }) {
+function RewardRow({ reward, onJump }: { reward: { code: string; percent: number; label: string; level: number; unlocked: boolean; levelsAway: number; expiresAt?: string | null; expired?: boolean }; onJump?: (code: string) => void }) {
   const now = useNowTick();
   const copy = async () => {
     try {
