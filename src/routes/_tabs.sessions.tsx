@@ -338,8 +338,9 @@ function SessionsPage() {
           </button>
         </div>
 
+        {/* Sport selector — primary, scrollable, single row */}
         <LayoutGroup id="sessions-filters">
-          <PillRow>
+          <PillRow className="mt-4">
             <Pill groupId="sport" active={!sportId} onClick={() => setSportId(null)}>
               All sports
             </Pill>
@@ -355,133 +356,53 @@ function SessionsPage() {
             ))}
           </PillRow>
 
-          <PillRow className="mt-2">
-            {WHEN_OPTIONS.map((o) => (
-              <Pill groupId="when" key={o.v} active={when === o.v} onClick={() => setWhen(o.v)}>
-                {o.label}
-              </Pill>
-            ))}
-            <Divider />
-            {FEE_OPTIONS.map((o) => (
-              <Pill groupId="fee" key={o.v} active={fee === o.v} onClick={() => setFee(o.v)}>
-                {o.label}
-              </Pill>
-            ))}
-          </PillRow>
-
-          <PillRow className="mt-2">
-            {SKILL_OPTIONS.map((o) => (
-              <Pill
-                groupId="skill"
-                key={o.v}
-                active={skill === o.v}
-                onClick={() => setSkill(o.v as any)}
-              >
-                {o.label}
-              </Pill>
-            ))}
-            <Divider />
-            {GENDER_OPTIONS.map((o) => (
-              <Pill
-                groupId="gender"
-                key={o.v}
-                active={gender === o.v}
-                onClick={() => setGender(o.v as any)}
-              >
-                {o.label}
-              </Pill>
-            ))}
-          </PillRow>
-
-          <PillRow className="mt-2">
-            <Pill
-              groupId="sort"
-              active={sortMode === "soonest"}
-              onClick={() => setSortMode("soonest")}
-            >
-              Soonest
-            </Pill>
-            <Pill
-              groupId="sort"
-              active={sortMode === "nearest"}
-              onClick={() => setSortMode("nearest")}
-            >
-              Nearest
-            </Pill>
-            <Divider />
-            {(["auto", "km", "mi"] as DistanceUnit[]).map((u) => (
-              <Pill
-                groupId="dist-unit"
-                key={u}
-                active={distancePrefs.unit === u}
-                onClick={() => distancePrefs.setUnit(u)}
-              >
-                {u === "auto" ? "Auto" : u.toUpperCase()}
-              </Pill>
-            ))}
-            <Divider />
-            {([0.1, 0.5, 1] as DistancePrecision[]).map((p) => (
-              <Pill
-                groupId="dist-precision"
-                key={p}
-                active={distancePrefs.precision === p}
-                onClick={() => distancePrefs.setPrecision(p)}
-              >
-                ±{p} km
-              </Pill>
-            ))}
-          </PillRow>
-
-          <PillRow className="mt-2">
-            {DISTANCE_OPTIONS.map((o) => (
-              <Pill
-                groupId="distance"
-                key={o.v}
-                active={radiusKm === o.v}
-                onClick={() => setRadiusKm(o.v)}
-              >
-                {o.label}
-              </Pill>
-            ))}
-            <Divider />
-            <Pill
-              groupId="live"
-              active={liveOnly}
-              onClick={() => setLiveOnly((v) => !v)}
-            >
-              Has slots
-            </Pill>
-            <Pill
-              groupId="barakah"
-              active={barakah}
-              onClick={() => setBarakah((v) => !v)}
-              tone="gold"
-            >
-              <Moon className="mr-1 inline h-3 w-3" /> Barakah
-            </Pill>
-            <Pill
-              groupId="more"
-              active={moreOpen}
-              onClick={() => setMoreOpen((v) => !v)}
-            >
-              {moreOpen ? "Less" : "More"}
-            </Pill>
-          </PillRow>
-
-          {moreOpen && (
-            <PillRow className="mt-2">
-              {VISIBILITY_OPTIONS.map((o) => (
-                <Pill
-                  groupId="visibility"
-                  key={o.v}
-                  active={visibility === o.v}
-                  onClick={() => setVisibility(o.v as any)}
-                >
+          {/* Smart bar — only essentials inline. Everything else lives in
+              the Filters drawer to keep the surface breathable. */}
+          <div className="mt-3 flex items-center gap-2">
+            <PillRow className="flex-1">
+              {WHEN_OPTIONS.map((o) => (
+                <Pill groupId="when" key={o.v} active={when === o.v} onClick={() => setWhen(o.v)}>
+                  {o.label}
+                </Pill>
+              ))}
+              <Divider />
+              {FEE_OPTIONS.map((o) => (
+                <Pill groupId="fee" key={o.v} active={fee === o.v} onClick={() => setFee(o.v)}>
                   {o.label}
                 </Pill>
               ))}
             </PillRow>
-          )}
+            <button
+              type="button"
+              onClick={() => setFilterSheetOpen(true)}
+              aria-label="Open filters"
+              className={cn(
+                "relative grid h-10 shrink-0 place-items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold uppercase tracking-[0.18em] transition active:scale-[0.96]",
+                activeAdvanced > 0
+                  ? "border-[var(--border-active-emerald,_color-mix(in_oklab,var(--emerald-glow)_60%,transparent))] bg-emerald-core/15 text-emerald-glow shadow-[0_0_22px_-8px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
+                  : "border-border bg-card text-pearl/85",
+              )}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                Filters
+              </span>
+              <AnimatePresence>
+                {activeAdvanced > 0 && (
+                  <motion.span
+                    key={activeAdvanced}
+                    initial={{ scale: 0, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0, opacity: 0 }}
+                    transition={{ type: "spring", stiffness: 380, damping: 26 }}
+                    className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[9px] font-bold text-onyx shadow-[0_0_12px_-2px_color-mix(in_oklab,var(--gold)_60%,transparent)]"
+                  >
+                    {activeAdvanced}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </button>
+          </div>
         </LayoutGroup>
 
         {showMap && geo.lat != null && geo.lng != null && (
@@ -508,13 +429,14 @@ function SessionsPage() {
         hasNextPage={!!hasNextPage}
       />
 
-      <Link
-        to="/sessions/new"
-        className="fixed bottom-[calc(var(--bottom-nav-h)+1rem)] right-5 z-40 grid h-14 w-14 place-items-center rounded-full bg-gradient-emerald text-primary-foreground glow-emerald-md premium-shine transition-transform duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:scale-[1.04] active:scale-[0.94]"
-        aria-label="Create session"
-      >
-        <Plus className="h-6 w-6" />
-      </Link>
+      <SessionsFilterSheet
+        open={filterSheetOpen}
+        onOpenChange={setFilterSheetOpen}
+        values={filters}
+        onChange={setFilters}
+      />
+
+      <SessionsCreateFab />
     </div>
   );
 }
