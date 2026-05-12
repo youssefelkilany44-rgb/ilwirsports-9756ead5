@@ -1,0 +1,425 @@
+import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import {
+  ArrowLeft,
+  Calendar,
+  Clock,
+  MapPin,
+  Users,
+  Crown,
+  Loader2,
+  Sparkles,
+  Radio,
+  Trophy,
+  ChevronRight,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { transitions, tapStrong } from "@/lib/motion";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
+export const Route = createFileRoute("/sessions_/$sessionId/info")({
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/login" });
+  },
+  head: () => ({ meta: [{ title: "Session Info — ILWIR" }] }),
+  component: SessionInfoPage,
+});
+
+type SessionRow = {
+  id: string;
+  title: string | null;
+  start_at: string | null;
+  venue_name: string | null;
+  venue_address: string | null;
+  status: string | null;
+  host_id: string | null;
+  capacity: number | null;
+};
+
+type ParticipantRow = {
+  user_id: string;
+  status: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  is_host?: boolean;
+};
+
+function SessionInfoPage() {
+  const { sessionId } = Route.useParams();
+  const [session, setSession] = useState<SessionRow | null>(null);
+  const [participants, setParticipants] = useState<ParticipantRow[]>([]);
+  const [hostName, setHostName] = useState<string | null>(null);
+  const [hostAvatar, setHostAvatar] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const { data: s } = await supabase
+        .from("sessions")
+        .select("id, title, start_at, venue_name, venue_address, status, host_id, capacity")
+        .eq("id", sessionId)
+        .maybeSingle();
+      if (!active) return;
+      setSession((s as SessionRow) ?? null);
+
+      if (s?.host_id) {
+        const { data: hp } = await supabase
+          .from("profiles")
+          .select("display_name, avatar_url")
+          .eq("id", s.host_id)
+          .maybeSingle();
+        if (active && hp) {
+          setHostName(hp.display_name ?? null);
+          setHostAvatar(hp.avatar_url ?? null);
+        }
+      }
+
+      const { data: parts } = await supabase
+        .from("session_participants")
+        .select("user_id, status")
+        .eq("session_id", sessionId)
+        .in("status", ["joined", "attended"]);
+
+      const ids = Array.from(new Set((parts ?? []).map((p) => p.user_id)));
+      let profileMap = new Map<string, { display_name: string | null; avatar_url: string | null }>();
+      if (ids.length) {
+        const { data: profs } = await supabase
+          .from("profiles")
+          .select("id, display_name, avatar_url")
+          .in("id", ids);
+        for (const p of profs ?? []) {
+          profileMap.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url });
+        }
+      }
+
+      if (active) {
+        setParticipants(
+          (parts ?? []).map((p) => {
+            const prof = profileMap.get(p.user_id);
+            return {
+              user_id: p.user_id,
+              status: p.status,
+              display_name: prof?.display_name ?? null,
+              avatar_url: prof?.avatar_url ?? null,
+              is_host: p.user_id === s?.host_id,
+            };
+          }),
+        );
+        setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [sessionId]);
+
+  if (loading) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background text-mist">
+        <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background text-mist">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-6 py-8 text-center">
+          <p className="font-display text-lg text-pearl">Session not found</p>
+          <Link
+            to="/sessions"
+            className="mt-3 inline-flex items-center gap-1 text-xs uppercase tracking-[0.2em] text-[var(--emerald-glow)]"
+          >
+            Back to sessions <ChevronRight className="h-3 w-3" />
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const isLive = session.status === "live";
+  const startMs = session.start_at ? new Date(session.start_at).getTime() : null;
+  const diffMs = startMs ? startMs - now : null;
+  const countdown = formatCountdown(diffMs);
+  const dateStr = session.start_at
+    ? new Date(session.start_at).toLocaleDateString(undefined, {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+      })
+    : null;
+  const timeStr = session.start_at
+    ? new Date(session.start_at).toLocaleTimeString(undefined, {
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : null;
+
+  return (
+    <div data-tab-accent="chats" className="relative min-h-screen bg-background pb-20">
+      {/* Ambient glow */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-24 left-1/2 h-80 w-[120%] -translate-x-1/2 blur-3xl opacity-70"
+        style={{
+          background:
+            "radial-gradient(60% 60% at 50% 30%, color-mix(in oklab, var(--emerald-glow) 30%, transparent), transparent 70%)",
+        }}
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute top-32 -right-24 h-72 w-72 rounded-full opacity-40 blur-3xl"
+        style={{
+          background:
+            "radial-gradient(circle, color-mix(in oklab, var(--gold) 30%, transparent), transparent 70%)",
+        }}
+      />
+
+      {/* Header */}
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-background/70 px-3 py-3 backdrop-blur-xl">
+        <div className="flex items-center gap-3">
+          <Link
+            to="/sessions/$sessionId/chat"
+            params={{ sessionId }}
+            className="grid h-10 w-10 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl backdrop-blur-xl"
+            aria-label="Back to chat"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-mist">
+              Session info
+            </p>
+            <h1 className="truncate font-display text-lg font-bold text-pearl tracking-tight">
+              {session.title ?? "Session"}
+            </h1>
+          </div>
+          <Link
+            to="/sessions/$sessionId"
+            params={{ sessionId }}
+            className="grid h-10 w-10 place-items-center rounded-2xl border border-[var(--gold)]/20 bg-gradient-to-br from-[var(--gold)]/[0.08] to-transparent text-[var(--gold)] backdrop-blur-xl"
+            aria-label="Open full session"
+          >
+            <Sparkles className="h-4 w-4" />
+          </Link>
+        </div>
+      </header>
+
+      <main className="relative z-10 px-4 pt-5 space-y-4">
+        {/* Status hero */}
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={transitions.spring}
+          className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.06] to-white/[0.015] p-5 backdrop-blur-xl"
+        >
+          <div className="flex items-center gap-2">
+            {isLive ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--emerald-core)]/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--emerald-glow)] ring-1 ring-[var(--emerald-glow)]/30">
+                <span className="relative inline-flex h-1.5 w-1.5">
+                  <span className="absolute inset-0 animate-ping rounded-full bg-[var(--emerald-glow)] opacity-70" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--emerald-glow)]" />
+                </span>
+                Live now
+              </span>
+            ) : countdown ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-pearl ring-1 ring-white/10">
+                <Radio className="h-3 w-3 text-[var(--gold)]" /> {countdown}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-mist ring-1 ring-white/10">
+                <Trophy className="h-3 w-3" /> {session.status ?? "Scheduled"}
+              </span>
+            )}
+          </div>
+          <h2 className="mt-3 font-display text-2xl text-pearl tracking-tight">
+            {session.title}
+          </h2>
+          {hostName && (
+            <div className="mt-3 flex items-center gap-2">
+              <Avatar className="h-7 w-7 border border-white/10">
+                {hostAvatar ? <AvatarImage src={hostAvatar} alt={hostName} /> : null}
+                <AvatarFallback className="bg-onyx text-[10px] text-pearl">
+                  {hostName.slice(0, 1).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <span className="text-xs text-mist">
+                Hosted by <span className="text-pearl font-semibold">{hostName}</span>
+              </span>
+              <Crown className="h-3 w-3 text-[var(--gold)]" />
+            </div>
+          )}
+        </motion.section>
+
+        {/* Detail tiles */}
+        <section className="grid grid-cols-2 gap-3">
+          <DetailTile
+            icon={Calendar}
+            label="Date"
+            value={dateStr ?? "Not scheduled"}
+            accent="emerald"
+          />
+          <DetailTile
+            icon={Clock}
+            label="Start"
+            value={timeStr ?? "—"}
+            accent="gold"
+          />
+          <DetailTile
+            icon={Users}
+            label="Players"
+            value={`${participants.length}${session.capacity ? ` / ${session.capacity}` : ""}`}
+            accent="emerald"
+          />
+          <DetailTile
+            icon={MapPin}
+            label="Venue"
+            value={session.venue_name ?? "TBD"}
+            accent="gold"
+          />
+        </section>
+
+        {/* Address */}
+        {session.venue_address && (
+          <motion.section
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...transitions.spring, delay: 0.05 }}
+            className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xl"
+          >
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
+              Address
+            </p>
+            <p className="mt-1 text-sm text-pearl">{session.venue_address}</p>
+          </motion.section>
+        )}
+
+        {/* Participants */}
+        <section>
+          <div className="flex items-center justify-between px-1 mb-2">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
+              Squad ({participants.length})
+            </p>
+          </div>
+          {participants.length === 0 ? (
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center backdrop-blur-xl">
+              <p className="text-sm text-mist">No players have joined yet.</p>
+            </div>
+          ) : (
+            <ul className="space-y-2">
+              {participants.map((p, i) => (
+                <motion.li
+                  key={p.user_id}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ ...transitions.spring, delay: Math.min(i * 0.02, 0.2) }}
+                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 backdrop-blur-xl"
+                >
+                  <Avatar className="h-10 w-10 border border-white/10">
+                    {p.avatar_url ? <AvatarImage src={p.avatar_url} alt={p.display_name ?? ""} /> : null}
+                    <AvatarFallback className="bg-onyx text-pearl text-xs">
+                      {(p.display_name ?? "·").slice(0, 1).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-sm font-semibold text-pearl">
+                        {p.display_name ?? "Player"}
+                      </p>
+                      {p.is_host && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
+                          <Crown className="h-2.5 w-2.5" /> Host
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[10px] uppercase tracking-[0.2em] text-mist">
+                      {p.status === "attended" ? "Attended" : "Joined"}
+                    </p>
+                  </div>
+                </motion.li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Open full session CTA */}
+        <motion.div whileTap={tapStrong} transition={transitions.spring}>
+          <Link
+            to="/sessions/$sessionId"
+            params={{ sessionId }}
+            className="flex items-center justify-between rounded-2xl border border-[var(--emerald-glow)]/30 bg-gradient-to-br from-[var(--emerald-core)]/15 to-[var(--gold)]/10 px-4 py-3.5 backdrop-blur-xl"
+          >
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-pearl">
+              <Sparkles className="h-4 w-4 text-[var(--gold)]" />
+              Open full session page
+            </span>
+            <ChevronRight className="h-4 w-4 text-mist" />
+          </Link>
+        </motion.div>
+      </main>
+    </div>
+  );
+}
+
+function DetailTile({
+  icon: Icon,
+  label,
+  value,
+  accent,
+}: {
+  icon: typeof Calendar;
+  label: string;
+  value: string;
+  accent: "emerald" | "gold";
+}) {
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 backdrop-blur-xl">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-6 -right-6 h-20 w-20 rounded-full opacity-50 blur-2xl"
+        style={{
+          background:
+            accent === "emerald"
+              ? "radial-gradient(circle, color-mix(in oklab, var(--emerald-glow) 35%, transparent), transparent 70%)"
+              : "radial-gradient(circle, color-mix(in oklab, var(--gold) 30%, transparent), transparent 70%)",
+        }}
+      />
+      <div className="relative flex items-center gap-2">
+        <span
+          className={
+            accent === "emerald"
+              ? "grid h-7 w-7 place-items-center rounded-xl bg-[var(--emerald-core)]/20 text-[var(--emerald-glow)]"
+              : "grid h-7 w-7 place-items-center rounded-xl bg-[var(--gold)]/15 text-[var(--gold)]"
+          }
+        >
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
+          {label}
+        </p>
+      </div>
+      <p className="relative mt-2 truncate text-base font-semibold text-pearl">{value}</p>
+    </div>
+  );
+}
+
+function formatCountdown(diffMs: number | null): string | null {
+  if (diffMs == null || diffMs <= 0) return null;
+  const m = Math.floor(diffMs / 60000);
+  if (m < 1) return "Starts now";
+  if (m < 60) return `In ${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `In ${h}h`;
+  const d = Math.floor(h / 24);
+  return `In ${d}d`;
+}
