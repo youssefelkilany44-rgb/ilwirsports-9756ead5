@@ -510,6 +510,19 @@ export function PremiumSessionCard({
               Live
             </span>
           )}
+          {s.include_host === true && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]"
+              style={{
+                background: "color-mix(in oklab, var(--card-core) 14%, transparent)",
+                color: "var(--card-glow)",
+                boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 28%, transparent)",
+              }}
+              aria-label="Host is playing in this session"
+            >
+              <Shield className="h-2.5 w-2.5" aria-hidden="true" /> Host playing
+            </span>
+          )}
           
           <AccessChip access={(s as any).access} size="xs" />
           {(s.visibility === "public" || !s.visibility) && (
