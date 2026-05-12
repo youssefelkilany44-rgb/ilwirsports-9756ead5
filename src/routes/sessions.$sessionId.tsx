@@ -572,6 +572,18 @@ export function SessionDetailPage() {
       {isHost && (
         <section className="mt-6 grid grid-cols-2 gap-3 px-5">
           <Link
+            to="/sessions/$sessionId/host"
+            params={{ sessionId }}
+            className="col-span-2 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 transition hover:shadow-emerald-soft"
+          >
+            <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+              Host Operations
+            </p>
+            <p className="mt-1 font-display text-sm font-bold text-pearl">
+              Open dashboard · participants, XP & polls
+            </p>
+          </Link>
+          <Link
             to="/sessions/$sessionId/scan"
             params={{ sessionId }}
             className="rounded-2xl border border-border bg-gradient-onyx p-4 transition hover:border-emerald-core/60"
