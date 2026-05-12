@@ -763,7 +763,7 @@ function SessionsList({
       );
     }
     return (
-      <section className="mt-6 px-5">
+      <section className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]">
         <EmptyState
           icon={CalendarOff}
           title="No sessions in your area yet"
