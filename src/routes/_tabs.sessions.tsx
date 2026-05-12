@@ -40,6 +40,10 @@ export const Route = createFileRoute("/_tabs/sessions")({
     skill: typeof s.skill === "string" ? s.skill : undefined,
     gender: typeof s.gender === "string" ? s.gender : undefined,
     tag: typeof s.tag === "string" ? s.tag : undefined,
+    fee: typeof s.fee === "string" ? s.fee : undefined,
+    when: typeof s.when === "string" ? s.when : undefined,
+    q: typeof s.q === "string" ? s.q : undefined,
+    visibility: typeof s.visibility === "string" ? s.visibility : undefined,
   }),
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
