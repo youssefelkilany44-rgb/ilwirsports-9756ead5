@@ -48,7 +48,14 @@ export function SessionAccessRequestsSection({
 
   const { data, isLoading } = useQuery({
     queryKey: ["session-access-requests", sessionId],
-    queryFn: () => listFn({ data: { session_id: sessionId } }),
+    queryFn: async () => {
+      try {
+        const result = await listFn({ data: { session_id: sessionId } });
+        return Array.isArray(result) ? result : [];
+      } catch {
+        return [];
+      }
+    },
   });
 
   // Realtime: new pending requests, approvals, cancellations all surface

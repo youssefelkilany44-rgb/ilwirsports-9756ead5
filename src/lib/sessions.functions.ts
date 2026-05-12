@@ -4,6 +4,46 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { sanitizePlayFormat } from "@/lib/play-format";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
+type CallerSupabaseResult =
+  | { supabase: any; userId: string }
+  | { error: "UNAUTHORIZED" | "CONFIGURATION_ERROR"; message: string };
+
+async function getCallerSupabase(
+  fn: string,
+  input?: Record<string, unknown>,
+): Promise<CallerSupabaseResult> {
+  try {
+    const { createClient } = await import("@supabase/supabase-js");
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const auth = getRequest()?.headers.get("authorization") ?? "";
+    const SUPABASE_URL = process.env.SUPABASE_URL;
+    const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+
+    if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+      console.error(JSON.stringify({ fn, level: "error", msg: "missing backend config", input }));
+      return { error: "CONFIGURATION_ERROR", message: "Backend configuration is unavailable" };
+    }
+    if (!auth) {
+      console.warn(JSON.stringify({ fn, level: "warn", msg: "missing auth header", input }));
+      return { error: "UNAUTHORIZED", message: "Sign in required" };
+    }
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      global: { headers: { Authorization: auth } },
+      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user?.id) {
+      console.warn(JSON.stringify({ fn, level: "warn", msg: "invalid auth", input, error: error?.message }));
+      return { error: "UNAUTHORIZED", message: "Sign in required" };
+    }
+    return { supabase, userId: data.user.id };
+  } catch (err: any) {
+    console.error(JSON.stringify({ fn, level: "error", msg: "auth setup failed", input, error: err?.message ?? String(err) }));
+    return { error: "UNAUTHORIZED", message: "Sign in required" };
+  }
+}
+
 const SessionInput = z.object({
   title: z.string().min(3).max(120),
   description: z.string().max(2000).optional().nullable(),
@@ -79,14 +119,18 @@ export const cancelSession = createServerFn({ method: "POST" })
   });
 
 export const joinSession = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+  .handler(async ({ data }) => {
+    const auth = await getCallerSupabase("joinSession", { id: data.id });
+    if ("error" in auth) return { status: null, error: auth.error, message: auth.message };
+    const { supabase, userId } = auth;
     const { data: status, error } = await supabase.rpc("join_session", {
       _session_id: data.id,
     });
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error(JSON.stringify({ fn: "joinSession", level: "error", msg: "rpc failed", sessionId: data.id, userId, code: (error as any).code, message: error.message }));
+      return { status: null, error: "JOIN_FAILED", message: error.message };
+    }
     // Notify host
     const { data: sess } = await supabase
       .from("sessions")
@@ -102,7 +146,7 @@ export const joinSession = createServerFn({ method: "POST" })
         _link: `/sessions/${data.id}`,
       });
     }
-    return { status };
+    return { status, error: null };
   });
 
 export const leaveSession = createServerFn({ method: "POST" })
@@ -633,19 +677,23 @@ export const requestSessionAccess = createServerFn({ method: "POST" })
   });
 
 export const getMySessionAccessRequest = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { session_id: string }) =>
     z.object({ session_id: z.string().uuid() }).parse(d),
   )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+  .handler(async ({ data }) => {
+    const auth = await getCallerSupabase("getMySessionAccessRequest", { session_id: data.session_id });
+    if ("error" in auth) return { status: null, error: auth.error, message: auth.message };
+    const { supabase, userId } = auth;
     const { data: row, error } = await supabase
       .from("session_access_requests")
       .select("id, status, message, created_at, decided_at")
       .eq("session_id", data.session_id)
       .eq("user_id", userId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error(JSON.stringify({ fn: "getMySessionAccessRequest", level: "error", msg: "query failed", sessionId: data.session_id, userId, code: (error as any).code, message: error.message }));
+      return { status: null, error: "QUERY_FAILED", message: error.message };
+    }
     return row;
   });
 
@@ -667,20 +715,23 @@ export const cancelSessionAccessRequest = createServerFn({ method: "POST" })
   });
 
 export const listSessionAccessRequests = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { session_id: string }) =>
     z.object({ session_id: z.string().uuid() }).parse(d),
   )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    const { data: sess } = await supabase
+  .handler(async ({ data }) => {
+    const auth = await getCallerSupabase("listSessionAccessRequests", { session_id: data.session_id });
+    if ("error" in auth) return [];
+    const { supabase, userId } = auth;
+    const { data: sess, error: sessError } = await supabase
       .from("sessions")
       .select("host_id")
       .eq("id", data.session_id)
       .maybeSingle();
-    if (!sess) throw new Error("Session not found");
-    if (sess.host_id !== userId)
-      throw new Error("Only the host can view access requests");
+    if (sessError || !sess) {
+      console.error(JSON.stringify({ fn: "listSessionAccessRequests", level: "error", msg: "session lookup failed", sessionId: data.session_id, userId, code: (sessError as any)?.code, message: sessError?.message }));
+      return [];
+    }
+    if (sess.host_id !== userId) return [];
     const { data: rows, error } = await supabase
       .from("session_access_requests")
       .select(
@@ -688,7 +739,10 @@ export const listSessionAccessRequests = createServerFn({ method: "GET" })
       )
       .eq("session_id", data.session_id)
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error(JSON.stringify({ fn: "listSessionAccessRequests", level: "error", msg: "query failed", sessionId: data.session_id, userId, code: (error as any).code, message: error.message }));
+      return [];
+    }
     return rows ?? [];
   });
 
@@ -755,20 +809,9 @@ export const listMyAccessRequests = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     try {
-      const { createClient } = await import("@supabase/supabase-js");
-      const { getRequest } = await import("@tanstack/react-start/server");
-      const SUPABASE_URL = process.env.SUPABASE_URL;
-      const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
-      if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return [];
-      const auth = getRequest()?.headers.get("authorization") ?? "";
-      if (!auth) return [];
-      const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-        global: { headers: { Authorization: auth } },
-        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-      });
-      const { data: userData } = await supabase.auth.getUser();
-      const userId = userData?.user?.id;
-      if (!userId) return [];
+      const auth = await getCallerSupabase("listMyAccessRequests", { limit: data.limit });
+      if ("error" in auth) return [];
+      const { supabase, userId } = auth;
       const { data: rows, error } = await supabase
         .from("session_access_requests")
         .select(
