@@ -52,6 +52,27 @@ export function installModalLock(getMap: () => LeafletNS.Map | null) {
       if (!handler) continue;
       try { locked ? handler.disable?.() : handler.enable?.(); } catch { /* */ }
     }
+    // Belt-and-braces keyboard focus lock: mark the map container as
+    // `inert` (removes from tab order + suppresses all input/focus) and
+    // blur any focused descendant so arrow-key panning can't fire while
+    // a sheet is open. Without this, Leaflet's keyboard handler being
+    // disabled still allows tab-focus on .leaflet-container itself.
+    try {
+      const container = (map as unknown as { getContainer?: () => HTMLElement }).getContainer?.();
+      if (container) {
+        if (locked) {
+          container.setAttribute("inert", "");
+          container.setAttribute("aria-hidden", "true");
+          container.setAttribute("tabindex", "-1");
+          const focused = document.activeElement as HTMLElement | null;
+          if (focused && container.contains(focused)) focused.blur();
+        } else {
+          container.removeAttribute("inert");
+          container.removeAttribute("aria-hidden");
+          container.removeAttribute("tabindex");
+        }
+      }
+    } catch { /* container missing */ }
   };
   apply();
   const obs = new MutationObserver(apply);
