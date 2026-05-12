@@ -486,18 +486,41 @@ function SessionsPage() {
             <button
               type="button"
               onClick={() => setFilterSheetOpen(true)}
-              aria-label="Open filters"
+              aria-haspopup="dialog"
+              aria-expanded={filterSheetOpen}
+              aria-controls="sessions-filter-sheet"
+              aria-label={
+                activeAdvanced > 0
+                  ? `Open filters, ${activeAdvanced} active`
+                  : "Open filters"
+              }
               className={cn(
-                "relative grid h-10 shrink-0 place-items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold uppercase tracking-[0.18em] transition active:scale-[0.96]",
+                "relative grid h-10 shrink-0 place-items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold uppercase tracking-[0.18em] transition active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none",
                 activeAdvanced > 0
                   ? "border-[var(--border-active-emerald,_color-mix(in_oklab,var(--emerald-glow)_60%,transparent))] bg-emerald-core/15 text-emerald-glow shadow-[0_0_22px_-8px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
                   : "border-border bg-card text-pearl/85",
               )}
             >
               <span className="inline-flex items-center gap-1.5">
-                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                 Filters
               </span>
+              <AnimatePresence>
+                {activeAdvanced > 0 && (
+                  <motion.span
+                    key={activeAdvanced}
+                    initial={{ scale: 0, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0, opacity: 0 }}
+                    transition={{ type: "spring", stiffness: 380, damping: 26 }}
+                    aria-hidden="true"
+                    className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[9px] font-bold text-onyx shadow-[0_0_12px_-2px_color-mix(in_oklab,var(--gold)_60%,transparent)]"
+                  >
+                    {activeAdvanced}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </button>
               <AnimatePresence>
                 {activeAdvanced > 0 && (
                   <motion.span
