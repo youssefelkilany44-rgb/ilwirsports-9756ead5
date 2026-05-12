@@ -746,6 +746,62 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
     return base;
   }, [browserTz]);
 
+  // Live "next reminder" preview computed in the selected timezone.
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  const nextReminder = useMemo(() => {
+    if (!enabled) return null;
+    const m = /^(\d{2}):(\d{2})$/.exec(time);
+    if (!m) return null;
+    const targetH = parseInt(m[1], 10), targetMin = parseInt(m[2], 10);
+    let parts: Intl.DateTimeFormatPart[];
+    try {
+      parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: tz, hour12: false,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit",
+      }).formatToParts(new Date(nowTick));
+    } catch { return null; }
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+    const y = +get("year"), mo = +get("month"), d = +get("day");
+    const h = +get("hour"), mi = +get("minute");
+    const nowMins = h * 60 + mi;
+    const targetMins = targetH * 60 + targetMin;
+    // Build a Date representing target h/m on local date in tz. Approximate via UTC then offset.
+    const tomorrow = nowMins >= targetMins;
+    const baseUtc = Date.UTC(y, mo - 1, d, targetH, targetMin) + (tomorrow ? 86400_000 : 0);
+    // Adjust for the tz offset (the UTC components above were tz-local, so subtract offset).
+    const tzOffsetMin = (() => {
+      const utcParts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: tz, hour12: false,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit",
+      }).formatToParts(new Date(nowTick));
+      const gy = +utcParts.find(p=>p.type==="year")!.value;
+      const gmo = +utcParts.find(p=>p.type==="month")!.value;
+      const gd = +utcParts.find(p=>p.type==="day")!.value;
+      const gh = +utcParts.find(p=>p.type==="hour")!.value;
+      const gmi = +utcParts.find(p=>p.type==="minute")!.value;
+      const asUtc = Date.UTC(gy, gmo - 1, gd, gh, gmi);
+      return Math.round((asUtc - nowTick) / 60000); // tz - utc, in minutes
+    })();
+    const triggerMs = baseUtc - tzOffsetMin * 60000;
+    const dateStr = new Intl.DateTimeFormat(undefined, {
+      timeZone: tz, weekday: "short", day: "numeric", month: "short",
+      hour: "2-digit", minute: "2-digit",
+    }).format(new Date(triggerMs));
+    const diffMs = triggerMs - nowTick;
+    const hrs = Math.max(0, Math.floor(diffMs / 3600_000));
+    const mins = Math.max(0, Math.floor((diffMs % 3600_000) / 60_000));
+    const inLabel = hrs >= 24
+      ? `in ${Math.floor(hrs/24)}d ${hrs%24}h`
+      : hrs >= 1 ? `in ${hrs}h ${mins}m` : `in ${mins}m`;
+    return { dateStr, inLabel, tomorrow };
+  }, [enabled, time, tz, nowTick]);
+
   return (
     <section className="mx-5 mt-6">
       <div className="mb-2 flex items-center gap-2 px-1">
