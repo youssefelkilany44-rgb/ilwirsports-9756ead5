@@ -45,6 +45,8 @@ import {
 import { SessionInvitesSection } from "@/components/sessions/SessionInvitesSection";
 import { SessionAccessRequestsSection } from "@/components/sessions/SessionAccessRequestsSection";
 import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionAccessRequestsSection";
+import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
+import { PaymentSelector } from "@/components/sessions/PaymentSelector";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
