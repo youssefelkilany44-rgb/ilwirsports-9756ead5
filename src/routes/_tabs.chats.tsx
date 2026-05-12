@@ -553,7 +553,7 @@ async function fetchChats(): Promise<ChatRow[]> {
     return {
       id: `club-${c.id}`,
       kind: "club",
-      to: `/clubs/${c.id}`,
+      to: `/clubs/${c.id}/room`,
       title: c.name,
       subtitle: `${c.member_count ?? 0} members · Elite community`,
       preview: "Strong brotherhood activity this week",
