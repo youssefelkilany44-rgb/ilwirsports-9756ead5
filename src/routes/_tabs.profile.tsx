@@ -283,10 +283,51 @@ function ProfilePage() {
         </>
       )}
 
+      {/* ============ AI Identity Plan ============ */}
+      <AiPlanCard />
+
+      {/* ============ XP Activity Feed ============ */}
+      <h2 className="mt-6 px-5 font-display text-lg font-bold text-pearl">XP Activity</h2>
+      <p className="px-5 text-[12px] text-mist">Every action that built your identity.</p>
+      <section className="mx-5 mt-3 overflow-hidden rounded-3xl border border-border bg-card/60 backdrop-blur-xl">
+        {(data?.xpFeed?.length ?? 0) === 0 && (
+          <div className="px-5 py-6 text-center text-[12px] text-mist">
+            No XP yet — join or host a session to start your story.
+          </div>
+        )}
+        <ul className="divide-y divide-border/60">
+          {(data?.xpFeed ?? []).slice(0, 12).map((e: any) => {
+            const meta = REASON_META[e.reason] ?? REASON_META.manual;
+            const Icon = meta.icon;
+            return (
+              <li key={e.id} className="flex items-center gap-3 px-4 py-3">
+                <div className={cn(
+                  "grid h-9 w-9 place-items-center rounded-xl",
+                  meta.tone === "gold" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
+                )}>
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="truncate font-display text-sm font-semibold text-pearl">{meta.label}</p>
+                  <p className="text-[11px] text-mist">{timeAgo(e.created_at)}</p>
+                </div>
+                <p className={cn(
+                  "font-mono text-sm font-bold",
+                  e.amount >= 0 ? "text-emerald-glow" : "text-destructive",
+                )}>
+                  {e.amount >= 0 ? "+" : ""}{e.amount} XP
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
       {/* ============ Quick links ============ */}
-      <section className="mx-5 mt-4 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">
+      <section className="mx-5 mt-6 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">
         {[
-          { icon: BarChart3, label: "Match history", value: `${stats?.sessions ?? 0} played`, to: null as null | "/gallery" },
+          { icon: Gift, label: "Rewards & discounts", value: id ? `Lv ${id.level} unlocks` : "—", to: "/rewards" as const },
+          { icon: BarChart3, label: "Match history", value: `${stats?.sessions ?? 0} played`, to: null as null | "/gallery" | "/rewards" },
           { icon: ImageIcon, label: "Gallery", value: "Albums & media", to: "/gallery" as const },
           { icon: Award, label: "ILWIR+ membership", value: id && id.level >= 6 ? "Active" : "Locked", to: null },
         ].map((row) => {
@@ -322,6 +363,108 @@ function ProfilePage() {
           <LogOut className="h-4 w-4" /> Sign out
         </button>
       </div>
+    </div>
+  );
+}
+
+function AiPlanCard() {
+  const { user } = useAuth();
+  const fn = useServerFn(getAiIdentityPlan);
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: ["ai-plan", user?.id],
+    queryFn: () => fn({}),
+    enabled: !!user,
+    staleTime: 1000 * 60 * 60, // 1h
+    refetchOnWindowFocus: false,
+  });
+  const plan = data?.plan as any;
+
+  return (
+    <section className="mx-5 mt-6">
+      <div className="mb-2 flex items-center justify-between px-1">
+        <div className="flex items-center gap-2">
+          <h2 className="font-display text-lg font-bold text-pearl">Your week, by AI</h2>
+          <span className="rounded-full border border-emerald-glow/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">Beta</span>
+        </div>
+        <button
+          onClick={() => refetch()}
+          disabled={isFetching}
+          className="grid h-8 w-8 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl disabled:opacity-50"
+          aria-label="Regenerate plan"
+        >
+          {isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+        </button>
+      </div>
+
+      <motion.div
+        initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+        className="relative overflow-hidden rounded-[24px] border border-border/70 bg-card/70 p-5 backdrop-blur-2xl shadow-depth-2"
+      >
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-glow/60 to-transparent" />
+        <div className="flex items-start gap-3">
+          <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
+            <Brain className="h-5 w-5 text-onyx" />
+          </div>
+          <div className="flex-1 min-w-0">
+            {isFetching && !plan && (
+              <div className="space-y-2">
+                <div className="h-4 w-2/3 animate-pulse rounded bg-mist/20" />
+                <div className="h-3 w-full animate-pulse rounded bg-mist/10" />
+                <div className="h-3 w-5/6 animate-pulse rounded bg-mist/10" />
+              </div>
+            )}
+            {plan && (
+              <>
+                <p className="font-display text-base font-bold text-pearl">{plan.headline}</p>
+                <p className="mt-1 text-[12px] leading-relaxed text-pearl/85">{plan.summary}</p>
+              </>
+            )}
+            {data?.error && !plan && (
+              <p className="text-[12px] text-mist">{data.error}</p>
+            )}
+          </div>
+        </div>
+
+        {plan && (
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <PlanColumn title="Sport" icon={Dumbbell} tone="emerald" items={plan.sport ?? []} />
+            <PlanColumn title="Deen" icon={Moon} tone="gold" items={plan.deen ?? []} />
+          </div>
+        )}
+
+        {plan?.challenge && (
+          <div className="mt-4 flex items-center gap-3 rounded-2xl border border-gold/40 bg-gold/10 p-3">
+            <Trophy className="h-5 w-5 text-gold" />
+            <div className="flex-1 min-w-0">
+              <p className="font-display text-sm font-bold text-pearl">{plan.challenge.title}</p>
+              <p className="text-[11px] text-mist">Reward: <span className="text-gold font-semibold">+{plan.challenge.xp_target} XP</span></p>
+            </div>
+          </div>
+        )}
+      </motion.div>
+    </section>
+  );
+}
+
+function PlanColumn({
+  title, icon: Icon, tone, items,
+}: { title: string; icon: any; tone: "emerald" | "gold"; items: Array<{ title: string; detail: string }> }) {
+  return (
+    <div className="rounded-2xl border border-border/70 bg-background/40 p-3">
+      <div className={cn(
+        "mb-2 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em]",
+        tone === "gold" ? "border-gold/40 bg-gold/10 text-gold" : "border-emerald-glow/40 bg-emerald-core/10 text-emerald-glow",
+      )}>
+        <Icon className="h-3 w-3" /> {title}
+      </div>
+      <ul className="space-y-2">
+        {items.map((it, i) => (
+          <li key={i} className="rounded-xl bg-card/60 p-2.5">
+            <p className="font-display text-[12px] font-semibold text-pearl">{it.title}</p>
+            <p className="text-[11px] leading-relaxed text-mist">{it.detail}</p>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
