@@ -711,6 +711,11 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
   const qc = useQueryClient();
   const fn = useServerFn(updateReminderSettings);
   const browserTz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC";
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   const [time, setTime] = useState<string>(profile?.reminder_time?.slice(0, 5) ?? "09:00");
   const [tz, setTz] = useState<string>(profile?.reminder_timezone ?? browserTz);
