@@ -88,7 +88,7 @@ describe("RLS regression: SECURITY DEFINER execute grants", () => {
     // assert each function name appears within a REVOKE EXECUTE statement
     // body (the array literal in the DO block, or a direct REVOKE).
     const allDoBlocks = [...allSql.matchAll(/DO\s*\$\$[\s\S]*?END\s*\$\$/gi)].map((m) => m[0]);
-    const revokeBlock = allDoBlocks.find((b) => /REVOKE\s+EXECUTE/i.test(b)) ?? "";
+    const revokeBlocks = allDoBlocks.filter((b) => /REVOKE\s+EXECUTE/i.test(b)).join("\n");
     const fns = [
       "handle_new_user",
       "create_profile_private",
