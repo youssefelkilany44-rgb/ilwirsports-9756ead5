@@ -281,3 +281,58 @@ export const togglePlanItem = createServerFn({ method: "POST" })
     }
     return { ok: true, error: null };
   });
+
+// ============== Reminder settings ==============
+
+export const updateReminderSettings = createServerFn({ method: "POST" })
+  .inputValidator(z.object({
+    reminder_time: z.string().regex(/^\d{2}:\d{2}$/, "HH:MM"),
+    reminder_timezone: z.string().min(1).max(64),
+    reminders_enabled: z.boolean(),
+  }))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        reminder_time: data.reminder_time,
+        reminder_timezone: data.reminder_timezone,
+        reminders_enabled: data.reminders_enabled,
+      })
+      .eq("id", userId);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, error: null };
+  });
+
+// ============== Paginated XP feed ==============
+
+export const getXpFeedPage = createServerFn({ method: "GET" })
+  .inputValidator(z.object({
+    cursor: z.string().nullish(),
+    limit: z.number().int().min(1).max(100).default(30),
+    reasons: z.array(z.string()).nullish(),
+    sort: z.enum(["newest", "oldest"]).default("newest"),
+  }))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const ascending = data.sort === "oldest";
+    let q = supabase
+      .from("xp_events")
+      .select("id,amount,reason,ref_type,ref_id,metadata,created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending })
+      .limit(data.limit + 1);
+
+    if (data.reasons && data.reasons.length > 0) q = q.in("reason", data.reasons);
+    if (data.cursor) {
+      q = ascending ? q.gt("created_at", data.cursor) : q.lt("created_at", data.cursor);
+    }
+    const { data: rows, error } = await q;
+    if (error) return { items: [], nextCursor: null, error: error.message };
+    const items = (rows ?? []).slice(0, data.limit);
+    const hasMore = (rows ?? []).length > data.limit;
+    const nextCursor = hasMore ? items[items.length - 1].created_at : null;
+    return { items, nextCursor, error: null };
+  });
