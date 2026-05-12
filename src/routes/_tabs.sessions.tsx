@@ -707,6 +707,30 @@ function SessionsList({
 }) {
   const parentRef = useRef<HTMLDivElement | null>(null);
   const lapsed = useIsAuthLapsed();
+
+  // Sessions the current user can chat in: hosting OR joined.
+  const { data: joinedIds = [] } = useQuery({
+    queryKey: ["my-joined-session-ids"],
+    queryFn: async () => {
+      const { data: u } = await supabase.auth.getUser();
+      const uid = u.user?.id;
+      if (!uid) return [] as string[];
+      const { data } = await supabase
+        .from("session_participants")
+        .select("session_id")
+        .eq("user_id", uid)
+        .in("status", ["joined", "attended"]);
+      return (data ?? []).map((r: any) => r.session_id as string);
+    },
+    staleTime: 60_000,
+  });
+  const eligibleIds = useMemo(() => {
+    const set = new Set<string>(joinedIds);
+    for (const s of list) if (s?.is_host) set.add(s.id);
+    return Array.from(set).filter((id) => list.some((s: any) => s.id === id));
+  }, [list, joinedIds]);
+  const unreadMap = useSessionsUnread(eligibleIds);
+
   const rowVirtualizer = useVirtualizer({
     count: list.length,
     getScrollElement: () => (typeof window !== "undefined" ? (document.scrollingElement as HTMLElement) : null),
