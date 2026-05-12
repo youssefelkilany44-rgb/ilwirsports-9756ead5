@@ -6,15 +6,17 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const getSession = vi.fn();
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { getSession } },
+  supabase: { auth: { getSession: vi.fn() } },
 }));
 
+import { supabase } from "@/integrations/supabase/client";
 import {
   getAccessTokenWithRetry,
   __resetHydrationTelemetryForTests,
 } from "@/integrations/supabase/server-fn-headers";
+
+const getSession = supabase.auth.getSession as unknown as ReturnType<typeof vi.fn>;
 
 describe("hydration-delay telemetry", () => {
   let events: Array<{ attempts: number; waitedMs: number }>;
