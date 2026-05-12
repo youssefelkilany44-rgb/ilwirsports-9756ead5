@@ -367,10 +367,12 @@ function Toggle({
   const isGold = tone === "gold";
   return (
     <button
+      type="button"
       onClick={onClick}
       aria-pressed={!!active}
       className={cn(
-        "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[12px] font-semibold transition active:scale-[0.96]",
+        "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[12px] font-semibold transition active:scale-[0.96] focus-visible:ring-2 focus-visible:outline-none",
+        isGold ? "focus-visible:ring-gold" : "focus-visible:ring-emerald-glow",
         active
           ? isGold
             ? "border-[color:color-mix(in_oklab,var(--gold)_55%,transparent)] bg-gold/12 text-gold shadow-[0_0_22px_-8px_color-mix(in_oklab,var(--gold)_55%,transparent)]"
