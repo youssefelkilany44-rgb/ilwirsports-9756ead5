@@ -255,6 +255,7 @@ export function SessionDetailPage() {
     try {
       const r: any = await join({ data: { id: sessionId } });
       if (r?.error) {
+        if (prev) qc.setQueryData(["session", sessionId], prev);
         if (r.error === "UNAUTHORIZED") {
           toast.error("Sign in required", {
             description: "Please sign in again before joining this session.",
