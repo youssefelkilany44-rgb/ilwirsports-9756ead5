@@ -32,12 +32,12 @@ function AchievementsPage() {
     queryFn: () => fn(),
   });
 
-  const grouped = (data?.achievements ?? []).reduce<Record<string, any[]>>(
-    (acc, a: any) => {
+  const grouped: Record<string, any[]> = (data?.achievements ?? []).reduce(
+    (acc: Record<string, any[]>, a: any) => {
       (acc[a.category] ??= []).push(a);
       return acc;
     },
-    {},
+    {} as Record<string, any[]>,
   );
   const unlockedCount = (data?.achievements ?? []).filter(
     (a: any) => a.unlocked,

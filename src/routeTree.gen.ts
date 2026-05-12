@@ -29,6 +29,7 @@ import { Route as TournamentsTournamentIdRouteImport } from './routes/tournament
 import { Route as SessionsNewRouteImport } from './routes/sessions.new'
 import { Route as SessionsMineRouteImport } from './routes/sessions.mine'
 import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessionId'
+import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achievements'
 import { Route as GalleryAlbumIdRouteImport } from './routes/gallery.$albumId'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
@@ -57,6 +58,7 @@ import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
 import { Route as SessionsSessionIdScanRouteImport } from './routes/sessions.$sessionId.scan'
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
 import { Route as SessionsSessionIdPaymentsRouteImport } from './routes/sessions.$sessionId.payments'
+import { Route as SessionsSessionIdHostRouteImport } from './routes/sessions.$sessionId.host'
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions.$sessionId.chat'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
@@ -161,6 +163,11 @@ const SessionsSessionIdRoute = SessionsSessionIdRouteImport.update({
   id: '/sessions/$sessionId',
   path: '/sessions/$sessionId',
   getParentRoute: () => rootRouteImport,
+} as any)
+const RewardsAchievementsRoute = RewardsAchievementsRouteImport.update({
+  id: '/achievements',
+  path: '/achievements',
+  getParentRoute: () => RewardsRoute,
 } as any)
 const GalleryAlbumIdRoute = GalleryAlbumIdRouteImport.update({
   id: '/$albumId',
@@ -303,6 +310,11 @@ const SessionsSessionIdPaymentsRoute =
     path: '/payments',
     getParentRoute: () => SessionsSessionIdRoute,
   } as any)
+const SessionsSessionIdHostRoute = SessionsSessionIdHostRouteImport.update({
+  id: '/host',
+  path: '/host',
+  getParentRoute: () => SessionsSessionIdRoute,
+} as any)
 const SessionsSessionIdCheckinRoute =
   SessionsSessionIdCheckinRouteImport.update({
     id: '/checkin',
@@ -343,7 +355,7 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/rewards': typeof RewardsRoute
+  '/rewards': typeof RewardsRouteWithChildren
   '/clubs': typeof TabsClubsRoute
   '/deen': typeof TabsDeenRoute
   '/profile': typeof TabsProfileRoute
@@ -369,6 +381,7 @@ export interface FileRoutesByFullPath {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
+  '/rewards/achievements': typeof RewardsAchievementsRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRoute
@@ -379,6 +392,7 @@ export interface FileRoutesByFullPath {
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
+  '/sessions/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
@@ -395,7 +409,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/rewards': typeof RewardsRoute
+  '/rewards': typeof RewardsRouteWithChildren
   '/clubs': typeof TabsClubsRoute
   '/deen': typeof TabsDeenRoute
   '/profile': typeof TabsProfileRoute
@@ -421,6 +435,7 @@ export interface FileRoutesByTo {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
+  '/rewards/achievements': typeof RewardsAchievementsRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRoute
@@ -432,6 +447,7 @@ export interface FileRoutesByTo {
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
+  '/sessions/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
@@ -451,7 +467,7 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/rewards': typeof RewardsRoute
+  '/rewards': typeof RewardsRouteWithChildren
   '/_tabs/clubs': typeof TabsClubsRoute
   '/_tabs/deen': typeof TabsDeenRoute
   '/_tabs/profile': typeof TabsProfileRoute
@@ -477,6 +493,7 @@ export interface FileRoutesById {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
+  '/rewards/achievements': typeof RewardsAchievementsRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRoute
@@ -488,6 +505,7 @@ export interface FileRoutesById {
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
+  '/sessions/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
@@ -534,6 +552,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/gallery/$albumId'
+    | '/rewards/achievements'
     | '/sessions/$sessionId'
     | '/sessions/mine'
     | '/sessions/new'
@@ -544,6 +563,7 @@ export interface FileRouteTypes {
     | '/admin/invite/$token'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
+    | '/sessions/$sessionId/host'
     | '/sessions/$sessionId/payments'
     | '/sessions/$sessionId/qr'
     | '/sessions/$sessionId/scan'
@@ -586,6 +606,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/gallery/$albumId'
+    | '/rewards/achievements'
     | '/sessions/$sessionId'
     | '/sessions/mine'
     | '/sessions/new'
@@ -597,6 +618,7 @@ export interface FileRouteTypes {
     | '/admin/invite/$token'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
+    | '/sessions/$sessionId/host'
     | '/sessions/$sessionId/payments'
     | '/sessions/$sessionId/qr'
     | '/sessions/$sessionId/scan'
@@ -641,6 +663,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/gallery/$albumId'
+    | '/rewards/achievements'
     | '/sessions/$sessionId'
     | '/sessions/mine'
     | '/sessions/new'
@@ -652,6 +675,7 @@ export interface FileRouteTypes {
     | '/admin/invite/$token'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
+    | '/sessions/$sessionId/host'
     | '/sessions/$sessionId/payments'
     | '/sessions/$sessionId/qr'
     | '/sessions/$sessionId/scan'
@@ -671,7 +695,7 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   OrdersRoute: typeof OrdersRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
-  RewardsRoute: typeof RewardsRoute
+  RewardsRoute: typeof RewardsRouteWithChildren
   AuthCallbackRoute: typeof AuthCallbackRoute
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
@@ -825,6 +849,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/sessions/$sessionId'
       preLoaderRoute: typeof SessionsSessionIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/rewards/achievements': {
+      id: '/rewards/achievements'
+      path: '/achievements'
+      fullPath: '/rewards/achievements'
+      preLoaderRoute: typeof RewardsAchievementsRouteImport
+      parentRoute: typeof RewardsRoute
     }
     '/gallery/$albumId': {
       id: '/gallery/$albumId'
@@ -1022,6 +1053,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdPaymentsRouteImport
       parentRoute: typeof SessionsSessionIdRoute
     }
+    '/sessions/$sessionId/host': {
+      id: '/sessions/$sessionId/host'
+      path: '/host'
+      fullPath: '/sessions/$sessionId/host'
+      preLoaderRoute: typeof SessionsSessionIdHostRouteImport
+      parentRoute: typeof SessionsSessionIdRoute
+    }
     '/sessions/$sessionId/checkin': {
       id: '/sessions/$sessionId/checkin'
       path: '/checkin'
@@ -1145,9 +1183,21 @@ const GalleryRouteChildren: GalleryRouteChildren = {
 const GalleryRouteWithChildren =
   GalleryRoute._addFileChildren(GalleryRouteChildren)
 
+interface RewardsRouteChildren {
+  RewardsAchievementsRoute: typeof RewardsAchievementsRoute
+}
+
+const RewardsRouteChildren: RewardsRouteChildren = {
+  RewardsAchievementsRoute: RewardsAchievementsRoute,
+}
+
+const RewardsRouteWithChildren =
+  RewardsRoute._addFileChildren(RewardsRouteChildren)
+
 interface SessionsSessionIdRouteChildren {
   SessionsSessionIdChatRoute: typeof SessionsSessionIdChatRoute
   SessionsSessionIdCheckinRoute: typeof SessionsSessionIdCheckinRoute
+  SessionsSessionIdHostRoute: typeof SessionsSessionIdHostRoute
   SessionsSessionIdPaymentsRoute: typeof SessionsSessionIdPaymentsRoute
   SessionsSessionIdQrRoute: typeof SessionsSessionIdQrRoute
   SessionsSessionIdScanRoute: typeof SessionsSessionIdScanRoute
@@ -1156,6 +1206,7 @@ interface SessionsSessionIdRouteChildren {
 const SessionsSessionIdRouteChildren: SessionsSessionIdRouteChildren = {
   SessionsSessionIdChatRoute: SessionsSessionIdChatRoute,
   SessionsSessionIdCheckinRoute: SessionsSessionIdCheckinRoute,
+  SessionsSessionIdHostRoute: SessionsSessionIdHostRoute,
   SessionsSessionIdPaymentsRoute: SessionsSessionIdPaymentsRoute,
   SessionsSessionIdQrRoute: SessionsSessionIdQrRoute,
   SessionsSessionIdScanRoute: SessionsSessionIdScanRoute,
@@ -1191,7 +1242,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   OrdersRoute: OrdersRoute,
   ResetPasswordRoute: ResetPasswordRoute,
-  RewardsRoute: RewardsRoute,
+  RewardsRoute: RewardsRouteWithChildren,
   AuthCallbackRoute: AuthCallbackRoute,
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
