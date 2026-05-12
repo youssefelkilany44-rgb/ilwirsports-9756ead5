@@ -87,9 +87,7 @@ describe("RLS regression: SECURITY DEFINER execute grants", () => {
     // The migration revokes inside a DO block via dynamic EXECUTE, so we
     // assert each function name appears within a REVOKE EXECUTE statement
     // body (the array literal in the DO block, or a direct REVOKE).
-    const revokeBlock = allSql.match(/REVOKE\s+EXECUTE[\s\S]*?END\s*\$\$/i)?.[0]
-      ?? allSql.match(/REVOKE\s+EXECUTE[\s\S]{0,4000}/i)?.[0]
-      ?? "";
+    const revokeBlock = allSql.match(/DO\s*\$\$[\s\S]*?REVOKE\s+EXECUTE[\s\S]*?END\s*\$\$/i)?.[0] ?? "";
     const fns = [
       "handle_new_user",
       "create_profile_private",
