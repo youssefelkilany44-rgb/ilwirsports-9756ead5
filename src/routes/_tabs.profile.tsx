@@ -921,7 +921,46 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
           </label>
         </div>
 
-        {nextReminder ? (
+        {/* Independent reward-expiry alert controls */}
+        <div className="mt-4 rounded-2xl border border-border/70 bg-background/40 p-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-display text-sm font-semibold text-pearl">Reward expiry alerts</p>
+              <p className="text-[11px] text-mist">In-app heads-up when an unlocked code is about to expire. Independent from weekly reminders.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExpiryAlertsEnabled((e) => !e)}
+              className={cn(
+                "relative h-6 w-11 shrink-0 rounded-full border transition",
+                expiryAlertsEnabled ? "border-gold/60 bg-gold/30" : "border-border bg-background/60",
+              )}
+              aria-pressed={expiryAlertsEnabled}
+              aria-label="Toggle reward expiry alerts"
+            >
+              <span className={cn(
+                "absolute top-0.5 h-4 w-4 rounded-full bg-pearl transition-all",
+                expiryAlertsEnabled ? "left-6" : "left-0.5",
+              )} />
+            </button>
+          </div>
+          <div className="mt-3">
+            <label className="block">
+              <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">Delivery channel</span>
+              <select
+                value={expiryChannel}
+                disabled={!expiryAlertsEnabled}
+                onChange={(e) => setExpiryChannel(e.target.value as "in_app" | "email" | "push")}
+                className="mt-1 w-full rounded-xl border border-border bg-background/60 px-2 py-2 text-sm text-pearl disabled:opacity-50"
+              >
+                <option value="in_app">In-app only</option>
+                <option value="email" disabled>Email (coming soon)</option>
+                <option value="push" disabled>Push (coming soon)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
           <div className="mt-4 flex items-center gap-3 rounded-2xl border border-emerald-glow/30 bg-emerald-core/10 px-3 py-3">
             <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
               <Bell className="h-4 w-4 text-onyx" />
