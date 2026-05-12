@@ -29,6 +29,7 @@ function ScannerPage() {
     name: string;
     already: boolean;
   } | null>(null);
+  const [celebrate, setCelebrate] = useState<{ name: string } | null>(null);
   const lastPayload = useRef<{ payload: string; at: number } | null>(null);
 
   const scan = useServerFn(scanAttendance);
