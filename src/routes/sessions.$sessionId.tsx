@@ -259,7 +259,7 @@ export function SessionDetailPage() {
           toast.error("Sign in required", {
             description: "Please sign in again before joining this session.",
           });
-          navigate({ to: "/login", search: { redirect: `/sessions/${sessionId}` } });
+          navigate({ to: "/login" });
           return;
         }
         throw new Error(r.message ?? "Could not join session");
