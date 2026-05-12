@@ -559,6 +559,7 @@ function SessionsPage() {
         sentinelRef={sentinelRef}
         isFetchingNextPage={isFetchingNextPage}
         hasNextPage={!!hasNextPage}
+        serverFailed={(data?.pages ?? []).some((p: any) => p?.fallback === true)}
       />
 
       <div id="sessions-filter-sheet">
