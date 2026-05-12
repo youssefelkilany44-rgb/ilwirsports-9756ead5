@@ -76,29 +76,14 @@ export function VenueMapPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep the picker map sized correctly when a parent sheet animates open,
-  // a tab switches, or the device rotates.
+  // rAF-batched resize + body.modal-open driven Leaflet input lock so the
+  // picker map is never panned/zoomed by trackpad gestures while a sheet
+  // is open above it.
   useEffect(() => {
-    if (typeof window === "undefined" || !ref.current) return;
-    const invalidate = () => {
-      try { mapRef.current?.invalidateSize(false); } catch { /* not ready */ }
-    };
-    const ro = typeof ResizeObserver !== "undefined"
-      ? new ResizeObserver(() => invalidate())
-      : null;
-    ro?.observe(ref.current);
-    const onVis = () => { if (!document.hidden) invalidate(); };
-    window.addEventListener("resize", invalidate);
-    window.addEventListener("orientationchange", invalidate);
-    document.addEventListener("visibilitychange", onVis);
-    const kick = window.setTimeout(invalidate, 0);
-    return () => {
-      window.clearTimeout(kick);
-      ro?.disconnect();
-      window.removeEventListener("resize", invalidate);
-      window.removeEventListener("orientationchange", invalidate);
-      document.removeEventListener("visibilitychange", onVis);
-    };
+    const invalidate = createInvalidator(() => mapRef.current);
+    const detachResize = attachResizeListeners(ref.current, invalidate);
+    const detachLock = installModalLock(() => mapRef.current);
+    return () => { detachResize(); detachLock(); };
   }, []);
 
   // Try to capture user location once for distance hints (silently fails)
