@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as RewardsRouteImport } from './routes/rewards'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
@@ -59,6 +60,11 @@ import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$tok
 import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
 
+const RewardsRoute = RewardsRouteImport.update({
+  id: '/rewards',
+  path: '/rewards',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -318,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/rewards': typeof RewardsRoute
   '/clubs': typeof TabsClubsRoute
   '/deen': typeof TabsDeenRoute
   '/profile': typeof TabsProfileRoute
@@ -366,6 +373,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/rewards': typeof RewardsRoute
   '/clubs': typeof TabsClubsRoute
   '/deen': typeof TabsDeenRoute
   '/profile': typeof TabsProfileRoute
@@ -418,6 +426,7 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/rewards': typeof RewardsRoute
   '/_tabs/clubs': typeof TabsClubsRoute
   '/_tabs/deen': typeof TabsDeenRoute
   '/_tabs/profile': typeof TabsProfileRoute
@@ -471,6 +480,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/reset-password'
+    | '/rewards'
     | '/clubs'
     | '/deen'
     | '/profile'
@@ -519,6 +529,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/reset-password'
+    | '/rewards'
     | '/clubs'
     | '/deen'
     | '/profile'
@@ -570,6 +581,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/reset-password'
+    | '/rewards'
     | '/_tabs/clubs'
     | '/_tabs/deen'
     | '/_tabs/profile'
@@ -622,6 +634,7 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   OrdersRoute: typeof OrdersRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  RewardsRoute: typeof RewardsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
@@ -635,6 +648,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/rewards': {
+      id: '/rewards'
+      path: '/rewards'
+      fullPath: '/rewards'
+      preLoaderRoute: typeof RewardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -1108,6 +1128,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   OrdersRoute: OrdersRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  RewardsRoute: RewardsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
