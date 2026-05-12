@@ -141,13 +141,31 @@ function RewardsPage() {
       </motion.div>
 
       {/* Reward grid */}
-      <h2 className="mt-6 font-display text-lg font-bold text-pearl">Discount unlocks</h2>
-      <p className="mt-1 text-[12px] text-mist">Apply at checkout in the ILWIR Store.</p>
+      <div className="mt-6 flex items-end justify-between gap-3">
+        <div>
+          <h2 className="font-display text-lg font-bold text-pearl">Discount unlocks</h2>
+          <p className="mt-1 text-[12px] text-mist">Apply at checkout in the ILWIR Store. Tap a code to jump to history.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSortMode((m) => (m === "default" ? "expiry" : "default"))}
+          className={cn(
+            "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] transition",
+            sortMode === "expiry"
+              ? "border-gold/50 bg-gold/15 text-gold"
+              : "border-border bg-card/60 text-mist hover:text-pearl",
+          )}
+          aria-label="Toggle sort"
+        >
+          <ArrowUpDown className="h-3 w-3" />
+          {sortMode === "expiry" ? "Soonest expiry" : "Default order"}
+        </button>
+      </div>
 
       <div className="mt-3 space-y-3">
         {isLoading && <div className="h-24 animate-pulse rounded-2xl border border-border bg-card/50" />}
-        {data?.rewards.map((r) => (
-          <RewardRow key={r.code} reward={r} />
+        {sortedRewards.map((r) => (
+          <RewardRow key={r.code} reward={r} onJump={jumpToHistory} />
         ))}
       </div>
 
