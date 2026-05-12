@@ -993,6 +993,44 @@ function ChatPage() {
             )}
           </AnimatePresence>
 
+          {failedUploads.length > 0 && (
+            <div className="fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+72px)] z-30 mx-3 space-y-1.5">
+              {failedUploads.map((u) => (
+                <div
+                  key={u.id}
+                  className="flex items-center gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 px-3 py-2 backdrop-blur-xl"
+                >
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-red-500/20 text-[10px] font-bold text-red-200">
+                    !
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[11px] font-bold text-pearl">
+                      Image upload failed
+                    </p>
+                    <p className="truncate text-[10px] text-mist">{u.reason}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void sendImage(u.file, u.id)}
+                    className="rounded-full bg-gradient-emerald px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-primary-foreground"
+                  >
+                    Retry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFailedUploads((prev) => prev.filter((x) => x.id !== u.id))
+                    }
+                    className="rounded-full px-2 py-1 text-[10px] text-mist"
+                    aria-label="Dismiss"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
           <form
             onSubmit={(e) => {
               e.preventDefault();
