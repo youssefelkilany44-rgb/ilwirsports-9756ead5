@@ -7,20 +7,69 @@ export function extractStatus(err: unknown): number | undefined {
   if (typeof Response !== "undefined" && e instanceof Response) return e.status;
   if (typeof e.status === "number") return e.status;
   if (typeof e.statusCode === "number") return e.statusCode;
+  if (typeof e.code === "number") return e.code;
   if (typeof Response !== "undefined" && e.response instanceof Response) return e.response.status;
   if (typeof e.response?.status === "number") return e.response.status;
   if (typeof Response !== "undefined" && e.cause instanceof Response) return e.cause.status;
   if (typeof e.cause?.status === "number") return e.cause.status;
+  // Some PostgREST errors expose `code` as a string ("401"). Don't confuse
+  // with PostgREST sqlstate codes like "PGRST301" (those go through the
+  // dedicated branch in isAuthError).
+  if (typeof e.code === "string" && /^\d{3}$/.test(e.code)) return Number(e.code);
   const msg = typeof e.message === "string" ? e.message : "";
-  const m = /\b(\d{3})\b/.exec(msg);
+  // Match "401", "Status 401", "HTTP 403" — but NOT arbitrary 3-digit numbers
+  // inside a longer message (e.g. "Loaded 404 items"). Anchor on a known
+  // prefix or a leading boundary plus the word "status"/"http".
+  const m =
+    /(?:^|\b)(?:status|http|code|http\/\d\.\d)\s*[:= ]?\s*(\d{3})\b/i.exec(msg) ??
+    /^\s*(\d{3})\b/.exec(msg);
   return m ? Number(m[1]) : undefined;
 }
 
+/** Known Supabase / PostgREST auth-error codes. */
+const SUPABASE_AUTH_CODES = new Set([
+  "PGRST301", // JWT expired
+  "PGRST302", // JWT invalid
+  "42501", // insufficient_privilege (RLS denial)
+  "invalid_grant",
+  "invalid_token",
+  "session_not_found",
+  "user_not_found",
+  "bad_jwt",
+]);
+
 export function isAuthError(err: unknown) {
+  if (!err) return false;
   const s = extractStatus(err);
   if (s === 401 || s === 403) return true;
-  const msg = (err as any)?.message?.toLowerCase?.() ?? "";
-  if (msg.includes("unauthorized") || msg.includes("not authenticated")) return true;
+  const e = err as any;
+
+  // Supabase AuthError / PostgrestError shapes.
+  if (e?.__isAuthError === true) return true;
+  const name = typeof e?.name === "string" ? e.name : "";
+  if (name === "AuthApiError" || name === "AuthSessionMissingError" || name === "AuthRetryableFetchError") {
+    return true;
+  }
+  const code = typeof e?.code === "string" ? e.code : "";
+  if (code && SUPABASE_AUTH_CODES.has(code)) return true;
+
+  const msg = (e?.message ?? "").toString().toLowerCase();
+  if (!msg) return false;
+  // Conservative phrase list — avoid generic words like "expired" that may
+  // appear in non-auth errors (e.g. "cache expired").
+  if (
+    msg.includes("unauthorized") ||
+    msg.includes("forbidden") ||
+    msg.includes("not authenticated") ||
+    msg.includes("auth session missing") ||
+    msg.includes("jwt expired") ||
+    msg.includes("invalid jwt") ||
+    msg.includes("jwt malformed") ||
+    msg.includes("invalid refresh token") ||
+    msg.includes("refresh token not found")
+  ) {
+    return true;
+  }
   // TanStack Start's server-fn client wraps a thrown `Response` from server
   // middleware into `new Error(String(response))` → message "[object Response]".
   // Treat that as an auth lapse: it almost always means the request went out
