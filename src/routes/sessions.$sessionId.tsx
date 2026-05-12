@@ -102,7 +102,7 @@ export function SessionDetailPage() {
   const leave = useServerFn(leaveSession);
   const cancelFn = useServerFn(cancelSession);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["session", sessionId],
     queryFn: () => fetchDetail({ data: { id: sessionId } }),
   });
@@ -112,40 +112,36 @@ export function SessionDetailPage() {
     queryFn: async () => (await supabase.auth.getUser()).data.user,
   });
 
-  if (isLoading || !data) {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-mist">
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </div>
-    );
-  }
-
-  const s = data.session as any;
-  const participants = data.participants as any[];
+  const s = data?.session as any | undefined;
+  const participants = ((data as any)?.participants ?? []) as any[];
   const joinedCount = participants.filter((p) => p.status === "joined").length;
-  const isHost = me?.id === s.host_id;
+  const isHost = !!s && me?.id === s.host_id;
   const myPart = participants.find((p) => p.user_id === me?.id);
 
   // ───── AI personalized motivational hero label
-  const { data: motivationData } = useSessionMotivations([
-    {
-      id: s.id,
-      title: s.title,
-      sport: s.sports?.name ?? null,
-      start_at: s.start_at,
-      capacity: s.capacity,
-      joined: joinedCount,
-      is_host: isHost,
-      status: s.status,
-    },
-  ]);
-  const heroMotivation = motivationData?.labels?.[s.id];
+  const { data: motivationData } = useSessionMotivations(
+    s
+      ? [
+          {
+            id: s.id,
+            title: s.title,
+            sport: s.sports?.name ?? null,
+            start_at: s.start_at,
+            capacity: s.capacity,
+            joined: joinedCount,
+            is_host: isHost,
+            status: s.status,
+          },
+        ]
+      : [],
+  );
+  const heroMotivation = s ? motivationData?.labels?.[s.id] : undefined;
 
   // ───── Realtime: flip QR pass + cards when payment is approved or
   // venue confirmation lands. The QrAttendancePass also subscribes, but
   // mirroring the invalidation here keeps the page-level state in sync.
   useEffect(() => {
-    if (!me?.id) return;
+    if (!me?.id || !s?.id) return;
     const ch = supabase
       .channel(`detail-${sessionId}-${me.id}`)
       .on(
@@ -171,7 +167,32 @@ export function SessionDetailPage() {
     return () => {
       supabase.removeChannel(ch);
     };
-  }, [me?.id, sessionId, qc, isHost]);
+  }, [me?.id, sessionId, qc, isHost, s?.id]);
+
+  const requestAccessFn = useServerFn(requestSessionAccess);
+  const cancelAccessFn = useServerFn(cancelSessionAccessRequest);
+  const getMyAccessReqFn = useServerFn(getMySessionAccessRequest);
+  const isPrivateAccess = (s as any)?.access === "private";
+
+  const { data: myAccessReq } = useQuery({
+    queryKey: ["my-access-request", sessionId, me?.id],
+    queryFn: () => getMyAccessReqFn({ data: { session_id: sessionId } }),
+    enabled: !!me?.id && !!s && isPrivateAccess && me?.id !== s.host_id,
+  });
+  const myReqStatus = (myAccessReq as any)?.status as
+    | "pending"
+    | "approved"
+    | "rejected"
+    | "cancelled"
+    | undefined;
+
+  if (isLoading || !data || !s) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-mist">
+        <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
+    );
+  }
 
   async function doJoin() {
     setShowDua(false);
