@@ -380,3 +380,11 @@
     .flash-highlight { animation: none; }
   }
 }
+
+/* Contain Leaflet's internal z-index (panes 400+, controls 1000) inside its
+   own stacking context so maps never overlap modals, sheets, or popovers. */
+.leaflet-container {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+}
