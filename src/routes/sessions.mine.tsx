@@ -232,6 +232,7 @@ function MySessionsPage() {
                     session={s}
                     highlight={highlight === s.id}
                     bucket={active}
+                    motivational={labels[s.id]}
                   />
                 </motion.div>
               ))}
