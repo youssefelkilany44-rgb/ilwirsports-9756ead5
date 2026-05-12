@@ -85,9 +85,12 @@ function ChatPage() {
   const lastTypingSentRef = useRef(0);
   const { pickerFor, setPickerFor } = useReactionPicker();
 
-  // Keep typing list fresh (auto-expire)
+  // Keep typing list fresh + tick countdown
   useEffect(() => {
-    const id = setInterval(() => force((n) => n + 1), 1500);
+    const id = setInterval(() => {
+      force((n) => n + 1);
+      setNow(Date.now());
+    }, 1000);
     return () => clearInterval(id);
   }, []);
 
