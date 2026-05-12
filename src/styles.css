@@ -388,3 +388,10 @@
   z-index: 0;
   isolation: isolate;
 }
+
+/* While any PremiumSheet/dialog is open, freeze background Leaflet maps so
+   they don't intercept taps, drags, or wheel-scroll under the overlay. */
+body.modal-open .leaflet-container {
+  pointer-events: none !important;
+  touch-action: none !important;
+}
