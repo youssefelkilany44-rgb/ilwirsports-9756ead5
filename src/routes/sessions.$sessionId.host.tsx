@@ -13,13 +13,18 @@ import {
   Loader2,
   BarChart3,
   Vote,
+  Crown,
+  Lock,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  getHostDashboard,
+  closePoll,
   createSessionPoll,
+  exportPollSummary,
+  getHostDashboard,
   voteSessionPoll,
 } from "@/lib/host-ops.functions";
 
@@ -399,7 +404,12 @@ function Polls({ sessionId, polls }: { sessionId: string; polls: any[] }) {
       )}
 
       {polls.map((p) => (
-        <PollCard key={p.id} poll={p} onVote={(i) => cast(p.id, i)} />
+        <PollCard
+          key={p.id}
+          poll={p}
+          sessionId={sessionId}
+          onVote={(i) => cast(p.id, i)}
+        />
       ))}
     </div>
   );
@@ -407,13 +417,61 @@ function Polls({ sessionId, polls }: { sessionId: string; polls: any[] }) {
 
 function PollCard({
   poll,
+  sessionId,
   onVote,
 }: {
   poll: any;
+  sessionId: string;
   onVote: (i: number) => void;
 }) {
-  const total = poll.total || 1;
-  const closed = poll.closes_at && new Date(poll.closes_at) < new Date();
+  const total = poll.total || 0;
+  const closed =
+    !!poll.closed_at ||
+    (poll.closes_at && new Date(poll.closes_at) < new Date());
+  const closeFn = useServerFn(closePoll);
+  const exportFn = useServerFn(exportPollSummary);
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState<"close" | "export" | null>(null);
+
+  const counts: number[] = (poll.options as string[]).map(
+    (_o, i) => poll.counts?.[i] ?? 0,
+  );
+  const maxVotes = total > 0 ? Math.max(...counts) : 0;
+
+  async function doClose() {
+    setBusy("close");
+    try {
+      await closeFn({ data: { poll_id: poll.id } });
+      toast.success("Poll closed");
+      qc.invalidateQueries({ queryKey: ["host-dashboard", sessionId] });
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function doExport() {
+    setBusy("export");
+    try {
+      const res: any = await exportFn({ data: { poll_id: poll.id } });
+      const blob = new Blob([res.csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = res.filename ?? `poll-${poll.id}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success("CSV downloaded");
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <div className="rounded-2xl border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
@@ -433,21 +491,35 @@ function PollCard({
       </div>
       <div className="mt-3 space-y-2">
         {(poll.options as string[]).map((opt, i) => {
-          const c = poll.counts[i] ?? 0;
-          const pct = Math.round((c / total) * 100);
+          const c = counts[i];
+          const pct = total ? Math.round((c / total) * 100) : 0;
+          const isWinner = total > 0 && c === maxVotes;
           return (
             <button
               key={i}
               disabled={closed}
               onClick={() => onVote(i)}
-              className="relative w-full overflow-hidden rounded-xl border border-border bg-black/30 px-3 py-2 text-left disabled:cursor-not-allowed"
+              className={`relative w-full overflow-hidden rounded-xl border px-3 py-2 text-left disabled:cursor-not-allowed ${
+                isWinner && closed
+                  ? "border-gold/60 bg-black/30"
+                  : "border-border bg-black/30"
+              }`}
             >
               <div
-                className="absolute inset-y-0 left-0 bg-emerald-core/20 transition-all"
+                className={`absolute inset-y-0 left-0 transition-all ${
+                  isWinner
+                    ? "bg-gold/25"
+                    : "bg-emerald-core/20"
+                }`}
                 style={{ width: `${pct}%` }}
               />
-              <div className="relative flex items-center justify-between text-sm">
-                <span className="text-pearl">{opt}</span>
+              <div className="relative flex items-center justify-between gap-2 text-sm">
+                <span className="flex items-center gap-1.5 text-pearl">
+                  {isWinner && total > 0 && (
+                    <Crown className="h-3.5 w-3.5 text-gold" />
+                  )}
+                  {opt}
+                </span>
                 <span className="text-[11px] font-bold text-mist">
                   {c} · {pct}%
                 </span>
@@ -456,9 +528,39 @@ function PollCard({
           );
         })}
       </div>
-      <p className="mt-2 flex items-center gap-1 text-[10px] uppercase tracking-[0.22em] text-mist">
-        <BarChart3 className="h-3 w-3" /> {poll.total} votes
-      </p>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <p className="flex items-center gap-1 text-[10px] uppercase tracking-[0.22em] text-mist">
+          <BarChart3 className="h-3 w-3" /> {poll.total} votes
+        </p>
+        <div className="flex gap-2">
+          {!closed && (
+            <button
+              disabled={busy === "close"}
+              onClick={doClose}
+              className="flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist hover:border-destructive/40 hover:text-destructive disabled:opacity-50"
+            >
+              {busy === "close" ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Lock className="h-3 w-3" />
+              )}
+              Close
+            </button>
+          )}
+          <button
+            disabled={busy === "export"}
+            onClick={doExport}
+            className="flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist hover:border-emerald-core/40 hover:text-emerald-glow disabled:opacity-50"
+          >
+            {busy === "export" ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Download className="h-3 w-3" />
+            )}
+            Export CSV
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
