@@ -388,23 +388,6 @@ export function PremiumSessionCard({
                   <Wand2 className="h-2.5 w-2.5" /> AI Pick
                 </motion.span>
               )}
-              <motion.span
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={transitions.spring}
-                aria-label={`Energy: ${eMeta.label}`}
-                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em]"
-                style={{ background: eMeta.bg, color: eMeta.fg }}
-              >
-                <Zap className="h-2.5 w-2.5" />
-                {eMeta.label}
-                {eMeta.pulse && (
-                  <span className="relative inline-flex h-1.5 w-1.5">
-                    <span className="absolute inset-0 rounded-full" style={{ background: eMeta.fg }} />
-                    <span className="absolute inset-0 animate-ping rounded-full" style={{ background: eMeta.fg }} />
-                  </span>
-                )}
-              </motion.span>
             </div>
             <h3 className="mt-1 font-display text-[15px] font-bold leading-tight text-pearl">
               <span aria-hidden className="mr-1">{emoji}</span>
