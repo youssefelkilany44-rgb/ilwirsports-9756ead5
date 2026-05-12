@@ -107,34 +107,230 @@ export const listSessionPayments = createServerFn({ method: "POST" })
     return rows ?? [];
   });
 
-/** Host approves / rejects a payment row. */
+/** Host approves / rejects a payment row. Captures rejection reason. */
 export const decidePayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { payment_id: string; decision: "approved" | "rejected" }) =>
+  .inputValidator(
+    (d: {
+      payment_id: string;
+      decision: "approved" | "rejected";
+      reason?: string;
+    }) =>
+      z
+        .object({
+          payment_id: z.string().uuid(),
+          decision: z.enum(["approved", "rejected"]),
+          reason: z.string().trim().max(500).optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: pay } = await supabase
+      .from("participant_payments")
+      .select("session_id, user_id, sessions:session_id(host_id)")
+      .eq("id", data.payment_id)
+      .single();
+    if (!pay || (pay as any).sessions.host_id !== userId)
+      throw new Error("Not the host");
+    const patch: any = {
+      status: data.decision,
+      approved_by: userId,
+      approved_at: new Date().toISOString(),
+    };
+    if (data.decision === "rejected") patch.rejection_reason = data.reason ?? null;
+    const { error } = await supabase
+      .from("participant_payments")
+      .update(patch)
+      .eq("id", data.payment_id);
+    if (error) throw new Error(error.message);
+    await supabase.from("payment_refund_events").insert({
+      payment_id: data.payment_id,
+      action: data.decision,
+      actor_id: userId,
+      note: data.reason ?? null,
+    });
+    await supabase.from("payment_messages").insert({
+      session_id: pay.session_id,
+      participant_id: pay.user_id,
+      sender_id: userId,
+      kind: "system",
+      body:
+        data.decision === "approved"
+          ? "Payment approved by host."
+          : `Payment rejected${data.reason ? `: ${data.reason}` : "."}`,
+    });
+    return { ok: true };
+  });
+
+/** Participant requests a refund on an approved payment. */
+export const requestRefund = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { payment_id: string; reason: string }) =>
     z
       .object({
         payment_id: z.string().uuid(),
-        decision: z.enum(["approved", "rejected"]),
+        reason: z.string().trim().min(3).max(500),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    // Verify host
     const { data: pay } = await supabase
       .from("participant_payments")
-      .select("session_id, sessions:session_id(host_id)")
+      .select("user_id, status, session_id")
       .eq("id", data.payment_id)
       .single();
-    if (!pay || (pay as any).sessions.host_id !== userId) throw new Error("Not the host");
+    if (!pay || pay.user_id !== userId) throw new Error("Not your payment");
+    if (pay.status !== "approved")
+      throw new Error("Only approved payments can request a refund");
+    const { error } = await supabase
+      .from("participant_payments")
+      .update({ status: "refund_requested", refund_reason: data.reason })
+      .eq("id", data.payment_id);
+    if (error) throw new Error(error.message);
+    await supabase.from("payment_refund_events").insert({
+      payment_id: data.payment_id,
+      action: "refund_requested",
+      actor_id: userId,
+      note: data.reason,
+    });
+    await supabase.from("payment_messages").insert({
+      session_id: pay.session_id,
+      participant_id: userId,
+      sender_id: userId,
+      kind: "system",
+      body: `Refund requested: ${data.reason}`,
+    });
+    return { ok: true };
+  });
+
+/** Host marks a refund as processed (manual settlement outside the app). */
+export const processRefund = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: { payment_id: string; amount_cents: number; note?: string }) =>
+      z
+        .object({
+          payment_id: z.string().uuid(),
+          amount_cents: z.number().int().min(0).max(10_000_00),
+          note: z.string().trim().max(500).optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: pay } = await supabase
+      .from("participant_payments")
+      .select("session_id, user_id, sessions:session_id(host_id)")
+      .eq("id", data.payment_id)
+      .single();
+    if (!pay || (pay as any).sessions.host_id !== userId)
+      throw new Error("Not the host");
     const { error } = await supabase
       .from("participant_payments")
       .update({
-        status: data.decision,
-        approved_by: userId,
-        approved_at: new Date().toISOString(),
+        status: "refunded",
+        refund_amount_cents: data.amount_cents,
+        refunded_at: new Date().toISOString(),
       })
       .eq("id", data.payment_id);
+    if (error) throw new Error(error.message);
+    await supabase.from("payment_refund_events").insert({
+      payment_id: data.payment_id,
+      action: "refunded",
+      actor_id: userId,
+      note: data.note ?? null,
+      amount_cents: data.amount_cents,
+    });
+    await supabase.from("payment_messages").insert({
+      session_id: pay.session_id,
+      participant_id: pay.user_id,
+      sender_id: userId,
+      kind: "system",
+      body: `Refund processed: ${(data.amount_cents / 100).toFixed(2)}${
+        data.note ? ` — ${data.note}` : ""
+      }`,
+    });
+    return { ok: true };
+  });
+
+/** Host hides a payment-thread message (soft moderation). */
+export const hidePaymentMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { message_id: string; reason?: string }) =>
+    z
+      .object({
+        message_id: z.string().uuid(),
+        reason: z.string().trim().max(200).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { error } = await supabase
+      .from("payment_messages")
+      .update({
+        hidden_at: new Date().toISOString(),
+        hidden_by: userId,
+        hidden_reason: data.reason ?? "Removed by host",
+      })
+      .eq("id", data.message_id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Host removes the media attachment but keeps the message stub. */
+export const deletePaymentMedia = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { message_id: string }) =>
+    z.object({ message_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { data: msg } = await supabase
+      .from("payment_messages")
+      .select("id, media_url")
+      .eq("id", data.message_id)
+      .single();
+    // Best-effort storage cleanup — derive path from URL when possible.
+    if (msg?.media_url) {
+      const m = msg.media_url.match(/chat-media\/([^?]+)/);
+      if (m?.[1]) {
+        await supabase.storage.from("chat-media").remove([decodeURIComponent(m[1])]);
+      }
+    }
+    const { error } = await supabase
+      .from("payment_messages")
+      .update({ media_url: null })
+      .eq("id", data.message_id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Participant reports a message for moderator review. */
+export const reportPaymentMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { message_id: string; reason: string }) =>
+    z
+      .object({
+        message_id: z.string().uuid(),
+        reason: z.string().trim().min(3).max(300),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { error } = await supabase
+      .from("payment_message_reports")
+      .upsert(
+        {
+          message_id: data.message_id,
+          reporter_id: userId,
+          reason: data.reason,
+        },
+        { onConflict: "message_id,reporter_id" },
+      );
     if (error) throw new Error(error.message);
     return { ok: true };
   });
