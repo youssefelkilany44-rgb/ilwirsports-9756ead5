@@ -650,12 +650,25 @@ function SessionRow({
   s,
   highlighted,
   innerRef,
+  chatEligible,
+  unread,
 }: {
   s: any;
   highlighted?: boolean;
   innerRef?: React.Ref<HTMLDivElement>;
+  chatEligible?: boolean;
+  unread?: number;
 }) {
-  return <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} />;
+  return (
+    <div className="relative">
+      <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} />
+      {chatEligible && (
+        <div className="absolute right-3 top-3 z-10">
+          <SessionChatShortcut sessionId={s.id} unread={unread} />
+        </div>
+      )}
+    </div>
+  );
 }
 
 /**
