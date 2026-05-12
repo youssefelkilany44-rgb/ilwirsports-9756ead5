@@ -1,17 +1,18 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Settings, Award, BarChart3, Image as ImageIcon, ChevronRight, LogOut,
   Flame, Trophy, Users, Sparkles, Crown, Zap, Calendar, Target,
   Gift, Activity, Brain, Loader2, RefreshCw, Moon, Dumbbell, ArrowUpDown,
+  Bell, Info,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
-import { getIdentity, getAiIdentityPlan, getPlanCompletions, togglePlanItem } from "@/lib/profile.functions";
+import { getIdentity, getAiIdentityPlan, getPlanCompletions, togglePlanItem, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
