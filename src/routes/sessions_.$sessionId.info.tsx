@@ -565,45 +565,96 @@ function SessionInfoPage() {
               <p className="text-sm text-mist">No players have joined yet.</p>
             </div>
           ) : (
-            <ul className="space-y-2">
-              {participants.map((p, i) => (
-                <motion.li
-                  key={p.user_id}
-                  layout
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ ...transitions.spring, delay: Math.min(i * 0.02, 0.2) }}
-                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 backdrop-blur-xl"
+            <>
+              <ul className="space-y-2">
+                {(showAllParticipants ? participants : participants.slice(0, PAGE_SIZE)).map(
+                  (p, i) => (
+                    <motion.li
+                      key={p.user_id}
+                      layout
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ ...transitions.spring, delay: Math.min(i * 0.02, 0.2) }}
+                      className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 backdrop-blur-xl"
+                    >
+                      <Avatar className="h-10 w-10 border border-white/10">
+                        {p.avatar_url ? <AvatarImage src={p.avatar_url} alt={p.display_name ?? ""} /> : null}
+                        <AvatarFallback className="bg-onyx text-pearl text-xs">
+                          {(p.display_name ?? "·").slice(0, 1).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-sm font-semibold text-pearl">
+                            {p.display_name ?? "Player"}
+                          </p>
+                          {p.is_host && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
+                              <Crown className="h-2.5 w-2.5" /> Host
+                            </span>
+                          )}
+                          {p.user_id === me && (
+                            <span className="inline-flex items-center rounded-full bg-[var(--emerald-core)]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--emerald-glow)]">
+                              You
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] uppercase tracking-[0.2em] text-mist">
+                          {p.status === "attended" ? "Attended" : "Joined"}
+                        </p>
+                      </div>
+                    </motion.li>
+                  ),
+                )}
+              </ul>
+              {participants.length > PAGE_SIZE && (
+                <button
+                  onClick={() => setShowAllParticipants((v) => !v)}
+                  className="mt-2 w-full rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--emerald-glow)] backdrop-blur-xl"
                 >
-                  <Avatar className="h-10 w-10 border border-white/10">
-                    {p.avatar_url ? <AvatarImage src={p.avatar_url} alt={p.display_name ?? ""} /> : null}
-                    <AvatarFallback className="bg-onyx text-pearl text-xs">
-                      {(p.display_name ?? "·").slice(0, 1).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate text-sm font-semibold text-pearl">
-                        {p.display_name ?? "Player"}
-                      </p>
-                      {p.is_host && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
-                          <Crown className="h-2.5 w-2.5" /> Host
-                        </span>
-                      )}
+                  {showAllParticipants
+                    ? "Show less"
+                    : `View all ${participants.length} players`}
+                </button>
+              )}
+            </>
+          )}
+
+          {/* Waitlist preview */}
+          {waitlist.length > 0 && (
+            <div className="mt-5">
+              <div className="flex items-center justify-between px-1 mb-2">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
+                  Waitlist ({waitlist.length})
+                </p>
+              </div>
+              <ul className="space-y-2">
+                {waitlist.slice(0, 5).map((p, i) => (
+                  <li
+                    key={p.user_id}
+                    className="flex items-center gap-3 rounded-2xl border border-[var(--gold)]/15 bg-[var(--gold)]/[0.04] px-3 py-2 backdrop-blur-xl"
+                  >
+                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--gold)]/15 text-[var(--gold)] text-[10px] font-bold tabular-nums">
+                      #{i + 1}
+                    </span>
+                    <Avatar className="h-8 w-8 border border-white/10">
+                      {p.avatar_url ? <AvatarImage src={p.avatar_url} alt={p.display_name ?? ""} /> : null}
+                      <AvatarFallback className="bg-onyx text-pearl text-[10px]">
+                        {(p.display_name ?? "·").slice(0, 1).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <p className="truncate text-xs text-pearl flex-1">
+                      {p.display_name ?? "Player"}
                       {p.user_id === me && (
-                        <span className="inline-flex items-center rounded-full bg-[var(--emerald-core)]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--emerald-glow)]">
+                        <span className="ml-1.5 text-[9px] uppercase tracking-[0.16em] text-[var(--gold)]">
                           You
                         </span>
                       )}
-                    </div>
-                    <p className="text-[10px] uppercase tracking-[0.2em] text-mist">
-                      {p.status === "attended" ? "Attended" : "Joined"}
                     </p>
-                  </div>
-                </motion.li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </section>
 
