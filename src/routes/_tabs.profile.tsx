@@ -711,12 +711,19 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
   const qc = useQueryClient();
   const fn = useServerFn(updateReminderSettings);
   const browserTz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC";
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   const [time, setTime] = useState<string>(profile?.reminder_time?.slice(0, 5) ?? "09:00");
   const [tz, setTz] = useState<string>(profile?.reminder_timezone ?? browserTz);
   const [enabled, setEnabled] = useState<boolean>(profile?.reminders_enabled ?? true);
   const [frequency, setFrequency] = useState<"daily" | "once">(profile?.reminder_frequency ?? "daily");
   const [expiryDays, setExpiryDays] = useState<number>(profile?.expiry_alert_days ?? 7);
+  const [expiryAlertsEnabled, setExpiryAlertsEnabled] = useState<boolean>(profile?.reward_expiry_alerts_enabled ?? true);
+  const [expiryChannel, setExpiryChannel] = useState<"in_app" | "email" | "push">(profile?.expiry_alert_channel ?? "in_app");
 
   useEffect(() => {
     if (!profile) return;
@@ -725,17 +732,22 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
     setEnabled(profile.reminders_enabled ?? true);
     setFrequency(profile.reminder_frequency ?? "daily");
     setExpiryDays(profile.expiry_alert_days ?? 7);
+    setExpiryAlertsEnabled(profile.reward_expiry_alerts_enabled ?? true);
+    setExpiryChannel(profile.expiry_alert_channel ?? "in_app");
   }, [profile, browserTz]);
 
   const save = useMutation({
     mutationFn: () => fn({ data: {
       reminder_time: time, reminder_timezone: tz, reminders_enabled: enabled,
       reminder_frequency: frequency, expiry_alert_days: expiryDays,
+      reward_expiry_alerts_enabled: expiryAlertsEnabled,
+      expiry_alert_channel: expiryChannel,
     } }),
     onSuccess: (r: any) => {
       if (r?.ok === false) toast.error(r.error ?? "Could not save");
       else {
         toast.success("Reminder settings saved");
+        setNowTick(Date.now()); // refresh "next reminder" preview immediately
         qc.invalidateQueries({ queryKey: ["identity", user?.id] });
       }
     },
@@ -755,11 +767,6 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
 
   // Live "next reminder" preview computed in the selected timezone.
   // DST-correct by computing the tz offset *at the target moment*, with one refinement pass.
-  const [nowTick, setNowTick] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNowTick(Date.now()), 30_000);
-    return () => clearInterval(id);
-  }, []);
   const nextReminder = useMemo(() => {
     if (!enabled) return null;
     const m = /^(\d{2}):(\d{2})$/.exec(time);
@@ -912,6 +919,46 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
               <span className="text-[11px] text-mist">days</span>
             </div>
           </label>
+        </div>
+
+        {/* Independent reward-expiry alert controls */}
+        <div className="mt-4 rounded-2xl border border-border/70 bg-background/40 p-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-display text-sm font-semibold text-pearl">Reward expiry alerts</p>
+              <p className="text-[11px] text-mist">In-app heads-up when an unlocked code is about to expire. Independent from weekly reminders.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExpiryAlertsEnabled((e) => !e)}
+              className={cn(
+                "relative h-6 w-11 shrink-0 rounded-full border transition",
+                expiryAlertsEnabled ? "border-gold/60 bg-gold/30" : "border-border bg-background/60",
+              )}
+              aria-pressed={expiryAlertsEnabled}
+              aria-label="Toggle reward expiry alerts"
+            >
+              <span className={cn(
+                "absolute top-0.5 h-4 w-4 rounded-full bg-pearl transition-all",
+                expiryAlertsEnabled ? "left-6" : "left-0.5",
+              )} />
+            </button>
+          </div>
+          <div className="mt-3">
+            <label className="block">
+              <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">Delivery channel</span>
+              <select
+                value={expiryChannel}
+                disabled={!expiryAlertsEnabled}
+                onChange={(e) => setExpiryChannel(e.target.value as "in_app" | "email" | "push")}
+                className="mt-1 w-full rounded-xl border border-border bg-background/60 px-2 py-2 text-sm text-pearl disabled:opacity-50"
+              >
+                <option value="in_app">In-app only</option>
+                <option value="email" disabled>Email (coming soon)</option>
+                <option value="push" disabled>Push (coming soon)</option>
+              </select>
+            </label>
+          </div>
         </div>
 
         {nextReminder ? (

@@ -38,7 +38,7 @@ async function fetchIdentityCore(supabase: any, userId: string) {
     profileRes, sessionsAttendedRes, sessionsHostedRes, mvpRes,
     prayerRes, clubsRes, rankingRes, xpSumRes, xpFeedRes, duaRes,
   ] = await Promise.all([
-    supabase.from("profiles").select("id,display_name,username,avatar_url,bio,location,jersey_size,reminder_time,reminder_timezone,reminders_enabled,reminder_frequency,expiry_alert_days").eq("id", userId).maybeSingle(),
+    supabase.from("profiles").select("id,display_name,username,avatar_url,bio,location,jersey_size,reminder_time,reminder_timezone,reminders_enabled,reminder_frequency,expiry_alert_days,reward_expiry_alerts_enabled,expiry_alert_channel").eq("id", userId).maybeSingle(),
     supabase.from("session_participants").select("id", { count: "exact", head: true }).eq("user_id", userId).in("status", ["joined","attended"]),
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("host_id", userId),
     supabase.from("tournament_matches").select("id", { count: "exact", head: true }).eq("mvp_user_id", userId),
@@ -291,6 +291,8 @@ export const updateReminderSettings = createServerFn({ method: "POST" })
     reminders_enabled: z.boolean(),
     reminder_frequency: z.enum(["daily", "once"]).default("daily"),
     expiry_alert_days: z.number().int().min(1).max(60).default(7),
+    reward_expiry_alerts_enabled: z.boolean().default(true),
+    expiry_alert_channel: z.enum(["in_app", "email", "push"]).default("in_app"),
   }))
   .middleware([requireSupabaseAuth])
   .handler(async ({ data, context }) => {
@@ -303,6 +305,8 @@ export const updateReminderSettings = createServerFn({ method: "POST" })
         reminders_enabled: data.reminders_enabled,
         reminder_frequency: data.reminder_frequency,
         expiry_alert_days: data.expiry_alert_days,
+        reward_expiry_alerts_enabled: data.reward_expiry_alerts_enabled,
+        expiry_alert_channel: data.expiry_alert_channel,
       })
       .eq("id", userId);
     if (error) return { ok: false, error: error.message };
@@ -315,7 +319,15 @@ export const checkRewardExpiryAlerts = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     const { data: prof } = await supabase
-      .from("profiles").select("expiry_alert_days").eq("id", userId).maybeSingle();
+      .from("profiles")
+      .select("expiry_alert_days,reward_expiry_alerts_enabled,expiry_alert_channel")
+      .eq("id", userId).maybeSingle();
+    // Respect the independent toggle.
+    if (prof?.reward_expiry_alerts_enabled === false) return { created: 0, skipped: "disabled" };
+    // Only the in-app channel is wired up today; email/push are placeholders.
+    if (prof?.expiry_alert_channel && prof.expiry_alert_channel !== "in_app") {
+      return { created: 0, skipped: `channel:${prof.expiry_alert_channel}` };
+    }
     const days = Math.max(1, Math.min(60, prof?.expiry_alert_days ?? 7));
     const horizon = new Date(Date.now() + days * 86400_000).toISOString();
     const nowIso = new Date().toISOString();

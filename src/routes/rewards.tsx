@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 const SOON_MS = 7 * 86400_000; // highlight when ≤7 days left
 
-function useNowTick(intervalMs = 60_000) {
+function useNowTick(intervalMs = 30_000) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), intervalMs);
@@ -21,11 +21,11 @@ function useNowTick(intervalMs = 60_000) {
 }
 
 function formatCountdown(msLeft: number) {
-  if (msLeft <= 0) return "0d 0h";
+  if (msLeft <= 0) return "0d 0h 0m";
   const days = Math.floor(msLeft / 86400_000);
   const hours = Math.floor((msLeft % 86400_000) / 3600_000);
   const mins = Math.floor((msLeft % 3600_000) / 60_000);
-  if (days > 0) return `${days}d ${hours}h`;
+  if (days > 0) return `${days}d ${hours}h ${mins}m`;
   if (hours > 0) return `${hours}h ${mins}m`;
   return `${mins}m`;
 }
@@ -72,12 +72,16 @@ function RewardsPage() {
     });
   }, [data, sortMode]);
 
+  const [highlightCode, setHighlightCode] = useState<string | null>(null);
   const jumpToHistory = (code: string) => {
     const el = document.getElementById(`history-${code}`);
-    if (!el) return;
+    if (!el) {
+      toast.message("No history entry yet for this code");
+      return;
+    }
     el.scrollIntoView({ behavior: "smooth", block: "center" });
-    el.classList.add("ring-2", "ring-gold/60");
-    setTimeout(() => el.classList.remove("ring-2", "ring-gold/60"), 1600);
+    setHighlightCode(code);
+    window.setTimeout(() => setHighlightCode((c) => (c === code ? null : c)), 1700);
   };
 
   const pct = data ? Math.min(100, Math.round((data.xpIntoLevel / data.xpForNext) * 100)) : 0;
@@ -180,7 +184,7 @@ function RewardsPage() {
             No tiers unlocked yet — earn XP to activate your first discount.
           </div>
         ) : (
-          <HistoryList items={data!.history} />
+          <HistoryList items={data!.history} highlightCode={highlightCode} />
         )}
       </div>
 
@@ -293,7 +297,7 @@ function estimateXpToLevel(target: number): number {
   return acc;
 }
 
-function HistoryList({ items }: { items: any[] }) {
+function HistoryList({ items, highlightCode }: { items: any[]; highlightCode?: string | null }) {
   const now = useNowTick();
   return (
     <ol className="relative divide-y divide-border/60">
@@ -302,10 +306,12 @@ function HistoryList({ items }: { items: any[] }) {
         const msLeft = exp ? exp.getTime() - now : 0;
         const expired = exp ? msLeft <= 0 : false;
         const expiringSoon = !!exp && !expired && msLeft <= SOON_MS;
+        const isHighlighted = highlightCode === h.reward_code;
         return (
           <li key={h.reward_code} id={`history-${h.reward_code}`} className={cn(
             "flex items-center gap-3 px-4 py-3.5 transition",
             expiringSoon && "bg-destructive/5",
+            isHighlighted && "flash-highlight",
           )}>
             <div className={cn(
               "grid h-10 w-10 place-items-center rounded-xl text-onyx",

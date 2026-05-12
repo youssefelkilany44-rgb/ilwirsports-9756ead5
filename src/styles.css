@@ -364,7 +364,19 @@
     100% { transform: translate3d(var(--tx,0), -120vh, 0); opacity: 0; }
   }
 
+  /* Brief focus flash for jump-to-anchor (rewards history). */
+  @keyframes ilwir-flash {
+    0%   { background-color: color-mix(in oklab, var(--gold) 35%, transparent); transform: scale(1); box-shadow: 0 0 0 0 color-mix(in oklab, var(--gold) 60%, transparent); }
+    40%  { background-color: color-mix(in oklab, var(--gold) 18%, transparent); transform: scale(1.015); box-shadow: 0 0 0 6px color-mix(in oklab, var(--gold) 0%, transparent); }
+    100% { background-color: transparent; transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+  }
+  .flash-highlight {
+    animation: ilwir-flash 1.6s ease-out 1;
+    border-radius: 14px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .pulse-ring::before, .pulse-ring::after, .sweep::after { animation: none; }
+    .flash-highlight { animation: none; }
   }
 }
