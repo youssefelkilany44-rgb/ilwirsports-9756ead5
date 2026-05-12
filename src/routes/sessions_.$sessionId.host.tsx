@@ -268,8 +268,104 @@ function People({ data }: { data: any }) {
     ["Waitlist", data.grouped.waitlist],
     ["Cancelled", data.grouped.cancelled],
   ];
+
+  // user_id → payment record
+  const payByUser = new Map<string, any>();
+  ((data.payments as any[]) ?? []).forEach((p) => payByUser.set(p.user_id, p));
+
+  function payChip(userId: string) {
+    const p = payByUser.get(userId);
+    if (!p) return { label: "Unpaid", tone: "rose" as const };
+    if (p.status === "approved")
+      return {
+        label: p.method === "venue" ? "Paid · Venue" : "Paid · Receipt",
+        tone: "emerald" as const,
+      };
+    if (p.status === "pending")
+      return {
+        label: p.method === "venue" ? "Venue · Pending" : "Receipt · Review",
+        tone: "gold" as const,
+      };
+    if (p.status === "rejected")
+      return { label: "Rejected", tone: "rose" as const };
+    return { label: p.status, tone: "neutral" as const };
+  }
+
+  function buildExportText() {
+    const title = data.session?.title ?? "Session";
+    const when = data.session?.start_at
+      ? new Date(data.session.start_at).toLocaleString([], {
+          weekday: "short",
+          day: "2-digit",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "";
+    const lines: string[] = [];
+    lines.push(`*${title}*`);
+    if (when) lines.push(`_${when}_`);
+    lines.push("");
+    groups.forEach(([label, rows]) => {
+      if (!rows.length) return;
+      lines.push(`*${label} (${rows.length})*`);
+      rows.forEach((p: any, idx: number) => {
+        const name = p.profiles?.display_name ?? "Player";
+        const chip = payChip(p.user_id);
+        const attended = p.status === "attended" ? " ✅" : "";
+        lines.push(`${idx + 1}. ${name} — ${chip.label}${attended}`);
+      });
+      lines.push("");
+    });
+    lines.push(`— Sent via ILWIR`);
+    return lines.join("\n").trim();
+  }
+
+  async function copyList() {
+    const text = buildExportText();
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Attendance list copied", {
+        description: "Paste it into WhatsApp or your group chat.",
+      });
+    } catch {
+      toast.error("Copy failed — long-press to copy manually");
+    }
+  }
+
+  function shareToWhatsApp() {
+    const text = buildExportText();
+    const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  const totalPeople = groups.reduce((a, [, r]) => a + r.length, 0);
+
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-gradient-onyx px-4 py-3">
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+            Roster · {totalPeople}
+          </p>
+          <p className="text-[11px] text-mist">Share or copy with one tap</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={copyList}
+            className="rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl transition-colors hover:border-emerald-core/60 hover:text-emerald-glow"
+          >
+            Copy
+          </button>
+          <button
+            onClick={shareToWhatsApp}
+            className="rounded-full bg-emerald-core/20 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow ring-1 ring-emerald-core/40 transition-colors hover:bg-emerald-core/30"
+          >
+            WhatsApp
+          </button>
+        </div>
+      </div>
+
       {groups.map(([label, rows]) =>
         rows.length === 0 ? null : (
           <div key={label}>
@@ -277,26 +373,42 @@ function People({ data }: { data: any }) {
               {label} · {rows.length}
             </p>
             <div className="space-y-1.5">
-              {rows.map((p: any) => (
-                <div
-                  key={p.id}
-                  className="flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2"
-                >
-                  <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-core/15 text-[10px] font-bold text-emerald-glow">
-                    {(p.profiles?.display_name ?? "?")[0]?.toUpperCase()}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-pearl">
-                      {p.profiles?.display_name ?? "Player"}
-                    </p>
-                    {p.profiles?.username && (
-                      <p className="truncate text-[10px] text-mist">
-                        @{p.profiles.username}
+              {rows.map((p: any) => {
+                const chip = payChip(p.user_id);
+                const chipClass =
+                  chip.tone === "emerald"
+                    ? "bg-emerald-core/15 text-emerald-glow ring-emerald-core/40"
+                    : chip.tone === "gold"
+                      ? "bg-gold/15 text-gold ring-[var(--border-active-gold)]"
+                      : chip.tone === "rose"
+                        ? "bg-rose-500/15 text-rose-300 ring-rose-500/40"
+                        : "bg-card text-mist ring-border";
+                return (
+                  <div
+                    key={p.id}
+                    className="flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2"
+                  >
+                    <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-core/15 text-[10px] font-bold text-emerald-glow">
+                      {(p.profiles?.display_name ?? "?")[0]?.toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-pearl">
+                        {p.profiles?.display_name ?? "Player"}
                       </p>
-                    )}
+                      {p.profiles?.username && (
+                        <p className="truncate text-[10px] text-mist">
+                          @{p.profiles.username}
+                        </p>
+                      )}
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-[0.18em] ring-1 ${chipClass}`}
+                    >
+                      {chip.label}
+                    </span>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         ),
