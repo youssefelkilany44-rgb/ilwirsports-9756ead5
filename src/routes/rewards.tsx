@@ -242,9 +242,10 @@ function RewardRow({ reward, onJump }: { reward: { code: string; percent: number
         {reward.unlocked ? (
           <button
             type="button"
-            onClick={copy}
+            onClick={() => { copy(); onJump?.(reward.code); }}
             disabled={expired}
-            aria-label={`Copy code ${reward.code}`}
+            aria-label={`Copy code ${reward.code} and jump to history`}
+            title="Copy code · jump to history"
             className={cn(
               "flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-widest transition",
               expired
