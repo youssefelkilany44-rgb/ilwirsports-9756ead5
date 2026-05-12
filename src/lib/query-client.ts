@@ -4,9 +4,13 @@ import { isAuthLapsed, markAuthLapse } from "./auth-lapse";
 export function extractStatus(err: unknown): number | undefined {
   if (!err || typeof err !== "object") return undefined;
   const e = err as any;
+  if (typeof Response !== "undefined" && e instanceof Response) return e.status;
   if (typeof e.status === "number") return e.status;
   if (typeof e.statusCode === "number") return e.statusCode;
+  if (typeof Response !== "undefined" && e.response instanceof Response) return e.response.status;
   if (typeof e.response?.status === "number") return e.response.status;
+  if (typeof Response !== "undefined" && e.cause instanceof Response) return e.cause.status;
+  if (typeof e.cause?.status === "number") return e.cause.status;
   const msg = typeof e.message === "string" ? e.message : "";
   const m = /\b(\d{3})\b/.exec(msg);
   return m ? Number(m[1]) : undefined;
@@ -16,7 +20,13 @@ export function isAuthError(err: unknown) {
   const s = extractStatus(err);
   if (s === 401 || s === 403) return true;
   const msg = (err as any)?.message?.toLowerCase?.() ?? "";
-  return msg.includes("unauthorized") || msg.includes("not authenticated");
+  if (msg.includes("unauthorized") || msg.includes("not authenticated")) return true;
+  // TanStack Start's server-fn client wraps a thrown `Response` from server
+  // middleware into `new Error(String(response))` → message "[object Response]".
+  // Treat that as an auth lapse: it almost always means the request went out
+  // without a valid Supabase token (session expired or not yet hydrated).
+  if (msg.includes("[object response]")) return true;
+  return false;
 }
 
 export function userMessage(err: unknown, fallback: string) {
