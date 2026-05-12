@@ -134,17 +134,22 @@ export const getRewards = createServerFn({ method: "GET" })
     await syncRewardUnlocks(supabase, userId, level);
     const { data: history } = await supabase
       .from("reward_unlocks")
-      .select("reward_code,level,percent,label,unlocked_at")
+      .select("reward_code,level,percent,label,unlocked_at,expires_at")
       .eq("user_id", userId)
       .order("unlocked_at", { ascending: false });
 
+    const now = Date.now();
     const rewards = REWARDS.map((r) => {
       const h = (history ?? []).find((x: any) => x.reward_code === r.code);
+      const expiresAt = h?.expires_at ?? null;
+      const expired = expiresAt ? new Date(expiresAt).getTime() < now : false;
       return {
         ...r,
         unlocked: level >= r.level,
         levelsAway: Math.max(0, r.level - level),
         unlockedAt: h?.unlocked_at ?? null,
+        expiresAt,
+        expired,
       };
     });
     const next = rewards.find((r) => !r.unlocked) ?? null;
