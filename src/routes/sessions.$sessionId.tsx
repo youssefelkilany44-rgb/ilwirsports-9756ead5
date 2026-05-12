@@ -45,6 +45,8 @@ import {
 import { SessionInvitesSection } from "@/components/sessions/SessionInvitesSection";
 import { SessionAccessRequestsSection } from "@/components/sessions/SessionAccessRequestsSection";
 import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionAccessRequestsSection";
+import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
+import { PaymentSelector } from "@/components/sessions/PaymentSelector";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -260,13 +262,16 @@ export function SessionDetailPage() {
         open={joinedScene === "joined"}
         tone="emerald"
         eyebrow="You're in"
-        title="Step on the pitch."
-        subtitle="Bismillah — your spot is locked. The squad is waiting in the chat."
+        title="Bismillah — your spot is locked."
+        subtitle="The squad is waiting. Bringing you to Your Sessions…"
         icon={Trophy}
-        autoCloseMs={1700}
+        autoCloseMs={2200}
         onDone={() => {
           setJoinedScene(null);
-          navigate({ to: "/sessions/$sessionId/chat", params: { sessionId } });
+          navigate({
+            to: "/sessions/mine",
+            search: { tab: "active", highlight: sessionId },
+          });
         }}
       />
       <CompletionScene
@@ -276,8 +281,14 @@ export function SessionDetailPage() {
         title="You're next in line."
         subtitle="We'll ping you the moment a spot opens. Stay warm."
         icon={Clock}
-        autoCloseMs={1700}
-        onDone={() => setJoinedScene(null)}
+        autoCloseMs={2000}
+        onDone={() => {
+          setJoinedScene(null);
+          navigate({
+            to: "/sessions/mine",
+            search: { tab: "upcoming", highlight: sessionId },
+          });
+        }}
       />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <Link to="/sessions" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist">
@@ -433,6 +444,58 @@ export function SessionDetailPage() {
           ))}
         </div>
       </section>
+
+      {/* Premium QR Attendance Pass + paid flow — joined participants only, non-host */}
+      {!isHost && myPart && myPart.status !== "waitlist" && (
+        <section className="mt-6 space-y-4 px-5">
+          {s.fee_cents > 0 && (
+            <PaymentSelector
+              sessionId={sessionId}
+              feeCents={s.fee_cents}
+              currency={s.currency ?? "MYR"}
+            />
+          )}
+          <QrAttendancePass sessionId={sessionId} />
+        </section>
+      )}
+
+      {/* Host quick-actions: scanner + payments console */}
+      {isHost && (
+        <section className="mt-6 grid grid-cols-2 gap-3 px-5">
+          <Link
+            to="/sessions/$sessionId/scan"
+            params={{ sessionId }}
+            className="rounded-2xl border border-border bg-gradient-onyx p-4 transition hover:border-emerald-core/60"
+          >
+            <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
+              <QrCode className="h-4 w-4" />
+            </div>
+            <p className="mt-3 font-display text-sm font-bold text-pearl">
+              Attendance Scanner
+            </p>
+            <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
+              Scan player QRs
+            </p>
+          </Link>
+          {s.fee_cents > 0 && (
+            <Link
+              to="/sessions/$sessionId/payments"
+              params={{ sessionId }}
+              className="rounded-2xl border border-border bg-gradient-onyx p-4 transition hover:border-gold/60"
+            >
+              <div className="grid h-10 w-10 place-items-center rounded-full bg-gold/15 text-gold">
+                <ShieldCheck className="h-4 w-4" />
+              </div>
+              <p className="mt-3 font-display text-sm font-bold text-pearl">
+                Payments Console
+              </p>
+              <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
+                Approve receipts
+              </p>
+            </Link>
+          )}
+        </section>
+      )}
 
       {isHost && <SessionInvitesSection sessionId={sessionId} />}
       {isHost && (s as any).access === "private" && (

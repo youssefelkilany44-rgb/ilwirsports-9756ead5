@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
  * Returns the current user's sessions grouped into Active / Upcoming /
- * Hosting / Completed buckets. "Active" = starts within next 4h or in progress.
+ * Hosting / Invited / Pending / Completed / Archived buckets.
  */
 export const listMySessionsGrouped = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -12,7 +12,12 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
 
-    const [{ data: hostingRows }, { data: partRows }] = await Promise.all([
+    const [
+      { data: hostingRows },
+      { data: partRows },
+      { data: invitedRows },
+      { data: pendingRows },
+    ] = await Promise.all([
       supabase
         .from("sessions")
         .select("*, sports(name,slug)")
@@ -20,10 +25,18 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
         .order("start_at", { ascending: true }),
       supabase
         .from("session_participants")
-        .select(
-          "status, session:session_id(*, sports(name,slug))",
-        )
+        .select("status, session:session_id(*, sports(name,slug))")
         .eq("user_id", userId),
+      supabase
+        .from("session_invites")
+        .select("session:session_id(*, sports(name,slug)), expires_at, revoked_at")
+        .eq("invited_user_id", userId)
+        .is("revoked_at", null),
+      supabase
+        .from("session_access_requests")
+        .select("status, session:session_id(*, sports(name,slug))")
+        .eq("user_id", userId)
+        .eq("status", "pending"),
     ]);
 
     const now = Date.now();
@@ -35,7 +48,10 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
       .filter((s) => s && s.id);
 
     const all = new Map<string, any>();
-    for (const s of [...hosting.map((h) => ({ ...h, _hosting: true })), ...joinedSessions]) {
+    for (const s of [
+      ...hosting.map((h) => ({ ...h, _hosting: true })),
+      ...joinedSessions,
+    ]) {
       if (!all.has(s.id)) all.set(s.id, s);
       else all.set(s.id, { ...all.get(s.id), ...s });
     }
@@ -43,12 +59,15 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
     const active: any[] = [];
     const upcoming: any[] = [];
     const completed: any[] = [];
+    const archived: any[] = [];
     for (const s of all.values()) {
       const start = new Date(s.start_at).getTime();
       const end = s.end_at
         ? new Date(s.end_at).getTime()
         : start + 3 * 60 * 60 * 1000;
-      if (now > end || s.status === "completed" || s.status === "cancelled") {
+      if (s.status === "cancelled") {
+        archived.push(s);
+      } else if (now > end || s.status === "completed") {
         completed.push(s);
       } else if (now >= start - FOUR_H && now <= end) {
         active.push(s);
@@ -56,6 +75,15 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
         upcoming.push(s);
       }
     }
+
+    const invited = ((invitedRows ?? []) as any[])
+      .map((r: any) => r.session)
+      .filter((s) => s && s.id && !all.has(s.id));
+
+    const pending = ((pendingRows ?? []) as any[])
+      .map((r: any) => r.session)
+      .filter((s) => s && s.id);
+
     const sortAsc = (a: any, b: any) =>
       new Date(a.start_at).getTime() - new Date(b.start_at).getTime();
     const sortDesc = (a: any, b: any) =>
@@ -65,6 +93,9 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
       active: active.sort(sortAsc),
       upcoming: upcoming.sort(sortAsc),
       hosting: hosting.sort(sortAsc),
+      invited: invited.sort(sortAsc),
+      pending: pending.sort(sortAsc),
       completed: completed.sort(sortDesc),
+      archived: archived.sort(sortDesc),
     };
   });
