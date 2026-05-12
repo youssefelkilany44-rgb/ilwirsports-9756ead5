@@ -85,7 +85,20 @@ async function fetchIdentityCore(supabase: any, userId: string) {
       category: d.duas?.category ?? null,
       at: d.created_at,
     })),
+    whyDeen: buildWhyDeen(streak, (duaRes.data ?? []).map((d: any) => d.duas?.title).filter(Boolean)),
   };
+}
+
+function buildWhyDeen(streak: number, recentTitles: string[]) {
+  const streakBit =
+    streak >= 14 ? `Your ${streak}-day prayer streak is strong — the plan pushes depth (longer dhikr, Quran reflection).`
+    : streak >= 5 ? `Your ${streak}-day streak is solid — the plan protects it and adds one new habit.`
+    : streak >= 1 ? `You're rebuilding (${streak}-day streak) — the plan focuses on the 5 daily prayers first.`
+    : `Your streak is at zero — the plan offers a gentle restart, no guilt.`;
+  const duaBit = recentTitles.length
+    ? ` Because you recently engaged "${recentTitles[0]}", we reinforce that theme.`
+    : ` No duas bookmarked yet, so we suggest a foundational athlete dhikr.`;
+  return streakBit + duaBit;
 }
 
 async function syncRewardUnlocks(supabase: any, userId: string, level: number) {
