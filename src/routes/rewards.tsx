@@ -111,24 +111,36 @@ function RewardsPage() {
           </div>
         ) : (
           <ol className="relative divide-y divide-border/60">
-            {data!.history.map((h: any) => (
-              <li key={h.reward_code} className="flex items-center gap-3 px-4 py-3.5">
-                <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-gold text-onyx">
-                  <Gift className="h-4 w-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-display text-sm font-bold text-pearl">
-                    {h.percent}% · {h.label}
-                  </p>
-                  <p className="text-[11px] text-mist">
-                    Unlocked at Lv {h.level} · {fmtDate(h.unlocked_at)}
-                  </p>
-                </div>
-                <span className="rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-gold">
-                  {h.reward_code}
-                </span>
-              </li>
-            ))}
+            {data!.history.map((h: any) => {
+              const exp = h.expires_at ? new Date(h.expires_at) : null;
+              const expired = exp ? exp.getTime() < Date.now() : false;
+              return (
+                <li key={h.reward_code} className="flex items-center gap-3 px-4 py-3.5">
+                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-gold text-onyx">
+                    <Gift className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-display text-sm font-bold text-pearl">
+                      {h.percent}% · {h.label}
+                    </p>
+                    <p className="text-[11px] text-mist">
+                      Unlocked at Lv {h.level} · {fmtDate(h.unlocked_at)}
+                      {exp && (
+                        <span className={cn("ml-1", expired ? "text-destructive" : "text-mist")}>
+                          · {expired ? "Expired" : "Expires"} {fmtDate(h.expires_at)}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <span className={cn(
+                    "rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest",
+                    expired ? "border-border text-mist line-through" : "border-gold/40 bg-gold/10 text-gold",
+                  )}>
+                    {h.reward_code}
+                  </span>
+                </li>
+              );
+            })}
           </ol>
         )}
       </div>
