@@ -47,6 +47,8 @@ import { SessionAccessRequestsSection } from "@/components/sessions/SessionAcces
 import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionAccessRequestsSection";
 import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
 import { PaymentSelector } from "@/components/sessions/PaymentSelector";
+import { useSessionMotivations } from "@/hooks/use-session-motivations";
+import { Sparkles as SparklesIcon } from "lucide-react";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
