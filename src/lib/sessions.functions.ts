@@ -803,20 +803,9 @@ export const listMyAccessRequests = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     try {
-      const { createClient } = await import("@supabase/supabase-js");
-      const { getRequest } = await import("@tanstack/react-start/server");
-      const SUPABASE_URL = process.env.SUPABASE_URL;
-      const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
-      if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return [];
-      const auth = getRequest()?.headers.get("authorization") ?? "";
-      if (!auth) return [];
-      const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-        global: { headers: { Authorization: auth } },
-        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-      });
-      const { data: userData } = await supabase.auth.getUser();
-      const userId = userData?.user?.id;
-      if (!userId) return [];
+      const auth = await getCallerSupabase("listMyAccessRequests", { limit: data.limit });
+      if ("error" in auth) return [];
+      const { supabase, userId } = auth;
       const { data: rows, error } = await supabase
         .from("session_access_requests")
         .select(
