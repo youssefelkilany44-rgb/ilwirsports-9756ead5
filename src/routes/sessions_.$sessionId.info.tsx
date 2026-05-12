@@ -695,7 +695,7 @@ function SessionInfoPage() {
               <motion.button
                 whileTap={tapStrong}
                 transition={transitions.spring}
-                onClick={handleLeave}
+                onClick={() => setConfirmLeaveOpen(true)}
                 disabled={busy}
                 className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl disabled:opacity-60"
               >
