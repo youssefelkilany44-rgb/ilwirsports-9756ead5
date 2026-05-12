@@ -851,53 +851,77 @@ function ChatPage() {
             <TypingDots names={typingNow} />
           </div>
 
-          {!atBottom && (
-            <button
-              type="button"
-              onClick={() => scrollToBottom("smooth")}
-              className="fixed bottom-[calc(var(--bottom-nav-h)+40px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-core/40 bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft transition active:scale-95"
-              aria-label="Scroll to newest message"
-            >
-              <ArrowDown className="h-3.5 w-3.5" />
-              {unreadCount > 0
-                ? `${unreadCount} new message${unreadCount > 1 ? "s" : ""}`
-                : "Jump to latest"}
-            </button>
-          )}
+          <AnimatePresence>
+            {!atBottom && (
+              <motion.button
+                initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                type="button"
+                onClick={() => scrollToBottom("smooth")}
+                className="fixed bottom-[calc(var(--bottom-nav-h)+88px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-onyx/80 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl shadow-2xl backdrop-blur-xl"
+                aria-label="Scroll to newest message"
+              >
+                <ArrowDown className="h-3.5 w-3.5 text-[var(--emerald-glow)]" />
+                {unreadCount > 0 ? (
+                  <>
+                    <span>{unreadCount} new</span>
+                    <span className="grid h-4 min-w-4 place-items-center rounded-full bg-gradient-to-br from-[var(--emerald-core)] to-[var(--gold)] px-1 text-[9px] font-bold text-onyx">
+                      {unreadCount}
+                    </span>
+                  </>
+                ) : (
+                  "Jump to latest"
+                )}
+              </motion.button>
+            )}
+          </AnimatePresence>
 
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void send();
             }}
-            className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 flex items-center gap-2 border-t border-border bg-background/90 p-3 pb-[calc(env(safe-area-inset-bottom)+12px)] backdrop-blur"
+            className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+10px)]"
           >
-            <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
-            <input
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                broadcastTyping();
-              }}
-              placeholder="Type a message…"
-              maxLength={2000}
-              className="flex-1 rounded-full border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
-            />
-            {text.trim() ? (
-              <button
-                type="submit"
-                disabled={sending}
-                className="grid h-11 w-11 place-items-center rounded-full bg-gradient-emerald text-primary-foreground shadow-emerald-soft disabled:opacity-50"
-              >
-                {sending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-              </button>
-            ) : (
-              <RecorderButton onRecorded={sendVoice} disabled={!meId} />
-            )}
+            <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 backdrop-blur-xl shadow-[0_10px_40px_-20px_rgba(0,0,0,0.6)]">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 -z-10 rounded-2xl opacity-60"
+                style={{
+                  background:
+                    "radial-gradient(60% 100% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 14%, transparent), transparent 70%)",
+                }}
+              />
+              <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
+              <input
+                value={text}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  broadcastTyping();
+                }}
+                placeholder={isLive ? "Talk to the squad — they're live" : "Send a message…"}
+                maxLength={2000}
+                className="flex-1 bg-transparent px-2 py-2.5 text-sm text-pearl placeholder:text-mist/70 focus:outline-none"
+              />
+              {text.trim() ? (
+                <motion.button
+                  whileTap={{ scale: 0.92 }}
+                  type="submit"
+                  disabled={sending}
+                  className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm disabled:opacity-50"
+                  aria-label="Send"
+                >
+                  {sending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" strokeWidth={2.6} />
+                  )}
+                </motion.button>
+              ) : (
+                <RecorderButton onRecorded={sendVoice} disabled={!meId} />
+              )}
+            </div>
           </form>
         </>
       )}
@@ -905,4 +929,16 @@ function ChatPage() {
       <span className="hidden">{REACTIONS.length}</span>
     </div>
   );
+}
+
+function formatCountdown(diffMs: number | null): string | null {
+  if (diffMs == null) return null;
+  if (diffMs <= 0) return null;
+  const m = Math.floor(diffMs / 60000);
+  if (m < 1) return "Starts now";
+  if (m < 60) return `In ${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `In ${h}h`;
+  const d = Math.floor(h / 24);
+  return `In ${d}d`;
 }
