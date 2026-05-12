@@ -25,6 +25,12 @@ export function useSessionMotivations(sessions: MotivationSession[]) {
     enabled: sessions.length > 0,
     staleTime: 60 * 60 * 1000,
     gcTime: 2 * 60 * 60 * 1000,
-    queryFn: () => fn({ data: { sessions } }),
+    queryFn: async () => {
+      try {
+        return await fn({ data: { sessions } });
+      } catch {
+        return { labels: {} as Record<string, string> };
+      }
+    },
   });
 }

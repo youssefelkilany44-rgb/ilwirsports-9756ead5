@@ -312,26 +312,60 @@ export const listNearbySessions = createServerFn({ method: "POST" })
   });
 
 export const getSessionDetail = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase } = context as any;
-    const { data: session, error } = await supabase
-      .from("sessions")
-      .select("*, sports(name,slug)")
-      .eq("id", data.id)
-      .single();
-    if (error) throw new Error(error.message);
-    const { data: parts } = await supabase
-      .from("session_participants")
-      .select("id, user_id, status, joined_at, profiles:user_id(display_name, avatar_url, username)")
-      .eq("session_id", data.id);
-    const { data: host } = await supabase
-      .from("profiles")
-      .select("id, display_name, avatar_url, username")
-      .eq("id", session.host_id)
-      .maybeSingle();
-    return { session, participants: parts ?? [], host };
+  .handler(async ({ data }) => {
+    const log = (level: "info" | "warn" | "error", msg: string, extra?: any) => {
+      const line = { fn: "getSessionDetail", level, msg, session_id: data.id, ...(extra ?? {}) };
+      // eslint-disable-next-line no-console
+      (level === "error" ? console.error : console.log)(JSON.stringify(line));
+    };
+
+    try {
+      const { createClient } = await import("@supabase/supabase-js");
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const SUPABASE_URL = process.env.SUPABASE_URL;
+      const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+      if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+        log("error", "Missing Supabase env", { hasUrl: !!SUPABASE_URL, hasKey: !!SUPABASE_PUBLISHABLE_KEY });
+        return { session: null, participants: [], host: null, error: "CONFIG_MISSING" };
+      }
+
+      const auth = getRequest()?.headers.get("authorization") ?? "";
+      log("info", "request", { hasAuth: !!auth });
+      const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        global: { headers: auth ? { Authorization: auth } : {} },
+        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+      });
+
+      const { data: session, error } = await supabase
+        .from("sessions")
+        .select("*, sports(name,slug)")
+        .eq("id", data.id)
+        .maybeSingle();
+      if (error) {
+        log("error", "session query failed", { code: (error as any).code, message: error.message, details: (error as any).details, hint: (error as any).hint });
+        return { session: null, participants: [], host: null, error: "QUERY_FAILED" };
+      }
+      if (!session) return { session: null, participants: [], host: null, error: "NOT_FOUND" };
+
+      const [{ data: parts, error: partsError }, { data: host, error: hostError }] = await Promise.all([
+        supabase
+          .from("session_participants")
+          .select("id, user_id, status, joined_at, profiles:user_id(display_name, avatar_url, username)")
+          .eq("session_id", data.id),
+        supabase
+          .from("profiles")
+          .select("id, display_name, avatar_url, username")
+          .eq("id", session.host_id)
+          .maybeSingle(),
+      ]);
+      if (partsError) log("warn", "participants query failed", { code: (partsError as any).code, message: partsError.message });
+      if (hostError) log("warn", "host query failed", { code: (hostError as any).code, message: hostError.message });
+      return { session, participants: partsError ? [] : parts ?? [], host: hostError ? null : host };
+    } catch (err: any) {
+      log("error", "unhandled", { message: err?.message ?? String(err), name: err?.name });
+      return { session: null, participants: [], host: null, error: "SERVICE_FAILED" };
+    }
   });
 
 export const listMySessions = createServerFn({ method: "POST" })
