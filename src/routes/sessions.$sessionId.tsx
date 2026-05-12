@@ -443,6 +443,58 @@ export function SessionDetailPage() {
         </div>
       </section>
 
+      {/* Premium QR Attendance Pass + paid flow — joined participants only, non-host */}
+      {!isHost && myPart && myPart.status !== "waitlist" && (
+        <section className="mt-6 space-y-4 px-5">
+          {s.fee_cents > 0 && (
+            <PaymentSelector
+              sessionId={sessionId}
+              feeCents={s.fee_cents}
+              currency={s.currency ?? "MYR"}
+            />
+          )}
+          <QrAttendancePass sessionId={sessionId} />
+        </section>
+      )}
+
+      {/* Host quick-actions: scanner + payments console */}
+      {isHost && (
+        <section className="mt-6 grid grid-cols-2 gap-3 px-5">
+          <Link
+            to="/sessions/$sessionId/scan"
+            params={{ sessionId }}
+            className="rounded-2xl border border-border bg-gradient-onyx p-4 transition hover:border-emerald-core/60"
+          >
+            <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
+              <QrCode className="h-4 w-4" />
+            </div>
+            <p className="mt-3 font-display text-sm font-bold text-pearl">
+              Attendance Scanner
+            </p>
+            <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
+              Scan player QRs
+            </p>
+          </Link>
+          {s.fee_cents > 0 && (
+            <Link
+              to="/sessions/$sessionId/payments"
+              params={{ sessionId }}
+              className="rounded-2xl border border-border bg-gradient-onyx p-4 transition hover:border-gold/60"
+            >
+              <div className="grid h-10 w-10 place-items-center rounded-full bg-gold/15 text-gold">
+                <ShieldCheck className="h-4 w-4" />
+              </div>
+              <p className="mt-3 font-display text-sm font-bold text-pearl">
+                Payments Console
+              </p>
+              <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
+                Approve receipts
+              </p>
+            </Link>
+          )}
+        </section>
+      )}
+
       {isHost && <SessionInvitesSection sessionId={sessionId} />}
       {isHost && (s as any).access === "private" && (
         <SessionAccessRequestsSection sessionId={sessionId} />
