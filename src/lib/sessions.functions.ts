@@ -119,14 +119,18 @@ export const cancelSession = createServerFn({ method: "POST" })
   });
 
 export const joinSession = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+  .handler(async ({ data }) => {
+    const auth = await getCallerSupabase("joinSession", { id: data.id });
+    if ("error" in auth) return { status: null, error: auth.error, message: auth.message };
+    const { supabase, userId } = auth;
     const { data: status, error } = await supabase.rpc("join_session", {
       _session_id: data.id,
     });
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error(JSON.stringify({ fn: "joinSession", level: "error", msg: "rpc failed", sessionId: data.id, userId, code: (error as any).code, message: error.message }));
+      return { status: null, error: "JOIN_FAILED", message: error.message };
+    }
     // Notify host
     const { data: sess } = await supabase
       .from("sessions")
@@ -142,7 +146,7 @@ export const joinSession = createServerFn({ method: "POST" })
         _link: `/sessions/${data.id}`,
       });
     }
-    return { status };
+    return { status, error: null };
   });
 
 export const leaveSession = createServerFn({ method: "POST" })
