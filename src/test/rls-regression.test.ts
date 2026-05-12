@@ -29,10 +29,9 @@ describe("RLS regression: profiles_private", () => {
   it("has RLS enabled", () => {
     expect(allSql).toMatch(/profiles_private\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/i);
   });
-  it("policies are scoped to auth.uid() = id", () => {
-    // At least one policy referencing self-only access on the table.
-    const matches = allSql.match(/ON\s+public\.profiles_private[\s\S]*?auth\.uid\(\)\s*=\s*id/gi);
-    expect(matches?.length ?? 0).toBeGreaterThan(0);
+  it("policies are scoped to auth.uid() = id (or id = auth.uid())", () => {
+    const re = /ON\s+public\.profiles_private[\s\S]*?(auth\.uid\(\)\s*=\s*id|id\s*=\s*auth\.uid\(\))/i;
+    expect(allSql).toMatch(re);
   });
 });
 
