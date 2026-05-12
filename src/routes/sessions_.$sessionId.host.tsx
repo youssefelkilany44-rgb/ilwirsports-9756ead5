@@ -514,7 +514,7 @@ function People({ data }: { data: any }) {
             </p>
             <div className="space-y-1.5">
               {rows.map((p: any) => {
-                const chip = payChip(p.user_id);
+                const chip = paymentState(p.user_id);
                 const chipClass =
                   chip.tone === "emerald"
                     ? "bg-emerald-core/15 text-emerald-glow ring-emerald-core/40"
