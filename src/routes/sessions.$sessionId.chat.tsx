@@ -657,10 +657,10 @@ function ChatPage() {
             </div>
 
             <Link
-              to="/sessions/$sessionId"
+              to="/sessions/$sessionId/info"
               params={{ sessionId }}
               className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-[var(--gold)]/20 bg-gradient-to-br from-[var(--gold)]/[0.08] to-transparent text-[var(--gold)] backdrop-blur-xl transition active:scale-95"
-              aria-label="Session details"
+              aria-label="Session info"
             >
               <Sparkles className="h-4 w-4" />
             </Link>
