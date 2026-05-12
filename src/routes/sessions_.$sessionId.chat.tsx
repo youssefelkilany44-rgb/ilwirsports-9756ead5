@@ -73,6 +73,9 @@ function ChatPage() {
     participants: number;
     isHost: boolean;
   }>({ start_at: null, venue_name: null, status: null, host_id: null, participants: 0, isHost: false });
+  const [participantList, setParticipantList] = useState<
+    Array<{ user_id: string; display_name: string | null; avatar_url: string | null; isHost: boolean }>
+  >([]);
   const [now, setNow] = useState(() => Date.now());
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
@@ -117,19 +120,41 @@ function ChatPage() {
       }
       setSessionTitle(s.title ?? "Session Chat");
 
-      // Participant count (best-effort)
-      const { count: pCount } = await supabase
+      // Participant list (with profiles for avatar row)
+      const { data: parts } = await supabase
         .from("session_participants")
-        .select("user_id", { count: "exact", head: true })
+        .select("user_id")
         .eq("session_id", sessionId)
-        .in("status", ["joined", "attended"]);
+        .in("status", ["joined", "attended"])
+        .limit(50);
+      const partIds = (parts ?? []).map((p) => p.user_id);
+      let partProfiles: Array<{ id: string; display_name: string | null; avatar_url: string | null }> = [];
+      if (partIds.length) {
+        const { data: profs } = await supabase
+          .from("profiles")
+          .select("id, display_name, avatar_url")
+          .in("id", partIds);
+        partProfiles = profs ?? [];
+        for (const p of partProfiles) {
+          profileCache.current.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url });
+        }
+      }
+      const enriched = partProfiles.map((p) => ({
+        user_id: p.id,
+        display_name: p.display_name,
+        avatar_url: p.avatar_url,
+        isHost: p.id === s.host_id,
+      }));
+      // Host first
+      enriched.sort((a, b) => Number(b.isHost) - Number(a.isHost));
+      setParticipantList(enriched);
 
       setSessionMeta({
         start_at: s.start_at ?? null,
         venue_name: s.venue_name ?? null,
         status: s.status ?? null,
         host_id: s.host_id ?? null,
-        participants: pCount ?? 0,
+        participants: partIds.length,
         isHost: uid === s.host_id,
       });
 
@@ -603,10 +628,9 @@ function ChatPage() {
         <div className="relative px-3 pt-3 pb-2.5">
           <div className="flex items-start gap-3">
             <Link
-              to="/sessions/$sessionId"
-              params={{ sessionId }}
+              to="/chats"
               className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl backdrop-blur-xl transition active:scale-95"
-              aria-label="Back to session"
+              aria-label="Back to chats"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
@@ -682,6 +706,44 @@ function ChatPage() {
               </motion.div>
             )}
           </AnimatePresence>
+
+          {/* Participant avatar row */}
+          {participantList.length > 0 && (
+            <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+              {participantList.slice(0, 12).map((p) => (
+                <div
+                  key={p.user_id}
+                  className="relative flex shrink-0 flex-col items-center gap-0.5"
+                  title={p.display_name ?? "Player"}
+                >
+                  <div
+                    className={cn(
+                      "relative grid h-7 w-7 place-items-center overflow-hidden rounded-full text-[10px] font-bold",
+                      p.isHost
+                        ? "ring-2 ring-[var(--gold)]/70 bg-[var(--gold)]/15 text-[var(--gold)]"
+                        : "ring-1 ring-white/10 bg-emerald-core/20 text-emerald-glow",
+                    )}
+                  >
+                    {p.avatar_url ? (
+                      <img src={p.avatar_url} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      (p.display_name?.[0] ?? "?").toUpperCase()
+                    )}
+                    {p.isHost && (
+                      <span className="absolute -bottom-0.5 -right-0.5 grid h-3 w-3 place-items-center rounded-full bg-[var(--gold)] text-[7px] text-onyx ring-1 ring-background">
+                        <Crown className="h-2 w-2" />
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {participantList.length > 12 && (
+                <span className="shrink-0 rounded-full bg-white/[0.06] px-2 py-1 text-[9px] font-bold text-mist">
+                  +{participantList.length - 12}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </header>
 
