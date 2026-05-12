@@ -103,7 +103,7 @@ export const scanAttendance = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     // Parse `ilwir://attend/{sessionId}/{participantId}` or just participantId
     const m = data.payload.match(
-      /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})/i,
+      /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})(?:\?[^\s]*)?/i,
     );
     let scannedSessionId: string;
     let participantId: string;
