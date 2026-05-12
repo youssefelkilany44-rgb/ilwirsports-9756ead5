@@ -173,7 +173,7 @@ export function CinematicPaymentStage({
         </button>
       )}
       <AnimatePresence mode="wait">
-        {stage === "idle" && (
+        {stage === "idle" && !status && !hostMode && (
           <motion.div
             key="idle"
             initial={{ opacity: 0, y: 8 }}
