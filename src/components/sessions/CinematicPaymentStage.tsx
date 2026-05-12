@@ -494,7 +494,7 @@ function RefundSheet({
   onSubmitted,
 }: {
   paymentId: string;
-  refundFn: ReturnType<typeof useServerFn<typeof requestRefund>>;
+  refundFn: any;
   onClose: () => void;
   onSubmitted: () => void;
 }) {
@@ -549,7 +549,7 @@ function RejectSheet({
   onSubmitted,
 }: {
   paymentId: string;
-  decideFn: ReturnType<typeof useServerFn<typeof decidePayment>>;
+  decideFn: any;
   onClose: () => void;
   onSubmitted: () => void;
 }) {
