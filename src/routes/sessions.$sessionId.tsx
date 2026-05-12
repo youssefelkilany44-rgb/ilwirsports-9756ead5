@@ -574,14 +574,23 @@ export function SessionDetailPage() {
           <Link
             to="/sessions/$sessionId/host"
             params={{ sessionId }}
-            className="col-span-2 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 transition hover:shadow-emerald-soft"
+            className="col-span-2 flex items-center gap-3 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 transition hover:shadow-emerald-soft active:scale-[0.99]"
           >
-            <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
-              Host Operations
-            </p>
-            <p className="mt-1 font-display text-sm font-bold text-pearl">
-              Open dashboard · participants, XP & polls
-            </p>
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold">
+              <LayoutDashboard className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+                Host Operations
+              </p>
+              <p className="mt-0.5 font-display text-sm font-bold text-pearl">
+                Open the live host dashboard
+              </p>
+              <p className="mt-1 text-[11px] text-mist">
+                Track participants, XP feed, payments & launch live polls.
+              </p>
+            </div>
+            <ArrowRight className="h-4 w-4 shrink-0 text-gold" />
           </Link>
           <Link
             to="/sessions/$sessionId/scan"
