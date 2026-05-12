@@ -261,35 +261,73 @@ function Mini({ label, value }: { label: string; value: number }) {
   );
 }
 
+type RosterFilter = "all" | "approved" | "pending_receipt" | "attended";
+
+const FILTER_LABEL: Record<RosterFilter, string> = {
+  all: "All",
+  approved: "Approved payments",
+  pending_receipt: "Pending receipts",
+  attended: "Attended",
+};
+
 function People({ data }: { data: any }) {
-  const groups: [string, any[]][] = [
+  const allGroups: [string, any[]][] = [
     ["Joined", data.grouped.joined],
     ["Attended", data.grouped.attended],
     ["Waitlist", data.grouped.waitlist],
     ["Cancelled", data.grouped.cancelled],
   ];
 
+  const [filter, setFilter] = useState<RosterFilter>("all");
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewIntent, setPreviewIntent] = useState<"copy" | "whatsapp">("copy");
+
   // user_id → payment record
   const payByUser = new Map<string, any>();
   ((data.payments as any[]) ?? []).forEach((p) => payByUser.set(p.user_id, p));
 
-  function payChip(userId: string) {
+  function paymentState(userId: string) {
     const p = payByUser.get(userId);
-    if (!p) return { label: "Unpaid", tone: "rose" as const };
+    if (!p) return { label: "Unpaid", tone: "rose" as const, plain: "Unpaid", status: "none", method: null as string | null };
     if (p.status === "approved")
       return {
         label: p.method === "venue" ? "Paid · Venue" : "Paid · Receipt",
+        plain: p.method === "venue" ? "Paid at venue" : "Paid (receipt approved)",
         tone: "emerald" as const,
+        status: "approved",
+        method: p.method,
       };
     if (p.status === "pending")
       return {
         label: p.method === "venue" ? "Venue · Pending" : "Receipt · Review",
+        plain: p.method === "venue" ? "Venue payment pending" : "Receipt under review",
         tone: "gold" as const,
+        status: "pending",
+        method: p.method,
       };
     if (p.status === "rejected")
-      return { label: "Rejected", tone: "rose" as const };
-    return { label: p.status, tone: "neutral" as const };
+      return { label: "Rejected", plain: "Receipt rejected", tone: "rose" as const, status: "rejected", method: p.method };
+    return { label: p.status, plain: String(p.status), tone: "neutral" as const, status: p.status, method: p.method };
   }
+
+  function passesFilter(p: any): boolean {
+    const pay = paymentState(p.user_id);
+    switch (filter) {
+      case "approved":
+        return pay.status === "approved";
+      case "pending_receipt":
+        return pay.status === "pending" && pay.method !== "venue";
+      case "attended":
+        return p.status === "attended";
+      default:
+        return true;
+    }
+  }
+
+  // Filtered groups (used for preview/export). UI roster always shows all.
+  const filteredGroups: [string, any[]][] = allGroups
+    .map(([label, rows]) => [label, rows.filter(passesFilter)] as [string, any[]])
+    .filter(([, rows]) => rows.length > 0);
 
   function buildExportText() {
     const title = data.session?.title ?? "Session";
@@ -303,68 +341,170 @@ function People({ data }: { data: any }) {
         })
       : "";
     const lines: string[] = [];
-    lines.push(`*${title}*`);
-    if (when) lines.push(`_${when}_`);
+    lines.push(title);
+    if (when) lines.push(when);
+    if (filter !== "all") lines.push(`Filter: ${FILTER_LABEL[filter]}`);
     lines.push("");
-    groups.forEach(([label, rows]) => {
+    const source = filter === "all" ? allGroups : filteredGroups;
+    source.forEach(([label, rows]) => {
       if (!rows.length) return;
-      lines.push(`*${label} (${rows.length})*`);
+      lines.push(`${label.toUpperCase()} (${rows.length})`);
+      lines.push("-".repeat(Math.min(28, label.length + 6)));
       rows.forEach((p: any, idx: number) => {
         const name = p.profiles?.display_name ?? "Player";
-        const chip = payChip(p.user_id);
-        const attended = p.status === "attended" ? " ✅" : "";
-        lines.push(`${idx + 1}. ${name} — ${chip.label}${attended}`);
+        const handle = p.profiles?.username ? ` (@${p.profiles.username})` : "";
+        const pay = paymentState(p.user_id);
+        const attendance = p.status === "attended" ? "Attended" : "Not checked in";
+        lines.push(`${idx + 1}. ${name}${handle}`);
+        lines.push(`   Payment: ${pay.plain}`);
+        lines.push(`   Attendance: ${attendance}`);
       });
       lines.push("");
     });
-    lines.push(`— Sent via ILWIR`);
+    lines.push("— Sent via ILWIR");
     return lines.join("\n").trim();
   }
 
-  async function copyList() {
-    const text = buildExportText();
+  function openPreview(intent: "copy" | "whatsapp") {
+    setPreviewIntent(intent);
+    setPreviewOpen(true);
+  }
+
+  async function confirmCopy() {
     try {
-      await navigator.clipboard.writeText(text);
-      toast.success("Attendance list copied", {
+      await navigator.clipboard.writeText(buildExportText());
+      toast.success("Roster copied", {
         description: "Paste it into WhatsApp or your group chat.",
       });
+      setPreviewOpen(false);
     } catch {
-      toast.error("Copy failed — long-press to copy manually");
+      toast.error("Copy failed — long-press the preview to copy manually");
     }
   }
 
-  function shareToWhatsApp() {
-    const text = buildExportText();
-    const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  function confirmWhatsApp() {
+    const url = `https://wa.me/?text=${encodeURIComponent(buildExportText())}`;
     window.open(url, "_blank", "noopener,noreferrer");
+    setPreviewOpen(false);
   }
 
-  const totalPeople = groups.reduce((a, [, r]) => a + r.length, 0);
+  const totalPeople = allGroups.reduce((a, [, r]) => a + r.length, 0);
+  const filteredCount = filteredGroups.reduce((a, [, r]) => a + r.length, 0);
+  const groups = allGroups; // UI list still renders every group; filter only drives export
+
+  const filterChips: RosterFilter[] = ["all", "approved", "pending_receipt", "attended"];
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-gradient-onyx px-4 py-3">
-        <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
-            Roster · {totalPeople}
-          </p>
-          <p className="text-[11px] text-mist">Share or copy with one tap</p>
+      <div className="space-y-3 rounded-2xl border border-border bg-gradient-onyx px-4 py-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+              Roster · {totalPeople}
+            </p>
+            <p className="text-[11px] text-mist">
+              {filter === "all"
+                ? "Share or copy with one tap"
+                : `${filteredCount} of ${totalPeople} match “${FILTER_LABEL[filter]}”`}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => openPreview("copy")}
+              disabled={filteredCount === 0}
+              className="rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl transition-colors hover:border-emerald-core/60 hover:text-emerald-glow disabled:opacity-40"
+            >
+              Copy
+            </button>
+            <button
+              onClick={() => openPreview("whatsapp")}
+              disabled={filteredCount === 0}
+              className="rounded-full bg-emerald-core/20 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow ring-1 ring-emerald-core/40 transition-colors hover:bg-emerald-core/30 disabled:opacity-40"
+            >
+              WhatsApp
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={copyList}
-            className="rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl transition-colors hover:border-emerald-core/60 hover:text-emerald-glow"
-          >
-            Copy
-          </button>
-          <button
-            onClick={shareToWhatsApp}
-            className="rounded-full bg-emerald-core/20 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow ring-1 ring-emerald-core/40 transition-colors hover:bg-emerald-core/30"
-          >
-            WhatsApp
-          </button>
+        <div className="flex flex-wrap gap-1.5">
+          {filterChips.map((f) => {
+            const active = filter === f;
+            return (
+              <button
+                key={f}
+                onClick={() => setFilter(f)}
+                className={`rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.2em] transition-colors ${
+                  active
+                    ? "bg-emerald-core/25 text-emerald-glow ring-1 ring-emerald-core/50"
+                    : "border border-border bg-card text-mist hover:text-pearl"
+                }`}
+              >
+                {FILTER_LABEL[f]}
+              </button>
+            );
+          })}
         </div>
       </div>
+
+      <AnimatePresence>
+        {previewOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[80] grid place-items-end bg-black/70 backdrop-blur-sm sm:place-items-center"
+            onClick={() => setPreviewOpen(false)}
+          >
+            <motion.div
+              initial={{ y: 30, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 20, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[85vh] w-full max-w-md flex-col gap-3 rounded-t-3xl border border-border bg-card p-4 sm:rounded-3xl"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+                    Preview · {filteredCount} {filteredCount === 1 ? "player" : "players"}
+                  </p>
+                  <p className="text-[11px] text-mist">Filter: {FILTER_LABEL[filter]}</p>
+                </div>
+                <button
+                  onClick={() => setPreviewOpen(false)}
+                  className="rounded-full border border-border bg-onyx px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-mist hover:text-pearl"
+                >
+                  Close
+                </button>
+              </div>
+              <pre className="min-h-[160px] flex-1 overflow-auto whitespace-pre-wrap rounded-2xl border border-border bg-onyx p-3 font-mono text-[11px] leading-relaxed text-pearl">
+{buildExportText()}
+              </pre>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  onClick={() => setPreviewOpen(false)}
+                  className="rounded-full border border-border bg-onyx px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist hover:text-pearl"
+                >
+                  Cancel
+                </button>
+                {previewIntent === "copy" ? (
+                  <button
+                    onClick={confirmCopy}
+                    className="rounded-full bg-emerald-core/25 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow ring-1 ring-emerald-core/50 hover:bg-emerald-core/35"
+                  >
+                    Copy to clipboard
+                  </button>
+                ) : (
+                  <button
+                    onClick={confirmWhatsApp}
+                    className="rounded-full bg-emerald-core/25 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow ring-1 ring-emerald-core/50 hover:bg-emerald-core/35"
+                  >
+                    Open WhatsApp
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {groups.map(([label, rows]) =>
         rows.length === 0 ? null : (
@@ -374,7 +514,7 @@ function People({ data }: { data: any }) {
             </p>
             <div className="space-y-1.5">
               {rows.map((p: any) => {
-                const chip = payChip(p.user_id);
+                const chip = paymentState(p.user_id);
                 const chipClass =
                   chip.tone === "emerald"
                     ? "bg-emerald-core/15 text-emerald-glow ring-emerald-core/40"
