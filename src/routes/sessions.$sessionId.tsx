@@ -558,10 +558,9 @@ export function SessionDetailPage() {
       {!isHost && myPart && myPart.status !== "waitlist" && (
         <section className="mt-6 space-y-4 px-5">
           {s.fee_cents > 0 && (
-            <PaymentSelector
+            <CinematicPaymentStage
               sessionId={sessionId}
-              feeCents={s.fee_cents}
-              currency={s.currency ?? "MYR"}
+              feeLabel={`${(s.fee_cents / 100).toFixed(2)} ${s.currency ?? "MYR"}`}
             />
           )}
           <QrAttendancePass sessionId={sessionId} />
