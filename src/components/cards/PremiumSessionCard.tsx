@@ -417,6 +417,8 @@ export function PremiumSessionCard({
               transition={transitions.spring}
               className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em]"
               style={{ background: slotsTone.bg, color: slotsTone.fg }}
+              aria-live="polite"
+              aria-atomic="true"
               aria-label={full ? "Session full" : `${remaining} slots left`}
             >
               {full ? "Full" : `${remaining} left`}
