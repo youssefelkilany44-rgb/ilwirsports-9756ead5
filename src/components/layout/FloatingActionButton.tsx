@@ -149,6 +149,23 @@ export function FloatingActionButton({
     };
   }, [avoidSelectors, collisionPadding, shouldRender, expanded, bottomOffset]);
 
+  const debugEnabled =
+    typeof window !== "undefined" &&
+    (new URLSearchParams(window.location.search).has("debugFab") ||
+      window.localStorage?.getItem("debugFab") === "1");
+
+  const debugReason = !visible
+    ? hidden
+      ? "hidden prop (e.g. sheet open)"
+      : scrollHidden
+        ? "scroll-down hide"
+        : collisionHidden
+          ? "collision with [data-fab-avoid]"
+          : hideWhenNoBottomNav && bottomNavHeight === 0
+            ? "no bottom nav present"
+            : "unknown"
+    : "visible";
+
   return (
     <div
       className={cn(
@@ -158,6 +175,20 @@ export function FloatingActionButton({
       style={{ bottom: bottomOffset }}
       aria-hidden={!visible}
     >
+      {debugEnabled && (
+        <div
+          className="pointer-events-none absolute bottom-full right-3 mb-2 rounded-md bg-black/80 px-2 py-1 font-mono text-[10px] leading-tight text-white shadow-lg"
+          style={{ zIndex: 60 }}
+        >
+          <div>FAB: {visible ? "✓ visible" : `✗ ${debugReason}`}</div>
+          <div>scrollHidden: {String(scrollHidden)}</div>
+          <div>collision: {String(collisionHidden)}</div>
+          <div>hidden prop: {String(hidden)}</div>
+          <div>navH: {bottomNavHeight ?? "?"}px</div>
+          <div>scrolledPast: {String(scrolledPast)}</div>
+          <div>bottom: {bottomOffset}</div>
+        </div>
+      )}
       <AnimatePresence initial={false}>
         {shouldRender && (
           <motion.div
