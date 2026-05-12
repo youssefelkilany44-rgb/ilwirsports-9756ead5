@@ -20,7 +20,14 @@ function NotificationsPage() {
   const listFn = useServerFn(listMyAccessRequests);
   const { data, isLoading } = useQuery({
     queryKey: ["my-access-requests"],
-    queryFn: () => listFn({ data: { limit: 50 } }),
+    queryFn: async () => {
+      try {
+        const result = await listFn({ data: { limit: 50 } });
+        return Array.isArray(result) ? result : [];
+      } catch {
+        return [];
+      }
+    },
   });
   const rows = (data ?? []) as unknown[];
 
