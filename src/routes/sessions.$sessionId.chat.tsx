@@ -685,8 +685,26 @@ function ChatPage() {
       </header>
 
       {loading ? (
-        <div className="flex flex-1 items-center justify-center text-mist">
-          <Loader2 className="h-5 w-5 animate-spin" />
+        <div className="flex-1 px-4 py-4 space-y-3" aria-busy="true" aria-label="Loading chat">
+          {[
+            { w: "65%", mine: false },
+            { w: "40%", mine: true },
+            { w: "78%", mine: false },
+            { w: "55%", mine: true },
+            { w: "48%", mine: false },
+          ].map((r, i) => (
+            <div key={i} className={cn("flex", r.mine ? "justify-end" : "justify-start")}>
+              <div
+                className={cn(
+                  "h-9 rounded-2xl animate-pulse",
+                  r.mine
+                    ? "bg-gradient-to-r from-[var(--emerald-core)]/30 to-[var(--emerald-glow)]/20"
+                    : "bg-white/[0.06]",
+                )}
+                style={{ width: r.w }}
+              />
+            </div>
+          ))}
         </div>
       ) : allowed === false ? (
         <div className="m-5 flex flex-col items-center gap-3 rounded-2xl border border-border bg-card p-8 text-center">
