@@ -35,6 +35,8 @@ export interface FloatingActionButtonProps {
   avoidSelectors?: string;
   /** Minimum gap around avoided elements before the FAB hides. */
   collisionPadding?: number;
+  /** Permanently collapse the pill into icon-only on constrained views. */
+  compact?: boolean;
   className?: string;
 }
 
@@ -49,6 +51,7 @@ export function FloatingActionButton({
   hideWhenNoBottomNav = false,
   avoidSelectors = "[data-fab-avoid]",
   collisionPadding = 18,
+  compact = false,
   className,
 }: FloatingActionButtonProps) {
   const reduce = useReducedMotion();
@@ -99,7 +102,7 @@ export function FloatingActionButton({
   }, []);
 
   const shouldRender = !hidden && !scrollHidden && !(hideWhenNoBottomNav && bottomNavHeight === 0);
-  const expanded = extendable ? !scrolledPast : false;
+  const expanded = compact ? false : extendable ? !scrolledPast : false;
   const bottomOffset =
     bottomNavHeight && bottomNavHeight > 0
       ? `calc(${bottomNavHeight}px + var(--fab-gap))`
