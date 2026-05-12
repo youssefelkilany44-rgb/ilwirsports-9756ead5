@@ -31,7 +31,7 @@ export const getMyAchievements = createServerFn({ method: "POST" })
     ]);
 
     const unlocked = new Map<string, string>(
-      (mineRes.data ?? []).map((r: any) => [r.achievement_code, r.unlocked_at]),
+      (mineRes.data ?? []).map((r: any) => [r.code, r.unlocked_at]),
     );
     const items = (allRes.data ?? []).map((a: any) => ({
       ...a,
