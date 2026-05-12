@@ -401,3 +401,138 @@ body.modal-open .leaflet-container * {
   overscroll-behavior: contain !important;
   user-select: none !important;
 }
+
+/* ─────────────────────────────────────────────────────────────────
+ * ILWIR · Cinematic Sports-Tech Layer
+ * Luxury QR pass, stadium burst, premium glassmorphism, sport auras
+ * ───────────────────────────────────────────────────────────────── */
+
+@keyframes ilwir-stadium-burst {
+  0%   { transform: scale(0.4); opacity: 0; filter: blur(24px); }
+  35%  { transform: scale(1.05); opacity: 1; filter: blur(0px); }
+  70%  { transform: scale(1); opacity: 0.85; }
+  100% { transform: scale(1.6); opacity: 0; filter: blur(8px); }
+}
+@keyframes ilwir-shimmer-sweep {
+  0%   { transform: translateX(-120%) skewX(-12deg); }
+  100% { transform: translateX(220%) skewX(-12deg); }
+}
+@keyframes ilwir-glow-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--emerald-core) 55%, transparent),
+                          0 0 30px 4px color-mix(in oklab, var(--emerald-glow) 35%, transparent); }
+  50%      { box-shadow: 0 0 0 6px color-mix(in oklab, var(--emerald-core) 0%, transparent),
+                          0 0 60px 12px color-mix(in oklab, var(--emerald-glow) 55%, transparent); }
+}
+@keyframes ilwir-scan-line {
+  0%   { transform: translateY(-100%); opacity: 0; }
+  10%  { opacity: 1; }
+  90%  { opacity: 1; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+@keyframes ilwir-conic-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes ilwir-particle-drift {
+  0%   { transform: translate3d(0,0,0) scale(0.8); opacity: 0; }
+  20%  { opacity: 1; }
+  100% { transform: translate3d(var(--dx, 0), var(--dy, -120px), 0) scale(1.1); opacity: 0; }
+}
+@keyframes ilwir-aura-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50%      { opacity: 0.95; transform: scale(1.05); }
+}
+@keyframes ilwir-flame-flicker {
+  0%, 100% { transform: scaleY(1) rotate(-1deg); filter: brightness(1); }
+  50%      { transform: scaleY(1.08) rotate(1deg); filter: brightness(1.18); }
+}
+
+/* ── Utility classes ── */
+.glass-luxury {
+  background: linear-gradient(155deg,
+    color-mix(in oklab, var(--card) 92%, transparent) 0%,
+    color-mix(in oklab, var(--background) 80%, transparent) 100%);
+  backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid color-mix(in oklab, var(--gold) 18%, var(--border));
+  box-shadow:
+    0 1px 0 0 color-mix(in oklab, var(--gold) 14%, transparent) inset,
+    0 24px 60px -28px rgb(0 0 0 / 0.65),
+    0 8px 24px -12px color-mix(in oklab, var(--emerald-deep) 35%, transparent);
+}
+.aura-emerald {
+  position: relative; isolation: isolate;
+}
+.aura-emerald::before {
+  content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit;
+  background: conic-gradient(from 0deg,
+    color-mix(in oklab, var(--emerald-core) 80%, transparent),
+    color-mix(in oklab, var(--gold) 70%, transparent),
+    color-mix(in oklab, var(--emerald-glow) 80%, transparent),
+    color-mix(in oklab, var(--emerald-core) 80%, transparent));
+  animation: ilwir-conic-spin 6s linear infinite;
+  filter: blur(10px); opacity: 0.55;
+}
+.aura-gold::before {
+  background: conic-gradient(from 90deg,
+    color-mix(in oklab, var(--gold) 90%, transparent),
+    color-mix(in oklab, var(--gold-soft) 70%, transparent),
+    color-mix(in oklab, var(--gold) 90%, transparent));
+}
+.shimmer-bar {
+  position: relative; overflow: hidden;
+}
+.shimmer-bar::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(110deg, transparent 30%,
+    color-mix(in oklab, var(--gold) 55%, transparent) 50%, transparent 70%);
+  animation: ilwir-shimmer-sweep 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.pulse-live {
+  animation: ilwir-glow-pulse 2.4s ease-in-out infinite;
+}
+.scan-line-overlay {
+  position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none;
+}
+.scan-line-overlay::before {
+  content: ""; position: absolute; left: 6%; right: 6%; height: 2px;
+  background: linear-gradient(90deg, transparent,
+    color-mix(in oklab, var(--emerald-glow) 90%, transparent), transparent);
+  filter: blur(1px); animation: ilwir-scan-line 2.8s ease-in-out infinite;
+}
+.qr-anti-screenshot {
+  background-image:
+    repeating-linear-gradient(45deg,
+      color-mix(in oklab, var(--gold) 6%, transparent) 0 6px,
+      transparent 6px 14px);
+  mix-blend-mode: overlay; pointer-events: none;
+}
+.stadium-burst {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 60%,
+      color-mix(in oklab, var(--emerald-glow) 55%, transparent) 0%,
+      transparent 60%),
+    radial-gradient(circle at 50% 50%,
+      color-mix(in oklab, var(--gold) 35%, transparent) 0%,
+      transparent 45%);
+  animation: ilwir-stadium-burst 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.flame {
+  display: inline-block; transform-origin: bottom center;
+  animation: ilwir-flame-flicker 1.4s ease-in-out infinite;
+}
+.aura-breathe { animation: ilwir-aura-breathe 3.2s ease-in-out infinite; }
+
+/* Sport-specific accent gradients (consumed by SessionLifeCard) */
+.sport-grad-football  { background: linear-gradient(135deg, oklch(0.55 0.18 150 / 0.35), oklch(0.35 0.10 160 / 0.55)); }
+.sport-grad-basketball{ background: linear-gradient(135deg, oklch(0.62 0.22 50 / 0.32), oklch(0.30 0.08 30 / 0.55)); }
+.sport-grad-badminton { background: linear-gradient(135deg, oklch(0.65 0.18 220 / 0.32), oklch(0.30 0.08 250 / 0.55)); }
+.sport-grad-volleyball{ background: linear-gradient(135deg, oklch(0.68 0.18 80 / 0.32), oklch(0.30 0.08 70 / 0.55)); }
+.sport-grad-default   { background: linear-gradient(135deg, oklch(0.52 0.16 165 / 0.32), oklch(0.28 0.06 165 / 0.55)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-emerald::before, .pulse-live, .shimmer-bar::after,
+  .scan-line-overlay::before, .stadium-burst, .flame, .aura-breathe {
+    animation: none !important;
+  }
+}
