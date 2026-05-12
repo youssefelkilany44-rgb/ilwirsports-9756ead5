@@ -398,6 +398,9 @@ function NewSessionPage() {
         host: null,
       });
 
+      // Make the new session chat appear in the Chats tab without a reload.
+      qc.invalidateQueries({ queryKey: ["chats-overview"] });
+
       setLiveSessionId(row.id);
       setCompletion({ id: row.id, title: form.title });
       clearDraft();
