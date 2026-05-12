@@ -99,6 +99,40 @@ function RewardsPage() {
         ))}
       </div>
 
+      {/* History */}
+      <h2 className="mt-8 flex items-center gap-2 font-display text-lg font-bold text-pearl">
+        <History className="h-4 w-4 text-emerald-glow" /> Unlock history
+      </h2>
+      <p className="mt-1 text-[12px] text-mist">When each tier was activated for you.</p>
+      <div className="mt-3 overflow-hidden rounded-3xl border border-border bg-card/60 backdrop-blur-xl">
+        {(data?.history?.length ?? 0) === 0 ? (
+          <div className="px-5 py-8 text-center text-[12px] text-mist">
+            No tiers unlocked yet — earn XP to activate your first discount.
+          </div>
+        ) : (
+          <ol className="relative divide-y divide-border/60">
+            {data!.history.map((h: any) => (
+              <li key={h.reward_code} className="flex items-center gap-3 px-4 py-3.5">
+                <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-gold text-onyx">
+                  <Gift className="h-4 w-4" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-display text-sm font-bold text-pearl">
+                    {h.percent}% · {h.label}
+                  </p>
+                  <p className="text-[11px] text-mist">
+                    Unlocked at Lv {h.level} · {fmtDate(h.unlocked_at)}
+                  </p>
+                </div>
+                <span className="rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-gold">
+                  {h.reward_code}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+
       <Link
         to="/store"
         className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-emerald px-4 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-onyx shadow-emerald-soft"
