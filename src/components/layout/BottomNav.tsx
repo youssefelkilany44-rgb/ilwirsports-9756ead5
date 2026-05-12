@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, Calendar, Shield, BookOpen, ShoppingBag, User } from "lucide-react";
+import { Home, Calendar, MessageCircle, Shield, BookOpen, ShoppingBag, User } from "lucide-react";
 import { motion, LayoutGroup } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { usePrefetchTabs } from "@/lib/prefetch";
@@ -11,12 +11,13 @@ type Tab = {
   label: string;
   icon: typeof Home;
   exact?: boolean;
-  accent: "home" | "sessions" | "clubs" | "deen" | "store" | "profile";
+  accent: "home" | "sessions" | "chats" | "clubs" | "deen" | "store" | "profile";
 };
 
 const tabs: Tab[] = [
   { to: "/", label: "Home", icon: Home, exact: true, accent: "home" },
   { to: "/sessions", label: "Sessions", icon: Calendar, accent: "sessions" },
+  { to: "/chats", label: "Chats", icon: MessageCircle, accent: "chats" },
   { to: "/clubs", label: "Clubs", icon: Shield, accent: "clubs" },
   { to: "/deen", label: "Deen", icon: BookOpen, accent: "deen" },
   { to: "/store", label: "Store", icon: ShoppingBag, accent: "store" },
