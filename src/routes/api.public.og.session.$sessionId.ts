@@ -48,7 +48,7 @@ export const Route = createFileRoute("/api/public/og/session/$sessionId")({
             title = clip(s.title ?? title, 60);
             venue = clip(s.venue_name ?? "", 50);
             when = formatDate(s.start_at);
-            const { count } = await supabase
+            const { count } = await supabaseAdmin
               .from("session_participants")
               .select("user_id", { count: "exact", head: true })
               .eq("session_id", sessionId)
