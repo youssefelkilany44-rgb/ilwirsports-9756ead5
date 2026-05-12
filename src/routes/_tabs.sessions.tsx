@@ -521,21 +521,6 @@ function SessionsPage() {
                 )}
               </AnimatePresence>
             </button>
-              <AnimatePresence>
-                {activeAdvanced > 0 && (
-                  <motion.span
-                    key={activeAdvanced}
-                    initial={{ scale: 0, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0, opacity: 0 }}
-                    transition={{ type: "spring", stiffness: 380, damping: 26 }}
-                    className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[9px] font-bold text-onyx shadow-[0_0_12px_-2px_color-mix(in_oklab,var(--gold)_60%,transparent)]"
-                  >
-                    {activeAdvanced}
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </button>
           </div>
         </LayoutGroup>
 
