@@ -51,6 +51,7 @@ export function SessionsCreateFab() {
     <div
       className="pointer-events-none fixed inset-x-0 z-40 flex justify-end px-5"
       style={{ bottom: "calc(var(--bottom-nav-h) + 0.75rem)" }}
+      aria-hidden={!visible}
     >
       <AnimatePresence initial={false}>
         {visible && (
