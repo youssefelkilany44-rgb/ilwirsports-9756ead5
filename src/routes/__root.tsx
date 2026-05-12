@@ -191,7 +191,36 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <QueryErrorBoundary>
+      <QueryErrorBoundary
+        fallback={(reset, error) => {
+          // Friendly "session expired" UI for any auth-related failure that
+          // bubbles past the queryCache (e.g. mutation throws, suspense
+          // boundaries). Non-auth errors fall through to the default UI.
+          const msg = (error as any)?.message?.toLowerCase?.() ?? "";
+          const isAuth =
+            msg.includes("unauthorized") ||
+            msg.includes("[object response]") ||
+            msg.includes("not authenticated");
+          if (isAuth) {
+            return (
+              <div className="min-h-screen bg-background">
+                <AuthLapseEmpty />
+              </div>
+            );
+          }
+          return (
+            <div className="mx-auto max-w-md p-8 text-center">
+              <p className="text-sm text-mist">Something went wrong loading this view.</p>
+              <button
+                onClick={reset}
+                className="mt-4 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                Try again
+              </button>
+            </div>
+          );
+        }}
+      >
         <Outlet />
       </QueryErrorBoundary>
       {!hideBottomNav && <BottomNav />}
