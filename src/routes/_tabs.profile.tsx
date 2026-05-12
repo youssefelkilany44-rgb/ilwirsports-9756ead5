@@ -895,7 +895,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
             <div className="flex-1 min-w-0">
               <p className="text-[10px] uppercase tracking-[0.22em] text-emerald-glow">Next reminder</p>
               <p className="font-display text-sm font-bold text-pearl">{nextReminder.dateStr}</p>
-              <p className="text-[11px] text-mist">{nextReminder.tomorrow ? "Tomorrow" : "Today"} · {nextReminder.inLabel} · {tz}</p>
+              <p className="text-[11px] text-mist">{nextReminder.days === 0 ? "Today" : nextReminder.days === 1 ? "Tomorrow" : `In ${nextReminder.days} days`} · {nextReminder.inLabel} · {tz} · {frequency === "once" ? "Weekly" : "Daily"}</p>
             </div>
           </div>
         ) : !enabled ? (
