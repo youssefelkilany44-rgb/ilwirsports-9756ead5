@@ -15,7 +15,14 @@ export function TopBar() {
   const listFn = useServerFn(listMyAccessRequests);
   const { data: notifData } = useQuery({
     queryKey: ["my-access-requests"],
-    queryFn: () => listFn({ data: { limit: 50 } }),
+    queryFn: async () => {
+      try {
+        const result = await listFn({ data: { limit: 50 } });
+        return Array.isArray(result) ? result : [];
+      } catch {
+        return [];
+      }
+    },
     enabled: !!user,
     staleTime: 30_000,
   });
