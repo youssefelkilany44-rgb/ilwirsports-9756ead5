@@ -32,15 +32,13 @@ export function AccessChip({
         ring: "border-amber-300/40",
         bg: "bg-amber-300/10",
         text: "text-amber-200",
-        sheen:
-          "linear-gradient(110deg, transparent 30%, color-mix(in oklab, oklch(0.92 0.16 85) 55%, transparent) 50%, transparent 70%)",
+        glow: "oklch(0.92 0.16 85)",
       }
     : {
         ring: "border-emerald-core/40",
         bg: "bg-emerald-core/10",
         text: "text-emerald-glow",
-        sheen:
-          "linear-gradient(110deg, transparent 30%, color-mix(in oklab, oklch(0.88 0.18 165) 55%, transparent) 50%, transparent 70%)",
+        glow: "oklch(0.88 0.18 165)",
       };
 
   const sizing =
@@ -58,18 +56,26 @@ export function AccessChip({
         sizing,
         className,
       )}
+      style={{ animation: "access-chip-breathe 2.8s ease-in-out infinite" }}
     >
       <Icon className={cn(size === "xs" ? "h-2.5 w-2.5" : "h-3 w-3")} />
       <span className="relative z-10">{label}</span>
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-0 -translate-x-full"
+        className="pointer-events-none absolute inset-0 rounded-full"
         style={{
-          background: palette.sheen,
-          animation: "access-chip-sheen 2.6s linear infinite",
+          background: `radial-gradient(60% 80% at 50% 50%, color-mix(in oklab, ${palette.glow} 28%, transparent) 0%, transparent 70%)`,
+          animation: "access-chip-breathe-glow 2.8s ease-in-out infinite",
         }}
       />
-      <style>{`@keyframes access-chip-sheen{0%{transform:translateX(-100%)}60%{transform:translateX(120%)}100%{transform:translateX(120%)}}`}</style>
+      <style>{`
+        @keyframes access-chip-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+        @keyframes access-chip-breathe-glow { 0%,100% { opacity: 0.35; } 50% { opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) {
+          @keyframes access-chip-breathe { 0%,100% { transform: none; } }
+          @keyframes access-chip-breathe-glow { 0%,100% { opacity: 0.5; } }
+        }
+      `}</style>
     </span>
   );
 }
