@@ -286,11 +286,8 @@ export function PremiumSessionCard({
       tone: "muted",
     });
   }
-  if (s.include_host === false) {
-    chipList.push({ label: "Host not playing", tone: "host" });
-  } else if (s.include_host === true) {
-    chipList.push({ label: "Host playing", tone: "host" });
-  }
+  // Host-playing flag is shown inline next to the host name (see header),
+  // not as a duplicate chip in the strip.
   chipList.push({ label: s.min_skill ? cap(s.min_skill) : "All Levels", tone: "skill" });
   if (s.gender === "male") chipList.push({ label: "Men Only", tone: "gender" });
   else if (s.gender === "female") chipList.push({ label: "Women Only", tone: "gender" });
