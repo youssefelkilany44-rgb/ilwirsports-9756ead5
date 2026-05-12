@@ -67,16 +67,21 @@ type ParticipantRow = {
   is_host?: boolean;
 };
 
+const PAGE_SIZE = 8;
+
 function SessionInfoPage() {
   const { sessionId } = Route.useParams();
   const [session, setSession] = useState<SessionRow | null>(null);
   const [participants, setParticipants] = useState<ParticipantRow[]>([]);
+  const [waitlist, setWaitlist] = useState<ParticipantRow[]>([]);
   const [hostName, setHostName] = useState<string | null>(null);
   const [hostAvatar, setHostAvatar] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now());
   const [me, setMe] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showAllParticipants, setShowAllParticipants] = useState(false);
+  const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -87,13 +92,14 @@ function SessionInfoPage() {
     supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
   }, []);
 
-  // Hydrate participants from DB
+  // Hydrate participants from DB (joined/attended + waitlist, ordered by joined_at)
   async function reloadParticipants(hostId: string | null) {
     const { data: parts } = await supabase
       .from("session_participants")
-      .select("user_id, status")
+      .select("user_id, status, joined_at")
       .eq("session_id", sessionId)
-      .in("status", ["joined", "attended"]);
+      .in("status", ["joined", "attended", "waitlist"])
+      .order("joined_at", { ascending: true });
 
     const ids = Array.from(new Set((parts ?? []).map((p) => p.user_id)));
     const profileMap = new Map<string, { display_name: string | null; avatar_url: string | null }>();
@@ -106,18 +112,18 @@ function SessionInfoPage() {
         profileMap.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url });
       }
     }
-    setParticipants(
-      (parts ?? []).map((p) => {
-        const prof = profileMap.get(p.user_id);
-        return {
-          user_id: p.user_id,
-          status: p.status,
-          display_name: prof?.display_name ?? null,
-          avatar_url: prof?.avatar_url ?? null,
-          is_host: p.user_id === hostId,
-        };
-      }),
-    );
+    const mapped = (parts ?? []).map((p) => {
+      const prof = profileMap.get(p.user_id);
+      return {
+        user_id: p.user_id,
+        status: p.status,
+        display_name: prof?.display_name ?? null,
+        avatar_url: prof?.avatar_url ?? null,
+        is_host: p.user_id === hostId,
+      } satisfies ParticipantRow;
+    });
+    setParticipants(mapped.filter((p) => p.status === "joined" || p.status === "attended"));
+    setWaitlist(mapped.filter((p) => p.status === "waitlist"));
   }
 
   useEffect(() => {
