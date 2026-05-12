@@ -9,6 +9,7 @@ function accentForPath(path: string): string {
   if (path.startsWith("/admin")) return "admin";
   if (path.startsWith("/onboarding")) return "onboarding";
   if (path.startsWith("/sessions")) return "sessions";
+  if (path.startsWith("/chats")) return "chats";
   if (path.startsWith("/clubs")) return "clubs";
   if (path.startsWith("/deen")) return "deen";
   if (path.startsWith("/store") || path.startsWith("/cart") || path.startsWith("/checkout")) return "store";

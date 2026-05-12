@@ -55,6 +55,7 @@ import { Route as TabsSessionsRouteImport } from './routes/_tabs.sessions'
 import { Route as TabsProfileRouteImport } from './routes/_tabs.profile'
 import { Route as TabsDeenRouteImport } from './routes/_tabs.deen'
 import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
+import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
 import { Route as SessionsSessionIdHostRouteImport } from './routes/sessions_.$sessionId.host'
 import { Route as SessionsSessionIdScanRouteImport } from './routes/sessions.$sessionId.scan'
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
@@ -294,6 +295,11 @@ const TabsClubsRoute = TabsClubsRouteImport.update({
   path: '/clubs',
   getParentRoute: () => TabsRoute,
 } as any)
+const TabsChatsRoute = TabsChatsRouteImport.update({
+  id: '/chats',
+  path: '/chats',
+  getParentRoute: () => TabsRoute,
+} as any)
 const SessionsSessionIdHostRoute = SessionsSessionIdHostRouteImport.update({
   id: '/sessions_/$sessionId/host',
   path: '/sessions/$sessionId/host',
@@ -356,6 +362,7 @@ export interface FileRoutesByFullPath {
   '/orders': typeof OrdersRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
+  '/chats': typeof TabsChatsRoute
   '/clubs': typeof TabsClubsRoute
   '/deen': typeof TabsDeenRoute
   '/profile': typeof TabsProfileRoute
@@ -410,6 +417,7 @@ export interface FileRoutesByTo {
   '/orders': typeof OrdersRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
+  '/chats': typeof TabsChatsRoute
   '/clubs': typeof TabsClubsRoute
   '/deen': typeof TabsDeenRoute
   '/profile': typeof TabsProfileRoute
@@ -468,6 +476,7 @@ export interface FileRoutesById {
   '/orders': typeof OrdersRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
+  '/_tabs/chats': typeof TabsChatsRoute
   '/_tabs/clubs': typeof TabsClubsRoute
   '/_tabs/deen': typeof TabsDeenRoute
   '/_tabs/profile': typeof TabsProfileRoute
@@ -527,6 +536,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/reset-password'
     | '/rewards'
+    | '/chats'
     | '/clubs'
     | '/deen'
     | '/profile'
@@ -581,6 +591,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/reset-password'
     | '/rewards'
+    | '/chats'
     | '/clubs'
     | '/deen'
     | '/profile'
@@ -638,6 +649,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/reset-password'
     | '/rewards'
+    | '/_tabs/chats'
     | '/_tabs/clubs'
     | '/_tabs/deen'
     | '/_tabs/profile'
@@ -1033,6 +1045,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TabsClubsRouteImport
       parentRoute: typeof TabsRoute
     }
+    '/_tabs/chats': {
+      id: '/_tabs/chats'
+      path: '/chats'
+      fullPath: '/chats'
+      preLoaderRoute: typeof TabsChatsRouteImport
+      parentRoute: typeof TabsRoute
+    }
     '/sessions_/$sessionId/host': {
       id: '/sessions_/$sessionId/host'
       path: '/sessions/$sessionId/host'
@@ -1100,6 +1119,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface TabsRouteChildren {
+  TabsChatsRoute: typeof TabsChatsRoute
   TabsClubsRoute: typeof TabsClubsRoute
   TabsDeenRoute: typeof TabsDeenRoute
   TabsProfileRoute: typeof TabsProfileRoute
@@ -1109,6 +1129,7 @@ interface TabsRouteChildren {
 }
 
 const TabsRouteChildren: TabsRouteChildren = {
+  TabsChatsRoute: TabsChatsRoute,
   TabsClubsRoute: TabsClubsRoute,
   TabsDeenRoute: TabsDeenRoute,
   TabsProfileRoute: TabsProfileRoute,

@@ -282,6 +282,7 @@
   [data-tab-accent="clubs"]     { --tab-accent: var(--gold);         --tab-accent-glow: var(--gold-soft); }
   [data-tab-accent="deen"]      { --tab-accent: var(--gold-soft);    --tab-accent-glow: var(--gold); }
   [data-tab-accent="store"]     { --tab-accent: var(--emerald-glow); --tab-accent-glow: var(--gold-soft); }
+  [data-tab-accent="chats"]     { --tab-accent: var(--emerald-core); --tab-accent-glow: var(--gold); }
   [data-tab-accent="profile"]   { --tab-accent: var(--emerald-deep); --tab-accent-glow: var(--emerald-core); }
   [data-tab-accent="onboarding"]{ --tab-accent: var(--emerald-core); --tab-accent-glow: var(--gold); }
   [data-tab-accent="admin"]     { --tab-accent: var(--mist);          --tab-accent-glow: var(--mist); }
@@ -536,3 +537,7 @@ body.modal-open .leaflet-container * {
     animation: none !important;
   }
 }
+
+/* Hide scrollbars but keep scrollability — used by chat scope strips */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
