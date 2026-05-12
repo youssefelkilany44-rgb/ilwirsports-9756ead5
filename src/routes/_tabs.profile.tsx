@@ -344,7 +344,7 @@ function ProfilePage() {
   );
 }
 
-function AiPlanCard() {
+function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any }) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const fn = useServerFn(getAiIdentityPlan);
