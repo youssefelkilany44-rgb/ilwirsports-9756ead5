@@ -26,6 +26,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { createSession } from "@/lib/sessions.functions";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
 import { CompletionScene, PremiumButton, PremiumCard } from "@/components/ui/ilwir";
+import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/sessions/new")({
@@ -542,36 +543,34 @@ function NewSessionPage() {
       </div>
 
       {/* Sticky bottom action bar */}
-      <div className="fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+0.5rem)] z-30 border-t border-border/60 bg-background/85 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 shadow-[0_-12px_30px_-18px_rgba(0,0,0,0.6)] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-2xl gap-2.5">
-          {step > 0 && (
-            <PremiumButton variant="ghost" size="lg" onClick={back} className="flex-1">
-              <ArrowLeft className="h-4 w-4" /> Back
-            </PremiumButton>
-          )}
-          {step < STEPS.length - 1 ? (
-            <PremiumButton
-              variant="primary"
-              size="lg"
-              onClick={next}
-              disabled={!canAdvance(step)}
-              className="flex-[2]"
-            >
-              Next <ArrowRight className="h-4 w-4" />
-            </PremiumButton>
-          ) : (
-            <PremiumButton
-              variant="primary"
-              size="lg"
-              loading={submitting}
-              onClick={submit}
-              className="flex-[2]"
-            >
-              <Sparkles className="h-4 w-4" /> Create session
-            </PremiumButton>
-          )}
-        </div>
-      </div>
+      <StickyActionBar>
+        {step > 0 && (
+          <PremiumButton variant="ghost" size="lg" onClick={back} className="flex-1">
+            <ArrowLeft className="h-4 w-4" /> Back
+          </PremiumButton>
+        )}
+        {step < STEPS.length - 1 ? (
+          <PremiumButton
+            variant="primary"
+            size="lg"
+            onClick={next}
+            disabled={!canAdvance(step)}
+            className="flex-[2]"
+          >
+            Next <ArrowRight className="h-4 w-4" />
+          </PremiumButton>
+        ) : (
+          <PremiumButton
+            variant="primary"
+            size="lg"
+            loading={submitting}
+            onClick={submit}
+            className="flex-[2]"
+          >
+            <Sparkles className="h-4 w-4" /> Create session
+          </PremiumButton>
+        )}
+      </StickyActionBar>
     </div>
   );
 }

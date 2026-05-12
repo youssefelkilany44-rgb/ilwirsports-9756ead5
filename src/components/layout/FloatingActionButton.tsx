@@ -1,0 +1,167 @@
+/**
+ * FloatingActionButton — shared FAB used across the app.
+ *
+ * - Sits above the persistent bottom nav using --fab-offset (which already
+ *   includes iOS/Android safe-area via --bottom-nav-h).
+ * - Optional scroll-aware behavior: hides on scroll-down, re-emerges on
+ *   scroll-up, and collapses an extended label into icon-only after the
+ *   user begins browsing.
+ * - Honors prefers-reduced-motion.
+ *
+ * One component, reused by Sessions, Clubs and any future hosting flow,
+ * so positioning + behavior stay consistent.
+ */
+import * as React from "react";
+import { Link } from "@tanstack/react-router";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { tap, transitions } from "@/lib/motion";
+import { cn } from "@/lib/utils";
+
+export interface FloatingActionButtonProps {
+  to: string;
+  icon: React.ReactNode;
+  label: string;
+  /** ARIA label / tooltip. Defaults to `label`. */
+  ariaLabel?: string;
+  /** Show extended pill at top of page; collapse to icon while scrolling. */
+  extendable?: boolean;
+  /** Hide on scroll-down, re-show on scroll-up. */
+  hideOnScroll?: boolean;
+  /** Visually hidden completely (e.g. when a sheet/modal is open). */
+  hidden?: boolean;
+  className?: string;
+}
+
+export function FloatingActionButton({
+  to,
+  icon,
+  label,
+  ariaLabel,
+  extendable = true,
+  hideOnScroll = true,
+  hidden = false,
+  className,
+}: FloatingActionButtonProps) {
+  const reduce = useReducedMotion();
+  const [scrolledPast, setScrolledPast] = React.useState(false);
+  const [scrollHidden, setScrollHidden] = React.useState(false);
+  const lastY = React.useRef(0);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!hideOnScroll && !extendable) return;
+    lastY.current = window.scrollY;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY;
+        const dy = y - lastY.current;
+        if (hideOnScroll) {
+          if (dy > 8 && y > 120) setScrollHidden(true);
+          else if (dy < -6) setScrollHidden(false);
+        }
+        if (extendable) setScrolledPast(y > 80);
+        lastY.current = y;
+        ticking = false;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [hideOnScroll, extendable]);
+
+  const visible = !hidden && !scrollHidden;
+  const expanded = extendable ? !scrolledPast : false;
+
+  return (
+    <div
+      className={cn(
+        "pointer-events-none fixed inset-x-0 z-40 flex justify-end px-5",
+        className,
+      )}
+      style={{ bottom: "var(--fab-offset)" }}
+      aria-hidden={!visible}
+    >
+      <AnimatePresence initial={false}>
+        {visible && (
+          <motion.div
+            key="fab"
+            initial={{ opacity: 0, y: 24, scale: 0.9 }}
+            animate={
+              reduce
+                ? { opacity: 1, y: 0, scale: 1 }
+                : {
+                    opacity: 1,
+                    y: [0, -3, 0],
+                    scale: 1,
+                    transition: {
+                      opacity: { duration: 0.22 },
+                      scale: { type: "spring", stiffness: 380, damping: 28 },
+                      y: { duration: 3.4, repeat: Infinity, ease: "easeInOut" },
+                    },
+                  }
+            }
+            exit={{ opacity: 0, y: 18, scale: 0.92, transition: { duration: 0.18 } }}
+            className="pointer-events-auto"
+          >
+            <motion.div whileTap={tap} transition={transitions.spring}>
+              <Link
+                to={to}
+                aria-label={ariaLabel ?? label}
+                title={ariaLabel ?? label}
+                className="group relative inline-flex items-center overflow-hidden rounded-full bg-gradient-emerald font-display font-bold text-primary-foreground tracking-tight shadow-[0_18px_46px_-14px_color-mix(in_oklab,var(--emerald-core)_70%,transparent),0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_40%,transparent)] transition-[padding,box-shadow] duration-300 ease-[var(--ease-spring)] focus-visible:ring-2 focus-visible:ring-pearl focus-visible:outline-none"
+                style={{
+                  paddingInline: expanded ? "1.25rem" : "0",
+                  paddingBlock: 0,
+                  height: "3.5rem",
+                  minWidth: "3.5rem",
+                }}
+              >
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -inset-2 rounded-full opacity-70 blur-xl"
+                  style={{
+                    background:
+                      "radial-gradient(50% 50% at 50% 50%, color-mix(in oklab, var(--emerald-glow) 55%, transparent) 0%, transparent 70%)",
+                  }}
+                />
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 -translate-x-full opacity-0 transition-all duration-700 group-hover:translate-x-full group-hover:opacity-100"
+                  style={{
+                    background:
+                      "linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--gold) 55%, transparent) 50%, transparent 70%)",
+                    filter: "blur(6px)",
+                  }}
+                />
+                <span className="relative z-10 grid h-14 w-14 shrink-0 place-items-center">
+                  <motion.span
+                    whileHover={reduce ? undefined : { rotate: 90 }}
+                    transition={transitions.spring}
+                  >
+                    {icon}
+                  </motion.span>
+                </span>
+                <AnimatePresence initial={false}>
+                  {expanded && (
+                    <motion.span
+                      key="label"
+                      initial={{ opacity: 0, width: 0, marginLeft: 0 }}
+                      animate={{ opacity: 1, width: "auto", marginLeft: 4, marginRight: 8 }}
+                      exit={{ opacity: 0, width: 0, marginLeft: 0, marginRight: 0 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      className="relative z-10 overflow-hidden whitespace-nowrap text-[13px] uppercase tracking-[0.22em]"
+                    >
+                      {label}
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </Link>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

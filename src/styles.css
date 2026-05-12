@@ -63,6 +63,19 @@
      Used by pages with fixed bottom bars/FABs so they sit above the nav. */
   --bottom-nav-h: calc(68px + env(safe-area-inset-bottom));
 
+  /* Standard offset between sticky action bars / FABs and the bottom nav.
+     Keeps every floating element visually separated from the tabs and the
+     iOS/Android home indicator (already included in --bottom-nav-h). */
+  --action-bar-gap: 0.5rem;
+  --fab-gap: 1.25rem;
+  --action-bar-offset: calc(var(--bottom-nav-h) + var(--action-bar-gap));
+  --fab-offset: calc(var(--bottom-nav-h) + var(--fab-gap));
+
+  /* Soft top shadow used by sticky action bars so they float above the
+     tabs without looking heavy. Tuned for both light and dark backgrounds. */
+  --action-bar-shadow: 0 -8px 24px -16px color-mix(in oklab, black 70%, transparent),
+    0 -1px 0 0 color-mix(in oklab, var(--border) 60%, transparent);
+
 
   /* Surfaces */
   --onyx: oklch(0.13 0 0);              /* #0A0A0A */

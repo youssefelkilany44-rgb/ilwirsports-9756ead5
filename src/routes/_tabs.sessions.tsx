@@ -570,7 +570,7 @@ function SessionsPage() {
         />
       </div>
 
-      <SessionsCreateFab />
+      <SessionsCreateFab hidden={filterSheetOpen} />
     </div>
   );
 }
