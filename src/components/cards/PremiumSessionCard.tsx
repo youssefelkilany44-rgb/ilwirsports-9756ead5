@@ -672,10 +672,14 @@ function PhotographerChip() {
       role="img"
       aria-label="Photographer on-site"
       title="Photographer on-site"
-      initial={{ opacity: 0, scale: 0.85 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ type: "spring", stiffness: 380, damping: 22 }}
-      className="relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-100 overflow-hidden"
+      initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+      animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+      transition={
+        reduce
+          ? { duration: 0.18 }
+          : { type: "spring", stiffness: 380, damping: 22 }
+      }
+      className="relative inline-flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-100 max-w-full align-middle"
       style={{
         background:
           "linear-gradient(135deg, oklch(0.32 0.06 80) 0%, oklch(0.22 0.04 60) 50%, oklch(0.30 0.07 30) 100%)",
@@ -683,6 +687,9 @@ function PhotographerChip() {
           "inset 0 1px 0 oklch(0.96 0.10 90 / 0.35), inset 0 -1px 0 oklch(0 0 0 / 0.5), 0 4px 14px -4px oklch(0.85 0.18 80 / 0.55)",
         transformStyle: "preserve-3d",
         perspective: "400px",
+        // Contain transforms so the 3D tilt + flash never bleed past the chip
+        // and overlap neighbouring chips on small screens.
+        contain: "paint",
       }}
     >
       {/* Periodic camera-flash sweep */}
@@ -715,17 +722,17 @@ function PhotographerChip() {
           }}
         />
       )}
-      {/* 3D-tilting camera icon */}
+      {/* 3D-tilting camera icon — capped tilt so it never overflows the chip */}
       <motion.span
         aria-hidden
-        className="relative grid h-3.5 w-3.5 place-items-center"
+        className="relative grid h-3.5 w-3.5 shrink-0 place-items-center"
         animate={
           reduce
             ? undefined
             : {
-                rotateY: [-18, 18, -18],
-                rotateX: [6, -6, 6],
-                scale: [1, 1.08, 1],
+                rotateY: [-12, 12, -12],
+                rotateX: [4, -4, 4],
+                scale: [1, 1.05, 1],
               }
         }
         transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
@@ -734,8 +741,9 @@ function PhotographerChip() {
         <Camera
           className="h-3 w-3 text-amber-200"
           style={{
-            filter:
-              "drop-shadow(0 0 6px oklch(0.92 0.18 88 / 0.85)) drop-shadow(0 1px 0 oklch(0 0 0 / 0.6))",
+            filter: reduce
+              ? "drop-shadow(0 1px 0 oklch(0 0 0 / 0.6))"
+              : "drop-shadow(0 0 6px oklch(0.92 0.18 88 / 0.85)) drop-shadow(0 1px 0 oklch(0 0 0 / 0.6))",
           }}
         />
         {/* tiny lens flare dot */}
