@@ -581,7 +581,7 @@ function sessionRow(s: any, isHost: boolean): ChatRow {
     kind: "session",
     to: `/sessions/${s.id}/chat`,
     title: s.title ?? "Session",
-    subtitle: `${isHost ? "You're hosting" : "Squad room"} · ${s.venue_name ?? "Venue"}`,
+    subtitle: `Squad room${isHost ? " · You're hosting" : ""} · ${s.venue_name ?? "Venue"}`,
     preview: live
       ? "Halftime discussion in progress"
       : isHost
