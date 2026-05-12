@@ -665,6 +665,8 @@ function SessionsList({
   rawCount,
   genderFilter,
   onClearGender,
+  onResetFilters,
+  activeAdvanced,
   isLoading,
   highlight,
   highlightRef,
@@ -676,6 +678,8 @@ function SessionsList({
   rawCount: number;
   genderFilter: "any" | "male" | "female";
   onClearGender: () => void;
+  onResetFilters: () => void;
+  activeAdvanced: number;
   isLoading: boolean;
   highlight: string | null;
   highlightRef: React.MutableRefObject<HTMLDivElement | null>;
@@ -701,9 +705,13 @@ function SessionsList({
 
   if (isLoading && list.length === 0) {
     return (
-      <section className="mt-6 space-y-3 px-5">
+      <section
+        className="mt-6 space-y-3 px-5"
+        aria-busy="true"
+        aria-label="Loading sessions"
+      >
         {[0, 1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-40 animate-pulse rounded-3xl border border-border bg-card" />
+          <PremiumSessionSkeleton key={i} delay={i * 0.12} />
         ))}
       </section>
     );
@@ -717,34 +725,58 @@ function SessionsList({
       const label = genderFilter === "male" ? "Men only" : "Women only";
       return (
         <section className="mt-6 px-5" data-testid="sessions-empty-filtered">
-          <div className="rounded-3xl border border-border bg-card p-8 text-center">
-            <p className="font-display text-lg font-bold text-pearl">No matches for {label}</p>
-            <p className="mt-1 text-sm text-mist">
-              Nearby sessions are filtered by gender. Try switching to Mixed to see everything.
-            </p>
-            <button
-              type="button"
-              onClick={onClearGender}
-              className="mt-4 inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
-            >
-              Show all genders
-            </button>
-          </div>
+          <EmptyState
+            icon={FilterIcon}
+            title={`No matches for ${label}`}
+            description="Nearby sessions are filtered by gender. Try switching to Mixed to see everything."
+            action={
+              <button
+                type="button"
+                onClick={onClearGender}
+                className="inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+              >
+                Show all genders
+              </button>
+            }
+          />
+        </section>
+      );
+    }
+    if (rawCount > 0 && activeAdvanced > 0) {
+      return (
+        <section className="mt-6 px-5" data-testid="sessions-empty-filtered">
+          <EmptyState
+            icon={FilterIcon}
+            title="No sessions match your filters"
+            description={`${activeAdvanced} ${activeAdvanced === 1 ? "filter is" : "filters are"} narrowing the list. Reset to see everything nearby.`}
+            action={
+              <button
+                type="button"
+                onClick={onResetFilters}
+                className="inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+              >
+                Reset filters
+              </button>
+            }
+          />
         </section>
       );
     }
     return (
       <section className="mt-6 px-5">
-        <div className="rounded-3xl border border-border bg-card p-8 text-center">
-          <p className="font-display text-lg font-bold text-pearl">No sessions yet</p>
-          <p className="mt-1 text-sm text-mist">Be the first to host one in your area.</p>
-          <Link
-            to="/sessions/new"
-            className="mt-4 inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
-          >
-            Host a session
-          </Link>
-        </div>
+        <EmptyState
+          icon={CalendarOff}
+          title="No sessions in your area yet"
+          description="Be the first to host. Share a pitch, set a vibe, bring barakah."
+          action={
+            <Link
+              to="/sessions/new"
+              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+            >
+              <SparklesIcon className="h-3.5 w-3.5" /> Host a session
+            </Link>
+          }
+        />
       </section>
     );
   }
@@ -753,7 +785,7 @@ function SessionsList({
   const totalSize = rowVirtualizer.getTotalSize();
 
   return (
-    <section className="mt-6 px-5">
+    <section className="mt-6 px-5" aria-label={`${list.length} sessions`}>
       <div ref={parentRef} className="relative" style={{ height: totalSize }}>
         {items.map((vi) => {
           const s = list[vi.index];
@@ -775,9 +807,17 @@ function SessionsList({
           );
         })}
       </div>
-      <div ref={sentinelRef} className="flex h-12 items-center justify-center">
+      <div
+        ref={sentinelRef}
+        className="flex h-12 items-center justify-center"
+        aria-live="polite"
+        aria-busy={isFetchingNextPage}
+      >
         {isFetchingNextPage ? (
-          <Loader2 className="h-4 w-4 animate-spin text-mist" />
+          <span className="inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-mist">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            Loading more
+          </span>
         ) : !hasNextPage && list.length > 0 ? (
           <span className="text-[10px] uppercase tracking-[0.3em] text-mist">End of list</span>
         ) : null}
