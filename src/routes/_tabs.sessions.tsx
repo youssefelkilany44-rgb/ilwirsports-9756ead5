@@ -724,7 +724,7 @@ function SessionsList({
     if (rawCount > 0 && genderFilter !== "any") {
       const label = genderFilter === "male" ? "Men only" : "Women only";
       return (
-        <section className="mt-6 px-5" data-testid="sessions-empty-filtered">
+        <section className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]" data-testid="sessions-empty-filtered">
           <EmptyState
             icon={FilterIcon}
             title={`No matches for ${label}`}
