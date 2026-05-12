@@ -30,7 +30,7 @@ function ClubsPage() {
   });
 
   return (
-    <div className="pb-28">
+    <div className="pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]">
       <section className="px-5 pt-5">
         <h1 className="font-display text-3xl font-bold text-pearl">Clubs</h1>
         <p className="mt-1 text-sm text-mist">
@@ -97,7 +97,7 @@ function ClubsPage() {
         </div>
       </section>
 
-      <section className="mt-5 px-5">
+      <section className="mt-5 px-5 pb-[var(--fab-clearance)]">
         <h2 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
           Discover
         </h2>
