@@ -106,7 +106,7 @@ function SessionsPage() {
   }, [sportSlug, sports]);
   useEffect(() => {
     if (skillFromUrl && ["beginner", "intermediate", "advanced", "pro"].includes(skillFromUrl)) {
-      setSkill(skillFromUrl as any);
+      setFilters((p) => ({ ...p, skill: skillFromUrl as any }));
     }
   }, [skillFromUrl]);
   useEffect(() => {
