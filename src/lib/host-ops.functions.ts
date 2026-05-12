@@ -76,6 +76,7 @@ export const getHostDashboard = createServerFn({ method: "POST" })
       session,
       grouped,
       paymentSummary,
+      payments,
       xpFeed: xpRes.data ?? [],
       polls: (pollsRes.data ?? []).map((p: any) => {
         const votes: any[] = p.session_poll_votes ?? [];
