@@ -674,6 +674,7 @@ function SessionsList({
   sentinelRef,
   isFetchingNextPage,
   hasNextPage,
+  serverFailed,
 }: {
   list: any[];
   rawCount: number;
@@ -687,6 +688,7 @@ function SessionsList({
   sentinelRef: React.MutableRefObject<HTMLDivElement | null>;
   isFetchingNextPage: boolean;
   hasNextPage: boolean;
+  serverFailed?: boolean;
 }) {
   const parentRef = useRef<HTMLDivElement | null>(null);
   const lapsed = useIsAuthLapsed();
