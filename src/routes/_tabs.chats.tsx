@@ -521,7 +521,7 @@ async function fetchChats(): Promise<ChatRow[]> {
       .from("sessions")
       .select("id, title, start_at, venue_name, host_id, status")
       .eq("host_id", uid)
-      .in("status", ["scheduled", "in_progress"])
+      .in("status", ["scheduled", "live"])
       .order("start_at", { ascending: true })
       .limit(20),
     supabase
@@ -570,7 +570,7 @@ function sessionRow(s: any, isHost: boolean): ChatRow {
   const start = s.start_at ? new Date(s.start_at) : null;
   const now = Date.now();
   const diffH = start ? Math.round((start.getTime() - now) / 36e5) : 0;
-  const live = s.status === "in_progress";
+  const live = s.status === "live";
   const liveLabel = live
     ? "Live"
     : start && diffH >= 0 && diffH < 24
