@@ -26,12 +26,12 @@ const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | 
   manual:           { label: "Adjustment",       icon: Award,    tone: "emerald" },
 };
 const FEED_FILTERS: Array<{ key: string; label: string; reasons: string[] }> = [
-  { key: "all",      label: "All",       reasons: [] },
-  { key: "sessions", label: "Sessions",  reasons: ["session_joined", "session_attended"] },
-  { key: "hosting",  label: "Hosting",   reasons: ["session_hosted"] },
-  { key: "mvp",      label: "MVP",       reasons: ["mvp"] },
-  { key: "prayer",   label: "Prayer",    reasons: ["prayer", "streak_bonus"] },
-  { key: "plan",     label: "Plan",      reasons: ["plan_complete"] },
+  { key: "all",        label: "All",        reasons: [] },
+  { key: "attendance", label: "Attendance", reasons: ["session_joined", "session_attended"] },
+  { key: "hosting",    label: "Hosting",    reasons: ["session_hosted"] },
+  { key: "mvp",        label: "MVP",        reasons: ["mvp"] },
+  { key: "prayer",     label: "Prayer",     reasons: ["prayer", "streak_bonus"] },
+  { key: "plan",       label: "Plan",       reasons: ["plan_complete"] },
 ];
 function Check(props: any) { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" {...props}><polyline points="20 6 9 17 4 12"/></svg>; }
 function timeAgo(iso: string) {
