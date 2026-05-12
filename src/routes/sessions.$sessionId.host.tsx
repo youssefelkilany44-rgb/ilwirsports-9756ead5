@@ -16,6 +16,7 @@ import {
   Crown,
   Lock,
   Download,
+  ScanLine,
 } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
@@ -76,6 +77,15 @@ function HostDashboard() {
             {data?.session?.title ?? "Session"}
           </h1>
         </div>
+        <Link
+          to="/sessions/$sessionId/scan"
+          params={{ sessionId }}
+          aria-label="Open attendance scanner"
+          className="flex items-center gap-1.5 rounded-full border border-[var(--border-active-gold)] bg-gradient-onyx px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold shadow-emerald-soft"
+        >
+          <ScanLine className="h-3.5 w-3.5" />
+          Scan
+        </Link>
       </header>
 
       <div className="flex gap-1 overflow-x-auto px-5 pt-3">
