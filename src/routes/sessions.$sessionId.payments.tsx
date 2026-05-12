@@ -1,0 +1,371 @@
+import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  ArrowLeft,
+  Check,
+  X,
+  ImageIcon,
+  Loader2,
+  MessageCircle,
+  Send,
+} from "lucide-react";
+import { toast } from "sonner";
+import { motion } from "framer-motion";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  decidePayment,
+  listPaymentMessages,
+  listSessionPayments,
+  sendPaymentMessage,
+} from "@/lib/payments-flow.functions";
+
+export const Route = createFileRoute("/sessions/$sessionId/payments")({
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/login" });
+  },
+  head: () => ({ meta: [{ title: "Payments Console — ILWIR" }] }),
+  component: PaymentsConsole,
+});
+
+function PaymentsConsole() {
+  const { sessionId } = Route.useParams();
+  const fn = useServerFn(listSessionPayments);
+  const decide = useServerFn(decidePayment);
+  const qc = useQueryClient();
+  const [openThread, setOpenThread] = useState<{
+    pid: string;
+    name: string;
+  } | null>(null);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["session-payments", sessionId],
+    queryFn: () => fn({ data: { session_id: sessionId } }),
+    refetchInterval: 10_000,
+  });
+
+  async function act(id: string, decision: "approved" | "rejected") {
+    try {
+      await decide({ data: { payment_id: id, decision } });
+      toast.success(decision === "approved" ? "Receipt approved" : "Rejected");
+      qc.invalidateQueries({ queryKey: ["session-payments", sessionId] });
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  }
+
+  const groups = {
+    pending: ((data ?? []) as any[]).filter((p) => p.status === "pending"),
+    approved: ((data ?? []) as any[]).filter((p) => p.status === "approved"),
+    rejected: ((data ?? []) as any[]).filter((p) => p.status === "rejected"),
+  };
+
+  return (
+    <div className="min-h-screen bg-background pb-10">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
+        <Link
+          to="/sessions/$sessionId"
+          params={{ sessionId }}
+          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+        <div className="flex-1">
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
+            Payments console
+          </p>
+          <h1 className="font-display text-base font-bold text-pearl">
+            Approve receipts
+          </h1>
+        </div>
+      </header>
+
+      <div className="space-y-6 px-5 pt-5">
+        {isLoading && (
+          <div className="grid place-items-center py-12 text-mist">
+            <Loader2 className="h-5 w-5 animate-spin" />
+          </div>
+        )}
+        {!isLoading && (data ?? []).length === 0 && (
+          <p className="py-12 text-center text-sm text-mist">
+            No payments yet. They appear here as soon as players upload or
+            select Pay at Venue.
+          </p>
+        )}
+
+        <Group
+          title="Pending review"
+          tone="gold"
+          rows={groups.pending}
+          onAction={act}
+          onOpenThread={(p) =>
+            setOpenThread({
+              pid: p.user_id,
+              name: p.profiles?.display_name ?? "Player",
+            })
+          }
+        />
+        <Group
+          title="Approved"
+          tone="emerald"
+          rows={groups.approved}
+          onAction={act}
+          onOpenThread={(p) =>
+            setOpenThread({
+              pid: p.user_id,
+              name: p.profiles?.display_name ?? "Player",
+            })
+          }
+        />
+        <Group
+          title="Rejected"
+          tone="muted"
+          rows={groups.rejected}
+          onAction={act}
+          onOpenThread={(p) =>
+            setOpenThread({
+              pid: p.user_id,
+              name: p.profiles?.display_name ?? "Player",
+            })
+          }
+        />
+      </div>
+
+      {openThread && (
+        <PaymentThreadSheet
+          sessionId={sessionId}
+          participantId={openThread.pid}
+          name={openThread.name}
+          onClose={() => setOpenThread(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function Group({
+  title,
+  tone,
+  rows,
+  onAction,
+  onOpenThread,
+}: {
+  title: string;
+  tone: "gold" | "emerald" | "muted";
+  rows: any[];
+  onAction: (id: string, d: "approved" | "rejected") => void;
+  onOpenThread: (p: any) => void;
+}) {
+  if (rows.length === 0) return null;
+  const accent =
+    tone === "gold"
+      ? "text-gold"
+      : tone === "emerald"
+        ? "text-emerald-glow"
+        : "text-mist";
+  return (
+    <div>
+      <h3
+        className={`mb-3 text-[10px] font-bold uppercase tracking-[0.3em] ${accent}`}
+      >
+        {title} · {rows.length}
+      </h3>
+      <div className="space-y-2.5">
+        {rows.map((p) => (
+          <PaymentRow
+            key={p.id}
+            row={p}
+            onAction={onAction}
+            onOpenThread={() => onOpenThread(p)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PaymentRow({
+  row,
+  onAction,
+  onOpenThread,
+}: {
+  row: any;
+  onAction: (id: string, d: "approved" | "rejected") => void;
+  onOpenThread: () => void;
+}) {
+  const name = row.profiles?.display_name ?? "Player";
+  const isUpload = row.method === "upload";
+  return (
+    <div className="rounded-2xl border border-border bg-gradient-onyx p-4">
+      <div className="flex items-start gap-3">
+        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-core/15 text-[11px] font-bold text-emerald-glow">
+          {name[0]?.toUpperCase()}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-sm font-bold text-pearl">{name}</p>
+          <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
+            {isUpload ? "Receipt upload" : "Pay at venue"}
+          </p>
+          {row.notes && (
+            <p className="mt-1 text-[12px] italic text-mist">"{row.notes}"</p>
+          )}
+        </div>
+        {isUpload && row.receipt_url && (
+          <a
+            href={row.receipt_url}
+            target="_blank"
+            rel="noreferrer"
+            className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-emerald-glow"
+            aria-label="View receipt"
+          >
+            <ImageIcon className="h-4 w-4" />
+          </a>
+        )}
+      </div>
+      <div className="mt-3 flex gap-2">
+        {row.status === "pending" && (
+          <>
+            <button
+              onClick={() => onAction(row.id, "approved")}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-emerald py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-onyx shadow-emerald-soft"
+            >
+              <Check className="h-3.5 w-3.5" /> Approve
+            </button>
+            <button
+              onClick={() => onAction(row.id, "rejected")}
+              className="flex items-center justify-center gap-1.5 rounded-full border border-destructive/40 bg-destructive/10 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-destructive"
+            >
+              <X className="h-3.5 w-3.5" /> Reject
+            </button>
+          </>
+        )}
+        <button
+          onClick={onOpenThread}
+          className="flex items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-mist"
+        >
+          <MessageCircle className="h-3.5 w-3.5" /> Chat
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function PaymentThreadSheet({
+  sessionId,
+  participantId,
+  name,
+  onClose,
+}: {
+  sessionId: string;
+  participantId: string;
+  name: string;
+  onClose: () => void;
+}) {
+  const list = useServerFn(listPaymentMessages);
+  const send = useServerFn(sendPaymentMessage);
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  const qc = useQueryClient();
+
+  const { data: msgs } = useQuery({
+    queryKey: ["payment-thread", sessionId, participantId],
+    queryFn: () =>
+      list({ data: { session_id: sessionId, participant_id: participantId } }),
+    refetchInterval: 5_000,
+  });
+
+  async function submit() {
+    if (!body.trim()) return;
+    setBusy(true);
+    try {
+      await send({
+        data: {
+          session_id: sessionId,
+          participant_id: participantId,
+          body: body.trim(),
+        },
+      });
+      setBody("");
+      qc.invalidateQueries({
+        queryKey: ["payment-thread", sessionId, participantId],
+      });
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/70 backdrop-blur-sm">
+      <motion.div
+        initial={{ y: 50, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        className="flex h-[80vh] w-full max-w-md flex-col rounded-t-3xl border-t border-border bg-card sm:h-[70vh] sm:rounded-3xl sm:border"
+      >
+        <header className="flex items-center justify-between border-b border-border px-5 py-4">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+              Payment thread
+            </p>
+            <h3 className="font-display text-base font-bold text-pearl">{name}</h3>
+          </div>
+          <button
+            onClick={onClose}
+            className="grid h-8 w-8 place-items-center rounded-full bg-background text-mist"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+
+        <div className="flex-1 space-y-2 overflow-y-auto px-5 py-4">
+          {(msgs ?? []).length === 0 && (
+            <p className="py-8 text-center text-[12px] text-mist">
+              No messages yet. Start the conversation to clarify the receipt.
+            </p>
+          )}
+          {((msgs ?? []) as any[]).map((m) => (
+            <div
+              key={m.id}
+              className="rounded-2xl border border-border bg-background p-3 text-sm text-pearl"
+            >
+              <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
+                {new Date(m.created_at).toLocaleTimeString()}
+              </p>
+              <p className="mt-1">{m.body}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex gap-2 border-t border-border p-4">
+          <input
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+            placeholder="Message…"
+            className="flex-1 rounded-full border border-border bg-background px-4 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
+          />
+          <button
+            onClick={submit}
+            disabled={busy || !body.trim()}
+            className="grid h-10 w-10 place-items-center rounded-full bg-gradient-emerald text-onyx shadow-emerald-soft disabled:opacity-50"
+          >
+            {busy ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
