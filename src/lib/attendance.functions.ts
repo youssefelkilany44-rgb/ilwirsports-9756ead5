@@ -1,0 +1,158 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+/**
+ * Returns the QR payload + unlock state for the current user on a session.
+ * The QR payload is just `{participantId}` — host scanner verifies session ownership.
+ */
+export const getMyAttendancePass = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("id, fee_cents, host_id, start_at, end_at")
+      .eq("id", data.session_id)
+      .single();
+    if (!sess) throw new Error("Session not found");
+
+    const { data: part } = await supabase
+      .from("session_participants")
+      .select("id, status")
+      .eq("session_id", data.session_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (!part) {
+      return {
+        unlocked: false,
+        reason: "not_joined" as const,
+        participant_id: null as string | null,
+        payload: null as string | null,
+        attended: false,
+      };
+    }
+
+    const isFree = !sess.fee_cents || sess.fee_cents === 0;
+    let unlocked = isFree;
+    let reason: "free" | "approved" | "pending_payment" | "pay_at_venue_pending" | "no_payment" =
+      "free";
+
+    if (!isFree) {
+      const { data: pay } = await supabase
+        .from("participant_payments")
+        .select("status, method")
+        .eq("session_id", data.session_id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!pay) {
+        unlocked = false;
+        reason = "no_payment";
+      } else if (pay.status === "approved") {
+        unlocked = true;
+        reason = "approved";
+      } else if (pay.method === "venue") {
+        unlocked = false;
+        reason = "pay_at_venue_pending";
+      } else {
+        unlocked = false;
+        reason = "pending_payment";
+      }
+    }
+
+    return {
+      unlocked,
+      reason,
+      participant_id: part.id,
+      payload: unlocked ? `ilwir://attend/${data.session_id}/${part.id}` : null,
+      attended: part.status === "attended",
+    };
+  });
+
+/**
+ * Host scans a QR payload, verifies session ownership, marks the participant
+ * as attended. Returns participant info for celebration.
+ */
+export const scanAttendance = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; payload: string }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        payload: z.string().min(8).max(500),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    // Parse `ilwir://attend/{sessionId}/{participantId}` or just participantId
+    const m = data.payload.match(
+      /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})/i,
+    );
+    let scannedSessionId: string;
+    let participantId: string;
+    if (m) {
+      scannedSessionId = m[1];
+      participantId = m[2];
+    } else if (/^[0-9a-f-]{36}$/i.test(data.payload)) {
+      scannedSessionId = data.session_id;
+      participantId = data.payload;
+    } else {
+      throw new Error("Invalid QR code");
+    }
+    if (scannedSessionId !== data.session_id) {
+      throw new Error("This QR is for a different session");
+    }
+
+    // Verify host
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id, title, start_at, end_at")
+      .eq("id", data.session_id)
+      .single();
+    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+
+    // Find participant
+    const { data: part } = await supabase
+      .from("session_participants")
+      .select(
+        "id, user_id, status, profiles:user_id(display_name, avatar_url, username)",
+      )
+      .eq("id", participantId)
+      .eq("session_id", data.session_id)
+      .maybeSingle();
+    if (!part) throw new Error("Participant not found in this session");
+    if (part.status === "attended") {
+      return { ok: true, already: true, participant: part };
+    }
+
+    // For paid sessions, require approved payment
+    const { data: feeRow } = await supabase
+      .from("sessions")
+      .select("fee_cents")
+      .eq("id", data.session_id)
+      .single();
+    if (feeRow?.fee_cents && feeRow.fee_cents > 0) {
+      const { data: pay } = await supabase
+        .from("participant_payments")
+        .select("status")
+        .eq("session_id", data.session_id)
+        .eq("user_id", part.user_id)
+        .maybeSingle();
+      if (!pay || pay.status !== "approved") {
+        throw new Error("Payment not approved yet");
+      }
+    }
+
+    const { error } = await supabase
+      .from("session_participants")
+      .update({ status: "attended" })
+      .eq("id", participantId);
+    if (error) throw new Error(error.message);
+
+    return { ok: true, already: false, participant: part };
+  });
