@@ -1,16 +1,17 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Settings, Award, BarChart3, Image as ImageIcon, ChevronRight, LogOut,
   Flame, Trophy, Users, Sparkles, Crown, Zap, Calendar, Target,
-  Gift, Activity, Brain, Loader2, RefreshCw, Moon, Dumbbell,
+  Gift, Activity, Brain, Loader2, RefreshCw, Moon, Dumbbell, ArrowUpDown,
 } from "lucide-react";
+import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
-import { getIdentity, getAiIdentityPlan } from "@/lib/profile.functions";
+import { getIdentity, getAiIdentityPlan, getPlanCompletions, togglePlanItem } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
@@ -20,8 +21,17 @@ const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | 
   mvp:              { label: "Match MVP",        icon: Trophy,   tone: "gold" },
   prayer:           { label: "Prayer logged",    icon: Sparkles, tone: "emerald" },
   streak_bonus:     { label: "Streak bonus",     icon: Flame,    tone: "gold" },
+  plan_complete:    { label: "Plan item done",   icon: Brain,    tone: "emerald" },
   manual:           { label: "Adjustment",       icon: Award,    tone: "emerald" },
 };
+const FEED_FILTERS: Array<{ key: string; label: string; reasons: string[] }> = [
+  { key: "all",      label: "All",       reasons: [] },
+  { key: "sessions", label: "Sessions",  reasons: ["session_joined", "session_attended"] },
+  { key: "hosting",  label: "Hosting",   reasons: ["session_hosted"] },
+  { key: "mvp",      label: "MVP",       reasons: ["mvp"] },
+  { key: "prayer",   label: "Prayer",    reasons: ["prayer", "streak_bonus"] },
+  { key: "plan",     label: "Plan",      reasons: ["plan_complete"] },
+];
 function Check(props: any) { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" {...props}><polyline points="20 6 9 17 4 12"/></svg>; }
 function timeAgo(iso: string) {
   const d = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -287,41 +297,7 @@ function ProfilePage() {
       <AiPlanCard />
 
       {/* ============ XP Activity Feed ============ */}
-      <h2 className="mt-6 px-5 font-display text-lg font-bold text-pearl">XP Activity</h2>
-      <p className="px-5 text-[12px] text-mist">Every action that built your identity.</p>
-      <section className="mx-5 mt-3 overflow-hidden rounded-3xl border border-border bg-card/60 backdrop-blur-xl">
-        {(data?.xpFeed?.length ?? 0) === 0 && (
-          <div className="px-5 py-6 text-center text-[12px] text-mist">
-            No XP yet — join or host a session to start your story.
-          </div>
-        )}
-        <ul className="divide-y divide-border/60">
-          {(data?.xpFeed ?? []).slice(0, 12).map((e: any) => {
-            const meta = REASON_META[e.reason] ?? REASON_META.manual;
-            const Icon = meta.icon;
-            return (
-              <li key={e.id} className="flex items-center gap-3 px-4 py-3">
-                <div className={cn(
-                  "grid h-9 w-9 place-items-center rounded-xl",
-                  meta.tone === "gold" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
-                )}>
-                  <Icon className="h-4 w-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="truncate font-display text-sm font-semibold text-pearl">{meta.label}</p>
-                  <p className="text-[11px] text-mist">{timeAgo(e.created_at)}</p>
-                </div>
-                <p className={cn(
-                  "font-mono text-sm font-bold",
-                  e.amount >= 0 ? "text-emerald-glow" : "text-destructive",
-                )}>
-                  {e.amount >= 0 ? "+" : ""}{e.amount} XP
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <XpActivityFeed events={data?.xpFeed ?? []} />
 
       {/* ============ Quick links ============ */}
       <section className="mx-5 mt-6 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">
@@ -369,15 +345,64 @@ function ProfilePage() {
 
 function AiPlanCard() {
   const { user } = useAuth();
+  const qc = useQueryClient();
   const fn = useServerFn(getAiIdentityPlan);
+  const completionsFn = useServerFn(getPlanCompletions);
+  const toggleFn = useServerFn(togglePlanItem);
+
   const { data, isFetching, refetch } = useQuery({
     queryKey: ["ai-plan", user?.id],
     queryFn: () => fn({}),
     enabled: !!user,
-    staleTime: 1000 * 60 * 60, // 1h
+    staleTime: 1000 * 60 * 60,
     refetchOnWindowFocus: false,
   });
+  const { data: completions } = useQuery({
+    queryKey: ["plan-completions", user?.id],
+    queryFn: () => completionsFn({}),
+    enabled: !!user,
+    staleTime: 30_000,
+  });
+  const doneSet = useMemo(() => {
+    const s = new Set<string>();
+    (completions?.items ?? []).forEach((it: any) => s.add(`${it.category}:${it.title}`));
+    return s;
+  }, [completions]);
+
+  const mutate = useMutation({
+    mutationFn: (vars: { category: "sport" | "deen" | "challenge"; title: string; done: boolean }) =>
+      toggleFn({ data: vars }),
+    onMutate: async (vars) => {
+      await qc.cancelQueries({ queryKey: ["plan-completions", user?.id] });
+      const prev = qc.getQueryData<any>(["plan-completions", user?.id]);
+      const items = (prev?.items ?? []).filter((it: any) => !(it.category === vars.category && it.title === vars.title));
+      if (vars.done) items.push({ category: vars.category, title: vars.title, completed_at: new Date().toISOString() });
+      qc.setQueryData(["plan-completions", user?.id], { ...(prev ?? { weekStart: "" }), items });
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["plan-completions", user?.id], ctx.prev);
+      toast.error("Could not save");
+    },
+    onSuccess: (_d, vars) => {
+      if (vars.done) toast.success("Logged. XP added.");
+      qc.invalidateQueries({ queryKey: ["identity", user?.id] });
+    },
+  });
+
   const plan = data?.plan as any;
+  const sport = (plan?.sport ?? []) as Array<{ title: string; detail: string }>;
+  const deen = (plan?.deen ?? []) as Array<{ title: string; detail: string }>;
+  const totalItems = sport.length + deen.length + (plan?.challenge ? 1 : 0);
+  const doneItems =
+    sport.filter((it) => doneSet.has(`sport:${it.title}`)).length +
+    deen.filter((it) => doneSet.has(`deen:${it.title}`)).length +
+    (plan?.challenge && doneSet.has(`challenge:${plan.challenge.title}`) ? 1 : 0);
+  const progressPct = totalItems ? Math.round((doneItems / totalItems) * 100) : 0;
+
+  const onToggle = (category: "sport" | "deen" | "challenge", title: string, currentlyDone: boolean) => {
+    mutate.mutate({ category, title, done: !currentlyDone });
+  };
 
   return (
     <section className="mx-5 mt-6">
@@ -425,30 +450,82 @@ function AiPlanCard() {
           </div>
         </div>
 
+        {plan && totalItems > 0 && (
+          <div className="mt-4">
+            <div className="flex items-baseline justify-between">
+              <p className="font-display text-[10px] uppercase tracking-[0.28em] text-mist">Weekly progress</p>
+              <p className="font-mono text-[11px] text-pearl/80">{doneItems}<span className="text-mist">/{totalItems}</span></p>
+            </div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full border border-border/60 bg-background/60">
+              <motion.div
+                className="h-full rounded-full"
+                style={{ background: "linear-gradient(90deg, var(--emerald-core), var(--emerald-glow), var(--gold))" }}
+                initial={{ width: 0 }} animate={{ width: `${progressPct}%` }} transition={{ duration: 0.8 }}
+              />
+            </div>
+          </div>
+        )}
+
         {plan && (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <PlanColumn title="Sport" icon={Dumbbell} tone="emerald" items={plan.sport ?? []} />
-            <PlanColumn title="Deen" icon={Moon} tone="gold" items={plan.deen ?? []} />
+            <PlanColumn title="Sport" icon={Dumbbell} tone="emerald" category="sport" items={sport} doneSet={doneSet} onToggle={onToggle} />
+            <PlanColumn title="Deen" icon={Moon} tone="gold" category="deen" items={deen} doneSet={doneSet} onToggle={onToggle} />
           </div>
         )}
 
         {plan?.challenge && (
-          <div className="mt-4 flex items-center gap-3 rounded-2xl border border-gold/40 bg-gold/10 p-3">
+          <button
+            type="button"
+            onClick={() => onToggle("challenge", plan.challenge.title, doneSet.has(`challenge:${plan.challenge.title}`))}
+            className={cn(
+              "mt-4 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition",
+              doneSet.has(`challenge:${plan.challenge.title}`)
+                ? "border-gold bg-gold/20"
+                : "border-gold/40 bg-gold/10 hover:bg-gold/15",
+            )}
+          >
+            <CheckBox checked={doneSet.has(`challenge:${plan.challenge.title}`)} tone="gold" />
             <Trophy className="h-5 w-5 text-gold" />
             <div className="flex-1 min-w-0">
               <p className="font-display text-sm font-bold text-pearl">{plan.challenge.title}</p>
               <p className="text-[11px] text-mist">Reward: <span className="text-gold font-semibold">+{plan.challenge.xp_target} XP</span></p>
             </div>
-          </div>
+          </button>
         )}
       </motion.div>
     </section>
   );
 }
 
+function CheckBox({ checked, tone }: { checked: boolean; tone: "emerald" | "gold" }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "grid h-5 w-5 shrink-0 place-items-center rounded-md border transition",
+        checked
+          ? tone === "gold"
+            ? "border-gold bg-gold text-onyx"
+            : "border-emerald-glow bg-emerald-glow text-onyx"
+          : "border-border bg-background/60 text-transparent",
+      )}
+    >
+      <Check className="h-3 w-3" />
+    </span>
+  );
+}
+
 function PlanColumn({
-  title, icon: Icon, tone, items,
-}: { title: string; icon: any; tone: "emerald" | "gold"; items: Array<{ title: string; detail: string }> }) {
+  title, icon: Icon, tone, category, items, doneSet, onToggle,
+}: {
+  title: string;
+  icon: any;
+  tone: "emerald" | "gold";
+  category: "sport" | "deen";
+  items: Array<{ title: string; detail: string }>;
+  doneSet: Set<string>;
+  onToggle: (category: "sport" | "deen" | "challenge", title: string, currentlyDone: boolean) => void;
+}) {
   return (
     <div className="rounded-2xl border border-border/70 bg-background/40 p-3">
       <div className={cn(
@@ -458,16 +535,122 @@ function PlanColumn({
         <Icon className="h-3 w-3" /> {title}
       </div>
       <ul className="space-y-2">
-        {items.map((it, i) => (
-          <li key={i} className="rounded-xl bg-card/60 p-2.5">
-            <p className="font-display text-[12px] font-semibold text-pearl">{it.title}</p>
-            <p className="text-[11px] leading-relaxed text-mist">{it.detail}</p>
-          </li>
-        ))}
+        {items.map((it, i) => {
+          const done = doneSet.has(`${category}:${it.title}`);
+          return (
+            <li key={i}>
+              <button
+                type="button"
+                onClick={() => onToggle(category, it.title, done)}
+                className={cn(
+                  "flex w-full items-start gap-2 rounded-xl p-2.5 text-left transition",
+                  done ? "bg-emerald-core/15" : "bg-card/60 hover:bg-card",
+                )}
+              >
+                <CheckBox checked={done} tone={tone} />
+                <div className="min-w-0 flex-1">
+                  <p className={cn("font-display text-[12px] font-semibold", done ? "text-pearl/60 line-through" : "text-pearl")}>{it.title}</p>
+                  <p className={cn("text-[11px] leading-relaxed", done ? "text-mist/60" : "text-mist")}>{it.detail}</p>
+                </div>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
 }
+
+function XpActivityFeed({ events }: { events: any[] }) {
+  const [filter, setFilter] = useState("all");
+  const [sort, setSort] = useState<"newest" | "oldest">("newest");
+  const visible = useMemo(() => {
+    const f = FEED_FILTERS.find((x) => x.key === filter)!;
+    let list = f.reasons.length === 0 ? events : events.filter((e) => f.reasons.includes(e.reason));
+    list = [...list].sort((a, b) =>
+      sort === "newest"
+        ? new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        : new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+    );
+    return list.slice(0, 30);
+  }, [events, filter, sort]);
+
+  return (
+    <>
+      <div className="mt-6 flex items-end justify-between gap-3 px-5">
+        <div>
+          <h2 className="font-display text-lg font-bold text-pearl">XP Activity</h2>
+          <p className="text-[12px] text-mist">Every action that built your identity.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSort((s) => (s === "newest" ? "oldest" : "newest"))}
+          className="flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist hover:text-pearl"
+          aria-label="Toggle sort"
+        >
+          <ArrowUpDown className="h-3 w-3" /> {sort}
+        </button>
+      </div>
+
+      <div className="mt-3 flex gap-2 overflow-x-auto px-5 pb-1">
+        {FEED_FILTERS.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            onClick={() => setFilter(f.key)}
+            className={cn(
+              "shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] transition",
+              filter === f.key
+                ? "border-emerald-glow bg-emerald-core/20 text-emerald-glow"
+                : "border-border bg-card/40 text-mist hover:text-pearl",
+            )}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      <section className="mx-5 mt-3 overflow-hidden rounded-3xl border border-border bg-card/60 backdrop-blur-xl">
+        {visible.length === 0 && (
+          <div className="px-5 py-6 text-center text-[12px] text-mist">
+            No XP yet for this filter.
+          </div>
+        )}
+        <ul className="divide-y divide-border/60">
+          {visible.map((e: any) => {
+            const meta = REASON_META[e.reason] ?? REASON_META.manual;
+            const Icon = meta.icon;
+            const subtitle = e.metadata?.title as string | undefined;
+            return (
+              <li key={e.id} className="flex items-center gap-3 px-4 py-3">
+                <div className={cn(
+                  "grid h-9 w-9 place-items-center rounded-xl",
+                  meta.tone === "gold" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
+                )}>
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="truncate font-display text-sm font-semibold text-pearl">{meta.label}</p>
+                  <p className="truncate text-[11px] text-mist">
+                    {subtitle ? <span className="text-pearl/70">{subtitle} · </span> : null}
+                    {timeAgo(e.created_at)}
+                  </p>
+                </div>
+                <p className={cn(
+                  "font-mono text-sm font-bold",
+                  e.amount >= 0 ? "text-emerald-glow" : "text-destructive",
+                )}>
+                  {e.amount >= 0 ? "+" : ""}{e.amount} XP
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </>
+  );
+}
+
 
 function Ring({
   label, value, suffix, tone, icon: Icon,
