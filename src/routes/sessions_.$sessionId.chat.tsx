@@ -735,7 +735,7 @@ function ChatPage() {
           {/* Participant avatar row */}
           {participantList.length > 0 && (
             <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-              {participantList.slice(0, 12).map((p) => (
+              {participantList.slice(0, participantsVisible).map((p) => (
                 <div
                   key={p.user_id}
                   className="relative flex shrink-0 flex-col items-center gap-0.5"
@@ -750,7 +750,12 @@ function ChatPage() {
                     )}
                   >
                     {p.avatar_url ? (
-                      <img src={p.avatar_url} alt="" className="h-full w-full object-cover" />
+                      <img
+                        src={p.avatar_url}
+                        alt=""
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
                     ) : (
                       (p.display_name?.[0] ?? "?").toUpperCase()
                     )}
@@ -762,10 +767,15 @@ function ChatPage() {
                   </div>
                 </div>
               ))}
-              {participantList.length > 12 && (
-                <span className="shrink-0 rounded-full bg-white/[0.06] px-2 py-1 text-[9px] font-bold text-mist">
-                  +{participantList.length - 12}
-                </span>
+              {participantList.length > participantsVisible && (
+                <button
+                  type="button"
+                  onClick={() => setParticipantsVisible((n) => n + 12)}
+                  className="shrink-0 rounded-full bg-white/[0.06] px-2 py-1 text-[9px] font-bold text-mist transition hover:bg-white/[0.12] active:scale-95"
+                  aria-label={`Show ${participantList.length - participantsVisible} more participants`}
+                >
+                  +{participantList.length - participantsVisible}
+                </button>
               )}
             </div>
           )}
