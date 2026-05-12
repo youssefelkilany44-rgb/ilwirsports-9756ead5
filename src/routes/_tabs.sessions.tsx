@@ -793,7 +793,6 @@ function SessionsList({
           return (
             <div
               key={s.id}
-              data-fab-avoid
               data-index={vi.index}
               ref={rowVirtualizer.measureElement}
               className="absolute inset-x-0 pb-3"
