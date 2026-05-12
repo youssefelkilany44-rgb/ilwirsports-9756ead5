@@ -242,23 +242,6 @@ export function SessionDetailPage() {
     }
   }
 
-  const requestAccessFn = useServerFn(requestSessionAccess);
-  const cancelAccessFn = useServerFn(cancelSessionAccessRequest);
-  const getMyAccessReqFn = useServerFn(getMySessionAccessRequest);
-  const isPrivateAccess = (s as any).access === "private";
-
-  const { data: myAccessReq } = useQuery({
-    queryKey: ["my-access-request", sessionId, me?.id],
-    queryFn: () => getMyAccessReqFn({ data: { session_id: sessionId } }),
-    enabled: !!me?.id && isPrivateAccess && me?.id !== s.host_id,
-  });
-  const myReqStatus = (myAccessReq as any)?.status as
-    | "pending"
-    | "approved"
-    | "rejected"
-    | "cancelled"
-    | undefined;
-
   async function doRequestAccess() {
     setActing(true);
     try {
