@@ -29,7 +29,7 @@ import {
   voteSessionPoll,
 } from "@/lib/host-ops.functions";
 
-export const Route = createFileRoute("/sessions/$sessionId/host")({
+export const Route = createFileRoute("/sessions_/$sessionId/host")({
   beforeLoad: async ({ params }) => {
     if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getSession();
