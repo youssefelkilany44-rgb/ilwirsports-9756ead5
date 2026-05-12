@@ -184,11 +184,15 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
     }),
     mutationCache: new MutationCache({
       onError: (error, _vars, _ctx, mutation) => {
-        if (mutation.options.onError) return;
         if (isAuthError(error)) {
-          notify("Please sign in to continue.");
+          // Mark lapse so the root listener navigates to /login (after
+          // attempting a single silent session refresh) and short-circuits
+          // any in-flight queries. Toast + custom onError still run.
+          markAuthLapse();
+          if (!mutation.options.onError) notify("Please sign in to continue.");
           return;
         }
+        if (mutation.options.onError) return;
         notify(userMessage(error, "Action failed. Please try again."));
       },
     }),
