@@ -156,6 +156,22 @@ export function CinematicPaymentStage({
 
   return (
     <div className="space-y-4">
+      {showTimeline && (
+        <StatusTimeline
+          status={status}
+          step={step}
+          rejectionReason={rejectionReason}
+          onRequestRefund={() => setRefundOpen(true)}
+        />
+      )}
+      {hostMode && paymentRowId && (
+        <button
+          onClick={() => setHostRejectOpen(true)}
+          className="flex w-full items-center justify-center gap-2 rounded-full border border-destructive/40 bg-destructive/10 py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-destructive"
+        >
+          <XCircle className="h-3.5 w-3.5" /> Reject payment
+        </button>
+      )}
       <AnimatePresence mode="wait">
         {stage === "idle" && (
           <motion.div
