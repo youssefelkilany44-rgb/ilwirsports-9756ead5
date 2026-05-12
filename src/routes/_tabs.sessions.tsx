@@ -67,17 +67,66 @@ const FEE_OPTIONS = [
 ] as const;
 
 function SessionsPage() {
-  const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = Route.useSearch();
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: "/sessions" });
+  const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = search;
+
+  // Hydrate persisted filter state once (URL > localStorage > defaults).
+  const initial = useMemo(() => {
+    const persisted = loadPersistedSessionsState();
+    return {
+      fee: ((["any", "free", "paid"] as const).find((v) => v === search.fee) ?? persisted.fee) as
+        | "any"
+        | "free"
+        | "paid",
+      when: ((["any", "today", "tomorrow", "week"] as const).find((v) => v === search.when) ??
+        persisted.when) as "any" | "today" | "tomorrow" | "week",
+      query: typeof search.q === "string" ? search.q : persisted.query,
+      filters: {
+        ...persisted.filters,
+        ...(search.skill && ["beginner", "intermediate", "advanced", "pro"].includes(search.skill)
+          ? { skill: search.skill as any }
+          : {}),
+        ...(search.gender && ["male", "female", "any"].includes(search.gender)
+          ? { gender: search.gender as any }
+          : {}),
+        ...(search.visibility && ["public", "club", "any"].includes(search.visibility)
+          ? { visibility: search.visibility as any }
+          : {}),
+      },
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const geo = useGeoStore();
   const [sportId, setSportId] = useState<string | null>(null);
-  const [fee, setFee] = useState<"any" | "free" | "paid">("any");
-  const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">("any");
-  const [filters, setFilters] = useState<SessionsFilterValues>(DEFAULT_FILTERS);
+  const [fee, setFee] = useState<"any" | "free" | "paid">(initial.fee);
+  const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">(initial.when);
+  const [filters, setFilters] = useState<SessionsFilterValues>(initial.filters);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initial.query);
   const [showMap, setShowMap] = useState(false);
   const distancePrefs = useDistanceStore();
   const highlightRef = useRef<HTMLDivElement | null>(null);
+
+  // Persist filter state across navigation + refresh:
+  //  - localStorage holds the full advanced filter object
+  //  - URL holds the shareable subset so a copied link reproduces the view
+  useEffect(() => {
+    savePersistedSessionsState({ filters, fee, when, query, showMap });
+    const next: Record<string, string | undefined> = {
+      ...search,
+      fee: fee === "any" ? undefined : fee,
+      when: when === "any" ? undefined : when,
+      q: query ? query : undefined,
+      skill: filters.skill === "any" ? undefined : filters.skill,
+      gender: filters.gender === "any" ? undefined : filters.gender,
+      visibility: filters.visibility === "any" ? undefined : filters.visibility,
+    };
+    Object.keys(next).forEach((k) => next[k] === undefined && delete next[k]);
+    void navigate({ search: next as any, replace: true, resetScroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters, fee, when, query, showMap]);
 
   // Mirror the sheet's distance display picks into the global distance store
   // so cards format their distance the same way.
