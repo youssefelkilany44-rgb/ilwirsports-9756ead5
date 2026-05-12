@@ -276,10 +276,11 @@ function OnboardingPage() {
       return;
     }
 
+    // Ensure the public profile row exists before touching the private one
+    // (profiles_private.id has a FK to profiles.id).
     const { error: pErr } = await supabase
       .from("profiles")
-      .update({ onboarded: true })
-      .eq("id", userId);
+      .upsert({ id: userId, onboarded: true }, { onConflict: "id" });
     if (pErr) {
       completing.current = false;
       setBusy(false);
