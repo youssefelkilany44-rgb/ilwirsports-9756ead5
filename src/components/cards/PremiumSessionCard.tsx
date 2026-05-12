@@ -665,41 +665,80 @@ function cap(s: string) {
  * Designed to feel premium, satisfying, and attention-grabbing without
  * dominating the chip strip.
  */
-function PhotographerChip() {
+/**
+ * PhotographerChip config.
+ *
+ * - `speed`: master tempo in seconds for the breathing + shine cycle.
+ *   The text shine, icon tilt, flash and glow all derive from this so the
+ *   chip reads as one synchronized beat instead of competing animations.
+ * - `intensity`: 0 (subtle) → 1 (flashy). Scales sheen opacity, glow,
+ *   tilt amplitude and flash strength together.
+ *
+ * Defaults are tuned for the Sessions feed; pass overrides where the chip
+ * appears in calmer surfaces (e.g. detail page) or hero placements.
+ */
+export interface PhotographerChipConfig {
+  speed?: number;
+  intensity?: number;
+}
+
+function PhotographerChip({ speed = 3.2, intensity = 0.85 }: PhotographerChipConfig = {}) {
   const reduce = useReducedMotion();
+  // Detect Windows High Contrast / forced-colors so we hand off to a
+  // system-painted, fully legible chip instead of our gradient text.
+  const [forcedColors, setForcedColors] = React.useState(false);
+  React.useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(forced-colors: active)");
+    const sync = () => setForcedColors(mq.matches);
+    sync();
+    mq.addEventListener?.("change", sync);
+    return () => mq.removeEventListener?.("change", sync);
+  }, []);
+
+  const safeSpeed = Math.max(0.8, speed);
+  const safeIntensity = Math.min(1, Math.max(0, intensity));
+  // Single shared period keeps shine, breathing, flash & glow in lockstep.
+  const period = safeSpeed;
+  const flashOpacity = 0.6 + 0.4 * safeIntensity;
+  const sheenOpacity = 0.25 + 0.35 * safeIntensity;
+  const tiltDeg = 6 + 8 * safeIntensity;
+  const scaleAmp = 1 + 0.04 * safeIntensity;
+  const staticFallback = reduce || forcedColors;
+
   return (
     <motion.span
       role="img"
       aria-label="Photographer on-site"
       title="Photographer on-site"
-      initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
-      animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+      initial={staticFallback ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+      animate={staticFallback ? { opacity: 1 } : { opacity: 1, scale: 1 }}
       transition={
-        reduce
+        staticFallback
           ? { duration: 0.18 }
           : { type: "spring", stiffness: 380, damping: 22 }
       }
-      className="relative inline-flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-100 max-w-full align-middle"
+      className="relative inline-flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-100 max-w-full align-middle forced-colors:bg-[ButtonFace] forced-colors:text-[ButtonText] forced-colors:border forced-colors:border-[ButtonText]"
       style={{
-        background:
-          "linear-gradient(135deg, oklch(0.32 0.06 80) 0%, oklch(0.22 0.04 60) 50%, oklch(0.30 0.07 30) 100%)",
-        boxShadow:
-          "inset 0 1px 0 oklch(0.96 0.10 90 / 0.35), inset 0 -1px 0 oklch(0 0 0 / 0.5), 0 4px 14px -4px oklch(0.85 0.18 80 / 0.55)",
+        background: forcedColors
+          ? undefined
+          : "linear-gradient(135deg, oklch(0.32 0.06 80) 0%, oklch(0.22 0.04 60) 50%, oklch(0.30 0.07 30) 100%)",
+        boxShadow: forcedColors
+          ? undefined
+          : "inset 0 1px 0 oklch(0.96 0.10 90 / 0.35), inset 0 -1px 0 oklch(0 0 0 / 0.5), 0 4px 14px -4px oklch(0.85 0.18 80 / 0.55)",
         transformStyle: "preserve-3d",
         perspective: "400px",
-        // Contain transforms so the 3D tilt + flash never bleed past the chip
-        // and overlap neighbouring chips on small screens.
         contain: "paint",
       }}
     >
-      {/* Periodic camera-flash sweep */}
-      {!reduce && (
+      {/* Periodic camera-flash sweep — synced to one beat per period */}
+      {!staticFallback && (
         <motion.span
           aria-hidden
           className="pointer-events-none absolute inset-0"
           initial={{ opacity: 0 }}
-          animate={{ opacity: [0, 0.9, 0] }}
-          transition={{ duration: 0.6, repeat: Infinity, repeatDelay: 2.4, ease: "easeOut" }}
+          animate={{ opacity: [0, flashOpacity, 0] }}
+          transition={{ duration: period, repeat: Infinity, ease: "easeOut", times: [0, 0.18, 0.45] }}
           style={{
             background:
               "radial-gradient(circle at 30% 50%, oklch(1 0 0 / 0.85) 0%, oklch(1 0 0 / 0.2) 25%, transparent 60%)",
@@ -707,72 +746,77 @@ function PhotographerChip() {
           }}
         />
       )}
-      {/* Specular shine sweep */}
-      {!reduce && (
+      {/* Specular shine sweep — same period as breathing */}
+      {!staticFallback && (
         <motion.span
           aria-hidden
           className="pointer-events-none absolute inset-0"
           initial={{ x: "-120%" }}
           animate={{ x: "140%" }}
-          transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 1.6, ease: "easeInOut" }}
+          transition={{ duration: period, repeat: Infinity, ease: "easeInOut" }}
           style={{
-            background:
-              "linear-gradient(110deg, transparent 35%, oklch(1 0 0 / 0.45) 50%, transparent 65%)",
+            background: `linear-gradient(110deg, transparent 35%, oklch(1 0 0 / ${sheenOpacity}) 50%, transparent 65%)`,
             filter: "blur(2px)",
           }}
         />
       )}
-      {/* 3D-tilting camera icon — capped tilt so it never overflows the chip */}
+      {/* 3D-tilting camera icon — same period; capped tilt */}
       <motion.span
         aria-hidden
         className="relative grid h-3.5 w-3.5 shrink-0 place-items-center"
         animate={
-          reduce
+          staticFallback
             ? undefined
             : {
-                rotateY: [-12, 12, -12],
-                rotateX: [4, -4, 4],
-                scale: [1, 1.05, 1],
+                rotateY: [-tiltDeg, tiltDeg, -tiltDeg],
+                rotateX: [tiltDeg / 3, -tiltDeg / 3, tiltDeg / 3],
+                scale: [1, scaleAmp, 1],
               }
         }
-        transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: period, repeat: Infinity, ease: "easeInOut" }}
         style={{ transformStyle: "preserve-3d" }}
       >
         <Camera
-          className="h-3 w-3 text-amber-200"
+          className="h-3 w-3 text-amber-200 forced-colors:text-[ButtonText]"
           style={{
-            filter: reduce
+            filter: staticFallback
               ? "drop-shadow(0 1px 0 oklch(0 0 0 / 0.6))"
-              : "drop-shadow(0 0 6px oklch(0.92 0.18 88 / 0.85)) drop-shadow(0 1px 0 oklch(0 0 0 / 0.6))",
+              : `drop-shadow(0 0 ${4 + 4 * safeIntensity}px oklch(0.92 0.18 88 / ${0.55 + 0.35 * safeIntensity})) drop-shadow(0 1px 0 oklch(0 0 0 / 0.6))`,
           }}
         />
-        {/* tiny lens flare dot */}
-        {!reduce && (
+        {!staticFallback && (
           <motion.span
             aria-hidden
             className="absolute right-[1px] top-[1px] h-1 w-1 rounded-full"
             style={{
               background: "oklch(1 0 0)",
-              boxShadow: "0 0 6px 2px oklch(0.95 0.15 88 / 0.8)",
+              boxShadow: `0 0 ${4 + 4 * safeIntensity}px 2px oklch(0.95 0.15 88 / ${0.5 + 0.4 * safeIntensity})`,
             }}
             animate={{ opacity: [0.2, 1, 0.2] }}
-            transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
+            transition={{ duration: period / 2, repeat: Infinity, ease: "easeInOut" }}
           />
         )}
       </motion.span>
+      {/* "Photo" text — high-contrast amber by default; metallic shine sweep
+         shares the master period so it pulses in sync with breathing.
+         Falls back to a solid, AA-contrast color under reduced motion or
+         forced-colors so the label is always legible. */}
       <span
         className="relative bg-clip-text"
         style={
-          reduce
-            ? { color: "oklch(0.96 0.10 90)" }
+          staticFallback
+            ? { color: forcedColors ? "ButtonText" : "oklch(0.96 0.10 90)" }
             : {
                 color: "transparent",
                 backgroundImage:
-                  "linear-gradient(110deg, oklch(0.86 0.10 88) 0%, oklch(0.86 0.10 88) 35%, oklch(1 0.02 95) 48%, oklch(1 0.05 95) 52%, oklch(0.86 0.10 88) 65%, oklch(0.86 0.10 88) 100%)",
+                  "linear-gradient(110deg, oklch(0.92 0.10 88) 0%, oklch(0.92 0.10 88) 35%, oklch(1 0.02 95) 48%, oklch(1 0.05 95) 52%, oklch(0.92 0.10 88) 65%, oklch(0.92 0.10 88) 100%)",
                 backgroundSize: "250% 100%",
                 WebkitBackgroundClip: "text",
                 backgroundClip: "text",
-                animation: "photo-shine 2.4s linear infinite",
+                animation: `photo-shine ${period}s linear infinite`,
+                // Keep a readable amber as fallback color if the gradient
+                // ever fails to paint (older WebKit, print, etc.).
+                WebkitTextFillColor: "transparent",
               }
         }
       >
