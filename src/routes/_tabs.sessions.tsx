@@ -24,6 +24,8 @@ import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
+import { SessionChatShortcut } from "@/components/sessions/SessionChatShortcut";
+import { useSessionsUnread } from "@/lib/session-unread";
 import {
   SessionsFilterSheet,
   DEFAULT_FILTERS,
