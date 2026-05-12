@@ -717,6 +717,8 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
   const [enabled, setEnabled] = useState<boolean>(profile?.reminders_enabled ?? true);
   const [frequency, setFrequency] = useState<"daily" | "once">(profile?.reminder_frequency ?? "daily");
   const [expiryDays, setExpiryDays] = useState<number>(profile?.expiry_alert_days ?? 7);
+  const [expiryAlertsEnabled, setExpiryAlertsEnabled] = useState<boolean>(profile?.reward_expiry_alerts_enabled ?? true);
+  const [expiryChannel, setExpiryChannel] = useState<"in_app" | "email" | "push">(profile?.expiry_alert_channel ?? "in_app");
 
   useEffect(() => {
     if (!profile) return;
@@ -725,17 +727,22 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
     setEnabled(profile.reminders_enabled ?? true);
     setFrequency(profile.reminder_frequency ?? "daily");
     setExpiryDays(profile.expiry_alert_days ?? 7);
+    setExpiryAlertsEnabled(profile.reward_expiry_alerts_enabled ?? true);
+    setExpiryChannel(profile.expiry_alert_channel ?? "in_app");
   }, [profile, browserTz]);
 
   const save = useMutation({
     mutationFn: () => fn({ data: {
       reminder_time: time, reminder_timezone: tz, reminders_enabled: enabled,
       reminder_frequency: frequency, expiry_alert_days: expiryDays,
+      reward_expiry_alerts_enabled: expiryAlertsEnabled,
+      expiry_alert_channel: expiryChannel,
     } }),
     onSuccess: (r: any) => {
       if (r?.ok === false) toast.error(r.error ?? "Could not save");
       else {
         toast.success("Reminder settings saved");
+        setNowTick(Date.now()); // refresh "next reminder" preview immediately
         qc.invalidateQueries({ queryKey: ["identity", user?.id] });
       }
     },
