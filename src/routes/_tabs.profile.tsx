@@ -571,19 +571,38 @@ function PlanColumn({
   );
 }
 
-function XpActivityFeed({ events }: { events: any[] }) {
+function XpActivityFeed() {
+  const { user } = useAuth();
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState<"newest" | "oldest">("newest");
-  const visible = useMemo(() => {
-    const f = FEED_FILTERS.find((x) => x.key === filter)!;
-    let list = f.reasons.length === 0 ? events : events.filter((e) => f.reasons.includes(e.reason));
-    list = [...list].sort((a, b) =>
-      sort === "newest"
-        ? new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        : new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-    );
-    return list.slice(0, 30);
-  }, [events, filter, sort]);
+  const fn = useServerFn(getXpFeedPage);
+  const reasons = FEED_FILTERS.find((x) => x.key === filter)?.reasons ?? [];
+
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useInfiniteQuery({
+    queryKey: ["xp-feed", user?.id, filter, sort],
+    enabled: !!user,
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
+      fn({ data: { cursor: pageParam, limit: 30, reasons: reasons.length ? reasons : null, sort } }),
+    getNextPageParam: (last) => last.nextCursor,
+    staleTime: 15_000,
+  });
+
+  const items = useMemo(
+    () => (data?.pages ?? []).flatMap((p: any) => p.items ?? []),
+    [data],
+  );
+
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasNextPage) return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting && !isFetchingNextPage) fetchNextPage();
+    }, { rootMargin: "200px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return (
     <>
@@ -621,13 +640,14 @@ function XpActivityFeed({ events }: { events: any[] }) {
       </div>
 
       <section className="mx-5 mt-3 overflow-hidden rounded-3xl border border-border bg-card/60 backdrop-blur-xl">
-        {visible.length === 0 && (
-          <div className="px-5 py-6 text-center text-[12px] text-mist">
-            No XP yet for this filter.
-          </div>
+        {isLoading && (
+          <div className="px-5 py-6 text-center text-[12px] text-mist">Loading…</div>
+        )}
+        {!isLoading && items.length === 0 && (
+          <div className="px-5 py-6 text-center text-[12px] text-mist">No XP yet for this filter.</div>
         )}
         <ul className="divide-y divide-border/60">
-          {visible.map((e: any) => {
+          {items.map((e: any) => {
             const meta = REASON_META[e.reason] ?? REASON_META.manual;
             const Icon = meta.icon;
             const subtitle = e.metadata?.title as string | undefined;
@@ -656,10 +676,134 @@ function XpActivityFeed({ events }: { events: any[] }) {
             );
           })}
         </ul>
+        <div ref={sentinelRef} />
+        {hasNextPage && (
+          <div className="flex items-center justify-center px-4 py-4">
+            {isFetchingNextPage ? (
+              <Loader2 className="h-4 w-4 animate-spin text-mist" />
+            ) : (
+              <button
+                onClick={() => fetchNextPage()}
+                className="rounded-full border border-border bg-card/60 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist hover:text-pearl"
+              >
+                Load more
+              </button>
+            )}
+          </div>
+        )}
+        {!hasNextPage && items.length > 0 && (
+          <div className="px-4 py-3 text-center text-[10px] uppercase tracking-[0.22em] text-mist/60">End of feed</div>
+        )}
       </section>
     </>
   );
 }
+
+function ReminderSettingsCard({ profile }: { profile: any }) {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const fn = useServerFn(updateReminderSettings);
+  const browserTz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC";
+
+  const [time, setTime] = useState<string>(profile?.reminder_time?.slice(0, 5) ?? "09:00");
+  const [tz, setTz] = useState<string>(profile?.reminder_timezone ?? browserTz);
+  const [enabled, setEnabled] = useState<boolean>(profile?.reminders_enabled ?? true);
+
+  useEffect(() => {
+    if (!profile) return;
+    setTime(profile.reminder_time?.slice(0, 5) ?? "09:00");
+    setTz(profile.reminder_timezone ?? browserTz);
+    setEnabled(profile.reminders_enabled ?? true);
+  }, [profile, browserTz]);
+
+  const save = useMutation({
+    mutationFn: () => fn({ data: { reminder_time: time, reminder_timezone: tz, reminders_enabled: enabled } }),
+    onSuccess: (r: any) => {
+      if (r?.ok === false) toast.error(r.error ?? "Could not save");
+      else {
+        toast.success("Reminder settings saved");
+        qc.invalidateQueries({ queryKey: ["identity", user?.id] });
+      }
+    },
+    onError: () => toast.error("Could not save"),
+  });
+
+  // Common timezone shortlist; user can also paste any IANA tz.
+  const tzOptions = useMemo(() => {
+    const base = [
+      "UTC", "Asia/Kuala_Lumpur", "Asia/Singapore", "Asia/Jakarta", "Asia/Dubai",
+      "Asia/Karachi", "Asia/Riyadh", "Asia/Istanbul", "Europe/London", "Europe/Paris",
+      "America/New_York", "America/Los_Angeles", "Australia/Sydney",
+    ];
+    if (browserTz && !base.includes(browserTz)) base.unshift(browserTz);
+    return base;
+  }, [browserTz]);
+
+  return (
+    <section className="mx-5 mt-6">
+      <div className="mb-2 flex items-center gap-2 px-1">
+        <Bell className="h-4 w-4 text-emerald-glow" />
+        <h2 className="font-display text-lg font-bold text-pearl">Daily reminder</h2>
+      </div>
+      <div className="rounded-3xl border border-border bg-card/60 p-4 backdrop-blur-xl">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="font-display text-sm font-semibold text-pearl">Weekly Sport &amp; Deen nudge</p>
+            <p className="text-[11px] text-mist">Sent once per day at your local time.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEnabled((e) => !e)}
+            className={cn(
+              "relative h-6 w-11 rounded-full border transition",
+              enabled ? "border-emerald-glow bg-emerald-core/40" : "border-border bg-background/60",
+            )}
+            aria-pressed={enabled}
+          >
+            <span className={cn(
+              "absolute top-0.5 h-4 w-4 rounded-full bg-pearl transition-all",
+              enabled ? "left-6" : "left-0.5",
+            )} />
+          </button>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">Time</span>
+            <input
+              type="time"
+              value={time}
+              disabled={!enabled}
+              onChange={(e) => setTime(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-border bg-background/60 px-3 py-2 font-mono text-sm text-pearl disabled:opacity-50"
+            />
+          </label>
+          <label className="block">
+            <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">Timezone</span>
+            <select
+              value={tz}
+              disabled={!enabled}
+              onChange={(e) => setTz(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-border bg-background/60 px-2 py-2 text-sm text-pearl disabled:opacity-50"
+            >
+              {tzOptions.map((z) => <option key={z} value={z}>{z}</option>)}
+            </select>
+          </label>
+        </div>
+
+        <button
+          onClick={() => save.mutate()}
+          disabled={save.isPending}
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-emerald px-4 py-2.5 font-display text-xs font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft disabled:opacity-60"
+        >
+          {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bell className="h-3.5 w-3.5" />}
+          Save reminder
+        </button>
+      </div>
+    </section>
+  );
+}
+
 
 
 function Ring({
