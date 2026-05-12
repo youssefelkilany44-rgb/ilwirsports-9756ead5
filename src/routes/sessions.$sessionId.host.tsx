@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -39,6 +39,25 @@ export const Route = createFileRoute("/sessions/$sessionId/host")({
   component: HostDashboard,
 });
 
+function getHostDashboardErrorMessage(error: unknown) {
+  if (error instanceof Response) {
+    if (error.status === 401) return "Please sign in again to open Host Operations.";
+    if (error.status === 403) return "Only the session host can open Host Operations.";
+    return "Host Operations is unavailable right now. Please try again.";
+  }
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (!message || message === "[object Response]") {
+    return "Host Operations is unavailable right now. Please try again.";
+  }
+  if (message.toLowerCase().includes("not the host")) {
+    return "Only the session host can open Host Operations.";
+  }
+  if (message.toLowerCase().includes("session not found")) {
+    return "This session could not be found or is no longer available.";
+  }
+  return message;
+}
+
 function HostDashboard() {
   const { sessionId } = Route.useParams();
   const fn = useServerFn(getHostDashboard);
@@ -53,9 +72,14 @@ function HostDashboard() {
     "overview",
   );
 
+  useEffect(() => {
+    if (!error) return;
+    toast.error(getHostDashboardErrorMessage(error));
+  }, [error]);
+
   if (error) {
     return (
-      <ErrorShell sessionId={sessionId} message={(error as Error).message} />
+      <ErrorShell sessionId={sessionId} message={getHostDashboardErrorMessage(error)} />
     );
   }
 
