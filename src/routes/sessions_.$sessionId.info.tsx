@@ -452,6 +452,40 @@ function SessionInfoPage() {
 
           {/* Status timeline */}
           <StatusTimeline stage={stage} />
+
+          {/* Live "starts in" countdown */}
+          {!isLive && !isCompleted && diffMs != null && diffMs > 0 && (
+            <div className="mt-4 rounded-2xl border border-[var(--gold)]/20 bg-gradient-to-br from-[var(--gold)]/10 to-transparent p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
+                Starts in
+              </p>
+              <p className="mt-1 font-display text-2xl text-pearl tracking-tight tabular-nums">
+                {formatLiveCountdown(diffMs)}
+              </p>
+              {tzLabel && (
+                <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist">
+                  Your local time · {tzLabel}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Waitlist position banner */}
+          {onWaitlist && myWaitlistPosition != null && (
+            <div className="mt-3 flex items-center gap-3 rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/10 p-3">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--gold)]/20 text-[var(--gold)] font-display text-lg font-bold tabular-nums">
+                #{myWaitlistPosition}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[var(--gold)]">
+                  You're on the waitlist
+                </p>
+                <p className="mt-0.5 text-xs text-pearl">
+                  Position {myWaitlistPosition} of {waitlist.length} · we'll bump you up automatically.
+                </p>
+              </div>
+            </div>
+          )}
         </motion.section>
 
         {/* Detail tiles */}
@@ -464,7 +498,7 @@ function SessionInfoPage() {
           />
           <DetailTile
             icon={Clock}
-            label="Start"
+            label={tzLabel ? `Start · ${tzLabel.split(" · ")[0]}` : "Start"}
             value={timeStr ?? "—"}
             accent="gold"
           />
