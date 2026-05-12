@@ -1,6 +1,20 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Send, Loader2, Lock, Trash2, ArrowDown } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ArrowLeft,
+  Send,
+  Loader2,
+  Lock,
+  Trash2,
+  ArrowDown,
+  Radio,
+  Clock,
+  MapPin,
+  Users,
+  Crown,
+  Sparkles,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AttachmentMenu } from "@/components/chat/AttachmentMenu";
@@ -50,6 +64,15 @@ function ChatPage() {
   const [meId, setMeId] = useState<string | null>(null);
   const [meName, setMeName] = useState<string>("You");
   const [sessionTitle, setSessionTitle] = useState<string>("Session Chat");
+  const [sessionMeta, setSessionMeta] = useState<{
+    start_at: string | null;
+    venue_name: string | null;
+    status: string | null;
+    host_id: string | null;
+    participants: number;
+    isHost: boolean;
+  }>({ start_at: null, venue_name: null, status: null, host_id: null, participants: 0, isHost: false });
+  const [now, setNow] = useState(() => Date.now());
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -62,9 +85,12 @@ function ChatPage() {
   const lastTypingSentRef = useRef(0);
   const { pickerFor, setPickerFor } = useReactionPicker();
 
-  // Keep typing list fresh (auto-expire)
+  // Keep typing list fresh + tick countdown
   useEffect(() => {
-    const id = setInterval(() => force((n) => n + 1), 1500);
+    const id = setInterval(() => {
+      force((n) => n + 1);
+      setNow(Date.now());
+    }, 1000);
     return () => clearInterval(id);
   }, []);
 
@@ -79,7 +105,7 @@ function ChatPage() {
 
       const { data: s } = await supabase
         .from("sessions")
-        .select("id, title, host_id")
+        .select("id, title, host_id, start_at, venue_name, status")
         .eq("id", sessionId)
         .maybeSingle();
       if (!active) return;
@@ -89,6 +115,22 @@ function ChatPage() {
         return;
       }
       setSessionTitle(s.title ?? "Session Chat");
+
+      // Participant count (best-effort)
+      const { count: pCount } = await supabase
+        .from("session_participants")
+        .select("user_id", { count: "exact", head: true })
+        .eq("session_id", sessionId)
+        .in("status", ["joined", "attended"]);
+
+      setSessionMeta({
+        start_at: s.start_at ?? null,
+        venue_name: s.venue_name ?? null,
+        status: s.status ?? null,
+        host_id: s.host_id ?? null,
+        participants: pCount ?? 0,
+        isHost: uid === s.host_id,
+      });
 
       let canAccess = uid === s.host_id;
       if (!canAccess && uid) {
@@ -539,21 +581,106 @@ function ChatPage() {
       .eq("user_id", meId!);
   }
 
+  const isLive = sessionMeta.status === "live";
+  const startMs = sessionMeta.start_at ? new Date(sessionMeta.start_at).getTime() : null;
+  const diffMs = startMs ? startMs - now : null;
+  const countdown = formatCountdown(diffMs);
+
   return (
-    <div className="flex min-h-screen flex-col bg-background pb-[calc(var(--bottom-nav-h)+76px)]">
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur">
-        <Link
-          to="/sessions/$sessionId"
-          params={{ sessionId }}
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-base font-bold text-pearl">
-            {sessionTitle}
-          </p>
-          <p className="text-[10px] uppercase tracking-[0.24em] text-mist">Session chat</p>
+    <div data-tab-accent="chats" className="relative flex min-h-screen flex-col bg-background pb-[calc(var(--bottom-nav-h)+76px)]">
+      {/* Ambient cinematic glow */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[120%] -translate-x-1/2 blur-3xl opacity-60"
+        style={{
+          background:
+            "radial-gradient(60% 60% at 50% 30%, color-mix(in oklab, var(--emerald-glow) 28%, transparent), transparent 70%)",
+        }}
+      />
+
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-background/70 backdrop-blur-xl">
+        <div className="relative px-3 pt-3 pb-2.5">
+          <div className="flex items-start gap-3">
+            <Link
+              to="/sessions/$sessionId"
+              params={{ sessionId }}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl backdrop-blur-xl transition active:scale-95"
+              aria-label="Back to session"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-mist">
+                  {sessionMeta.isHost ? "Host room" : "Squad room"}
+                </p>
+                {sessionMeta.isHost && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
+                    <Crown className="h-2.5 w-2.5" /> You
+                  </span>
+                )}
+              </div>
+              <h1 className="mt-0.5 truncate font-display text-lg font-bold text-pearl tracking-tight">
+                {sessionTitle}
+              </h1>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                {isLive ? (
+                  <motion.span
+                    initial={{ opacity: 0, y: -2 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="inline-flex items-center gap-1 rounded-full bg-[var(--emerald-core)]/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--emerald-glow)] ring-1 ring-[var(--emerald-glow)]/30"
+                  >
+                    <span className="relative inline-flex h-1.5 w-1.5">
+                      <span className="absolute inset-0 animate-ping rounded-full bg-[var(--emerald-glow)] opacity-70" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--emerald-glow)]" />
+                    </span>
+                    Live
+                  </motion.span>
+                ) : countdown ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-pearl ring-1 ring-white/10">
+                    <Clock className="h-2.5 w-2.5 text-[var(--gold)]" /> {countdown}
+                  </span>
+                ) : null}
+
+                {sessionMeta.venue_name && (
+                  <span className="inline-flex max-w-[150px] items-center gap-1 truncate rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-mist ring-1 ring-white/10">
+                    <MapPin className="h-2.5 w-2.5 shrink-0 text-[var(--emerald-glow)]" />
+                    <span className="truncate">{sessionMeta.venue_name}</span>
+                  </span>
+                )}
+
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-mist ring-1 ring-white/10">
+                  <Users className="h-2.5 w-2.5 text-pearl" /> {sessionMeta.participants}
+                </span>
+              </div>
+            </div>
+
+            <Link
+              to="/sessions/$sessionId"
+              params={{ sessionId }}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-[var(--gold)]/20 bg-gradient-to-br from-[var(--gold)]/[0.08] to-transparent text-[var(--gold)] backdrop-blur-xl transition active:scale-95"
+              aria-label="Session details"
+            >
+              <Sparkles className="h-4 w-4" />
+            </Link>
+          </div>
+
+          {/* Typing strip in header for high visibility */}
+          <AnimatePresence>
+            {typingNow.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--emerald-core)]/10 px-2.5 py-1 text-[10px] text-[var(--emerald-glow)]"
+              >
+                <Radio className="h-3 w-3 animate-pulse" />
+                {typingNow.slice(0, 2).join(", ")}
+                {typingNow.length > 2 ? ` +${typingNow.length - 2}` : ""} typing…
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </header>
 
@@ -580,8 +707,14 @@ function ChatPage() {
         <>
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
             {messages.length === 0 ? (
-              <div className="mt-16 text-center text-sm text-mist">
-                No messages yet. Say salam to your team.
+              <div className="mt-12 mx-auto max-w-sm rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.04] to-transparent backdrop-blur-xl px-6 py-10 text-center">
+                <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-[var(--emerald-core)]/40 to-[var(--gold)]/20 glow-emerald-sm">
+                  <Radio className="h-6 w-6 text-pearl" />
+                </div>
+                <h3 className="mt-4 font-display text-xl text-pearl">The room is open.</h3>
+                <p className="mt-1 text-sm text-mist">
+                  Drop a salam, share the game plan, or fire a voice note to ignite the squad.
+                </p>
               </div>
             ) : (
               <ul className="space-y-3">
@@ -718,53 +851,77 @@ function ChatPage() {
             <TypingDots names={typingNow} />
           </div>
 
-          {!atBottom && (
-            <button
-              type="button"
-              onClick={() => scrollToBottom("smooth")}
-              className="fixed bottom-[calc(var(--bottom-nav-h)+40px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-core/40 bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft transition active:scale-95"
-              aria-label="Scroll to newest message"
-            >
-              <ArrowDown className="h-3.5 w-3.5" />
-              {unreadCount > 0
-                ? `${unreadCount} new message${unreadCount > 1 ? "s" : ""}`
-                : "Jump to latest"}
-            </button>
-          )}
+          <AnimatePresence>
+            {!atBottom && (
+              <motion.button
+                initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                type="button"
+                onClick={() => scrollToBottom("smooth")}
+                className="fixed bottom-[calc(var(--bottom-nav-h)+88px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-onyx/80 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl shadow-2xl backdrop-blur-xl"
+                aria-label="Scroll to newest message"
+              >
+                <ArrowDown className="h-3.5 w-3.5 text-[var(--emerald-glow)]" />
+                {unreadCount > 0 ? (
+                  <>
+                    <span>{unreadCount} new</span>
+                    <span className="grid h-4 min-w-4 place-items-center rounded-full bg-gradient-to-br from-[var(--emerald-core)] to-[var(--gold)] px-1 text-[9px] font-bold text-onyx">
+                      {unreadCount}
+                    </span>
+                  </>
+                ) : (
+                  "Jump to latest"
+                )}
+              </motion.button>
+            )}
+          </AnimatePresence>
 
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void send();
             }}
-            className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 flex items-center gap-2 border-t border-border bg-background/90 p-3 pb-[calc(env(safe-area-inset-bottom)+12px)] backdrop-blur"
+            className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+10px)]"
           >
-            <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
-            <input
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                broadcastTyping();
-              }}
-              placeholder="Type a message…"
-              maxLength={2000}
-              className="flex-1 rounded-full border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
-            />
-            {text.trim() ? (
-              <button
-                type="submit"
-                disabled={sending}
-                className="grid h-11 w-11 place-items-center rounded-full bg-gradient-emerald text-primary-foreground shadow-emerald-soft disabled:opacity-50"
-              >
-                {sending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-              </button>
-            ) : (
-              <RecorderButton onRecorded={sendVoice} disabled={!meId} />
-            )}
+            <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 backdrop-blur-xl shadow-[0_10px_40px_-20px_rgba(0,0,0,0.6)]">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 -z-10 rounded-2xl opacity-60"
+                style={{
+                  background:
+                    "radial-gradient(60% 100% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 14%, transparent), transparent 70%)",
+                }}
+              />
+              <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
+              <input
+                value={text}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  broadcastTyping();
+                }}
+                placeholder={isLive ? "Talk to the squad — they're live" : "Send a message…"}
+                maxLength={2000}
+                className="flex-1 bg-transparent px-2 py-2.5 text-sm text-pearl placeholder:text-mist/70 focus:outline-none"
+              />
+              {text.trim() ? (
+                <motion.button
+                  whileTap={{ scale: 0.92 }}
+                  type="submit"
+                  disabled={sending}
+                  className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm disabled:opacity-50"
+                  aria-label="Send"
+                >
+                  {sending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" strokeWidth={2.6} />
+                  )}
+                </motion.button>
+              ) : (
+                <RecorderButton onRecorded={sendVoice} disabled={!meId} />
+              )}
+            </div>
           </form>
         </>
       )}
@@ -772,4 +929,16 @@ function ChatPage() {
       <span className="hidden">{REACTIONS.length}</span>
     </div>
   );
+}
+
+function formatCountdown(diffMs: number | null): string | null {
+  if (diffMs == null) return null;
+  if (diffMs <= 0) return null;
+  const m = Math.floor(diffMs / 60000);
+  if (m < 1) return "Starts now";
+  if (m < 60) return `In ${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `In ${h}h`;
+  const d = Math.floor(h / 24);
+  return `In ${d}d`;
 }
