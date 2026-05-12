@@ -87,7 +87,7 @@ describe("installModalLock", () => {
 
     document.body.classList.add("modal-open");
     // MutationObserver is async — flush a microtask
-    await Promise.resolve(); await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(map.dragging.enabled).toBe(false);
     expect(map.scrollWheelZoom.enabled).toBe(false);
     expect(map.touchZoom.enabled).toBe(false);
@@ -100,7 +100,7 @@ describe("installModalLock", () => {
     expect(container.getAttribute("tabindex")).toBe("-1");
 
     document.body.classList.remove("modal-open");
-    await Promise.resolve(); await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(map.dragging.enabled).toBe(true);
     expect(map.keyboard.enabled).toBe(true);
     expect(container.hasAttribute("inert")).toBe(false);
@@ -122,7 +122,7 @@ describe("installModalLock", () => {
     const map = fakeMap(container);
     const detach = installModalLock(() => map as never);
     document.body.classList.add("modal-open");
-    await Promise.resolve(); await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(document.activeElement).not.toBe(child);
     detach();
   });
