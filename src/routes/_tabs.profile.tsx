@@ -854,6 +854,23 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
           </label>
         </div>
 
+        {nextReminder ? (
+          <div className="mt-4 flex items-center gap-3 rounded-2xl border border-emerald-glow/30 bg-emerald-core/10 px-3 py-3">
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
+              <Bell className="h-4 w-4 text-onyx" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[10px] uppercase tracking-[0.22em] text-emerald-glow">Next reminder</p>
+              <p className="font-display text-sm font-bold text-pearl">{nextReminder.dateStr}</p>
+              <p className="text-[11px] text-mist">{nextReminder.tomorrow ? "Tomorrow" : "Today"} · {nextReminder.inLabel} · {tz}</p>
+            </div>
+          </div>
+        ) : !enabled ? (
+          <p className="mt-4 rounded-xl border border-border bg-background/40 px-3 py-2 text-center text-[11px] text-mist">
+            Reminders are off — toggle on to schedule the next nudge.
+          </p>
+        ) : null}
+
         <button
           onClick={() => save.mutate()}
           disabled={save.isPending}
