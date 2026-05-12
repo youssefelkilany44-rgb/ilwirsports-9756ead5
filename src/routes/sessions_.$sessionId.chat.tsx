@@ -76,6 +76,10 @@ function ChatPage() {
   const [participantList, setParticipantList] = useState<
     Array<{ user_id: string; display_name: string | null; avatar_url: string | null; isHost: boolean }>
   >([]);
+  const [participantsVisible, setParticipantsVisible] = useState(12);
+  const [failedUploads, setFailedUploads] = useState<
+    Array<{ id: string; file: File; reason: string }>
+  >([]);
   const [now, setNow] = useState(() => Date.now());
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
