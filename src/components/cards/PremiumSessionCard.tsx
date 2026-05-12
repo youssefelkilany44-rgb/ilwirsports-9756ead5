@@ -525,7 +525,8 @@ export function PremiumSessionCard({
               <Shield className="h-2.5 w-2.5" aria-hidden="true" /> Host playing
             </span>
           )}
-          
+          {s.photographer === true && <PhotographerChip />}
+
           <AccessChip access={(s as any).access} size="xs" />
           {(s.visibility === "public" || !s.visibility) && (
             <span
