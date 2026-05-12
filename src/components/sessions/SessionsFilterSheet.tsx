@@ -239,6 +239,11 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
               </SegmentRow>
             </div>
           </Group>
+          <p className="sr-only" aria-live="polite">
+            {activeFilterCount(draft) === 0
+              ? "No filters selected"
+              : `${activeFilterCount(draft)} ${activeFilterCount(draft) === 1 ? "filter" : "filters"} selected`}
+          </p>
         </div>
 
         <div
@@ -246,16 +251,20 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
           style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
         >
           <button
+            type="button"
             onClick={reset}
-            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-[12px] font-semibold uppercase tracking-[0.2em] text-mist hover:text-pearl transition active:scale-95"
+            aria-label="Reset all filters to defaults"
+            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-[12px] font-semibold uppercase tracking-[0.2em] text-mist hover:text-pearl transition active:scale-95 focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
           >
-            <RefreshCcw className="h-3.5 w-3.5" /> Reset
+            <RefreshCcw className="h-3.5 w-3.5" aria-hidden="true" /> Reset
           </button>
           <motion.button
+            type="button"
             whileTap={tap}
             transition={transitions.spring}
             onClick={apply}
-            className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-gradient-emerald text-[12px] font-bold uppercase tracking-[0.22em] text-primary-foreground glow-emerald-md premium-shine"
+            aria-label={`Apply filters and show results${activeFilterCount(draft) > 0 ? `, ${activeFilterCount(draft)} active` : ""}`}
+            className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-gradient-emerald text-[12px] font-bold uppercase tracking-[0.22em] text-primary-foreground glow-emerald-md premium-shine focus-visible:ring-2 focus-visible:ring-pearl focus-visible:outline-none"
           >
             Show results
           </motion.button>
