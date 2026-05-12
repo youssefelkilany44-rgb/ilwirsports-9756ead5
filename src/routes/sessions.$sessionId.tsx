@@ -15,6 +15,8 @@ import {
   Trophy,
   Clock,
   ShieldCheck,
+  LayoutDashboard,
+  ArrowRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
