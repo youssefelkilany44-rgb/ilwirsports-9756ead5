@@ -161,32 +161,49 @@ function RewardsPage() {
         </div>
       </motion.div>
 
+      {/* aria-live region announces newly-expired rewards to screen readers. */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {announcement}
+      </div>
+
       {/* Reward grid */}
       <div className="mt-6 flex items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-bold text-pearl">Discount unlocks</h2>
           <p className="mt-1 text-[12px] text-mist">Apply at checkout in the ILWIR Store. Tap a code to jump to history.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setSortMode((m) => (m === "default" ? "expiry" : "default"))}
-          className={cn(
-            "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] transition",
-            sortMode === "expiry"
-              ? "border-gold/50 bg-gold/15 text-gold"
-              : "border-border bg-card/60 text-mist hover:text-pearl",
-          )}
-          aria-label="Toggle sort"
-        >
-          <ArrowUpDown className="h-3 w-3" />
-          {sortMode === "expiry" ? "Soonest expiry" : "Default order"}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => { refreshNow(); toast.success("Countdowns refreshed"); }}
+            className="flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist transition hover:text-pearl"
+            aria-label="Refresh countdowns now"
+            title="Force-refresh all reward countdowns"
+          >
+            <RefreshCw className="h-3 w-3" />
+            Refresh
+          </button>
+          <button
+            type="button"
+            onClick={() => setSortMode((m) => (m === "default" ? "expiry" : "default"))}
+            className={cn(
+              "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] transition",
+              sortMode === "expiry"
+                ? "border-gold/50 bg-gold/15 text-gold"
+                : "border-border bg-card/60 text-mist hover:text-pearl",
+            )}
+            aria-label="Toggle sort"
+          >
+            <ArrowUpDown className="h-3 w-3" />
+            {sortMode === "expiry" ? "Soonest expiry" : "Default order"}
+          </button>
+        </div>
       </div>
 
       <div className="mt-3 space-y-3">
         {isLoading && <div className="h-24 animate-pulse rounded-2xl border border-border bg-card/50" />}
         {sortedRewards.map((r) => (
-          <RewardRow key={r.code} reward={r} onJump={jumpToHistory} />
+          <RewardRow key={r.code} reward={r} now={now} onJump={jumpToHistory} />
         ))}
       </div>
 
