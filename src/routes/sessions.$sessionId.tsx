@@ -608,12 +608,12 @@ export function SessionDetailPage() {
       {/* Host quick-actions: scanner + payments console */}
       {isHost && (
         <section className="mt-6 grid grid-cols-2 gap-3 px-5">
-          <button
-            type="button"
+          <Link
+            to="/sessions/$sessionId/host"
+            params={{ sessionId }}
             onClick={openHostOperations}
-            disabled={hostOpsNavigating}
             aria-busy={hostOpsNavigating}
-            className="col-span-2 flex w-full items-center gap-3 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 text-left transition hover:shadow-emerald-soft active:scale-[0.99] disabled:pointer-events-none disabled:opacity-70"
+            className={`col-span-2 flex w-full items-center gap-3 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 text-left transition hover:shadow-emerald-soft active:scale-[0.99] ${hostOpsNavigating ? "pointer-events-none opacity-70" : ""}`}
           >
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold">
               {hostOpsNavigating ? (
@@ -634,7 +634,7 @@ export function SessionDetailPage() {
               </p>
             </div>
             <ArrowRight className="h-4 w-4 shrink-0 text-gold" />
-          </button>
+          </Link>
           {hostOpsError && (
             <p className="col-span-2 -mt-1 rounded-2xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-[11px] font-semibold text-destructive">
               {hostOpsError}
