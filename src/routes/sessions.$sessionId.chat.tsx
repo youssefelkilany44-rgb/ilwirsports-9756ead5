@@ -102,7 +102,7 @@ function ChatPage() {
 
       const { data: s } = await supabase
         .from("sessions")
-        .select("id, title, host_id")
+        .select("id, title, host_id, start_at, venue_name, status")
         .eq("id", sessionId)
         .maybeSingle();
       if (!active) return;
@@ -112,6 +112,22 @@ function ChatPage() {
         return;
       }
       setSessionTitle(s.title ?? "Session Chat");
+
+      // Participant count (best-effort)
+      const { count: pCount } = await supabase
+        .from("session_participants")
+        .select("user_id", { count: "exact", head: true })
+        .eq("session_id", sessionId)
+        .in("status", ["joined", "attended"]);
+
+      setSessionMeta({
+        start_at: s.start_at ?? null,
+        venue_name: s.venue_name ?? null,
+        status: s.status ?? null,
+        host_id: s.host_id ?? null,
+        participants: pCount ?? 0,
+        isHost: uid === s.host_id,
+      });
 
       let canAccess = uid === s.host_id;
       if (!canAccess && uid) {
