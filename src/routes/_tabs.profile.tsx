@@ -715,16 +715,23 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
   const [time, setTime] = useState<string>(profile?.reminder_time?.slice(0, 5) ?? "09:00");
   const [tz, setTz] = useState<string>(profile?.reminder_timezone ?? browserTz);
   const [enabled, setEnabled] = useState<boolean>(profile?.reminders_enabled ?? true);
+  const [frequency, setFrequency] = useState<"daily" | "once">(profile?.reminder_frequency ?? "daily");
+  const [expiryDays, setExpiryDays] = useState<number>(profile?.expiry_alert_days ?? 7);
 
   useEffect(() => {
     if (!profile) return;
     setTime(profile.reminder_time?.slice(0, 5) ?? "09:00");
     setTz(profile.reminder_timezone ?? browserTz);
     setEnabled(profile.reminders_enabled ?? true);
+    setFrequency(profile.reminder_frequency ?? "daily");
+    setExpiryDays(profile.expiry_alert_days ?? 7);
   }, [profile, browserTz]);
 
   const save = useMutation({
-    mutationFn: () => fn({ data: { reminder_time: time, reminder_timezone: tz, reminders_enabled: enabled } }),
+    mutationFn: () => fn({ data: {
+      reminder_time: time, reminder_timezone: tz, reminders_enabled: enabled,
+      reminder_frequency: frequency, expiry_alert_days: expiryDays,
+    } }),
     onSuccess: (r: any) => {
       if (r?.ok === false) toast.error(r.error ?? "Could not save");
       else {
@@ -747,6 +754,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
   }, [browserTz]);
 
   // Live "next reminder" preview computed in the selected timezone.
+  // DST-correct by computing the tz offset *at the target moment*, with one refinement pass.
   const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNowTick(Date.now()), 30_000);
@@ -756,7 +764,24 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
     if (!enabled) return null;
     const m = /^(\d{2}):(\d{2})$/.exec(time);
     if (!m) return null;
-    const targetH = parseInt(m[1], 10), targetMin = parseInt(m[2], 10);
+    const targetH = +m[1], targetMin = +m[2];
+
+    // tz offset (minutes east of UTC) at any instant `ms` for IANA `tz`.
+    const tzOffsetMin = (ms: number, zone: string): number | null => {
+      try {
+        const parts = new Intl.DateTimeFormat("en-GB", {
+          timeZone: zone, hour12: false,
+          year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", second: "2-digit",
+        }).formatToParts(new Date(ms));
+        const get = (t: string) => +(parts.find((p) => p.type === t)?.value ?? "0");
+        const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"),
+                               get("hour"), get("minute"), get("second"));
+        return Math.round((asUtc - ms) / 60000);
+      } catch { return null; }
+    };
+
+    // Today's local date in the selected tz.
     let parts: Intl.DateTimeFormatPart[];
     try {
       parts = new Intl.DateTimeFormat("en-GB", {
@@ -765,42 +790,50 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
         hour: "2-digit", minute: "2-digit",
       }).formatToParts(new Date(nowTick));
     } catch { return null; }
-    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
-    const y = +get("year"), mo = +get("month"), d = +get("day");
-    const h = +get("hour"), mi = +get("minute");
-    const nowMins = h * 60 + mi;
+    const get = (t: string) => +(parts.find((p) => p.type === t)?.value ?? "0");
+    const y = get("year"), mo = get("month"), d = get("day");
+    const h = get("hour"), mi = get("minute");
+    const localMins = h * 60 + mi;
     const targetMins = targetH * 60 + targetMin;
-    // Build a Date representing target h/m on local date in tz. Approximate via UTC then offset.
-    const tomorrow = nowMins >= targetMins;
-    const baseUtc = Date.UTC(y, mo - 1, d, targetH, targetMin) + (tomorrow ? 86400_000 : 0);
-    // Adjust for the tz offset (the UTC components above were tz-local, so subtract offset).
-    const tzOffsetMin = (() => {
-      const utcParts = new Intl.DateTimeFormat("en-GB", {
-        timeZone: tz, hour12: false,
-        year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit",
-      }).formatToParts(new Date(nowTick));
-      const gy = +utcParts.find(p=>p.type==="year")!.value;
-      const gmo = +utcParts.find(p=>p.type==="month")!.value;
-      const gd = +utcParts.find(p=>p.type==="day")!.value;
-      const gh = +utcParts.find(p=>p.type==="hour")!.value;
-      const gmi = +utcParts.find(p=>p.type==="minute")!.value;
-      const asUtc = Date.UTC(gy, gmo - 1, gd, gh, gmi);
-      return Math.round((asUtc - nowTick) / 60000); // tz - utc, in minutes
-    })();
-    const triggerMs = baseUtc - tzOffsetMin * 60000;
+
+    const buildTrigger = (addDays: number): number => {
+      // Two-step correction handles DST transitions cleanly.
+      const naive = Date.UTC(y, mo - 1, d + addDays, targetH, targetMin);
+      const off1 = tzOffsetMin(naive, tz) ?? 0;
+      const guess = naive - off1 * 60000;
+      const off2 = tzOffsetMin(guess, tz) ?? off1;
+      return naive - off2 * 60000;
+    };
+
+    let triggerMs = buildTrigger(localMins >= targetMins ? 1 : 0);
+
+    // For "once per week" frequency, jump forward to the next ISO Monday in the selected tz.
+    if (frequency === "once") {
+      // ISO weekday in tz (1=Mon..7=Sun) of the trigger date itself.
+      const tParts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: tz, weekday: "short",
+      }).formatToParts(new Date(triggerMs));
+      const wd = (tParts.find((p) => p.type === "weekday")?.value ?? "Mon");
+      const map: Record<string, number> = { Mon:1, Tue:2, Wed:3, Thu:4, Fri:5, Sat:6, Sun:7 };
+      const wIdx = map[wd] ?? 1;
+      const daysToMon = wIdx === 1 ? 0 : (8 - wIdx); // 0 if already Monday
+      if (daysToMon > 0) triggerMs = buildTrigger((localMins >= targetMins ? 1 : 0) + daysToMon);
+    }
+
     const dateStr = new Intl.DateTimeFormat(undefined, {
       timeZone: tz, weekday: "short", day: "numeric", month: "short",
       hour: "2-digit", minute: "2-digit",
     }).format(new Date(triggerMs));
     const diffMs = triggerMs - nowTick;
-    const hrs = Math.max(0, Math.floor(diffMs / 3600_000));
-    const mins = Math.max(0, Math.floor((diffMs % 3600_000) / 60_000));
-    const inLabel = hrs >= 24
-      ? `in ${Math.floor(hrs/24)}d ${hrs%24}h`
+    const totalMins = Math.max(0, Math.round(diffMs / 60_000));
+    const days = Math.floor(totalMins / 1440);
+    const hrs = Math.floor((totalMins % 1440) / 60);
+    const mins = totalMins % 60;
+    const inLabel = days > 0
+      ? `in ${days}d ${hrs}h`
       : hrs >= 1 ? `in ${hrs}h ${mins}m` : `in ${mins}m`;
-    return { dateStr, inLabel, tomorrow };
-  }, [enabled, time, tz, nowTick]);
+    return { dateStr, inLabel, days };
+  }, [enabled, time, tz, frequency, nowTick]);
 
   return (
     <section className="mx-5 mt-6">
