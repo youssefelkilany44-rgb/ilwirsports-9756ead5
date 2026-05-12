@@ -5,12 +5,32 @@ import { motion, useReducedMotion } from "framer-motion";
 import {
   Settings, Award, BarChart3, Image as ImageIcon, ChevronRight, LogOut,
   Flame, Trophy, Users, Sparkles, Crown, Zap, Calendar, Target,
+  Gift, Activity, Brain, Loader2, RefreshCw, Moon, Dumbbell,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
-import { getIdentity } from "@/lib/profile.functions";
+import { getIdentity, getAiIdentityPlan } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
+
+const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
+  session_joined:   { label: "Joined a session", icon: Calendar, tone: "emerald" },
+  session_attended: { label: "Attended bonus",   icon: Check,    tone: "emerald" },
+  session_hosted:   { label: "Hosted a session", icon: Zap,      tone: "gold" },
+  mvp:              { label: "Match MVP",        icon: Trophy,   tone: "gold" },
+  prayer:           { label: "Prayer logged",    icon: Sparkles, tone: "emerald" },
+  streak_bonus:     { label: "Streak bonus",     icon: Flame,    tone: "gold" },
+  manual:           { label: "Adjustment",       icon: Award,    tone: "emerald" },
+};
+function Check(props: any) { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" {...props}><polyline points="20 6 9 17 4 12"/></svg>; }
+function timeAgo(iso: string) {
+  const d = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (d < 60) return "just now";
+  if (d < 3600) return `${Math.floor(d/60)}m ago`;
+  if (d < 86400) return `${Math.floor(d/3600)}h ago`;
+  if (d < 604800) return `${Math.floor(d/86400)}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
 
 export const Route = createFileRoute("/_tabs/profile")({
   head: () => ({ meta: [{ title: "Identity — ILWIR" }] }),
