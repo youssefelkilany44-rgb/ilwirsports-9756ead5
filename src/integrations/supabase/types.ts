@@ -803,6 +803,33 @@ export type Database = {
           },
         ]
       }
+      plan_item_completions: {
+        Row: {
+          category: string
+          completed_at: string
+          id: string
+          title: string
+          user_id: string
+          week_start: string
+        }
+        Insert: {
+          category: string
+          completed_at?: string
+          id?: string
+          title: string
+          user_id: string
+          week_start: string
+        }
+        Update: {
+          category?: string
+          completed_at?: string
+          id?: string
+          title?: string
+          user_id?: string
+          week_start?: string
+        }
+        Relationships: []
+      }
       prayer_logs: {
         Row: {
           id: string
@@ -1095,6 +1122,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      reward_unlocks: {
+        Row: {
+          id: string
+          label: string
+          level: number
+          percent: number
+          reward_code: string
+          unlocked_at: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          label: string
+          level: number
+          percent: number
+          reward_code: string
+          unlocked_at?: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          label?: string
+          level?: number
+          percent?: number
+          reward_code?: string
+          unlocked_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       session_access_requests: {
         Row: {
@@ -2093,6 +2150,7 @@ export type Database = {
         }
         Returns: string
       }
+      send_weekly_plan_reminders: { Args: never; Returns: undefined }
     }
     Enums: {
       app_role:
@@ -2144,6 +2202,7 @@ export type Database = {
         | "prayer"
         | "streak_bonus"
         | "manual"
+        | "plan_complete"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2324,6 +2383,7 @@ export const Constants = {
         "prayer",
         "streak_bonus",
         "manual",
+        "plan_complete",
       ],
     },
   },
