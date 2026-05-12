@@ -875,3 +875,16 @@ function formatCountdown(diffMs: number | null): string | null {
   const d = Math.floor(h / 24);
   return `In ${d}d`;
 }
+
+function formatLiveCountdown(diffMs: number): string {
+  if (diffMs <= 0) return "Starting now";
+  const totalSec = Math.floor(diffMs / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  if (days > 0) return `${days}d ${pad(hours)}h ${pad(minutes)}m`;
+  if (hours > 0) return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+  return `${pad(minutes)}:${pad(seconds)}`;
+}
