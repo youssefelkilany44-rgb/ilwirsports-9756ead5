@@ -749,6 +749,97 @@ export type Database = {
         }
         Relationships: []
       }
+      participant_payments: {
+        Row: {
+          amount_cents: number | null
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          id: string
+          method: Database["public"]["Enums"]["payment_method"]
+          notes: string | null
+          receipt_path: string | null
+          receipt_url: string | null
+          session_id: string
+          status: Database["public"]["Enums"]["payment_review_status"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount_cents?: number | null
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          id?: string
+          method: Database["public"]["Enums"]["payment_method"]
+          notes?: string | null
+          receipt_path?: string | null
+          receipt_url?: string | null
+          session_id: string
+          status?: Database["public"]["Enums"]["payment_review_status"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number | null
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          id?: string
+          method?: Database["public"]["Enums"]["payment_method"]
+          notes?: string | null
+          receipt_path?: string | null
+          receipt_url?: string | null
+          session_id?: string
+          status?: Database["public"]["Enums"]["payment_review_status"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "participant_payments_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_messages: {
+        Row: {
+          body: string | null
+          created_at: string
+          id: string
+          participant_id: string
+          sender_id: string
+          session_id: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          participant_id: string
+          sender_id: string
+          session_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          participant_id?: string
+          sender_id?: string
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_messages_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payments: {
         Row: {
           amount_cents: number
@@ -2222,7 +2313,9 @@ export type Database = {
         | "packed"
         | "pending_review"
       participant_status: "joined" | "waitlist" | "left" | "kicked" | "attended"
+      payment_method: "upload" | "venue"
       payment_provider: "stripe" | "hitpay" | "manual" | "duitnow"
+      payment_review_status: "pending" | "approved" | "rejected"
       payment_status:
         | "pending"
         | "succeeded"
@@ -2401,7 +2494,9 @@ export const Constants = {
         "pending_review",
       ],
       participant_status: ["joined", "waitlist", "left", "kicked", "attended"],
+      payment_method: ["upload", "venue"],
       payment_provider: ["stripe", "hitpay", "manual", "duitnow"],
+      payment_review_status: ["pending", "approved", "rejected"],
       payment_status: [
         "pending",
         "succeeded",
