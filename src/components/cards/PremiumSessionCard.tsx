@@ -499,25 +499,19 @@ export function PremiumSessionCard({
               {fee}
             </span>
           )}
-          {(full || almostFull || isLive) && (
+          {/* Status chip — show ONLY for the high-signal "Live" state. Full /
+              Almost-full are already conveyed by the capacity bar + slots-left
+              label below, so a third surface for them was visual noise. */}
+          {isLive && (
             <span
               className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]"
-              style={{
-                background: full
-                  ? "color-mix(in oklab, oklch(0.65 0.20 25) 18%, transparent)"
-                  : isLive
-                    ? "var(--card-soft)"
-                    : "color-mix(in oklab, var(--card-core) 14%, transparent)",
-                color: full ? "oklch(0.85 0.15 22)" : "var(--card-glow)",
-              }}
+              style={{ background: "var(--card-soft)", color: "var(--card-glow)" }}
             >
-              {isLive && (
-                <span className="relative inline-flex h-1.5 w-1.5">
-                  <span className="absolute inset-0 rounded-full" style={{ background: "var(--card-glow)" }} />
-                  <span className="absolute inset-0 animate-ping rounded-full" style={{ background: "var(--card-glow)" }} />
-                </span>
-              )}
-              {statusLabel}
+              <span className="relative inline-flex h-1.5 w-1.5">
+                <span className="absolute inset-0 rounded-full" style={{ background: "var(--card-glow)" }} />
+                <span className="absolute inset-0 animate-ping rounded-full" style={{ background: "var(--card-glow)" }} />
+              </span>
+              Live
             </span>
           )}
           
