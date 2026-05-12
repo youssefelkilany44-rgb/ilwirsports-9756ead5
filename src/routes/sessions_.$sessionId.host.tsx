@@ -29,11 +29,23 @@ import {
   voteSessionPoll,
 } from "@/lib/host-ops.functions";
 
-export const Route = createFileRoute("/sessions_/$sessionId/host")({
-  beforeLoad: async () => {
+export const Route = createFileRoute("/sessions/$sessionId/host")({
+  beforeLoad: async ({ params }) => {
     if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getSession();
     if (!data.session) throw redirect({ to: "/login" });
+    const { data: session, error } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", params.sessionId)
+      .single();
+    if (error || !session) {
+      return { hostAccessError: "This session could not be found or is no longer available." };
+    }
+    if (session.host_id !== data.session.user.id) {
+      return { hostAccessError: "Only the session host can open Host Operations." };
+    }
+    return { hostAccessError: null };
   },
   head: () => ({ meta: [{ title: "Host Dashboard — ILWIR" }] }),
   component: HostDashboard,
@@ -60,12 +72,15 @@ function getHostDashboardErrorMessage(error: unknown) {
 
 function HostDashboard() {
   const { sessionId } = Route.useParams();
+  const routeContext = Route.useRouteContext() as { hostAccessError?: string | null };
+  const hostAccessError = routeContext.hostAccessError ?? null;
   const fn = useServerFn(getHostDashboard);
   const { data, isLoading, error } = useQuery({
     queryKey: ["host-dashboard", sessionId],
     queryFn: () => fn({ data: { session_id: sessionId } }),
     refetchInterval: 15_000,
     retry: false,
+    enabled: !hostAccessError,
   });
 
   const [tab, setTab] = useState<"overview" | "people" | "xp" | "polls">(
@@ -77,9 +92,9 @@ function HostDashboard() {
     toast.error(getHostDashboardErrorMessage(error));
   }, [error]);
 
-  if (error) {
+  if (hostAccessError || error) {
     return (
-      <ErrorShell sessionId={sessionId} message={getHostDashboardErrorMessage(error)} />
+      <ErrorShell sessionId={sessionId} message={hostAccessError ?? getHostDashboardErrorMessage(error)} />
     );
   }
 
