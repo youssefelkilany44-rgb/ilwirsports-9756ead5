@@ -29,6 +29,8 @@ export interface FloatingActionButtonProps {
   hideOnScroll?: boolean;
   /** Visually hidden completely (e.g. when a sheet/modal is open). */
   hidden?: boolean;
+  /** Hide automatically when the bottom nav is absent. */
+  hideWhenNoBottomNav?: boolean;
   className?: string;
 }
 
@@ -40,11 +42,13 @@ export function FloatingActionButton({
   extendable = true,
   hideOnScroll = true,
   hidden = false,
+  hideWhenNoBottomNav = false,
   className,
 }: FloatingActionButtonProps) {
   const reduce = useReducedMotion();
   const [scrolledPast, setScrolledPast] = React.useState(false);
   const [scrollHidden, setScrollHidden] = React.useState(false);
+  const [bottomNavHeight, setBottomNavHeight] = React.useState<number | null>(null);
   const lastY = React.useRef(0);
 
   React.useEffect(() => {
@@ -71,16 +75,35 @@ export function FloatingActionButton({
     return () => window.removeEventListener("scroll", onScroll);
   }, [hideOnScroll, extendable]);
 
-  const visible = !hidden && !scrollHidden;
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
+    const sync = () => setBottomNavHeight(nav?.offsetHeight ?? 0);
+    sync();
+    if (!nav || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(nav);
+    window.addEventListener("resize", sync, { passive: true });
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", sync);
+    };
+  }, []);
+
+  const visible = !hidden && !scrollHidden && !(hideWhenNoBottomNav && bottomNavHeight === 0);
   const expanded = extendable ? !scrolledPast : false;
+  const bottomOffset =
+    bottomNavHeight && bottomNavHeight > 0
+      ? `calc(${bottomNavHeight}px + var(--fab-gap))`
+      : "calc(env(safe-area-inset-bottom) + var(--fab-gap))";
 
   return (
     <div
       className={cn(
-        "pointer-events-none fixed inset-x-0 z-40 flex justify-end px-5",
+        "pointer-events-none fixed inset-x-0 z-40 flex justify-end px-[var(--fab-edge-gutter)]",
         className,
       )}
-      style={{ bottom: "var(--fab-offset)" }}
+      style={{ bottom: bottomOffset }}
       aria-hidden={!visible}
     >
       <AnimatePresence initial={false}>
