@@ -54,9 +54,16 @@ export function MySessionAccessRequestsSection({
   const listFn = useServerFn(listMyAccessRequests);
   const { data } = useQuery({
     queryKey: ["my-access-requests"],
-    queryFn: () => listFn({ data: { limit: 50 } }),
+    queryFn: async () => {
+      try {
+        const result = await listFn({ data: { limit: 50 } });
+        return Array.isArray(result) ? result : [];
+      } catch {
+        return [];
+      }
+    },
   });
-  const rows = (data ?? []) as Row[];
+  const rows = (Array.isArray(data) ? data : []) as Row[];
   if (rows.length === 0) return null;
 
   return (
