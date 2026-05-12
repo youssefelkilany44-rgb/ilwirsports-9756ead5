@@ -26,12 +26,12 @@ const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | 
   manual:           { label: "Adjustment",       icon: Award,    tone: "emerald" },
 };
 const FEED_FILTERS: Array<{ key: string; label: string; reasons: string[] }> = [
-  { key: "all",      label: "All",       reasons: [] },
-  { key: "sessions", label: "Sessions",  reasons: ["session_joined", "session_attended"] },
-  { key: "hosting",  label: "Hosting",   reasons: ["session_hosted"] },
-  { key: "mvp",      label: "MVP",       reasons: ["mvp"] },
-  { key: "prayer",   label: "Prayer",    reasons: ["prayer", "streak_bonus"] },
-  { key: "plan",     label: "Plan",      reasons: ["plan_complete"] },
+  { key: "all",        label: "All",        reasons: [] },
+  { key: "attendance", label: "Attendance", reasons: ["session_joined", "session_attended"] },
+  { key: "hosting",    label: "Hosting",    reasons: ["session_hosted"] },
+  { key: "mvp",        label: "MVP",        reasons: ["mvp"] },
+  { key: "prayer",     label: "Prayer",     reasons: ["prayer", "streak_bonus"] },
+  { key: "plan",       label: "Plan",       reasons: ["plan_complete"] },
 ];
 function Check(props: any) { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" {...props}><polyline points="20 6 9 17 4 12"/></svg>; }
 function timeAgo(iso: string) {
@@ -416,12 +416,16 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
           <span className="rounded-full border border-emerald-glow/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">Beta</span>
         </div>
         <button
-          onClick={() => refetch()}
+          onClick={() => {
+            refetch();
+            toast.success("Regenerating your weekly plan…");
+          }}
           disabled={isFetching}
-          className="grid h-8 w-8 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl disabled:opacity-50"
-          aria-label="Regenerate plan"
+          className="flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/25 disabled:opacity-50"
+          aria-label="Refresh plan"
         >
           {isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          {isFetching ? "Refreshing" : "Refresh plan"}
         </button>
       </div>
 
@@ -742,6 +746,62 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
     return base;
   }, [browserTz]);
 
+  // Live "next reminder" preview computed in the selected timezone.
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  const nextReminder = useMemo(() => {
+    if (!enabled) return null;
+    const m = /^(\d{2}):(\d{2})$/.exec(time);
+    if (!m) return null;
+    const targetH = parseInt(m[1], 10), targetMin = parseInt(m[2], 10);
+    let parts: Intl.DateTimeFormatPart[];
+    try {
+      parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: tz, hour12: false,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit",
+      }).formatToParts(new Date(nowTick));
+    } catch { return null; }
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+    const y = +get("year"), mo = +get("month"), d = +get("day");
+    const h = +get("hour"), mi = +get("minute");
+    const nowMins = h * 60 + mi;
+    const targetMins = targetH * 60 + targetMin;
+    // Build a Date representing target h/m on local date in tz. Approximate via UTC then offset.
+    const tomorrow = nowMins >= targetMins;
+    const baseUtc = Date.UTC(y, mo - 1, d, targetH, targetMin) + (tomorrow ? 86400_000 : 0);
+    // Adjust for the tz offset (the UTC components above were tz-local, so subtract offset).
+    const tzOffsetMin = (() => {
+      const utcParts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: tz, hour12: false,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit",
+      }).formatToParts(new Date(nowTick));
+      const gy = +utcParts.find(p=>p.type==="year")!.value;
+      const gmo = +utcParts.find(p=>p.type==="month")!.value;
+      const gd = +utcParts.find(p=>p.type==="day")!.value;
+      const gh = +utcParts.find(p=>p.type==="hour")!.value;
+      const gmi = +utcParts.find(p=>p.type==="minute")!.value;
+      const asUtc = Date.UTC(gy, gmo - 1, gd, gh, gmi);
+      return Math.round((asUtc - nowTick) / 60000); // tz - utc, in minutes
+    })();
+    const triggerMs = baseUtc - tzOffsetMin * 60000;
+    const dateStr = new Intl.DateTimeFormat(undefined, {
+      timeZone: tz, weekday: "short", day: "numeric", month: "short",
+      hour: "2-digit", minute: "2-digit",
+    }).format(new Date(triggerMs));
+    const diffMs = triggerMs - nowTick;
+    const hrs = Math.max(0, Math.floor(diffMs / 3600_000));
+    const mins = Math.max(0, Math.floor((diffMs % 3600_000) / 60_000));
+    const inLabel = hrs >= 24
+      ? `in ${Math.floor(hrs/24)}d ${hrs%24}h`
+      : hrs >= 1 ? `in ${hrs}h ${mins}m` : `in ${mins}m`;
+    return { dateStr, inLabel, tomorrow };
+  }, [enabled, time, tz, nowTick]);
+
   return (
     <section className="mx-5 mt-6">
       <div className="mb-2 flex items-center gap-2 px-1">
@@ -793,6 +853,23 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
             </select>
           </label>
         </div>
+
+        {nextReminder ? (
+          <div className="mt-4 flex items-center gap-3 rounded-2xl border border-emerald-glow/30 bg-emerald-core/10 px-3 py-3">
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
+              <Bell className="h-4 w-4 text-onyx" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[10px] uppercase tracking-[0.22em] text-emerald-glow">Next reminder</p>
+              <p className="font-display text-sm font-bold text-pearl">{nextReminder.dateStr}</p>
+              <p className="text-[11px] text-mist">{nextReminder.tomorrow ? "Tomorrow" : "Today"} · {nextReminder.inLabel} · {tz}</p>
+            </div>
+          </div>
+        ) : !enabled ? (
+          <p className="mt-4 rounded-xl border border-border bg-background/40 px-3 py-2 text-center text-[11px] text-mist">
+            Reminders are off — toggle on to schedule the next nudge.
+          </p>
+        ) : null}
 
         <button
           onClick={() => save.mutate()}

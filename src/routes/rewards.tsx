@@ -2,11 +2,33 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy, History } from "lucide-react";
+import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy, History, Clock, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { getRewards } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
+
+const SOON_MS = 7 * 86400_000; // highlight when ≤7 days left
+
+function useNowTick(intervalMs = 60_000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(id);
+  }, [intervalMs]);
+  return now;
+}
+
+function formatCountdown(msLeft: number) {
+  if (msLeft <= 0) return "0d 0h";
+  const days = Math.floor(msLeft / 86400_000);
+  const hours = Math.floor((msLeft % 86400_000) / 3600_000);
+  const mins = Math.floor((msLeft % 3600_000) / 60_000);
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${mins}m`;
+  return `${mins}m`;
+}
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -110,38 +132,7 @@ function RewardsPage() {
             No tiers unlocked yet — earn XP to activate your first discount.
           </div>
         ) : (
-          <ol className="relative divide-y divide-border/60">
-            {data!.history.map((h: any) => {
-              const exp = h.expires_at ? new Date(h.expires_at) : null;
-              const expired = exp ? exp.getTime() < Date.now() : false;
-              return (
-                <li key={h.reward_code} className="flex items-center gap-3 px-4 py-3.5">
-                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-gold text-onyx">
-                    <Gift className="h-4 w-4" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-display text-sm font-bold text-pearl">
-                      {h.percent}% · {h.label}
-                    </p>
-                    <p className="text-[11px] text-mist">
-                      Unlocked at Lv {h.level} · {fmtDate(h.unlocked_at)}
-                      {exp && (
-                        <span className={cn("ml-1", expired ? "text-destructive" : "text-mist")}>
-                          · {expired ? "Expired" : "Expires"} {fmtDate(h.expires_at)}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <span className={cn(
-                    "rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest",
-                    expired ? "border-border text-mist line-through" : "border-gold/40 bg-gold/10 text-gold",
-                  )}>
-                    {h.reward_code}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
+          <HistoryList items={data!.history} />
         )}
       </div>
 
@@ -156,6 +147,7 @@ function RewardsPage() {
 }
 
 function RewardRow({ reward }: { reward: { code: string; percent: number; label: string; level: number; unlocked: boolean; levelsAway: number; expiresAt?: string | null; expired?: boolean } }) {
+  const now = useNowTick();
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(reward.code);
@@ -165,15 +157,23 @@ function RewardRow({ reward }: { reward: { code: string; percent: number; label:
     }
   };
   const exp = reward.expiresAt ? new Date(reward.expiresAt) : null;
-  const expired = !!reward.expired;
-  const daysLeft = exp && !expired ? Math.max(0, Math.ceil((exp.getTime() - Date.now()) / 86400000)) : null;
+  const msLeft = exp ? exp.getTime() - now : 0;
+  const expired = !!reward.expired || (exp ? msLeft <= 0 : false);
+  const expiringSoon = !!exp && !expired && msLeft <= SOON_MS;
   return (
     <div className={cn(
-      "relative overflow-hidden rounded-2xl border p-4 backdrop-blur-xl",
+      "relative overflow-hidden rounded-2xl border p-4 backdrop-blur-xl transition",
       reward.unlocked && !expired
-        ? "border-[var(--border-active-gold)] bg-card/70 glow-gold-sm"
+        ? expiringSoon
+          ? "border-destructive/60 bg-card/70 shadow-[0_0_24px_-6px_var(--destructive)]"
+          : "border-[var(--border-active-gold)] bg-card/70 glow-gold-sm"
         : "border-border bg-card/40 opacity-80",
     )}>
+      {expiringSoon && (
+        <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full border border-destructive/50 bg-destructive/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-destructive animate-pulse">
+          <AlertTriangle className="h-3 w-3" /> Expiring soon
+        </div>
+      )}
       <div className="flex items-center gap-3">
         <div className={cn(
           "grid h-12 w-12 place-items-center rounded-xl",
@@ -212,18 +212,26 @@ function RewardRow({ reward }: { reward: { code: string; percent: number; label:
           </div>
         )}
       </div>
-      {reward.unlocked && (
-        <div className="mt-2 flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.22em]">
-          <span className={cn("flex items-center gap-1", expired ? "text-destructive" : "text-emerald-glow")}>
-            <Check className="h-3 w-3" /> {expired ? "Expired" : "Active"}
+      {reward.unlocked && exp && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/40 px-3 py-2">
+          <span className={cn(
+            "flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em]",
+            expired ? "text-destructive" : expiringSoon ? "text-destructive" : "text-emerald-glow",
+          )}>
+            <Clock className="h-3 w-3" />
+            {expired ? "Expired" : "Time left"}
           </span>
-          {exp && (
-            <span className={cn(expired ? "text-destructive" : "text-mist")}>
-              {expired
-                ? `Ended ${exp.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`
-                : `Expires ${exp.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}${daysLeft !== null ? ` · ${daysLeft}d left` : ""}`}
-            </span>
-          )}
+          <span className={cn(
+            "font-mono text-sm font-bold tabular-nums",
+            expired ? "text-mist line-through" : expiringSoon ? "text-destructive" : "text-pearl",
+          )}>
+            {expired ? exp.toLocaleDateString(undefined, { day: "numeric", month: "short" }) : formatCountdown(msLeft)}
+          </span>
+        </div>
+      )}
+      {reward.unlocked && !exp && (
+        <div className="mt-2 flex items-center gap-1 text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
+          <Check className="h-3 w-3" /> Active · No expiry
         </div>
       )}
     </div>
@@ -234,4 +242,55 @@ function estimateXpToLevel(target: number): number {
   let need = 200, acc = 0;
   for (let i = 1; i < target; i++) { acc += need; need = Math.round(need * 1.25); }
   return acc;
+}
+
+function HistoryList({ items }: { items: any[] }) {
+  const now = useNowTick();
+  return (
+    <ol className="relative divide-y divide-border/60">
+      {items.map((h: any) => {
+        const exp = h.expires_at ? new Date(h.expires_at) : null;
+        const msLeft = exp ? exp.getTime() - now : 0;
+        const expired = exp ? msLeft <= 0 : false;
+        const expiringSoon = !!exp && !expired && msLeft <= SOON_MS;
+        return (
+          <li key={h.reward_code} className={cn(
+            "flex items-center gap-3 px-4 py-3.5 transition",
+            expiringSoon && "bg-destructive/5",
+          )}>
+            <div className={cn(
+              "grid h-10 w-10 place-items-center rounded-xl text-onyx",
+              expired ? "bg-card border border-border" : "bg-gradient-gold",
+            )}>
+              <Gift className={cn("h-4 w-4", expired && "text-mist")} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-display text-sm font-bold text-pearl">
+                {h.percent}% · {h.label}
+              </p>
+              <p className="text-[11px] text-mist">
+                Unlocked at Lv {h.level} · {fmtDate(h.unlocked_at)}
+                {exp && (
+                  <span className={cn("ml-1 font-mono tabular-nums", expired ? "text-destructive" : expiringSoon ? "text-destructive font-bold" : "text-mist")}>
+                    · {expired ? `Expired ${fmtDate(h.expires_at)}` : `${formatCountdown(msLeft)} left`}
+                  </span>
+                )}
+              </p>
+            </div>
+            {expiringSoon && (
+              <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-destructive/50 bg-destructive/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-destructive animate-pulse">
+                <AlertTriangle className="h-3 w-3" /> Soon
+              </span>
+            )}
+            <span className={cn(
+              "rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest",
+              expired ? "border-border text-mist line-through" : expiringSoon ? "border-destructive/50 bg-destructive/10 text-destructive" : "border-gold/40 bg-gold/10 text-gold",
+            )}>
+              {h.reward_code}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
