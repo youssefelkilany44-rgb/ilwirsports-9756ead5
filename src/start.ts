@@ -7,6 +7,31 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
     return await next();
   } catch (error) {
+    // Structured logging for `requireSupabaseAuth` failures and any other
+    // thrown Response. Surfaces the exact status / headers / body that the
+    // client only sees as the opaque "[object Response]" error message.
+    if (typeof Response !== "undefined" && error instanceof Response) {
+      try {
+        const cloned = error.clone();
+        const body = await cloned.text().catch(() => "<unreadable>");
+        const headers: Record<string, string> = {};
+        error.headers.forEach((v, k) => {
+          headers[k] = v;
+        });
+        console.error(
+          "[server-fn] thrown Response",
+          JSON.stringify({
+            status: error.status,
+            statusText: error.statusText,
+            headers,
+            body: body.slice(0, 500),
+          }),
+        );
+      } catch (logErr) {
+        console.error("[server-fn] thrown Response (log failed)", error.status, logErr);
+      }
+      throw error;
+    }
     if (error != null && typeof error === "object" && "statusCode" in error) {
       throw error;
     }
