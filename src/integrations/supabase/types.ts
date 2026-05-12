@@ -983,6 +983,9 @@ export type Database = {
           onboarded: boolean
           phone: string | null
           prayer_streak_optin: boolean
+          reminder_time: string
+          reminder_timezone: string
+          reminders_enabled: boolean
           updated_at: string
           username: string | null
         }
@@ -997,6 +1000,9 @@ export type Database = {
           onboarded?: boolean
           phone?: string | null
           prayer_streak_optin?: boolean
+          reminder_time?: string
+          reminder_timezone?: string
+          reminders_enabled?: boolean
           updated_at?: string
           username?: string | null
         }
@@ -1011,6 +1017,9 @@ export type Database = {
           onboarded?: boolean
           phone?: string | null
           prayer_streak_optin?: boolean
+          reminder_time?: string
+          reminder_timezone?: string
+          reminders_enabled?: boolean
           updated_at?: string
           username?: string | null
         }
@@ -1125,6 +1134,7 @@ export type Database = {
       }
       reward_unlocks: {
         Row: {
+          expires_at: string | null
           id: string
           label: string
           level: number
@@ -1134,6 +1144,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          expires_at?: string | null
           id?: string
           label: string
           level: number
@@ -1143,6 +1154,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          expires_at?: string | null
           id?: string
           label?: string
           level?: number
