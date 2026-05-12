@@ -135,7 +135,7 @@ function NewTournament() {
         </Field>
       </div>
 
-      <div className="fixed bottom-[var(--bottom-nav-h)] inset-x-0 p-4 border-t border-border bg-background/95 backdrop-blur">
+      <div className="fixed bottom-[calc(var(--bottom-nav-h)+0.5rem)] inset-x-0 p-4 border-t border-border bg-background/95 shadow-[0_-12px_30px_-18px_rgba(0,0,0,0.6)] backdrop-blur">
         <button
           onClick={submit}
           disabled={busy}

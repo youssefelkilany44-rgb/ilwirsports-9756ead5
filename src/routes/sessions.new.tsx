@@ -542,7 +542,7 @@ function NewSessionPage() {
       </div>
 
       {/* Sticky bottom action bar */}
-      <div className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 border-t border-border/60 bg-background/85 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-xl">
+      <div className="fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+0.5rem)] z-30 border-t border-border/60 bg-background/85 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 shadow-[0_-12px_30px_-18px_rgba(0,0,0,0.6)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-2xl gap-2.5">
           {step > 0 && (
             <PremiumButton variant="ghost" size="lg" onClick={back} className="flex-1">
