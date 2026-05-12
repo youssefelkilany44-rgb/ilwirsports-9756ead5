@@ -2,11 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy, History, Clock, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy, History, Clock, AlertTriangle, ArrowUpDown } from "lucide-react";
 import { toast } from "sonner";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { getRewards } from "@/lib/profile.functions";
+import { getRewards, checkRewardExpiryAlerts } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 
 const SOON_MS = 7 * 86400_000; // highlight when ≤7 days left
