@@ -360,7 +360,7 @@ function HistoryList({ items, highlightCode, now, reducedMotion }: { items: any[
               </p>
               <p className="text-[11px] text-mist">
                 Unlocked at Lv {h.level} · {fmtDate(h.unlocked_at)}
-                {exp && (
+                {h.expires_at && (
                   <span className={cn("ml-1 font-mono tabular-nums", expired ? "text-destructive" : expiringSoon ? "text-destructive font-bold" : "text-mist")}>
                     · {expired ? `Expired ${fmtDate(h.expires_at)}` : `${formatCountdown(msLeft)} left`}
                   </span>
