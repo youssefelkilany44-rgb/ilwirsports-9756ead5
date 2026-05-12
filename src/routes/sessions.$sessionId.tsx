@@ -361,7 +361,7 @@ export function SessionDetailPage() {
     }
   }
 
-  async function openHostOperations() {
+  function openHostOperations(event: React.MouseEvent<HTMLAnchorElement>) {
     console.info("[debug] Host Operations clicked", {
       sessionId,
       currentUserId: me?.id ?? null,
@@ -370,6 +370,7 @@ export function SessionDetailPage() {
     });
 
     if (!sessionId || !UUID_RE.test(sessionId)) {
+      event.preventDefault();
       const message = "Host dashboard is unavailable for this session.";
       setHostOpsError(message);
       toast.error(message);
@@ -377,6 +378,7 @@ export function SessionDetailPage() {
     }
 
     if (!isHost) {
+      event.preventDefault();
       const message = "Only the session host can open Host Operations.";
       setHostOpsError(message);
       toast.error(message);
@@ -385,15 +387,6 @@ export function SessionDetailPage() {
 
     setHostOpsError(null);
     setHostOpsNavigating(true);
-    try {
-      await navigate({ to: "/sessions/$sessionId/host", params: { sessionId } });
-    } catch (e: any) {
-      const message = e?.message ?? "Host dashboard is unavailable right now.";
-      console.error("[debug] Host Operations navigation failed", e);
-      setHostOpsError(message);
-      toast.error(message);
-      setHostOpsNavigating(false);
-    }
   }
 
   const start = new Date(s.start_at);
