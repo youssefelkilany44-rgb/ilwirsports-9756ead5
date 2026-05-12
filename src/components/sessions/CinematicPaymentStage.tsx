@@ -357,7 +357,291 @@ export function CinematicPaymentStage({
           </motion.div>
         )}
       </AnimatePresence>
+
+      <AnimatePresence>
+        {refundOpen && paymentRowId && (
+          <RefundSheet
+            paymentId={paymentRowId}
+            onClose={() => setRefundOpen(false)}
+            onSubmitted={() => {
+              setRefundOpen(false);
+              qc.invalidateQueries({ queryKey: ["my-payment", sessionId] });
+            }}
+            refundFn={refundFn}
+          />
+        )}
+        {hostRejectOpen && paymentRowId && (
+          <RejectSheet
+            paymentId={paymentRowId}
+            onClose={() => setHostRejectOpen(false)}
+            onSubmitted={() => {
+              setHostRejectOpen(false);
+              qc.invalidateQueries({ queryKey: ["session-payments", sessionId] });
+              qc.invalidateQueries({ queryKey: ["my-payment", sessionId] });
+            }}
+            decideFn={decideFn}
+          />
+        )}
+      </AnimatePresence>
     </div>
+  );
+}
+
+function StatusTimeline({
+  status,
+  step,
+  rejectionReason,
+  onRequestRefund,
+}: {
+  status: string;
+  step: number;
+  rejectionReason: string | null;
+  onRequestRefund: () => void;
+}) {
+  const isRejected = status === "rejected";
+  const isRefundReq = status === "refund_requested";
+  return (
+    <div className="rounded-3xl border border-border bg-gradient-onyx p-4">
+      <div className="flex items-center justify-between">
+        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+          Payment status
+        </p>
+        <span
+          className={`rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${
+            isRejected
+              ? "border-destructive/50 text-destructive"
+              : status === "approved"
+                ? "border-emerald-core/50 text-emerald-glow"
+                : status === "refunded"
+                  ? "border-mist/40 text-mist"
+                  : "border-gold/50 text-gold"
+          }`}
+        >
+          {status.replace(/_/g, " ")}
+        </span>
+      </div>
+
+      <div className="relative mt-4 flex items-center justify-between">
+        <div className="absolute left-4 right-4 top-4 h-[2px] bg-border" />
+        <div
+          className={`absolute left-4 top-4 h-[2px] transition-all ${
+            isRejected ? "bg-destructive/60" : "bg-gradient-emerald"
+          }`}
+          style={{ width: `${Math.max(0, step) * 50}%` }}
+        />
+        {TIMELINE.map((t, i) => {
+          const Icon = t.icon;
+          const reached = i <= step && !isRejected;
+          return (
+            <div
+              key={t.key}
+              className="relative z-10 flex flex-col items-center gap-1"
+            >
+              <div
+                className={`grid h-8 w-8 place-items-center rounded-full border-2 ${
+                  reached
+                    ? "border-emerald-glow bg-emerald-core/20 text-emerald-glow"
+                    : "border-border bg-card text-mist"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+              </div>
+              <p className="text-[9px] uppercase tracking-[0.2em] text-mist">
+                {t.label}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+      {isRejected && (
+        <div className="mt-4 flex items-start gap-2 rounded-2xl border border-destructive/40 bg-destructive/10 p-3">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+          <div className="text-[12px] text-pearl">
+            <p className="font-bold">Payment rejected</p>
+            {rejectionReason && (
+              <p className="mt-1 text-mist">"{rejectionReason}"</p>
+            )}
+            <p className="mt-1 text-[11px] text-mist">
+              Refresh and resubmit a clearer receipt below.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {isRefundReq && (
+        <p className="mt-3 text-center text-[11px] text-mist">
+          Refund requested — host will process shortly.
+        </p>
+      )}
+
+      {status === "approved" && (
+        <button
+          onClick={onRequestRefund}
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-border bg-card py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-mist hover:border-gold/40 hover:text-gold"
+        >
+          <RefreshCw className="h-3.5 w-3.5" /> Request refund
+        </button>
+      )}
+    </div>
+  );
+}
+
+function RefundSheet({
+  paymentId,
+  refundFn,
+  onClose,
+  onSubmitted,
+}: {
+  paymentId: string;
+  refundFn: ReturnType<typeof useServerFn<typeof requestRefund>>;
+  onClose: () => void;
+  onSubmitted: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    if (reason.trim().length < 3) {
+      toast.error("Tell the host why");
+      return;
+    }
+    setBusy(true);
+    try {
+      await refundFn({
+        data: { payment_id: paymentId, reason: reason.trim() },
+      });
+      toast.success("Refund requested");
+      onSubmitted();
+    } catch (e: any) {
+      toast.error(e.message ?? "Could not request refund");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <SheetShell title="Request refund" accent="gold" onClose={onClose}>
+      <p className="text-[12px] text-mist">
+        Your host will review and process the refund manually.
+      </p>
+      <textarea
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="Reason for refund…"
+        rows={3}
+        maxLength={500}
+        className="mt-3 w-full resize-none rounded-2xl border border-border bg-black/30 px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-gold focus:outline-none"
+      />
+      <button
+        disabled={busy}
+        onClick={go}
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-50"
+      >
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send request"}
+      </button>
+    </SheetShell>
+  );
+}
+
+function RejectSheet({
+  paymentId,
+  decideFn,
+  onClose,
+  onSubmitted,
+}: {
+  paymentId: string;
+  decideFn: ReturnType<typeof useServerFn<typeof decidePayment>>;
+  onClose: () => void;
+  onSubmitted: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    setBusy(true);
+    try {
+      await decideFn({
+        data: {
+          payment_id: paymentId,
+          decision: "rejected",
+          reason: reason.trim() || undefined,
+        },
+      });
+      toast.success("Payment rejected");
+      onSubmitted();
+    } catch (e: any) {
+      toast.error(e.message ?? "Could not reject");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <SheetShell title="Reject payment" accent="destructive" onClose={onClose}>
+      <p className="text-[12px] text-mist">
+        Tell the participant what to fix. They'll see this in their thread.
+      </p>
+      <textarea
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="Reason (optional)…"
+        rows={3}
+        maxLength={500}
+        className="mt-3 w-full resize-none rounded-2xl border border-border bg-black/30 px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-destructive focus:outline-none"
+      />
+      <button
+        disabled={busy}
+        onClick={go}
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-destructive/40 bg-destructive/10 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-destructive disabled:opacity-50"
+      >
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm rejection"}
+      </button>
+    </SheetShell>
+  );
+}
+
+function SheetShell({
+  title,
+  accent,
+  onClose,
+  children,
+}: {
+  title: string;
+  accent: "gold" | "destructive";
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const accentCls =
+    accent === "gold"
+      ? "text-gold border-[var(--border-active-gold)]"
+      : "text-destructive border-destructive/40";
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[120] flex items-end justify-center bg-black/70 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ y: 40 }}
+        animate={{ y: 0 }}
+        exit={{ y: 40 }}
+        onClick={(e) => e.stopPropagation()}
+        className={`w-full max-w-md rounded-t-3xl border-t bg-card p-5 sm:rounded-3xl sm:border ${accentCls}`}
+      >
+        <div className="mb-3 flex items-center justify-between">
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em]">
+            {title}
+          </p>
+          <button
+            onClick={onClose}
+            className="grid h-7 w-7 place-items-center rounded-full bg-background text-mist"
+            aria-label="Close"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+        {children}
+      </motion.div>
+    </motion.div>
   );
 }
 
