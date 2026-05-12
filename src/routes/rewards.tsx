@@ -178,6 +178,7 @@ function RewardsPage() {
 }
 
 function RewardRow({ reward }: { reward: { code: string; percent: number; label: string; level: number; unlocked: boolean; levelsAway: number; expiresAt?: string | null; expired?: boolean } }) {
+  const now = useNowTick();
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(reward.code);
@@ -187,15 +188,23 @@ function RewardRow({ reward }: { reward: { code: string; percent: number; label:
     }
   };
   const exp = reward.expiresAt ? new Date(reward.expiresAt) : null;
-  const expired = !!reward.expired;
-  const daysLeft = exp && !expired ? Math.max(0, Math.ceil((exp.getTime() - Date.now()) / 86400000)) : null;
+  const msLeft = exp ? exp.getTime() - now : 0;
+  const expired = !!reward.expired || (exp ? msLeft <= 0 : false);
+  const expiringSoon = !!exp && !expired && msLeft <= SOON_MS;
   return (
     <div className={cn(
-      "relative overflow-hidden rounded-2xl border p-4 backdrop-blur-xl",
+      "relative overflow-hidden rounded-2xl border p-4 backdrop-blur-xl transition",
       reward.unlocked && !expired
-        ? "border-[var(--border-active-gold)] bg-card/70 glow-gold-sm"
+        ? expiringSoon
+          ? "border-destructive/60 bg-card/70 shadow-[0_0_24px_-6px_var(--destructive)]"
+          : "border-[var(--border-active-gold)] bg-card/70 glow-gold-sm"
         : "border-border bg-card/40 opacity-80",
     )}>
+      {expiringSoon && (
+        <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full border border-destructive/50 bg-destructive/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-destructive animate-pulse">
+          <AlertTriangle className="h-3 w-3" /> Expiring soon
+        </div>
+      )}
       <div className="flex items-center gap-3">
         <div className={cn(
           "grid h-12 w-12 place-items-center rounded-xl",
@@ -234,18 +243,26 @@ function RewardRow({ reward }: { reward: { code: string; percent: number; label:
           </div>
         )}
       </div>
-      {reward.unlocked && (
-        <div className="mt-2 flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.22em]">
-          <span className={cn("flex items-center gap-1", expired ? "text-destructive" : "text-emerald-glow")}>
-            <Check className="h-3 w-3" /> {expired ? "Expired" : "Active"}
+      {reward.unlocked && exp && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/40 px-3 py-2">
+          <span className={cn(
+            "flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em]",
+            expired ? "text-destructive" : expiringSoon ? "text-destructive" : "text-emerald-glow",
+          )}>
+            <Clock className="h-3 w-3" />
+            {expired ? "Expired" : "Time left"}
           </span>
-          {exp && (
-            <span className={cn(expired ? "text-destructive" : "text-mist")}>
-              {expired
-                ? `Ended ${exp.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`
-                : `Expires ${exp.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}${daysLeft !== null ? ` · ${daysLeft}d left` : ""}`}
-            </span>
-          )}
+          <span className={cn(
+            "font-mono text-sm font-bold tabular-nums",
+            expired ? "text-mist line-through" : expiringSoon ? "text-destructive" : "text-pearl",
+          )}>
+            {expired ? exp.toLocaleDateString(undefined, { day: "numeric", month: "short" }) : formatCountdown(msLeft)}
+          </span>
+        </div>
+      )}
+      {reward.unlocked && !exp && (
+        <div className="mt-2 flex items-center gap-1 text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
+          <Check className="h-3 w-3" /> Active · No expiry
         </div>
       )}
     </div>
