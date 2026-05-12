@@ -977,12 +977,15 @@ export type Database = {
           bio: string | null
           created_at: string
           display_name: string | null
+          expiry_alert_days: number
           id: string
           jersey_size: string | null
+          last_reminder_week: string | null
           location: string | null
           onboarded: boolean
           phone: string | null
           prayer_streak_optin: boolean
+          reminder_frequency: string
           reminder_time: string
           reminder_timezone: string
           reminders_enabled: boolean
@@ -994,12 +997,15 @@ export type Database = {
           bio?: string | null
           created_at?: string
           display_name?: string | null
+          expiry_alert_days?: number
           id: string
           jersey_size?: string | null
+          last_reminder_week?: string | null
           location?: string | null
           onboarded?: boolean
           phone?: string | null
           prayer_streak_optin?: boolean
+          reminder_frequency?: string
           reminder_time?: string
           reminder_timezone?: string
           reminders_enabled?: boolean
@@ -1011,12 +1017,15 @@ export type Database = {
           bio?: string | null
           created_at?: string
           display_name?: string | null
+          expiry_alert_days?: number
           id?: string
           jersey_size?: string | null
+          last_reminder_week?: string | null
           location?: string | null
           onboarded?: boolean
           phone?: string | null
           prayer_streak_optin?: boolean
+          reminder_frequency?: string
           reminder_time?: string
           reminder_timezone?: string
           reminders_enabled?: boolean

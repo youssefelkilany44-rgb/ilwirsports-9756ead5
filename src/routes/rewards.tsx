@@ -2,11 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy, History, Clock, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy, History, Clock, AlertTriangle, ArrowUpDown } from "lucide-react";
 import { toast } from "sonner";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { getRewards } from "@/lib/profile.functions";
+import { getRewards, checkRewardExpiryAlerts } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 
 const SOON_MS = 7 * 86400_000; // highlight when ≤7 days left
@@ -43,12 +43,42 @@ function RewardsPage() {
   const { user } = useAuth();
   const reduced = useReducedMotion();
   const fn = useServerFn(getRewards);
+  const alertFn = useServerFn(checkRewardExpiryAlerts);
   const { data, isLoading } = useQuery({
     queryKey: ["rewards", user?.id],
     queryFn: () => fn({}),
     enabled: !!user,
     staleTime: 30_000,
   });
+
+  // Fire in-app expiry alerts (server dedupes per day).
+  useEffect(() => {
+    if (!user) return;
+    alertFn({}).catch(() => {});
+  }, [user, alertFn]);
+
+  const [sortMode, setSortMode] = useState<"default" | "expiry">("default");
+  const sortedRewards = useMemo(() => {
+    const list = data?.rewards ?? [];
+    if (sortMode !== "expiry") return list;
+    return [...list].sort((a: any, b: any) => {
+      const score = (r: any) => {
+        if (!r.unlocked) return Number.POSITIVE_INFINITY;
+        if (!r.expiresAt) return Number.POSITIVE_INFINITY - 1;
+        const t = new Date(r.expiresAt).getTime();
+        return r.expired ? Number.POSITIVE_INFINITY - 2 : t;
+      };
+      return score(a) - score(b);
+    });
+  }, [data, sortMode]);
+
+  const jumpToHistory = (code: string) => {
+    const el = document.getElementById(`history-${code}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("ring-2", "ring-gold/60");
+    setTimeout(() => el.classList.remove("ring-2", "ring-gold/60"), 1600);
+  };
 
   const pct = data ? Math.min(100, Math.round((data.xpIntoLevel / data.xpForNext) * 100)) : 0;
   const next = data?.next;
@@ -111,13 +141,31 @@ function RewardsPage() {
       </motion.div>
 
       {/* Reward grid */}
-      <h2 className="mt-6 font-display text-lg font-bold text-pearl">Discount unlocks</h2>
-      <p className="mt-1 text-[12px] text-mist">Apply at checkout in the ILWIR Store.</p>
+      <div className="mt-6 flex items-end justify-between gap-3">
+        <div>
+          <h2 className="font-display text-lg font-bold text-pearl">Discount unlocks</h2>
+          <p className="mt-1 text-[12px] text-mist">Apply at checkout in the ILWIR Store. Tap a code to jump to history.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSortMode((m) => (m === "default" ? "expiry" : "default"))}
+          className={cn(
+            "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] transition",
+            sortMode === "expiry"
+              ? "border-gold/50 bg-gold/15 text-gold"
+              : "border-border bg-card/60 text-mist hover:text-pearl",
+          )}
+          aria-label="Toggle sort"
+        >
+          <ArrowUpDown className="h-3 w-3" />
+          {sortMode === "expiry" ? "Soonest expiry" : "Default order"}
+        </button>
+      </div>
 
       <div className="mt-3 space-y-3">
         {isLoading && <div className="h-24 animate-pulse rounded-2xl border border-border bg-card/50" />}
-        {data?.rewards.map((r) => (
-          <RewardRow key={r.code} reward={r} />
+        {sortedRewards.map((r) => (
+          <RewardRow key={r.code} reward={r} onJump={jumpToHistory} />
         ))}
       </div>
 
@@ -146,7 +194,7 @@ function RewardsPage() {
   );
 }
 
-function RewardRow({ reward }: { reward: { code: string; percent: number; label: string; level: number; unlocked: boolean; levelsAway: number; expiresAt?: string | null; expired?: boolean } }) {
+function RewardRow({ reward, onJump }: { reward: { code: string; percent: number; label: string; level: number; unlocked: boolean; levelsAway: number; expiresAt?: string | null; expired?: boolean }; onJump?: (code: string) => void }) {
   const now = useNowTick();
   const copy = async () => {
     try {
@@ -194,9 +242,10 @@ function RewardRow({ reward }: { reward: { code: string; percent: number; label:
         {reward.unlocked ? (
           <button
             type="button"
-            onClick={copy}
+            onClick={() => { copy(); onJump?.(reward.code); }}
             disabled={expired}
-            aria-label={`Copy code ${reward.code}`}
+            aria-label={`Copy code ${reward.code} and jump to history`}
+            title="Copy code · jump to history"
             className={cn(
               "flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-widest transition",
               expired
@@ -254,7 +303,7 @@ function HistoryList({ items }: { items: any[] }) {
         const expired = exp ? msLeft <= 0 : false;
         const expiringSoon = !!exp && !expired && msLeft <= SOON_MS;
         return (
-          <li key={h.reward_code} className={cn(
+          <li key={h.reward_code} id={`history-${h.reward_code}`} className={cn(
             "flex items-center gap-3 px-4 py-3.5 transition",
             expiringSoon && "bg-destructive/5",
           )}>
