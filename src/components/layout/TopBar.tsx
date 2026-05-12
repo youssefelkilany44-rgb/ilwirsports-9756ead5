@@ -1,12 +1,30 @@
 import { Link } from "@tanstack/react-router";
 import { Bell, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
+import { useAuth } from "@/lib/auth";
+import { listMyAccessRequests } from "@/lib/sessions.functions";
 
 export function TopBar() {
   const { barakah, toggleBarakah } = useApp();
+  const { user } = useAuth();
+  const listFn = useServerFn(listMyAccessRequests);
+  const { data: notifData } = useQuery({
+    queryKey: ["my-access-requests"],
+    queryFn: () => listFn({ data: { limit: 50 } }),
+    enabled: !!user,
+    staleTime: 30_000,
+  });
+  const unreadCount = Array.isArray(notifData)
+    ? (notifData as Array<{ status: string }>).filter(
+        (r) => r.status === "approved" || r.status === "rejected" || r.status === "pending",
+      ).length
+    : 0;
+  const hasUnread = unreadCount > 0;
 
   return (
     <header className="sticky top-0 z-40 flex items-center justify-between border-b border-border/60 bg-background/70 px-5 py-3 backdrop-blur-2xl">
@@ -53,15 +71,20 @@ export function TopBar() {
           <Sparkles className="h-3.5 w-3.5" />
           Barakah
         </motion.button>
-        <motion.button
-          whileTap={tap}
-          transition={transitions.spring}
-          className="relative grid h-9 w-9 place-items-center rounded-full border border-border bg-card/50 text-mist transition-colors hover:text-pearl"
-          aria-label="Notifications"
-        >
-          <Bell className="h-4 w-4" />
-          <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-emerald-glow shadow-[0_0_8px_var(--emerald-glow)]" />
-        </motion.button>
+        <motion.div whileTap={tap} transition={transitions.spring}>
+          <Link
+            to="/notifications"
+            aria-label={hasUnread ? `Notifications, ${unreadCount} unread` : "Notifications"}
+            className="relative grid h-9 w-9 place-items-center rounded-full border border-border bg-card/50 text-mist transition-colors hover:text-pearl"
+          >
+            <Bell className="h-4 w-4" />
+            {hasUnread && (
+              <span className="absolute right-1.5 top-1.5 grid min-h-[14px] min-w-[14px] place-items-center rounded-full bg-emerald-glow px-1 text-[9px] font-bold leading-none text-onyx shadow-[0_0_8px_var(--emerald-glow)]">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </Link>
+        </motion.div>
       </div>
     </header>
   );
