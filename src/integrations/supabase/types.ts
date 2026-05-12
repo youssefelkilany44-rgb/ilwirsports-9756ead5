@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      achievements: {
+        Row: {
+          category: Database["public"]["Enums"]["xp_category"]
+          code: string
+          created_at: string
+          description: string
+          icon: string | null
+          threshold_amount: number | null
+          title: string
+        }
+        Insert: {
+          category: Database["public"]["Enums"]["xp_category"]
+          code: string
+          created_at?: string
+          description: string
+          icon?: string | null
+          threshold_amount?: number | null
+          title: string
+        }
+        Update: {
+          category?: Database["public"]["Enums"]["xp_category"]
+          code?: string
+          created_at?: string
+          description?: string
+          icon?: string | null
+          threshold_amount?: number | null
+          title?: string
+        }
+        Relationships: []
+      }
       admin_invites: {
         Row: {
           created_at: string
@@ -47,6 +77,24 @@ export type Database = {
           token?: string
           used_at?: string | null
           used_by?: string | null
+        }
+        Relationships: []
+      }
+      ai_coach_snapshots: {
+        Row: {
+          generated_at: string
+          payload: Json
+          user_id: string
+        }
+        Insert: {
+          generated_at?: string
+          payload?: Json
+          user_id: string
+        }
+        Update: {
+          generated_at?: string
+          payload?: Json
+          user_id?: string
         }
         Relationships: []
       }
@@ -810,7 +858,10 @@ export type Database = {
           body: string | null
           created_at: string
           id: string
+          kind: Database["public"]["Enums"]["payment_message_kind"]
+          media_url: string | null
           participant_id: string
+          reply_to: string | null
           sender_id: string
           session_id: string
         }
@@ -818,7 +869,10 @@ export type Database = {
           body?: string | null
           created_at?: string
           id?: string
+          kind?: Database["public"]["Enums"]["payment_message_kind"]
+          media_url?: string | null
           participant_id: string
+          reply_to?: string | null
           sender_id: string
           session_id: string
         }
@@ -826,7 +880,10 @@ export type Database = {
           body?: string | null
           created_at?: string
           id?: string
+          kind?: Database["public"]["Enums"]["payment_message_kind"]
+          media_url?: string | null
           participant_id?: string
+          reply_to?: string | null
           sender_id?: string
           session_id?: string
         }
@@ -1261,6 +1318,39 @@ export type Database = {
           },
         ]
       }
+      reward_points_ledger: {
+        Row: {
+          created_at: string
+          delta: number
+          id: string
+          metadata: Json
+          ref_id: string | null
+          ref_type: string | null
+          source: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          delta: number
+          id?: string
+          metadata?: Json
+          ref_id?: string | null
+          ref_type?: string | null
+          source: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          delta?: number
+          id?: string
+          metadata?: Json
+          ref_id?: string | null
+          ref_type?: string | null
+          source?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       reward_unlocks: {
         Row: {
           expires_at: string | null
@@ -1481,6 +1571,38 @@ export type Database = {
         }
         Relationships: []
       }
+      session_memories: {
+        Row: {
+          archived_at: string
+          attendance_count: number
+          highlights: Json
+          mvp_user_id: string | null
+          session_id: string
+        }
+        Insert: {
+          archived_at?: string
+          attendance_count?: number
+          highlights?: Json
+          mvp_user_id?: string | null
+          session_id: string
+        }
+        Update: {
+          archived_at?: string
+          attendance_count?: number
+          highlights?: Json
+          mvp_user_id?: string | null
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_memories_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_participants: {
         Row: {
           id: string
@@ -1513,6 +1635,73 @@ export type Database = {
           },
         ]
       }
+      session_poll_votes: {
+        Row: {
+          created_at: string
+          option_index: number
+          poll_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          option_index: number
+          poll_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          option_index?: number
+          poll_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_poll_votes_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "session_polls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_polls: {
+        Row: {
+          closes_at: string | null
+          created_at: string
+          created_by: string
+          id: string
+          options: Json
+          question: string
+          session_id: string
+        }
+        Insert: {
+          closes_at?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          options?: Json
+          question: string
+          session_id: string
+        }
+        Update: {
+          closes_at?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          options?: Json
+          question?: string
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_polls_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sessions: {
         Row: {
           access: string
@@ -1535,6 +1724,7 @@ export type Database = {
           min_skill: Database["public"]["Enums"]["skill_level"] | null
           parent_session_id: string | null
           photographer: boolean
+          pinned_message_id: string | null
           play_format: string | null
           qr_token: string | null
           recurrence_rule: string | null
@@ -1568,6 +1758,7 @@ export type Database = {
           min_skill?: Database["public"]["Enums"]["skill_level"] | null
           parent_session_id?: string | null
           photographer?: boolean
+          pinned_message_id?: string | null
           play_format?: string | null
           qr_token?: string | null
           recurrence_rule?: string | null
@@ -1601,6 +1792,7 @@ export type Database = {
           min_skill?: Database["public"]["Enums"]["skill_level"] | null
           parent_session_id?: string | null
           photographer?: boolean
+          pinned_message_id?: string | null
           play_format?: string | null
           qr_token?: string | null
           recurrence_rule?: string | null
@@ -1955,6 +2147,32 @@ export type Database = {
           },
         ]
       }
+      user_achievements: {
+        Row: {
+          code: string
+          unlocked_at: string
+          user_id: string
+        }
+        Insert: {
+          code: string
+          unlocked_at?: string
+          user_id: string
+        }
+        Update: {
+          code?: string
+          unlocked_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_achievements_code_fkey"
+            columns: ["code"]
+            isOneToOne: false
+            referencedRelation: "achievements"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       user_deen_settings: {
         Row: {
           dhikr_count: number
@@ -2163,6 +2381,7 @@ export type Database = {
       xp_events: {
         Row: {
           amount: number
+          category: Database["public"]["Enums"]["xp_category"] | null
           created_at: string
           id: string
           metadata: Json
@@ -2173,6 +2392,7 @@ export type Database = {
         }
         Insert: {
           amount: number
+          category?: Database["public"]["Enums"]["xp_category"] | null
           created_at?: string
           id?: string
           metadata?: Json
@@ -2183,6 +2403,7 @@ export type Database = {
         }
         Update: {
           amount?: number
+          category?: Database["public"]["Enums"]["xp_category"] | null
           created_at?: string
           id?: string
           metadata?: Json
@@ -2195,7 +2416,13 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      reward_points_balance: {
+        Row: {
+          balance: number | null
+          user_id: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       admin_broadcast_notification: {
@@ -2313,6 +2540,7 @@ export type Database = {
         | "packed"
         | "pending_review"
       participant_status: "joined" | "waitlist" | "left" | "kicked" | "attended"
+      payment_message_kind: "text" | "image" | "system" | "quick_action"
       payment_method: "upload" | "venue"
       payment_provider: "stripe" | "hitpay" | "manual" | "duitnow"
       payment_review_status: "pending" | "approved" | "rejected"
@@ -2337,6 +2565,12 @@ export type Database = {
       skill_level: "beginner" | "intermediate" | "advanced" | "pro"
       tournament_format: "single_elim" | "round_robin"
       tournament_status: "draft" | "open" | "live" | "completed"
+      xp_category:
+        | "barakah"
+        | "brotherhood"
+        | "activity"
+        | "leadership"
+        | "consistency"
       xp_reason:
         | "session_joined"
         | "session_attended"
@@ -2346,6 +2580,17 @@ export type Database = {
         | "streak_bonus"
         | "manual"
         | "plan_complete"
+        | "attendance_scan"
+        | "prayer_streak_milestone"
+        | "dhikr_session"
+        | "barakah_daily"
+        | "no_show_avoided"
+        | "positive_rating"
+        | "club_join"
+        | "friend_invite"
+        | "punctuality"
+        | "club_activity"
+        | "goal_logged"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2494,6 +2739,7 @@ export const Constants = {
         "pending_review",
       ],
       participant_status: ["joined", "waitlist", "left", "kicked", "attended"],
+      payment_message_kind: ["text", "image", "system", "quick_action"],
       payment_method: ["upload", "venue"],
       payment_provider: ["stripe", "hitpay", "manual", "duitnow"],
       payment_review_status: ["pending", "approved", "rejected"],
@@ -2520,6 +2766,13 @@ export const Constants = {
       skill_level: ["beginner", "intermediate", "advanced", "pro"],
       tournament_format: ["single_elim", "round_robin"],
       tournament_status: ["draft", "open", "live", "completed"],
+      xp_category: [
+        "barakah",
+        "brotherhood",
+        "activity",
+        "leadership",
+        "consistency",
+      ],
       xp_reason: [
         "session_joined",
         "session_attended",
@@ -2529,6 +2782,17 @@ export const Constants = {
         "streak_bonus",
         "manual",
         "plan_complete",
+        "attendance_scan",
+        "prayer_streak_milestone",
+        "dhikr_session",
+        "barakah_daily",
+        "no_show_avoided",
+        "positive_rating",
+        "club_join",
+        "friend_invite",
+        "punctuality",
+        "club_activity",
+        "goal_logged",
       ],
     },
   },
