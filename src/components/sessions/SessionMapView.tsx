@@ -1,10 +1,32 @@
 import { useEffect, useRef } from "react";
 
-type Marker = { id: string; lat: number; lng: number; title: string };
+type Marker = {
+  id: string;
+  lat: number;
+  lng: number;
+  title: string;
+  /** Session visibility — drives marker color so users can read access at a glance. */
+  visibility?: string | null;
+};
+
+const VISIBILITY_TONE: Record<
+  string,
+  { fill: string; ring: string; label: string }
+> = {
+  public: { fill: "oklch(0.78 0.16 156)", ring: "oklch(0.95 0.04 156)", label: "Public" },
+  club: { fill: "oklch(0.72 0.13 200)", ring: "oklch(0.95 0.04 200)", label: "Club only" },
+  private: { fill: "oklch(0.70 0.18 18)", ring: "oklch(0.95 0.04 18)", label: "Invite only" },
+  unlisted: { fill: "oklch(0.72 0.18 295)", ring: "oklch(0.95 0.04 295)", label: "Unlisted" },
+};
 
 /**
  * Leaflet map view. Imports leaflet dynamically inside useEffect so the
  * `window`-dependent module never executes during SSR.
+ *
+ * Markers are rendered as color-coded circles whose tone matches the
+ * session card privacy badges (Public = emerald, Club = cyan, Invite-only
+ * = rose, Unlisted = violet) so users can read access at a glance from
+ * the map view.
  */
 export function SessionMapView({
   center,
@@ -42,7 +64,18 @@ export function SessionMapView({
       if (markerLayerRef.current) markerLayerRef.current.clearLayers();
       markerLayerRef.current = L.layerGroup().addTo(mapRef.current);
       markers.forEach((m) => {
-        const mk = L.marker([m.lat, m.lng]).bindPopup(m.title);
+        const tone =
+          VISIBILITY_TONE[(m.visibility ?? "public").toString()] ?? VISIBILITY_TONE.public;
+        const mk = L.circleMarker([m.lat, m.lng], {
+          radius: 9,
+          color: tone.ring,
+          weight: 2,
+          fillColor: tone.fill,
+          fillOpacity: 0.95,
+        }).bindPopup(
+          `<strong>${escapeHtml(m.title)}</strong><br/><span style="opacity:0.7">${tone.label}</span>`,
+        );
+        mk.bindTooltip(`${m.title} — ${tone.label}`, { direction: "top", offset: [0, -8] });
         if (onSelect) mk.on("click", () => onSelect(m.id));
         mk.addTo(markerLayerRef.current);
       });
@@ -58,5 +91,18 @@ export function SessionMapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [center.lat, center.lng, JSON.stringify(markers)]);
 
-  return <div ref={ref} style={{ height, width: "100%", borderRadius: 16, overflow: "hidden" }} />;
+  return (
+    <div
+      ref={ref}
+      role="region"
+      aria-label={`Map showing ${markers.length} ${markers.length === 1 ? "session" : "sessions"}`}
+      style={{ height, width: "100%", borderRadius: 16, overflow: "hidden" }}
+    />
+  );
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
+  );
 }

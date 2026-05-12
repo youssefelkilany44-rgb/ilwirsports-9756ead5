@@ -51,6 +51,7 @@ export function SessionsCreateFab() {
     <div
       className="pointer-events-none fixed inset-x-0 z-40 flex justify-end px-5"
       style={{ bottom: "calc(var(--bottom-nav-h) + 0.75rem)" }}
+      aria-hidden={!visible}
     >
       <AnimatePresence initial={false}>
         {visible && (
@@ -81,8 +82,9 @@ export function SessionsCreateFab() {
             <motion.div whileTap={tap} transition={transitions.spring}>
               <Link
                 to="/sessions/new"
-                aria-label="Create new session"
-                className="group relative inline-flex items-center overflow-hidden rounded-full bg-gradient-emerald font-display font-bold text-primary-foreground tracking-tight shadow-[0_18px_46px_-14px_color-mix(in_oklab,var(--emerald-core)_70%,transparent),0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_40%,transparent)] transition-[padding,box-shadow] duration-300 ease-[var(--ease-spring)]"
+                aria-label="Host a new session"
+                title="Host a new session"
+                className="group relative inline-flex items-center overflow-hidden rounded-full bg-gradient-emerald font-display font-bold text-primary-foreground tracking-tight shadow-[0_18px_46px_-14px_color-mix(in_oklab,var(--emerald-core)_70%,transparent),0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_40%,transparent)] transition-[padding,box-shadow] duration-300 ease-[var(--ease-spring)] focus-visible:ring-2 focus-visible:ring-pearl focus-visible:outline-none"
                 style={{
                   paddingInline: expanded ? "1.25rem" : "0",
                   paddingBlock: 0,

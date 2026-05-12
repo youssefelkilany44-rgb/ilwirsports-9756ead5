@@ -1,7 +1,14 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  loadPersistedSessionsState,
+  savePersistedSessionsState,
+} from "@/lib/sessions-filter-persistence";
+import { PremiumSessionSkeleton } from "@/components/sessions/PremiumSessionSkeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+import { CalendarOff, Filter as FilterIcon, Sparkles as SparklesIcon } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
@@ -33,6 +40,10 @@ export const Route = createFileRoute("/_tabs/sessions")({
     skill: typeof s.skill === "string" ? s.skill : undefined,
     gender: typeof s.gender === "string" ? s.gender : undefined,
     tag: typeof s.tag === "string" ? s.tag : undefined,
+    fee: typeof s.fee === "string" ? s.fee : undefined,
+    when: typeof s.when === "string" ? s.when : undefined,
+    q: typeof s.q === "string" ? s.q : undefined,
+    visibility: typeof s.visibility === "string" ? s.visibility : undefined,
   }),
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
@@ -56,17 +67,66 @@ const FEE_OPTIONS = [
 ] as const;
 
 function SessionsPage() {
-  const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = Route.useSearch();
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: "/sessions" });
+  const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = search;
+
+  // Hydrate persisted filter state once (URL > localStorage > defaults).
+  const initial = useMemo(() => {
+    const persisted = loadPersistedSessionsState();
+    return {
+      fee: ((["any", "free", "paid"] as const).find((v) => v === search.fee) ?? persisted.fee) as
+        | "any"
+        | "free"
+        | "paid",
+      when: ((["any", "today", "tomorrow", "week"] as const).find((v) => v === search.when) ??
+        persisted.when) as "any" | "today" | "tomorrow" | "week",
+      query: typeof search.q === "string" ? search.q : persisted.query,
+      filters: {
+        ...persisted.filters,
+        ...(search.skill && ["beginner", "intermediate", "advanced", "pro"].includes(search.skill)
+          ? { skill: search.skill as any }
+          : {}),
+        ...(search.gender && ["male", "female", "any"].includes(search.gender)
+          ? { gender: search.gender as any }
+          : {}),
+        ...(search.visibility && ["public", "club", "any"].includes(search.visibility)
+          ? { visibility: search.visibility as any }
+          : {}),
+      },
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const geo = useGeoStore();
   const [sportId, setSportId] = useState<string | null>(null);
-  const [fee, setFee] = useState<"any" | "free" | "paid">("any");
-  const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">("any");
-  const [filters, setFilters] = useState<SessionsFilterValues>(DEFAULT_FILTERS);
+  const [fee, setFee] = useState<"any" | "free" | "paid">(initial.fee);
+  const [when, setWhen] = useState<"any" | "today" | "tomorrow" | "week">(initial.when);
+  const [filters, setFilters] = useState<SessionsFilterValues>(initial.filters);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initial.query);
   const [showMap, setShowMap] = useState(false);
   const distancePrefs = useDistanceStore();
   const highlightRef = useRef<HTMLDivElement | null>(null);
+
+  // Persist filter state across navigation + refresh:
+  //  - localStorage holds the full advanced filter object
+  //  - URL holds the shareable subset so a copied link reproduces the view
+  useEffect(() => {
+    savePersistedSessionsState({ filters, fee, when, query, showMap });
+    const next: Record<string, string | undefined> = {
+      ...search,
+      fee: fee === "any" ? undefined : fee,
+      when: when === "any" ? undefined : when,
+      q: query ? query : undefined,
+      skill: filters.skill === "any" ? undefined : filters.skill,
+      gender: filters.gender === "any" ? undefined : filters.gender,
+      visibility: filters.visibility === "any" ? undefined : filters.visibility,
+    };
+    Object.keys(next).forEach((k) => next[k] === undefined && delete next[k]);
+    void navigate({ search: next as any, replace: true, resetScroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters, fee, when, query, showMap]);
 
   // Mirror the sheet's distance display picks into the global distance store
   // so cards format their distance the same way.
@@ -281,9 +341,60 @@ function SessionsPage() {
     () =>
       list
         .filter((s: any) => s.lat != null && s.lng != null)
-        .map((s: any) => ({ id: s.id, lat: s.lat, lng: s.lng, title: s.title })),
+        .map((s: any) => ({
+          id: s.id,
+          lat: s.lat,
+          lng: s.lng,
+          title: s.title,
+          visibility: (s.visibility ?? "public") as string,
+        })),
     [list],
   );
+
+  // List-level realtime: when ANY session_participants row changes for a
+  // session in the current visible list, invalidate the joined_count for
+  // that session in the cache so cards/skeletons refresh without manual
+  // reload. Per-card subscriptions also exist; this catches the case where
+  // a card is virtualized out of view but still present in the data set.
+  useEffect(() => {
+    if (typeof window === "undefined" || list.length === 0) return;
+    const ids = new Set(list.map((s: any) => s.id));
+    const ch = supabase
+      .channel("sessions-list-participants")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "session_participants" },
+        async (payload: any) => {
+          const sid = payload?.new?.session_id ?? payload?.old?.session_id;
+          if (!sid || !ids.has(sid)) return;
+          const { count } = await supabase
+            .from("session_participants")
+            .select("id", { count: "exact", head: true })
+            .eq("session_id", sid)
+            .eq("status", "joined");
+          if (typeof count !== "number") return;
+          // Patch the cached pages in place so virtualized rows pick up
+          // the new joined_count on next render.
+          qc.setQueriesData<any>({ queryKey: ["nearby-sessions"] }, (prev: any) => {
+            if (!prev?.pages) return prev;
+            return {
+              ...prev,
+              pages: prev.pages.map((p: any) => ({
+                ...p,
+                items: (p.items ?? []).map((it: any) =>
+                  it.id === sid ? { ...it, joined_count: count } : it,
+                ),
+              })),
+            };
+          });
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.length]);
 
   // Sentinel-based infinite scroll.
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -375,16 +486,23 @@ function SessionsPage() {
             <button
               type="button"
               onClick={() => setFilterSheetOpen(true)}
-              aria-label="Open filters"
+              aria-haspopup="dialog"
+              aria-expanded={filterSheetOpen}
+              aria-controls="sessions-filter-sheet"
+              aria-label={
+                activeAdvanced > 0
+                  ? `Open filters, ${activeAdvanced} active`
+                  : "Open filters"
+              }
               className={cn(
-                "relative grid h-10 shrink-0 place-items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold uppercase tracking-[0.18em] transition active:scale-[0.96]",
+                "relative grid h-10 shrink-0 place-items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold uppercase tracking-[0.18em] transition active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none",
                 activeAdvanced > 0
                   ? "border-[var(--border-active-emerald,_color-mix(in_oklab,var(--emerald-glow)_60%,transparent))] bg-emerald-core/15 text-emerald-glow shadow-[0_0_22px_-8px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
                   : "border-border bg-card text-pearl/85",
               )}
             >
               <span className="inline-flex items-center gap-1.5">
-                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                 Filters
               </span>
               <AnimatePresence>
@@ -395,6 +513,7 @@ function SessionsPage() {
                     animate={{ scale: 1, opacity: 1 }}
                     exit={{ scale: 0, opacity: 0 }}
                     transition={{ type: "spring", stiffness: 380, damping: 26 }}
+                    aria-hidden="true"
                     className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[9px] font-bold text-onyx shadow-[0_0_12px_-2px_color-mix(in_oklab,var(--gold)_60%,transparent)]"
                   >
                     {activeAdvanced}
@@ -416,11 +535,24 @@ function SessionsPage() {
         )}
       </section>
 
+      {/* Screen-reader announcement of result counts and loading state */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {isLoading
+          ? "Loading sessions"
+          : list.length === 0
+            ? "No sessions match your filters"
+            : `${list.length} ${list.length === 1 ? "session" : "sessions"} shown${
+                activeAdvanced > 0 ? `, ${activeAdvanced} filters active` : ""
+              }${isFetchingNextPage ? ", loading more" : ""}`}
+      </p>
+
       <SessionsList
         list={list}
         rawCount={(data?.pages ?? []).reduce((n: number, p: any) => n + (p?.items?.length ?? 0), 0)}
         genderFilter={gender}
         onClearGender={() => setGender("any")}
+        onResetFilters={() => setFilters(DEFAULT_FILTERS)}
+        activeAdvanced={activeAdvanced}
         isLoading={isLoading}
         highlight={highlight ?? null}
         highlightRef={highlightRef}
@@ -429,12 +561,14 @@ function SessionsPage() {
         hasNextPage={!!hasNextPage}
       />
 
-      <SessionsFilterSheet
-        open={filterSheetOpen}
-        onOpenChange={setFilterSheetOpen}
-        values={filters}
-        onChange={setFilters}
-      />
+      <div id="sessions-filter-sheet">
+        <SessionsFilterSheet
+          open={filterSheetOpen}
+          onOpenChange={setFilterSheetOpen}
+          values={filters}
+          onChange={setFilters}
+        />
+      </div>
 
       <SessionsCreateFab />
     </div>
@@ -531,6 +665,8 @@ function SessionsList({
   rawCount,
   genderFilter,
   onClearGender,
+  onResetFilters,
+  activeAdvanced,
   isLoading,
   highlight,
   highlightRef,
@@ -542,6 +678,8 @@ function SessionsList({
   rawCount: number;
   genderFilter: "any" | "male" | "female";
   onClearGender: () => void;
+  onResetFilters: () => void;
+  activeAdvanced: number;
   isLoading: boolean;
   highlight: string | null;
   highlightRef: React.MutableRefObject<HTMLDivElement | null>;
@@ -567,9 +705,13 @@ function SessionsList({
 
   if (isLoading && list.length === 0) {
     return (
-      <section className="mt-6 space-y-3 px-5">
+      <section
+        className="mt-6 space-y-3 px-5"
+        aria-busy="true"
+        aria-label="Loading sessions"
+      >
         {[0, 1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-40 animate-pulse rounded-3xl border border-border bg-card" />
+          <PremiumSessionSkeleton key={i} delay={i * 0.12} />
         ))}
       </section>
     );
@@ -583,34 +725,58 @@ function SessionsList({
       const label = genderFilter === "male" ? "Men only" : "Women only";
       return (
         <section className="mt-6 px-5" data-testid="sessions-empty-filtered">
-          <div className="rounded-3xl border border-border bg-card p-8 text-center">
-            <p className="font-display text-lg font-bold text-pearl">No matches for {label}</p>
-            <p className="mt-1 text-sm text-mist">
-              Nearby sessions are filtered by gender. Try switching to Mixed to see everything.
-            </p>
-            <button
-              type="button"
-              onClick={onClearGender}
-              className="mt-4 inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
-            >
-              Show all genders
-            </button>
-          </div>
+          <EmptyState
+            icon={FilterIcon}
+            title={`No matches for ${label}`}
+            description="Nearby sessions are filtered by gender. Try switching to Mixed to see everything."
+            action={
+              <button
+                type="button"
+                onClick={onClearGender}
+                className="inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+              >
+                Show all genders
+              </button>
+            }
+          />
+        </section>
+      );
+    }
+    if (rawCount > 0 && activeAdvanced > 0) {
+      return (
+        <section className="mt-6 px-5" data-testid="sessions-empty-filtered">
+          <EmptyState
+            icon={FilterIcon}
+            title="No sessions match your filters"
+            description={`${activeAdvanced} ${activeAdvanced === 1 ? "filter is" : "filters are"} narrowing the list. Reset to see everything nearby.`}
+            action={
+              <button
+                type="button"
+                onClick={onResetFilters}
+                className="inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+              >
+                Reset filters
+              </button>
+            }
+          />
         </section>
       );
     }
     return (
       <section className="mt-6 px-5">
-        <div className="rounded-3xl border border-border bg-card p-8 text-center">
-          <p className="font-display text-lg font-bold text-pearl">No sessions yet</p>
-          <p className="mt-1 text-sm text-mist">Be the first to host one in your area.</p>
-          <Link
-            to="/sessions/new"
-            className="mt-4 inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
-          >
-            Host a session
-          </Link>
-        </div>
+        <EmptyState
+          icon={CalendarOff}
+          title="No sessions in your area yet"
+          description="Be the first to host. Share a pitch, set a vibe, bring barakah."
+          action={
+            <Link
+              to="/sessions/new"
+              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+            >
+              <SparklesIcon className="h-3.5 w-3.5" /> Host a session
+            </Link>
+          }
+        />
       </section>
     );
   }
@@ -619,7 +785,7 @@ function SessionsList({
   const totalSize = rowVirtualizer.getTotalSize();
 
   return (
-    <section className="mt-6 px-5">
+    <section className="mt-6 px-5" aria-label={`${list.length} sessions`}>
       <div ref={parentRef} className="relative" style={{ height: totalSize }}>
         {items.map((vi) => {
           const s = list[vi.index];
@@ -641,9 +807,17 @@ function SessionsList({
           );
         })}
       </div>
-      <div ref={sentinelRef} className="flex h-12 items-center justify-center">
+      <div
+        ref={sentinelRef}
+        className="flex h-12 items-center justify-center"
+        aria-live="polite"
+        aria-busy={isFetchingNextPage}
+      >
         {isFetchingNextPage ? (
-          <Loader2 className="h-4 w-4 animate-spin text-mist" />
+          <span className="inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-mist">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            Loading more
+          </span>
         ) : !hasNextPage && list.length > 0 ? (
           <span className="text-[10px] uppercase tracking-[0.3em] text-mist">End of list</span>
         ) : null}

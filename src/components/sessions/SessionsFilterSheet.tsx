@@ -239,6 +239,11 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
               </SegmentRow>
             </div>
           </Group>
+          <p className="sr-only" aria-live="polite">
+            {activeFilterCount(draft) === 0
+              ? "No filters selected"
+              : `${activeFilterCount(draft)} ${activeFilterCount(draft) === 1 ? "filter" : "filters"} selected`}
+          </p>
         </div>
 
         <div
@@ -246,16 +251,20 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
           style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
         >
           <button
+            type="button"
             onClick={reset}
-            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-[12px] font-semibold uppercase tracking-[0.2em] text-mist hover:text-pearl transition active:scale-95"
+            aria-label="Reset all filters to defaults"
+            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-[12px] font-semibold uppercase tracking-[0.2em] text-mist hover:text-pearl transition active:scale-95 focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
           >
-            <RefreshCcw className="h-3.5 w-3.5" /> Reset
+            <RefreshCcw className="h-3.5 w-3.5" aria-hidden="true" /> Reset
           </button>
           <motion.button
+            type="button"
             whileTap={tap}
             transition={transitions.spring}
             onClick={apply}
-            className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-gradient-emerald text-[12px] font-bold uppercase tracking-[0.22em] text-primary-foreground glow-emerald-md premium-shine"
+            aria-label={`Apply filters and show results${activeFilterCount(draft) > 0 ? `, ${activeFilterCount(draft)} active` : ""}`}
+            className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-gradient-emerald text-[12px] font-bold uppercase tracking-[0.22em] text-primary-foreground glow-emerald-md premium-shine focus-visible:ring-2 focus-visible:ring-pearl focus-visible:outline-none"
           >
             Show results
           </motion.button>
@@ -274,14 +283,24 @@ function Group({
   hint?: string;
   children: React.ReactNode;
 }) {
+  const labelId = React.useId();
   return (
-    <div className="mt-4 first:mt-1">
+    <section
+      role="group"
+      aria-labelledby={labelId}
+      className="mt-4 first:mt-1"
+    >
       <div className="mb-2 flex items-baseline justify-between">
-        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-mist">{label}</p>
-        {hint && <span className="text-[10px] text-mist/70">{hint}</span>}
+        <p
+          id={labelId}
+          className="text-[10px] font-bold uppercase tracking-[0.28em] text-mist"
+        >
+          {label}
+        </p>
+        {hint && <span className="text-[10px] text-mist/70" aria-live="polite">{hint}</span>}
       </div>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -317,10 +336,11 @@ function Seg({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       aria-pressed={!!active}
       className={cn(
-        "shrink-0 rounded-full border px-4 py-2 text-[12px] font-semibold tracking-tight transition active:scale-[0.96]",
+        "shrink-0 rounded-full border px-4 py-2 text-[12px] font-semibold tracking-tight transition active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none",
         active
           ? "border-[var(--border-active-emerald,_color-mix(in_oklab,var(--emerald-glow)_60%,transparent))] bg-emerald-core/15 text-emerald-glow shadow-[0_0_22px_-8px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
           : "border-border bg-card text-mist hover:text-pearl",
@@ -347,10 +367,12 @@ function Toggle({
   const isGold = tone === "gold";
   return (
     <button
+      type="button"
       onClick={onClick}
       aria-pressed={!!active}
       className={cn(
-        "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[12px] font-semibold transition active:scale-[0.96]",
+        "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[12px] font-semibold transition active:scale-[0.96] focus-visible:ring-2 focus-visible:outline-none",
+        isGold ? "focus-visible:ring-gold" : "focus-visible:ring-emerald-glow",
         active
           ? isGold
             ? "border-[color:color-mix(in_oklab,var(--gold)_55%,transparent)] bg-gold/12 text-gold shadow-[0_0_22px_-8px_color-mix(in_oklab,var(--gold)_55%,transparent)]"
