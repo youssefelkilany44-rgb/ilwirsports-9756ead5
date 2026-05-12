@@ -1,100 +1,274 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Settings, Award, BarChart3, Image as ImageIcon, ChevronRight, LogOut } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { motion, useReducedMotion } from "framer-motion";
+import {
+  Settings, Award, BarChart3, Image as ImageIcon, ChevronRight, LogOut,
+  Flame, Trophy, Users, Sparkles, Crown, Zap, Calendar, Target,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useAuth } from "@/lib/auth";
+import { getIdentity } from "@/lib/profile.functions";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_tabs/profile")({
-  head: () => ({ meta: [{ title: "Profile — ILWIR" }] }),
+  head: () => ({ meta: [{ title: "Identity — ILWIR" }] }),
   component: ProfilePage,
 });
 
 function ProfilePage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const reduced = useReducedMotion();
+  const fn = useServerFn(getIdentity);
+  const { data, isLoading } = useQuery({
+    queryKey: ["identity", user?.id],
+    queryFn: () => fn({}),
+    enabled: !!user,
+    staleTime: 30_000,
+  });
+
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) return toast.error(error.message);
     navigate({ to: "/login" });
   };
+
+  const profile = data?.profile;
+  const id = data?.identity;
+  const stats = data?.stats;
+  const initial =
+    (profile?.display_name ?? profile?.username ?? user?.email ?? "I")
+      .toString()
+      .trim()
+      .charAt(0)
+      .toUpperCase();
+
+  const pct = id ? Math.min(100, Math.round((id.xpIntoLevel / id.xpForNext) * 100)) : 0;
+
   return (
-    <div className="pb-10">
-      {/* Header */}
+    <div className="pb-12">
+      {/* ============ Identity Hero ============ */}
       <section className="relative px-5 pt-5">
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            <div className="relative h-20 w-20 rounded-3xl bg-gradient-emerald p-[2px] shadow-emerald-soft">
-              <div className="grid h-full w-full place-items-center rounded-3xl bg-onyx">
-                <span className="font-display text-3xl font-bold text-pearl">A</span>
+        {/* ambient aura */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 -top-6 h-56 opacity-70 blur-3xl"
+          style={{
+            background:
+              "radial-gradient(60% 60% at 50% 30%, color-mix(in oklab, var(--emerald-glow) 22%, transparent) 0%, transparent 70%)",
+          }}
+        />
+
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className="relative overflow-hidden rounded-[28px] border border-border/70 bg-card/70 p-5 backdrop-blur-2xl shadow-depth-2"
+        >
+          {/* prestige sheen */}
+          {!reduced && (
+            <motion.div
+              aria-hidden
+              className="pointer-events-none absolute -inset-1 opacity-30"
+              style={{
+                background:
+                  "conic-gradient(from 120deg at 50% 50%, transparent 0deg, color-mix(in oklab, var(--gold) 35%, transparent) 60deg, transparent 120deg, color-mix(in oklab, var(--emerald-glow) 35%, transparent) 220deg, transparent 320deg)",
+                maskImage:
+                  "radial-gradient(closest-side at 50% 50%, transparent 60%, black 100%)",
+              }}
+              animate={{ rotate: 360 }}
+              transition={{ duration: 28, repeat: Infinity, ease: "linear" }}
+            />
+          )}
+
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className={cn(
+                "relative h-20 w-20 rounded-3xl bg-gradient-to-br p-[2px] shadow-emerald-soft",
+                id?.tier.grad ?? "from-emerald-500 to-emerald-300",
+              )}>
+                <div className="grid h-full w-full place-items-center rounded-[22px] bg-onyx">
+                  {profile?.avatar_url ? (
+                    <img src={profile.avatar_url} alt="" className="h-full w-full rounded-[22px] object-cover" />
+                  ) : (
+                    <span className="font-display text-3xl font-bold text-pearl">{initial}</span>
+                  )}
+                </div>
+                <span className="absolute -bottom-1 -right-1 flex items-center gap-1 rounded-full border-2 border-onyx bg-gold px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-onyx">
+                  <Crown className="h-2.5 w-2.5" /> Lv {id?.level ?? "—"}
+                </span>
               </div>
-              <span className="absolute -bottom-1 -right-1 rounded-full border-2 border-onyx bg-gold px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-onyx">
-                ILWIR+
-              </span>
+              <div className="min-w-0">
+                <p className="truncate font-display text-xl font-bold text-pearl">
+                  {profile?.display_name ?? profile?.username ?? "Your Identity"}
+                </p>
+                <p className="truncate text-[11px] text-mist">
+                  @{profile?.username ?? "ilwir"}
+                  {profile?.location ? ` · ${profile.location}` : ""}
+                </p>
+                <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/40 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
+                  <Sparkles className="h-3 w-3" /> {id?.tier.name ?? "Rookie"}
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="font-display text-xl font-bold text-pearl">Adam Rahman</p>
-              <p className="text-[11px] text-mist">@adam.r · Kuala Lumpur</p>
-              <p className="mt-1 text-[10px] uppercase tracking-[0.3em] text-emerald-glow">
-                Skill 4.2 · CM / RW
+            <Link
+              to="/profile"
+              className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist hover:text-pearl"
+            >
+              <Settings className="h-4 w-4" />
+            </Link>
+          </div>
+
+          {/* XP rail */}
+          <div className="relative mt-5">
+            <div className="flex items-baseline justify-between">
+              <p className="font-display text-[11px] uppercase tracking-[0.28em] text-mist">
+                Progression
+              </p>
+              <p className="font-mono text-[11px] text-pearl/80">
+                {id?.xpIntoLevel ?? 0}<span className="text-mist"> / {id?.xpForNext ?? 0} XP</span>
               </p>
             </div>
+            <div className="relative mt-2 h-3 overflow-hidden rounded-full border border-border/60 bg-background/60">
+              <motion.div
+                className="absolute inset-y-0 left-0 rounded-full"
+                style={{
+                  background:
+                    "linear-gradient(90deg, var(--emerald-core), var(--emerald-glow), var(--gold))",
+                  boxShadow: "0 0 18px color-mix(in oklab, var(--emerald-glow) 60%, transparent)",
+                }}
+                initial={{ width: 0 }}
+                animate={{ width: `${pct}%` }}
+                transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+              />
+              {!reduced && (
+                <motion.div
+                  aria-hidden
+                  className="absolute inset-y-0 w-1/3"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, transparent, color-mix(in oklab, white 35%, transparent), transparent)",
+                  }}
+                  initial={{ x: "-50%" }}
+                  animate={{ x: "300%" }}
+                  transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut", repeatDelay: 1.2 }}
+                />
+              )}
+            </div>
+            <p className="mt-2 text-[10px] text-mist">
+              {id ? `${id.xpForNext - id.xpIntoLevel} XP to Lv ${id.level + 1}` : "—"}
+            </p>
           </div>
-          <Link to="/profile" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist">
-            <Settings className="h-4 w-4" />
-          </Link>
-        </div>
 
-        <p className="mt-4 text-sm leading-relaxed text-pearl/85">
-          Brotherhood over ego. Workrate over talent. Built to lead, raised to serve. 🇲🇾
-        </p>
+          {/* consistency rings */}
+          <div className="relative mt-5 grid grid-cols-3 gap-3">
+            <Ring label="Consistency" value={id?.consistency ?? 0} suffix="%" tone="emerald" icon={Target} />
+            <Ring label="Streak" value={stats?.streak ?? 0} suffix="d" tone="gold" icon={Flame} />
+            <Ring label="Wins" value={stats?.wins ?? 0} tone="emerald" icon={Trophy} />
+          </div>
+        </motion.div>
       </section>
 
-      {/* Stats */}
-      <section className="mx-5 mt-5 grid grid-cols-4 gap-2">
+      {/* ============ Stat strip ============ */}
+      <section className="mx-5 mt-4 grid grid-cols-4 gap-2">
         {[
-          { l: "Sessions", v: "47", tone: "emerald" as const },
-          { l: "Goals", v: "62", tone: "emerald" as const },
-          { l: "MVPs", v: "9", tone: "gold" as const },
-          { l: "Streak", v: "21d", tone: "emerald" as const },
-        ].map((s) => (
+          { l: "Sessions", v: stats?.sessions ?? 0, tone: "emerald" as const, Icon: Calendar },
+          { l: "Hosted", v: stats?.hosted ?? 0, tone: "gold" as const, Icon: Zap },
+          { l: "MVPs", v: stats?.mvps ?? 0, tone: "gold" as const, Icon: Trophy },
+          { l: "Salah", v: stats?.prayerDays30 ?? 0, tone: "emerald" as const, Icon: Sparkles },
+        ].map(({ l, v, tone, Icon }) => (
           <div
-            key={s.l}
-            className={
-              "rounded-2xl border bg-[var(--surface-glass)] py-3 text-center backdrop-blur-xl shadow-depth-1 transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] " +
-              (s.tone === "gold"
+            key={l}
+            className={cn(
+              "rounded-2xl border bg-[var(--surface-glass)] py-3 text-center backdrop-blur-xl shadow-depth-1",
+              tone === "gold"
                 ? "border-[var(--border-active-gold)] glow-gold-sm"
-                : "border-[var(--border-active-emerald)] glow-emerald-sm")
-            }
+                : "border-[var(--border-active-emerald)] glow-emerald-sm",
+            )}
           >
-            <p className={"font-display text-lg font-bold " + (s.tone === "gold" ? "text-gold" : "text-pearl")}>{s.v}</p>
-            <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{s.l}</p>
+            <Icon className={cn("mx-auto h-3.5 w-3.5", tone === "gold" ? "text-gold" : "text-emerald-glow")} />
+            <p className={cn("mt-1 font-display text-lg font-bold", tone === "gold" ? "text-gold" : "text-pearl")}>
+              {isLoading ? "·" : v}
+            </p>
+            <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{l}</p>
           </div>
         ))}
       </section>
 
-      {/* Achievements */}
+      {/* ============ Achievements ============ */}
       <h2 className="mt-6 px-5 font-display text-lg font-bold text-pearl">Achievements</h2>
       <div className="mt-2 flex gap-3 overflow-x-auto px-5 pb-2">
-        {[
-          { name: "Cup Winner '25", grad: "bg-gradient-gold" },
-          { name: "Top Scorer", grad: "bg-gradient-emerald" },
-          { name: "MVP x9", grad: "bg-gradient-emerald" },
-          { name: "Captain", grad: "bg-gradient-gold" },
-          { name: "Iron Streak", grad: "bg-gradient-emerald" },
-        ].map((a) => (
-          <div key={a.name} className="flex w-20 shrink-0 flex-col items-center gap-1.5">
-            <div className={`grid h-16 w-16 place-items-center rounded-2xl ${a.grad} shadow-elegant`}>
-              <Award className="h-7 w-7 text-onyx" />
+        {(data?.achievements ?? []).map((a) => (
+          <div key={a.key} className="flex w-20 shrink-0 flex-col items-center gap-1.5">
+            <div
+              className={cn(
+                "relative grid h-16 w-16 place-items-center rounded-2xl shadow-elegant",
+                a.unlocked
+                  ? a.tone === "gold"
+                    ? "bg-gradient-gold"
+                    : "bg-gradient-emerald"
+                  : "bg-card border border-border",
+              )}
+            >
+              <Award className={cn("h-7 w-7", a.unlocked ? "text-onyx" : "text-mist/50")} />
+              {a.unlocked && !reduced && (
+                <motion.div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 rounded-2xl"
+                  style={{ boxShadow: "0 0 0 0 color-mix(in oklab, var(--gold) 40%, transparent)" }}
+                  animate={{ boxShadow: [
+                    "0 0 0 0 color-mix(in oklab, var(--gold) 40%, transparent)",
+                    "0 0 0 8px transparent",
+                  ] }}
+                  transition={{ duration: 2.4, repeat: Infinity, ease: "easeOut" }}
+                />
+              )}
             </div>
-            <p className="text-center text-[10px] uppercase tracking-[0.18em] text-mist">{a.name}</p>
+            <p className={cn(
+              "text-center text-[10px] uppercase tracking-[0.18em]",
+              a.unlocked ? "text-pearl" : "text-mist/60",
+            )}>{a.label}</p>
           </div>
         ))}
       </div>
 
-      {/* Quick links */}
+      {/* ============ Clubs ============ */}
+      {(data?.clubs?.length ?? 0) > 0 && (
+        <>
+          <h2 className="mt-4 px-5 font-display text-lg font-bold text-pearl">Brotherhood</h2>
+          <div className="mt-2 flex gap-3 overflow-x-auto px-5 pb-2">
+            {data!.clubs.map((c: any) => (
+              <Link
+                to="/clubs/$clubId"
+                params={{ clubId: c.club_id }}
+                key={c.club_id}
+                className="flex w-32 shrink-0 flex-col items-center gap-2 rounded-2xl border border-border bg-card/60 p-3 backdrop-blur-xl"
+              >
+                <div className="grid h-12 w-12 place-items-center overflow-hidden rounded-xl bg-gradient-emerald">
+                  {c.clubs?.logo_url ? (
+                    <img src={c.clubs.logo_url} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <Users className="h-5 w-5 text-onyx" />
+                  )}
+                </div>
+                <p className="line-clamp-1 text-center text-[11px] font-semibold text-pearl">
+                  {c.clubs?.name ?? "Club"}
+                </p>
+                <p className="text-[9px] uppercase tracking-[0.22em] text-mist">{c.role}</p>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* ============ Quick links ============ */}
       <section className="mx-5 mt-4 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">
         {[
-          { icon: BarChart3, label: "Match history", value: "47 played", to: null as null | "/gallery" },
+          { icon: BarChart3, label: "Match history", value: `${stats?.sessions ?? 0} played`, to: null as null | "/gallery" },
           { icon: ImageIcon, label: "Gallery", value: "Albums & media", to: "/gallery" as const },
-          { icon: Award, label: "ILWIR+ membership", value: "Active", to: null },
+          { icon: Award, label: "ILWIR+ membership", value: id && id.level >= 6 ? "Active" : "Locked", to: null },
         ].map((row) => {
           const inner = (
             <>
@@ -128,6 +302,43 @@ function ProfilePage() {
           <LogOut className="h-4 w-4" /> Sign out
         </button>
       </div>
+    </div>
+  );
+}
+
+function Ring({
+  label, value, suffix, tone, icon: Icon,
+}: {
+  label: string;
+  value: number;
+  suffix?: string;
+  tone: "emerald" | "gold";
+  icon: React.ComponentType<{ className?: string }>;
+}) {
+  const v = Math.max(0, Math.min(100, value));
+  const c = tone === "gold" ? "var(--gold)" : "var(--emerald-glow)";
+  return (
+    <div className="rounded-2xl border border-border/70 bg-background/40 p-3 backdrop-blur-xl">
+      <div className="relative mx-auto h-14 w-14">
+        <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
+          <circle cx="18" cy="18" r="15.5" fill="none" stroke="color-mix(in oklab, var(--border) 70%, transparent)" strokeWidth="3" />
+          <motion.circle
+            cx="18" cy="18" r="15.5" fill="none" stroke={c} strokeWidth="3" strokeLinecap="round"
+            strokeDasharray={`${(v / 100) * 97.4} 97.4`}
+            initial={{ strokeDasharray: "0 97.4" }}
+            animate={{ strokeDasharray: `${(v / 100) * 97.4} 97.4` }}
+            transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+            style={{ filter: `drop-shadow(0 0 6px ${c})` }}
+          />
+        </svg>
+        <div className="absolute inset-0 grid place-items-center">
+          <Icon className={cn("h-4 w-4", tone === "gold" ? "text-gold" : "text-emerald-glow")} />
+        </div>
+      </div>
+      <p className={cn("mt-2 text-center font-display text-base font-bold", tone === "gold" ? "text-gold" : "text-pearl")}>
+        {value}{suffix ?? ""}
+      </p>
+      <p className="text-center text-[9px] uppercase tracking-[0.22em] text-mist">{label}</p>
     </div>
   );
 }
