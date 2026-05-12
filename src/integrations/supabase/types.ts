@@ -808,6 +808,10 @@ export type Database = {
           notes: string | null
           receipt_path: string | null
           receipt_url: string | null
+          refund_amount_cents: number | null
+          refund_reason: string | null
+          refunded_at: string | null
+          rejection_reason: string | null
           session_id: string
           status: Database["public"]["Enums"]["payment_review_status"]
           updated_at: string
@@ -823,6 +827,10 @@ export type Database = {
           notes?: string | null
           receipt_path?: string | null
           receipt_url?: string | null
+          refund_amount_cents?: number | null
+          refund_reason?: string | null
+          refunded_at?: string | null
+          rejection_reason?: string | null
           session_id: string
           status?: Database["public"]["Enums"]["payment_review_status"]
           updated_at?: string
@@ -838,6 +846,10 @@ export type Database = {
           notes?: string | null
           receipt_path?: string | null
           receipt_url?: string | null
+          refund_amount_cents?: number | null
+          refund_reason?: string | null
+          refunded_at?: string | null
+          rejection_reason?: string | null
           session_id?: string
           status?: Database["public"]["Enums"]["payment_review_status"]
           updated_at?: string
@@ -853,10 +865,48 @@ export type Database = {
           },
         ]
       }
+      payment_message_reports: {
+        Row: {
+          created_at: string
+          id: string
+          message_id: string
+          reason: string
+          reporter_id: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          message_id: string
+          reason: string
+          reporter_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message_id?: string
+          reason?: string
+          reporter_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_message_reports_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "payment_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_messages: {
         Row: {
           body: string | null
           created_at: string
+          hidden_at: string | null
+          hidden_by: string | null
+          hidden_reason: string | null
           id: string
           kind: Database["public"]["Enums"]["payment_message_kind"]
           media_url: string | null
@@ -868,6 +918,9 @@ export type Database = {
         Insert: {
           body?: string | null
           created_at?: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["payment_message_kind"]
           media_url?: string | null
@@ -879,6 +932,9 @@ export type Database = {
         Update: {
           body?: string | null
           created_at?: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["payment_message_kind"]
           media_url?: string | null
@@ -893,6 +949,44 @@ export type Database = {
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_refund_events: {
+        Row: {
+          action: string
+          actor_id: string
+          amount_cents: number | null
+          created_at: string
+          id: string
+          note: string | null
+          payment_id: string
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          amount_cents?: number | null
+          created_at?: string
+          id?: string
+          note?: string | null
+          payment_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          amount_cents?: number | null
+          created_at?: string
+          id?: string
+          note?: string | null
+          payment_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_refund_events_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "participant_payments"
             referencedColumns: ["id"]
           },
         ]
@@ -1659,6 +1753,13 @@ export type Database = {
             foreignKeyName: "session_poll_votes_poll_id_fkey"
             columns: ["poll_id"]
             isOneToOne: false
+            referencedRelation: "session_poll_results"
+            referencedColumns: ["poll_id"]
+          },
+          {
+            foreignKeyName: "session_poll_votes_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
             referencedRelation: "session_polls"
             referencedColumns: ["id"]
           },
@@ -1666,6 +1767,7 @@ export type Database = {
       }
       session_polls: {
         Row: {
+          closed_at: string | null
           closes_at: string | null
           created_at: string
           created_by: string
@@ -1675,6 +1777,7 @@ export type Database = {
           session_id: string
         }
         Insert: {
+          closed_at?: string | null
           closes_at?: string | null
           created_at?: string
           created_by: string
@@ -1684,6 +1787,7 @@ export type Database = {
           session_id: string
         }
         Update: {
+          closed_at?: string | null
           closes_at?: string | null
           created_at?: string
           created_by?: string
@@ -1695,6 +1799,85 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "session_polls_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_qr_nonces: {
+        Row: {
+          consumed_at: string | null
+          expires_at: string
+          id: string
+          issued_at: string
+          nonce: string
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          consumed_at?: string | null
+          expires_at: string
+          id?: string
+          issued_at?: string
+          nonce: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          consumed_at?: string | null
+          expires_at?: string
+          id?: string
+          issued_at?: string
+          nonce?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_qr_nonces_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_qr_scan_attempts: {
+        Row: {
+          created_at: string
+          id: string
+          nonce: string | null
+          reason: string | null
+          scanner_id: string
+          session_id: string
+          success: boolean
+          target_user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          nonce?: string | null
+          reason?: string | null
+          scanner_id: string
+          session_id: string
+          success?: boolean
+          target_user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          nonce?: string | null
+          reason?: string | null
+          scanner_id?: string
+          session_id?: string
+          success?: boolean
+          target_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_qr_scan_attempts_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "sessions"
@@ -2423,6 +2606,27 @@ export type Database = {
         }
         Relationships: []
       }
+      session_poll_results: {
+        Row: {
+          closed_at: string | null
+          closes_at: string | null
+          counts: Json | null
+          options: Json | null
+          poll_id: string | null
+          question: string | null
+          session_id: string | null
+          total_votes: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_polls_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       admin_broadcast_notification: {
@@ -2440,6 +2644,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      close_session_poll: { Args: { _poll_id: string }; Returns: undefined }
       create_notification: {
         Args: {
           _body?: string
@@ -2500,6 +2705,14 @@ export type Database = {
       }
       is_staff: { Args: { _uid: string }; Returns: boolean }
       is_suspended: { Args: { _uid: string }; Returns: boolean }
+      issue_qr_nonce: {
+        Args: { _session_id: string }
+        Returns: {
+          expires_at: string
+          issued_at: string
+          nonce: string
+        }[]
+      }
       join_session: {
         Args: { _session_id: string }
         Returns: Database["public"]["Enums"]["participant_status"]
@@ -2519,6 +2732,10 @@ export type Database = {
         Returns: string
       }
       send_weekly_plan_reminders: { Args: never; Returns: undefined }
+      verify_qr_scan: {
+        Args: { _nonce: string; _participant_id: string; _session_id: string }
+        Returns: Json
+      }
     }
     Enums: {
       app_role:
@@ -2543,7 +2760,12 @@ export type Database = {
       payment_message_kind: "text" | "image" | "system" | "quick_action"
       payment_method: "upload" | "venue"
       payment_provider: "stripe" | "hitpay" | "manual" | "duitnow"
-      payment_review_status: "pending" | "approved" | "rejected"
+      payment_review_status:
+        | "pending"
+        | "approved"
+        | "rejected"
+        | "refund_requested"
+        | "refunded"
       payment_status:
         | "pending"
         | "succeeded"
@@ -2742,7 +2964,13 @@ export const Constants = {
       payment_message_kind: ["text", "image", "system", "quick_action"],
       payment_method: ["upload", "venue"],
       payment_provider: ["stripe", "hitpay", "manual", "duitnow"],
-      payment_review_status: ["pending", "approved", "rejected"],
+      payment_review_status: [
+        "pending",
+        "approved",
+        "rejected",
+        "refund_requested",
+        "refunded",
+      ],
       payment_status: [
         "pending",
         "succeeded",
