@@ -610,27 +610,38 @@ export function SessionDetailPage() {
       {/* Host quick-actions: scanner + payments console */}
       {isHost && (
         <section className="mt-6 grid grid-cols-2 gap-3 px-5">
-          <Link
-            to="/sessions/$sessionId/host"
-            params={{ sessionId }}
-            className="col-span-2 flex items-center gap-3 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 transition hover:shadow-emerald-soft active:scale-[0.99]"
+          <button
+            type="button"
+            onClick={openHostOperations}
+            disabled={hostOpsNavigating}
+            aria-busy={hostOpsNavigating}
+            className="col-span-2 flex w-full items-center gap-3 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 text-left transition hover:shadow-emerald-soft active:scale-[0.99] disabled:pointer-events-none disabled:opacity-70"
           >
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold">
-              <LayoutDashboard className="h-5 w-5" />
+              {hostOpsNavigating ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <LayoutDashboard className="h-5 w-5" />
+              )}
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
                 Host Operations
               </p>
               <p className="mt-0.5 font-display text-sm font-bold text-pearl">
-                Open the live host dashboard
+                {hostOpsNavigating ? "Opening host dashboard…" : "Open the live host dashboard"}
               </p>
               <p className="mt-1 text-[11px] text-mist">
                 Track participants, XP feed, payments & launch live polls.
               </p>
             </div>
             <ArrowRight className="h-4 w-4 shrink-0 text-gold" />
-          </Link>
+          </button>
+          {hostOpsError && (
+            <p className="col-span-2 -mt-1 rounded-2xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-[11px] font-semibold text-destructive">
+              {hostOpsError}
+            </p>
+          )}
           <Link
             to="/sessions/$sessionId/scan"
             params={{ sessionId }}
