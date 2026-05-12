@@ -102,6 +102,8 @@ export function SessionDetailPage() {
   const qc = useQueryClient();
   const [showDua, setShowDua] = useState(false);
   const [acting, setActing] = useState(false);
+  const [hostOpsNavigating, setHostOpsNavigating] = useState(false);
+  const [hostOpsError, setHostOpsError] = useState<string | null>(null);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [joinedScene, setJoinedScene] = useState<"joined" | "waitlist" | null>(null);
 
@@ -356,6 +358,41 @@ export function SessionDetailPage() {
       toast.error(e.message);
     } finally {
       setActing(false);
+    }
+  }
+
+  async function openHostOperations() {
+    console.info("[debug] Host Operations clicked", {
+      sessionId,
+      currentUserId: me?.id ?? null,
+      hostId: s?.host_id ?? null,
+      isHost,
+    });
+
+    if (!sessionId || !UUID_RE.test(sessionId)) {
+      const message = "Host dashboard is unavailable for this session.";
+      setHostOpsError(message);
+      toast.error(message);
+      return;
+    }
+
+    if (!isHost) {
+      const message = "Only the session host can open Host Operations.";
+      setHostOpsError(message);
+      toast.error(message);
+      return;
+    }
+
+    setHostOpsError(null);
+    setHostOpsNavigating(true);
+    try {
+      await navigate({ to: "/sessions/$sessionId/host", params: { sessionId } });
+    } catch (e: any) {
+      const message = e?.message ?? "Host dashboard is unavailable right now.";
+      console.error("[debug] Host Operations navigation failed", e);
+      setHostOpsError(message);
+      toast.error(message);
+      setHostOpsNavigating(false);
     }
   }
 
