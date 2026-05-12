@@ -726,6 +726,39 @@ function SessionInfoPage() {
           </div>
         </div>
       )}
+
+      {/* Confirm Leave dialog */}
+      <AlertDialog open={confirmLeaveOpen} onOpenChange={setConfirmLeaveOpen}>
+        <AlertDialogContent className="border border-white/10 bg-background/95 backdrop-blur-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 font-display text-pearl">
+              <AlertTriangle className="h-4 w-4 text-[var(--gold)]" />
+              Leave this session?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-mist">
+              You'll lose your spot{onWaitlist ? " on the waitlist" : ""} and the squad will be notified.
+              {isFull && !onWaitlist
+                ? " The next player on the waitlist will be promoted automatically."
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-white/10 bg-white/[0.04] text-pearl hover:bg-white/[0.08]">
+              Stay in
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                setConfirmLeaveOpen(false);
+                await handleLeave();
+              }}
+              className="bg-gradient-to-r from-[var(--gold)] to-[var(--gold)]/80 text-onyx hover:opacity-90"
+            >
+              <LogOut className="mr-1.5 h-3.5 w-3.5" />
+              Leave session
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
