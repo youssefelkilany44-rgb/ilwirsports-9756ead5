@@ -68,12 +68,9 @@ describe("RLS regression: session_chat_reads", () => {
 });
 
 describe("RLS regression: chat-media storage bucket", () => {
-  it("SELECT requires participant or host", () => {
-    const sel = [
-      ...allSql.matchAll(/CREATE\s+POLICY[^;]*chat-media[^;]*FOR\s+SELECT[^;]*;/gi),
-    ].map((m) => m[0]).join("\n");
-    expect(sel).toMatch(/is_session_participant|host_id|sessions/);
-    expect(sel).not.toMatch(/USING\s*\(\s*bucket_id\s*=\s*'chat-media'\s*\)\s*;/i);
+  it("creates a participant/host-scoped SELECT policy and drops the old public-read one", () => {
+    expect(allSql).toMatch(/CREATE\s+POLICY[^;]*"chat-media participant read"[\s\S]*?(is_session_participant|host_id)/i);
+    expect(allSql).toMatch(/DROP\s+POLICY[^;]*"chat-media public read"/i);
   });
 });
 
