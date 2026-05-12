@@ -2,32 +2,22 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy, History, Clock, AlertTriangle, ArrowUpDown } from "lucide-react";
+import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy, History, Clock, AlertTriangle, ArrowUpDown, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { getRewards, checkRewardExpiryAlerts } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
+import { SOON_MS, formatCountdown, computeCountdown } from "@/lib/countdown";
 
-const SOON_MS = 7 * 86400_000; // highlight when ≤7 days left
-
-function useNowTick(intervalMs = 30_000) {
+function useNowTick(intervalMs = 30_000): [number, () => void] {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), intervalMs);
     return () => clearInterval(id);
   }, [intervalMs]);
-  return now;
-}
-
-function formatCountdown(msLeft: number) {
-  if (msLeft <= 0) return "0d 0h 0m";
-  const days = Math.floor(msLeft / 86400_000);
-  const hours = Math.floor((msLeft % 86400_000) / 3600_000);
-  const mins = Math.floor((msLeft % 3600_000) / 60_000);
-  if (days > 0) return `${days}d ${hours}h ${mins}m`;
-  if (hours > 0) return `${hours}h ${mins}m`;
-  return `${mins}m`;
+  const refresh = useCallback(() => setNow(Date.now()), []);
+  return [now, refresh];
 }
 
 function fmtDate(iso: string) {
