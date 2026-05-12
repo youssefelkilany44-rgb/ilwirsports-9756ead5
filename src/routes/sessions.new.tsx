@@ -364,6 +364,7 @@ function NewSessionPage() {
           include_host: form.include_host,
           gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
           play_format: form.play_format ?? null,
+          photographer: !!form.photographer,
         },
       });
 
