@@ -297,7 +297,7 @@ function estimateXpToLevel(target: number): number {
   return acc;
 }
 
-function HistoryList({ items }: { items: any[] }) {
+function HistoryList({ items, highlightCode }: { items: any[]; highlightCode?: string | null }) {
   const now = useNowTick();
   return (
     <ol className="relative divide-y divide-border/60">
@@ -306,10 +306,12 @@ function HistoryList({ items }: { items: any[] }) {
         const msLeft = exp ? exp.getTime() - now : 0;
         const expired = exp ? msLeft <= 0 : false;
         const expiringSoon = !!exp && !expired && msLeft <= SOON_MS;
+        const isHighlighted = highlightCode === h.reward_code;
         return (
           <li key={h.reward_code} id={`history-${h.reward_code}`} className={cn(
             "flex items-center gap-3 px-4 py-3.5 transition",
             expiringSoon && "bg-destructive/5",
+            isHighlighted && "flash-highlight",
           )}>
             <div className={cn(
               "grid h-10 w-10 place-items-center rounded-xl text-onyx",
