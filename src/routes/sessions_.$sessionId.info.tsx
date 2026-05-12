@@ -201,6 +201,12 @@ function SessionInfoPage() {
   const isHost = !!(me && session?.host_id && me === session.host_id);
   const joined = myStatus === "joined" || myStatus === "attended";
   const isFull = !!(session?.capacity && participants.length >= session.capacity);
+  const myWaitlistIndex = useMemo(
+    () => (me ? waitlist.findIndex((p) => p.user_id === me) : -1),
+    [waitlist, me],
+  );
+  const onWaitlist = myWaitlistIndex >= 0;
+  const myWaitlistPosition = onWaitlist ? myWaitlistIndex + 1 : null;
 
   async function handleJoin() {
     if (busy) return;
