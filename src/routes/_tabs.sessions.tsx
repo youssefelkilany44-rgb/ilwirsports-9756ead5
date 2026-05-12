@@ -341,9 +341,60 @@ function SessionsPage() {
     () =>
       list
         .filter((s: any) => s.lat != null && s.lng != null)
-        .map((s: any) => ({ id: s.id, lat: s.lat, lng: s.lng, title: s.title })),
+        .map((s: any) => ({
+          id: s.id,
+          lat: s.lat,
+          lng: s.lng,
+          title: s.title,
+          visibility: (s.visibility ?? "public") as string,
+        })),
     [list],
   );
+
+  // List-level realtime: when ANY session_participants row changes for a
+  // session in the current visible list, invalidate the joined_count for
+  // that session in the cache so cards/skeletons refresh without manual
+  // reload. Per-card subscriptions also exist; this catches the case where
+  // a card is virtualized out of view but still present in the data set.
+  useEffect(() => {
+    if (typeof window === "undefined" || list.length === 0) return;
+    const ids = new Set(list.map((s: any) => s.id));
+    const ch = supabase
+      .channel("sessions-list-participants")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "session_participants" },
+        async (payload: any) => {
+          const sid = payload?.new?.session_id ?? payload?.old?.session_id;
+          if (!sid || !ids.has(sid)) return;
+          const { count } = await supabase
+            .from("session_participants")
+            .select("id", { count: "exact", head: true })
+            .eq("session_id", sid)
+            .eq("status", "joined");
+          if (typeof count !== "number") return;
+          // Patch the cached pages in place so virtualized rows pick up
+          // the new joined_count on next render.
+          qc.setQueriesData<any>({ queryKey: ["nearby-sessions"] }, (prev: any) => {
+            if (!prev?.pages) return prev;
+            return {
+              ...prev,
+              pages: prev.pages.map((p: any) => ({
+                ...p,
+                items: (p.items ?? []).map((it: any) =>
+                  it.id === sid ? { ...it, joined_count: count } : it,
+                ),
+              })),
+            };
+          });
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.length]);
 
   // Sentinel-based infinite scroll.
   const sentinelRef = useRef<HTMLDivElement | null>(null);
