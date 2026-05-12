@@ -43,12 +43,42 @@ function RewardsPage() {
   const { user } = useAuth();
   const reduced = useReducedMotion();
   const fn = useServerFn(getRewards);
+  const alertFn = useServerFn(checkRewardExpiryAlerts);
   const { data, isLoading } = useQuery({
     queryKey: ["rewards", user?.id],
     queryFn: () => fn({}),
     enabled: !!user,
     staleTime: 30_000,
   });
+
+  // Fire in-app expiry alerts (server dedupes per day).
+  useEffect(() => {
+    if (!user) return;
+    alertFn({}).catch(() => {});
+  }, [user, alertFn]);
+
+  const [sortMode, setSortMode] = useState<"default" | "expiry">("default");
+  const sortedRewards = useMemo(() => {
+    const list = data?.rewards ?? [];
+    if (sortMode !== "expiry") return list;
+    return [...list].sort((a: any, b: any) => {
+      const score = (r: any) => {
+        if (!r.unlocked) return Number.POSITIVE_INFINITY;
+        if (!r.expiresAt) return Number.POSITIVE_INFINITY - 1;
+        const t = new Date(r.expiresAt).getTime();
+        return r.expired ? Number.POSITIVE_INFINITY - 2 : t;
+      };
+      return score(a) - score(b);
+    });
+  }, [data, sortMode]);
+
+  const jumpToHistory = (code: string) => {
+    const el = document.getElementById(`history-${code}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("ring-2", "ring-gold/60");
+    setTimeout(() => el.classList.remove("ring-2", "ring-gold/60"), 1600);
+  };
 
   const pct = data ? Math.min(100, Math.round((data.xpIntoLevel / data.xpForNext) * 100)) : 0;
   const next = data?.next;
