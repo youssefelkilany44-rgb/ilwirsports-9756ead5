@@ -1,7 +1,14 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  loadPersistedSessionsState,
+  savePersistedSessionsState,
+} from "@/lib/sessions-filter-persistence";
+import { PremiumSessionSkeleton } from "@/components/sessions/PremiumSessionSkeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+import { CalendarOff, Filter as FilterIcon, Sparkles as SparklesIcon } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
