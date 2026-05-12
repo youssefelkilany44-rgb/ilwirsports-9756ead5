@@ -167,10 +167,20 @@ const NearbyInput = z.object({
 });
 
 export const listNearbySessions = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: z.infer<typeof NearbyInput>) => NearbyInput.parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase } = context as any;
+  .handler(async ({ data }) => {
+    // Public discovery: usable signed-out (RLS still hides private/club rows
+    // for anon). Forwards the caller's bearer token when present so logged-in
+    // users see their club sessions too.
+    const { createClient } = await import("@supabase/supabase-js");
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const SUPABASE_URL = process.env.SUPABASE_URL!;
+    const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY!;
+    const auth = getRequest()?.headers.get("authorization") ?? "";
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      global: { headers: auth ? { Authorization: auth } : {} },
+      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    });
     let q = supabase
       .from("sessions")
       .select(
