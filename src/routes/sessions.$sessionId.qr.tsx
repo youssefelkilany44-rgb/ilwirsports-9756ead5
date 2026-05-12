@@ -1,8 +1,8 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import QRCode from "qrcode";
 import { ArrowLeft } from "lucide-react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { LuxuryQrPass } from "@/components/sessions/LuxuryQrPass";
 
 export const Route = createFileRoute("/sessions/$sessionId/qr")({
   beforeLoad: async () => {
@@ -16,29 +16,58 @@ export const Route = createFileRoute("/sessions/$sessionId/qr")({
 
 function QrPage() {
   const { sessionId } = Route.useParams();
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [info, setInfo] = useState<{ title: string; token: string } | null>(null);
+  const [info, setInfo] = useState<{
+    title: string;
+    token: string;
+    venue: string | null;
+    start: string | null;
+    holder: string;
+  } | null>(null);
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase
-        .from("sessions")
-        .select("title, qr_token")
-        .eq("id", sessionId)
-        .single();
-      if (data) setInfo({ title: data.title, token: data.qr_token ?? "" });
+      const [s, u] = await Promise.all([
+        supabase
+          .from("sessions")
+          .select("title, qr_token, venue_name, start_at")
+          .eq("id", sessionId)
+          .single(),
+        supabase.auth.getUser(),
+      ]);
+      const userId = u.data.user?.id;
+      let holder = "Player";
+      if (userId) {
+        const { data: p } = await supabase
+          .from("profiles")
+          .select("display_name, username")
+          .eq("id", userId)
+          .maybeSingle();
+        holder = p?.display_name || p?.username || holder;
+      }
+      if (s.data) {
+        setInfo({
+          title: s.data.title,
+          token: s.data.qr_token ?? "",
+          venue: s.data.venue_name,
+          start: s.data.start_at,
+          holder,
+        });
+      }
     })();
   }, [sessionId]);
 
-  useEffect(() => {
-    if (!info || !canvasRef.current) return;
-    const url = `${window.location.origin}/sessions/${sessionId}/checkin?token=${info.token}`;
-    QRCode.toCanvas(canvasRef.current, url, {
-      width: 320,
-      margin: 1,
-      color: { dark: "#0a0a0a", light: "#f5f5f5" },
-    });
-  }, [info, sessionId]);
+  const url = info
+    ? `${window.location.origin}/sessions/${sessionId}/checkin?token=${info.token}`
+    : "";
+
+  const subtitle =
+    info?.venue && info?.start
+      ? `${info.venue} · ${new Date(info.start).toLocaleString([], {
+          weekday: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        })}`
+      : info?.venue ?? undefined;
 
   return (
     <div className="min-h-screen bg-background pb-10">
@@ -50,24 +79,31 @@ function QrPage() {
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
-        <h1 className="font-display text-base font-bold text-pearl">Check-in QR</h1>
+        <h1 className="font-display text-base font-bold text-pearl">
+          Check-in QR
+        </h1>
       </header>
 
-      <div className="px-5 pt-10 text-center">
-        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+      <div className="px-5 pt-8">
+        <p className="text-center text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
           Scan to attend
         </p>
-        <h2 className="mt-2 font-display text-2xl font-bold text-pearl">
-          {info?.title ?? "—"}
-        </h2>
 
-        <div className="mx-auto mt-8 inline-block rounded-3xl bg-pearl p-6 shadow-elegant">
-          <canvas ref={canvasRef} />
+        <div className="mt-6">
+          {info ? (
+            <LuxuryQrPass
+              url={url}
+              title={info.title}
+              subtitle={subtitle}
+              holder={info.holder}
+            />
+          ) : (
+            <div className="mx-auto h-80 w-full max-w-[360px] animate-pulse rounded-[32px] bg-card" />
+          )}
         </div>
 
-        <p className="mx-auto mt-6 max-w-xs text-sm text-mist">
-          Players scan this at the venue to mark themselves attended. Window opens 30
-          minutes before kick-off.
+        <p className="mx-auto mt-6 max-w-xs text-center text-sm text-mist">
+          Show this at the venue. Window opens 30 minutes before kick-off.
         </p>
       </div>
     </div>

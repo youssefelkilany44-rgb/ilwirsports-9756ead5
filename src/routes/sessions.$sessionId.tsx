@@ -47,6 +47,7 @@ import { SessionAccessRequestsSection } from "@/components/sessions/SessionAcces
 import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionAccessRequestsSection";
 import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
 import { PaymentSelector } from "@/components/sessions/PaymentSelector";
+import { CinematicPaymentStage } from "@/components/sessions/CinematicPaymentStage";
 import { useSessionMotivations } from "@/hooks/use-session-motivations";
 import { Sparkles as SparklesIcon } from "lucide-react";
 
@@ -558,10 +559,9 @@ export function SessionDetailPage() {
       {!isHost && myPart && myPart.status !== "waitlist" && (
         <section className="mt-6 space-y-4 px-5">
           {s.fee_cents > 0 && (
-            <PaymentSelector
+            <CinematicPaymentStage
               sessionId={sessionId}
-              feeCents={s.fee_cents}
-              currency={s.currency ?? "MYR"}
+              feeLabel={`${(s.fee_cents / 100).toFixed(2)} ${s.currency ?? "MYR"}`}
             />
           )}
           <QrAttendancePass sessionId={sessionId} />
@@ -571,6 +571,18 @@ export function SessionDetailPage() {
       {/* Host quick-actions: scanner + payments console */}
       {isHost && (
         <section className="mt-6 grid grid-cols-2 gap-3 px-5">
+          <Link
+            to="/sessions/$sessionId/host"
+            params={{ sessionId }}
+            className="col-span-2 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 transition hover:shadow-emerald-soft"
+          >
+            <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+              Host Operations
+            </p>
+            <p className="mt-1 font-display text-sm font-bold text-pearl">
+              Open dashboard · participants, XP & polls
+            </p>
+          </Link>
           <Link
             to="/sessions/$sessionId/scan"
             params={{ sessionId }}

@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -268,7 +268,18 @@ function PaymentThreadSheet({
   const send = useServerFn(sendPaymentMessage);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const [replyTo, setReplyTo] = useState<{ id: string; body: string } | null>(
+    null,
+  );
+  const fileRef = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
+
+  const QUICK = [
+    "Receipt approved ✅",
+    "Please resend a clearer photo",
+    "Amount mismatch — please check",
+    "See you at the venue",
+  ];
 
   const { data: msgs } = useQuery({
     queryKey: ["payment-thread", sessionId, participantId],
@@ -277,18 +288,21 @@ function PaymentThreadSheet({
     refetchInterval: 5_000,
   });
 
-  async function submit() {
-    if (!body.trim()) return;
+  async function submit(textOverride?: string) {
+    const value = (textOverride ?? body).trim();
+    if (!value) return;
     setBusy(true);
     try {
       await send({
         data: {
           session_id: sessionId,
           participant_id: participantId,
-          body: body.trim(),
+          body: value,
+          reply_to: replyTo?.id,
         },
       });
       setBody("");
+      setReplyTo(null);
       qc.invalidateQueries({
         queryKey: ["payment-thread", sessionId, participantId],
       });
@@ -299,19 +313,60 @@ function PaymentThreadSheet({
     }
   }
 
+  async function uploadAndSend(file: File) {
+    if (!file.type.startsWith("image/")) {
+      toast.error("Images only");
+      return;
+    }
+    setBusy(true);
+    try {
+      const ext = file.name.split(".").pop() ?? "jpg";
+      const path = `${sessionId}/${participantId}/${crypto.randomUUID()}.${ext}`;
+      const up = await supabase.storage
+        .from("chat-media")
+        .upload(path, file, { contentType: file.type });
+      if (up.error) throw up.error;
+      const { data: signed } = await supabase.storage
+        .from("chat-media")
+        .createSignedUrl(path, 60 * 60 * 24 * 365);
+      if (!signed?.signedUrl) throw new Error("Could not sign upload");
+      await send({
+        data: {
+          session_id: sessionId,
+          participant_id: participantId,
+          media_url: signed.signedUrl,
+          kind: "image",
+          reply_to: replyTo?.id,
+        },
+      });
+      setReplyTo(null);
+      qc.invalidateQueries({
+        queryKey: ["payment-thread", sessionId, participantId],
+      });
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const byId = new Map<string, any>(((msgs as any[]) ?? []).map((m) => [m.id, m]));
+
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/70 backdrop-blur-sm">
       <motion.div
         initial={{ y: 50, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="flex h-[80vh] w-full max-w-md flex-col rounded-t-3xl border-t border-border bg-card sm:h-[70vh] sm:rounded-3xl sm:border"
+        className="flex h-[85vh] w-full max-w-md flex-col rounded-t-3xl border-t border-border bg-card sm:h-[75vh] sm:rounded-3xl sm:border"
       >
         <header className="flex items-center justify-between border-b border-border px-5 py-4">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
               Payment thread
             </p>
-            <h3 className="font-display text-base font-bold text-pearl">{name}</h3>
+            <h3 className="font-display text-base font-bold text-pearl">
+              {name}
+            </h3>
           </div>
           <button
             onClick={onClose}
@@ -322,48 +377,124 @@ function PaymentThreadSheet({
         </header>
 
         <div className="flex-1 space-y-2 overflow-y-auto px-5 py-4">
-          {(msgs ?? []).length === 0 && (
+          {((msgs as any[]) ?? []).length === 0 && (
             <p className="py-8 text-center text-[12px] text-mist">
-              No messages yet. Start the conversation to clarify the receipt.
+              No messages yet. Use a quick reply below to start.
             </p>
           )}
-          {((msgs ?? []) as any[]).map((m) => (
-            <div
-              key={m.id}
-              className="rounded-2xl border border-border bg-background p-3 text-sm text-pearl"
-            >
-              <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
-                {new Date(m.created_at).toLocaleTimeString()}
-              </p>
-              <p className="mt-1">{m.body}</p>
-            </div>
-          ))}
+          {((msgs as any[]) ?? []).map((m) => {
+            const parent = m.reply_to ? byId.get(m.reply_to) : null;
+            return (
+              <div
+                key={m.id}
+                className="rounded-2xl border border-border bg-background p-3 text-sm text-pearl"
+              >
+                <div className="flex items-center justify-between">
+                  <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
+                    {new Date(m.created_at).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </p>
+                  <button
+                    onClick={() =>
+                      setReplyTo({ id: m.id, body: m.body ?? "Image" })
+                    }
+                    className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+                  >
+                    Reply
+                  </button>
+                </div>
+                {parent && (
+                  <div className="mt-1 rounded-lg border-l-2 border-emerald-core/60 bg-black/30 px-2 py-1 text-[11px] italic text-mist">
+                    {parent.body ?? "Image"}
+                  </div>
+                )}
+                {m.kind === "image" && m.media_url && (
+                  <img
+                    src={m.media_url}
+                    alt="Attachment"
+                    className="mt-2 max-h-60 w-full rounded-xl object-cover"
+                  />
+                )}
+                {m.body && <p className="mt-1">{m.body}</p>}
+              </div>
+            );
+          })}
         </div>
 
-        <div className="flex gap-2 border-t border-border p-4">
-          <input
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-            placeholder="Message…"
-            className="flex-1 rounded-full border border-border bg-background px-4 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
-          />
-          <button
-            onClick={submit}
-            disabled={busy || !body.trim()}
-            className="grid h-10 w-10 place-items-center rounded-full bg-gradient-emerald text-onyx shadow-emerald-soft disabled:opacity-50"
-          >
-            {busy ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
-          </button>
+        <div className="border-t border-border px-4 pt-2">
+          <div className="flex gap-1.5 overflow-x-auto pb-2">
+            {QUICK.map((q) => (
+              <button
+                key={q}
+                onClick={() => submit(q)}
+                className="shrink-0 rounded-full border border-border bg-background px-3 py-1.5 text-[11px] text-mist hover:border-emerald-core/40 hover:text-emerald-glow"
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+
+          {replyTo && (
+            <div className="mb-2 flex items-center gap-2 rounded-xl border-l-2 border-emerald-core bg-background px-3 py-1.5">
+              <p className="flex-1 truncate text-[11px] italic text-mist">
+                Replying: {replyTo.body}
+              </p>
+              <button
+                onClick={() => setReplyTo(null)}
+                className="text-mist"
+                aria-label="Cancel reply"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          <div className="flex gap-2 pb-4">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) uploadAndSend(f);
+                e.currentTarget.value = "";
+              }}
+            />
+            <button
+              onClick={() => fileRef.current?.click()}
+              disabled={busy}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-background text-mist disabled:opacity-50"
+              aria-label="Attach image"
+            >
+              <ImageIcon className="h-4 w-4" />
+            </button>
+            <input
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              placeholder="Message…"
+              className="flex-1 rounded-full border border-border bg-background px-4 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
+            />
+            <button
+              onClick={() => submit()}
+              disabled={busy || !body.trim()}
+              className="grid h-10 w-10 place-items-center rounded-full bg-gradient-emerald text-onyx shadow-emerald-soft disabled:opacity-50"
+            >
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+            </button>
+          </div>
         </div>
       </motion.div>
     </div>
