@@ -120,19 +120,41 @@ function ChatPage() {
       }
       setSessionTitle(s.title ?? "Session Chat");
 
-      // Participant count (best-effort)
-      const { count: pCount } = await supabase
+      // Participant list (with profiles for avatar row)
+      const { data: parts } = await supabase
         .from("session_participants")
-        .select("user_id", { count: "exact", head: true })
+        .select("user_id")
         .eq("session_id", sessionId)
-        .in("status", ["joined", "attended"]);
+        .in("status", ["joined", "attended"])
+        .limit(50);
+      const partIds = (parts ?? []).map((p) => p.user_id);
+      let partProfiles: Array<{ id: string; display_name: string | null; avatar_url: string | null }> = [];
+      if (partIds.length) {
+        const { data: profs } = await supabase
+          .from("profiles")
+          .select("id, display_name, avatar_url")
+          .in("id", partIds);
+        partProfiles = profs ?? [];
+        for (const p of partProfiles) {
+          profileCache.current.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url });
+        }
+      }
+      const enriched = partProfiles.map((p) => ({
+        user_id: p.id,
+        display_name: p.display_name,
+        avatar_url: p.avatar_url,
+        isHost: p.id === s.host_id,
+      }));
+      // Host first
+      enriched.sort((a, b) => Number(b.isHost) - Number(a.isHost));
+      setParticipantList(enriched);
 
       setSessionMeta({
         start_at: s.start_at ?? null,
         venue_name: s.venue_name ?? null,
         status: s.status ?? null,
         host_id: s.host_id ?? null,
-        participants: pCount ?? 0,
+        participants: partIds.length,
         isHost: uid === s.host_id,
       });
 
