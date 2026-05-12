@@ -466,6 +466,12 @@ export function PremiumSessionCard({
               )}
               {s.is_host ? <Crown className="h-2.5 w-2.5 text-gold" /> : null}
               Hosted by <span className="text-pearl/80">{s.host_name}</span>
+              {s.include_host === false && (
+                <span className="ml-1 normal-case tracking-normal text-mist/70">· not playing</span>
+              )}
+              {s.include_host === true && (
+                <span className="ml-1 normal-case tracking-normal text-[color:var(--card-glow)]">· playing</span>
+              )}
             </p>
           )}
           {s.ai_pick && s.ai_reason && (
