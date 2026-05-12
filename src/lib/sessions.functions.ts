@@ -351,7 +351,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       const [{ data: parts, error: partsError }, { data: host, error: hostError }] = await Promise.all([
         supabase
           .from("session_participants")
-          .select("id, user_id, status, joined_at, profiles:user_id(display_name, avatar_url, username)")
+          .select("id, user_id, status, joined_at")
           .eq("session_id", data.id),
         supabase
           .from("profiles")
@@ -361,7 +361,28 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       ]);
       if (partsError) log("warn", "participants query failed", { code: (partsError as any).code, message: partsError.message });
       if (hostError) log("warn", "host query failed", { code: (hostError as any).code, message: hostError.message });
-      return { session, participants: partsError ? [] : parts ?? [], host: hostError ? null : host };
+
+      let participants: any[] = partsError ? [] : (parts ?? []);
+      if (participants.length > 0) {
+        const userIds = Array.from(new Set(participants.map((p: any) => p.user_id).filter(Boolean)));
+        if (userIds.length > 0) {
+          const { data: profs, error: profsError } = await supabase
+            .from("profiles")
+            .select("id, display_name, avatar_url, username")
+            .in("id", userIds);
+          if (profsError) {
+            log("warn", "profiles lookup failed", { code: (profsError as any).code, message: profsError.message });
+          } else {
+            const byId = new Map((profs ?? []).map((p: any) => [p.id, p]));
+            participants = participants.map((p: any) => ({
+              ...p,
+              profiles: byId.get(p.user_id) ?? null,
+            }));
+          }
+        }
+      }
+
+      return { session, participants, host: hostError ? null : host };
     } catch (err: any) {
       log("error", "unhandled", { message: err?.message ?? String(err), name: err?.name });
       return { session: null, participants: [], host: null, error: "SERVICE_FAILED" };
