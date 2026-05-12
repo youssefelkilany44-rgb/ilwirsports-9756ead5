@@ -171,6 +171,10 @@ function RootComponent() {
         if (!isPublic) {
           router.navigate({ to: "/login" });
         }
+        // Once we've navigated (or determined we're already on a public
+        // route) the lapse has done its job — clear the flag so queries
+        // on the login page itself aren't short-circuited.
+        clearAuthLapse();
       } finally {
         busy = false;
       }
