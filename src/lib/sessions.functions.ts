@@ -750,21 +750,41 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
   });
 
 export const listMyAccessRequests = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { limit?: number }) =>
     z.object({ limit: z.number().int().min(1).max(100).default(50) }).parse(d),
   )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    const { data: rows, error } = await supabase
-      .from("session_access_requests")
-      .select(
-        "id, session_id, status, message, created_at, decided_at, sessions:session_id(title, start_at, host_id)",
-      )
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(data.limit);
-    if (error) throw new Error(error.message);
-    return rows ?? [];
+  .handler(async ({ data }) => {
+    try {
+      const { createClient } = await import("@supabase/supabase-js");
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const SUPABASE_URL = process.env.SUPABASE_URL;
+      const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+      if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return [];
+      const auth = getRequest()?.headers.get("authorization") ?? "";
+      if (!auth) return [];
+      const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        global: { headers: { Authorization: auth } },
+        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+      });
+      const { data: userData } = await supabase.auth.getUser();
+      const userId = userData?.user?.id;
+      if (!userId) return [];
+      const { data: rows, error } = await supabase
+        .from("session_access_requests")
+        .select(
+          "id, session_id, status, message, created_at, decided_at, sessions:session_id(title, start_at, host_id)",
+        )
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(data.limit);
+      if (error) {
+        console.error(JSON.stringify({ fn: "listMyAccessRequests", level: "error", msg: "query failed", code: (error as any).code, message: error.message }));
+        return [];
+      }
+      return rows ?? [];
+    } catch (err: any) {
+      console.error(JSON.stringify({ fn: "listMyAccessRequests", level: "error", msg: "unhandled", message: err?.message ?? String(err) }));
+      return [];
+    }
   });
 
