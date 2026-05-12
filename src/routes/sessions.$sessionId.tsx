@@ -400,6 +400,12 @@ export function SessionDetailPage() {
           </div>
 
           <h2 className="mt-3 font-display text-2xl font-bold text-pearl">{s.title}</h2>
+          {heroMotivation && (
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+              <SparklesIcon className="h-3 w-3" />
+              {heroMotivation}
+            </p>
+          )}
           {s.description && (
             <p className="mt-2 text-sm leading-relaxed text-mist">{s.description}</p>
           )}
