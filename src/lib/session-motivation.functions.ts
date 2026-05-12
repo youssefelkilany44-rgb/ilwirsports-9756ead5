@@ -45,9 +45,14 @@ export const generateSessionMotivations = createServerFn({ method: "POST" })
     z.object({ sessions: z.array(SessionInput).max(24) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
     const sessions = data.sessions;
+    const fallbackResult = () => ({
+      labels: Object.fromEntries(sessions.map((s) => [s.id, fallbackLabel(s.id)])) as Record<string, string>,
+    });
+    try {
+    const { supabase, userId } = (context ?? {}) as any;
     if (sessions.length === 0) return { labels: {} as Record<string, string> };
+    if (!supabase || !userId) return fallbackResult();
 
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) {
