@@ -63,6 +63,7 @@ import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sess
 import { Route as SessionsSessionIdPaymentsRouteImport } from './routes/sessions.$sessionId.payments'
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions.$sessionId.chat'
+import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
@@ -338,6 +339,11 @@ const SessionsSessionIdChatRoute = SessionsSessionIdChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => SessionsSessionIdRoute,
 } as any)
+const ClubsClubIdRoomRoute = ClubsClubIdRoomRouteImport.update({
+  id: '/clubs_/$clubId/room',
+  path: '/clubs/$clubId/room',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminInviteTokenRoute = AdminInviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
@@ -403,6 +409,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
+  '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
@@ -460,6 +467,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
+  '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
@@ -520,6 +528,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
+  '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
@@ -580,6 +589,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/tournaments/'
     | '/admin/invite/$token'
+    | '/clubs/$clubId/room'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/payments'
@@ -637,6 +647,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/tournaments'
     | '/admin/invite/$token'
+    | '/clubs/$clubId/room'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/payments'
@@ -696,6 +707,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/tournaments/'
     | '/admin/invite/$token'
+    | '/clubs_/$clubId/room'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/payments'
@@ -729,6 +741,7 @@ export interface RootRouteChildren {
   TournamentsTournamentIdRoute: typeof TournamentsTournamentIdRouteWithChildren
   TournamentsNewRoute: typeof TournamentsNewRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
+  ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
   SessionsSessionIdHostRoute: typeof SessionsSessionIdHostRoute
   SessionsSessionIdInfoRoute: typeof SessionsSessionIdInfoRoute
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
@@ -1114,6 +1127,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdChatRouteImport
       parentRoute: typeof SessionsSessionIdRoute
     }
+    '/clubs_/$clubId/room': {
+      id: '/clubs_/$clubId/room'
+      path: '/clubs/$clubId/room'
+      fullPath: '/clubs/$clubId/room'
+      preLoaderRoute: typeof ClubsClubIdRoomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/invite/$token': {
       id: '/admin/invite/$token'
       path: '/invite/$token'
@@ -1292,6 +1312,7 @@ const rootRouteChildren: RootRouteChildren = {
   TournamentsTournamentIdRoute: TournamentsTournamentIdRouteWithChildren,
   TournamentsNewRoute: TournamentsNewRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
+  ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
   SessionsSessionIdHostRoute: SessionsSessionIdHostRoute,
   SessionsSessionIdInfoRoute: SessionsSessionIdInfoRoute,
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
@@ -1299,3 +1320,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
