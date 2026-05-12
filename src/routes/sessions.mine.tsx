@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
+import { useSessionMotivations } from "@/hooks/use-session-motivations";
 import { EmptyState } from "@/components/ui/empty-state";
 
 const TABS = [
