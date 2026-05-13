@@ -93,7 +93,22 @@ function PaymentsConsole() {
   const clearDemo = useServerFn(clearDemoPayments);
   const listParts = useServerFn(listJoinedParticipants);
   const listAudit = useServerFn(listPaymentAuditLogs);
+  const analyze = useServerFn(analyzeReceipt);
   const qc = useQueryClient();
+  const [analyzing, setAnalyzing] = useState<string | null>(null);
+
+  async function reanalyze(id: string) {
+    setAnalyzing(id);
+    try {
+      await analyze({ data: { payment_id: id } });
+      toast.success("Receipt re-analyzed");
+      qc.invalidateQueries({ queryKey });
+    } catch (e: any) {
+      toast.error("Re-analysis failed", { description: e?.message });
+    } finally {
+      setAnalyzing(null);
+    }
+  }
 
   const [openThread, setOpenThread] = useState<{ pid: string; name: string } | null>(null);
   const [seeding, setSeeding] = useState(false);
