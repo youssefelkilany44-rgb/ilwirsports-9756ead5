@@ -6,7 +6,7 @@ import {
   Settings, Award, BarChart3, Image as ImageIcon, ChevronRight, LogOut,
   Flame, Trophy, Users, Sparkles, Crown, Zap, Calendar, Target,
   Gift, Activity, Brain, Loader2, RefreshCw, Moon, Dumbbell, ArrowUpDown,
-  Bell, Info,
+  Bell, Info, ShieldCheck, FileText, Lock,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
