@@ -585,14 +585,29 @@ function SessionsPage() {
     : null;
 
   const barakahMode = useApp((s) => s.barakah);
+  const barakahIntensity = useApp((s) => s.barakahIntensity);
+  const barakahRenderMode = useApp((s) => s.barakahRenderMode);
+  const barakahA11yReduce = useApp((s) => s.barakahA11yReduce);
+  const barakahSpeed = useApp((s) => s.barakahSpeed);
+  const barakahGlow = useApp((s) => s.barakahGlow);
+  const [previewIntensity, setPreviewIntensity] = useState<BarakahIntensity | null>(null);
+  const effectiveIntensity = previewIntensity ?? barakahIntensity;
 
   return (
     <div
       data-barakah-scope="sessions"
       data-barakah={barakahMode ? "on" : "off"}
+      data-barakah-intensity={barakahMode ? effectiveIntensity : "off"}
+      data-barakah-render={barakahRenderMode}
+      data-barakah-a11y={barakahA11yReduce ? "reduce" : "normal"}
+      style={{
+        // Override CSS variables so sliders + preview drive visuals locally.
+        ["--bk-speed" as any]: barakahSpeed,
+        ["--bk-glow-mul" as any]: barakahGlow,
+      }}
       className="relative pb-[var(--bottom-nav-h)]"
     >
-      <SessionsBarakahAura />
+      <SessionsBarakahAura intensityOverride={previewIntensity} />
       <section className="relative z-[1] px-5 pt-5">
         <h1 className="font-display text-3xl font-bold text-pearl">Sessions</h1>
         <p className="mt-1 text-sm text-mist">Find your game. Book a pitch. Bring barakah.</p>
@@ -620,6 +635,10 @@ function SessionsPage() {
               </button>
             )}
           </div>
+          <BarakahControls
+            previewIntensity={previewIntensity}
+            onPreviewChange={setPreviewIntensity}
+          />
           <Link
             to="/sessions/map"
             aria-label="Open session map"
