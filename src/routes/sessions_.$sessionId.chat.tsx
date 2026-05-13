@@ -187,6 +187,7 @@ function ChatPage() {
 
       setSessionMeta({
         start_at: s.start_at ?? null,
+        end_at: s.end_at ?? null,
         venue_name: s.venue_name ?? null,
         status: s.status ?? null,
         host_id: s.host_id ?? null,
