@@ -9,6 +9,7 @@
 import { useMemo } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useApp } from "@/lib/store";
+import { useFpsThrottle } from "@/lib/use-fps-throttle";
 
 const PRESETS = {
   subtle:    { particles: 8,  blobOpacity: 0.55, sweepOpacity: 0.35, blobBlur: "blur-2xl" },
