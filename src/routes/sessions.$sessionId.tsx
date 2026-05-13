@@ -38,7 +38,7 @@ import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
-import { PremiumButton } from "@/components/ui/ilwir";
+import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
 import {
   evaluateSessionAccess,
   isApprovalRequiredError,
