@@ -186,12 +186,13 @@ function PaymentsConsole() {
   const fee = sessionMeta?.fee_cents ?? undefined;
 
   const counts = useMemo(() => {
-    const c = { all: rows.length, pending: 0, approved: 0, rejected: 0, suspicious: 0 };
+    const c = { all: rows.length, pending: 0, approved: 0, rejected: 0, suspicious: 0, needs_review: 0 };
     for (const r of rows) {
       if (r.status === "pending" || r.status === "reupload_requested") c.pending++;
       else if (r.status === "approved") c.approved++;
       else if (r.status === "rejected") c.rejected++;
       if (isSuspicious(r, fee)) c.suspicious++;
+      if (r.manual_review_status === "needs_review") c.needs_review++;
     }
     return c;
   }, [rows, fee]);
@@ -203,6 +204,7 @@ function PaymentsConsole() {
       if (filter === "approved") return r.status === "approved";
       if (filter === "rejected") return r.status === "rejected";
       if (filter === "suspicious") return isSuspicious(r, fee);
+      if (filter === "needs_review") return r.manual_review_status === "needs_review";
       return true;
     });
   }, [rows, filter, fee]);
