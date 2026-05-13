@@ -410,10 +410,7 @@ export function SessionDetailPage() {
         autoCloseMs={2200}
         onDone={() => {
           setJoinedScene(null);
-          navigate({
-            to: "/sessions/mine",
-            search: { tab: "active", highlight: sessionId },
-          });
+          navigate({ to: "/sessions" });
         }}
       />
       <CompletionScene
@@ -426,10 +423,7 @@ export function SessionDetailPage() {
         autoCloseMs={2000}
         onDone={() => {
           setJoinedScene(null);
-          navigate({
-            to: "/sessions/mine",
-            search: { tab: "upcoming", highlight: sessionId },
-          });
+          navigate({ to: "/sessions" });
         }}
       />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
