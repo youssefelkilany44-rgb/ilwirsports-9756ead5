@@ -100,8 +100,8 @@ export function CinematicPaymentStage({
 
   function pickFile(f: File | null) {
     if (!f) return;
-    if (!f.type.startsWith("image/")) {
-      toast.error("Please select an image");
+    if (!isAllowedImage(f)) {
+      toast.error("Screenshots only — PNG, JPG, or HEIC");
       return;
     }
     if (f.size > 8 * 1024 * 1024) {
@@ -130,7 +130,8 @@ export function CinematicPaymentStage({
     if (!file) return;
     setStage("submitting");
     try {
-      const ext = file.name.split(".").pop() ?? "jpg";
+      const hash = await sha256OfFile(file);
+      const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase();
       const path = `${sessionId}/${crypto.randomUUID()}.${ext}`;
       const up = await supabase.storage
         .from("manual-payments")
@@ -145,6 +146,7 @@ export function CinematicPaymentStage({
           session_id: sessionId,
           receipt_url: signed.signedUrl,
           receipt_path: path,
+          receipt_hash: hash,
           notes: notes.trim() || undefined,
         },
       });
