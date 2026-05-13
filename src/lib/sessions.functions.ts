@@ -168,9 +168,12 @@ export const leaveSession = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+    // Soft-leave: keep the participant row so the session stays visible
+    // to the user with a working "Rejoin" CTA until it has actually ended.
+    // The `join_session` RPC flips this row back to joined/waitlist on rejoin.
     const { error } = await supabase
       .from("session_participants")
-      .delete()
+      .update({ status: "cancelled" })
       .eq("session_id", data.id)
       .eq("user_id", userId);
     if (error) throw new Error(error.message);

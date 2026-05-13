@@ -53,8 +53,18 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
       return now <= end;
     });
     const joinedSessions = ((partRows ?? []) as any[])
-      .map((r) => ({ status: r.status, ...(r.session ?? {}) }))
-      .filter((s) => s && s.id);
+      .map((r) => ({ ...(r.session ?? {}), _my_part_status: r.status }))
+      .filter((s) => s && s.id)
+      .filter((s) => {
+        // Keep user-left sessions only while they're still rejoinable
+        // (session itself isn't cancelled and end time hasn't passed).
+        // Past user-left sessions stay hidden, matching prior behavior.
+        if (s._my_part_status !== "cancelled") return true;
+        if (s.status === "cancelled") return true; // host cancelled — show in archived
+        const start = new Date(s.start_at).getTime();
+        const end = s.end_at ? new Date(s.end_at).getTime() : start + 3 * 60 * 60 * 1000;
+        return Date.now() <= end;
+      });
 
     const all = new Map<string, any>();
     for (const s of [
