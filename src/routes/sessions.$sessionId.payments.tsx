@@ -95,6 +95,7 @@ function PaymentsConsole() {
   const listParts = useServerFn(listJoinedParticipants);
   const listAudit = useServerFn(listPaymentAuditLogs);
   const analyze = useServerFn(analyzeReceipt);
+  const markReviewed = useServerFn(markPaymentReviewed);
   const qc = useQueryClient();
   const [analyzing, setAnalyzing] = useState<string | null>(null);
 
