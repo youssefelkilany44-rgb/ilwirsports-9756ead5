@@ -258,17 +258,14 @@ async function runAnalysis(supabase: any, paymentId: string) {
   }
   const sess = (pay as any).sessions ?? {};
   const apiKey = process.env.LOVABLE_API_KEY;
-  if (!apiKey) {
-    console.warn("[analyzeReceipt] LOVABLE_API_KEY missing — skipping");
-    return;
-  }
+  if (!apiKey) throw new Error("AI gateway not configured");
 
   // Sign a short-lived URL the model can fetch.
   const { data: signed } = await supabase.storage
     .from("manual-payments")
     .createSignedUrl(pay.receipt_path, 300);
   const imageUrl = signed?.signedUrl ?? pay.receipt_url;
-  if (!imageUrl) return;
+  if (!imageUrl) throw new Error("Receipt image unavailable");
 
   const expectedAmount =
     sess.fee_cents != null ? (sess.fee_cents / 100).toFixed(2) : "(unknown)";
