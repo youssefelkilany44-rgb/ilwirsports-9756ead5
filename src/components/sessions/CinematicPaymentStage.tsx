@@ -79,6 +79,9 @@ export function CinematicPaymentStage({
   const [preview, setPreview] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [drag, setDrag] = useState(false);
+  const [uploadStep, setUploadStep] =
+    useState<"hashing" | "uploading" | "analyzing" | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const venueFn = useServerFn(choosePayAtVenue);
   const submitFn = useServerFn(submitReceipt);
