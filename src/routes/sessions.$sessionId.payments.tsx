@@ -306,6 +306,7 @@ function PaymentsConsole() {
         {([
           ["all", "All", counts.all, "mist"],
           ["pending", "Pending", counts.pending, "gold"],
+          ["needs_review", "Needs review", counts.needs_review, "destructive"],
           ["approved", "Approved", counts.approved, "emerald"],
           ["rejected", "Rejected", counts.rejected, "destructive"],
           ["suspicious", "Suspicious", counts.suspicious, "destructive"],
