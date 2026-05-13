@@ -79,12 +79,22 @@ function SessionsPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/sessions" });
   const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = search;
-  const activeTab: SessionTab = (TAB_VALUES as readonly string[]).includes(search.tab ?? "")
-    ? (search.tab as SessionTab)
-    : "nearby";
-  const setActiveTab = (t: SessionTab) => {
+  // Two-level tab model: primary (mine|nearby), secondary (active|all|nearby|trending)
+  const primaryTab: PrimaryTab = search.tab === "mine" ? "mine" : "nearby";
+  const isMineTab = primaryTab === "mine";
+  const subTab: MineSub | NearbySub = isMineTab
+    ? ((["active", "all"] as const).find((v) => v === search.sub) ?? "active")
+    : ((["nearby", "trending"] as const).find((v) => v === search.sub) ?? "nearby");
+  const setPrimaryTab = (t: PrimaryTab) => {
     void navigate({
-      search: (prev: any) => ({ ...prev, tab: t === "nearby" ? undefined : t }),
+      search: (prev: any) => ({ ...prev, tab: t === "nearby" ? undefined : t, sub: undefined }),
+      replace: true,
+      resetScroll: false,
+    });
+  };
+  const setSubTab = (t: string) => {
+    void navigate({
+      search: (prev: any) => ({ ...prev, sub: t }),
       replace: true,
       resetScroll: false,
     });
