@@ -945,35 +945,41 @@ function SettingsStep({
             <Pill
               key={m.v}
               active={form.fee_mode === m.v}
-              onClick={() => update({ fee_mode: m.v, fee_cents: m.v === "free" ? 0 : form.fee_cents })}
+              onClick={() => update({ fee_mode: m.v, fee_cents: m.v === "free" ? 0 : form.fee_cents, payment_qr_url: m.v === "free" ? null : form.payment_qr_url })}
             >
               {m.l}
             </Pill>
           ))}
         </div>
         {form.fee_mode !== "free" && (
-          <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
-            <input
-              type="number"
-              min={0}
-              step="0.5"
-              value={form.fee_cents / 100}
-              onChange={(e) =>
-                update({ fee_cents: Math.round(parseFloat(e.target.value || "0") * 100) })
-              }
-              className="premium-input"
-              placeholder="0.00"
+          <>
+            <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
+              <input
+                type="number"
+                min={0}
+                step="0.5"
+                value={form.fee_cents / 100}
+                onChange={(e) =>
+                  update({ fee_cents: Math.round(parseFloat(e.target.value || "0") * 100) })
+                }
+                className="premium-input"
+                placeholder="0.00"
+              />
+              <select
+                value={form.currency}
+                onChange={(e) => update({ currency: e.target.value })}
+                className="premium-input min-w-[5rem]"
+              >
+                {CURRENCIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            <PaymentQrUploader
+              value={form.payment_qr_url}
+              onChange={(url) => update({ payment_qr_url: url })}
             />
-            <select
-              value={form.currency}
-              onChange={(e) => update({ currency: e.target.value })}
-              className="premium-input min-w-[5rem]"
-            >
-              {CURRENCIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-          </div>
+          </>
         )}
       </Field>
 
