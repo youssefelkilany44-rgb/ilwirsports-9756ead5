@@ -161,9 +161,10 @@ function ChatPage() {
       }
 
       // Past = explicitly cancelled/completed, or end time (or +3h fallback)
-      // is behind us. After a session is past, chat stays open for a 24h
-      // grace window so players can wrap up; once the grace expires the chat
-      // is closed (read-only history view via the locked screen below).
+      // is behind us. Past sessions stay viewable: chat keeps live writes for
+      // 24h (the grace window), then drops to read-only history. We always
+      // load messages and participants either way — render decides whether
+      // the composer + reactions appear.
       const startMs = s.start_at ? new Date(s.start_at).getTime() : 0;
       const endMs = s.end_at
         ? new Date(s.end_at).getTime()
@@ -172,19 +173,9 @@ function ChatPage() {
       const isPast =
         isCancelled || s.status === "completed" || (endMs > 0 && Date.now() > endMs);
       const chatCloseAtMs = isPast ? endMs + CHAT_GRACE_MS : Number.POSITIVE_INFINITY;
-      if (isPast && Date.now() >= chatCloseAtMs) {
-        setSessionTitle(s.title ?? "Session Chat");
+      const chatExpiredAtMount = isPast && Date.now() >= chatCloseAtMs;
+      if (isPast) {
         setClosedReason(isCancelled ? "cancelled" : "ended");
-        setSessionMeta((prev) => ({
-          ...prev,
-          start_at: s.start_at ?? null,
-          end_at: s.end_at ?? null,
-          status: s.status ?? null,
-          host_id: s.host_id ?? null,
-        }));
-        setAllowed(false);
-        setLoading(false);
-        return;
       }
       setSessionTitle(s.title ?? "Session Chat");
 
@@ -308,17 +299,24 @@ function ChatPage() {
         setReads(m);
       }
 
-      // Mark read now
-      void supabase
-        .from("session_chat_reads")
-        .upsert(
-          { session_id: sessionId, user_id: uid, last_read_at: new Date().toISOString() },
-          { onConflict: "session_id,user_id" },
-        );
+      // Mark read now (skip when chat is read-only history — nothing new to read)
+      if (!chatExpiredAtMount) {
+        void supabase
+          .from("session_chat_reads")
+          .upsert(
+            { session_id: sessionId, user_id: uid, last_read_at: new Date().toISOString() },
+            { onConflict: "session_id,user_id" },
+          );
+      }
 
       setLoading(false);
 
-      // Realtime channel: messages + reactions + reads + typing presence
+      // Realtime channel: skip entirely once the chat is closed — no new
+      // messages, reactions, reads, or typing presence will arrive.
+      if (chatExpiredAtMount) {
+        return;
+      }
+
       const ch = supabase.channel(`session-chat-${sessionId}`, {
         config: { presence: { key: uid } },
       });
@@ -717,16 +715,21 @@ function ChatPage() {
     isPastLive && endMsLive > 0 ? endMsLive + CHAT_GRACE_MS : null;
   const graceMsLeft = chatCloseAtMs != null ? chatCloseAtMs - now : null;
   const inGrace = graceMsLeft != null && graceMsLeft > 0;
+  // Read-only history: session is past AND the 24h grace window has expired.
+  // The transcript stays visible; the composer + reactions + delete actions
+  // are hidden, and a banner explains when the chat closed.
+  const readOnly = isPastLive && !inGrace && chatCloseAtMs != null;
   const closingReason: "ended" | "cancelled" =
     sessionMeta.status === "cancelled" ? "cancelled" : "ended";
 
-  // Auto-close once the grace window expires while the chat is open.
+  // Tear down the realtime channel once the grace window expires mid-session
+  // — the chat is now read-only history, so no further updates are expected.
   useEffect(() => {
-    if (allowed && chatCloseAtMs != null && now >= chatCloseAtMs) {
-      setClosedReason(closingReason);
-      setAllowed(false);
+    if (readOnly && channelRef.current) {
+      supabase.removeChannel(channelRef.current);
+      channelRef.current = null;
     }
-  }, [allowed, chatCloseAtMs, now, closingReason]);
+  }, [readOnly]);
 
   return (
     <div data-tab-accent="chats" className="relative flex min-h-screen flex-col bg-background pb-[calc(var(--bottom-nav-h)+76px)]">
@@ -922,6 +925,23 @@ function ChatPage() {
         </div>
       ) : (
         <>
+          {readOnly && chatCloseAtMs != null && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mx-4 mt-3 flex flex-col gap-0.5 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 text-center"
+            >
+              <span className="inline-flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl">
+                <Lock className="h-3 w-3 text-mist" />
+                {closingReason === "cancelled"
+                  ? "Read-only — session cancelled"
+                  : "Read-only — session ended"}
+              </span>
+              <span className="text-[11px] text-mist">
+                Chat closed at {formatCloseAt(chatCloseAtMs)}. Transcript stays for the squad.
+              </span>
+            </div>
+          )}
           {inGrace && chatCloseAtMs != null && (
             <div
               role="status"
@@ -1025,7 +1045,7 @@ function ChatPage() {
                                 {m.body}
                               </div>
                             )}
-                            {!deleted && (
+                            {!deleted && !readOnly && (
                               <div className="relative">
                                 <ReactTrigger onClick={() => setPickerFor(m.id)} />
                                 <EmojiPicker
@@ -1035,7 +1055,7 @@ function ChatPage() {
                                 />
                               </div>
                             )}
-                            {mine && !deleted && (
+                            {mine && !deleted && !readOnly && (
                               <button
                                 type="button"
                                 onClick={() => softDelete(m.id)}
@@ -1050,7 +1070,7 @@ function ChatPage() {
                           <ReactionRow
                             reactions={rx}
                             meId={meId}
-                            onToggle={(e) => toggleReaction(m.id, e)}
+                            onToggle={readOnly ? () => {} : (e) => toggleReaction(m.id, e)}
                           />
 
                           <p
@@ -1153,52 +1173,61 @@ function ChatPage() {
             </div>
           )}
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void send();
-            }}
-            className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+10px)]"
-          >
-            <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 backdrop-blur-xl shadow-[0_10px_40px_-20px_rgba(0,0,0,0.6)]">
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 -z-10 rounded-2xl opacity-60"
-                style={{
-                  background:
-                    "radial-gradient(60% 100% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 14%, transparent), transparent 70%)",
-                }}
-              />
-              <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
-              <input
-                value={text}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  broadcastTyping();
-                }}
-                placeholder={isLive ? "Talk to the squad — they're live" : "Send a message…"}
-                maxLength={2000}
-                className="flex-1 bg-transparent px-2 py-2.5 text-sm text-pearl placeholder:text-mist/70 focus:outline-none"
-              />
-              {text.trim() ? (
-                <motion.button
-                  whileTap={{ scale: 0.92 }}
-                  type="submit"
-                  disabled={sending}
-                  className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm disabled:opacity-50"
-                  aria-label="Send"
-                >
-                  {sending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Send className="h-4 w-4" strokeWidth={2.6} />
-                  )}
-                </motion.button>
-              ) : (
-                <RecorderButton onRecorded={sendVoice} disabled={!meId} />
-              )}
+          {readOnly ? (
+            <div className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+10px)]">
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-center text-[11px] font-bold uppercase tracking-[0.22em] text-mist backdrop-blur-xl">
+                <Lock className="h-3.5 w-3.5" />
+                Chat closed — read-only history
+              </div>
             </div>
-          </form>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send();
+              }}
+              className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+10px)]"
+            >
+              <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 backdrop-blur-xl shadow-[0_10px_40px_-20px_rgba(0,0,0,0.6)]">
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 -z-10 rounded-2xl opacity-60"
+                  style={{
+                    background:
+                      "radial-gradient(60% 100% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 14%, transparent), transparent 70%)",
+                  }}
+                />
+                <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
+                <input
+                  value={text}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    broadcastTyping();
+                  }}
+                  placeholder={isLive ? "Talk to the squad — they're live" : "Send a message…"}
+                  maxLength={2000}
+                  className="flex-1 bg-transparent px-2 py-2.5 text-sm text-pearl placeholder:text-mist/70 focus:outline-none"
+                />
+                {text.trim() ? (
+                  <motion.button
+                    whileTap={{ scale: 0.92 }}
+                    type="submit"
+                    disabled={sending}
+                    className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm disabled:opacity-50"
+                    aria-label="Send"
+                  >
+                    {sending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" strokeWidth={2.6} />
+                    )}
+                  </motion.button>
+                ) : (
+                  <RecorderButton onRecorded={sendVoice} disabled={!meId} />
+                )}
+              </div>
+            </form>
+          )}
         </>
       )}
       {/* unused import suppression */}

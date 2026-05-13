@@ -678,7 +678,7 @@ export function SessionDetailPage() {
         <MySessionAccessRequestsSection currentSessionId={sessionId} />
       )}
 
-      {!isPastSession && (isHost || (myPart && myPart.status !== "waitlist")) && (
+      {(isHost || (myPart && myPart.status !== "waitlist")) && (
         <section className="mt-6 px-5">
           <Link
             to="/sessions/$sessionId/chat"
@@ -692,12 +692,16 @@ export function SessionDetailPage() {
               <div>
                 <p className="font-display text-sm font-bold text-pearl">Session chat</p>
                 <p className="text-[10px] uppercase tracking-[0.24em] text-mist">
-                  Players only
+                  {isPastSession
+                    ? s.status === "cancelled"
+                      ? "Read-only · cancelled"
+                      : "Read-only · session ended"
+                    : "Players only"}
                 </p>
               </div>
             </div>
             <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-              Open →
+              {isPastSession ? "View →" : "Open →"}
             </span>
           </Link>
         </section>
