@@ -735,16 +735,28 @@ function SessionInfoPage() {
           </div>
         </div>
       )}
-      {isPastSession && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-background/85 px-4 py-3 backdrop-blur-2xl">
-          <div
-            className="mx-auto flex max-w-screen-md items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-mist"
-            aria-live="polite"
-          >
-            {isCancelled ? "Session cancelled" : "Session ended"}
+      {isPastSession && (() => {
+        const endIso = (session as any).end_at ?? session.start_at;
+        const endLabel = formatSessionRange(session.start_at, endIso);
+        return (
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-background/85 px-4 py-3 backdrop-blur-2xl">
+            <div
+              role="status"
+              aria-live="polite"
+              className="mx-auto flex max-w-screen-md flex-col items-center gap-0.5 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-center"
+            >
+              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-pearl">
+                {isCancelled ? "Session cancelled" : "Session ended"}
+              </span>
+              <span className="text-[11px] text-mist">
+                {isCancelled
+                  ? `Joining and chat are closed. Originally ${endLabel}.`
+                  : `Joining and chat are closed. Ended ${endLabel}.`}
+              </span>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Confirm Leave dialog */}
       <AlertDialog open={confirmLeaveOpen} onOpenChange={setConfirmLeaveOpen}>
