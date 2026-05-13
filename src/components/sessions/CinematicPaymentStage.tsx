@@ -66,6 +66,7 @@ export function CinematicPaymentStage({
   onDone,
   hostMode = false,
   paymentId,
+  paymentQrUrl,
 }: Props) {
   const [stage, setStage] = useState<Stage>("idle");
   const [file, setFile] = useState<File | null>(null);
