@@ -166,6 +166,36 @@ export const submitReceipt = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+
+    // Read per-session verification flag (Stage 2 controlled rollout).
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("payment_verification_enabled")
+      .eq("id", data.session_id)
+      .single();
+    const verifyOn = !!sess?.payment_verification_enabled;
+
+    // Duplicate-hash detection — fire a monitoring event when matched.
+    if (data.receipt_hash) {
+      const { data: dupes } = await supabase
+        .from("participant_payments")
+        .select("id, user_id")
+        .eq("session_id", data.session_id)
+        .eq("receipt_hash", data.receipt_hash)
+        .neq("user_id", userId)
+        .limit(3);
+      if (dupes && dupes.length > 0) {
+        await supabase.rpc("log_verification_event", {
+          _session_id: data.session_id,
+          _payment_id: null,
+          _kind: "duplicate_hash",
+          _severity: "warn",
+          _message: `Receipt hash matches ${dupes.length} other submission(s)`,
+          _metadata: { hash: data.receipt_hash, matches: dupes.length },
+        });
+      }
+    }
+
     const { data: row, error } = await supabase
       .from("participant_payments")
       .upsert(
@@ -182,16 +212,21 @@ export const submitReceipt = createServerFn({ method: "POST" })
           receipt_ocr: null,
           receipt_flags: null,
           receipt_analyzed_at: null,
-          receipt_ocr_status: "queued",
+          receipt_ocr_status: verifyOn ? "queued" : "idle",
           receipt_ocr_error: null,
+          manual_review_status: "none",
+          manual_reviewed_at: null,
+          manual_reviewed_by: null,
         },
         { onConflict: "session_id,user_id" },
       )
       .select("*")
       .single();
     if (error) throw new Error(error.message);
+
+    if (!verifyOn) return row;
+
     // Fire AI receipt analysis inline (best-effort, ~3-8s).
-    // Failure must not block the submission — the host can re-run from the console.
     try {
       await analyzeReceiptInternal(supabase, row.id);
       const { data: refreshed } = await supabase
