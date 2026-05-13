@@ -108,14 +108,13 @@ export function CinematicPaymentStage({
 
   function pickFile(f: File | null) {
     if (!f) return;
-    if (!isAllowedImage(f)) {
-      toast.error("Screenshots only — PNG, JPG, or HEIC");
+    const reason = describeImageRejection(f);
+    if (reason) {
+      setUploadError(reason);
+      toast.error(reason);
       return;
     }
-    if (f.size > 8 * 1024 * 1024) {
-      toast.error("Receipt must be under 8 MB");
-      return;
-    }
+    setUploadError(null);
     setFile(f);
     setPreview(URL.createObjectURL(f));
   }
@@ -136,19 +135,32 @@ export function CinematicPaymentStage({
 
   async function handleUpload() {
     if (!file) return;
+    setUploadError(null);
     setStage("submitting");
     try {
+      setUploadStep("hashing");
       const hash = await sha256OfFile(file);
       const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase();
       const path = `${sessionId}/${crypto.randomUUID()}.${ext}`;
+      setUploadStep("uploading");
       const up = await supabase.storage
         .from("manual-payments")
         .upload(path, file, { contentType: file.type, upsert: false });
-      if (up.error) throw up.error;
+      if (up.error) {
+        const m = up.error.message ?? "";
+        throw new Error(
+          /payload too large|exceeded/i.test(m)
+            ? "File too large for upload — keep it under 8 MB."
+            : /network|fetch/i.test(m)
+              ? "Network problem — check your connection and try again."
+              : `Upload failed: ${m}`,
+        );
+      }
       const { data: signed } = await supabase.storage
         .from("manual-payments")
         .createSignedUrl(path, 60 * 60 * 24 * 365);
-      if (!signed?.signedUrl) throw new Error("Could not sign receipt");
+      if (!signed?.signedUrl) throw new Error("Could not generate signed URL");
+      setUploadStep("analyzing");
       await submitFn({
         data: {
           session_id: sessionId,
@@ -158,12 +170,16 @@ export function CinematicPaymentStage({
           notes: notes.trim() || undefined,
         },
       });
+      setUploadStep(null);
       setStage("done");
       toast.success("Receipt sent — awaiting host approval");
       qc.invalidateQueries({ queryKey: ["my-payment", sessionId] });
       setTimeout(() => onDone?.(), 1200);
     } catch (e: any) {
-      toast.error(e.message ?? "Upload failed");
+      const msg = e?.message ?? "Upload failed";
+      setUploadError(msg);
+      toast.error(msg);
+      setUploadStep(null);
       setStage("upload");
     }
   }
