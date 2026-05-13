@@ -20,6 +20,8 @@ import { useGeoStore } from "@/lib/geo";
 import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { transitions, dur, ease } from "@/lib/motion";
+import { useApp } from "@/lib/store";
+const useAppBarakah = () => useApp((s) => s.barakah);
 import {
   attachResizeListeners,
   createInvalidator,
