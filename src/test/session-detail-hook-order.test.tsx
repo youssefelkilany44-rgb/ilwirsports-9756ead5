@@ -51,7 +51,12 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { getUser: async () => ({ data: { user: { id: "user-1" } } }) } },
+  supabase: {
+    auth: {
+      getUser: async () => ({ data: { user: { id: "user-1" } } }),
+      getSession: async () => ({ data: { session: null } }),
+    },
+  },
 }));
 
 vi.mock("@/lib/sessions.functions", () => ({
