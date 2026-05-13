@@ -78,6 +78,18 @@ export function TopBar() {
           <Sparkles className="h-3.5 w-3.5" />
           Barakah
         </motion.button>
+        {barakah && (
+          <motion.button
+            onClick={cycleBarakahIntensity}
+            whileTap={tap}
+            transition={transitions.spring}
+            aria-label={`Barakah intensity: ${barakahIntensity}. Tap to cycle.`}
+            title={`Intensity: ${barakahIntensity}`}
+            className="rounded-full border border-gold/40 bg-gold/5 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold/90 transition-colors hover:text-gold"
+          >
+            {barakahIntensity === "subtle" ? "S" : barakahIntensity === "standard" ? "M" : "L"}
+          </motion.button>
+        )}
         <motion.div whileTap={tap} transition={transitions.spring}>
           <Link
             to="/notifications"
