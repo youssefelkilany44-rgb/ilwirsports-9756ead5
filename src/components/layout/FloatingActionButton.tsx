@@ -37,6 +37,8 @@ export interface FloatingActionButtonProps {
   collisionPadding?: number;
   /** Permanently collapse the pill into icon-only on constrained views. */
   compact?: boolean;
+  /** Render a soft live-pulse glow behind the FAB. Pointer-events-none. */
+  pulse?: boolean;
   className?: string;
 }
 
