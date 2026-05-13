@@ -145,10 +145,16 @@ function ScannerPage() {
   const [celebrate, setCelebrate] = useState<{ name: string } | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualValue, setManualValue] = useState("");
+  const [preview, setPreview] = useState<{
+    state: "idle" | "loading" | "ready";
+    result?: any;
+  }>({ state: "idle" });
+  const lookupReq = useRef(0);
   const lastPayload = useRef<{ payload: string; at: number } | null>(null);
   const idCounter = useRef(0);
 
   const scan = useServerFn(scanAttendance);
+  const lookup = useServerFn(lookupParticipantForScan);
 
   function pushEntry(entry: Omit<ScanEntry, "id" | "at">) {
     idCounter.current += 1;
