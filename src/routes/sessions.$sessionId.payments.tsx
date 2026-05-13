@@ -48,7 +48,7 @@ export const Route = createFileRoute("/sessions/$sessionId/payments")({
 });
 
 type Decision = "approved" | "rejected" | "reupload_requested";
-type FilterTab = "all" | "pending" | "approved" | "rejected" | "suspicious";
+type FilterTab = "all" | "pending" | "approved" | "rejected" | "suspicious" | "needs_review";
 
 const REJECT_REASONS = [
   "Amount mismatch",
