@@ -222,9 +222,60 @@ function ScannerPage() {
     e.preventDefault();
     const v = manualValue.trim();
     if (!v) return;
+    if (preview.state === "ready" && preview.result?.ok === false) {
+      // block submit when preview already says it's invalid
+      toast.error(preview.result.message ?? "Invalid payload");
+      return;
+    }
     setManualValue("");
+    setPreview({ state: "idle" });
     await handleDecoded(v);
   }
+
+  // Debounced auto-detect + lookup as the host pastes/types a payload.
+  useEffect(() => {
+    const v = manualValue.trim();
+    if (!manualOpen || v.length < 8) {
+      setPreview({ state: "idle" });
+      return;
+    }
+    const isUrl = /^ilwir:\/\/attend\/[0-9a-f-]{36}\/[0-9a-f-]{36}/i.test(v);
+    const isUuid = /^[0-9a-f-]{36}$/i.test(v);
+    if (!isUrl && !isUuid) {
+      setPreview({
+        state: "ready",
+        result: {
+          ok: false,
+          reason: "invalid_qr",
+          message: "Paste a full ilwir:// URL or a participant UUID.",
+        },
+      });
+      return;
+    }
+    setPreview({ state: "loading" });
+    const myReq = ++lookupReq.current;
+    const t = setTimeout(async () => {
+      try {
+        const r: any = await lookup({
+          data: { session_id: sessionId, payload: v },
+        });
+        if (myReq !== lookupReq.current) return;
+        setPreview({ state: "ready", result: r });
+      } catch (err: any) {
+        if (myReq !== lookupReq.current) return;
+        setPreview({
+          state: "ready",
+          result: {
+            ok: false,
+            reason: "unknown",
+            message: err?.message ?? "Lookup failed",
+          },
+        });
+      }
+    }, 280);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manualValue, manualOpen]);
 
   useEffect(() => {
     return () => {
