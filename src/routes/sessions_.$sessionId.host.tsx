@@ -752,6 +752,8 @@ function labelForAction(action: string) {
       return action.replace(/_/g, " ");
   }
 }
+
+function Mini({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-xl border border-border bg-black/30 py-2">
       <p className="font-display text-lg font-bold text-pearl">{value}</p>
