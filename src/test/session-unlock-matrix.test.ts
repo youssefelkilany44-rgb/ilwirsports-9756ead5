@@ -132,14 +132,16 @@ END $$;
 ROLLBACK;
 `;
 
-  // psql writes RAISE NOTICE to stderr — merge it into stdout via bash.
-  const merged = execFileSync(
+  // psql writes RAISE NOTICE to stderr — merge it into stdout via bash so
+  // we can both capture diagnostics and assert success.
+  const res = spawnSync(
     "bash",
     ["-c", `psql -v ON_ERROR_STOP=1 -q -c ${JSON.stringify(sql)} 2>&1`],
     { encoding: "utf8" },
   );
-  if (/^ERROR:/m.test(merged)) {
-    throw new Error(`psql seeding failed:\n${merged}`);
+  const merged = (res.stdout ?? "") + (res.stderr ?? "");
+  if (res.status !== 0 || /^ERROR:/m.test(merged)) {
+    throw new Error(`psql seeding failed (exit ${res.status}):\n${merged}`);
   }
   const lines = merged.split("\n").filter((l) => l.includes("ROW="));
   return lines.map((line) => {
