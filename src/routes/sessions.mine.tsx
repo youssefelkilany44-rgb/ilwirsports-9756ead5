@@ -10,10 +10,9 @@ export const Route = createFileRoute("/sessions/mine")({
     highlight: typeof s.highlight === "string" ? s.highlight : undefined,
   }),
   beforeLoad: ({ search }) => {
-    throw redirect({
-      to: "/sessions",
-      search: search.highlight ? { highlight: search.highlight } : {},
-      replace: true,
-    });
+    const next: { highlight?: string; tab?: string } = {};
+    if (search.highlight) next.highlight = search.highlight;
+    if (search.tab) next.tab = search.tab;
+    throw redirect({ to: "/sessions", search: next, replace: true });
   },
 });

@@ -37,6 +37,7 @@ import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
     highlight: typeof s.highlight === "string" ? s.highlight : undefined,
+    tab: typeof s.tab === "string" ? s.tab : undefined,
     filter: typeof s.filter === "string" ? s.filter : undefined,
     sport: typeof s.sport === "string" ? s.sport : undefined,
     skill: typeof s.skill === "string" ? s.skill : undefined,
