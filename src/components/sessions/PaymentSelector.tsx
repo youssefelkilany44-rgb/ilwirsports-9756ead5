@@ -309,13 +309,20 @@ function ReceiptUploadSheet({
             {file ? file.name : "Tap to choose receipt"}
           </span>
           <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
-            JPG · PNG · PDF · max 10MB
+            Screenshot · PNG · JPG · HEIC · max 10MB
           </span>
           <input
             type="file"
-            accept="image/*,application/pdf"
+            accept="image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif"
             className="hidden"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              const f = e.target.files?.[0] ?? null;
+              if (f && !isAllowedImage(f)) {
+                toast.error("Screenshots only — PDFs aren't accepted");
+                return;
+              }
+              setFile(f);
+            }}
           />
         </label>
 
