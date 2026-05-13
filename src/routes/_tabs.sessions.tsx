@@ -466,8 +466,12 @@ function SessionsPage() {
     }
     if (subTab === "history") {
       const merged = dedupe("completed", "archived");
-      // Most recent first — prefer end_at when present, fall back to start_at.
+      // Cancelled sessions float to the top, then everything else by most
+      // recently ended first (falling back to start_at when end_at missing).
       return merged.sort((a, b) => {
+        const ca = a.status === "cancelled" ? 0 : 1;
+        const cb = b.status === "cancelled" ? 0 : 1;
+        if (ca !== cb) return ca - cb;
         const ta = new Date(a.end_at ?? a.start_at).getTime();
         const tb = new Date(b.end_at ?? b.start_at).getTime();
         return tb - ta;
