@@ -825,6 +825,11 @@ function SessionRow({
   return (
     <div className="relative">
       <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} />
+      {s?.is_host && (
+        <span className="pointer-events-none absolute left-3 top-3 z-20">
+          <HostingBadge />
+        </span>
+      )}
       {chatEligible && (
         <>
           {/* Full-card overlay link: tapping any row routes to the session
