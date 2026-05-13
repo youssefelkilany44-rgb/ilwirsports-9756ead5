@@ -30,7 +30,11 @@ import {
   requestRefund,
   submitReceipt,
 } from "@/lib/payments-flow.functions";
-import { isAllowedImage, sha256OfFile } from "@/lib/payment-image-utils";
+import {
+  ALLOWED_IMAGE_LABEL,
+  describeImageRejection,
+  sha256OfFile,
+} from "@/lib/payment-image-utils";
 
 type Props = {
   sessionId: string;
@@ -74,6 +78,9 @@ export function CinematicPaymentStage({
   const [preview, setPreview] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [drag, setDrag] = useState(false);
+  const [uploadStep, setUploadStep] =
+    useState<"hashing" | "uploading" | "analyzing" | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const venueFn = useServerFn(choosePayAtVenue);
   const submitFn = useServerFn(submitReceipt);
@@ -100,14 +107,13 @@ export function CinematicPaymentStage({
 
   function pickFile(f: File | null) {
     if (!f) return;
-    if (!isAllowedImage(f)) {
-      toast.error("Screenshots only — PNG, JPG, or HEIC");
+    const reason = describeImageRejection(f);
+    if (reason) {
+      setUploadError(reason);
+      toast.error(reason);
       return;
     }
-    if (f.size > 8 * 1024 * 1024) {
-      toast.error("Receipt must be under 8 MB");
-      return;
-    }
+    setUploadError(null);
     setFile(f);
     setPreview(URL.createObjectURL(f));
   }
@@ -128,19 +134,32 @@ export function CinematicPaymentStage({
 
   async function handleUpload() {
     if (!file) return;
+    setUploadError(null);
     setStage("submitting");
     try {
+      setUploadStep("hashing");
       const hash = await sha256OfFile(file);
       const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase();
       const path = `${sessionId}/${crypto.randomUUID()}.${ext}`;
+      setUploadStep("uploading");
       const up = await supabase.storage
         .from("manual-payments")
         .upload(path, file, { contentType: file.type, upsert: false });
-      if (up.error) throw up.error;
+      if (up.error) {
+        const m = up.error.message ?? "";
+        throw new Error(
+          /payload too large|exceeded/i.test(m)
+            ? "File too large for upload — keep it under 8 MB."
+            : /network|fetch/i.test(m)
+              ? "Network problem — check your connection and try again."
+              : `Upload failed: ${m}`,
+        );
+      }
       const { data: signed } = await supabase.storage
         .from("manual-payments")
         .createSignedUrl(path, 60 * 60 * 24 * 365);
-      if (!signed?.signedUrl) throw new Error("Could not sign receipt");
+      if (!signed?.signedUrl) throw new Error("Could not generate signed URL");
+      setUploadStep("analyzing");
       await submitFn({
         data: {
           session_id: sessionId,
@@ -150,12 +169,16 @@ export function CinematicPaymentStage({
           notes: notes.trim() || undefined,
         },
       });
+      setUploadStep(null);
       setStage("done");
       toast.success("Receipt sent — awaiting host approval");
       qc.invalidateQueries({ queryKey: ["my-payment", sessionId] });
       setTimeout(() => onDone?.(), 1200);
     } catch (e: any) {
-      toast.error(e.message ?? "Upload failed");
+      const msg = e?.message ?? "Upload failed";
+      setUploadError(msg);
+      toast.error(msg);
+      setUploadStep(null);
       setStage("upload");
     }
   }
@@ -278,18 +301,56 @@ export function CinematicPaymentStage({
                     Drop receipt here
                   </p>
                   <p className="text-[11px] text-mist">
-                    Screenshot · PNG / JPG / HEIC · up to 8 MB · keep amount and reference visible
+                    Screenshot · {ALLOWED_IMAGE_LABEL} · up to 8 MB · keep amount and reference visible
                   </p>
                 </div>
               )}
               <input
                 ref={inputRef}
                 type="file"
-                accept="image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif"
+                accept="image/png,image/jpeg,image/jpg"
                 className="hidden"
                 onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
               />
             </div>
+
+            {uploadError && (
+              <div
+                role="alert"
+                className="mt-3 flex items-start gap-2 rounded-2xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-[11px] text-destructive"
+              >
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{uploadError}</span>
+              </div>
+            )}
+
+            {uploadStep && (
+              <div className="mt-3 space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+                  <span>
+                    {uploadStep === "hashing"
+                      ? "Hashing receipt…"
+                      : uploadStep === "uploading"
+                        ? "Uploading securely…"
+                        : "AI verification scan…"}
+                  </span>
+                  <Loader2 className="h-3 w-3 animate-spin text-gold" />
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-card">
+                  <div
+                    className="h-full bg-gradient-emerald transition-all duration-500"
+                    style={{
+                      width:
+                        uploadStep === "hashing"
+                          ? "20%"
+                          : uploadStep === "uploading"
+                            ? "60%"
+                            : "92%",
+                    }}
+                  />
+                </div>
+              </div>
+            )}
 
             <textarea
               value={notes}
@@ -301,11 +362,17 @@ export function CinematicPaymentStage({
             />
 
             <button
-              disabled={!file}
+              disabled={!file || !!uploadStep}
               onClick={handleUpload}
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-3 text-[12px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft disabled:opacity-50"
             >
-              Send to host
+              {uploadStep ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Sending…
+                </>
+              ) : (
+                "Send to host"
+              )}
             </button>
           </motion.div>
         )}

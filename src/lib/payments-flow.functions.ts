@@ -166,6 +166,36 @@ export const submitReceipt = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+
+    // Read per-session verification flag (Stage 2 controlled rollout).
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("payment_verification_enabled")
+      .eq("id", data.session_id)
+      .single();
+    const verifyOn = !!sess?.payment_verification_enabled;
+
+    // Duplicate-hash detection — fire a monitoring event when matched.
+    if (data.receipt_hash) {
+      const { data: dupes } = await supabase
+        .from("participant_payments")
+        .select("id, user_id")
+        .eq("session_id", data.session_id)
+        .eq("receipt_hash", data.receipt_hash)
+        .neq("user_id", userId)
+        .limit(3);
+      if (dupes && dupes.length > 0) {
+        await supabase.rpc("log_verification_event", {
+          _session_id: data.session_id,
+          _payment_id: null,
+          _kind: "duplicate_hash",
+          _severity: "warn",
+          _message: `Receipt hash matches ${dupes.length} other submission(s)`,
+          _metadata: { hash: data.receipt_hash, matches: dupes.length },
+        });
+      }
+    }
+
     const { data: row, error } = await supabase
       .from("participant_payments")
       .upsert(
@@ -182,16 +212,21 @@ export const submitReceipt = createServerFn({ method: "POST" })
           receipt_ocr: null,
           receipt_flags: null,
           receipt_analyzed_at: null,
-          receipt_ocr_status: "queued",
+          receipt_ocr_status: verifyOn ? "queued" : "idle",
           receipt_ocr_error: null,
+          manual_review_status: "none",
+          manual_reviewed_at: null,
+          manual_reviewed_by: null,
         },
         { onConflict: "session_id,user_id" },
       )
       .select("*")
       .single();
     if (error) throw new Error(error.message);
+
+    if (!verifyOn) return row;
+
     // Fire AI receipt analysis inline (best-effort, ~3-8s).
-    // Failure must not block the submission — the host can re-run from the console.
     try {
       await analyzeReceiptInternal(supabase, row.id);
       const { data: refreshed } = await supabase
@@ -212,9 +247,6 @@ export const submitReceipt = createServerFn({ method: "POST" })
  * Stores results in receipt_ocr, receipt_flags, receipt_analyzed_at.
  */
 async function analyzeReceiptInternal(supabase: any, paymentId: string) {
-  // Atomically claim this receipt for OCR. Returns false when another scan
-  // is already in progress (or when the caller is not host/owner) — in that
-  // case we silently skip rather than racing.
   const { data: claimed, error: claimErr } = await supabase.rpc(
     "claim_receipt_ocr",
     { _payment_id: paymentId },
@@ -224,6 +256,23 @@ async function analyzeReceiptInternal(supabase: any, paymentId: string) {
     return;
   }
   if (!claimed) return;
+
+  // Look up session for monitoring metadata.
+  const { data: payMeta } = await supabase
+    .from("participant_payments")
+    .select("session_id")
+    .eq("id", paymentId)
+    .single();
+  const sessionId = payMeta?.session_id ?? null;
+
+  await supabase.rpc("log_verification_event", {
+    _session_id: sessionId,
+    _payment_id: paymentId,
+    _kind: "ocr_started",
+    _severity: "info",
+    _message: null,
+    _metadata: {},
+  });
 
   try {
     await runAnalysis(supabase, paymentId);
@@ -237,6 +286,14 @@ async function analyzeReceiptInternal(supabase: any, paymentId: string) {
         receipt_ocr_error: msg.slice(0, 280),
       })
       .eq("id", paymentId);
+    await supabase.rpc("log_verification_event", {
+      _session_id: sessionId,
+      _payment_id: paymentId,
+      _kind: "ocr_failed",
+      _severity: "error",
+      _message: msg.slice(0, 400),
+      _metadata: {},
+    });
   }
 }
 
@@ -425,6 +482,11 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
     bank_or_app: parsed.bank_or_app ?? null,
   };
 
+  // If anything tripped, auto-flag for manual review.
+  const reviewPatch = flags.suspicious
+    ? { manual_review_status: "needs_review" }
+    : {};
+
   await supabase
     .from("participant_payments")
     .update({
@@ -433,8 +495,50 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
       receipt_analyzed_at: new Date().toISOString(),
       receipt_ocr_status: "done",
       receipt_ocr_error: null,
+      ...reviewPatch,
     })
     .eq("id", paymentId);
+
+  // Monitoring: emit one event per anomaly + a final ocr_done.
+  const sessionId = (pay as any).session_id ?? null;
+  if (flags.amount_mismatch) {
+    await supabase.rpc("log_verification_event", {
+      _session_id: sessionId,
+      _payment_id: paymentId,
+      _kind: "amount_mismatch",
+      _severity: "warn",
+      _message: flags.reasons.find((r: string) => r.startsWith("Amount")) ?? null,
+      _metadata: { extracted: ocr.amount_cents, expected: sess.fee_cents ?? null },
+    });
+  }
+  if (flags.looks_ai_generated) {
+    await supabase.rpc("log_verification_event", {
+      _session_id: sessionId,
+      _payment_id: paymentId,
+      _kind: "ai_flag",
+      _severity: "warn",
+      _message: flags.notes ?? null,
+      _metadata: {},
+    });
+  }
+  if (flags.tamper_suspected) {
+    await supabase.rpc("log_verification_event", {
+      _session_id: sessionId,
+      _payment_id: paymentId,
+      _kind: "tamper_flag",
+      _severity: "warn",
+      _message: flags.notes ?? null,
+      _metadata: {},
+    });
+  }
+  await supabase.rpc("log_verification_event", {
+    _session_id: sessionId,
+    _payment_id: paymentId,
+    _kind: "ocr_done",
+    _severity: "info",
+    _message: null,
+    _metadata: { suspicious: flags.suspicious, fields: Object.keys(ocr).filter((k) => (ocr as any)[k] != null) },
+  });
 }
 
 /** Host: re-run AI analysis on a receipt. */
@@ -881,4 +985,84 @@ export const listPaymentMessages = createServerFn({ method: "POST" })
       .limit(200);
     if (error) throw new Error(error.message);
     return rows ?? [];
+  });
+
+/** Host: toggle Stage 2 AI receipt verification for a session. */
+export const setSessionPaymentVerification = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; enabled: boolean }) =>
+    z.object({ session_id: z.string().uuid(), enabled: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .single();
+    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+    const { error } = await supabase
+      .from("sessions")
+      .update({ payment_verification_enabled: data.enabled })
+      .eq("id", data.session_id);
+    if (error) throw new Error(error.message);
+    await supabase.rpc("log_verification_event", {
+      _session_id: data.session_id,
+      _payment_id: null,
+      _kind: data.enabled ? "verification_enabled" : "verification_disabled",
+      _severity: "info",
+      _message: null,
+      _metadata: {},
+    });
+    return { ok: true };
+  });
+
+/** Host: clear the manual-review flag on a payment after a human glance. */
+export const markPaymentReviewed = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { payment_id: string }) =>
+    z.object({ payment_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: pay } = await supabase
+      .from("participant_payments")
+      .select("session_id, sessions:session_id(host_id)")
+      .eq("id", data.payment_id)
+      .single();
+    if (!pay || (pay as any).sessions?.host_id !== userId)
+      throw new Error("Not the host");
+    const { error } = await supabase
+      .from("participant_payments")
+      .update({
+        manual_review_status: "reviewed",
+        manual_reviewed_at: new Date().toISOString(),
+        manual_reviewed_by: userId,
+      })
+      .eq("id", data.payment_id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Admin: aggregated verification stats for the monitoring dashboard. */
+export const getVerificationStats = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { hours?: number }) =>
+    z.object({ hours: z.number().int().min(1).max(720).optional() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const hours = data.hours ?? 24;
+    const since = new Date(Date.now() - hours * 3600_000).toISOString();
+    const { data: rows, error } = await supabase.rpc("verification_stats", {
+      _since: since,
+    });
+    if (error) throw new Error(error.message);
+    const { data: recent } = await supabase
+      .from("verification_events")
+      .select("id, kind, severity, message, created_at, session_id, payment_id")
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    return { since, hours, stats: rows ?? [], recent: recent ?? [] };
   });

@@ -34,6 +34,7 @@ import {
   listPaymentMessages,
   listSessionPayments,
   sendPaymentMessage,
+  markPaymentReviewed,
 } from "@/lib/payments-flow.functions";
 
 export const Route = createFileRoute("/sessions/$sessionId/payments")({
@@ -47,7 +48,7 @@ export const Route = createFileRoute("/sessions/$sessionId/payments")({
 });
 
 type Decision = "approved" | "rejected" | "reupload_requested";
-type FilterTab = "all" | "pending" | "approved" | "rejected" | "suspicious";
+type FilterTab = "all" | "pending" | "approved" | "rejected" | "suspicious" | "needs_review";
 
 const REJECT_REASONS = [
   "Amount mismatch",
@@ -94,6 +95,7 @@ function PaymentsConsole() {
   const listParts = useServerFn(listJoinedParticipants);
   const listAudit = useServerFn(listPaymentAuditLogs);
   const analyze = useServerFn(analyzeReceipt);
+  const markReviewed = useServerFn(markPaymentReviewed);
   const qc = useQueryClient();
   const [analyzing, setAnalyzing] = useState<string | null>(null);
 
@@ -114,7 +116,22 @@ function PaymentsConsole() {
       toast.error("Re-analysis failed", { description: e?.message });
     } finally {
       setAnalyzing(null);
+  }
+
+  async function clearReview(id: string) {
+    const prev = qc.getQueryData<any[]>(queryKey);
+    qc.setQueryData<any[]>(queryKey, (rs) =>
+      (rs ?? []).map((r) => (r.id === id ? { ...r, manual_review_status: "reviewed" } : r)),
+    );
+    try {
+      await markReviewed({ data: { payment_id: id } });
+      toast.success("Marked as reviewed");
+      qc.invalidateQueries({ queryKey });
+    } catch (e: any) {
+      qc.setQueryData(queryKey, prev);
+      toast.error("Could not mark reviewed", { description: e?.message });
     }
+  }
   }
 
   const [openThread, setOpenThread] = useState<{ pid: string; name: string } | null>(null);
@@ -185,12 +202,13 @@ function PaymentsConsole() {
   const fee = sessionMeta?.fee_cents ?? undefined;
 
   const counts = useMemo(() => {
-    const c = { all: rows.length, pending: 0, approved: 0, rejected: 0, suspicious: 0 };
+    const c = { all: rows.length, pending: 0, approved: 0, rejected: 0, suspicious: 0, needs_review: 0 };
     for (const r of rows) {
       if (r.status === "pending" || r.status === "reupload_requested") c.pending++;
       else if (r.status === "approved") c.approved++;
       else if (r.status === "rejected") c.rejected++;
       if (isSuspicious(r, fee)) c.suspicious++;
+      if (r.manual_review_status === "needs_review") c.needs_review++;
     }
     return c;
   }, [rows, fee]);
@@ -202,6 +220,7 @@ function PaymentsConsole() {
       if (filter === "approved") return r.status === "approved";
       if (filter === "rejected") return r.status === "rejected";
       if (filter === "suspicious") return isSuspicious(r, fee);
+      if (filter === "needs_review") return r.manual_review_status === "needs_review";
       return true;
     });
   }, [rows, filter, fee]);
@@ -303,6 +322,7 @@ function PaymentsConsole() {
         {([
           ["all", "All", counts.all, "mist"],
           ["pending", "Pending", counts.pending, "gold"],
+          ["needs_review", "Needs review", counts.needs_review, "destructive"],
           ["approved", "Approved", counts.approved, "emerald"],
           ["rejected", "Rejected", counts.rejected, "destructive"],
           ["suspicious", "Suspicious", counts.suspicious, "destructive"],

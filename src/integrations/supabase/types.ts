@@ -858,6 +858,9 @@ export type Database = {
           approved_by: string | null
           created_at: string
           id: string
+          manual_review_status: string
+          manual_reviewed_at: string | null
+          manual_reviewed_by: string | null
           method: Database["public"]["Enums"]["payment_method"]
           notes: string | null
           receipt_analyzed_at: string | null
@@ -884,6 +887,9 @@ export type Database = {
           approved_by?: string | null
           created_at?: string
           id?: string
+          manual_review_status?: string
+          manual_reviewed_at?: string | null
+          manual_reviewed_by?: string | null
           method: Database["public"]["Enums"]["payment_method"]
           notes?: string | null
           receipt_analyzed_at?: string | null
@@ -910,6 +916,9 @@ export type Database = {
           approved_by?: string | null
           created_at?: string
           id?: string
+          manual_review_status?: string
+          manual_reviewed_at?: string | null
+          manual_reviewed_by?: string | null
           method?: Database["public"]["Enums"]["payment_method"]
           notes?: string | null
           receipt_analyzed_at?: string | null
@@ -2040,6 +2049,7 @@ export type Database = {
           parent_session_id: string | null
           payment_qr_url: string | null
           payment_qr_verified: boolean
+          payment_verification_enabled: boolean
           photographer: boolean
           pinned_message_id: string | null
           play_format: string | null
@@ -2076,6 +2086,7 @@ export type Database = {
           parent_session_id?: string | null
           payment_qr_url?: string | null
           payment_qr_verified?: boolean
+          payment_verification_enabled?: boolean
           photographer?: boolean
           pinned_message_id?: string | null
           play_format?: string | null
@@ -2112,6 +2123,7 @@ export type Database = {
           parent_session_id?: string | null
           payment_qr_url?: string | null
           payment_qr_verified?: boolean
+          payment_verification_enabled?: boolean
           photographer?: boolean
           pinned_message_id?: string | null
           play_format?: string | null
@@ -2634,6 +2646,57 @@ export type Database = {
         }
         Relationships: []
       }
+      verification_events: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          message: string | null
+          metadata: Json
+          payment_id: string | null
+          session_id: string | null
+          severity: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          message?: string | null
+          metadata?: Json
+          payment_id?: string | null
+          session_id?: string | null
+          severity?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          message?: string | null
+          metadata?: Json
+          payment_id?: string | null
+          session_id?: string | null
+          severity?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "verification_events_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "participant_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "verification_events_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_groups: {
         Row: {
           created_at: string
@@ -2864,6 +2927,17 @@ export type Database = {
         Args: { _session_id: string }
         Returns: Database["public"]["Enums"]["participant_status"]
       }
+      log_verification_event: {
+        Args: {
+          _kind: string
+          _message?: string
+          _metadata?: Json
+          _payment_id: string
+          _session_id: string
+          _severity?: string
+        }
+        Returns: string
+      }
       redeem_session_invite: { Args: { _token: string }; Returns: string }
       report_client_error: {
         Args: {
@@ -2879,6 +2953,15 @@ export type Database = {
         Returns: string
       }
       send_weekly_plan_reminders: { Args: never; Returns: undefined }
+      verification_stats: {
+        Args: { _since: string }
+        Returns: {
+          kind: string
+          sessions: number
+          severity: string
+          total: number
+        }[]
+      }
       verify_qr_scan: {
         Args: { _nonce: string; _participant_id: string; _session_id: string }
         Returns: Json
