@@ -584,7 +584,7 @@ function SessionsPage() {
 
   return (
     <div className="relative overflow-hidden pb-[var(--bottom-nav-h)]">
-      <EmberDriftAtmosphere />
+      <EmberDriftAtmosphere intensity="medium" />
       <section className="relative px-5 pt-5">
         <h1 className="font-display text-3xl font-bold text-pearl">Sessions</h1>
         <p className="mt-1 text-sm text-mist">
