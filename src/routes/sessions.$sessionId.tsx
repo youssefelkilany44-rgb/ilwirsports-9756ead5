@@ -398,6 +398,12 @@ export function SessionDetailPage() {
 
   const start = new Date(s.start_at);
   const end = s.end_at ? new Date(s.end_at) : null;
+  // Past = explicitly cancelled/completed, or end time is behind us. Used to
+  // disable join/leave/chat surfaces while keeping the detail view readable.
+  const isPastSession =
+    s.status === "cancelled" ||
+    s.status === "completed" ||
+    (end ? Date.now() > end.getTime() : Date.now() > start.getTime() + 3 * 60 * 60 * 1000);
 
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
