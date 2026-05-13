@@ -379,6 +379,70 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
     };
   });
 
+/** Host audit log — recent reconciliation entries with actor + participant names. */
+export const getAttendanceAuditLog = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; limit?: number }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        limit: z.number().int().min(1).max(100).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertHost(supabase, userId, data.session_id);
+
+    const { data: rows, error } = await supabase
+      .from("attendance_audit_log")
+      .select(
+        "id, created_at, action, previous_status, new_status, note, source, actor_id, participant_id",
+      )
+      .eq("session_id", data.session_id)
+      .order("created_at", { ascending: false })
+      .limit(data.limit ?? 30);
+    if (error) throw new Error(error.message);
+
+    const actorIds = Array.from(new Set((rows ?? []).map((r: any) => r.actor_id).filter(Boolean)));
+    const partIds = Array.from(new Set((rows ?? []).map((r: any) => r.participant_id).filter(Boolean)));
+
+    const [actorsRes, partsRes] = await Promise.all([
+      actorIds.length
+        ? supabase.from("profiles").select("id, display_name, username").in("id", actorIds)
+        : Promise.resolve({ data: [] as any[] }),
+      partIds.length
+        ? supabase
+            .from("session_participants")
+            .select("id, user_id, profiles:user_id(display_name, username)")
+            .in("id", partIds)
+        : Promise.resolve({ data: [] as any[] }),
+    ]);
+
+    const actorMap = new Map((actorsRes.data ?? []).map((p: any) => [p.id, p]));
+    const partMap = new Map((partsRes.data ?? []).map((p: any) => [p.id, p]));
+
+    const entries = (rows ?? []).map((r: any) => {
+      const part: any = partMap.get(r.participant_id);
+      const actor: any = actorMap.get(r.actor_id);
+      const partProf = part?.profiles ?? {};
+      return {
+        id: r.id,
+        created_at: r.created_at,
+        action: r.action,
+        previous_status: r.previous_status,
+        new_status: r.new_status,
+        note: r.note,
+        source: r.source,
+        actor_name: actor?.display_name ?? actor?.username ?? "Host",
+        participant_name:
+          partProf.display_name ?? partProf.username ?? "Participant",
+      };
+    });
+
+    return { entries };
+  });
+
 /** Host reconcile — bulk mark participants as attended (with audit). */
 export const reconcileAttendance = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
