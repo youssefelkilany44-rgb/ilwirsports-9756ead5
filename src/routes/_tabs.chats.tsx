@@ -252,7 +252,7 @@ function sessionRow(s: any, isHost: boolean): ChatRow {
   return {
     id: `session-${s.id}`,
     kind: "session",
-    to: `/sessions/${s.id}/chat`,
+    refId: s.id,
     title: s.title ?? "Session",
     preview: live ? "Live now" : isHost ? "You're hosting" : "Pre-match huddle",
     badge: "session",
