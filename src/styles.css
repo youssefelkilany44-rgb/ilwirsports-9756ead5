@@ -668,43 +668,107 @@ body.modal-open .leaflet-container * {
    Barakah intensity presets — drive shared CSS vars from
    data-barakah-intensity on the AppShell root.
    ============================================================ */
+/* Each intensity scales: glow strength, animation speed, neon punch.
+   --bk-neon-soft / --bk-neon-strong are the green box-shadows used for
+   the breathing border + FAB float. They escalate from a gentle ember
+   at "subtle" to a saturated neon halo at "cinematic". */
 [data-barakah-intensity="off"] {
   --bk-card-glow-soft: var(--glow-emerald-sm);
   --bk-card-glow-strong: var(--glow-emerald-md);
+  --bk-neon-soft: 0 0 0 1px oklch(0.78 0.17 156 / 0.12);
+  --bk-neon-strong: 0 0 0 1px oklch(0.78 0.17 156 / 0.18);
   --bk-card-anim-dur: 5.2s;
+  --bk-aura-drift-dur: 60s;
+  --bk-aura-sweep-dur: 26s;
+  --bk-shine-dur: 7s;
   --bk-shine-opacity: 0;
+  --bk-aura-saturate: 1;
 }
 [data-barakah-intensity="subtle"] {
   --bk-card-glow-soft: var(--glow-emerald-sm);
   --bk-card-glow-strong: var(--glow-emerald-md);
+  --bk-neon-soft: 0 0 0 1px oklch(0.78 0.17 156 / 0.28),
+                  0 0 14px -4px oklch(0.78 0.17 156 / 0.35);
+  --bk-neon-strong: 0 0 0 1px oklch(0.78 0.17 156 / 0.42),
+                    0 0 22px -6px oklch(0.78 0.17 156 / 0.55);
   --bk-card-anim-dur: 6s;
-  --bk-shine-opacity: 0.35;
+  --bk-aura-drift-dur: 52s;
+  --bk-aura-sweep-dur: 22s;
+  --bk-shine-dur: 6.4s;
+  --bk-shine-opacity: 0.45;
+  --bk-aura-saturate: 1.1;
 }
 [data-barakah-intensity="standard"] {
   --bk-card-glow-soft: var(--barakah-glow-soft);
   --bk-card-glow-strong: var(--barakah-glow-strong);
-  --bk-card-anim-dur: 4.4s;
-  --bk-shine-opacity: 0.7;
+  --bk-neon-soft: 0 0 0 1px oklch(0.82 0.19 156 / 0.55),
+                  0 0 24px -4px oklch(0.82 0.19 156 / 0.65),
+                  0 0 48px -10px oklch(0.78 0.17 156 / 0.45);
+  --bk-neon-strong: 0 0 0 1.5px oklch(0.86 0.21 156 / 0.85),
+                    0 0 36px -4px oklch(0.82 0.19 156 / 0.85),
+                    0 0 72px -12px oklch(0.78 0.17 156 / 0.65);
+  --bk-card-anim-dur: 3.6s;
+  --bk-aura-drift-dur: 32s;
+  --bk-aura-sweep-dur: 12s;
+  --bk-shine-dur: 4.2s;
+  --bk-shine-opacity: 0.85;
+  --bk-aura-saturate: 1.35;
 }
 [data-barakah-intensity="cinematic"] {
   --bk-card-glow-soft: var(--barakah-glow-soft);
   --bk-card-glow-strong: var(--barakah-glow-strong);
-  --bk-card-anim-dur: 3.2s;
+  --bk-neon-soft: 0 0 0 1.5px oklch(0.9 0.24 156 / 0.85),
+                  0 0 36px -2px oklch(0.86 0.22 156 / 0.95),
+                  0 0 72px -10px oklch(0.82 0.2 156 / 0.7),
+                  0 0 120px -20px oklch(0.78 0.17 156 / 0.55);
+  --bk-neon-strong: 0 0 0 2px oklch(0.94 0.26 156 / 1),
+                    0 0 48px -2px oklch(0.9 0.24 156 / 1),
+                    0 0 96px -10px oklch(0.86 0.22 156 / 0.85),
+                    0 0 160px -22px oklch(0.78 0.17 156 / 0.7);
+  --bk-card-anim-dur: 2.4s;
+  --bk-aura-drift-dur: 22s;
+  --bk-aura-sweep-dur: 8s;
+  --bk-shine-dur: 3s;
   --bk-shine-opacity: 1;
+  --bk-aura-saturate: 1.65;
+}
+
+/* Drive the breathing border off the per-intensity neon shadows */
+@keyframes barakah-breathe-neon {
+  0%, 100% { box-shadow: var(--bk-neon-soft); }
+  50%      { box-shadow: var(--bk-neon-strong); }
 }
 
 /* Apply scaled glow + duration on cards via the unified preset vars */
 [data-barakah-scope="sessions"][data-barakah="on"] [data-testid="premium-session-card"] {
-  animation: barakah-breathe-border var(--bk-card-anim-dur, 4.4s) ease-in-out infinite;
+  animation: barakah-breathe-neon var(--bk-card-anim-dur, 4.4s) ease-in-out infinite;
 }
 [data-barakah-scope="sessions"][data-barakah="on"] [data-testid="premium-session-card"][data-host="true"],
 [data-barakah-scope="sessions"][data-barakah="on"] [data-testid="premium-session-card"][data-state="live"] {
-  animation-duration: calc(var(--bk-card-anim-dur, 4.4s) * 0.75);
+  animation-duration: calc(var(--bk-card-anim-dur, 4.4s) * 0.7);
 }
 
-/* Scale the search shine opacity with intensity */
+/* Speed up the ambient aura drift / stadium sweep with intensity */
+[data-barakah-scope="sessions"][data-barakah="on"] .barakah-aura-blob {
+  animation-duration: var(--bk-aura-drift-dur, 42s) !important;
+  filter: saturate(var(--bk-aura-saturate, 1));
+}
+[data-barakah-scope="sessions"][data-barakah="on"] .barakah-aura-sweep {
+  animation-duration: var(--bk-aura-sweep-dur, 18s) !important;
+  filter: saturate(var(--bk-aura-saturate, 1));
+}
+
+/* Scale the search shine opacity + speed with intensity */
 [data-barakah-scope="sessions"][data-barakah="on"] .barakah-shine::after {
   opacity: var(--bk-shine-opacity, 0.7);
+  animation-duration: var(--bk-shine-dur, 5.4s) !important;
+}
+
+/* FAB float reuses neon shadows so it punches harder at higher tiers */
+.barakah-fab-wrap a,
+.barakah-fab-pulse {
+  box-shadow: var(--bk-neon-soft);
+  animation-duration: var(--bk-card-anim-dur, 3.6s) !important;
 }
 
 /* ============================================================
