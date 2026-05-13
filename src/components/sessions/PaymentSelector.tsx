@@ -10,6 +10,10 @@ import {
   getMyPayment,
   submitReceipt,
 } from "@/lib/payments-flow.functions";
+import {
+  isAllowedImage,
+  sha256OfFile,
+} from "@/lib/payment-image-utils";
 import { PremiumButton } from "@/components/ui/ilwir";
 
 /**
