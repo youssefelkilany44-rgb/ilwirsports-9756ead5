@@ -411,8 +411,21 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
             <CheckCircle2 className="h-3.5 w-3.5" />
             Reconcile
           </button>
+          <button
+            onClick={() => setAuditOpen(true)}
+            className="flex items-center gap-1.5 rounded-full border border-border bg-black/30 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist"
+          >
+            <History className="h-3.5 w-3.5" />
+            Audit log
+          </button>
         </div>
       </div>
+
+      <AuditLogDrawer
+        sessionId={sessionId}
+        open={auditOpen}
+        onClose={() => setAuditOpen(false)}
+      />
 
       <AnimatePresence initial={false}>
         {reconcileOpen && (
