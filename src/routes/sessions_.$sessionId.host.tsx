@@ -228,6 +228,78 @@ function Overview({ data }: { data: any }) {
         ))}
       </div>
 
+      <div className="rounded-2xl border border-emerald-core/40 bg-card p-4">
+        <div className="flex items-center justify-between">
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+            Attendance rate
+          </p>
+          <p className="font-display text-xl font-bold text-pearl">
+            {data.attendanceRate ?? 0}%
+          </p>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/40">
+          <div
+            className="h-full bg-gradient-emerald transition-all"
+            style={{ width: `${Math.min(100, data.attendanceRate ?? 0)}%` }}
+          />
+        </div>
+        <p className="mt-2 text-[11px] text-mist">
+          {data.grouped.attended.length} of{" "}
+          {data.grouped.attended.length + data.grouped.joined.length} expected
+          checked in
+          {data.grouped.joined.length > 0 && (
+            <> · {data.grouped.joined.length} no-show</>
+          )}
+        </p>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card p-4">
+        <div className="flex items-center justify-between">
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+            Recent scans
+          </p>
+          <Link
+            to="/sessions/$sessionId/scan"
+            params={{ sessionId: data.session.id }}
+            className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold"
+          >
+            Open scanner
+          </Link>
+        </div>
+        {(!data.recentScans || data.recentScans.length === 0) ? (
+          <p className="mt-3 text-[12px] text-mist">
+            No scans yet. Open the scanner to welcome the squad.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {data.recentScans.slice(0, 5).map((s: any) => (
+              <li
+                key={s.id}
+                className="flex items-center gap-3 rounded-xl border border-border bg-black/30 p-2"
+              >
+                <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-core/20 text-emerald-glow">
+                  <CheckCircle2 className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-sm font-bold text-pearl">
+                    {s.profile?.display_name ?? s.profile?.username ?? "Player"}
+                  </p>
+                  <p className="text-[10px] uppercase tracking-[0.18em] text-mist">
+                    {new Date(s.created_at).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </p>
+                </div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+                  +120 XP
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       <div className="rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4">
         <div className="flex items-center gap-2">
           <Coins className="h-4 w-4 text-gold" />
