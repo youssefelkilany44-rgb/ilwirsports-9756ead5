@@ -24,6 +24,15 @@ vi.mock("@tanstack/react-router", () => ({
 
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: unknown) => fn,
+  createMiddleware: () => ({ server: () => ({}) }),
+  createServerFn: () => ({
+    middleware: () => ({
+      inputValidator: () => ({ handler: () => () => {} }),
+      handler: () => () => {},
+    }),
+    inputValidator: () => ({ handler: () => () => {} }),
+    handler: () => () => {},
+  }),
 }));
 
 const queryState: { data: any; isLoading: boolean } = { data: null, isLoading: true };
