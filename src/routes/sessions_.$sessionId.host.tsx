@@ -217,7 +217,9 @@ function HostDashboard() {
 
       {data && (
         <div className="px-5 pt-5">
-          {tab === "overview" && <Overview data={data} />}
+          {tab === "overview" && (
+            <Overview data={data} sessionId={sessionId} />
+          )}
           {tab === "people" && <People data={data} />}
           {tab === "xp" && <XpFeed feed={data.xpFeed} />}
           {tab === "polls" && (
