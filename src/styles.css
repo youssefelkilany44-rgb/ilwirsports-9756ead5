@@ -748,27 +748,51 @@ body.modal-open .leaflet-container * {
   animation-duration: calc(var(--bk-card-anim-dur, 4.4s) * 0.7);
 }
 
-/* Speed up the ambient aura drift / stadium sweep with intensity */
+/* Speed up the ambient aura drift / stadium sweep with intensity.
+   --bk-speed (default 1) divides duration: 2 = twice as fast, 0.5 = half speed.
+   --bk-glow-mul (default 1) multiplies opacity / saturation. */
 [data-barakah-scope="sessions"][data-barakah="on"] .barakah-aura-blob {
-  animation-duration: var(--bk-aura-drift-dur, 42s) !important;
-  filter: saturate(var(--bk-aura-saturate, 1));
+  animation-duration: calc(var(--bk-aura-drift-dur, 42s) / var(--bk-speed, 1)) !important;
+  filter: saturate(calc(var(--bk-aura-saturate, 1) * var(--bk-glow-mul, 1)));
 }
 [data-barakah-scope="sessions"][data-barakah="on"] .barakah-aura-sweep {
-  animation-duration: var(--bk-aura-sweep-dur, 18s) !important;
-  filter: saturate(var(--bk-aura-saturate, 1));
+  animation-duration: calc(var(--bk-aura-sweep-dur, 18s) / var(--bk-speed, 1)) !important;
+  filter: saturate(calc(var(--bk-aura-saturate, 1) * var(--bk-glow-mul, 1)));
 }
 
 /* Scale the search shine opacity + speed with intensity */
 [data-barakah-scope="sessions"][data-barakah="on"] .barakah-shine::after {
-  opacity: var(--bk-shine-opacity, 0.7);
-  animation-duration: var(--bk-shine-dur, 5.4s) !important;
+  opacity: calc(var(--bk-shine-opacity, 0.7) * var(--bk-glow-mul, 1));
+  animation-duration: calc(var(--bk-shine-dur, 5.4s) / var(--bk-speed, 1)) !important;
 }
 
 /* FAB float reuses neon shadows so it punches harder at higher tiers */
 .barakah-fab-wrap a,
 .barakah-fab-pulse {
   box-shadow: var(--bk-neon-soft);
-  animation-duration: var(--bk-card-anim-dur, 3.6s) !important;
+  animation-duration: calc(var(--bk-card-anim-dur, 3.6s) / var(--bk-speed, 1)) !important;
+}
+
+/* Card breathing border respects --bk-speed too */
+[data-barakah-scope="sessions"][data-barakah="on"] [data-testid="premium-session-card"] {
+  animation-duration: calc(var(--bk-card-anim-dur, 4.4s) / var(--bk-speed, 1)) !important;
+}
+
+/* Render mode: cpu drops heavy blur on aura blobs for low-end devices */
+[data-barakah-scope="sessions"][data-barakah-render="cpu"] .barakah-aura-blob {
+  filter: none !important;
+  opacity: calc(0.6 * var(--bk-glow-mul, 1)) !important;
+}
+
+/* Extra a11y reduce — disables aura sweep + particles, keeps static glow */
+[data-barakah-scope="sessions"][data-barakah-a11y="reduce"] .barakah-aura-sweep,
+[data-barakah-scope="sessions"][data-barakah-a11y="reduce"] .barakah-aura-blob {
+  animation: none !important;
+}
+[data-barakah-scope="sessions"][data-barakah-a11y="reduce"] [data-testid="premium-session-card"],
+[data-barakah-scope="sessions"][data-barakah-a11y="reduce"] .barakah-shine::after,
+[data-barakah-scope="sessions"][data-barakah-a11y="reduce"] .barakah-fab-pulse {
+  animation: none !important;
 }
 
 /* ============================================================
