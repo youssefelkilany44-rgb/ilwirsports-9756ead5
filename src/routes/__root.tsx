@@ -16,6 +16,7 @@ import { useTabSwitchTti } from "@/lib/perf";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { AnalyticsDebugOverlay } from "@/components/AnalyticsDebugOverlay";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
+import { IntroSplash } from "@/components/intro/IntroSplash";
 
 import appCss from "../styles.css?url";
 
@@ -231,6 +232,7 @@ function RootComponent() {
       {!hideBottomNav && <BottomNav />}
       <Toaster theme="dark" position="top-center" richColors />
       <AnalyticsDebugOverlay />
+      <IntroSplash />
     </QueryClientProvider>
   );
 }
