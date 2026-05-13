@@ -58,7 +58,7 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
 
     const all = new Map<string, any>();
     for (const s of [
-      ...hosting.map((h) => ({ ...h, _hosting: true })),
+      ...hostingAll.map((h) => ({ ...h, _hosting: true, is_host: true })),
       ...joinedSessions,
     ]) {
       if (!all.has(s.id)) all.set(s.id, s);
