@@ -922,6 +922,27 @@ function ChatPage() {
         </div>
       ) : (
         <>
+          {inGrace && chatCloseAtMs != null && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mx-4 mt-3 flex flex-col gap-0.5 rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/[0.08] px-3 py-2 text-center"
+            >
+              <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--gold)]">
+                {closingReason === "cancelled"
+                  ? "Session cancelled — chat closing soon"
+                  : "Session ended — chat closing soon"}
+              </span>
+              <span className="text-[11px] text-pearl">
+                Chat closes in{" "}
+                <span className="font-bold text-[var(--gold)]">
+                  {formatGraceCountdown(graceMsLeft ?? 0)}
+                </span>
+                {" · "}
+                <span className="text-mist">at {formatCloseAt(chatCloseAtMs)}</span>
+              </span>
+            </div>
+          )}
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
             {messages.length === 0 ? (
               <div className="mt-12 mx-auto max-w-sm rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.04] to-transparent backdrop-blur-xl px-6 py-10 text-center">
