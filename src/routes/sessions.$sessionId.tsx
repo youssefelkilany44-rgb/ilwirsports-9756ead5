@@ -721,7 +721,19 @@ export function SessionDetailPage() {
         className="fixed inset-x-0 z-30 flex gap-2 border-t border-border/60 bg-background/85 p-4 backdrop-blur-xl"
         style={{ bottom: "var(--action-bar-offset)", boxShadow: "var(--action-bar-shadow)" }}
       >
-        {isHost ? (
+        {isPastSession ? (
+          // Past / cancelled: hide all join + leave + chat actions. Detail
+          // view stays accessible above; only a status pill remains here.
+          <PremiumButton
+            variant="ghost"
+            size="md"
+            disabled
+            aria-disabled="true"
+            className="flex-1 uppercase tracking-[0.22em]"
+          >
+            {s.status === "cancelled" ? "Session cancelled" : "Session ended"}
+          </PremiumButton>
+        ) : isHost ? (
           <>
             <PremiumButton variant="danger" size="md" onClick={doCancel} disabled={acting || s.status === "cancelled"} className="flex-1 uppercase tracking-[0.22em]">
               <Trash2 className="h-3.5 w-3.5" /> Cancel
