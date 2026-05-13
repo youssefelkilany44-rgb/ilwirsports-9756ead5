@@ -376,17 +376,16 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
     signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) {
-    console.error("[analyzeReceipt] AI gateway error", res.status);
-    return;
+    throw new Error(`AI gateway error ${res.status}`);
   }
   const j = await res.json();
   const call = j?.choices?.[0]?.message?.tool_calls?.[0];
-  if (!call) return;
+  if (!call) throw new Error("AI returned no structured result");
   let parsed: any = {};
   try {
     parsed = JSON.parse(call.function?.arguments ?? "{}");
   } catch {
-    return;
+    throw new Error("AI returned malformed JSON");
   }
 
   // Compute flags vs the session's expected amount/currency.
@@ -430,6 +429,8 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
       receipt_ocr: ocr,
       receipt_flags: flags,
       receipt_analyzed_at: new Date().toISOString(),
+      receipt_ocr_status: "done",
+      receipt_ocr_error: null,
     })
     .eq("id", paymentId);
 }
