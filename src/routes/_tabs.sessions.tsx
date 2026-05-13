@@ -925,12 +925,24 @@ function SessionsList({
         </section>
       );
     }
+    const tabCopy: Record<string, { title: string; description: string }> = {
+      active: { title: "No sessions happening right now", description: "Sessions you're playing in will appear here as they go live." },
+      upcoming: { title: "No upcoming sessions", description: "Join or host one to see it here." },
+      hosting: { title: "You're not hosting yet", description: "Create a session and bring people together." },
+      invited: { title: "No invites waiting", description: "Direct invites from hosts will land here." },
+      pending: { title: "No pending requests", description: "Requests to join private sessions will appear here while awaiting approval." },
+      completed: { title: "No completed sessions yet", description: "Finished sessions will be archived here." },
+      archived: { title: "Nothing archived", description: "Cancelled sessions will appear here." },
+    };
+    const copy = emptyTab && tabCopy[emptyTab]
+      ? tabCopy[emptyTab]
+      : { title: "No sessions in your area yet", description: "Be the first to host. Share a pitch, set a vibe, bring barakah." };
     return (
       <section className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]">
         <EmptyState
           icon={CalendarOff}
-          title="No sessions in your area yet"
-          description="Be the first to host. Share a pitch, set a vibe, bring barakah."
+          title={copy.title}
+          description={copy.description}
           action={
             <Link
               to="/sessions/new"
