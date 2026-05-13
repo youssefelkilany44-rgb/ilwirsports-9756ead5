@@ -116,7 +116,22 @@ function PaymentsConsole() {
       toast.error("Re-analysis failed", { description: e?.message });
     } finally {
       setAnalyzing(null);
+  }
+
+  async function clearReview(id: string) {
+    const prev = qc.getQueryData<any[]>(queryKey);
+    qc.setQueryData<any[]>(queryKey, (rs) =>
+      (rs ?? []).map((r) => (r.id === id ? { ...r, manual_review_status: "reviewed" } : r)),
+    );
+    try {
+      await markReviewed({ data: { payment_id: id } });
+      toast.success("Marked as reviewed");
+      qc.invalidateQueries({ queryKey });
+    } catch (e: any) {
+      qc.setQueryData(queryKey, prev);
+      toast.error("Could not mark reviewed", { description: e?.message });
     }
+  }
   }
 
   const [openThread, setOpenThread] = useState<{ pid: string; name: string } | null>(null);
