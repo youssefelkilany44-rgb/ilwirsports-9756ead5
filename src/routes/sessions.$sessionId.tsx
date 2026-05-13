@@ -52,6 +52,7 @@ import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
 import { CinematicPaymentStage } from "@/components/sessions/CinematicPaymentStage";
 import { JoinConfirmationScene } from "@/components/sessions/JoinConfirmationScene";
 import { useSessionMotivations } from "@/hooks/use-session-motivations";
+import { track } from "@/lib/analytics";
 import { Sparkles as SparklesIcon } from "lucide-react";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -245,6 +246,13 @@ export function SessionDetailPage() {
   async function doJoin() {
     setShowDua(false);
     setActing(true);
+    const flow = (s.fee_cents ?? 0) > 0 ? "paid" : "free";
+    track("join_attempt", {
+      session_id: sessionId,
+      flow,
+      fee_cents: s.fee_cents ?? 0,
+      capacity_left: Math.max(0, (s.capacity ?? 0) - joinedCount),
+    });
     // Optimistic: add a synthetic participant immediately so the capacity bar
     // and CTA flip before the network round-trip resolves.
     const prev = qc.getQueryData<any>(["session", sessionId]);
@@ -265,6 +273,7 @@ export function SessionDetailPage() {
       const r: any = await join({ data: { id: sessionId } });
       if (r?.error) {
         if (prev) qc.setQueryData(["session", sessionId], prev);
+        track("join_failed", { session_id: sessionId, flow, error: r.error });
         if (r.error === "UNAUTHORIZED") {
           toast.error("Sign in required", {
             description: "Please sign in again before joining this session.",
@@ -275,11 +284,19 @@ export function SessionDetailPage() {
         throw new Error(r.message ?? "Could not join session");
       }
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
+      const outcome =
+        r?.status === "waitlist" ? "waitlist" : flow;
+      track("join_success", {
+        session_id: sessionId,
+        flow,
+        outcome,
+      });
       if (r?.status === "waitlist") {
         setJoinedScene("waitlist");
       } else if ((s.fee_cents ?? 0) > 0) {
         // Paid: stay on page, scroll to payment selector and pulse it.
         setPaymentHighlight(true);
+        track("payment_selector_focused", { session_id: sessionId });
         requestAnimationFrame(() => {
           paymentSectionRef.current?.scrollIntoView({
             behavior: "smooth",

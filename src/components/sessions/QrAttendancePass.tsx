@@ -16,6 +16,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getMyAttendancePass } from "@/lib/attendance.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { XpCelebration } from "./XpCelebration";
+import { track, trackOnce } from "@/lib/analytics";
 
 /**
  * Cinematic QR Attendance Pass with live security indicators:
@@ -82,15 +83,35 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
     };
   }, [me, sessionId, refetch, qc]);
 
-  // ───── XP celebration trigger on status flip
+  // ───── XP celebration trigger on status flip + analytics for unlocks
   const [celebrate, setCelebrate] = useState(false);
   const prevAttendedRef = useRef<boolean | null>(null);
+  const prevUnlockedRef = useRef<boolean | null>(null);
   useEffect(() => {
     if (!data) return;
-    const prev = prevAttendedRef.current;
-    if (prev === false && data.attended) setCelebrate(true);
+    const prevAttended = prevAttendedRef.current;
+    if (prevAttended === false && data.attended) {
+      setCelebrate(true);
+      trackOnce(`xp_granted:${sessionId}`, "xp_granted", {
+        session_id: sessionId,
+        source: "attendance",
+        amount: 20,
+      });
+    }
     prevAttendedRef.current = data.attended;
-  }, [data]);
+
+    const prevUnlocked = prevUnlockedRef.current;
+    if (prevUnlocked === false && data.unlocked) {
+      trackOnce(`qr_unlocked:${sessionId}`, "qr_unlocked", {
+        session_id: sessionId,
+        reason: (data as any).reason ?? null,
+      });
+      trackOnce(`chat_unlocked:${sessionId}`, "chat_unlocked", {
+        session_id: sessionId,
+      });
+    }
+    prevUnlockedRef.current = data.unlocked;
+  }, [data, sessionId]);
 
   // ───── Auto-rotate the credential when TTL expires (live countdown)
   useEffect(() => {
@@ -128,7 +149,20 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
   }
 
   if (!data.unlocked) {
-    return <LockedPass reason={data.reason as any} />;
+    return (
+      <LockedPass
+        reason={data.reason as any}
+        onRefresh={() => {
+          track("pending_status_refresh", {
+            session_id: sessionId,
+            reason: data.reason,
+          });
+          refetch();
+          qc.invalidateQueries({ queryKey: ["session", sessionId] });
+        }}
+        isFetching={isFetching}
+      />
+    );
   }
 
   return (
@@ -351,8 +385,12 @@ function StatusPill({
 
 function LockedPass({
   reason,
+  onRefresh,
+  isFetching,
 }: {
   reason: "no_payment" | "pending_payment" | "pay_at_venue_pending";
+  onRefresh?: () => void;
+  isFetching?: boolean;
 }) {
   const copy = {
     no_payment: {
@@ -391,6 +429,17 @@ function LockedPass({
         />
         Listening for approval in realtime
       </p>
+      {onRefresh && reason !== "no_payment" && (
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={isFetching}
+          className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.24em] text-gold transition hover:bg-gold/20 disabled:opacity-60"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+          {isFetching ? "Checking…" : "Refresh status"}
+        </button>
+      )}
     </PassFrame>
   );
 }
