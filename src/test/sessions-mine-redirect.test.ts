@@ -23,7 +23,7 @@ function runBeforeLoad(search: Record<string, unknown>): RedirectThrown {
 
 describe("/sessions/mine redirect", () => {
   it("validates and forwards highlight + tab params", () => {
-    const validated = (Route.options as { validateSearch: (s: Record<string, unknown>) => Record<string, unknown> })
+    const validated = (Route.options as unknown as { validateSearch: (s: Record<string, unknown>) => Record<string, unknown> })
       .validateSearch({ highlight: "abc-123", tab: "active", junk: 9 });
     expect(validated).toEqual({ highlight: "abc-123", tab: "active" });
   });
