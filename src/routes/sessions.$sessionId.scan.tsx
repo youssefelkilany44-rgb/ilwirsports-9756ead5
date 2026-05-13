@@ -16,7 +16,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { scanAttendance } from "@/lib/attendance.functions";
+import {
+  scanAttendance,
+  lookupParticipantForScan,
+} from "@/lib/attendance.functions";
 import { XpCelebration } from "@/components/sessions/XpCelebration";
 
 export const Route = createFileRoute("/sessions/$sessionId/scan")({
@@ -142,10 +145,16 @@ function ScannerPage() {
   const [celebrate, setCelebrate] = useState<{ name: string } | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualValue, setManualValue] = useState("");
+  const [preview, setPreview] = useState<{
+    state: "idle" | "loading" | "ready";
+    result?: any;
+  }>({ state: "idle" });
+  const lookupReq = useRef(0);
   const lastPayload = useRef<{ payload: string; at: number } | null>(null);
   const idCounter = useRef(0);
 
   const scan = useServerFn(scanAttendance);
+  const lookup = useServerFn(lookupParticipantForScan);
 
   function pushEntry(entry: Omit<ScanEntry, "id" | "at">) {
     idCounter.current += 1;
@@ -213,9 +222,60 @@ function ScannerPage() {
     e.preventDefault();
     const v = manualValue.trim();
     if (!v) return;
+    if (preview.state === "ready" && preview.result?.ok === false) {
+      // block submit when preview already says it's invalid
+      toast.error(preview.result.message ?? "Invalid payload");
+      return;
+    }
     setManualValue("");
+    setPreview({ state: "idle" });
     await handleDecoded(v);
   }
+
+  // Debounced auto-detect + lookup as the host pastes/types a payload.
+  useEffect(() => {
+    const v = manualValue.trim();
+    if (!manualOpen || v.length < 8) {
+      setPreview({ state: "idle" });
+      return;
+    }
+    const isUrl = /^ilwir:\/\/attend\/[0-9a-f-]{36}\/[0-9a-f-]{36}/i.test(v);
+    const isUuid = /^[0-9a-f-]{36}$/i.test(v);
+    if (!isUrl && !isUuid) {
+      setPreview({
+        state: "ready",
+        result: {
+          ok: false,
+          reason: "invalid_qr",
+          message: "Paste a full ilwir:// URL or a participant UUID.",
+        },
+      });
+      return;
+    }
+    setPreview({ state: "loading" });
+    const myReq = ++lookupReq.current;
+    const t = setTimeout(async () => {
+      try {
+        const r: any = await lookup({
+          data: { session_id: sessionId, payload: v },
+        });
+        if (myReq !== lookupReq.current) return;
+        setPreview({ state: "ready", result: r });
+      } catch (err: any) {
+        if (myReq !== lookupReq.current) return;
+        setPreview({
+          state: "ready",
+          result: {
+            ok: false,
+            reason: "unknown",
+            message: err?.message ?? "Lookup failed",
+          },
+        });
+      }
+    }, 280);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manualValue, manualOpen]);
 
   useEffect(() => {
     return () => {
@@ -348,11 +408,19 @@ function ScannerPage() {
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
+                  disabled={
+                    preview.state === "loading" ||
+                    (preview.state === "ready" &&
+                      preview.result?.ok === false)
+                  }
+                  className="rounded-xl bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-40"
                 >
                   Mark
                 </button>
               </div>
+              {preview.state !== "idle" && (
+                <ManualPreview state={preview.state} result={preview.result} />
+              )}
             </motion.form>
           )}
         </AnimatePresence>
@@ -420,6 +488,72 @@ function ScannerPage() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function ManualPreview({
+  state,
+  result,
+}: {
+  state: "loading" | "ready";
+  result?: any;
+}) {
+  if (state === "loading") {
+    return (
+      <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-black/30 p-2.5 text-[11px] text-mist">
+        <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-glow" />
+        Looking up…
+      </div>
+    );
+  }
+  if (!result) return null;
+  const reason: ScanReason = result.reason ?? "unknown";
+  const s = reasonStyle(reason);
+  const Icon = s.icon;
+  const profile = result.participant?.profiles ?? null;
+  const positive = result.ok === true && reason === "ok";
+  return (
+    <div
+      className={`mt-3 flex items-center gap-3 rounded-xl border bg-black/30 p-2.5 ${s.ring}`}
+    >
+      <div
+        className={`grid h-9 w-9 place-items-center rounded-full ${s.chipBg} ${s.accent}`}
+      >
+        <Icon className="h-4 w-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p
+          className={`text-[10px] font-bold uppercase tracking-[0.22em] ${s.accent}`}
+        >
+          {reason === "ok"
+            ? "Ready to mark attended"
+            : reason === "already"
+              ? "Already attended"
+              : reason === "not_unlocked"
+                ? "Not unlocked"
+                : reason === "wrong_session"
+                  ? "Wrong session"
+                  : reason === "not_host"
+                    ? "Host only"
+                    : reason === "not_found"
+                      ? "Not on roster"
+                      : reason === "invalid_qr"
+                        ? "Invalid format"
+                        : "Unavailable"}
+        </p>
+        <p className="truncate font-display text-sm font-bold text-pearl">
+          {profile?.display_name ??
+            profile?.username ??
+            result.message ??
+            "—"}
+        </p>
+      </div>
+      {positive && (
+        <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+          Valid
+        </span>
+      )}
     </div>
   );
 }

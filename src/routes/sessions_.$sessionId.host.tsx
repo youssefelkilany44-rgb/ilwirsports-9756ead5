@@ -27,6 +27,8 @@ import {
   exportPollSummary,
   getHostDashboard,
   voteSessionPoll,
+  exportAttendanceCsv,
+  reconcileAttendance,
 } from "@/lib/host-ops.functions";
 
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
@@ -75,10 +77,11 @@ function HostDashboard() {
   const routeContext = Route.useRouteContext() as { hostAccessError?: string | null };
   const hostAccessError = routeContext.hostAccessError ?? null;
   const fn = useServerFn(getHostDashboard);
+  const queryClient = useQueryClient();
   const { data, isLoading, error } = useQuery({
     queryKey: ["host-dashboard", sessionId],
     queryFn: () => fn({ data: { session_id: sessionId } }),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
     retry: false,
     enabled: !hostAccessError,
   });
@@ -86,6 +89,62 @@ function HostDashboard() {
   const [tab, setTab] = useState<"overview" | "people" | "xp" | "polls">(
     "overview",
   );
+
+  // Realtime: refresh dashboard the moment a scan, payment, or audit lands.
+  useEffect(() => {
+    if (hostAccessError) return;
+    const invalidate = () => {
+      queryClient.invalidateQueries({
+        queryKey: ["host-dashboard", sessionId],
+      });
+    };
+    const channel = supabase
+      .channel(`host-dash:${sessionId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_participants",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        invalidate,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "xp_events",
+          filter: `ref_id=eq.${sessionId}`,
+        },
+        invalidate,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "participant_payments",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        invalidate,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "attendance_audit_log",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        invalidate,
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [sessionId, hostAccessError, queryClient]);
 
   useEffect(() => {
     if (!error) return;
@@ -158,7 +217,9 @@ function HostDashboard() {
 
       {data && (
         <div className="px-5 pt-5">
-          {tab === "overview" && <Overview data={data} />}
+          {tab === "overview" && (
+            <Overview data={data} sessionId={sessionId} />
+          )}
           {tab === "people" && <People data={data} />}
           {tab === "xp" && <XpFeed feed={data.xpFeed} />}
           {tab === "polls" && (
@@ -188,13 +249,87 @@ function ErrorShell({ sessionId, message }: { sessionId: string; message: string
   );
 }
 
-function Overview({ data }: { data: any }) {
+function Overview({ data, sessionId }: { data: any; sessionId: string }) {
+  const exportCsv = useServerFn(exportAttendanceCsv);
+  const reconcile = useServerFn(reconcileAttendance);
+  const queryClient = useQueryClient();
+  const [reconcileOpen, setReconcileOpen] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [note, setNote] = useState("");
+  const [reconciling, setReconciling] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
   const cards = [
     { label: "Joined", value: data.grouped.joined.length, icon: Users, tone: "emerald" },
     { label: "Attended", value: data.grouped.attended.length, icon: CheckCircle2, tone: "gold" },
     { label: "Waitlist", value: data.grouped.waitlist.length, icon: Clock, tone: "neutral" },
     { label: "Cancelled", value: data.grouped.cancelled.length, icon: XCircle, tone: "neutral" },
   ];
+
+  async function handleExport() {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const r: any = await exportCsv({ data: { session_id: sessionId } });
+      const blob = new Blob([r.csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = r.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success("Attendance CSV downloaded");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Export failed");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  function toggle(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function handleReconcile() {
+    if (selected.size === 0) {
+      toast.error("Select at least one participant.");
+      return;
+    }
+    setReconciling(true);
+    try {
+      const ids = Array.from(selected);
+      const r: any = await reconcile({
+        data: {
+          session_id: sessionId,
+          participant_ids: ids,
+          note: note.trim() || undefined,
+        },
+      });
+      const updated = r.updated?.length ?? 0;
+      const skipped = r.skipped?.length ?? 0;
+      toast.success(
+        `Marked ${updated} attended${skipped ? ` · ${skipped} skipped` : ""}`,
+      );
+      setSelected(new Set());
+      setNote("");
+      setReconcileOpen(false);
+      queryClient.invalidateQueries({
+        queryKey: ["host-dashboard", sessionId],
+      });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Reconcile failed");
+    } finally {
+      setReconciling(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2">
@@ -251,7 +386,114 @@ function Overview({ data }: { data: any }) {
             <> · {data.grouped.joined.length} no-show</>
           )}
         </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            onClick={handleExport}
+            disabled={downloading}
+            className="flex items-center gap-1.5 rounded-full border border-border bg-black/30 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {downloading ? "Preparing…" : "Export CSV"}
+          </button>
+          <button
+            onClick={() => setReconcileOpen((v) => !v)}
+            aria-pressed={reconcileOpen}
+            className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
+              reconcileOpen
+                ? "border-emerald-glow bg-emerald-core/15 text-emerald-glow"
+                : "border-border bg-black/30 text-mist"
+            }`}
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            Reconcile
+          </button>
+        </div>
       </div>
+
+      <AnimatePresence initial={false}>
+        {reconcileOpen && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden rounded-2xl border border-emerald-core/40 bg-card"
+          >
+            <div className="p-4">
+              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+                Reconcile attendance
+              </p>
+              <p className="mt-1 text-[11px] text-mist">
+                Select joined participants who showed up but weren't scanned.
+                Marking them attended writes an audit log entry.
+              </p>
+              {data.grouped.joined.length === 0 ? (
+                <p className="mt-3 text-[12px] text-mist">
+                  No outstanding joined participants.
+                </p>
+              ) : (
+                <ul className="mt-3 max-h-64 space-y-1.5 overflow-y-auto pr-1">
+                  {data.grouped.joined.map((p: any) => {
+                    const isOn = selected.has(p.id);
+                    return (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          onClick={() => toggle(p.id)}
+                          aria-pressed={isOn}
+                          className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition ${
+                            isOn
+                              ? "border-emerald-glow bg-emerald-core/15"
+                              : "border-border bg-black/30"
+                          }`}
+                        >
+                          <span
+                            className={`grid h-5 w-5 place-items-center rounded-md border ${
+                              isOn
+                                ? "border-emerald-glow bg-emerald-glow text-onyx"
+                                : "border-border"
+                            }`}
+                          >
+                            {isOn && <CheckCircle2 className="h-3 w-3" />}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-display text-sm font-bold text-pearl">
+                              {p.profiles?.display_name ??
+                                p.profiles?.username ??
+                                "Player"}
+                            </span>
+                            <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
+                              joined {new Date(p.joined_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <input
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={280}
+                placeholder="Audit note (optional, e.g. 'arrived late, host confirmed')"
+                className="mt-3 w-full rounded-xl border border-border bg-black/40 px-3 py-2 text-[12px] text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none"
+              />
+              <div className="mt-3 flex items-center justify-between">
+                <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
+                  {selected.size} selected
+                </p>
+                <button
+                  onClick={handleReconcile}
+                  disabled={reconciling || selected.size === 0}
+                  className="rounded-full bg-gradient-emerald px-4 py-2 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-50"
+                >
+                  {reconciling ? "Saving…" : "Mark attended"}
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="rounded-2xl border border-border bg-card p-4">
         <div className="flex items-center justify-between">
@@ -275,7 +517,7 @@ function Overview({ data }: { data: any }) {
             {data.recentScans.slice(0, 5).map((s: any) => (
               <li
                 key={s.id}
-                className="flex items-center gap-3 rounded-xl border border-border bg-black/30 p-2"
+                className="flex items-center gap-3 rounded-xl border border-emerald-core/30 bg-black/30 p-2"
               >
                 <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-core/20 text-emerald-glow">
                   <CheckCircle2 className="h-4 w-4" />
@@ -291,6 +533,9 @@ function Overview({ data }: { data: any }) {
                     })}
                   </p>
                 </div>
+                <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                  Valid
+                </span>
                 <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
                   +120 XP
                 </p>

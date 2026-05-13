@@ -181,3 +181,111 @@ export const scanAttendance = createServerFn({ method: "POST" })
 
     return { ok: true, already: false, participant: part };
   });
+
+/**
+ * Host preview lookup — given a payload (URL, "ilwir://attend/..." or bare UUID),
+ * returns the parsed participant + unlock status WITHOUT mutating anything.
+ * Used by the manual-entry preview card in the scanner.
+ */
+export const lookupParticipantForScan = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; payload: string }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        payload: z.string().trim().min(8).max(500),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const m = data.payload.match(
+      /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})(?:\?[^\s]*)?/i,
+    );
+    let scannedSessionId: string;
+    let participantId: string;
+    let format: "url" | "uuid";
+    if (m) {
+      scannedSessionId = m[1];
+      participantId = m[2];
+      format = "url";
+    } else if (/^[0-9a-f-]{36}$/i.test(data.payload)) {
+      scannedSessionId = data.session_id;
+      participantId = data.payload;
+      format = "uuid";
+    } else {
+      return {
+        ok: false as const,
+        reason: "invalid_qr" as const,
+        message: "Could not detect a valid QR URL or participant ID.",
+      };
+    }
+
+    if (scannedSessionId !== data.session_id) {
+      return {
+        ok: false as const,
+        reason: "wrong_session" as const,
+        message: "This payload belongs to a different session.",
+        format,
+      };
+    }
+
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .single();
+    if (!sess || sess.host_id !== userId) {
+      return {
+        ok: false as const,
+        reason: "not_host" as const,
+        message: "Only the session host can scan.",
+        format,
+      };
+    }
+
+    const { data: part } = await supabase
+      .from("session_participants")
+      .select(
+        "id, user_id, status, profiles:user_id(display_name, avatar_url, username)",
+      )
+      .eq("id", participantId)
+      .eq("session_id", data.session_id)
+      .maybeSingle();
+    if (!part) {
+      return {
+        ok: false as const,
+        reason: "not_found" as const,
+        message: "Player isn't on this session's roster.",
+        format,
+      };
+    }
+    if (part.status === "attended") {
+      return {
+        ok: true as const,
+        reason: "already" as const,
+        format,
+        participant: part,
+      };
+    }
+    const { data: unlocked } = await supabase.rpc("is_session_unlocked", {
+      _session_id: data.session_id,
+      _user_id: part.user_id,
+    });
+    if (!unlocked) {
+      return {
+        ok: false as const,
+        reason: "not_unlocked" as const,
+        message:
+          "Player still pending payment or waitlist approval.",
+        format,
+        participant: part,
+      };
+    }
+    return {
+      ok: true as const,
+      reason: "ok" as const,
+      format,
+      participant: part,
+    };
+  });
