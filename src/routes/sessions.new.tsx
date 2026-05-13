@@ -115,6 +115,7 @@ const DEFAULT_FORM = {
   include_host: true,
   play_format: null as string | null,
   photographer: false,
+  payment_qr_url: null as string | null,
 };
 
 function NewSessionPage() {
