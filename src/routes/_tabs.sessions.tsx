@@ -36,6 +36,7 @@ import {
 } from "@/components/sessions/SessionsFilterSheet";
 import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
 import { HostingBadge } from "@/components/sessions/HostingBadge";
+import { EmberDriftAtmosphere } from "@/components/sessions/EmberDriftAtmosphere";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
