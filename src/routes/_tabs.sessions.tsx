@@ -867,6 +867,37 @@ function SessionRow({
   const isCancelled = s?.status === "cancelled";
   const isPast =
     isCancelled || s?.status === "completed" || (endMs > 0 && Date.now() > endMs);
+
+  // Readable start/end strings shown on History rows (for both users + hosts).
+  // Same calendar day: "Mon, 12 May · 18:00 – 19:30"
+  // Different days:    "Mon, 12 May 18:00 → Tue, 13 May 09:00"
+  const dateTimeLabel = useMemo(() => {
+    if (!startMs) return null;
+    const start = new Date(startMs);
+    const end = endMs ? new Date(endMs) : null;
+    const dateFmt = new Intl.DateTimeFormat(undefined, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    });
+    const timeFmt = new Intl.DateTimeFormat(undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const sameDay =
+      end &&
+      start.getFullYear() === end.getFullYear() &&
+      start.getMonth() === end.getMonth() &&
+      start.getDate() === end.getDate();
+    if (end && sameDay) {
+      return `${dateFmt.format(start)} · ${timeFmt.format(start)} – ${timeFmt.format(end)}`;
+    }
+    if (end) {
+      return `${dateFmt.format(start)} ${timeFmt.format(start)} → ${dateFmt.format(end)} ${timeFmt.format(end)}`;
+    }
+    return `${dateFmt.format(start)} · ${timeFmt.format(start)}`;
+  }, [startMs, endMs]);
+
   return (
     <div
       className={cn(
@@ -885,6 +916,11 @@ function SessionRow({
       {!isPast && s?.is_host && (
         <span className="pointer-events-none absolute left-3 top-3 z-20">
           <HostingBadge />
+        </span>
+      )}
+      {isPast && dateTimeLabel && (
+        <span className="pointer-events-none absolute left-3 bottom-3 z-30 max-w-[calc(100%-1.5rem)] truncate rounded-full bg-zinc-800/80 px-2.5 py-1 text-[10px] font-medium tracking-wide text-zinc-300 ring-1 ring-zinc-600/40 backdrop-blur-sm">
+          {dateTimeLabel}
         </span>
       )}
       {chatEligible && !isPast && (
