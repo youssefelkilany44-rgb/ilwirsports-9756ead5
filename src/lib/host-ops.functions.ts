@@ -285,3 +285,159 @@ export const voteSessionPoll = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+/** Host export — CSV of attendance: participants + recent scans + audit log. */
+export const exportAttendanceCsv = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const session = await assertHost(supabase, userId, data.session_id);
+
+    const [partsRes, scansRes, auditRes] = await Promise.all([
+      supabase
+        .from("session_participants")
+        .select(
+          "id, status, joined_at, profiles:user_id(display_name, username)",
+        )
+        .eq("session_id", data.session_id)
+        .order("joined_at", { ascending: true }),
+      supabase
+        .from("xp_events")
+        .select("user_id, created_at, profiles:user_id(display_name, username)")
+        .eq("ref_type", "session")
+        .eq("ref_id", data.session_id)
+        .eq("reason", "session_attended")
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("attendance_audit_log")
+        .select("created_at, action, previous_status, new_status, note, actor_id, participant_id")
+        .eq("session_id", data.session_id)
+        .order("created_at", { ascending: false }),
+    ]);
+
+    const escape = (v: any) => {
+      const s = v == null ? "" : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const sectionTitle = (t: string) => [`# ${t}`].join("");
+
+    const lines: string[] = [];
+    lines.push(sectionTitle(`Session: ${session.title}`));
+    lines.push(`# Start: ${session.start_at ?? ""}`);
+    lines.push(`# Exported: ${new Date().toISOString()}`);
+    lines.push("");
+    lines.push(sectionTitle("Participants"));
+    lines.push(["Name", "Username", "Status", "Joined at"].join(","));
+    for (const p of partsRes.data ?? []) {
+      const prof = (p as any).profiles ?? {};
+      lines.push(
+        [
+          escape(prof.display_name ?? ""),
+          escape(prof.username ?? ""),
+          escape(p.status),
+          escape(p.joined_at),
+        ].join(","),
+      );
+    }
+    lines.push("");
+    lines.push(sectionTitle("Scans (attendance confirmations)"));
+    lines.push(["Name", "Username", "Scanned at"].join(","));
+    for (const s of scansRes.data ?? []) {
+      const prof = (s as any).profiles ?? {};
+      lines.push(
+        [
+          escape(prof.display_name ?? ""),
+          escape(prof.username ?? ""),
+          escape(s.created_at),
+        ].join(","),
+      );
+    }
+    lines.push("");
+    lines.push(sectionTitle("Manual reconciliation audit"));
+    lines.push(
+      ["When", "Action", "Previous", "New", "Note", "Actor"].join(","),
+    );
+    for (const a of auditRes.data ?? []) {
+      lines.push(
+        [
+          escape(a.created_at),
+          escape(a.action),
+          escape(a.previous_status ?? ""),
+          escape(a.new_status ?? ""),
+          escape(a.note ?? ""),
+          escape(a.actor_id),
+        ].join(","),
+      );
+    }
+
+    return {
+      csv: lines.join("\n"),
+      filename: `attendance-${data.session_id}.csv`,
+    };
+  });
+
+/** Host reconcile — bulk mark participants as attended (with audit). */
+export const reconcileAttendance = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: { session_id: string; participant_ids: string[]; note?: string }) =>
+      z
+        .object({
+          session_id: z.string().uuid(),
+          participant_ids: z.array(z.string().uuid()).min(1).max(100),
+          note: z.string().trim().max(280).optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertHost(supabase, userId, data.session_id);
+
+    const { data: parts, error: pErr } = await supabase
+      .from("session_participants")
+      .select("id, user_id, status")
+      .eq("session_id", data.session_id)
+      .in("id", data.participant_ids);
+    if (pErr) throw new Error(pErr.message);
+
+    const updated: string[] = [];
+    const skipped: { id: string; reason: string }[] = [];
+    for (const p of parts ?? []) {
+      if (p.status === "attended") {
+        skipped.push({ id: p.id, reason: "already_attended" });
+        continue;
+      }
+      const { data: unlocked } = await supabase.rpc("is_session_unlocked", {
+        _session_id: data.session_id,
+        _user_id: p.user_id,
+      });
+      if (!unlocked) {
+        skipped.push({ id: p.id, reason: "not_unlocked" });
+        continue;
+      }
+      const { error: uErr } = await supabase
+        .from("session_participants")
+        .update({ status: "attended" })
+        .eq("id", p.id);
+      if (uErr) {
+        skipped.push({ id: p.id, reason: uErr.message });
+        continue;
+      }
+      await supabase.from("attendance_audit_log").insert({
+        session_id: data.session_id,
+        participant_id: p.id,
+        actor_id: userId,
+        action: "manual_check_in",
+        previous_status: p.status,
+        new_status: "attended",
+        note: data.note ?? null,
+        source: "host_reconcile",
+      });
+      updated.push(p.id);
+    }
+
+    return { updated, skipped };
+  });
