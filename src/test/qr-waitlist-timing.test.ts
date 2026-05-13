@@ -35,39 +35,46 @@ function runTimingMatrix(): Snap[] {
   // Free session (fee_cents=0). Walk the participant through every status
   // transition that overlapping waitlist promotion + status polling could
   // observe in the wild, snapshotting the unlock predicate at each tick.
+  // INSERT-only model (no UPDATE/DELETE permission in tooling role) —
+  // simulate each "tick" of the polling timeline as a separate session.
+  // Same participant + free fee, only `participant.status` differs per tick.
+  const ticks = [
+    { tick: "t1_waitlist", status: "waitlist" },
+    { tick: "t2_repoll_waitlist", status: "waitlist" },
+    { tick: "t3_promoted_joined", status: "joined" },
+    { tick: "t4_attended", status: "attended" },
+    { tick: "t5_cancelled", status: "cancelled" },
+    { tick: "t6_reflap_waitlist", status: "waitlist" },
+  ];
+  const decls = ticks.map((_, i) => `s${i} uuid := gen_random_uuid();`).join("\n  ");
+  const inserts = ticks
+    .map(
+      (_, i) =>
+        `(s${i}, host_id, 'qr-wait-tick-${i}', now()+interval '1d', now()+interval '1d 1h', 10, 0, 'MYR', 'public'::public.session_visibility, 'scheduled'::public.session_status)`,
+    )
+    .join(",\n    ");
+  const parts = ticks
+    .map((t, i) => `(s${i}, pid, '${t.status}'::public.participant_status)`)
+    .join(",\n    ");
+  const raises = ticks
+    .map(
+      (t, i) =>
+        `RAISE NOTICE 'TICK=${t.tick}|${t.status}|%', public.is_session_unlocked(s${i}, pid);`,
+    )
+    .join("\n  ");
   const sql = `
 BEGIN;
 DO $$
 DECLARE
   host_id uuid := '${host}';
   pid uuid := '${participant}';
-  sid uuid := gen_random_uuid();
+  ${decls}
 BEGIN
-  INSERT INTO public.sessions (id, host_id, title, start_at, end_at, capacity, fee_cents, currency, visibility, status)
-  VALUES (sid, host_id, 'qr-wait-timing', now()+interval '1d', now()+interval '1d 1h', 10, 0, 'MYR', 'public', 'scheduled');
-
-  -- t1: initial waitlist
-  INSERT INTO public.session_participants (session_id, user_id, status) VALUES (sid, pid, 'waitlist');
-  RAISE NOTICE 'TICK=t1_waitlist|waitlist|%', public.is_session_unlocked(sid, pid);
-
-  -- t2: re-poll while still waitlist (no row change) — must stay locked
-  RAISE NOTICE 'TICK=t2_repoll_waitlist|waitlist|%', public.is_session_unlocked(sid, pid);
-
-  -- t3: promotion to joined (waitlist trigger, etc.)
-  UPDATE public.session_participants SET status='joined' WHERE session_id=sid AND user_id=pid;
-  RAISE NOTICE 'TICK=t3_promoted_joined|joined|%', public.is_session_unlocked(sid, pid);
-
-  -- t4: host marks attended
-  UPDATE public.session_participants SET status='attended' WHERE session_id=sid AND user_id=pid;
-  RAISE NOTICE 'TICK=t4_attended|attended|%', public.is_session_unlocked(sid, pid);
-
-  -- t5: cancellation (no_show / cancelled etc. modeled as cancelled) — locked again
-  UPDATE public.session_participants SET status='cancelled' WHERE session_id=sid AND user_id=pid;
-  RAISE NOTICE 'TICK=t5_cancelled|cancelled|%', public.is_session_unlocked(sid, pid);
-
-  -- t6: re-flap back to waitlist (race between promotion + cancellation poll)
-  UPDATE public.session_participants SET status='waitlist' WHERE session_id=sid AND user_id=pid;
-  RAISE NOTICE 'TICK=t6_reflap_waitlist|waitlist|%', public.is_session_unlocked(sid, pid);
+  INSERT INTO public.sessions (id, host_id, title, start_at, end_at, capacity, fee_cents, currency, visibility, status) VALUES
+    ${inserts};
+  INSERT INTO public.session_participants (session_id, user_id, status) VALUES
+    ${parts};
+  ${raises}
 END $$;
 ROLLBACK;
 `;
