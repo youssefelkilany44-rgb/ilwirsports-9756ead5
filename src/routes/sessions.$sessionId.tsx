@@ -599,6 +599,7 @@ export function SessionDetailPage() {
             <CinematicPaymentStage
               sessionId={sessionId}
               feeLabel={`${(s.fee_cents / 100).toFixed(2)} ${s.currency ?? "MYR"}`}
+              paymentQrUrl={(s as any).payment_qr_url ?? null}
             />
           )}
           <QrAttendancePass sessionId={sessionId} />

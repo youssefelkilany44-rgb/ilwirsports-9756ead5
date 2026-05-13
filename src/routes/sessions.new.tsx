@@ -115,6 +115,7 @@ const DEFAULT_FORM = {
   include_host: true,
   play_format: null as string | null,
   photographer: false,
+  payment_qr_url: null as string | null,
 };
 
 function NewSessionPage() {
@@ -367,6 +368,7 @@ function NewSessionPage() {
           gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
           play_format: form.play_format ?? null,
           photographer: !!form.photographer,
+          payment_qr_url: form.fee_mode === "free" ? null : form.payment_qr_url || null,
         },
       });
 
@@ -943,35 +945,41 @@ function SettingsStep({
             <Pill
               key={m.v}
               active={form.fee_mode === m.v}
-              onClick={() => update({ fee_mode: m.v, fee_cents: m.v === "free" ? 0 : form.fee_cents })}
+              onClick={() => update({ fee_mode: m.v, fee_cents: m.v === "free" ? 0 : form.fee_cents, payment_qr_url: m.v === "free" ? null : form.payment_qr_url })}
             >
               {m.l}
             </Pill>
           ))}
         </div>
         {form.fee_mode !== "free" && (
-          <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
-            <input
-              type="number"
-              min={0}
-              step="0.5"
-              value={form.fee_cents / 100}
-              onChange={(e) =>
-                update({ fee_cents: Math.round(parseFloat(e.target.value || "0") * 100) })
-              }
-              className="premium-input"
-              placeholder="0.00"
+          <>
+            <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
+              <input
+                type="number"
+                min={0}
+                step="0.5"
+                value={form.fee_cents / 100}
+                onChange={(e) =>
+                  update({ fee_cents: Math.round(parseFloat(e.target.value || "0") * 100) })
+                }
+                className="premium-input"
+                placeholder="0.00"
+              />
+              <select
+                value={form.currency}
+                onChange={(e) => update({ currency: e.target.value })}
+                className="premium-input min-w-[5rem]"
+              >
+                {CURRENCIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            <PaymentQrUploader
+              value={form.payment_qr_url}
+              onChange={(url) => update({ payment_qr_url: url })}
             />
-            <select
-              value={form.currency}
-              onChange={(e) => update({ currency: e.target.value })}
-              className="premium-input min-w-[5rem]"
-            >
-              {CURRENCIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-          </div>
+          </>
         )}
       </Field>
 
@@ -1326,3 +1334,83 @@ function FloatingParticles({ tone }: { tone: string }) {
     </div>
   );
 }
+
+function PaymentQrUploader({ value, onChange }: { value: string | null; onChange: (url: string | null) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function pick(f: File | null) {
+    if (!f) return;
+    if (!f.type.startsWith('image/')) {
+      toast.error('Please select an image');
+      return;
+    }
+    if (f.size > 5 * 1024 * 1024) {
+      toast.error('QR image must be under 5 MB');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data: auth } = await supabase.auth.getUser();
+      const uid = auth.user?.id ?? 'anon';
+      const ext = f.name.split('.').pop() ?? 'png';
+      const path = `${uid}/qr-${Date.now()}.${ext}`;
+      const up = await supabase.storage
+        .from('manual-payments')
+        .upload(path, f, { contentType: f.type, upsert: false });
+      if (up.error) throw up.error;
+      const { data: signed } = await supabase.storage
+        .from('manual-payments')
+        .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
+      if (!signed?.signedUrl) throw new Error('Could not sign upload');
+      onChange(signed.signedUrl);
+      toast.success('DuitNow QR uploaded');
+    } catch (e: any) {
+      toast.error(e.message ?? 'Upload failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-3">
+      <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.24em] text-gold">
+        DuitNow QR (shown to players)
+      </p>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => pick(e.target.files?.[0] ?? null)}
+      />
+      {value ? (
+        <div className="flex items-stretch gap-2 rounded-2xl border border-border bg-card p-2">
+          <img src={value} alt="DuitNow QR" className="h-24 w-24 rounded-xl object-cover" />
+          <div className="flex flex-1 flex-col justify-between py-1">
+            <p className="text-[11px] text-mist">Players will see this QR when uploading their receipt.</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="flex-1 rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-pearl disabled:opacity-50">
+                {busy ? 'Uploading…' : 'Replace'}
+              </button>
+              <button type="button" onClick={() => onChange(null)} className="rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={busy}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-black/20 px-4 py-5 text-[11px] font-bold uppercase tracking-[0.22em] text-mist transition hover:border-gold/50 hover:text-gold disabled:opacity-50"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+          {busy ? 'Uploading…' : 'Upload DuitNow QR'}
+        </button>
+      )}
+    </div>
+  );
+}
+

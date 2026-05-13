@@ -39,6 +39,8 @@ type Props = {
   hostMode?: boolean;
   /** Required for hostMode: payment row id to act on. */
   paymentId?: string;
+  /** Optional DuitNow QR uploaded by host, displayed inside the upload step. */
+  paymentQrUrl?: string | null;
 };
 
 type Stage = "idle" | "upload" | "venue" | "submitting" | "done";
@@ -64,6 +66,7 @@ export function CinematicPaymentStage({
   onDone,
   hostMode = false,
   paymentId,
+  paymentQrUrl,
 }: Props) {
   const [stage, setStage] = useState<Stage>("idle");
   const [file, setFile] = useState<File | null>(null);
@@ -222,6 +225,22 @@ export function CinematicPaymentStage({
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
+
+            {paymentQrUrl && (
+              <div className="mb-3 overflow-hidden rounded-2xl border border-gold/40 bg-white p-3 text-center">
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.28em] text-onyx/70">
+                  DuitNow QR · {feeLabel}
+                </p>
+                <img
+                  src={paymentQrUrl}
+                  alt="Host DuitNow QR"
+                  className="mx-auto max-h-64 w-auto rounded-xl object-contain"
+                />
+                <p className="mt-2 text-[10px] uppercase tracking-[0.22em] text-onyx/60">
+                  Scan with any Malaysian bank app
+                </p>
+              </div>
+            )}
 
             <div
               onDragOver={(e) => {
