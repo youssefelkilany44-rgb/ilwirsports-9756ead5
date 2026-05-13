@@ -98,10 +98,17 @@ function PaymentsConsole() {
   const [analyzing, setAnalyzing] = useState<string | null>(null);
 
   async function reanalyze(id: string) {
+    if (analyzing === id) return;
     setAnalyzing(id);
     try {
-      await analyze({ data: { payment_id: id } });
-      toast.success("Receipt re-analyzed");
+      const result: any = await analyze({ data: { payment_id: id } });
+      if (result?.receipt_ocr_status === "failed") {
+        toast.error("Re-analysis failed", {
+          description: result?.receipt_ocr_error ?? undefined,
+        });
+      } else {
+        toast.success("Receipt re-analyzed");
+      }
       qc.invalidateQueries({ queryKey });
     } catch (e: any) {
       toast.error("Re-analysis failed", { description: e?.message });
