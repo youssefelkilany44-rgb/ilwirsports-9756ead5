@@ -191,12 +191,18 @@ function LoginPage() {
     const parsed = signUpSchema.safeParse({ email, password, displayName });
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     setBusy(true);
+    const acceptedAt = new Date().toISOString();
     const { data, error } = await supabase.auth.signUp({
       email: parsed.data.email,
       password: parsed.data.password,
       options: {
         emailRedirectTo: `${window.location.origin}/auth/callback`,
-        data: { display_name: parsed.data.displayName },
+        data: {
+          display_name: parsed.data.displayName,
+          // Persisted to profiles_private by the create_profile_private trigger.
+          terms_accepted_at: acceptedAt,
+          privacy_accepted_at: acceptedAt,
+        },
       },
     });
     setBusy(false);
