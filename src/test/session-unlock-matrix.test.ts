@@ -11,7 +11,7 @@
  * doesn't expose the managed Postgres env vars.
  */
 import { describe, it, expect } from "vitest";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 
 const HAS_DB = !!process.env.PGHOST;
 const d = HAS_DB ? describe : describe.skip;
