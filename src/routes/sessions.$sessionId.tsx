@@ -410,10 +410,7 @@ export function SessionDetailPage() {
         autoCloseMs={2200}
         onDone={() => {
           setJoinedScene(null);
-          navigate({
-            to: "/sessions/mine",
-            search: { tab: "active", highlight: sessionId },
-          });
+          navigate({ to: "/sessions" });
         }}
       />
       <CompletionScene
