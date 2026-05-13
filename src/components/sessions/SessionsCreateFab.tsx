@@ -6,17 +6,11 @@
  *
  * `hidden` lets parents suppress it contextually (e.g. while the filter
  * sheet is open) so it never competes with other UI near the tabs.
- *
- * When global Barakah Mode is ON, the FAB gets a breathing emerald
- * pulse + soft idle float for a luxurious sporty feel.
  */
 import { Plus } from "lucide-react";
 import { FloatingActionButton } from "@/components/layout/FloatingActionButton";
-import { useApp } from "@/lib/store";
-import { cn } from "@/lib/utils";
 
 export function SessionsCreateFab({ hidden = false }: { hidden?: boolean }) {
-  const barakah = useApp((s) => s.barakah);
   return (
     <FloatingActionButton
       to="/sessions/new"
@@ -25,7 +19,6 @@ export function SessionsCreateFab({ hidden = false }: { hidden?: boolean }) {
       ariaLabel="Host a new session"
       hidden={hidden}
       compact
-      className={cn(barakah && "barakah-fab-wrap")}
     />
   );
 }
