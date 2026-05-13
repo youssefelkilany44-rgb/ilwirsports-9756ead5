@@ -784,6 +784,7 @@ function SessionsList({
   isFetchingNextPage,
   hasNextPage,
   serverFailed,
+  emptyTab,
 }: {
   list: any[];
   rawCount: number;
@@ -798,6 +799,7 @@ function SessionsList({
   isFetchingNextPage: boolean;
   hasNextPage: boolean;
   serverFailed?: boolean;
+  emptyTab?: string;
 }) {
   const parentRef = useRef<HTMLDivElement | null>(null);
   const lapsed = useIsAuthLapsed();
