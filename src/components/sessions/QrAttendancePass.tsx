@@ -431,7 +431,7 @@ function LockedPass({
   onRefresh,
   isFetching,
 }: {
-  reason: "no_payment" | "pending_payment" | "pay_at_venue_pending";
+  reason: "no_payment" | "pending_payment" | "pay_at_venue_pending" | "waitlist";
   onRefresh?: () => void;
   isFetching?: boolean;
 }) {
@@ -449,6 +449,11 @@ function LockedPass({
     pay_at_venue_pending: {
       title: "Awaiting venue payment",
       sub: "Your QR Attendance Pass unlocks once the host confirms your payment at the venue.",
+      icon: Clock,
+    },
+    waitlist: {
+      title: "You're on the waitlist",
+      sub: "Your QR pass unlocks the moment a spot opens up and you're moved to confirmed.",
       icon: Clock,
     },
   }[reason];

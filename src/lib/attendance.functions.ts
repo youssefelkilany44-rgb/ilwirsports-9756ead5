@@ -37,10 +37,27 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
       };
     }
 
+    // Waitlisted / cancelled / no-show participants must never receive an
+    // unlocked QR payload — only confirmed joiners (or already-attended) do.
+    if (part.status !== "joined" && part.status !== "attended") {
+      return {
+        unlocked: false,
+        reason: "waitlist" as const,
+        participant_id: part.id,
+        payload: null as string | null,
+        attended: false,
+      };
+    }
+
     const isFree = !sess.fee_cents || sess.fee_cents === 0;
     let unlocked = isFree;
-    let reason: "free" | "approved" | "pending_payment" | "pay_at_venue_pending" | "no_payment" =
-      "free";
+    let reason:
+      | "free"
+      | "approved"
+      | "pending_payment"
+      | "pay_at_venue_pending"
+      | "no_payment"
+      | "waitlist" = "free";
 
     if (!isFree) {
       const { data: pay } = await supabase

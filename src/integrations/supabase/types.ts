@@ -2653,6 +2653,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      can_access_session_chat: {
+        Args: { _session_id: string; _user_id: string }
+        Returns: boolean
+      }
       close_session_poll: { Args: { _poll_id: string }; Returns: undefined }
       create_notification: {
         Args: {
