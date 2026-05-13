@@ -278,14 +278,14 @@ export function CinematicPaymentStage({
                     Drop receipt here
                   </p>
                   <p className="text-[11px] text-mist">
-                    PNG / JPG · up to 8 MB · clear amount visible
+                    Screenshot · PNG / JPG / HEIC · up to 8 MB · keep amount and reference visible
                   </p>
                 </div>
               )}
               <input
                 ref={inputRef}
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif"
                 className="hidden"
                 onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
               />
