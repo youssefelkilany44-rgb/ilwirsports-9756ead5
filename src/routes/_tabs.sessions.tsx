@@ -871,7 +871,7 @@ function SessionRow({
   // Readable start/end strings shown on History rows (for both users + hosts).
   // Same calendar day: "Mon, 12 May · 18:00 – 19:30"
   // Different days:    "Mon, 12 May 18:00 → Tue, 13 May 09:00"
-  const dateTimeLabel = React.useMemo(() => {
+  const dateTimeLabel = useMemo(() => {
     if (!startMs) return null;
     const start = new Date(startMs);
     const end = endMs ? new Date(endMs) : null;
