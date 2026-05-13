@@ -499,15 +499,7 @@ export function SessionDetailPage() {
 
           <div className="mt-5 space-y-2 text-sm text-pearl">
             <Row icon={<Calendar className="h-4 w-4 text-emerald-core" />}>
-              {start.toLocaleString(undefined, {
-                weekday: "long",
-                month: "short",
-                day: "numeric",
-                hour: "numeric",
-                minute: "2-digit",
-              })}
-              {end &&
-                ` — ${end.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`}
+              {formatSessionRangeLong(s.start_at, s.end_at ?? null)}
             </Row>
             <Row icon={<MapPin className="h-4 w-4 text-emerald-core" />}>
               {s.venue_name ?? s.venue_address ?? "Venue TBD"}
