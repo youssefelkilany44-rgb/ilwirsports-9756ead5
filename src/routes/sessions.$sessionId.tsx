@@ -48,7 +48,7 @@ import { SessionInvitesSection } from "@/components/sessions/SessionInvitesSecti
 import { SessionAccessRequestsSection } from "@/components/sessions/SessionAccessRequestsSection";
 import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionAccessRequestsSection";
 import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
-import { PaymentSelector } from "@/components/sessions/PaymentSelector";
+
 import { CinematicPaymentStage } from "@/components/sessions/CinematicPaymentStage";
 import { JoinConfirmationScene } from "@/components/sessions/JoinConfirmationScene";
 import { useSessionMotivations } from "@/hooks/use-session-motivations";
