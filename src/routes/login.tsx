@@ -18,6 +18,9 @@ function LoginPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("signin");
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [signupSentTo, setSignupSentTo] = useState<string | null>(null);
 
   // shared
   const [email, setEmail] = useState("");
@@ -27,7 +30,8 @@ function LoginPage() {
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      if (session) navigate({ to: "/" });
+      // Only redirect if user has verified their email.
+      if (session?.user?.email_confirmed_at) navigate({ to: "/" });
     });
     return () => sub.subscription.unsubscribe();
   }, [navigate]);
@@ -44,14 +48,42 @@ function LoginPage() {
     setBusy(false);
   };
 
+  const resendVerification = async () => {
+    const target = unverifiedEmail ?? email;
+    const parsed = emailSchema.safeParse(target);
+    if (!parsed.success) return toast.error("Enter a valid email first.");
+    setResending(true);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: parsed.data,
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    });
+    setResending(false);
+    if (error) return toast.error(error.message);
+    toast.success(`Verification email resent to ${parsed.data}.`);
+  };
+
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = signInSchema.safeParse({ email, password });
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword(parsed.data);
+    const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
     setBusy(false);
-    if (error) toast.error(error.message);
+    if (error) {
+      const msg = error.message?.toLowerCase() ?? "";
+      if (msg.includes("not confirmed") || msg.includes("not verified") || msg.includes("email_not_confirmed")) {
+        setUnverifiedEmail(parsed.data.email);
+        toast.error("Please verify your email to sign in.");
+        return;
+      }
+      return toast.error(error.message);
+    }
+    if (data.user && !data.user.email_confirmed_at) {
+      setUnverifiedEmail(parsed.data.email);
+      await supabase.auth.signOut();
+      toast.error("Please verify your email to continue.");
+    }
   };
 
   const handleSignUp = async (e: React.FormEvent) => {
@@ -60,7 +92,7 @@ function LoginPage() {
     const parsed = signUpSchema.safeParse({ email, password, displayName });
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     setBusy(true);
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: parsed.data.email,
       password: parsed.data.password,
       options: {
@@ -70,6 +102,13 @@ function LoginPage() {
     });
     setBusy(false);
     if (error) return toast.error(error.message);
+    // If a session came back (auto-confirm enabled), keep them signed in;
+    // the auth listener will route once email_confirmed_at is set.
+    if (data.user && !data.user.email_confirmed_at) {
+      // Ensure no half-authenticated session can bypass verification.
+      await supabase.auth.signOut();
+    }
+    setSignupSentTo(parsed.data.email);
     toast.success("Check your email to verify your account.");
   };
 
