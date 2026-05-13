@@ -629,19 +629,29 @@ export function PremiumSessionCard({
         </div>
 
         {/* Primary CTA — full-width, gold, navigates to detail.
-            For past/cancelled sessions, render a disabled label instead. */}
-        {isPast ? (
-          <button
-            type="button"
-            disabled
-            aria-disabled="true"
-            aria-label={s.status === "cancelled" ? "Session cancelled" : "Session ended"}
-            onClick={stop}
-            className="mt-4 inline-flex h-11 w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-full bg-zinc-700/50 text-[12px] font-bold uppercase tracking-[0.22em] text-zinc-300 ring-1 ring-zinc-600/40"
-          >
-            {s.status === "cancelled" ? "Cancelled" : "Session ended"}
-          </button>
-        ) : (
+            For past/cancelled sessions, render a status panel that explains
+            why joining is unavailable and surfaces the end time. */}
+        {isPast ? (() => {
+          const cancelled = s.status === "cancelled";
+          const endIso = s.end_at ?? s.start_at;
+          const endLabel = `${fmtDate(endIso)} · ${fmtTime(endIso)} ${formatTimeZone(endIso)}`.trim();
+          return (
+            <div
+              role="status"
+              aria-label={cancelled ? "Session cancelled" : "Session ended"}
+              className="mt-4 flex w-full flex-col items-center gap-0.5 rounded-2xl border border-zinc-700/40 bg-zinc-800/40 px-4 py-3 text-center"
+            >
+              <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-zinc-200">
+                {cancelled ? "Session cancelled" : "Session ended"}
+              </span>
+              <span className="text-[10px] text-mist">
+                {cancelled
+                  ? `Joining and chat are closed. Originally ${endLabel}.`
+                  : `Joining and chat are closed. Ended ${endLabel}.`}
+              </span>
+            </div>
+          );
+        })() : (
           <motion.button
             type="button"
             onClick={handleJoinNav}
