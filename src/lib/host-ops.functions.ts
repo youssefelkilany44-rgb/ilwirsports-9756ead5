@@ -27,7 +27,7 @@ export const getHostDashboard = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     const session = await assertHost(supabase, userId, data.session_id);
 
-    const [participantsRes, paymentsRes, xpRes, pollsRes] = await Promise.all([
+    const [participantsRes, paymentsRes, xpRes, pollsRes, scansRes] = await Promise.all([
       supabase
         .from("session_participants")
         .select(
