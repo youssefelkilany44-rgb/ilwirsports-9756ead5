@@ -368,6 +368,7 @@ function NewSessionPage() {
           gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
           play_format: form.play_format ?? null,
           photographer: !!form.photographer,
+          payment_qr_url: form.fee_mode === "free" ? null : form.payment_qr_url || null,
         },
       });
 
