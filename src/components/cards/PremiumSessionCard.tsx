@@ -119,19 +119,13 @@ const SPORT_MOTION: Record<string, Variants> = {
   Esports:         { idle: { rotate: 0 },  hover: { rotate: [0, -8, 8, -4, 0], transition: { duration: 0.6 } } },
 };
 
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-}
-function fmtTime(iso: string) {
-  return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}
-function relativeStart(iso: string) {
-  const diffMin = Math.round((new Date(iso).getTime() - Date.now()) / 60000);
-  if (diffMin <= 0) return "Live";
-  if (diffMin < 60) return `in ${diffMin}m`;
-  if (diffMin < 24 * 60) return `in ${Math.round(diffMin / 60)}h`;
-  return `in ${Math.round(diffMin / (24 * 60))}d`;
-}
+import {
+  formatDate as fmtDate,
+  formatTime as fmtTime,
+  formatTimeZone,
+  formatRelativeStart as relativeStart,
+} from "@/lib/format-datetime";
+
 
 export function PremiumSessionCard({
   s,
