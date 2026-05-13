@@ -78,12 +78,12 @@ const positionMeta: PositionMeta[] = [
 ];
 const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
 
-const code = [
-  { l: "Iman", d: "Faith & discipline." },
-  { l: "Leadership", d: "Lead by example." },
-  { l: "Workrate", d: "Consistency over flash." },
-  { l: "Ikhlas", d: "Pure intentions." },
-  { l: "Respect", d: "Respect everyone." },
+const code: { l: string; d: string; glyph: string }[] = [
+  { l: "Iman", d: "Faith & discipline.", glyph: "☾" },
+  { l: "Leadership", d: "Lead by example.", glyph: "★" },
+  { l: "Workrate", d: "Consistency over flash.", glyph: "⚡" },
+  { l: "Ikhlas", d: "Pure intentions.", glyph: "◆" },
+  { l: "Respect", d: "Respect everyone.", glyph: "✦" },
 ];
 
 function OnboardingPage() {
@@ -354,26 +354,81 @@ function OnboardingPage() {
           >
             {step === 0 && (
               <>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Welcome</p>
-                <h1 className="mt-2 font-display text-[32px] font-bold leading-[1.05] text-pearl">
+                <motion.p
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4 }}
+                  className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow"
+                >
+                  Welcome
+                </motion.p>
+                <motion.h1
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+                  className="mt-2 font-display text-[32px] font-bold leading-[1.05] text-pearl"
+                >
                   No Ego.<br />Just <span className="text-gradient-emerald">ILWIR</span>.
-                </h1>
-                <p className="mt-3 text-sm leading-relaxed text-mist">
+                </motion.h1>
+                <motion.p
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.5, delay: 0.15 }}
+                  className="mt-3 text-sm leading-relaxed text-mist"
+                >
                   The first premium Islamic sports super-app. Sessions, clubs, tournaments, deen — one ecosystem for the Muslim athlete.
-                </p>
-                <div className="mt-8 space-y-3">
-                  {code.map((c) => (
-                    <div key={c.l} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4">
-                      <span className="mt-0.5 grid h-7 w-7 place-items-center rounded-full bg-gradient-emerald text-[11px] font-bold text-primary-foreground">
-                        {c.l[0]}
+                </motion.p>
+                <div className="mt-6 flex items-center gap-3">
+                  <span className="h-px flex-1 bg-gradient-to-r from-transparent to-border" />
+                  <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-emerald-glow">The Five Pillars</span>
+                  <span className="h-px flex-1 bg-gradient-to-l from-transparent to-border" />
+                </div>
+                <motion.div
+                  className="mt-5 space-y-2.5"
+                  initial="hidden"
+                  animate="show"
+                  variants={{
+                    hidden: {},
+                    show: { transition: { staggerChildren: 0.13, delayChildren: 0.25 } },
+                  }}
+                >
+                  {code.map((c, i) => (
+                    <motion.div
+                      key={c.l}
+                      variants={{
+                        hidden: { opacity: 0, x: -18, scale: 0.96 },
+                        show: { opacity: 1, x: 0, scale: 1 },
+                      }}
+                      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                      className="group relative flex items-center gap-3 overflow-hidden rounded-2xl border border-border bg-card p-3.5"
+                    >
+                      {/* sweep highlight */}
+                      <motion.span
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-emerald-400/10 to-transparent"
+                        animate={{ x: ["-100%", "200%"] }}
+                        transition={{ duration: 2.4, delay: 0.5 + i * 0.13, ease: "easeInOut" }}
+                      />
+                      <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-emerald font-display text-base font-bold text-primary-foreground shadow-emerald-soft">
+                        <span aria-hidden>{c.glyph}</span>
+                        <motion.span
+                          aria-hidden
+                          className="absolute inset-0 rounded-xl ring-2 ring-emerald-300/40"
+                          initial={{ opacity: 0, scale: 1 }}
+                          animate={{ opacity: [0, 0.7, 0], scale: [1, 1.4, 1.6] }}
+                          transition={{ duration: 1.6, delay: 0.4 + i * 0.13, ease: "easeOut" }}
+                        />
                       </span>
-                      <div>
+                      <div className="relative min-w-0">
                         <p className="font-display text-sm font-bold text-pearl">{c.l}</p>
                         <p className="text-[12px] text-mist">{c.d}</p>
                       </div>
-                    </div>
+                      <span className="relative ml-auto text-[10px] font-bold tabular-nums uppercase tracking-[0.2em] text-emerald-glow/70">
+                        0{i + 1}
+                      </span>
+                    </motion.div>
                   ))}
-                </div>
+                </motion.div>
               </>
             )}
 
