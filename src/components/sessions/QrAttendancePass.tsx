@@ -385,8 +385,12 @@ function StatusPill({
 
 function LockedPass({
   reason,
+  onRefresh,
+  isFetching,
 }: {
   reason: "no_payment" | "pending_payment" | "pay_at_venue_pending";
+  onRefresh?: () => void;
+  isFetching?: boolean;
 }) {
   const copy = {
     no_payment: {
