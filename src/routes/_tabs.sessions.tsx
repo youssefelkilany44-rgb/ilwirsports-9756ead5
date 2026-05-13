@@ -867,6 +867,37 @@ function SessionRow({
   const isCancelled = s?.status === "cancelled";
   const isPast =
     isCancelled || s?.status === "completed" || (endMs > 0 && Date.now() > endMs);
+
+  // Readable start/end strings shown on History rows (for both users + hosts).
+  // Same calendar day: "Mon, 12 May · 18:00 – 19:30"
+  // Different days:    "Mon, 12 May 18:00 → Tue, 13 May 09:00"
+  const dateTimeLabel = React.useMemo(() => {
+    if (!startMs) return null;
+    const start = new Date(startMs);
+    const end = endMs ? new Date(endMs) : null;
+    const dateFmt = new Intl.DateTimeFormat(undefined, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    });
+    const timeFmt = new Intl.DateTimeFormat(undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const sameDay =
+      end &&
+      start.getFullYear() === end.getFullYear() &&
+      start.getMonth() === end.getMonth() &&
+      start.getDate() === end.getDate();
+    if (end && sameDay) {
+      return `${dateFmt.format(start)} · ${timeFmt.format(start)} – ${timeFmt.format(end)}`;
+    }
+    if (end) {
+      return `${dateFmt.format(start)} ${timeFmt.format(start)} → ${dateFmt.format(end)} ${timeFmt.format(end)}`;
+    }
+    return `${dateFmt.format(start)} · ${timeFmt.format(start)}`;
+  }, [startMs, endMs]);
+
   return (
     <div
       className={cn(
