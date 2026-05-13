@@ -491,3 +491,69 @@ function ScannerPage() {
     </div>
   );
 }
+
+function ManualPreview({
+  state,
+  result,
+}: {
+  state: "loading" | "ready";
+  result?: any;
+}) {
+  if (state === "loading") {
+    return (
+      <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-black/30 p-2.5 text-[11px] text-mist">
+        <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-glow" />
+        Looking up…
+      </div>
+    );
+  }
+  if (!result) return null;
+  const reason: ScanReason = result.reason ?? "unknown";
+  const s = reasonStyle(reason);
+  const Icon = s.icon;
+  const profile = result.participant?.profiles ?? null;
+  const positive = result.ok === true && reason === "ok";
+  return (
+    <div
+      className={`mt-3 flex items-center gap-3 rounded-xl border bg-black/30 p-2.5 ${s.ring}`}
+    >
+      <div
+        className={`grid h-9 w-9 place-items-center rounded-full ${s.chipBg} ${s.accent}`}
+      >
+        <Icon className="h-4 w-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p
+          className={`text-[10px] font-bold uppercase tracking-[0.22em] ${s.accent}`}
+        >
+          {reason === "ok"
+            ? "Ready to mark attended"
+            : reason === "already"
+              ? "Already attended"
+              : reason === "not_unlocked"
+                ? "Not unlocked"
+                : reason === "wrong_session"
+                  ? "Wrong session"
+                  : reason === "not_host"
+                    ? "Host only"
+                    : reason === "not_found"
+                      ? "Not on roster"
+                      : reason === "invalid_qr"
+                        ? "Invalid format"
+                        : "Unavailable"}
+        </p>
+        <p className="truncate font-display text-sm font-bold text-pearl">
+          {profile?.display_name ??
+            profile?.username ??
+            result.message ??
+            "—"}
+        </p>
+      </div>
+      {positive && (
+        <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+          Valid
+        </span>
+      )}
+    </div>
+  );
+}
