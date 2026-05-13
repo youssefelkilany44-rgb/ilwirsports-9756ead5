@@ -117,13 +117,19 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
   }, [me, sessionId, refetch, qc]);
 
   // ───── XP celebration trigger on status flip + analytics for unlocks
+  // Idempotency: trackOnce guards across reloads, but we also keep per-mount
+  // refs so a single status flip can never double-fire even if realtime push
+  // and the polling refetch deliver overlapping payloads in the same tick.
   const [celebrate, setCelebrate] = useState(false);
   const prevAttendedRef = useRef<boolean | null>(null);
   const prevUnlockedRef = useRef<boolean | null>(null);
+  const firedXpRef = useRef(false);
+  const firedUnlockRef = useRef(false);
   useEffect(() => {
     if (!data) return;
     const prevAttended = prevAttendedRef.current;
-    if (prevAttended === false && data.attended) {
+    if (prevAttended === false && data.attended && !firedXpRef.current) {
+      firedXpRef.current = true;
       setCelebrate(true);
       trackOnce(`xp_granted:${sessionId}`, "xp_granted", {
         session_id: sessionId,
@@ -134,7 +140,8 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
     prevAttendedRef.current = data.attended;
 
     const prevUnlocked = prevUnlockedRef.current;
-    if (prevUnlocked === false && data.unlocked) {
+    if (prevUnlocked === false && data.unlocked && !firedUnlockRef.current) {
+      firedUnlockRef.current = true;
       trackOnce(`qr_unlocked:${sessionId}`, "qr_unlocked", {
         session_id: sessionId,
         reason: (data as any).reason ?? null,
