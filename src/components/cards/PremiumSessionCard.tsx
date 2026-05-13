@@ -309,6 +309,8 @@ export function PremiumSessionCard({
       tabIndex={0}
       aria-label={`Open session ${s.title}`}
       data-testid="premium-session-card"
+      data-host={s.is_host ? "true" : "false"}
+      data-state={s.status === "live" || s.status === "active" ? "live" : (s.status ?? "scheduled")}
       onClick={open}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
