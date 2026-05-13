@@ -209,21 +209,21 @@ function runChatInsertMatrix(): ChatProbe[] {
     )
     .join("\n  ");
   const sql = `${seedSql(host, participant, scenarios)}
-${probes}
+  ${probes}
 END $$;
 ROLLBACK;
 `;
   const merged = psql(sql);
   const probesOut: ChatProbe[] = [];
   for (const line of merged.split("\n")) {
-    const m = line.match(/CHAT=([a-z_]+)\|([tf])\|(true|false)/);
+    const m = line.match(/CHAT=([a-z_]+)\|([tf])\|([tf])/);
     if (!m) continue;
     const label = m[1];
     const expected = scenarios.find((s) => s.label === label)!.expected;
     probesOut.push({
       label,
       qr: m[2] === "t",
-      chat_insert_ok: m[3] === "true",
+      chat_insert_ok: m[3] === "t",
       expected,
     });
   }
