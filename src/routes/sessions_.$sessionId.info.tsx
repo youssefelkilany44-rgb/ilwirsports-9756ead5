@@ -682,8 +682,8 @@ function SessionInfoPage() {
         </motion.div>
       </main>
 
-      {/* Sticky join/leave action bar */}
-      {!isCompleted && (
+      {/* Sticky join/leave action bar — hidden entirely once the session is past or cancelled. */}
+      {!isPastSession && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-background/85 px-4 py-3 backdrop-blur-2xl">
           <div className="mx-auto flex max-w-screen-md items-center gap-2">
             <motion.button
@@ -731,6 +731,16 @@ function SessionInfoPage() {
                 {isFull ? "Session full · Join waitlist" : "Join session"}
               </motion.button>
             )}
+          </div>
+        </div>
+      )}
+      {isPastSession && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-background/85 px-4 py-3 backdrop-blur-2xl">
+          <div
+            className="mx-auto flex max-w-screen-md items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-mist"
+            aria-live="polite"
+          >
+            {isCancelled ? "Session cancelled" : "Session ended"}
           </div>
         </div>
       )}
