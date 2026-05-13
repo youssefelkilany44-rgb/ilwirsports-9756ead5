@@ -311,7 +311,7 @@ function HostConsolePage() {
             Recent scans
           </h2>
           <ul className="space-y-1.5">
-            {recentScans.map((s) => (
+            {recentScans.map((s: typeof recentScans[number]) => (
               <li
                 key={s.id}
                 className="flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2"
