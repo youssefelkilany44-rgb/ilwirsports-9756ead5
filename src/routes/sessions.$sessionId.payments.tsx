@@ -39,25 +39,47 @@ function PaymentsConsole() {
   const { sessionId } = Route.useParams();
   const fn = useServerFn(listSessionPayments);
   const decide = useServerFn(decidePayment);
+  const sample = useServerFn(createSamplePayment);
   const qc = useQueryClient();
   const [openThread, setOpenThread] = useState<{
     pid: string;
     name: string;
   } | null>(null);
+  const [seeding, setSeeding] = useState(false);
 
+  const queryKey = ["session-payments", sessionId];
   const { data, isLoading } = useQuery({
-    queryKey: ["session-payments", sessionId],
+    queryKey,
     queryFn: () => fn({ data: { session_id: sessionId } }),
     refetchInterval: 10_000,
   });
 
   async function act(id: string, decision: "approved" | "rejected") {
+    // Optimistic update — flip status immediately so the row moves groups.
+    const prev = qc.getQueryData<any[]>(queryKey);
+    qc.setQueryData<any[]>(queryKey, (rows) =>
+      (rows ?? []).map((r) => (r.id === id ? { ...r, status: decision } : r)),
+    );
     try {
       await decide({ data: { payment_id: id, decision } });
       toast.success(decision === "approved" ? "Receipt approved" : "Rejected");
-      qc.invalidateQueries({ queryKey: ["session-payments", sessionId] });
+      qc.invalidateQueries({ queryKey });
+    } catch (e: any) {
+      qc.setQueryData(queryKey, prev);
+      toast.error(e.message);
+    }
+  }
+
+  async function seedSample() {
+    setSeeding(true);
+    try {
+      await sample({ data: { session_id: sessionId } });
+      toast.success("Sample payment created");
+      qc.invalidateQueries({ queryKey });
     } catch (e: any) {
       toast.error(e.message);
+    } finally {
+      setSeeding(false);
     }
   }
 
@@ -85,6 +107,18 @@ function PaymentsConsole() {
             Approve receipts
           </h1>
         </div>
+        <button
+          onClick={seedSample}
+          disabled={seeding}
+          className="flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-gold disabled:opacity-50"
+        >
+          {seeding ? (
+            <Loader2 className="h-3 w-3 animate-spin" />
+          ) : (
+            <Sparkles className="h-3 w-3" />
+          )}
+          Sample
+        </button>
       </header>
 
       <div className="space-y-6 px-5 pt-5">
@@ -94,10 +128,60 @@ function PaymentsConsole() {
           </div>
         )}
         {!isLoading && (data ?? []).length === 0 && (
-          <p className="py-12 text-center text-sm text-mist">
-            No payments yet. They appear here as soon as players upload or
-            select Pay at Venue.
-          </p>
+          <div className="rounded-3xl border border-border bg-gradient-onyx p-6">
+            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
+              No payments yet
+            </p>
+            <h2 className="mt-1 font-display text-lg font-bold text-pearl">
+              Waiting on your players
+            </h2>
+            <p className="mt-2 text-[13px] leading-relaxed text-mist">
+              Rows appear here the moment a participant chooses how to pay on
+              the session page.
+            </p>
+            <ul className="mt-4 space-y-3">
+              <li className="flex gap-3">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
+                  <Upload className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-[12px] font-bold text-pearl">
+                    Upload receipt
+                  </p>
+                  <p className="text-[11px] text-mist">
+                    Player snaps their bank-transfer receipt — you approve or
+                    reject it here.
+                  </p>
+                </div>
+              </li>
+              <li className="flex gap-3">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold/15 text-gold">
+                  <MapPin className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-[12px] font-bold text-pearl">
+                    Pay at venue
+                  </p>
+                  <p className="text-[11px] text-mist">
+                    Player commits to paying in person — you mark them
+                    approved once cash lands.
+                  </p>
+                </div>
+              </li>
+            </ul>
+            <button
+              onClick={seedSample}
+              disabled={seeding}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft disabled:opacity-50"
+            >
+              {seeding ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              Create sample payment
+            </button>
+          </div>
         )}
 
         <Group
