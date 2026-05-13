@@ -28,6 +28,7 @@ import { Route as TournamentsNewRouteImport } from './routes/tournaments.new'
 import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments.$tournamentId'
 import { Route as SessionsNewRouteImport } from './routes/sessions.new'
 import { Route as SessionsMineRouteImport } from './routes/sessions.mine'
+import { Route as SessionsMapRouteImport } from './routes/sessions.map'
 import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessionId'
 import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achievements'
 import { Route as GalleryAlbumIdRouteImport } from './routes/gallery.$albumId'
@@ -161,6 +162,11 @@ const SessionsNewRoute = SessionsNewRouteImport.update({
 const SessionsMineRoute = SessionsMineRouteImport.update({
   id: '/sessions/mine',
   path: '/sessions/mine',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionsMapRoute = SessionsMapRouteImport.update({
+  id: '/sessions/map',
+  path: '/sessions/map',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SessionsSessionIdRoute = SessionsSessionIdRouteImport.update({
@@ -409,6 +415,7 @@ export interface FileRoutesByFullPath {
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
+  '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
@@ -467,6 +474,7 @@ export interface FileRoutesByTo {
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
+  '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
@@ -529,6 +537,7 @@ export interface FileRoutesById {
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
+  '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
@@ -592,6 +601,7 @@ export interface FileRouteTypes {
     | '/gallery/$albumId'
     | '/rewards/achievements'
     | '/sessions/$sessionId'
+    | '/sessions/map'
     | '/sessions/mine'
     | '/sessions/new'
     | '/tournaments/$tournamentId'
@@ -650,6 +660,7 @@ export interface FileRouteTypes {
     | '/gallery/$albumId'
     | '/rewards/achievements'
     | '/sessions/$sessionId'
+    | '/sessions/map'
     | '/sessions/mine'
     | '/sessions/new'
     | '/tournaments/$tournamentId'
@@ -711,6 +722,7 @@ export interface FileRouteTypes {
     | '/gallery/$albumId'
     | '/rewards/achievements'
     | '/sessions/$sessionId'
+    | '/sessions/map'
     | '/sessions/mine'
     | '/sessions/new'
     | '/tournaments/$tournamentId'
@@ -749,6 +761,7 @@ export interface RootRouteChildren {
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
   SessionsSessionIdRoute: typeof SessionsSessionIdRouteWithChildren
+  SessionsMapRoute: typeof SessionsMapRoute
   SessionsMineRoute: typeof SessionsMineRoute
   SessionsNewRoute: typeof SessionsNewRoute
   TournamentsTournamentIdRoute: typeof TournamentsTournamentIdRouteWithChildren
@@ -895,6 +908,13 @@ declare module '@tanstack/react-router' {
       path: '/sessions/mine'
       fullPath: '/sessions/mine'
       preLoaderRoute: typeof SessionsMineRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions/map': {
+      id: '/sessions/map'
+      path: '/sessions/map'
+      fullPath: '/sessions/map'
+      preLoaderRoute: typeof SessionsMapRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sessions/$sessionId': {
@@ -1327,6 +1347,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
   SessionsSessionIdRoute: SessionsSessionIdRouteWithChildren,
+  SessionsMapRoute: SessionsMapRoute,
   SessionsMineRoute: SessionsMineRoute,
   SessionsNewRoute: SessionsNewRoute,
   TournamentsTournamentIdRoute: TournamentsTournamentIdRouteWithChildren,
