@@ -161,9 +161,10 @@ function ChatPage() {
       }
 
       // Past = explicitly cancelled/completed, or end time (or +3h fallback)
-      // is behind us. After a session is past, chat stays open for a 24h
-      // grace window so players can wrap up; once the grace expires the chat
-      // is closed (read-only history view via the locked screen below).
+      // is behind us. Past sessions stay viewable: chat keeps live writes for
+      // 24h (the grace window), then drops to read-only history. We always
+      // load messages and participants either way — render decides whether
+      // the composer + reactions appear.
       const startMs = s.start_at ? new Date(s.start_at).getTime() : 0;
       const endMs = s.end_at
         ? new Date(s.end_at).getTime()
@@ -172,19 +173,9 @@ function ChatPage() {
       const isPast =
         isCancelled || s.status === "completed" || (endMs > 0 && Date.now() > endMs);
       const chatCloseAtMs = isPast ? endMs + CHAT_GRACE_MS : Number.POSITIVE_INFINITY;
-      if (isPast && Date.now() >= chatCloseAtMs) {
-        setSessionTitle(s.title ?? "Session Chat");
+      const chatExpiredAtMount = isPast && Date.now() >= chatCloseAtMs;
+      if (isPast) {
         setClosedReason(isCancelled ? "cancelled" : "ended");
-        setSessionMeta((prev) => ({
-          ...prev,
-          start_at: s.start_at ?? null,
-          end_at: s.end_at ?? null,
-          status: s.status ?? null,
-          host_id: s.host_id ?? null,
-        }));
-        setAllowed(false);
-        setLoading(false);
-        return;
       }
       setSessionTitle(s.title ?? "Session Chat");
 
