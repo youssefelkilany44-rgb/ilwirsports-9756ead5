@@ -20,6 +20,8 @@ import { useGeoStore } from "@/lib/geo";
 import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { transitions, dur, ease } from "@/lib/motion";
+import { useApp } from "@/lib/store";
+const useAppBarakah = () => useApp((s) => s.barakah);
 import {
   attachResizeListeners,
   createInvalidator,
@@ -147,9 +149,12 @@ function SessionsMapPage() {
     setWhen("any");
   };
 
+  const barakahMode = useAppBarakah();
+
   return (
     <motion.div
       className="fixed inset-0 z-[60] bg-onyx"
+      data-barakah-map={barakahMode ? "on" : "off"}
       initial={{ opacity: 0, scale: 1.04, filter: "blur(8px)" }}
       animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
       exit={{ opacity: 0, scale: 1.02, filter: "blur(6px)" }}
@@ -490,6 +495,7 @@ function DarkLeafletMap({
           weight: 2.5,
           fillColor: fill,
           fillOpacity: 0.92,
+          className: "barakah-pin",
         });
         mk.on("click", () => onSelect(m.id));
         mk.bindTooltip(m.title, { direction: "top", offset: [0, -8] });

@@ -36,6 +36,8 @@ import {
 } from "@/components/sessions/SessionsFilterSheet";
 import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
 import { HostingBadge } from "@/components/sessions/HostingBadge";
+import { SessionsBarakahAura } from "@/components/barakah/SessionsBarakahAura";
+import { useApp } from "@/lib/store";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -581,15 +583,23 @@ function SessionsPage() {
       }
     : null;
 
+  const barakahMode = useApp((s) => s.barakah);
+
   return (
-    <div className="pb-[var(--bottom-nav-h)]">
-      <section className="px-5 pt-5">
+    <div
+      data-barakah-scope="sessions"
+      data-barakah={barakahMode ? "on" : "off"}
+      className="relative pb-[var(--bottom-nav-h)]"
+    >
+      <SessionsBarakahAura />
+      <section className="relative z-[1] px-5 pt-5">
         <h1 className="font-display text-3xl font-bold text-pearl">Sessions</h1>
         <p className="mt-1 text-sm text-mist">Find your game. Book a pitch. Bring barakah.</p>
 
         {/* Premium glass search + map button */}
         <div className="mt-5 flex items-center gap-2.5">
-          <div className="group relative flex flex-1 items-center gap-2.5 rounded-full bg-[var(--surface-glass)] px-4 py-3 backdrop-blur-xl hairline-soft transition-shadow duration-300 focus-within:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent),0_0_28px_-6px_color-mix(in_oklab,var(--emerald-glow)_45%,transparent)]">
+          <div className={cn("group relative flex flex-1 items-center gap-2.5 rounded-full bg-[var(--surface-glass)] px-4 py-3 backdrop-blur-xl hairline-soft transition-shadow duration-300 focus-within:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent),0_0_28px_-6px_color-mix(in_oklab,var(--emerald-glow)_45%,transparent)]", barakahMode && "barakah-search-glow barakah-shine")}>
+
             <Search className="h-4 w-4 text-mist transition-colors group-focus-within:text-emerald-glow" aria-hidden="true" />
             <input
               value={query}
