@@ -339,6 +339,7 @@ export function SessionDetailPage() {
       }
     } finally {
       setActing(false);
+      joinInFlightRef.current = false;
     }
   }
 
