@@ -103,7 +103,7 @@ export function SessionDetailPage() {
   const [hostOpsNavigating, setHostOpsNavigating] = useState(false);
   const [hostOpsError, setHostOpsError] = useState<string | null>(null);
   const [showPrivacy, setShowPrivacy] = useState(false);
-  const [joinedScene, setJoinedScene] = useState<"joined" | "waitlist" | null>(null);
+  
 
   const redeem = useServerFn(redeemSessionInvite);
   useEffect(() => {
