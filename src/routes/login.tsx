@@ -1,13 +1,57 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Loader2, Mail, Lock, User, Check, MailCheck, RefreshCw } from "lucide-react";
+import {
+  Loader2,
+  Mail,
+  Lock,
+  User,
+  Check,
+  MailCheck,
+  RefreshCw,
+  AlertTriangle,
+  ShieldCheck,
+  Clock,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { toast } from "sonner";
 import { signInSchema, signUpSchema, emailSchema } from "@/lib/validators/auth";
 
 type Tab = "signin" | "signup";
+type VerificationState = "unverified" | "pending" | "verified";
+
+// Client-side rate limit for "Resend verification" so users can't spam emails.
+// Backend rate limiting isn't available on this stack — these are best-effort
+// guards stored per-email in localStorage.
+const RESEND_COOLDOWN_SECONDS = 60;
+const RESEND_MAX_PER_WINDOW = 5;
+const RESEND_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+
+type ResendLog = { last: number; times: number[] };
+
+function readResendLog(email: string): ResendLog {
+  if (typeof window === "undefined") return { last: 0, times: [] };
+  try {
+    const raw = localStorage.getItem(`ilwir:resend:${email.toLowerCase()}`);
+    if (!raw) return { last: 0, times: [] };
+    const parsed = JSON.parse(raw) as ResendLog;
+    return {
+      last: parsed.last ?? 0,
+      times: (parsed.times ?? []).filter((t) => Date.now() - t < RESEND_WINDOW_MS),
+    };
+  } catch {
+    return { last: 0, times: [] };
+  }
+}
+
+function writeResendLog(email: string, log: ResendLog) {
+  try {
+    localStorage.setItem(`ilwir:resend:${email.toLowerCase()}`, JSON.stringify(log));
+  } catch {
+    /* ignore */
+  }
+}
 
 export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Sign in — ILWIR" }] }),
