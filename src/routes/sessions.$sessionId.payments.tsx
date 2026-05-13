@@ -528,6 +528,7 @@ function StatusBadge({ status }: { status: string }) {
 function PaymentRow({
   row,
   fee,
+  hashCounts,
   currency,
   onApprove,
   onReject,
@@ -539,6 +540,7 @@ function PaymentRow({
 }: {
   row: any;
   fee?: number;
+  hashCounts?: Map<string, number>;
   currency: string;
   onApprove: () => void;
   onReject: () => void;
@@ -550,7 +552,7 @@ function PaymentRow({
 }) {
   const name = row.profiles?.display_name ?? row.profiles?.username ?? "Player";
   const isUpload = row.method === "upload";
-  const suspicious = isSuspicious(row, fee);
+  const suspicious = isSuspicious(row, fee, hashCounts);
   const amount = row.amount_cents != null ? (row.amount_cents / 100).toFixed(2) : null;
   const isPending = row.status === "pending" || row.status === "reupload_requested";
   const ocr = row.receipt_ocr ?? null;
