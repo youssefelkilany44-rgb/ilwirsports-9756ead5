@@ -119,19 +119,13 @@ const SPORT_MOTION: Record<string, Variants> = {
   Esports:         { idle: { rotate: 0 },  hover: { rotate: [0, -8, 8, -4, 0], transition: { duration: 0.6 } } },
 };
 
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-}
-function fmtTime(iso: string) {
-  return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}
-function relativeStart(iso: string) {
-  const diffMin = Math.round((new Date(iso).getTime() - Date.now()) / 60000);
-  if (diffMin <= 0) return "Live";
-  if (diffMin < 60) return `in ${diffMin}m`;
-  if (diffMin < 24 * 60) return `in ${Math.round(diffMin / 60)}h`;
-  return `in ${Math.round(diffMin / (24 * 60))}d`;
-}
+import {
+  formatDate as fmtDate,
+  formatTime as fmtTime,
+  formatTimeZone,
+  formatRelativeStart as relativeStart,
+} from "@/lib/format-datetime";
+
 
 export function PremiumSessionCard({
   s,
@@ -400,6 +394,8 @@ export function PremiumSessionCard({
               <span className="inline-flex items-center gap-1">
                 <Clock className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
                 {fmtTime(s.start_at)}
+                {s.end_at ? ` – ${fmtTime(s.end_at)}` : ""}
+                <span className="ml-1 text-[10px] text-mist/60">{formatTimeZone(s.start_at)}</span>
               </span>
               <span className="text-[10px] uppercase tracking-[0.2em] text-mist/70">{relativeStart(s.start_at)}</span>
             </p>
