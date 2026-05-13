@@ -408,11 +408,19 @@ function ScannerPage() {
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
+                  disabled={
+                    preview.state === "loading" ||
+                    (preview.state === "ready" &&
+                      preview.result?.ok === false)
+                  }
+                  className="rounded-xl bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-40"
                 >
                   Mark
                 </button>
               </div>
+              {preview.state !== "idle" && (
+                <ManualPreview state={preview.state} result={preview.result} />
+              )}
             </motion.form>
           )}
         </AnimatePresence>
