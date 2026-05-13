@@ -43,7 +43,7 @@ function runTimingMatrix(): Snap[] {
     { tick: "t2_repoll_waitlist", status: "waitlist" },
     { tick: "t3_promoted_joined", status: "joined" },
     { tick: "t4_attended", status: "attended" },
-    { tick: "t5_left", status: "cancelled" },
+    { tick: "t5_left", status: "left" },
     { tick: "t6_reflap_waitlist", status: "waitlist" },
   ];
   const decls = ticks.map((_, i) => `s${i} uuid := gen_random_uuid();`).join("\n  ");
