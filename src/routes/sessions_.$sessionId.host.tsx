@@ -261,6 +261,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
   const [note, setNote] = useState("");
   const [reconciling, setReconciling] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [auditOpen, setAuditOpen] = useState(false);
 
   const cards = [
     { label: "Joined", value: data.grouped.joined.length, icon: Users, tone: "emerald" },
