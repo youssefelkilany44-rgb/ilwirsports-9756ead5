@@ -907,9 +907,9 @@ function ChatPage() {
           </p>
           <p className="text-sm text-mist">
             {closedReason === "cancelled"
-              ? "This session was cancelled, so its chat is no longer available."
+              ? `This session was cancelled${chatCloseAtMs ? ` and the chat closed at ${formatCloseAt(chatCloseAtMs)}` : ""}. New messages are no longer accepted.`
               : closedReason === "ended"
-                ? "This session has ended. The chat is read-only history now and not open for new messages."
+                ? `This session has ended${chatCloseAtMs ? ` and the chat closed at ${formatCloseAt(chatCloseAtMs)}` : ""}. The conversation is read-only history now.`
                 : "Join this session to unlock its chat with the rest of the players."}
           </p>
           <Link
