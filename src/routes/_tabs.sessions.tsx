@@ -15,6 +15,7 @@ import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
 import { Search, MapPinned, Loader2, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listNearbySessions } from "@/lib/sessions.functions";
+import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
 import { useGeoStore } from "@/lib/geo";
 import { useDistanceStore } from "@/lib/distance";
 import { supabase } from "@/integrations/supabase/client";
