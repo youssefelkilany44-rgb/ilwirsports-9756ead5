@@ -147,9 +147,12 @@ function SessionsMapPage() {
     setWhen("any");
   };
 
+  const barakahMode = useAppBarakah();
+
   return (
     <motion.div
       className="fixed inset-0 z-[60] bg-onyx"
+      data-barakah-map={barakahMode ? "on" : "off"}
       initial={{ opacity: 0, scale: 1.04, filter: "blur(8px)" }}
       animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
       exit={{ opacity: 0, scale: 1.02, filter: "blur(6px)" }}
