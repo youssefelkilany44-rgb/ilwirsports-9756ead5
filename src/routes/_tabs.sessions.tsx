@@ -87,6 +87,16 @@ function SessionsPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/sessions" });
   const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = search;
+  const activeTab: SessionTab = (TAB_VALUES as readonly string[]).includes(search.tab ?? "")
+    ? (search.tab as SessionTab)
+    : "nearby";
+  const setActiveTab = (t: SessionTab) => {
+    void navigate({
+      search: (prev: any) => ({ ...prev, tab: t === "nearby" ? undefined : t }),
+      replace: true,
+      resetScroll: false,
+    });
+  };
 
   // Hydrate persisted filter state once (URL > localStorage > defaults).
   const initial = useMemo(() => {
