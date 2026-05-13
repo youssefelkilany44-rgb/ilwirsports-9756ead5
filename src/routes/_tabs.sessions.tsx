@@ -70,6 +70,19 @@ const FEE_OPTIONS = [
   { v: "paid", label: "Paid" },
 ] as const;
 
+const SESSION_TABS = [
+  { v: "active", label: "Active" },
+  { v: "upcoming", label: "Upcoming" },
+  { v: "hosting", label: "Hosting" },
+  { v: "invited", label: "Invited" },
+  { v: "pending", label: "Pending Approval" },
+  { v: "completed", label: "Completed" },
+  { v: "nearby", label: "Nearby" },
+  { v: "archived", label: "Archived" },
+] as const;
+type SessionTab = (typeof SESSION_TABS)[number]["v"];
+const TAB_VALUES = SESSION_TABS.map((t) => t.v) as readonly SessionTab[];
+
 function SessionsPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/sessions" });
