@@ -270,9 +270,17 @@ export function SessionDetailPage() {
       }
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       if (r?.status === "waitlist") {
-        setJoinedScene("waitlist");
+        toast.success("Waitlisted — we'll ping you the moment a spot opens.");
+        navigate({
+          to: "/sessions/mine",
+          search: { tab: "upcoming", highlight: sessionId },
+        });
       } else {
-        setJoinedScene("joined");
+        toast.success("Bismillah — your spot is locked.");
+        navigate({
+          to: "/sessions/mine",
+          search: { tab: "active", highlight: sessionId },
+        });
       }
     } catch (e: any) {
       // Roll back optimistic update.
