@@ -128,8 +128,10 @@ function ChatPage() {
         return;
       }
 
-      // Hard gate: past or cancelled sessions cannot access chat, even via
-      // direct URL. Mirrors the detail page's `isPastSession` rule.
+      // Past = explicitly cancelled/completed, or end time (or +3h fallback)
+      // is behind us. After a session is past, chat stays open for a 24h
+      // grace window so players can wrap up; once the grace expires the chat
+      // is closed (read-only history view via the locked screen below).
       const startMs = s.start_at ? new Date(s.start_at).getTime() : 0;
       const endMs = s.end_at
         ? new Date(s.end_at).getTime()
@@ -137,9 +139,17 @@ function ChatPage() {
       const isCancelled = s.status === "cancelled";
       const isPast =
         isCancelled || s.status === "completed" || (endMs > 0 && Date.now() > endMs);
-      if (isPast) {
+      const chatCloseAtMs = isPast ? endMs + CHAT_GRACE_MS : Number.POSITIVE_INFINITY;
+      if (isPast && Date.now() >= chatCloseAtMs) {
         setSessionTitle(s.title ?? "Session Chat");
         setClosedReason(isCancelled ? "cancelled" : "ended");
+        setSessionMeta((prev) => ({
+          ...prev,
+          start_at: s.start_at ?? null,
+          end_at: s.end_at ?? null,
+          status: s.status ?? null,
+          host_id: s.host_id ?? null,
+        }));
         setAllowed(false);
         setLoading(false);
         return;
