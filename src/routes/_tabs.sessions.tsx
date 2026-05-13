@@ -918,6 +918,11 @@ function SessionRow({
           <HostingBadge />
         </span>
       )}
+      {isPast && dateTimeLabel && (
+        <span className="pointer-events-none absolute left-3 bottom-3 z-30 max-w-[calc(100%-1.5rem)] truncate rounded-full bg-zinc-800/80 px-2.5 py-1 text-[10px] font-medium tracking-wide text-zinc-300 ring-1 ring-zinc-600/40 backdrop-blur-sm">
+          {dateTimeLabel}
+        </span>
+      )}
       {chatEligible && !isPast && (
         <>
           {/* Full-card overlay link: tapping any row routes to the session
