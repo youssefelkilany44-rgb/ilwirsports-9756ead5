@@ -117,9 +117,32 @@ function ChatPage() {
 
       const { data: s } = await supabase
         .from("sessions")
-        .select("id, title, host_id, start_at, venue_name, status")
+        .select("id, title, host_id, start_at, end_at, venue_name, status")
         .eq("id", sessionId)
         .maybeSingle();
+      if (!active) return;
+      if (!s) {
+        setAllowed(false);
+        setLoading(false);
+        return;
+      }
+
+      // Hard gate: past or cancelled sessions cannot access chat, even via
+      // direct URL. Mirrors the detail page's `isPastSession` rule.
+      const startMs = s.start_at ? new Date(s.start_at).getTime() : 0;
+      const endMs = s.end_at
+        ? new Date(s.end_at).getTime()
+        : startMs + 3 * 60 * 60 * 1000;
+      const isCancelled = s.status === "cancelled";
+      const isPast =
+        isCancelled || s.status === "completed" || (endMs > 0 && Date.now() > endMs);
+      if (isPast) {
+        setSessionTitle(s.title ?? "Session Chat");
+        setClosedReason(isCancelled ? "cancelled" : "ended");
+        setAllowed(false);
+        setLoading(false);
+        return;
+      }
       if (!active) return;
       if (!s) {
         setAllowed(false);
