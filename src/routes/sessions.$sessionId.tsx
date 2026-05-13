@@ -107,7 +107,9 @@ export function SessionDetailPage() {
   const [hostOpsNavigating, setHostOpsNavigating] = useState(false);
   const [hostOpsError, setHostOpsError] = useState<string | null>(null);
   const [showPrivacy, setShowPrivacy] = useState(false);
-  const [joinedScene, setJoinedScene] = useState<"joined" | "waitlist" | null>(null);
+  const [joinedScene, setJoinedScene] = useState<"joined-free" | "waitlist" | null>(null);
+  const [paymentHighlight, setPaymentHighlight] = useState(false);
+  const paymentSectionRef = useRef<HTMLElement | null>(null);
   
 
   const redeem = useServerFn(redeemSessionInvite);
