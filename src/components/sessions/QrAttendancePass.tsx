@@ -83,15 +83,35 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
     };
   }, [me, sessionId, refetch, qc]);
 
-  // ───── XP celebration trigger on status flip
+  // ───── XP celebration trigger on status flip + analytics for unlocks
   const [celebrate, setCelebrate] = useState(false);
   const prevAttendedRef = useRef<boolean | null>(null);
+  const prevUnlockedRef = useRef<boolean | null>(null);
   useEffect(() => {
     if (!data) return;
-    const prev = prevAttendedRef.current;
-    if (prev === false && data.attended) setCelebrate(true);
+    const prevAttended = prevAttendedRef.current;
+    if (prevAttended === false && data.attended) {
+      setCelebrate(true);
+      trackOnce(`xp_granted:${sessionId}`, "xp_granted", {
+        session_id: sessionId,
+        source: "attendance",
+        amount: 20,
+      });
+    }
     prevAttendedRef.current = data.attended;
-  }, [data]);
+
+    const prevUnlocked = prevUnlockedRef.current;
+    if (prevUnlocked === false && data.unlocked) {
+      trackOnce(`qr_unlocked:${sessionId}`, "qr_unlocked", {
+        session_id: sessionId,
+        reason: (data as any).reason ?? null,
+      });
+      trackOnce(`chat_unlocked:${sessionId}`, "chat_unlocked", {
+        session_id: sessionId,
+      });
+    }
+    prevUnlockedRef.current = data.unlocked;
+  }, [data, sessionId]);
 
   // ───── Auto-rotate the credential when TTL expires (live countdown)
   useEffect(() => {
