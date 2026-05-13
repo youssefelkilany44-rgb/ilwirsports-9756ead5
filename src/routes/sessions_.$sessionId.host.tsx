@@ -77,10 +77,11 @@ function HostDashboard() {
   const routeContext = Route.useRouteContext() as { hostAccessError?: string | null };
   const hostAccessError = routeContext.hostAccessError ?? null;
   const fn = useServerFn(getHostDashboard);
+  const queryClient = useQueryClient();
   const { data, isLoading, error } = useQuery({
     queryKey: ["host-dashboard", sessionId],
     queryFn: () => fn({ data: { session_id: sessionId } }),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
     retry: false,
     enabled: !hostAccessError,
   });
@@ -88,6 +89,62 @@ function HostDashboard() {
   const [tab, setTab] = useState<"overview" | "people" | "xp" | "polls">(
     "overview",
   );
+
+  // Realtime: refresh dashboard the moment a scan, payment, or audit lands.
+  useEffect(() => {
+    if (hostAccessError) return;
+    const invalidate = () => {
+      queryClient.invalidateQueries({
+        queryKey: ["host-dashboard", sessionId],
+      });
+    };
+    const channel = supabase
+      .channel(`host-dash:${sessionId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_participants",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        invalidate,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "xp_events",
+          filter: `ref_id=eq.${sessionId}`,
+        },
+        invalidate,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "participant_payments",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        invalidate,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "attendance_audit_log",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        invalidate,
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [sessionId, hostAccessError, queryClient]);
 
   useEffect(() => {
     if (!error) return;
