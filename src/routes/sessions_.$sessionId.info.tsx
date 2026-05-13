@@ -310,7 +310,15 @@ function SessionInfoPage() {
 
   const isLive = session.status === "live";
   const isCompleted = session.status === "completed";
+  const isCancelled = session.status === "cancelled";
   const startMs = session.start_at ? new Date(session.start_at).getTime() : null;
+  const endMs = session.end_at ? new Date(session.end_at).getTime() : null;
+  // Past = explicitly cancelled/completed, or end time (or +3h fallback) is behind us.
+  // Disables join/leave actions while keeping the detail view readable.
+  const isPastSession =
+    isCancelled ||
+    isCompleted ||
+    (endMs ? Date.now() > endMs : startMs ? Date.now() > startMs + 3 * 60 * 60 * 1000 : false);
   const diffMs = startMs ? startMs - now : null;
   const countdown = formatCountdown(diffMs);
   const dateStr = session.start_at
