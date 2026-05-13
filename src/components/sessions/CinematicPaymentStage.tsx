@@ -30,6 +30,7 @@ import {
   requestRefund,
   submitReceipt,
 } from "@/lib/payments-flow.functions";
+import { isAllowedImage, sha256OfFile } from "@/lib/payment-image-utils";
 
 type Props = {
   sessionId: string;
