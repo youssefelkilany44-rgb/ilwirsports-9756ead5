@@ -1173,52 +1173,61 @@ function ChatPage() {
             </div>
           )}
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void send();
-            }}
-            className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+10px)]"
-          >
-            <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 backdrop-blur-xl shadow-[0_10px_40px_-20px_rgba(0,0,0,0.6)]">
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 -z-10 rounded-2xl opacity-60"
-                style={{
-                  background:
-                    "radial-gradient(60% 100% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 14%, transparent), transparent 70%)",
-                }}
-              />
-              <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
-              <input
-                value={text}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  broadcastTyping();
-                }}
-                placeholder={isLive ? "Talk to the squad — they're live" : "Send a message…"}
-                maxLength={2000}
-                className="flex-1 bg-transparent px-2 py-2.5 text-sm text-pearl placeholder:text-mist/70 focus:outline-none"
-              />
-              {text.trim() ? (
-                <motion.button
-                  whileTap={{ scale: 0.92 }}
-                  type="submit"
-                  disabled={sending}
-                  className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm disabled:opacity-50"
-                  aria-label="Send"
-                >
-                  {sending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Send className="h-4 w-4" strokeWidth={2.6} />
-                  )}
-                </motion.button>
-              ) : (
-                <RecorderButton onRecorded={sendVoice} disabled={!meId} />
-              )}
+          {readOnly ? (
+            <div className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+10px)]">
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-center text-[11px] font-bold uppercase tracking-[0.22em] text-mist backdrop-blur-xl">
+                <Lock className="h-3.5 w-3.5" />
+                Chat closed — read-only history
+              </div>
             </div>
-          </form>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send();
+              }}
+              className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+10px)]"
+            >
+              <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 backdrop-blur-xl shadow-[0_10px_40px_-20px_rgba(0,0,0,0.6)]">
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 -z-10 rounded-2xl opacity-60"
+                  style={{
+                    background:
+                      "radial-gradient(60% 100% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 14%, transparent), transparent 70%)",
+                  }}
+                />
+                <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
+                <input
+                  value={text}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    broadcastTyping();
+                  }}
+                  placeholder={isLive ? "Talk to the squad — they're live" : "Send a message…"}
+                  maxLength={2000}
+                  className="flex-1 bg-transparent px-2 py-2.5 text-sm text-pearl placeholder:text-mist/70 focus:outline-none"
+                />
+                {text.trim() ? (
+                  <motion.button
+                    whileTap={{ scale: 0.92 }}
+                    type="submit"
+                    disabled={sending}
+                    className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm disabled:opacity-50"
+                    aria-label="Send"
+                  >
+                    {sending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" strokeWidth={2.6} />
+                    )}
+                  </motion.button>
+                ) : (
+                  <RecorderButton onRecorded={sendVoice} disabled={!meId} />
+                )}
+              </div>
+            </form>
+          )}
         </>
       )}
       {/* unused import suppression */}
