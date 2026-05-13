@@ -69,6 +69,8 @@ const SessionInput = z.object({
   play_format: z.string().max(20).optional().nullable(),
   photographer: z.boolean().optional().default(false),
   payment_qr_url: z.string().url().max(2048).optional().nullable(),
+  // Set true client-side only after a QR was actually decoded from the upload.
+  payment_qr_verified: z.boolean().optional().default(false),
 });
 
 export const createSession = createServerFn({ method: "POST" })
