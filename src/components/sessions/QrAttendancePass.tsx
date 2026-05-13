@@ -196,6 +196,8 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
           track("pending_status_refresh", {
             session_id: sessionId,
             reason: data.reason,
+            __dedupe_key: `${sessionId}:${data.reason ?? "unknown"}`,
+            __dedupe_ms: 2000,
           });
           attemptRef.current = 0;
           refetch();
