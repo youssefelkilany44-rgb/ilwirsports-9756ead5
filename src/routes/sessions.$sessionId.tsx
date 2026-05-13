@@ -1,4 +1,5 @@
 import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
+import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -57,7 +58,7 @@ import { Sparkles as SparklesIcon } from "lucide-react";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function SessionDetailUnavailable({ message }: { message: string }) {
+function SessionDetailUnavailable({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+2rem)]">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
@@ -73,9 +74,20 @@ function SessionDetailUnavailable({ message }: { message: string }) {
           </div>
           <h2 className="mt-4 font-display text-xl font-bold text-pearl">Session not ready</h2>
           <p className="mt-2 text-sm leading-relaxed text-mist">{message}</p>
-          <Link to="/sessions" className="mt-5 inline-flex rounded-full bg-primary px-5 py-2 text-sm font-bold uppercase tracking-[0.18em] text-primary-foreground">
-            Back to sessions
-          </Link>
+          <div className="mt-5 flex flex-col items-center gap-2">
+            {onRetry ? (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="inline-flex rounded-full bg-primary px-5 py-2 text-sm font-bold uppercase tracking-[0.18em] text-primary-foreground"
+              >
+                Try again
+              </button>
+            ) : null}
+            <Link to="/sessions" className="inline-flex rounded-full border border-border px-5 py-2 text-sm font-bold uppercase tracking-[0.18em] text-pearl">
+              Back to sessions
+            </Link>
+          </div>
         </div>
       </main>
     </div>
@@ -98,6 +110,26 @@ export const Route = createFileRoute("/sessions/$sessionId")({
 });
 
 export function SessionDetailPage() {
+  return (
+    <ReportingErrorBoundary
+      source="session-detail"
+      fallback={({ error, reset }) => (
+        <SessionDetailUnavailable
+          message={
+            error?.message
+              ? `Something went wrong loading this session: ${error.message}`
+              : "Something went wrong loading this session. Please try again."
+          }
+          onRetry={reset}
+        />
+      )}
+    >
+      <SessionDetailPageInner />
+    </ReportingErrorBoundary>
+  );
+}
+
+function SessionDetailPageInner() {
   const { sessionId } = Route.useParams();
   const { invite } = Route.useSearch();
   const navigate = useNavigate();
