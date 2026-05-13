@@ -310,7 +310,15 @@ function SessionInfoPage() {
 
   const isLive = session.status === "live";
   const isCompleted = session.status === "completed";
+  const isCancelled = session.status === "cancelled";
   const startMs = session.start_at ? new Date(session.start_at).getTime() : null;
+  const endMs = (session as any).end_at ? new Date((session as any).end_at).getTime() : null;
+  // Past = explicitly cancelled/completed, or end time (or +3h fallback) is behind us.
+  // Disables join/leave actions while keeping the detail view readable.
+  const isPastSession =
+    isCancelled ||
+    isCompleted ||
+    (endMs ? Date.now() > endMs : startMs ? Date.now() > startMs + 3 * 60 * 60 * 1000 : false);
   const diffMs = startMs ? startMs - now : null;
   const countdown = formatCountdown(diffMs);
   const dateStr = session.start_at
@@ -674,8 +682,8 @@ function SessionInfoPage() {
         </motion.div>
       </main>
 
-      {/* Sticky join/leave action bar */}
-      {!isCompleted && (
+      {/* Sticky join/leave action bar — hidden entirely once the session is past or cancelled. */}
+      {!isPastSession && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-background/85 px-4 py-3 backdrop-blur-2xl">
           <div className="mx-auto flex max-w-screen-md items-center gap-2">
             <motion.button
@@ -723,6 +731,16 @@ function SessionInfoPage() {
                 {isFull ? "Session full · Join waitlist" : "Join session"}
               </motion.button>
             )}
+          </div>
+        </div>
+      )}
+      {isPastSession && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-background/85 px-4 py-3 backdrop-blur-2xl">
+          <div
+            className="mx-auto flex max-w-screen-md items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-mist"
+            aria-live="polite"
+          >
+            {isCancelled ? "Session cancelled" : "Session ended"}
           </div>
         </div>
       )}
