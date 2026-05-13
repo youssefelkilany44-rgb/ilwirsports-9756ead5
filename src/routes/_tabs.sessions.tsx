@@ -340,9 +340,8 @@ function SessionsPage() {
     };
   }, [sportId, fee, when, query, radiusKm, geo.lat, geo.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Grouped "my sessions" query — drives every tab except Nearby.
+  // Grouped "my sessions" query — drives My Sessions tab.
   const fetchGrouped = useServerFn(listMySessionsGrouped);
-  const isMineTab = activeTab !== "nearby";
   const { data: grouped, isLoading: groupedLoading } = useQuery({
     queryKey: ["my-sessions-grouped"],
     queryFn: async () => {
@@ -377,22 +376,39 @@ function SessionsPage() {
       }
       return true;
     });
+    let sorted = filtered;
     if (sortMode === "nearest") {
-      // Sessions without a known distance fall to the bottom so users always
-      // see geo-localized results first when they pick "Nearest".
-      return [...filtered].sort((a, b) => {
+      sorted = [...filtered].sort((a, b) => {
         const da = a.distance_km ?? Number.POSITIVE_INFINITY;
         const db = b.distance_km ?? Number.POSITIVE_INFINITY;
         return da - db;
       });
     }
-    return filtered;
-  }, [data, skill, gender, visibility, barakah, liveOnly, sortMode]);
+    // Trending sub-tab: sort by joined_count desc client-side.
+    if (!isMineTab && subTab === "trending") {
+      sorted = [...sorted].sort(
+        (a, b) => (b.joined_count ?? 0) - (a.joined_count ?? 0),
+      );
+    }
+    return sorted;
+  }, [data, skill, gender, visibility, barakah, liveOnly, sortMode, isMineTab, subTab]);
 
   const mineList = useMemo<any[]>(() => {
     if (!isMineTab || !grouped) return [];
-    return (grouped[activeTab] ?? []) as any[];
-  }, [isMineTab, grouped, activeTab]);
+    if (subTab === "active") return (grouped.active ?? []) as any[];
+    // "all" — merge active + upcoming + hosting + invited, dedupe by id.
+    const seen = new Set<string>();
+    const merged: any[] = [];
+    for (const bucket of ["active", "upcoming", "hosting", "invited"] as const) {
+      for (const s of (grouped[bucket] ?? []) as any[]) {
+        if (s?.id && !seen.has(s.id)) {
+          seen.add(s.id);
+          merged.push(s);
+        }
+      }
+    }
+    return merged;
+  }, [isMineTab, grouped, subTab]);
 
   const displayList = isMineTab ? mineList : list;
 
