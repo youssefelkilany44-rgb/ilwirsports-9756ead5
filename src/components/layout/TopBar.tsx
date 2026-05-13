@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { listMyAccessRequests } from "@/lib/sessions.functions";
 
 export function TopBar() {
-  const { barakah, toggleBarakah } = useApp();
+  const { barakah, toggleBarakah, barakahIntensity, cycleBarakahIntensity } = useApp();
   const { user } = useAuth();
   const listFn = useServerFn(listMyAccessRequests);
   const { data: notifData } = useQuery({
