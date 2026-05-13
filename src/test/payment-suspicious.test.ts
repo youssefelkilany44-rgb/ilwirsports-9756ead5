@@ -4,7 +4,7 @@ import { isSuspicious, buildHashCounts } from "@/lib/payment-suspicious";
 const HASH_A = "a".repeat(64);
 const HASH_B = "b".repeat(64);
 
-function row(overrides: Record<string, any> = {}) {
+function row(overrides: Record<string, any> = {}): Record<string, any> {
   return {
     method: "upload",
     status: "pending",
