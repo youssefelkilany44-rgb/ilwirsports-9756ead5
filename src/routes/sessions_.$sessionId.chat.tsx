@@ -925,6 +925,23 @@ function ChatPage() {
         </div>
       ) : (
         <>
+          {readOnly && chatCloseAtMs != null && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mx-4 mt-3 flex flex-col gap-0.5 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 text-center"
+            >
+              <span className="inline-flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl">
+                <Lock className="h-3 w-3 text-mist" />
+                {closingReason === "cancelled"
+                  ? "Read-only — session cancelled"
+                  : "Read-only — session ended"}
+              </span>
+              <span className="text-[11px] text-mist">
+                Chat closed at {formatCloseAt(chatCloseAtMs)}. Transcript stays for the squad.
+              </span>
+            </div>
+          )}
           {inGrace && chatCloseAtMs != null && (
             <div
               role="status"
