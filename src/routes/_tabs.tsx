@@ -13,6 +13,11 @@ export const Route = createFileRoute("/_tabs")({
     if (!data.session) {
       throw redirect({ to: "/login" });
     }
+    // Enforce email verification before granting app access.
+    if (!data.session.user.email_confirmed_at) {
+      await supabase.auth.signOut();
+      throw redirect({ to: "/login" });
+    }
   },
   component: TabsLayout,
   pendingComponent: () => (

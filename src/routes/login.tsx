@@ -1,11 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Loader2, Mail, Lock, User, Check } from "lucide-react";
+import { Loader2, Mail, Lock, User, Check, MailCheck, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { toast } from "sonner";
-import { signInSchema, signUpSchema } from "@/lib/validators/auth";
+import { signInSchema, signUpSchema, emailSchema } from "@/lib/validators/auth";
 
 type Tab = "signin" | "signup";
 
@@ -18,6 +18,9 @@ function LoginPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("signin");
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [signupSentTo, setSignupSentTo] = useState<string | null>(null);
 
   // shared
   const [email, setEmail] = useState("");
@@ -27,7 +30,8 @@ function LoginPage() {
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      if (session) navigate({ to: "/" });
+      // Only redirect if user has verified their email.
+      if (session?.user?.email_confirmed_at) navigate({ to: "/" });
     });
     return () => sub.subscription.unsubscribe();
   }, [navigate]);
@@ -44,14 +48,42 @@ function LoginPage() {
     setBusy(false);
   };
 
+  const resendVerification = async () => {
+    const target = unverifiedEmail ?? email;
+    const parsed = emailSchema.safeParse(target);
+    if (!parsed.success) return toast.error("Enter a valid email first.");
+    setResending(true);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: parsed.data,
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    });
+    setResending(false);
+    if (error) return toast.error(error.message);
+    toast.success(`Verification email resent to ${parsed.data}.`);
+  };
+
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = signInSchema.safeParse({ email, password });
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword(parsed.data);
+    const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
     setBusy(false);
-    if (error) toast.error(error.message);
+    if (error) {
+      const msg = error.message?.toLowerCase() ?? "";
+      if (msg.includes("not confirmed") || msg.includes("not verified") || msg.includes("email_not_confirmed")) {
+        setUnverifiedEmail(parsed.data.email);
+        toast.error("Please verify your email to sign in.");
+        return;
+      }
+      return toast.error(error.message);
+    }
+    if (data.user && !data.user.email_confirmed_at) {
+      setUnverifiedEmail(parsed.data.email);
+      await supabase.auth.signOut();
+      toast.error("Please verify your email to continue.");
+    }
   };
 
   const handleSignUp = async (e: React.FormEvent) => {
@@ -60,7 +92,7 @@ function LoginPage() {
     const parsed = signUpSchema.safeParse({ email, password, displayName });
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     setBusy(true);
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: parsed.data.email,
       password: parsed.data.password,
       options: {
@@ -70,6 +102,13 @@ function LoginPage() {
     });
     setBusy(false);
     if (error) return toast.error(error.message);
+    // If a session came back (auto-confirm enabled), keep them signed in;
+    // the auth listener will route once email_confirmed_at is set.
+    if (data.user && !data.user.email_confirmed_at) {
+      // Ensure no half-authenticated session can bypass verification.
+      await supabase.auth.signOut();
+    }
+    setSignupSentTo(parsed.data.email);
     toast.success("Check your email to verify your account.");
   };
 
@@ -159,6 +198,67 @@ function LoginPage() {
             </button>
           ))}
         </div>
+
+        <AnimatePresence>
+          {unverifiedEmail && (
+            <motion.div
+              initial={{ opacity: 0, y: -6, height: 0 }}
+              animate={{ opacity: 1, y: 0, height: "auto" }}
+              exit={{ opacity: 0, y: -6, height: 0 }}
+              transition={{ duration: 0.22 }}
+              className="mt-4 overflow-hidden rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3"
+            >
+              <div className="flex items-start gap-2.5">
+                <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                <div className="flex-1 text-[12px] leading-relaxed text-pearl">
+                  Verify <span className="font-semibold text-amber-200">{unverifiedEmail}</span> to sign in.
+                  <button
+                    type="button"
+                    onClick={resendVerification}
+                    disabled={resending}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-100 transition-colors hover:bg-amber-400/20 disabled:opacity-60"
+                  >
+                    {resending ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                    Resend verification
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {signupSentTo && !unverifiedEmail && (
+            <motion.div
+              initial={{ opacity: 0, y: -6, height: 0 }}
+              animate={{ opacity: 1, y: 0, height: "auto" }}
+              exit={{ opacity: 0, y: -6, height: 0 }}
+              transition={{ duration: 0.22 }}
+              className="mt-4 overflow-hidden rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3"
+            >
+              <div className="flex items-start gap-2.5">
+                <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />
+                <div className="flex-1 text-[12px] leading-relaxed text-pearl">
+                  We sent a verification link to{" "}
+                  <span className="font-semibold text-emerald-glow">{signupSentTo}</span>. Open it to activate
+                  your account.
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUnverifiedEmail(signupSentTo);
+                      void resendVerification();
+                    }}
+                    disabled={resending}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-100 transition-colors hover:bg-emerald-400/20 disabled:opacity-60"
+                  >
+                    {resending ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                    Resend email
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <AnimatePresence mode="wait">
           <motion.div
