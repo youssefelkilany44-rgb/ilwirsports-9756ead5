@@ -9,14 +9,17 @@ type RedirectThrown = {
   to?: string;
   search?: Record<string, unknown>;
   replace?: boolean;
+  options?: { to?: string; search?: Record<string, unknown>; replace?: boolean };
 };
 
-function runBeforeLoad(search: Record<string, unknown>): RedirectThrown {
+function runBeforeLoad(search: Record<string, unknown>): { to?: string; search?: Record<string, unknown>; replace?: boolean } {
   const beforeLoad = (Route.options as unknown as { beforeLoad: (ctx: { search: Record<string, unknown> }) => void }).beforeLoad;
   try {
     beforeLoad({ search });
   } catch (thrown) {
-    return thrown as RedirectThrown;
+    const t = thrown as RedirectThrown;
+    // TanStack's redirect() may expose target on the thrown object directly or under `options`
+    return { to: t.to ?? t.options?.to, search: t.search ?? t.options?.search, replace: t.replace ?? t.options?.replace };
   }
   throw new Error("beforeLoad did not redirect");
 }
