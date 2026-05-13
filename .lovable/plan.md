@@ -1,106 +1,102 @@
+## Goal
 
-# Add a dedicated Hosting tab inside My Sessions
+Make global Barakah Mode (`useApp(s => s.barakah)`) the master switch that turns the **Sessions tab** (and its map + FAB) into a visibly cinematic, premium, sporty atmosphere. When OFF, keep the current cleaner look. Frontend/presentation only — no business logic, no data shape, no new routes.
 
-Scope: only `src/routes/_tabs.sessions.tsx` plus one tiny badge component. Cards, layout, sport row, primary segmented, nearby tab, and host creation flow are untouched. No backend changes — `listMySessionsGrouped` already returns `active`, `upcoming`, `hosting`, `invited`, `completed`, `archived`.
-
----
-
-## 1. Sub-tab model
-
-In `_tabs.sessions.tsx`, replace:
-
-```ts
-const MINE_SUBS = [
-  { value: "active", label: "Active" },
-  { value: "all",    label: "All" },
-];
-type MineSub = "active" | "all";
-```
-
-with:
-
-```ts
-const MINE_SUBS = [
-  { value: "active",  label: "Active" },
-  { value: "hosting", label: "Hosting" },
-  { value: "history", label: "History" },
-];
-type MineSub = "active" | "hosting" | "history";
-```
-
-Update the `subTab` derivation (line 85-87) and the `setSubTab` URL contract accordingly. Default remains `active`. Stale `?sub=all` from old links falls back to `active`.
-
-The pill row already uses `Segmented`-style markup with the shared `layoutId="sub-pill"` indicator (lines 600-617), so the third pill animates in for free with the existing emerald glow + spring transition.
-
-## 2. Bucket mapping (drives `mineList`)
-
-Replace the current `mineList` memo (lines 396-411) with a switch on the new `subTab`:
-
-| Sub-tab  | Source buckets                                  |
-|----------|-------------------------------------------------|
-| active   | `active` ∪ `upcoming` ∪ `invited` (dedupe by id) |
-| hosting  | `hosting` (already includes upcoming + live hosted; sorted asc by `start_at`) |
-| history  | `completed` ∪ `archived`, sorted by `start_at` desc, plus past joined sessions already living in `completed` |
-
-`hosting` rows in `listMySessionsGrouped` come from `sessions.host_id = userId`, so any newly created or edited session shows up after the next query refresh. The existing realtime invalidation block already invalidates `["my-sessions-grouped"]` on participant changes; we'll add a lightweight realtime listener on `sessions` rows where `host_id = me` (postgres_changes filter) so create / edit / cancel propagate live without manual refetch. If a generic invalidate is simpler, we'll just listen to any row in `sessions` for the current user and call `qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] })`.
-
-## 3. HOSTING badge on cards
-
-Cards are not redesigned. We add a tiny absolute-positioned chip rendered as a sibling overlay inside the existing `SessionRow` (lines 769-804), only when `s.is_host === true` OR the session is rendered inside the Hosting sub-tab.
-
-New file: `src/components/sessions/HostingBadge.tsx` — a 22px-tall pill, uppercase 10px tracking, emerald glow background with a subtle gold hairline outline, positioned `top-3 left-3` over the card image. Pure presentation, uses existing tokens (`--emerald-glow`, `--gold`, `glow-emerald-sm`).
-
-```tsx
-<span className="rounded-full border border-[color:color-mix(in_oklab,var(--gold)_55%,transparent)] bg-emerald-core/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow shadow-[0_0_14px_-4px_var(--emerald-glow)]">
-  Hosting
-</span>
-```
-
-In `SessionRow`, render it inside a non-interactive wrapper above the link overlay so taps still route to the detail page.
-
-## 4. Hosting empty state
-
-Reuse the existing `tabCopy` map in `SessionsList` (lines 966-974). Add/replace:
-
-```ts
-hosting: {
-  title: "Bring athletes together.",
-  description: "You haven’t hosted a session yet.",
-},
-history: {
-  title: "Your history is empty",
-  description: "Completed and past sessions will live here.",
-},
-```
-
-The CTA already links to `/sessions/new` (host creation flow) — no change needed; just ensure the button label reads "Host Session" when `emptyTab === "hosting"`. Pass an optional `actionLabel` through `SessionsList`.
-
-## 5. Animations
-
-Wrap the sub-tab content area in `<AnimatePresence mode="wait">` with a `motion.div` keyed on `subTab` doing a 180ms `opacity + y:6` fade. Sub-pill indicator already animates via `layoutId="sub-pill"` (springSoft). No other motion changes — the directive forbids broader redesign.
-
-## 6. Smart behavior
-
-- New session → after `/sessions/new` create, the existing flow already invalidates `["my-sessions-grouped"]`; since `hosting` reads from that bucket, the new card appears immediately on tab return.
-- Edit/cancel hosted session → handled by the new `sessions` realtime listener (Section 2).
-- Cancelled hosted session moves from Hosting → History (because `archived` flows into `history`).
+> Note: there's already a per-user filter named `barakah` inside `SessionsFilterSheet` (prayer-break friendly). That stays untouched and is unrelated to the global mode being targeted here.
 
 ---
 
-## Files
+## Where the work lands
 
-Edit:
-- `src/routes/_tabs.sessions.tsx` — sub-tab list, `mineList` memo, `SessionsList` empty copy + optional action label, badge render in `SessionRow`, optional realtime hook on hosted sessions.
+```text
+src/styles.css                                   tokens + keyframes + .barakah-sessions scope
+src/components/barakah/BarakahBackdrop.tsx       intensify when on /sessions; layered glows
+src/components/barakah/SessionsBarakahAura.tsx   NEW — sessions-only ambient layer (stadium light sweep, drifting motes, emerald haze)
+src/routes/_tabs.sessions.tsx                    add `data-barakah` scope wrapper, mount aura, upgrade search/tabs/list motion when on
+src/routes/sessions.map.tsx                      cinematic dark map filter + glowing pin pulse + smoother transitions when on
+src/components/sessions/SessionMapView.tsx       add CSS class hook on container so map tiles get the cinematic filter; pin pulse rings
+src/components/sessions/SessionsCreateFab.tsx    breathing emerald glow + float idle when on
+src/components/cards/PremiumSessionCard.tsx      opt-in `data-barakah` styles: breathing border, sweep highlight on live/hosting cards
+```
 
-Create:
-- `src/components/sessions/HostingBadge.tsx` — 30-line presentational chip.
+No files added besides `SessionsBarakahAura.tsx`. No backend, no schema, no new routes.
 
-Untouched:
-- `PremiumSessionCard`, primary segmented, sport row, nearby flow, filter sheet, host creation flow, theme tokens, bottom nav.
+---
 
-## Out of scope (per directive)
+## Plan
 
-- New host creation flow.
-- Card redesign.
-- Sessions layout redesign.
-- Any change to nearby tab, filters, or backend functions.
+### 1. CSS tokens, keyframes, scoped styles (`src/styles.css`)
+
+Add a sessions-scoped block gated by both `.barakah` (global mode) and `[data-barakah-scope="sessions"]` (sessions tree wrapper) so effects never leak into other tabs.
+
+- New keyframes: `barakah-drift`, `barakah-sweep`, `barakah-breathe-border`, `barakah-pin-pulse`, `barakah-shine`, `barakah-haze`.
+- New tokens: `--barakah-glow-soft`, `--barakah-glow-strong`, `--barakah-tile-filter` (e.g. `saturate(0.85) brightness(0.78) contrast(1.05) hue-rotate(-6deg)`).
+- New utilities: `.barakah-aura`, `.barakah-card-breathe`, `.barakah-shine`, `.barakah-pin`, `.barakah-fab-pulse`.
+- Wrap all motion in `@media (prefers-reduced-motion: reduce) { animation: none }`.
+- Smooth scroll: `[data-barakah-scope="sessions"].on { scroll-behavior: smooth; }` plus `overscroll-behavior: contain` for the list virtualizer container.
+
+### 2. Sessions scope wrapper (`_tabs.sessions.tsx`)
+
+- Read `const barakah = useApp(s => s.barakah)`.
+- Wrap the page root in `<div data-barakah-scope="sessions" data-barakah={barakah ? "on" : "off"} className={cn("relative", barakah && "barakah-on")}>`.
+- Mount `<SessionsBarakahAura />` (renders only when `barakah` is true) just inside the wrapper, behind content (`z-0`, content `z-10`).
+- Search bar: when `barakah`, add `barakah-shine` overlay + slow ambient glow ring (no change when off).
+- Sport chips + Segmented + sub-pills: when `barakah`, swap transition to `transitions.springSoft` and bump pill glow (`glow-emerald-md` instead of sm).
+- Tab transition `<AnimatePresence>`: when `barakah`, increase duration to 0.32s with spring + slight blur in/out for cinematic feel.
+- Pass `barakah` to `PremiumSessionCard` via a `cinematic` prop OR rely on ancestor `data-barakah` selector (prefer the latter — zero prop plumbing).
+
+### 3. New `SessionsBarakahAura.tsx`
+
+Sessions-only ambient layer (separate from `BarakahBackdrop` so we don't change global feel for other tabs):
+
+- Two large radial emerald gradients, one anchored top-left, one bottom-right, animated very slowly via `barakah-drift` (40–60s).
+- A faint diagonal "stadium light" sweep using a wide gradient stripe at ~12% opacity, animated with `barakah-sweep` (18s).
+- 14–22 motion particles using existing `ilwir-float`, slightly larger/brighter.
+- Pure CSS, `pointer-events-none`, `position: absolute; inset: 0`, GPU transforms only.
+- Memoize particle array; mount/unmount with framer's `AnimatePresence` for the magical on/off transition (fade + scale).
+
+### 4. Card energy (`PremiumSessionCard.tsx`)
+
+Use ancestor selector `[data-barakah-scope="sessions"][data-barakah="on"] .premium-session-card` in styles.css to apply:
+- Breathing border via `barakah-breathe-border` (animates `box-shadow` between `--glow-emerald-sm` and `--glow-emerald-md`, 4.5s ease-in-out infinite).
+- Diagonal shine sweep on `:hover` and on cards marked `[data-state="live"]` or `[data-host="true"]`.
+- Slightly stronger depth shadow.
+
+Add `data-state` / `data-host` attributes in the card render (single line each). No layout changes, no redesign.
+
+### 5. FAB pulse (`SessionsCreateFab.tsx` + `FloatingActionButton.tsx`)
+
+- Read global `barakah`; pass `className="barakah-fab-pulse"` when on.
+- `.barakah-fab-pulse` adds layered breathing emerald box-shadow + 0.5px float (`translateY` 0 → -2px) at 3.2s.
+- Tap motion already exists — keep.
+
+### 6. Map cinematic mode (`sessions.map.tsx` + `SessionMapView.tsx`)
+
+- `SessionMapView` accepts existing props; expose internal container with `data-barakah-map` if global `barakah` is on (read in the route, pass as a prop or via a wrapper class).
+- styles.css: `[data-barakah-map="on"] .leaflet-tile { filter: var(--barakah-tile-filter); transition: filter 600ms var(--ease-spring); }`.
+- Pin upgrade: when `data-barakah-map="on"`, pins get an SVG/CSS halo class `barakah-pin` (concentric emerald rings, `barakah-pin-pulse` 2.4s). Implement by setting circleMarker `className` and add a CSS rule.
+- Route transition into map: use existing PageTransition; when barakah on, override variant to fade + slight scale-up (0.985 → 1) over 420ms.
+- Bottom sheet items: inherit card breathing via the same ancestor selector.
+
+### 7. Toggle transition (magic on/off)
+
+- Wrap `<SessionsBarakahAura />` and the top scope wrapper class change with `motion` `initial/animate/exit` (opacity 0 → 1, blur 8px → 0, 520ms `ease-spring`).
+- The `BarakahBackdrop` already exists globally — leave it unchanged; the sessions-scoped aura is the add-on so the difference is unmistakable on this tab.
+
+### 8. Performance safety
+
+- All animations use `transform`, `opacity`, `filter` only (GPU).
+- Particles capped at ~20, opacity ≤ 0.5.
+- Map tile `filter` is the only heavyweight effect; gated to map view only.
+- Honor `prefers-reduced-motion: reduce` everywhere (single global media query disables keyframe utilities).
+- No JS animation loops — all CSS keyframes + framer transitions already in use.
+
+---
+
+## Acceptance
+
+- Toggling Barakah from the top bar while on `/sessions` instantly fades in: aura, card breathing, search shine, FAB pulse.
+- Toggling off: everything smoothly fades back to current minimal look within ~500ms.
+- Other tabs (`/clubs`, `/store`, `/deen`, etc.) remain visually unchanged — no leakage.
+- No new business logic, no data fetching changes, no new routes, no card/layout redesign.
+- Reduced-motion users see the static premium look without animation.
