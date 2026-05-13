@@ -162,22 +162,15 @@ export const scanAttendance = createServerFn({ method: "POST" })
       return { ok: true, already: true, participant: part };
     }
 
-    // For paid sessions, require approved payment
-    const { data: feeRow } = await supabase
-      .from("sessions")
-      .select("fee_cents")
-      .eq("id", data.session_id)
-      .single();
-    if (feeRow?.fee_cents && feeRow.fee_cents > 0) {
-      const { data: pay } = await supabase
-        .from("participant_payments")
-        .select("status")
-        .eq("session_id", data.session_id)
-        .eq("user_id", part.user_id)
-        .maybeSingle();
-      if (!pay || pay.status !== "approved") {
-        throw new Error("Payment not approved yet");
-      }
+    // Unified guardrail — same predicate that gates session chat. Catches
+    // waitlist, pending payments, and "no payment row" in one place so QR
+    // scanning and chat posting can never disagree.
+    const { data: unlocked } = await supabase.rpc("is_session_unlocked", {
+      _session_id: data.session_id,
+      _user_id: part.user_id,
+    });
+    if (!unlocked) {
+      throw new Error("Participant is not unlocked for this session yet");
     }
 
     const { error } = await supabase
