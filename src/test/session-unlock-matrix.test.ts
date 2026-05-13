@@ -94,9 +94,9 @@ BEGIN
     (s_pw, participant_id, 'waitlist');
 
   INSERT INTO public.participant_payments (session_id, user_id, method, status) VALUES
-    (s_pp, participant_id, 'receipt', 'pending'),
-    (s_pr, participant_id, 'receipt', 'rejected'),
-    (s_pa, participant_id, 'receipt', 'approved');
+    (s_pp, participant_id, 'upload', 'pending'),
+    (s_pr, participant_id, 'upload', 'rejected'),
+    (s_pa, participant_id, 'upload', 'approved');
 
   RAISE NOTICE 'ROW=host|%|%|true',
     public.is_session_unlocked(s_host, host_id),
