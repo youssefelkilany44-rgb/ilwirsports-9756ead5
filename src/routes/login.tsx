@@ -63,8 +63,14 @@ function LoginPage() {
   const [tab, setTab] = useState<Tab>("signin");
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
-  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
-  const [signupSentTo, setSignupSentTo] = useState<string | null>(null);
+
+  // Unified verification banner state
+  const [verification, setVerification] = useState<{
+    state: VerificationState;
+    email: string;
+  } | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+  const cooldownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // shared
   const [email, setEmail] = useState("");
@@ -74,11 +80,43 @@ function LoginPage() {
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      // Only redirect if user has verified their email.
-      if (session?.user?.email_confirmed_at) navigate({ to: "/" });
+      if (session?.user?.email_confirmed_at) {
+        setVerification({ state: "verified", email: session.user.email ?? "" });
+        navigate({ to: "/" });
+      }
     });
     return () => sub.subscription.unsubscribe();
   }, [navigate]);
+
+  // Whenever the active verification email changes, sync the cooldown from
+  // the persisted log so refreshes / tab changes still respect the limit.
+  useEffect(() => {
+    if (!verification?.email) {
+      setCooldown(0);
+      return;
+    }
+    const log = readResendLog(verification.email);
+    const remaining = Math.max(
+      0,
+      Math.ceil((log.last + RESEND_COOLDOWN_SECONDS * 1000 - Date.now()) / 1000),
+    );
+    setCooldown(remaining);
+  }, [verification?.email]);
+
+  // Tick the cooldown countdown.
+  useEffect(() => {
+    if (cooldown <= 0) {
+      if (cooldownTimer.current) clearInterval(cooldownTimer.current);
+      cooldownTimer.current = null;
+      return;
+    }
+    cooldownTimer.current = setInterval(() => {
+      setCooldown((c) => (c <= 1 ? 0 : c - 1));
+    }, 1000);
+    return () => {
+      if (cooldownTimer.current) clearInterval(cooldownTimer.current);
+    };
+  }, [cooldown]);
 
   const signInGoogle = async () => {
     if (tab === "signup" && !agreed) {
@@ -93,9 +131,18 @@ function LoginPage() {
   };
 
   const resendVerification = async () => {
-    const target = unverifiedEmail ?? email;
+    const target = verification?.email ?? email;
     const parsed = emailSchema.safeParse(target);
     if (!parsed.success) return toast.error("Enter a valid email first.");
+    const log = readResendLog(parsed.data);
+    const sinceLast = Date.now() - log.last;
+    if (sinceLast < RESEND_COOLDOWN_SECONDS * 1000) {
+      const wait = Math.ceil((RESEND_COOLDOWN_SECONDS * 1000 - sinceLast) / 1000);
+      return toast.error(`Please wait ${wait}s before requesting another email.`);
+    }
+    if (log.times.length >= RESEND_MAX_PER_WINDOW) {
+      return toast.error("Too many verification emails sent. Try again in an hour.");
+    }
     setResending(true);
     const { error } = await supabase.auth.resend({
       type: "signup",
@@ -104,6 +151,12 @@ function LoginPage() {
     });
     setResending(false);
     if (error) return toast.error(error.message);
+    const now = Date.now();
+    writeResendLog(parsed.data, {
+      last: now,
+      times: [...log.times.filter((t) => now - t < RESEND_WINDOW_MS), now],
+    });
+    setCooldown(RESEND_COOLDOWN_SECONDS);
     toast.success(`Verification email resent to ${parsed.data}.`);
   };
 
@@ -117,16 +170,18 @@ function LoginPage() {
     if (error) {
       const msg = error.message?.toLowerCase() ?? "";
       if (msg.includes("not confirmed") || msg.includes("not verified") || msg.includes("email_not_confirmed")) {
-        setUnverifiedEmail(parsed.data.email);
+        setVerification({ state: "unverified", email: parsed.data.email });
         toast.error("Please verify your email to sign in.");
         return;
       }
       return toast.error(error.message);
     }
     if (data.user && !data.user.email_confirmed_at) {
-      setUnverifiedEmail(parsed.data.email);
+      setVerification({ state: "unverified", email: parsed.data.email });
       await supabase.auth.signOut();
       toast.error("Please verify your email to continue.");
+    } else if (data.user?.email_confirmed_at) {
+      setVerification({ state: "verified", email: parsed.data.email });
     }
   };
 
@@ -146,13 +201,10 @@ function LoginPage() {
     });
     setBusy(false);
     if (error) return toast.error(error.message);
-    // If a session came back (auto-confirm enabled), keep them signed in;
-    // the auth listener will route once email_confirmed_at is set.
     if (data.user && !data.user.email_confirmed_at) {
-      // Ensure no half-authenticated session can bypass verification.
       await supabase.auth.signOut();
     }
-    setSignupSentTo(parsed.data.email);
+    setVerification({ state: "pending", email: parsed.data.email });
     toast.success("Check your email to verify your account.");
   };
 
