@@ -29,11 +29,44 @@ import { track, trackOnce } from "@/lib/analytics";
 export function QrAttendancePass({ sessionId }: { sessionId: string }) {
   const fn = useServerFn(getMyAttendancePass);
   const qc = useQueryClient();
+  // Exponential backoff for locked-pass polling: 5s → 10s → 20s → 40s → 60s (cap).
+  // Resets to 5s whenever the locked reason changes, the pass unlocks, the user
+  // taps "Refresh status", or the tab regains focus. Unlocked passes use the
+  // existing 15s cadence (credential rotation already drives its own refetch).
+  const attemptRef = useRef(0);
+  const lastReasonRef = useRef<string | null>(null);
   const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["attendance-pass", sessionId],
     queryFn: () => fn({ data: { session_id: sessionId } }),
-    refetchInterval: 15_000,
+    refetchInterval: (query) => {
+      const d: any = query.state.data;
+      if (!d) return 5_000;
+      if (d.unlocked || d.attended) {
+        attemptRef.current = 0;
+        return 15_000;
+      }
+      // Locked → exponential backoff. Reset on reason change.
+      const reason = d.reason ?? null;
+      if (lastReasonRef.current !== reason) {
+        lastReasonRef.current = reason;
+        attemptRef.current = 0;
+      }
+      const n = attemptRef.current;
+      attemptRef.current = Math.min(n + 1, 6);
+      const delay = Math.min(60_000, 5_000 * 2 ** n);
+      return delay;
+    },
+    refetchOnWindowFocus: true,
   });
+
+  // Reset backoff when the user returns to the tab so the next poll is snappy.
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === "visible") attemptRef.current = 0;
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
 
   // ───── Realtime: receipt approval / venue confirmation / attendance flip
   const [me, setMe] = useState<string | null>(null);
@@ -157,6 +190,7 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
             session_id: sessionId,
             reason: data.reason,
           });
+          attemptRef.current = 0;
           refetch();
           qc.invalidateQueries({ queryKey: ["session", sessionId] });
         }}
