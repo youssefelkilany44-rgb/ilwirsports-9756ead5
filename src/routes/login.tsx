@@ -1,11 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Loader2, Mail, Lock, User, Check } from "lucide-react";
+import { Loader2, Mail, Lock, User, Check, MailCheck, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { toast } from "sonner";
-import { signInSchema, signUpSchema } from "@/lib/validators/auth";
+import { signInSchema, signUpSchema, emailSchema } from "@/lib/validators/auth";
 
 type Tab = "signin" | "signup";
 
