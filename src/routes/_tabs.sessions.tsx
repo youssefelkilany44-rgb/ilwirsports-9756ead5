@@ -482,6 +482,29 @@ function SessionsPage() {
         <h1 className="font-display text-3xl font-bold text-pearl">Sessions</h1>
         <p className="mt-1 text-sm text-mist">Find your game. Book a pitch. Bring barakah.</p>
 
+        {/* Tabs — switch between personal buckets and Nearby discovery. */}
+        <PillRow className="mt-4" aria-label="Sessions view">
+          <LayoutGroup id="sessions-tabs">
+            {SESSION_TABS.map((t) => {
+              const count = isMineTab && t.v !== "nearby" ? grouped?.[t.v]?.length : undefined;
+              return (
+                <Pill
+                  key={t.v}
+                  groupId="tab"
+                  active={activeTab === t.v}
+                  onClick={() => setActiveTab(t.v)}
+                >
+                  {t.label}
+                  {typeof count === "number" && count > 0 && (
+                    <span className="ml-1.5 text-mist/70">{count}</span>
+                  )}
+                </Pill>
+              );
+            })}
+          </LayoutGroup>
+        </PillRow>
+
+
         <div className="mt-4 flex gap-2">
           <div className="flex flex-1 items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5">
             <Search className="h-4 w-4 text-mist" />
