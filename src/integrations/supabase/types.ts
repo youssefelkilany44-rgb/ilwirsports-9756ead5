@@ -128,6 +128,60 @@ export type Database = {
         }
         Relationships: []
       }
+      attendance_audit_log: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          id: string
+          new_status: string | null
+          note: string | null
+          participant_id: string
+          previous_status: string | null
+          session_id: string
+          source: string
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          id?: string
+          new_status?: string | null
+          note?: string | null
+          participant_id: string
+          previous_status?: string | null
+          session_id: string
+          source?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          id?: string
+          new_status?: string | null
+          note?: string | null
+          participant_id?: string
+          previous_status?: string | null
+          session_id?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_audit_log_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "session_participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_audit_log_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cart_items: {
         Row: {
           cart_id: string
