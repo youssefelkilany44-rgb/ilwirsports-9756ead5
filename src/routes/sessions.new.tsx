@@ -25,6 +25,8 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createSession } from "@/lib/sessions.functions";
+import { decodeQrFromFile, isAllowedImage } from "@/lib/payment-image-utils";
+import { ShieldCheck } from "lucide-react";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
 import { CompletionScene, PremiumButton, PremiumCard } from "@/components/ui/ilwir";
 import { StickyActionBar } from "@/components/layout/StickyActionBar";
