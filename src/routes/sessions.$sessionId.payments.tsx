@@ -426,6 +426,7 @@ function PaymentsConsole() {
               <PaymentRow
                 row={p}
                 fee={fee}
+                hashCounts={hashCounts}
                 currency={sessionMeta?.currency ?? "MYR"}
                 onApprove={() => act(p.id, "approved")}
                 onReject={() => setReject({ id: p.id, mode: "reject" })}
