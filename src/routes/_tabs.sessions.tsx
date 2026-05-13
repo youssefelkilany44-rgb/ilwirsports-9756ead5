@@ -447,13 +447,35 @@ function SessionsPage() {
       return out;
     };
     if (subTab === "hosting") {
-      return ((grouped.hosting ?? []) as any[]).map((s) => ({ ...s, is_host: true }));
+      // Group sensibly: live now → upcoming (soonest first) → past (most recent first).
+      const now = Date.now();
+      const rows = ((grouped.hosting ?? []) as any[]).map((s) => ({ ...s, is_host: true }));
+      const bucketRank = (s: any) => {
+        const start = new Date(s.start_at).getTime();
+        const end = s.end_at ? new Date(s.end_at).getTime() : start + 3 * 60 * 60 * 1000;
+        if (s.status === "cancelled") return 3;
+        if (now >= start && now <= end) return 0; // live
+        if (now < start) return 1; // upcoming
+        return 2; // past
+      };
+      return [...rows].sort((a, b) => {
+        const ra = bucketRank(a);
+        const rb = bucketRank(b);
+        if (ra !== rb) return ra - rb;
+        const ta = new Date(a.start_at).getTime();
+        const tb = new Date(b.start_at).getTime();
+        // upcoming/live: soonest first; past/cancelled: most recent first
+        return ra <= 1 ? ta - tb : tb - ta;
+      });
     }
     if (subTab === "history") {
       const merged = dedupe("completed", "archived");
-      return merged.sort(
-        (a, b) => new Date(b.start_at).getTime() - new Date(a.start_at).getTime(),
-      );
+      // Most recent first — prefer end_at when present, fall back to start_at.
+      return merged.sort((a, b) => {
+        const ta = new Date(a.end_at ?? a.start_at).getTime();
+        const tb = new Date(b.end_at ?? b.start_at).getTime();
+        return tb - ta;
+      });
     }
     // active: joined active + upcoming + invited
     return dedupe("active", "upcoming", "invited");
