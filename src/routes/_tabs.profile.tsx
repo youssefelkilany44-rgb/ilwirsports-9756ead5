@@ -6,7 +6,7 @@ import {
   Settings, Award, BarChart3, Image as ImageIcon, ChevronRight, LogOut,
   Flame, Trophy, Users, Sparkles, Crown, Zap, Calendar, Target,
   Gift, Activity, Brain, Loader2, RefreshCw, Moon, Dumbbell, ArrowUpDown,
-  Bell, Info,
+  Bell, Info, ShieldCheck, FileText, Lock,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -302,6 +302,9 @@ function ProfilePage() {
 
       {/* ============ Reminder Settings ============ */}
       <ReminderSettingsCard profile={profile ?? null} />
+
+      {/* ============ Legal acceptance ============ */}
+      <LegalAcceptanceCard profile={profile ?? null} />
 
       {/* ============ Quick links ============ */}
       <section className="mx-5 mt-6 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">
@@ -1027,5 +1030,111 @@ function Ring({
       </p>
       <p className="text-center text-[9px] uppercase tracking-[0.22em] text-mist">{label}</p>
     </div>
+  );
+}
+
+function formatAcceptedAt(iso: string | null | undefined) {
+  if (!iso) return null;
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      year: "numeric", month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+function LegalAcceptanceCard({ profile }: { profile: any }) {
+  const termsAt = profile?.terms_accepted_at as string | null | undefined;
+  const privacyAt = profile?.privacy_accepted_at as string | null | undefined;
+  const [busy, setBusy] = useState(false);
+
+  const acceptNow = async () => {
+    setBusy(true);
+    const now = new Date().toISOString();
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) { setBusy(false); return; }
+    const { error } = await supabase
+      .from("profiles_private")
+      .upsert({
+        id: u.user.id,
+        terms_accepted_at: termsAt ?? now,
+        privacy_accepted_at: privacyAt ?? now,
+      }, { onConflict: "id" });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Acceptance recorded.");
+    // Soft refresh — the identity query will pick up new values on next focus.
+    window.location.reload();
+  };
+
+  const missing = !termsAt || !privacyAt;
+  const termsStr = formatAcceptedAt(termsAt);
+  const privacyStr = formatAcceptedAt(privacyAt);
+
+  return (
+    <section className="mx-5 mt-6 overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">
+      <div className="flex items-center gap-3 border-b border-border px-4 py-3">
+        <div className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-core/15">
+          <ShieldCheck className="h-4 w-4 text-emerald-glow" />
+        </div>
+        <div className="flex-1">
+          <p className="font-display text-sm font-semibold text-pearl">Legal acceptance</p>
+          <p className="text-[11px] text-mist">Your record of consent for our policies.</p>
+        </div>
+      </div>
+
+      <div className="divide-y divide-border">
+        <a
+          href="/terms"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-background/40"
+        >
+          <FileText className="h-4 w-4 text-mist" />
+          <div className="flex-1">
+            <p className="text-[12px] font-semibold text-pearl">Terms of Service</p>
+            <p className="text-[11px] text-mist">
+              {termsStr ? <>Accepted <span className="text-emerald-glow">{termsStr}</span></> : "Not yet recorded"}
+            </p>
+          </div>
+          <ChevronRight className="h-4 w-4 text-mist" />
+        </a>
+        <a
+          href="/privacy"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-background/40"
+        >
+          <Lock className="h-4 w-4 text-mist" />
+          <div className="flex-1">
+            <p className="text-[12px] font-semibold text-pearl">Privacy Policy</p>
+            <p className="text-[11px] text-mist">
+              {privacyStr ? <>Accepted <span className="text-emerald-glow">{privacyStr}</span></> : "Not yet recorded"}
+            </p>
+          </div>
+          <ChevronRight className="h-4 w-4 text-mist" />
+        </a>
+      </div>
+
+      {missing && (
+        <div className="border-t border-border bg-amber-500/5 px-4 py-3">
+          <p className="text-[11px] leading-relaxed text-mist">
+            We don't have a recorded acceptance for one of these policies — likely because your account
+            predates this feature. Tap below to record it now.
+          </p>
+          <button
+            type="button"
+            onClick={acceptNow}
+            disabled={busy}
+            className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-100 transition-colors hover:bg-emerald-400/20 disabled:opacity-60"
+          >
+            {busy && <Loader2 className="h-3 w-3 animate-spin" />}
+            Record acceptance
+          </button>
+        </div>
+      )}
+    </section>
   );
 }

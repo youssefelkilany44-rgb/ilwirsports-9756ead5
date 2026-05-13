@@ -1256,11 +1256,13 @@ export type Database = {
           location: string | null
           phone: string | null
           prayer_streak_optin: boolean
+          privacy_accepted_at: string | null
           reminder_frequency: string
           reminder_time: string
           reminder_timezone: string
           reminders_enabled: boolean
           reward_expiry_alerts_enabled: boolean
+          terms_accepted_at: string | null
           updated_at: string
         }
         Insert: {
@@ -1272,11 +1274,13 @@ export type Database = {
           location?: string | null
           phone?: string | null
           prayer_streak_optin?: boolean
+          privacy_accepted_at?: string | null
           reminder_frequency?: string
           reminder_time?: string
           reminder_timezone?: string
           reminders_enabled?: boolean
           reward_expiry_alerts_enabled?: boolean
+          terms_accepted_at?: string | null
           updated_at?: string
         }
         Update: {
@@ -1288,11 +1292,13 @@ export type Database = {
           location?: string | null
           phone?: string | null
           prayer_streak_optin?: boolean
+          privacy_accepted_at?: string | null
           reminder_frequency?: string
           reminder_time?: string
           reminder_timezone?: string
           reminders_enabled?: boolean
           reward_expiry_alerts_enabled?: boolean
+          terms_accepted_at?: string | null
           updated_at?: string
         }
         Relationships: [
