@@ -12,6 +12,8 @@ import {
   Loader2,
   Trash2,
   MessageCircle,
+  Trophy,
+  Clock,
   ShieldCheck,
   LayoutDashboard,
   ArrowRight,
@@ -36,7 +38,7 @@ import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
-import { PremiumButton } from "@/components/ui/ilwir";
+import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
 import {
   evaluateSessionAccess,
   isApprovalRequiredError,
@@ -103,6 +105,7 @@ export function SessionDetailPage() {
   const [hostOpsNavigating, setHostOpsNavigating] = useState(false);
   const [hostOpsError, setHostOpsError] = useState<string | null>(null);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [joinedScene, setJoinedScene] = useState<"joined" | "waitlist" | null>(null);
   
 
   const redeem = useServerFn(redeemSessionInvite);
@@ -270,17 +273,9 @@ export function SessionDetailPage() {
       }
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       if (r?.status === "waitlist") {
-        toast.success("Waitlisted — we'll ping you the moment a spot opens.");
-        navigate({
-          to: "/sessions/mine",
-          search: { tab: "upcoming", highlight: sessionId },
-        });
+        setJoinedScene("waitlist");
       } else {
-        toast.success("Bismillah — your spot is locked.");
-        navigate({
-          to: "/sessions/mine",
-          search: { tab: "active", highlight: sessionId },
-        });
+        setJoinedScene("joined");
       }
     } catch (e: any) {
       // Roll back optimistic update.
@@ -405,6 +400,38 @@ export function SessionDetailPage() {
 
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+      <CompletionScene
+        open={joinedScene === "joined"}
+        tone="emerald"
+        eyebrow="You're in"
+        title="Bismillah — your spot is locked."
+        subtitle="The squad is waiting. Bringing you to Your Sessions…"
+        icon={Trophy}
+        autoCloseMs={2200}
+        onDone={() => {
+          setJoinedScene(null);
+          navigate({
+            to: "/sessions/mine",
+            search: { tab: "active", highlight: sessionId },
+          });
+        }}
+      />
+      <CompletionScene
+        open={joinedScene === "waitlist"}
+        tone="gold"
+        eyebrow="Waitlist secured"
+        title="You're next in line."
+        subtitle="We'll ping you the moment a spot opens. Stay warm."
+        icon={Clock}
+        autoCloseMs={2000}
+        onDone={() => {
+          setJoinedScene(null);
+          navigate({
+            to: "/sessions/mine",
+            search: { tab: "upcoming", highlight: sessionId },
+          });
+        }}
+      />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <Link to="/sessions" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist">
           <ArrowLeft className="h-4 w-4" />
