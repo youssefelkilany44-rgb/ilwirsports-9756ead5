@@ -17,7 +17,7 @@ type Filter = "all" | "unread" | "read" | "groups";
 type ChatRow = {
   id: string;
   kind: "session" | "club" | "direct";
-  to: string;
+  refId: string;
   title: string;
   preview: string;
   avatar?: string | null;
@@ -127,41 +127,23 @@ function ChatsPage() {
           <ul className="divide-y divide-white/5">
             {filtered.map((row) => (
               <li key={row.id}>
-                <Link
-                  to={row.to as "/"}
-                  className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
-                >
-                  <Avatar className="h-12 w-12 border border-white/10">
-                    {row.avatar ? <AvatarImage src={row.avatar} alt={row.title} /> : null}
-                    <AvatarFallback className="bg-white/[0.06] text-pearl text-sm">
-                      {initials(row.title)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="truncate text-[15px] font-semibold text-pearl">{row.title}</h3>
-                      {row.badge === "session" && (
-                        <span className="shrink-0 rounded-full bg-[var(--emerald-core)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--emerald-glow)]">
-                          session
-                        </span>
-                      )}
-                      {row.badge === "club" && (
-                        <span className="shrink-0 rounded-full bg-[var(--gold)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--gold)]">
-                          club
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 truncate text-[13px] text-mist">{row.preview}</p>
-                  </div>
-                  <div className="flex flex-col items-end gap-1">
-                    {row.ts && <span className="text-[11px] text-mist">{row.ts}</span>}
-                    {row.unread ? (
-                      <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-[var(--emerald-glow)] px-1.5 text-[10px] font-bold text-onyx">
-                        {row.unread}
-                      </span>
-                    ) : null}
-                  </div>
-                </Link>
+                {row.kind === "session" ? (
+                  <Link
+                    to="/sessions/$sessionId/chat"
+                    params={{ sessionId: row.refId }}
+                    className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
+                  >
+                    <ChatRowBody row={row} />
+                  </Link>
+                ) : row.kind === "club" ? (
+                  <Link
+                    to="/clubs/$clubId/room"
+                    params={{ clubId: row.refId }}
+                    className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
+                  >
+                    <ChatRowBody row={row} />
+                  </Link>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -184,6 +166,43 @@ function Skeletons() {
         </li>
       ))}
     </ul>
+  );
+}
+
+function ChatRowBody({ row }: { row: ChatRow }) {
+  return (
+    <>
+      <Avatar className="h-12 w-12 border border-white/10">
+        {row.avatar ? <AvatarImage src={row.avatar} alt={row.title} /> : null}
+        <AvatarFallback className="bg-white/[0.06] text-pearl text-sm">
+          {initials(row.title)}
+        </AvatarFallback>
+      </Avatar>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <h3 className="truncate text-[15px] font-semibold text-pearl">{row.title}</h3>
+          {row.badge === "session" && (
+            <span className="shrink-0 rounded-full bg-[var(--emerald-core)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--emerald-glow)]">
+              session
+            </span>
+          )}
+          {row.badge === "club" && (
+            <span className="shrink-0 rounded-full bg-[var(--gold)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--gold)]">
+              club
+            </span>
+          )}
+        </div>
+        <p className="mt-0.5 truncate text-[13px] text-mist">{row.preview}</p>
+      </div>
+      <div className="flex flex-col items-end gap-1">
+        {row.ts && <span className="text-[11px] text-mist">{row.ts}</span>}
+        {row.unread ? (
+          <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-[var(--emerald-glow)] px-1.5 text-[10px] font-bold text-onyx">
+            {row.unread}
+          </span>
+        ) : null}
+      </div>
+    </>
   );
 }
 
@@ -252,7 +271,7 @@ async function fetchChats(): Promise<ChatRow[]> {
     return {
       id: `club-${c.id}`,
       kind: "club",
-      to: `/clubs/${c.id}/room`,
+      refId: c.id,
       title: c.name,
       preview: "No messages yet",
       avatar: c.logo_url,
@@ -270,7 +289,7 @@ function sessionRow(s: any, isHost: boolean): ChatRow {
   return {
     id: `session-${s.id}`,
     kind: "session",
-    to: `/sessions/${s.id}/chat`,
+    refId: s.id,
     title: s.title ?? "Session",
     preview: live ? "Live now" : isHost ? "You're hosting" : "Pre-match huddle",
     badge: "session",
