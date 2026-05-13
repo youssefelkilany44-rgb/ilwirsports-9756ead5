@@ -721,19 +721,29 @@ export function SessionDetailPage() {
         className="fixed inset-x-0 z-30 flex gap-2 border-t border-border/60 bg-background/85 p-4 backdrop-blur-xl"
         style={{ bottom: "var(--action-bar-offset)", boxShadow: "var(--action-bar-shadow)" }}
       >
-        {isPastSession ? (
-          // Past / cancelled: hide all join + leave + chat actions. Detail
-          // view stays accessible above; only a status pill remains here.
-          <PremiumButton
-            variant="ghost"
-            size="md"
-            disabled
-            aria-disabled="true"
-            className="flex-1 uppercase tracking-[0.22em]"
-          >
-            {s.status === "cancelled" ? "Session cancelled" : "Session ended"}
-          </PremiumButton>
-        ) : isHost ? (
+        {isPastSession ? (() => {
+          // Past / cancelled: hide all join + leave + chat actions. Detail view
+          // stays accessible above; the action bar explains why and shows when
+          // the session ended (or was scheduled to end, if cancelled).
+          const cancelled = s.status === "cancelled";
+          const endLabel = formatSessionRangeLong(s.start_at, end ?? s.start_at);
+          return (
+            <div
+              role="status"
+              aria-label={cancelled ? "Session cancelled" : "Session ended"}
+              className="flex flex-1 flex-col items-center gap-0.5 rounded-2xl border border-border/60 bg-card/60 px-4 py-3 text-center"
+            >
+              <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-pearl">
+                {cancelled ? "Session cancelled" : "Session ended"}
+              </span>
+              <span className="text-[11px] text-mist">
+                {cancelled
+                  ? `Joining and chat are closed. Originally ${endLabel}.`
+                  : `Joining and chat are closed. Ended ${endLabel}.`}
+              </span>
+            </div>
+          );
+        })() : isHost ? (
           <>
             <PremiumButton variant="danger" size="md" onClick={doCancel} disabled={acting || s.status === "cancelled"} className="flex-1 uppercase tracking-[0.22em]">
               <Trash2 className="h-3.5 w-3.5" /> Cancel
