@@ -19,6 +19,36 @@ export const getMyPayment = createServerFn({ method: "POST" })
     return row ?? null;
   });
 
+/** Host-only: insert a fake pending payment for demo / QA. */
+export const createSamplePayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id, fee_cents")
+      .eq("id", data.session_id)
+      .single();
+    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+    const { data: row, error } = await supabase
+      .from("participant_payments")
+      .insert({
+        session_id: data.session_id,
+        user_id: userId,
+        method: "venue",
+        status: "pending",
+        amount_cents: sess.fee_cents ?? 0,
+        notes: "Demo payment — created from Payments Console",
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
 /** Mark Pay-at-Venue. Creates pending row, no receipt. */
 export const choosePayAtVenue = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
