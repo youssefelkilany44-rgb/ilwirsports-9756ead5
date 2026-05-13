@@ -36,6 +36,7 @@ import {
 } from "@/components/sessions/SessionsFilterSheet";
 import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
 import { HostingBadge } from "@/components/sessions/HostingBadge";
+import { EmberDriftAtmosphere } from "@/components/sessions/EmberDriftAtmosphere";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -582,10 +583,14 @@ function SessionsPage() {
     : null;
 
   return (
-    <div className="pb-[var(--bottom-nav-h)]">
-      <section className="px-5 pt-5">
+    <div className="relative overflow-hidden pb-[var(--bottom-nav-h)]">
+      <EmberDriftAtmosphere />
+      <section className="relative px-5 pt-5">
         <h1 className="font-display text-3xl font-bold text-pearl">Sessions</h1>
-        <p className="mt-1 text-sm text-mist">Find your game. Book a pitch. Bring barakah.</p>
+        <p className="mt-1 text-sm text-mist">
+          Find your game. Book a pitch.{" "}
+          <span className="text-gold-soft/90">Bring barakah.</span>
+        </p>
 
         {/* Premium glass search + map button */}
         <div className="mt-5 flex items-center gap-2.5">
