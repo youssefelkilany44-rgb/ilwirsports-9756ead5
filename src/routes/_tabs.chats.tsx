@@ -17,7 +17,7 @@ type Filter = "all" | "unread" | "read" | "groups";
 type ChatRow = {
   id: string;
   kind: "session" | "club" | "direct";
-  to: string;
+  refId: string;
   title: string;
   preview: string;
   avatar?: string | null;
