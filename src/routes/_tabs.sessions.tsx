@@ -858,15 +858,36 @@ function SessionRow({
   chatEligible?: boolean;
   unread?: number;
 }) {
+  // "Dead cart" treatment for past / cancelled sessions in History.
+  // Drains color (grayscale), softens contrast, and labels the state.
+  const startMs = s?.start_at ? new Date(s.start_at).getTime() : 0;
+  const endMs = s?.end_at
+    ? new Date(s.end_at).getTime()
+    : startMs + 3 * 60 * 60 * 1000;
+  const isCancelled = s?.status === "cancelled";
+  const isPast =
+    isCancelled || s?.status === "completed" || (endMs > 0 && Date.now() > endMs);
   return (
-    <div className="relative">
+    <div
+      className={cn(
+        "relative",
+        isPast &&
+          "[&_[data-testid=premium-session-card]]:grayscale [&_[data-testid=premium-session-card]]:opacity-75 [&_[data-testid=premium-session-card]]:saturate-0 [&_[data-testid=premium-session-card]]:contrast-90",
+      )}
+      aria-label={isPast ? "Past session" : undefined}
+    >
       <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} />
-      {s?.is_host && (
+      {isPast && (
+        <span className="pointer-events-none absolute right-3 top-3 z-30 rounded-full bg-zinc-700/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-zinc-300 ring-1 ring-zinc-500/40">
+          {isCancelled ? "Cancelled" : "Ended"}
+        </span>
+      )}
+      {!isPast && s?.is_host && (
         <span className="pointer-events-none absolute left-3 top-3 z-20">
           <HostingBadge />
         </span>
       )}
-      {chatEligible && (
+      {chatEligible && !isPast && (
         <>
           {/* Full-card overlay link: tapping any row routes to the session
               detail page. */}
