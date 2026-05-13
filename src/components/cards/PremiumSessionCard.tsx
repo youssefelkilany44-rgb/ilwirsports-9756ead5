@@ -82,6 +82,8 @@ export type PremiumSession = {
   play_format?: string | null;
   photographer?: boolean | null;
   sports?: { name?: string | null; slug?: string | null } | null;
+  /** Current viewer's participant status, when known (from "my sessions"). */
+  _my_part_status?: string | null;
 };
 
 type Tone = "emerald" | "gold" | "sky" | "rose" | "violet" | "amber" | "cyan" | "lime";
