@@ -665,12 +665,12 @@ function SessionRow({
       <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} />
       {chatEligible && (
         <>
-          {/* Full-card overlay link: tapping a joined/hosted row routes
-              straight to the session chat thread, no detail page detour. */}
+          {/* Full-card overlay link: tapping any row routes to the session
+              detail page. */}
           <Link
-            to="/sessions/$sessionId/chat"
+            to="/sessions/$sessionId"
             params={{ sessionId: s.id }}
-            aria-label={`Open chat for ${s.title ?? "session"}${unread ? `, ${unread} unread` : ""}`}
+            aria-label={`Open ${s.title ?? "session"}${unread ? `, ${unread} unread` : ""}`}
             className="absolute inset-0 z-10 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
           />
           {unread ? (
