@@ -387,6 +387,13 @@ function SessionsPage() {
     return filtered;
   }, [data, skill, gender, visibility, barakah, liveOnly, sortMode]);
 
+  const mineList = useMemo<any[]>(() => {
+    if (!isMineTab || !grouped) return [];
+    return (grouped[activeTab] ?? []) as any[];
+  }, [isMineTab, grouped, activeTab]);
+
+  const displayList = isMineTab ? mineList : list;
+
   const mapMarkers = useMemo(
     () =>
       list
