@@ -100,8 +100,16 @@ beforeEach(() => cleanup());
 describe("payments console optimistic approve/reject", () => {
   it("moves a pending row to Approved immediately on click", async () => {
     let resolve: () => void = () => {};
-    const decide = () => new Promise<void>((r) => (resolve = r));
-    renderConsole([{ id: "p1", status: "pending", user_id: "u1" }], decide);
+    const rows: Row[] = [{ id: "p1", status: "pending", user_id: "u1" }];
+    const decide = (id: string, d: "approved" | "rejected") =>
+      new Promise<void>((r) => {
+        resolve = () => {
+          const row = rows.find((x) => x.id === id);
+          if (row) row.status = d;
+          r();
+        };
+      });
+    renderConsole(rows, decide);
 
     await waitFor(() =>
       expect(within(screen.getByTestId("group-pending")).getByText("p1")).toBeTruthy(),
@@ -123,8 +131,12 @@ describe("payments console optimistic approve/reject", () => {
   });
 
   it("moves a pending row to Rejected immediately on click", async () => {
-    const decide = async () => {};
-    renderConsole([{ id: "p2", status: "pending", user_id: "u2" }], decide);
+    const rows: Row[] = [{ id: "p2", status: "pending", user_id: "u2" }];
+    const decide = async (id: string, d: "approved" | "rejected") => {
+      const r = rows.find((x) => x.id === id);
+      if (r) r.status = d;
+    };
+    renderConsole(rows, decide);
 
     await waitFor(() =>
       expect(within(screen.getByTestId("group-pending")).getByText("p2")).toBeTruthy(),
