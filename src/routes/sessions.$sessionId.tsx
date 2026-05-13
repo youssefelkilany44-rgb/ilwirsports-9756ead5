@@ -12,6 +12,8 @@ import {
   Loader2,
   Trash2,
   MessageCircle,
+  Trophy,
+  Clock,
   ShieldCheck,
   LayoutDashboard,
   ArrowRight,
