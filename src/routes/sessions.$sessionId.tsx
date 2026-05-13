@@ -678,7 +678,7 @@ export function SessionDetailPage() {
         <MySessionAccessRequestsSection currentSessionId={sessionId} />
       )}
 
-      {(isHost || (myPart && myPart.status !== "waitlist")) && (
+      {!isPastSession && (isHost || (myPart && myPart.status !== "waitlist")) && (
         <section className="mt-6 px-5">
           <Link
             to="/sessions/$sessionId/chat"
