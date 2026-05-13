@@ -268,12 +268,12 @@ function CheckoutPage() {
                         ? "Uploading…"
                         : receiptPath
                           ? "Receipt attached — tap to replace"
-                          : "Tap to choose image or PDF (max 10 MB)"}
+                          : "Tap to choose a screenshot (PNG, JPG, HEIC · max 10 MB)"}
                     </span>
                   </div>
                   <input
                     type="file"
-                    accept="image/*,application/pdf"
+                    accept="image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif"
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
