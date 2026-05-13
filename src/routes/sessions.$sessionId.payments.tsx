@@ -98,10 +98,17 @@ function PaymentsConsole() {
   const [analyzing, setAnalyzing] = useState<string | null>(null);
 
   async function reanalyze(id: string) {
+    if (analyzing === id) return;
     setAnalyzing(id);
     try {
-      await analyze({ data: { payment_id: id } });
-      toast.success("Receipt re-analyzed");
+      const result: any = await analyze({ data: { payment_id: id } });
+      if (result?.receipt_ocr_status === "failed") {
+        toast.error("Re-analysis failed", {
+          description: result?.receipt_ocr_error ?? undefined,
+        });
+      } else {
+        toast.success("Receipt re-analyzed");
+      }
       qc.invalidateQueries({ queryKey });
     } catch (e: any) {
       toast.error("Re-analysis failed", { description: e?.message });
@@ -540,6 +547,9 @@ function PaymentRow({
   const isPending = row.status === "pending" || row.status === "reupload_requested";
   const ocr = row.receipt_ocr ?? null;
   const flags = row.receipt_flags ?? null;
+  const ocrStatus: string = row.receipt_ocr_status ?? "idle";
+  const ocrError: string | null = row.receipt_ocr_error ?? null;
+  const isRunning = analyzing || ocrStatus === "running" || ocrStatus === "queued";
   const ocrAmount =
     ocr?.amount_cents != null ? (ocr.amount_cents / 100).toFixed(2) : null;
   const ocrCurrency = ocr?.currency ?? currency;
@@ -599,19 +609,34 @@ function PaymentRow({
         )}
       </div>
 
-      {isUpload && (ocr || flags || analyzing) && (
+      {isUpload && (ocr || flags || isRunning || ocrStatus === "failed") && (
         <div className="mt-3 rounded-xl border border-border/60 bg-background/40 p-2.5">
           <div className="mb-1.5 flex items-center justify-between">
             <p className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
               <Sparkles className="h-2.5 w-2.5" /> AI receipt scan
             </p>
-            {row.receipt_analyzed_at && (
-              <span className="text-[9px] uppercase tracking-[0.2em] text-mist">
-                {formatTime(row.receipt_analyzed_at)}
-              </span>
-            )}
+            <span
+              className={`text-[9px] uppercase tracking-[0.2em] ${
+                ocrStatus === "failed"
+                  ? "text-destructive"
+                  : ocrStatus === "running" || ocrStatus === "queued"
+                    ? "text-gold"
+                    : "text-mist"
+              }`}
+              data-testid="ocr-status"
+            >
+              {ocrStatus === "running"
+                ? "Running…"
+                : ocrStatus === "queued"
+                  ? "Queued"
+                  : ocrStatus === "failed"
+                    ? "Failed"
+                    : row.receipt_analyzed_at
+                      ? formatTime(row.receipt_analyzed_at)
+                      : "Idle"}
+            </span>
           </div>
-          {analyzing && !ocr ? (
+          {isRunning && !ocr ? (
             <p className="flex items-center gap-1.5 text-[11px] text-mist">
               <Loader2 className="h-3 w-3 animate-spin" /> Analyzing screenshot…
             </p>
@@ -659,6 +684,10 @@ function PaymentRow({
                 </span>
               )}
             </div>
+          ) : ocrStatus === "failed" ? (
+            <p className="text-[11px] text-destructive">
+              {ocrError ?? "AI scan failed. Try again."}
+            </p>
           ) : (
             <p className="text-[11px] text-mist">Not yet analyzed.</p>
           )}
@@ -696,15 +725,15 @@ function PaymentRow({
         {isUpload && row.receipt_url && (
           <button
             onClick={onAnalyze}
-            disabled={analyzing}
+            disabled={isRunning}
             className="flex items-center justify-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/20 disabled:opacity-50"
           >
-            {analyzing ? (
+            {isRunning ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Sparkles className="h-3.5 w-3.5" />
             )}
-            {ocr ? "Re-scan" : "AI scan"}
+            {isRunning ? "Scanning…" : ocr ? "Re-scan" : "AI scan"}
           </button>
         )}
         <button

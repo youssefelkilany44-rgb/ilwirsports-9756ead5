@@ -182,6 +182,8 @@ export const submitReceipt = createServerFn({ method: "POST" })
           receipt_ocr: null,
           receipt_flags: null,
           receipt_analyzed_at: null,
+          receipt_ocr_status: "queued",
+          receipt_ocr_error: null,
         },
         { onConflict: "session_id,user_id" },
       )
@@ -210,6 +212,35 @@ export const submitReceipt = createServerFn({ method: "POST" })
  * Stores results in receipt_ocr, receipt_flags, receipt_analyzed_at.
  */
 async function analyzeReceiptInternal(supabase: any, paymentId: string) {
+  // Atomically claim this receipt for OCR. Returns false when another scan
+  // is already in progress (or when the caller is not host/owner) — in that
+  // case we silently skip rather than racing.
+  const { data: claimed, error: claimErr } = await supabase.rpc(
+    "claim_receipt_ocr",
+    { _payment_id: paymentId },
+  );
+  if (claimErr) {
+    console.error("[analyzeReceipt] claim error", claimErr.message);
+    return;
+  }
+  if (!claimed) return;
+
+  try {
+    await runAnalysis(supabase, paymentId);
+  } catch (e) {
+    const msg = (e as Error).message ?? "Unknown error";
+    console.error("[analyzeReceipt] failed:", msg);
+    await supabase
+      .from("participant_payments")
+      .update({
+        receipt_ocr_status: "failed",
+        receipt_ocr_error: msg.slice(0, 280),
+      })
+      .eq("id", paymentId);
+  }
+}
+
+async function runAnalysis(supabase: any, paymentId: string) {
   const { data: pay } = await supabase
     .from("participant_payments")
     .select(
@@ -217,20 +248,26 @@ async function analyzeReceiptInternal(supabase: any, paymentId: string) {
     )
     .eq("id", paymentId)
     .single();
-  if (!pay || !pay.receipt_path) return;
-  const sess = (pay as any).sessions ?? {};
-  const apiKey = process.env.LOVABLE_API_KEY;
-  if (!apiKey) {
-    console.warn("[analyzeReceipt] LOVABLE_API_KEY missing — skipping");
+  if (!pay || !pay.receipt_path) {
+    await supabase
+      .from("participant_payments")
+      .update({
+        receipt_ocr_status: "failed",
+        receipt_ocr_error: "No receipt image to scan",
+      })
+      .eq("id", paymentId);
     return;
   }
+  const sess = (pay as any).sessions ?? {};
+  const apiKey = process.env.LOVABLE_API_KEY;
+  if (!apiKey) throw new Error("AI gateway not configured");
 
   // Sign a short-lived URL the model can fetch.
   const { data: signed } = await supabase.storage
     .from("manual-payments")
     .createSignedUrl(pay.receipt_path, 300);
   const imageUrl = signed?.signedUrl ?? pay.receipt_url;
-  if (!imageUrl) return;
+  if (!imageUrl) throw new Error("Receipt image unavailable");
 
   const expectedAmount =
     sess.fee_cents != null ? (sess.fee_cents / 100).toFixed(2) : "(unknown)";
@@ -341,17 +378,16 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
     signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) {
-    console.error("[analyzeReceipt] AI gateway error", res.status);
-    return;
+    throw new Error(`AI gateway error ${res.status}`);
   }
   const j = await res.json();
   const call = j?.choices?.[0]?.message?.tool_calls?.[0];
-  if (!call) return;
+  if (!call) throw new Error("AI returned no structured result");
   let parsed: any = {};
   try {
     parsed = JSON.parse(call.function?.arguments ?? "{}");
   } catch {
-    return;
+    throw new Error("AI returned malformed JSON");
   }
 
   // Compute flags vs the session's expected amount/currency.
@@ -395,6 +431,8 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
       receipt_ocr: ocr,
       receipt_flags: flags,
       receipt_analyzed_at: new Date().toISOString(),
+      receipt_ocr_status: "done",
+      receipt_ocr_error: null,
     })
     .eq("id", paymentId);
 }

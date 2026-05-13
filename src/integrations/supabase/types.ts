@@ -864,6 +864,9 @@ export type Database = {
           receipt_flags: Json | null
           receipt_hash: string | null
           receipt_ocr: Json | null
+          receipt_ocr_error: string | null
+          receipt_ocr_started_at: string | null
+          receipt_ocr_status: string
           receipt_path: string | null
           receipt_url: string | null
           refund_amount_cents: number | null
@@ -887,6 +890,9 @@ export type Database = {
           receipt_flags?: Json | null
           receipt_hash?: string | null
           receipt_ocr?: Json | null
+          receipt_ocr_error?: string | null
+          receipt_ocr_started_at?: string | null
+          receipt_ocr_status?: string
           receipt_path?: string | null
           receipt_url?: string | null
           refund_amount_cents?: number | null
@@ -910,6 +916,9 @@ export type Database = {
           receipt_flags?: Json | null
           receipt_hash?: string | null
           receipt_ocr?: Json | null
+          receipt_ocr_error?: string | null
+          receipt_ocr_started_at?: string | null
+          receipt_ocr_status?: string
           receipt_path?: string | null
           receipt_url?: string | null
           refund_amount_cents?: number | null
@@ -2777,6 +2786,7 @@ export type Database = {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
+      claim_receipt_ocr: { Args: { _payment_id: string }; Returns: boolean }
       close_session_poll: { Args: { _poll_id: string }; Returns: undefined }
       create_notification: {
         Args: {
