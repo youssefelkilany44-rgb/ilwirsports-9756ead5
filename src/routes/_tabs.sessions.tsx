@@ -35,6 +35,7 @@ import {
   type SessionsFilterValues,
 } from "@/components/sessions/SessionsFilterSheet";
 import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
+import { HostingBadge } from "@/components/sessions/HostingBadge";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
