@@ -182,6 +182,8 @@ export const submitReceipt = createServerFn({ method: "POST" })
           receipt_ocr: null,
           receipt_flags: null,
           receipt_analyzed_at: null,
+          receipt_ocr_status: "queued",
+          receipt_ocr_error: null,
         },
         { onConflict: "session_id,user_id" },
       )
