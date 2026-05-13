@@ -132,13 +132,12 @@ END $$;
 ROLLBACK;
 `;
 
-  // psql writes RAISE NOTICE to stderr — merge it into stdout via bash so
-  // we can both capture diagnostics and assert success.
-  const res = spawnSync(
-    "bash",
-    ["-c", `psql -v ON_ERROR_STOP=1 -q -c ${JSON.stringify(sql)} 2>&1`],
-    { encoding: "utf8" },
-  );
+  // Pipe SQL via stdin so newlines aren't mangled. psql writes RAISE NOTICE
+  // to stderr — merge stderr into stdout for parsing + diagnostics.
+  const res = spawnSync("psql", ["-v", "ON_ERROR_STOP=1", "-q"], {
+    encoding: "utf8",
+    input: sql,
+  });
   const merged = (res.stdout ?? "") + (res.stderr ?? "");
   if (res.status !== 0 || /^ERROR:/m.test(merged)) {
     throw new Error(`psql seeding failed (exit ${res.status}):\n${merged}`);
