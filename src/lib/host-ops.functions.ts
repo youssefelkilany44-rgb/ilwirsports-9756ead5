@@ -27,7 +27,7 @@ export const getHostDashboard = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     const session = await assertHost(supabase, userId, data.session_id);
 
-    const [participantsRes, paymentsRes, xpRes, pollsRes] = await Promise.all([
+    const [participantsRes, paymentsRes, xpRes, pollsRes, scansRes] = await Promise.all([
       supabase
         .from("session_participants")
         .select(
@@ -53,6 +53,16 @@ export const getHostDashboard = createServerFn({ method: "POST" })
         )
         .eq("session_id", data.session_id)
         .order("created_at", { ascending: false }),
+      supabase
+        .from("xp_events")
+        .select(
+          "id, user_id, created_at, profiles:user_id(display_name, avatar_url, username)",
+        )
+        .eq("ref_type", "session")
+        .eq("ref_id", data.session_id)
+        .eq("reason", "session_attended")
+        .order("created_at", { ascending: false })
+        .limit(8),
     ]);
 
     const participants = participantsRes.data ?? [];
@@ -72,11 +82,30 @@ export const getHostDashboard = createServerFn({ method: "POST" })
         .reduce((a: number, p: any) => a + (p.amount_cents ?? 0), 0),
     };
 
+    const attendedCount = grouped.attended.length;
+    const expectedCount =
+      grouped.joined.length + grouped.attended.length;
+    const attendanceRate = expectedCount
+      ? Math.round((attendedCount / expectedCount) * 100)
+      : 0;
+    const noShowCount = Math.max(
+      0,
+      grouped.joined.length, // joined never marked attended after start
+    );
+
     return {
       session,
       grouped,
       paymentSummary,
       payments,
+      attendanceRate,
+      noShowCount,
+      recentScans: (scansRes.data ?? []).map((r: any) => ({
+        id: r.id,
+        user_id: r.user_id,
+        created_at: r.created_at,
+        profile: r.profiles ?? null,
+      })),
       xpFeed: xpRes.data ?? [],
       polls: (pollsRes.data ?? []).map((p: any) => {
         const votes: any[] = p.session_poll_votes ?? [];
