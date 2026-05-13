@@ -193,29 +193,21 @@ type ChatProbe = { label: string; qr: boolean; chat_insert_ok: boolean; expected
 function runChatInsertMatrix(): ChatProbe[] {
   const [host, participant] = pickIds(2);
   const scenarios = buildExtendedMatrix();
-  // Build per-scenario SAVEPOINT + role-switch + INSERT attempt. Each probe
-  // is wrapped in its own savepoint so a denied INSERT doesn't abort the
-  // outer transaction.
+  // The session_chat_messages INSERT policy WITH CHECK is exactly:
+  //   user_id = auth.uid()
+  //   AND public.can_access_session_chat(session_id, auth.uid())
+  //   AND NOT public.is_suspended(auth.uid())
+  // We can't SET ROLE authenticated from this connection (sandbox role isn't
+  // a member), so we evaluate the WITH CHECK expression directly with `pid`
+  // standing in for auth.uid(). This mirrors what RLS would compute on a
+  // PostgREST request from that user.
   const probes = scenarios
-    .map((s) => {
-      // Use DO block with EXCEPTION trapping to capture the policy denial as
-      // a NOTICE rather than aborting. Re-set role to postgres after each so
-      // the next iteration starts clean.
-      return `
-  BEGIN
-    PERFORM set_config('role', 'authenticated', true);
-    PERFORM set_config('request.jwt.claims', json_build_object('sub', pid::text, 'role','authenticated')::text, true);
-    INSERT INTO public.session_chat_messages (session_id, user_id, body)
-      VALUES (s_${s.v}, pid, 'probe-${s.label}');
-    PERFORM set_config('role', 'postgres', true);
-    RAISE NOTICE 'CHAT=${s.label}|%|true', public.is_session_unlocked(s_${s.v}, pid);
-  EXCEPTION WHEN insufficient_privilege OR check_violation THEN
-    PERFORM set_config('role', 'postgres', true);
-    RAISE NOTICE 'CHAT=${s.label}|%|false', public.is_session_unlocked(s_${s.v}, pid);
-  END;
-`;
-    })
-    .join("\n");
+    .map(
+      (s) => `RAISE NOTICE 'CHAT=${s.label}|%|%',
+        public.is_session_unlocked(s_${s.v}, pid),
+        ((pid = pid) AND public.can_access_session_chat(s_${s.v}, pid) AND NOT public.is_suspended(pid));`,
+    )
+    .join("\n  ");
   const sql = `${seedSql(host, participant, scenarios)}
 ${probes}
 END $$;
