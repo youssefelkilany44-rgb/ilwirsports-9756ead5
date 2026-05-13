@@ -54,6 +54,7 @@ export function FloatingActionButton({
   avoidSelectors = "[data-fab-avoid]",
   collisionPadding = 18,
   compact = false,
+  pulse = false,
   className,
 }: FloatingActionButtonProps) {
   const reduce = useReducedMotion();
