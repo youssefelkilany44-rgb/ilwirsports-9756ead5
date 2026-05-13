@@ -12,7 +12,8 @@ import { CalendarOff, Filter as FilterIcon, Sparkles as SparklesIcon } from "luc
 import { useServerFn } from "@tanstack/react-start";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
-import { Search, MapPinned, Loader2, SlidersHorizontal } from "lucide-react";
+import { Search, MapPinned, Loader2, X as XIcon } from "lucide-react";
+import { Segmented } from "@/components/ui/ilwir/Segmented";
 import { cn } from "@/lib/utils";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
@@ -58,41 +59,42 @@ export const Route = createFileRoute("/_tabs/sessions")({
   component: SessionsPage,
 });
 
-const WHEN_OPTIONS = [
-  { v: "any", label: "Anytime" },
-  { v: "today", label: "Today" },
-  { v: "tomorrow", label: "Tomorrow" },
-  { v: "week", label: "This week" },
-] as const;
-const FEE_OPTIONS = [
-  { v: "any", label: "All" },
-  { v: "free", label: "Free" },
-  { v: "paid", label: "Paid" },
-] as const;
-
-const SESSION_TABS = [
-  { v: "active", label: "Active" },
-  { v: "upcoming", label: "Upcoming" },
-  { v: "hosting", label: "Hosting" },
-  { v: "invited", label: "Invited" },
-  { v: "pending", label: "Pending Approval" },
-  { v: "completed", label: "Completed" },
-  { v: "nearby", label: "Nearby" },
-  { v: "archived", label: "Archived" },
-] as const;
-type SessionTab = (typeof SESSION_TABS)[number]["v"];
-const TAB_VALUES = SESSION_TABS.map((t) => t.v) as readonly SessionTab[];
+const PRIMARY_TABS = [
+  { value: "mine" as const, label: "My Sessions" },
+  { value: "nearby" as const, label: "Nearby Sessions" },
+];
+const MINE_SUBS = [
+  { value: "active" as const, label: "Active" },
+  { value: "all" as const, label: "All" },
+];
+const NEARBY_SUBS = [
+  { value: "nearby" as const, label: "Nearby" },
+  { value: "trending" as const, label: "Trending" },
+];
+type PrimaryTab = "mine" | "nearby";
+type MineSub = "active" | "all";
+type NearbySub = "nearby" | "trending";
 
 function SessionsPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/sessions" });
   const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = search;
-  const activeTab: SessionTab = (TAB_VALUES as readonly string[]).includes(search.tab ?? "")
-    ? (search.tab as SessionTab)
-    : "nearby";
-  const setActiveTab = (t: SessionTab) => {
+  // Two-level tab model: primary (mine|nearby), secondary (active|all|nearby|trending)
+  const primaryTab: PrimaryTab = search.tab === "mine" ? "mine" : "nearby";
+  const isMineTab = primaryTab === "mine";
+  const subTab: MineSub | NearbySub = isMineTab
+    ? ((["active", "all"] as const).find((v) => v === search.sub) ?? "active")
+    : ((["nearby", "trending"] as const).find((v) => v === search.sub) ?? "nearby");
+  const setPrimaryTab = (t: PrimaryTab) => {
     void navigate({
-      search: (prev: any) => ({ ...prev, tab: t === "nearby" ? undefined : t }),
+      search: (prev: any) => ({ ...prev, tab: t === "nearby" ? undefined : t, sub: undefined }),
+      replace: true,
+      resetScroll: false,
+    });
+  };
+  const setSubTab = (t: string) => {
+    void navigate({
+      search: (prev: any) => ({ ...prev, sub: t }),
       replace: true,
       resetScroll: false,
     });
@@ -338,9 +340,8 @@ function SessionsPage() {
     };
   }, [sportId, fee, when, query, radiusKm, geo.lat, geo.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Grouped "my sessions" query — drives every tab except Nearby.
+  // Grouped "my sessions" query — drives My Sessions tab.
   const fetchGrouped = useServerFn(listMySessionsGrouped);
-  const isMineTab = activeTab !== "nearby";
   const { data: grouped, isLoading: groupedLoading } = useQuery({
     queryKey: ["my-sessions-grouped"],
     queryFn: async () => {
@@ -375,22 +376,39 @@ function SessionsPage() {
       }
       return true;
     });
+    let sorted = filtered;
     if (sortMode === "nearest") {
-      // Sessions without a known distance fall to the bottom so users always
-      // see geo-localized results first when they pick "Nearest".
-      return [...filtered].sort((a, b) => {
+      sorted = [...filtered].sort((a, b) => {
         const da = a.distance_km ?? Number.POSITIVE_INFINITY;
         const db = b.distance_km ?? Number.POSITIVE_INFINITY;
         return da - db;
       });
     }
-    return filtered;
-  }, [data, skill, gender, visibility, barakah, liveOnly, sortMode]);
+    // Trending sub-tab: sort by joined_count desc client-side.
+    if (!isMineTab && subTab === "trending") {
+      sorted = [...sorted].sort(
+        (a, b) => (b.joined_count ?? 0) - (a.joined_count ?? 0),
+      );
+    }
+    return sorted;
+  }, [data, skill, gender, visibility, barakah, liveOnly, sortMode, isMineTab, subTab]);
 
   const mineList = useMemo<any[]>(() => {
     if (!isMineTab || !grouped) return [];
-    return (grouped[activeTab] ?? []) as any[];
-  }, [isMineTab, grouped, activeTab]);
+    if (subTab === "active") return (grouped.active ?? []) as any[];
+    // "all" — merge active + upcoming + hosting + invited, dedupe by id.
+    const seen = new Set<string>();
+    const merged: any[] = [];
+    for (const bucket of ["active", "upcoming", "hosting", "invited"] as const) {
+      for (const s of (grouped[bucket] ?? []) as any[]) {
+        if (s?.id && !seen.has(s.id)) {
+          seen.add(s.id);
+          merged.push(s);
+        }
+      }
+    }
+    return merged;
+  }, [isMineTab, grouped, subTab]);
 
   const displayList = isMineTab ? mineList : list;
 
@@ -476,157 +494,140 @@ function SessionsPage() {
     return () => clearTimeout(t);
   }, [highlight, list.length]);
 
+  const subOptions = isMineTab ? MINE_SUBS : NEARBY_SUBS;
+  const mineCounts = isMineTab && grouped
+    ? {
+        active: (grouped.active ?? []).length,
+        all: new Set([
+          ...(grouped.active ?? []),
+          ...(grouped.upcoming ?? []),
+          ...(grouped.hosting ?? []),
+          ...(grouped.invited ?? []),
+        ].filter((s: any) => s?.id).map((s: any) => s.id)).size,
+      }
+    : null;
+
   return (
     <div className="pb-[var(--bottom-nav-h)]">
       <section className="px-5 pt-5">
         <h1 className="font-display text-3xl font-bold text-pearl">Sessions</h1>
         <p className="mt-1 text-sm text-mist">Find your game. Book a pitch. Bring barakah.</p>
 
-        {/* Tabs — switch between personal buckets and Nearby discovery. */}
-        <PillRow className="mt-4" aria-label="Sessions view">
-          <LayoutGroup id="sessions-tabs">
-            {SESSION_TABS.map((t) => {
-              const count = isMineTab && t.v !== "nearby" ? grouped?.[t.v]?.length : undefined;
-              return (
-                <Pill
-                  key={t.v}
-                  groupId="tab"
-                  active={activeTab === t.v}
-                  onClick={() => setActiveTab(t.v)}
-                >
-                  {t.label}
-                  {typeof count === "number" && count > 0 && (
-                    <span className="ml-1.5 text-mist/70">{count}</span>
-                  )}
-                </Pill>
-              );
-            })}
-          </LayoutGroup>
-        </PillRow>
-
-        {!isMineTab && (
-        <>
-        <div className="mt-4 flex gap-2">
-          <div className="flex flex-1 items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5">
-            <Search className="h-4 w-4 text-mist" />
+        {/* Premium glass search + map button */}
+        <div className="mt-5 flex items-center gap-2.5">
+          <div className="group relative flex flex-1 items-center gap-2.5 rounded-full bg-[var(--surface-glass)] px-4 py-3 backdrop-blur-xl hairline-soft transition-shadow duration-300 focus-within:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent),0_0_28px_-6px_color-mix(in_oklab,var(--emerald-glow)_45%,transparent)]">
+            <Search className="h-4 w-4 text-mist transition-colors group-focus-within:text-emerald-glow" aria-hidden="true" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search title…"
+              placeholder="Search sessions…"
               className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
+              aria-label="Search sessions"
             />
-          </div>
-          <button
-            onClick={() => setShowMap((v) => !v)}
-            className={cn(
-              "grid h-10 w-10 place-items-center rounded-full border transition",
-              showMap
-                ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
-                : "border-border bg-card text-mist",
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+                className="rounded-full p-1 text-mist hover:text-pearl"
+              >
+                <XIcon className="h-3.5 w-3.5" />
+              </button>
             )}
-            aria-label="Toggle map"
+          </div>
+          <Link
+            to="/sessions/map"
+            aria-label="Open session map"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl/85 backdrop-blur-xl hairline-soft transition active:scale-[0.94] hover:text-emerald-glow hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
           >
-            <MapPinned className="h-4 w-4" />
-          </button>
+            <MapPinned className="h-[18px] w-[18px]" />
+          </Link>
         </div>
 
-        {/* Sport selector — primary, scrollable, single row */}
-        <LayoutGroup id="sessions-filters">
-          <PillRow className="mt-4">
-            <Pill groupId="sport" active={!sportId} onClick={() => setSportId(null)}>
-              All sports
-            </Pill>
+        {/* Single horizontal sport row — All + sport names, snap scroll */}
+        <LayoutGroup id="sessions-sports">
+          <div
+            className="mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [scroll-snap-type:x_mandatory]"
+            aria-label="Filter by sport"
+          >
+            <SportChip
+              active={!sportId}
+              onClick={() => setSportId(null)}
+              label="All"
+            />
             {sports?.map((s: any) => (
-              <Pill
-                groupId="sport"
+              <SportChip
                 key={s.id}
                 active={sportId === s.id}
                 onClick={() => setSportId(s.id)}
-              >
-                {s.name}
-              </Pill>
+                label={s.name}
+              />
             ))}
-          </PillRow>
-
-          {/* Smart bar — only essentials inline. Everything else lives in
-              the Filters drawer to keep the surface breathable. */}
-          <div className="mt-3 flex items-center gap-2">
-            <PillRow className="flex-1">
-              {WHEN_OPTIONS.map((o) => (
-                <Pill groupId="when" key={o.v} active={when === o.v} onClick={() => setWhen(o.v)}>
-                  {o.label}
-                </Pill>
-              ))}
-              <Divider />
-              {FEE_OPTIONS.map((o) => (
-                <Pill groupId="fee" key={o.v} active={fee === o.v} onClick={() => setFee(o.v)}>
-                  {o.label}
-                </Pill>
-              ))}
-            </PillRow>
-            <button
-              type="button"
-              onClick={() => setFilterSheetOpen(true)}
-              aria-haspopup="dialog"
-              aria-expanded={filterSheetOpen}
-              aria-controls="sessions-filter-sheet"
-              aria-label={
-                activeAdvanced > 0
-                  ? `Open filters, ${activeAdvanced} active`
-                  : "Open filters"
-              }
-              className={cn(
-                "relative grid h-10 shrink-0 place-items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold uppercase tracking-[0.18em] transition active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none",
-                activeAdvanced > 0
-                  ? "border-[var(--border-active-emerald,_color-mix(in_oklab,var(--emerald-glow)_60%,transparent))] bg-emerald-core/15 text-emerald-glow shadow-[0_0_22px_-8px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
-                  : "border-border bg-card text-pearl/85",
-              )}
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                Filters
-              </span>
-              <AnimatePresence>
-                {activeAdvanced > 0 && (
-                  <motion.span
-                    key={activeAdvanced}
-                    initial={{ scale: 0, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0, opacity: 0 }}
-                    transition={{ type: "spring", stiffness: 380, damping: 26 }}
-                    aria-hidden="true"
-                    className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[9px] font-bold text-onyx shadow-[0_0_12px_-2px_color-mix(in_oklab,var(--gold)_60%,transparent)]"
-                  >
-                    {activeAdvanced}
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </button>
           </div>
         </LayoutGroup>
 
-        {showMap && geo.lat != null && geo.lng != null && (
-          <div className="mt-4">
-            <SessionMapView
-              center={{ lat: geo.lat, lng: geo.lng }}
-              markers={mapMarkers}
-              height={280}
-            />
+        {/* Primary segmented: My Sessions vs Nearby Sessions */}
+        <div className="mt-5">
+          <Segmented
+            groupId="sessions-primary"
+            value={primaryTab}
+            onChange={setPrimaryTab}
+            items={PRIMARY_TABS.map((t) => ({ value: t.value, label: t.label }))}
+          />
+        </div>
+
+        {/* Secondary mini pills */}
+        <LayoutGroup id="sessions-sub">
+          <div className="mt-3 flex gap-2" role="tablist" aria-label="Sub-tab">
+            {subOptions.map((o) => {
+              const active = subTab === o.value;
+              const count =
+                isMineTab && mineCounts
+                  ? (mineCounts as any)[o.value]
+                  : undefined;
+              return (
+                <button
+                  key={o.value}
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSubTab(o.value)}
+                  className={cn(
+                    "relative shrink-0 overflow-hidden rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors",
+                    active ? "text-onyx" : "text-mist hover:text-pearl",
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="sub-pill"
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 -z-10 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
+                      aria-hidden
+                    />
+                  )}
+                  <span className="relative">
+                    {o.label}
+                    {typeof count === "number" && count > 0 && (
+                      <span className={cn("ml-1.5", active ? "text-onyx/70" : "text-mist/60")}>
+                        {count}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        )}
-        </>
-        )}
+        </LayoutGroup>
       </section>
 
       {/* Screen-reader announcement of result counts and loading state */}
       <p className="sr-only" role="status" aria-live="polite">
         {isLoading
           ? "Loading sessions"
-          : list.length === 0
+          : displayList.length === 0
             ? "No sessions match your filters"
-            : `${list.length} ${list.length === 1 ? "session" : "sessions"} shown${
-                activeAdvanced > 0 ? `, ${activeAdvanced} filters active` : ""
-              }${isFetchingNextPage ? ", loading more" : ""}`}
+            : `${displayList.length} ${displayList.length === 1 ? "session" : "sessions"} shown${
+                isFetchingNextPage ? ", loading more" : ""
+              }`}
       </p>
 
       <SessionsList
@@ -643,7 +644,7 @@ function SessionsPage() {
         isFetchingNextPage={isMineTab ? false : isFetchingNextPage}
         hasNextPage={isMineTab ? false : !!hasNextPage}
         serverFailed={!isMineTab && (data?.pages ?? []).some((p: any) => p?.fallback === true)}
-        emptyTab={isMineTab ? activeTab : undefined}
+        emptyTab={isMineTab ? subTab : undefined}
       />
 
       <div id="sessions-filter-sheet">
@@ -655,8 +656,45 @@ function SessionsPage() {
         />
       </div>
 
-      <SessionsCreateFab hidden={filterSheetOpen || list.length === 0} />
+      <SessionsCreateFab hidden={filterSheetOpen || displayList.length === 0} />
     </div>
+  );
+}
+
+function SportChip({
+  active,
+  onClick,
+  label,
+}: {
+  active?: boolean;
+  onClick?: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={!!active}
+      className={cn(
+        "relative shrink-0 snap-center overflow-hidden rounded-full px-4 py-2 text-[12px] font-semibold tracking-wide transition-colors active:scale-[0.96]",
+        active ? "text-onyx" : "text-mist hover:text-pearl",
+      )}
+    >
+      {active && (
+        <motion.span
+          layoutId="sport-active"
+          transition={{ type: "spring", stiffness: 380, damping: 32 }}
+          className="absolute inset-0 -z-10 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
+          aria-hidden
+        />
+      )}
+      {!active && (
+        <span
+          aria-hidden
+          className="absolute inset-0 -z-10 rounded-full bg-[var(--surface-glass)] hairline-soft"
+        />
+      )}
+      <span className="relative">{label}</span>
+    </button>
   );
 }
 
