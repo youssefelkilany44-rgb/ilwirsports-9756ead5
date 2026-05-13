@@ -593,7 +593,14 @@ export function SessionDetailPage() {
 
       {/* Premium QR Attendance Pass + paid flow — joined participants only, non-host */}
       {!isHost && myPart && myPart.status !== "waitlist" && (
-        <section className="mt-6 space-y-4 px-5">
+        <section
+          ref={paymentSectionRef}
+          className={`mt-6 space-y-4 px-5 transition-all duration-500 ${
+            paymentHighlight
+              ? "rounded-3xl ring-2 ring-emerald-core/70 [box-shadow:0_0_50px_-10px_oklch(0.62_0.16_160/0.55)]"
+              : ""
+          }`}
+        >
           {s.fee_cents > 0 && (
             <CinematicPaymentStage
               sessionId={sessionId}
