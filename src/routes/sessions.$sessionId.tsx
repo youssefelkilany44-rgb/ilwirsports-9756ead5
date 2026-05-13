@@ -895,10 +895,15 @@ export function SessionDetailPage() {
                       variant="primary"
                       size="md"
                       onClick={() => setShowDua(true)}
+                      loading={acting}
                       disabled={acting || s.status === "cancelled"}
                       className="w-full uppercase tracking-[0.22em]"
                     >
-                      {joinedCount >= s.capacity ? "Join waitlist" : "Request to Join"}
+                      {acting
+                        ? "Joining…"
+                        : joinedCount >= s.capacity
+                          ? "Join waitlist"
+                          : "Request to Join"}
                     </PremiumButton>
                     {s.fee_cents > 0 && (
                       <span className="text-center text-[11px] text-mist">
