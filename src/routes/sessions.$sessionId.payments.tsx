@@ -540,6 +540,9 @@ function PaymentRow({
   const isPending = row.status === "pending" || row.status === "reupload_requested";
   const ocr = row.receipt_ocr ?? null;
   const flags = row.receipt_flags ?? null;
+  const ocrStatus: string = row.receipt_ocr_status ?? "idle";
+  const ocrError: string | null = row.receipt_ocr_error ?? null;
+  const isRunning = analyzing || ocrStatus === "running" || ocrStatus === "queued";
   const ocrAmount =
     ocr?.amount_cents != null ? (ocr.amount_cents / 100).toFixed(2) : null;
   const ocrCurrency = ocr?.currency ?? currency;
