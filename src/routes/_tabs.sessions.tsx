@@ -59,30 +59,21 @@ export const Route = createFileRoute("/_tabs/sessions")({
   component: SessionsPage,
 });
 
-const WHEN_OPTIONS = [
-  { v: "any", label: "Anytime" },
-  { v: "today", label: "Today" },
-  { v: "tomorrow", label: "Tomorrow" },
-  { v: "week", label: "This week" },
-] as const;
-const FEE_OPTIONS = [
-  { v: "any", label: "All" },
-  { v: "free", label: "Free" },
-  { v: "paid", label: "Paid" },
-] as const;
-
-const SESSION_TABS = [
-  { v: "active", label: "Active" },
-  { v: "upcoming", label: "Upcoming" },
-  { v: "hosting", label: "Hosting" },
-  { v: "invited", label: "Invited" },
-  { v: "pending", label: "Pending Approval" },
-  { v: "completed", label: "Completed" },
-  { v: "nearby", label: "Nearby" },
-  { v: "archived", label: "Archived" },
-] as const;
-type SessionTab = (typeof SESSION_TABS)[number]["v"];
-const TAB_VALUES = SESSION_TABS.map((t) => t.v) as readonly SessionTab[];
+const PRIMARY_TABS = [
+  { value: "mine" as const, label: "My Sessions" },
+  { value: "nearby" as const, label: "Nearby Sessions" },
+];
+const MINE_SUBS = [
+  { value: "active" as const, label: "Active" },
+  { value: "all" as const, label: "All" },
+];
+const NEARBY_SUBS = [
+  { value: "nearby" as const, label: "Nearby" },
+  { value: "trending" as const, label: "Trending" },
+];
+type PrimaryTab = "mine" | "nearby";
+type MineSub = "active" | "all";
+type NearbySub = "nearby" | "trending";
 
 function SessionsPage() {
   const search = Route.useSearch();
