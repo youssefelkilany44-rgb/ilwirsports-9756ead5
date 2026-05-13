@@ -82,11 +82,30 @@ export const getHostDashboard = createServerFn({ method: "POST" })
         .reduce((a: number, p: any) => a + (p.amount_cents ?? 0), 0),
     };
 
+    const attendedCount = grouped.attended.length;
+    const expectedCount =
+      grouped.joined.length + grouped.attended.length;
+    const attendanceRate = expectedCount
+      ? Math.round((attendedCount / expectedCount) * 100)
+      : 0;
+    const noShowCount = Math.max(
+      0,
+      grouped.joined.length, // joined never marked attended after start
+    );
+
     return {
       session,
       grouped,
       paymentSummary,
       payments,
+      attendanceRate,
+      noShowCount,
+      recentScans: (scansRes.data ?? []).map((r: any) => ({
+        id: r.id,
+        user_id: r.user_id,
+        created_at: r.created_at,
+        profile: r.profiles ?? null,
+      })),
       xpFeed: xpRes.data ?? [],
       polls: (pollsRes.data ?? []).map((p: any) => {
         const votes: any[] = p.session_poll_votes ?? [];
