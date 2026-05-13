@@ -673,22 +673,32 @@ function SessionsPage() {
               }`}
       </p>
 
-      <SessionsList
-        list={displayList}
-        rawCount={isMineTab ? displayList.length : (data?.pages ?? []).reduce((n: number, p: any) => n + (p?.items?.length ?? 0), 0)}
-        genderFilter={isMineTab ? "any" : gender}
-        onClearGender={() => setGender("any")}
-        onResetFilters={() => setFilters(DEFAULT_FILTERS)}
-        activeAdvanced={isMineTab ? 0 : activeAdvanced}
-        isLoading={isMineTab ? groupedLoading : isLoading}
-        highlight={highlight ?? null}
-        highlightRef={highlightRef}
-        sentinelRef={sentinelRef}
-        isFetchingNextPage={isMineTab ? false : isFetchingNextPage}
-        hasNextPage={isMineTab ? false : !!hasNextPage}
-        serverFailed={!isMineTab && (data?.pages ?? []).some((p: any) => p?.fallback === true)}
-        emptyTab={isMineTab ? subTab : undefined}
-      />
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={`${primaryTab}:${subTab}`}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <SessionsList
+            list={displayList}
+            rawCount={isMineTab ? displayList.length : (data?.pages ?? []).reduce((n: number, p: any) => n + (p?.items?.length ?? 0), 0)}
+            genderFilter={isMineTab ? "any" : gender}
+            onClearGender={() => setGender("any")}
+            onResetFilters={() => setFilters(DEFAULT_FILTERS)}
+            activeAdvanced={isMineTab ? 0 : activeAdvanced}
+            isLoading={isMineTab ? groupedLoading : isLoading}
+            highlight={highlight ?? null}
+            highlightRef={highlightRef}
+            sentinelRef={sentinelRef}
+            isFetchingNextPage={isMineTab ? false : isFetchingNextPage}
+            hasNextPage={isMineTab ? false : !!hasNextPage}
+            serverFailed={!isMineTab && (data?.pages ?? []).some((p: any) => p?.fallback === true)}
+            emptyTab={isMineTab ? subTab : undefined}
+          />
+        </motion.div>
+      </AnimatePresence>
 
       <div id="sessions-filter-sheet">
         <SessionsFilterSheet
