@@ -17,6 +17,8 @@ import {
   Lock,
   Download,
   ScanLine,
+  History,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
@@ -29,6 +31,7 @@ import {
   voteSessionPoll,
   exportAttendanceCsv,
   reconcileAttendance,
+  getAttendanceAuditLog,
 } from "@/lib/host-ops.functions";
 
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
@@ -258,6 +261,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
   const [note, setNote] = useState("");
   const [reconciling, setReconciling] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [auditOpen, setAuditOpen] = useState(false);
 
   const cards = [
     { label: "Joined", value: data.grouped.joined.length, icon: Users, tone: "emerald" },
@@ -407,8 +411,21 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
             <CheckCircle2 className="h-3.5 w-3.5" />
             Reconcile
           </button>
+          <button
+            onClick={() => setAuditOpen(true)}
+            className="flex items-center gap-1.5 rounded-full border border-border bg-black/30 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist"
+          >
+            <History className="h-3.5 w-3.5" />
+            Audit log
+          </button>
         </div>
       </div>
+
+      <AuditLogDrawer
+        sessionId={sessionId}
+        open={auditOpen}
+        onClose={() => setAuditOpen(false)}
+      />
 
       <AnimatePresence initial={false}>
         {reconcileOpen && (
@@ -567,6 +584,173 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
       </div>
     </div>
   );
+}
+
+function AuditLogDrawer({
+  sessionId,
+  open,
+  onClose,
+}: {
+  sessionId: string;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const fn = useServerFn(getAttendanceAuditLog);
+  const queryClient = useQueryClient();
+  const [pulseId, setPulseId] = useState<string | null>(null);
+
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ["host-audit-log", sessionId],
+    queryFn: () => fn({ data: { session_id: sessionId, limit: 50 } }),
+    enabled: open,
+  });
+
+  // Realtime: refetch the audit list (with names) whenever a new entry lands.
+  useEffect(() => {
+    if (!open) return;
+    const channel = supabase
+      .channel(`host-audit:${sessionId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "attendance_audit_log",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload) => {
+          const newId = (payload.new as any)?.id ?? null;
+          setPulseId(newId);
+          refetch();
+          window.setTimeout(() => setPulseId(null), 1800);
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [open, sessionId, refetch]);
+
+  const entries: any[] = (data as any)?.entries ?? [];
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+          />
+          <motion.aside
+            role="dialog"
+            aria-label="Attendance audit log"
+            initial={{ x: "100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "100%" }}
+            transition={{ type: "tween", duration: 0.25 }}
+            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-emerald-core/30 bg-background"
+          >
+            <div className="flex items-center justify-between border-b border-border px-5 py-4">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+                  Live · Audit log
+                </p>
+                <h2 className="font-display text-base font-bold text-pearl">
+                  Reconciliation activity
+                </h2>
+              </div>
+              <button
+                onClick={() => {
+                  onClose();
+                  queryClient.invalidateQueries({
+                    queryKey: ["host-audit-log", sessionId],
+                  });
+                }}
+                aria-label="Close audit log"
+                className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-4">
+              {isLoading ? (
+                <div className="grid place-items-center py-10 text-mist">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                </div>
+              ) : entries.length === 0 ? (
+                <p className="py-10 text-center text-[12px] text-mist">
+                  No audit entries yet. Manual check-ins will stream here in
+                  real time.
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  <AnimatePresence initial={false}>
+                    {entries.map((e) => {
+                      const isNew = pulseId === e.id;
+                      return (
+                        <motion.li
+                          key={e.id}
+                          layout
+                          initial={{ opacity: 0, y: -8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: 8 }}
+                          className={`rounded-2xl border bg-card p-3 transition ${
+                            isNew
+                              ? "border-emerald-glow shadow-emerald-soft"
+                              : "border-border"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                              {labelForAction(e.action)}
+                            </span>
+                            <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
+                              {new Date(e.created_at).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                          </div>
+                          <p className="mt-2 font-display text-sm font-bold text-pearl">
+                            {e.participant_name}
+                          </p>
+                          <p className="text-[11px] text-mist">
+                            {e.previous_status ?? "—"}{" "}
+                            <span className="text-emerald-glow">→</span>{" "}
+                            {e.new_status ?? "—"} · by {e.actor_name}
+                          </p>
+                          {e.note && (
+                            <p className="mt-2 rounded-lg border border-border bg-black/30 px-2 py-1.5 text-[11px] italic text-mist">
+                              "{e.note}"
+                            </p>
+                          )}
+                        </motion.li>
+                      );
+                    })}
+                  </AnimatePresence>
+                </ul>
+              )}
+            </div>
+          </motion.aside>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function labelForAction(action: string) {
+  switch (action) {
+    case "manual_check_in":
+      return "Manual check-in";
+    case "undo_check_in":
+      return "Undo check-in";
+    default:
+      return action.replace(/_/g, " ");
+  }
 }
 
 function Mini({ label, value }: { label: string; value: number }) {
