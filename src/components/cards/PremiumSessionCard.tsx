@@ -394,6 +394,8 @@ export function PremiumSessionCard({
               <span className="inline-flex items-center gap-1">
                 <Clock className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
                 {fmtTime(s.start_at)}
+                {s.end_at ? ` – ${fmtTime(s.end_at)}` : ""}
+                <span className="ml-1 text-[10px] text-mist/60">{formatTimeZone(s.start_at)}</span>
               </span>
               <span className="text-[10px] uppercase tracking-[0.2em] text-mist/70">{relativeStart(s.start_at)}</span>
             </p>
