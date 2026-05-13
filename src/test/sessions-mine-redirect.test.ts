@@ -12,7 +12,7 @@ type RedirectThrown = {
 };
 
 function runBeforeLoad(search: Record<string, unknown>): RedirectThrown {
-  const beforeLoad = (Route.options as { beforeLoad: (ctx: { search: Record<string, unknown> }) => void }).beforeLoad;
+  const beforeLoad = (Route.options as unknown as { beforeLoad: (ctx: { search: Record<string, unknown> }) => void }).beforeLoad;
   try {
     beforeLoad({ search });
   } catch (thrown) {
