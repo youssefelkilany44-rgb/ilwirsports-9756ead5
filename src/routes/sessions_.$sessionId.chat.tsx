@@ -41,6 +41,38 @@ export const Route = createFileRoute("/sessions_/$sessionId/chat")({
   component: ChatPage,
 });
 
+/**
+ * After a session ends or is cancelled, the chat stays usable for this
+ * many milliseconds so players can wrap up. After the grace expires the
+ * chat shows a read-only "closed" screen instead.
+ */
+const CHAT_GRACE_MS = 24 * 60 * 60 * 1000;
+
+function formatGraceCountdown(ms: number): string {
+  if (ms <= 0) return "any moment";
+  const totalMin = Math.ceil(ms / 60000);
+  if (totalMin < 60) return `${totalMin}m`;
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h < 24) return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  const d = Math.floor(h / 24);
+  const rh = h % 24;
+  return rh > 0 ? `${d}d ${rh}h` : `${d}d`;
+}
+
+const closeAtTimeFmt =
+  typeof Intl !== "undefined"
+    ? new Intl.DateTimeFormat(undefined, {
+        weekday: "short",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : null;
+function formatCloseAt(ms: number): string {
+  if (!closeAtTimeFmt || !Number.isFinite(ms)) return "";
+  return closeAtTimeFmt.format(new Date(ms));
+}
+
 type Profile = { display_name: string | null; avatar_url: string | null };
 type Msg = {
   id: string;
@@ -67,12 +99,13 @@ function ChatPage() {
   const [sessionTitle, setSessionTitle] = useState<string>("Session Chat");
   const [sessionMeta, setSessionMeta] = useState<{
     start_at: string | null;
+    end_at: string | null;
     venue_name: string | null;
     status: string | null;
     host_id: string | null;
     participants: number;
     isHost: boolean;
-  }>({ start_at: null, venue_name: null, status: null, host_id: null, participants: 0, isHost: false });
+  }>({ start_at: null, end_at: null, venue_name: null, status: null, host_id: null, participants: 0, isHost: false });
   const [participantList, setParticipantList] = useState<
     Array<{ user_id: string; display_name: string | null; avatar_url: string | null; isHost: boolean }>
   >([]);
@@ -127,8 +160,10 @@ function ChatPage() {
         return;
       }
 
-      // Hard gate: past or cancelled sessions cannot access chat, even via
-      // direct URL. Mirrors the detail page's `isPastSession` rule.
+      // Past = explicitly cancelled/completed, or end time (or +3h fallback)
+      // is behind us. After a session is past, chat stays open for a 24h
+      // grace window so players can wrap up; once the grace expires the chat
+      // is closed (read-only history view via the locked screen below).
       const startMs = s.start_at ? new Date(s.start_at).getTime() : 0;
       const endMs = s.end_at
         ? new Date(s.end_at).getTime()
@@ -136,9 +171,17 @@ function ChatPage() {
       const isCancelled = s.status === "cancelled";
       const isPast =
         isCancelled || s.status === "completed" || (endMs > 0 && Date.now() > endMs);
-      if (isPast) {
+      const chatCloseAtMs = isPast ? endMs + CHAT_GRACE_MS : Number.POSITIVE_INFINITY;
+      if (isPast && Date.now() >= chatCloseAtMs) {
         setSessionTitle(s.title ?? "Session Chat");
         setClosedReason(isCancelled ? "cancelled" : "ended");
+        setSessionMeta((prev) => ({
+          ...prev,
+          start_at: s.start_at ?? null,
+          end_at: s.end_at ?? null,
+          status: s.status ?? null,
+          host_id: s.host_id ?? null,
+        }));
         setAllowed(false);
         setLoading(false);
         return;
@@ -176,6 +219,7 @@ function ChatPage() {
 
       setSessionMeta({
         start_at: s.start_at ?? null,
+        end_at: s.end_at ?? null,
         venue_name: s.venue_name ?? null,
         status: s.status ?? null,
         host_id: s.host_id ?? null,
@@ -658,6 +702,32 @@ function ChatPage() {
   const diffMs = startMs ? startMs - now : null;
   const countdown = formatCountdown(diffMs);
 
+  // Closing-grace state — derived live from the 1s `now` ticker so the banner
+  // counts down and we can flip the chat closed mid-session.
+  const endMsLive = sessionMeta.end_at
+    ? new Date(sessionMeta.end_at).getTime()
+    : startMs
+      ? startMs + 3 * 60 * 60 * 1000
+      : 0;
+  const isPastLive =
+    sessionMeta.status === "cancelled" ||
+    sessionMeta.status === "completed" ||
+    (endMsLive > 0 && now > endMsLive);
+  const chatCloseAtMs =
+    isPastLive && endMsLive > 0 ? endMsLive + CHAT_GRACE_MS : null;
+  const graceMsLeft = chatCloseAtMs != null ? chatCloseAtMs - now : null;
+  const inGrace = graceMsLeft != null && graceMsLeft > 0;
+  const closingReason: "ended" | "cancelled" =
+    sessionMeta.status === "cancelled" ? "cancelled" : "ended";
+
+  // Auto-close once the grace window expires while the chat is open.
+  useEffect(() => {
+    if (allowed && chatCloseAtMs != null && now >= chatCloseAtMs) {
+      setClosedReason(closingReason);
+      setAllowed(false);
+    }
+  }, [allowed, chatCloseAtMs, now, closingReason]);
+
   return (
     <div data-tab-accent="chats" className="relative flex min-h-screen flex-col bg-background pb-[calc(var(--bottom-nav-h)+76px)]">
       {/* Ambient cinematic glow */}
@@ -837,9 +907,9 @@ function ChatPage() {
           </p>
           <p className="text-sm text-mist">
             {closedReason === "cancelled"
-              ? "This session was cancelled, so its chat is no longer available."
+              ? `This session was cancelled${chatCloseAtMs ? ` and the chat closed at ${formatCloseAt(chatCloseAtMs)}` : ""}. New messages are no longer accepted.`
               : closedReason === "ended"
-                ? "This session has ended. The chat is read-only history now and not open for new messages."
+                ? `This session has ended${chatCloseAtMs ? ` and the chat closed at ${formatCloseAt(chatCloseAtMs)}` : ""}. The conversation is read-only history now.`
                 : "Join this session to unlock its chat with the rest of the players."}
           </p>
           <Link
@@ -852,6 +922,27 @@ function ChatPage() {
         </div>
       ) : (
         <>
+          {inGrace && chatCloseAtMs != null && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mx-4 mt-3 flex flex-col gap-0.5 rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/[0.08] px-3 py-2 text-center"
+            >
+              <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--gold)]">
+                {closingReason === "cancelled"
+                  ? "Session cancelled — chat closing soon"
+                  : "Session ended — chat closing soon"}
+              </span>
+              <span className="text-[11px] text-pearl">
+                Chat closes in{" "}
+                <span className="font-bold text-[var(--gold)]">
+                  {formatGraceCountdown(graceMsLeft ?? 0)}
+                </span>
+                {" · "}
+                <span className="text-mist">at {formatCloseAt(chatCloseAtMs)}</span>
+              </span>
+            </div>
+          )}
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
             {messages.length === 0 ? (
               <div className="mt-12 mx-auto max-w-sm rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.04] to-transparent backdrop-blur-xl px-6 py-10 text-center">
