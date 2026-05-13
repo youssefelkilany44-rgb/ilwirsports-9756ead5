@@ -1,80 +1,132 @@
-# ILWIR Build Pass: Operational Intelligence Layer
 
-Five interlinked feature areas. Each ships behind a single migration + a focused set of server fns and components, reusing the existing emerald/gold tokens.
+# Sessions Tab Redesign — Sportall UX × ILWIR Luxury
 
-## 1. Post-Poll Results & Export
+Scope: only the Sessions page shell (`src/routes/_tabs.sessions.tsx`), a new fullscreen map route, and one new floating mini-card component. Session cards, bottom nav, colors, and theme tokens are untouched.
 
-**DB**
-- Add `closed_at timestamptz` to `session_polls`.
-- View `session_poll_results` aggregating `(poll_id, option_index, votes, voter_pct)`.
-- RPC `close_session_poll(_poll_id)` (host-only).
+---
 
-**Server fns** (`host-ops.functions.ts`)
-- `getPollResults(pollId)` → options with vote counts/percentages + totals.
-- `closePoll(pollId)` (host-only).
-- `exportPollSummary(pollId)` returns CSV string + JSON payload (title, options, votes %, timestamps).
+## 1. New Page Hierarchy
 
-**UI**
-- `<PollResultsCard />` in `sessions.$sessionId.host.tsx` Polls tab: animated horizontal bars (gold fill), winner crown, total voters, "Close poll" + "Export CSV" buttons.
-- Participants see read-only results once `closed_at` is set.
+Replace the current 8-tab pill row + stacked filter rows with a clean 4-zone layout:
 
-## 2. QR Pass Anti-Screenshot Hardening
+```text
+┌──────────────────────────────────────────┐
+│ Header (logo · barakah · notifications)  │  ← unchanged
+├──────────────────────────────────────────┤
+│ [🔍 Search premium glass field]  [🗺]    │  ← search + map button only
+├──────────────────────────────────────────┤
+│ All  Football  Badminton  Basketball ... │  ← single sport row, h-scroll
+├──────────────────────────────────────────┤
+│  ▌ My Sessions ▐    Nearby Sessions      │  ← primary segmented control
+│   [ Active ] [ All ]                     │  ← secondary mini pills
+├──────────────────────────────────────────┤
+│ Session list (existing PremiumSessionCard│
+│  + EmptyState — no card redesign)        │
+└──────────────────────────────────────────┘
+```
 
-**DB**
-- `session_qr_nonces (id, session_id, user_id, nonce, issued_at, expires_at, consumed_at)` — 30s TTL nonce per pass.
-- `session_qr_scan_attempts (id, session_id, scanner_id, target_user_id, nonce, success, ip_hash, created_at)` for rate-limit logs.
-- RPC `issue_qr_nonce(_session_id)` → returns nonce + signed payload (HMAC via pgcrypto with per-session salt). Rate-limited: max 6/min per user.
-- RPC `verify_qr_scan(_session_id, _nonce, _target)` → checks nonce unconsumed, not expired, scanner is host, atomic UPDATE; returns ok/error. Logs every attempt; rejects when scanner exceeds 30 scans/min.
+Removed from page: `WHEN_OPTIONS` (Anytime/Today/Tomorrow/Week) row, `FEE_OPTIONS` row, "Filters" advanced sheet button, inline `SessionMapView`, the 8-tab `SESSION_TABS` strip.
 
-**UI**
-- `LuxuryQrPass` polls `issue_qr_nonce` every 15s; embeds rotating watermark "user:nonce:ts" diagonal text + visible countdown ring.
-- Scan route uses `verify_qr_scan` and surfaces "QR expired — ask attendee to refresh" / "Rate limit reached".
+Kept logic (still wired, just not surfaced as visible filters): fee/when/skill/gender/visibility/radius state — defaults remain `any` so existing queries behave the same. Advanced filter sheet code stays in repo, simply unmounted from this page.
 
-## 3. Host-Only Chat Moderation (payment thread)
+---
 
-**DB**
-- `payment_messages`: add `hidden_at timestamptz`, `hidden_by uuid`, `hidden_reason text`.
-- Update `pm read thread` policy to keep messages visible to host but masked to participant when hidden.
-- New table `payment_message_reports (id, message_id, reporter_id, reason, created_at, status)`.
+## 2. Tab Model
 
-**Server fns** (`payments-flow.functions.ts`)
-- `hidePaymentMessage(messageId, reason)` — host or admin.
-- `deletePaymentMedia(messageId)` — clears `media_url` and removes object from `chat-media` bucket.
-- `reportPaymentMessage(messageId, reason)` — any participant.
+Two-level structure driven by URL search params (`?tab=mine|nearby&sub=…`):
 
-**UI**
-- `PaymentThreadSheet`: long-press / "···" menu per message; host gets Hide/Delete media; participants get Report. Hidden messages render as collapsed "Removed by host" pill.
+| Primary | Secondary | Source data |
+|---|---|---|
+| My Sessions | Active · All | `listMySessionsGrouped` — Active = `grouped.active`, All = active+upcoming+hosting+invited de-duped |
+| Nearby Sessions | Nearby · Trending | `listNearbySessions` — Nearby = current sort, Trending = sort by `joined_count` desc client-side |
 
-## 4. Cinematic Payment Stage — Approval / Rejection / Refund
+Default tab: `nearby / nearby` (matches today's behavior).
 
-**DB**
-- Extend `payment_review_status` enum with `rejected`, `refund_requested`, `refunded`.
-- `participant_payments`: add `rejection_reason text`, `refund_reason text`, `refunded_at timestamptz`, `refund_amount_cents int`.
-- New `payment_refund_events (id, payment_id, action, actor_id, note, created_at)` audit log.
+---
 
-**Server fns**
-- `approvePayment`, `rejectPayment(reason)`, `requestRefund(reason)` (participant), `processRefund(amount, note)` (host) — all gated by RLS / `is_session_host`.
-- Each transition writes a `system` `payment_messages` entry in the thread + creates a `notifications` row.
+## 3. Search & Sport Row
 
-**UI** (`CinematicPaymentStage.tsx`)
-- New status timeline: `Submitted → Reviewing → Approved | Rejected → Refund Requested → Refunded`.
-- States render with distinct emerald (approved), amber (review), rose (rejected/refund) auras; rejected shows reason + "Resubmit"; approved shows QR pass shortcut; refund flow exposes participant "Request refund" button (post-approval) and host "Process refund" sheet.
+- Search bar: rounded-full, `bg-[var(--surface-glass)]`, hairline-soft border, subtle emerald inset glow on focus, leading `Search` icon, trailing clear `×` when filled.
+- Map button: round 44px glass icon button with `MapPinned` icon to the right of the search field. Tap → navigates to new fullscreen route.
+- Sport row: horizontal scroller using existing data from `sports` query. `[All]` chip prepended. Active chip uses emerald gradient + `glow-emerald-sm` already in tokens. `scroll-snap-type: x mandatory`, `snap-align: center`. Reuses `motion` + `LayoutGroup` for the active indicator.
 
-## 5. Realtime Host Dashboard, XP Feed, Polls
+---
 
-**Realtime publication**
-- Already enabled on participants/payments/xp/polls; add `session_poll_votes`, `payment_messages`, `participant_payments` updates, and `xp_events` filtered by session ref.
+## 4. Primary + Secondary Tabs
 
-**Client wiring** (`sessions.$sessionId.host.tsx`)
-- New hook `useSessionLiveStats(sessionId)` subscribes to four channels and invalidates the relevant React Query keys (`['host-dashboard', id]`, `['xp-feed', id]`, `['poll-results', pollId]`).
-- Optimistic vote updates in poll cards; participant counts animate (count-up) on insert; XP feed prepends with confetti pulse on new row.
+- Primary: reuse `Segmented` component (`src/components/ui/ilwir/Segmented.tsx`) — already has the sliding pill indicator, perfect Sportall feel. Two items: My / Nearby.
+- Secondary: smaller compact pill row (`h-8`, `text-[11px] uppercase tracking-wider`) matching Segmented styling at `size="sm"`, swapped per primary tab.
 
-## Sequence
-1. One combined migration covering sections 1–4 (enum + tables + RPCs + RLS + realtime).
-2. Server fn updates in `host-ops.functions.ts` + `payments-flow.functions.ts`.
-3. UI: PollResultsCard, LuxuryQrPass nonce hook, PaymentThreadSheet moderation, CinematicPaymentStage states, realtime hook.
-4. Light QA: type-check, smoke render of `/sessions/$id/host`.
+---
 
-## Non-goals (deferred)
-- Push notification routing for refunds (in-app notification only).
-- Stripe/HitPay refund automation — refund flow is currently manual logging; integrating with provider refund APIs is out of scope.
+## 5. Fullscreen Map Experience
+
+New route: `src/routes/sessions.map.tsx` (page route, not a child of `_tabs`, so no bottom nav and full bleed).
+
+Structure:
+
+```text
+┌──────────────────────────────────────────┐
+│ ◀ Back  [🔍 search]  [Active][Football…] │  ← floating glass overlay
+│                                          │
+│                                          │
+│         🟢 emerald pins                  │
+│         🟡 gold featured pins            │
+│            (clustered)                   │
+│                                          │
+│                                          │
+│ ╭──────────────────────────────────────╮ │
+│ │ ━━ Nearby Sessions  (drag handle)    │ │  ← bottom sheet
+│ │ compact list synced w/ pins          │ │
+│ ╰──────────────────────────────────────╯ │
+└──────────────────────────────────────────┘
+```
+
+Behavior:
+- Cinematic open: route transition fades preview then scales map in (`PageTransition` + custom `initial={{opacity:0,scale:1.04,filter:"blur(8px)"}}`).
+- Reuses `SessionMapView` extended with: dark luxury tile layer (CartoDB `dark_all` URL), gold tone for `featured` markers, leaflet.markercluster (already-installed leaflet only — add cluster via simple radius grouping in JS to avoid new dep; if a dep is needed, `leaflet.markercluster` would be added).
+- Tap pin → opens new `FloatingSessionMiniCard` component (glassmorphism, ~280px, title/sport/time/slots/distance/Quick Join CTA linking to `/sessions/$sessionId`).
+- Bottom sheet: draggable using `framer-motion` drag with snap points (peek 96px / mid 50% / full 88%). Tapping a list row pans+zooms map and highlights pin.
+- Floating top chips: `Active`, `Upcoming`, `Football` (current sport), `Friends` — drive same nearby query filters.
+- Back arrow returns to `/sessions` preserving prior tab.
+
+---
+
+## 6. Interactions & Motion
+
+- All tab swaps: `LayoutGroup` shared `layoutId` indicator (already used).
+- List enter: existing `cardEnter` + staggered children.
+- Sport chip tap: `whileTap={tap}` from `motion.ts`.
+- Map open/close: `dur.cinematic` + `ease.spring`.
+- Bottom sheet: `transitions.springSoft`.
+- Empty states: `EmptyState` component with sport-aware copy ("No nearby football sessions tonight." / "Start one and bring athletes together." → CTA to `/sessions/new`).
+
+---
+
+## 7. Files to Touch
+
+Edit:
+- `src/routes/_tabs.sessions.tsx` — replace top section + tab system; keep grouped/nearby queries, realtime hook, infinite scroll, virtualizer, and `PremiumSessionCard` rendering exactly as-is.
+
+Create:
+- `src/routes/sessions.map.tsx` — fullscreen map route.
+- `src/components/sessions/FloatingSessionMiniCard.tsx` — pin tap card.
+- `src/components/sessions/MapBottomSheet.tsx` — draggable nearby list.
+- `src/components/sessions/SessionsSearchBar.tsx` — extracted premium search field with map button slot.
+- `src/components/sessions/SportChipsRow.tsx` — horizontal snap row with `[All]` + sports.
+
+Untouched (per user directive):
+- `PremiumSessionCard`, `SessionCard` and all chips/CTAs.
+- `BottomNav`, theme tokens in `styles.css`.
+- Existing filter persistence (still saves background defaults).
+
+---
+
+## Technical Notes
+
+- URL contract: `?tab=mine|nearby` + `?sub=active|all|nearby|trending` + existing `?sport`, `?q`. Removed from URL surface (kept in localStorage only): `fee`, `when`, `skill`, `gender`, `visibility`.
+- Trending sort: client-side `[...list].sort((a,b)=>(b.joined_count??0)-(a.joined_count??0))` — no server change.
+- Dark map tiles: swap tile URL inside `SessionMapView` only when a new `theme="dark"` prop is passed (default keeps OSM for any other consumer).
+- Cluster strategy: simple grid-bucketing in `mapMarkers` memo (no new deps) — pins within ~40px screen distance combine to a numeric badge marker.
+- Auth lapse + realtime hooks remain identical.
+- No DB migrations, no server function changes.
