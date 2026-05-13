@@ -143,12 +143,6 @@ function ChatPage() {
         setLoading(false);
         return;
       }
-      if (!active) return;
-      if (!s) {
-        setAllowed(false);
-        setLoading(false);
-        return;
-      }
       setSessionTitle(s.title ?? "Session Chat");
 
       // Participant list (with profiles for avatar row)
