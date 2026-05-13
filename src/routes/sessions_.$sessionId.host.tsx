@@ -386,7 +386,114 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
             <> · {data.grouped.joined.length} no-show</>
           )}
         </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            onClick={handleExport}
+            disabled={downloading}
+            className="flex items-center gap-1.5 rounded-full border border-border bg-black/30 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {downloading ? "Preparing…" : "Export CSV"}
+          </button>
+          <button
+            onClick={() => setReconcileOpen((v) => !v)}
+            aria-pressed={reconcileOpen}
+            className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
+              reconcileOpen
+                ? "border-emerald-glow bg-emerald-core/15 text-emerald-glow"
+                : "border-border bg-black/30 text-mist"
+            }`}
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            Reconcile
+          </button>
+        </div>
       </div>
+
+      <AnimatePresence initial={false}>
+        {reconcileOpen && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden rounded-2xl border border-emerald-core/40 bg-card"
+          >
+            <div className="p-4">
+              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+                Reconcile attendance
+              </p>
+              <p className="mt-1 text-[11px] text-mist">
+                Select joined participants who showed up but weren't scanned.
+                Marking them attended writes an audit log entry.
+              </p>
+              {data.grouped.joined.length === 0 ? (
+                <p className="mt-3 text-[12px] text-mist">
+                  No outstanding joined participants.
+                </p>
+              ) : (
+                <ul className="mt-3 max-h-64 space-y-1.5 overflow-y-auto pr-1">
+                  {data.grouped.joined.map((p: any) => {
+                    const isOn = selected.has(p.id);
+                    return (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          onClick={() => toggle(p.id)}
+                          aria-pressed={isOn}
+                          className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition ${
+                            isOn
+                              ? "border-emerald-glow bg-emerald-core/15"
+                              : "border-border bg-black/30"
+                          }`}
+                        >
+                          <span
+                            className={`grid h-5 w-5 place-items-center rounded-md border ${
+                              isOn
+                                ? "border-emerald-glow bg-emerald-glow text-onyx"
+                                : "border-border"
+                            }`}
+                          >
+                            {isOn && <CheckCircle2 className="h-3 w-3" />}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-display text-sm font-bold text-pearl">
+                              {p.profiles?.display_name ??
+                                p.profiles?.username ??
+                                "Player"}
+                            </span>
+                            <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
+                              joined {new Date(p.joined_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <input
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={280}
+                placeholder="Audit note (optional, e.g. 'arrived late, host confirmed')"
+                className="mt-3 w-full rounded-xl border border-border bg-black/40 px-3 py-2 text-[12px] text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none"
+              />
+              <div className="mt-3 flex items-center justify-between">
+                <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
+                  {selected.size} selected
+                </p>
+                <button
+                  onClick={handleReconcile}
+                  disabled={reconciling || selected.size === 0}
+                  className="rounded-full bg-gradient-emerald px-4 py-2 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-50"
+                >
+                  {reconciling ? "Saving…" : "Mark attended"}
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="rounded-2xl border border-border bg-card p-4">
         <div className="flex items-center justify-between">
@@ -410,7 +517,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
             {data.recentScans.slice(0, 5).map((s: any) => (
               <li
                 key={s.id}
-                className="flex items-center gap-3 rounded-xl border border-border bg-black/30 p-2"
+                className="flex items-center gap-3 rounded-xl border border-emerald-core/30 bg-black/30 p-2"
               >
                 <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-core/20 text-emerald-glow">
                   <CheckCircle2 className="h-4 w-4" />
@@ -426,6 +533,9 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
                     })}
                   </p>
                 </div>
+                <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                  Valid
+                </span>
                 <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
                   +120 XP
                 </p>
