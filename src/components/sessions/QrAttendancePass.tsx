@@ -190,6 +190,7 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
             session_id: sessionId,
             reason: data.reason,
           });
+          attemptRef.current = 0;
           refetch();
           qc.invalidateQueries({ queryKey: ["session", sessionId] });
         }}
