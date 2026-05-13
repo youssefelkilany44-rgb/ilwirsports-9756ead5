@@ -731,6 +731,7 @@ export function SessionDetailPage() {
         onClose={() => setShowDua(false)}
         onConfirm={doJoin}
         loading={acting}
+        mode={myPart ? "leave" : "join"}
       />
 
       <div
