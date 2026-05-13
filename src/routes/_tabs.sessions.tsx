@@ -363,6 +363,33 @@ function SessionsPage() {
     staleTime: 30_000,
   });
 
+  // Realtime: when hosted sessions are created / edited / cancelled, refresh
+  // the grouped query so the Hosting and History tabs stay in sync without
+  // manual reload.
+  useEffect(() => {
+    if (typeof window === "undefined" || !isMineTab) return;
+    let cancelled = false;
+    let channel: any = null;
+    (async () => {
+      const { data } = await supabase.auth.getUser();
+      const uid = data.user?.id;
+      if (!uid || cancelled) return;
+      channel = supabase
+        .channel(`sessions-mine-host-${uid}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "sessions", filter: `host_id=eq.${uid}` },
+          () => {
+            qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
+          },
+        )
+        .subscribe();
+    })();
+    return () => {
+      cancelled = true;
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [isMineTab, qc]);
   const list = useMemo<any[]>(() => {
     const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
     const filtered = all.filter((s: any) => {
