@@ -126,6 +126,10 @@ describe("payments console optimistic approve/reject", () => {
     const decide = async () => {};
     renderConsole([{ id: "p2", status: "pending", user_id: "u2" }], decide);
 
+    await waitFor(() =>
+      expect(within(screen.getByTestId("group-pending")).getByText("p2")).toBeTruthy(),
+    );
+
     fireEvent.click(screen.getByText("reject-p2"));
 
     await waitFor(() =>
@@ -139,6 +143,10 @@ describe("payments console optimistic approve/reject", () => {
       throw new Error("forbidden");
     };
     renderConsole([{ id: "p3", status: "pending", user_id: "u3" }], decide);
+
+    await waitFor(() =>
+      expect(within(screen.getByTestId("group-pending")).getByText("p3")).toBeTruthy(),
+    );
 
     fireEvent.click(screen.getByText("approve-p3"));
 
@@ -154,6 +162,10 @@ describe("payments console optimistic approve/reject", () => {
       throw new Error("forbidden");
     };
     renderConsole([{ id: "p4", status: "pending", user_id: "u4" }], decide);
+
+    await waitFor(() =>
+      expect(within(screen.getByTestId("group-pending")).getByText("p4")).toBeTruthy(),
+    );
 
     fireEvent.click(screen.getByText("reject-p4"));
 
