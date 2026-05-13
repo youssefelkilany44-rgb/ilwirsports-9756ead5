@@ -396,19 +396,30 @@ function SessionsPage() {
 
   const mineList = useMemo<any[]>(() => {
     if (!isMineTab || !grouped) return [];
-    if (subTab === "active") return (grouped.active ?? []) as any[];
-    // "all" — merge active + upcoming + hosting + invited, dedupe by id.
-    const seen = new Set<string>();
-    const merged: any[] = [];
-    for (const bucket of ["active", "upcoming", "hosting", "invited"] as const) {
-      for (const s of (grouped[bucket] ?? []) as any[]) {
-        if (s?.id && !seen.has(s.id)) {
-          seen.add(s.id);
-          merged.push(s);
+    const dedupe = (...buckets: string[]) => {
+      const seen = new Set<string>();
+      const out: any[] = [];
+      for (const b of buckets) {
+        for (const s of (grouped[b] ?? []) as any[]) {
+          if (s?.id && !seen.has(s.id)) {
+            seen.add(s.id);
+            out.push(s);
+          }
         }
       }
+      return out;
+    };
+    if (subTab === "hosting") {
+      return ((grouped.hosting ?? []) as any[]).map((s) => ({ ...s, is_host: true }));
     }
-    return merged;
+    if (subTab === "history") {
+      const merged = dedupe("completed", "archived");
+      return merged.sort(
+        (a, b) => new Date(b.start_at).getTime() - new Date(a.start_at).getTime(),
+      );
+    }
+    // active: joined active + upcoming + invited
+    return dedupe("active", "upcoming", "invited");
   }, [isMineTab, grouped, subTab]);
 
   const displayList = isMineTab ? mineList : list;
