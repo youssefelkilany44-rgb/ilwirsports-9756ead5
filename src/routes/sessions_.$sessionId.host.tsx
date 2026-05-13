@@ -249,13 +249,87 @@ function ErrorShell({ sessionId, message }: { sessionId: string; message: string
   );
 }
 
-function Overview({ data }: { data: any }) {
+function Overview({ data, sessionId }: { data: any; sessionId: string }) {
+  const exportCsv = useServerFn(exportAttendanceCsv);
+  const reconcile = useServerFn(reconcileAttendance);
+  const queryClient = useQueryClient();
+  const [reconcileOpen, setReconcileOpen] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [note, setNote] = useState("");
+  const [reconciling, setReconciling] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
   const cards = [
     { label: "Joined", value: data.grouped.joined.length, icon: Users, tone: "emerald" },
     { label: "Attended", value: data.grouped.attended.length, icon: CheckCircle2, tone: "gold" },
     { label: "Waitlist", value: data.grouped.waitlist.length, icon: Clock, tone: "neutral" },
     { label: "Cancelled", value: data.grouped.cancelled.length, icon: XCircle, tone: "neutral" },
   ];
+
+  async function handleExport() {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const r: any = await exportCsv({ data: { session_id: sessionId } });
+      const blob = new Blob([r.csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = r.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success("Attendance CSV downloaded");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Export failed");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  function toggle(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function handleReconcile() {
+    if (selected.size === 0) {
+      toast.error("Select at least one participant.");
+      return;
+    }
+    setReconciling(true);
+    try {
+      const ids = Array.from(selected);
+      const r: any = await reconcile({
+        data: {
+          session_id: sessionId,
+          participant_ids: ids,
+          note: note.trim() || undefined,
+        },
+      });
+      const updated = r.updated?.length ?? 0;
+      const skipped = r.skipped?.length ?? 0;
+      toast.success(
+        `Marked ${updated} attended${skipped ? ` · ${skipped} skipped` : ""}`,
+      );
+      setSelected(new Set());
+      setNote("");
+      setReconcileOpen(false);
+      queryClient.invalidateQueries({
+        queryKey: ["host-dashboard", sessionId],
+      });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Reconcile failed");
+    } finally {
+      setReconciling(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2">
