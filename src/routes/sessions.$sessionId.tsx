@@ -298,13 +298,19 @@ export function SessionDetailPage() {
         session_id: sessionId,
         flow,
         outcome,
+        __dedupe_key: `${sessionId}:${outcome}`,
+        __dedupe_ms: 5000,
       });
       if (r?.status === "waitlist") {
         setJoinedScene("waitlist");
       } else if ((s.fee_cents ?? 0) > 0) {
         // Paid: stay on page, scroll to payment selector and pulse it.
         setPaymentHighlight(true);
-        track("payment_selector_focused", { session_id: sessionId });
+        track("payment_selector_focused", {
+          session_id: sessionId,
+          __dedupe_key: sessionId,
+          __dedupe_ms: 5000,
+        });
         requestAnimationFrame(() => {
           paymentSectionRef.current?.scrollIntoView({
             behavior: "smooth",
