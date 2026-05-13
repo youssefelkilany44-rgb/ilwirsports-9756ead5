@@ -144,42 +144,6 @@ function ChatsPage() {
                     <ChatRowBody row={row} />
                   </Link>
                 ) : null}
-                {false && (
-                <Link
-                  to="/"
-                  className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
-                >
-                  <Avatar className="h-12 w-12 border border-white/10">
-                    {row.avatar ? <AvatarImage src={row.avatar} alt={row.title} /> : null}
-                    <AvatarFallback className="bg-white/[0.06] text-pearl text-sm">
-                      {initials(row.title)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="truncate text-[15px] font-semibold text-pearl">{row.title}</h3>
-                      {row.badge === "session" && (
-                        <span className="shrink-0 rounded-full bg-[var(--emerald-core)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--emerald-glow)]">
-                          session
-                        </span>
-                      )}
-                      {row.badge === "club" && (
-                        <span className="shrink-0 rounded-full bg-[var(--gold)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--gold)]">
-                          club
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 truncate text-[13px] text-mist">{row.preview}</p>
-                  </div>
-                  <div className="flex flex-col items-end gap-1">
-                    {row.ts && <span className="text-[11px] text-mist">{row.ts}</span>}
-                    {row.unread ? (
-                      <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-[var(--emerald-glow)] px-1.5 text-[10px] font-bold text-onyx">
-                        {row.unread}
-                      </span>
-                    ) : null}
-                  </div>
-                </Link>
               </li>
             ))}
           </ul>
