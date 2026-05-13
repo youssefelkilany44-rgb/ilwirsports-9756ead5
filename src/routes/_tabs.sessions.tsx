@@ -35,6 +35,7 @@ import {
   type SessionsFilterValues,
 } from "@/components/sessions/SessionsFilterSheet";
 import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
+import { HostingBadge } from "@/components/sessions/HostingBadge";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -65,14 +66,15 @@ const PRIMARY_TABS = [
 ];
 const MINE_SUBS = [
   { value: "active" as const, label: "Active" },
-  { value: "all" as const, label: "All" },
+  { value: "hosting" as const, label: "Hosting" },
+  { value: "history" as const, label: "History" },
 ];
 const NEARBY_SUBS = [
   { value: "nearby" as const, label: "Nearby" },
   { value: "trending" as const, label: "Trending" },
 ];
 type PrimaryTab = "mine" | "nearby";
-type MineSub = "active" | "all";
+type MineSub = "active" | "hosting" | "history";
 type NearbySub = "nearby" | "trending";
 
 function SessionsPage() {
@@ -83,7 +85,7 @@ function SessionsPage() {
   const primaryTab: PrimaryTab = search.tab === "mine" ? "mine" : "nearby";
   const isMineTab = primaryTab === "mine";
   const subTab: MineSub | NearbySub = isMineTab
-    ? ((["active", "all"] as const).find((v) => v === search.sub) ?? "active")
+    ? ((["active", "hosting", "history"] as const).find((v) => v === search.sub) ?? "active")
     : ((["nearby", "trending"] as const).find((v) => v === search.sub) ?? "nearby");
   const setPrimaryTab = (t: PrimaryTab) => {
     void navigate({
@@ -362,6 +364,33 @@ function SessionsPage() {
     staleTime: 30_000,
   });
 
+  // Realtime: when hosted sessions are created / edited / cancelled, refresh
+  // the grouped query so the Hosting and History tabs stay in sync without
+  // manual reload.
+  useEffect(() => {
+    if (typeof window === "undefined" || !isMineTab) return;
+    let cancelled = false;
+    let channel: any = null;
+    (async () => {
+      const { data } = await supabase.auth.getUser();
+      const uid = data.user?.id;
+      if (!uid || cancelled) return;
+      channel = supabase
+        .channel(`sessions-mine-host-${uid}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "sessions", filter: `host_id=eq.${uid}` },
+          () => {
+            qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
+          },
+        )
+        .subscribe();
+    })();
+    return () => {
+      cancelled = true;
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [isMineTab, qc]);
   const list = useMemo<any[]>(() => {
     const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
     const filtered = all.filter((s: any) => {
@@ -395,19 +424,30 @@ function SessionsPage() {
 
   const mineList = useMemo<any[]>(() => {
     if (!isMineTab || !grouped) return [];
-    if (subTab === "active") return (grouped.active ?? []) as any[];
-    // "all" — merge active + upcoming + hosting + invited, dedupe by id.
-    const seen = new Set<string>();
-    const merged: any[] = [];
-    for (const bucket of ["active", "upcoming", "hosting", "invited"] as const) {
-      for (const s of (grouped[bucket] ?? []) as any[]) {
-        if (s?.id && !seen.has(s.id)) {
-          seen.add(s.id);
-          merged.push(s);
+    const dedupe = (...buckets: string[]) => {
+      const seen = new Set<string>();
+      const out: any[] = [];
+      for (const b of buckets) {
+        for (const s of (grouped[b] ?? []) as any[]) {
+          if (s?.id && !seen.has(s.id)) {
+            seen.add(s.id);
+            out.push(s);
+          }
         }
       }
+      return out;
+    };
+    if (subTab === "hosting") {
+      return ((grouped.hosting ?? []) as any[]).map((s) => ({ ...s, is_host: true }));
     }
-    return merged;
+    if (subTab === "history") {
+      const merged = dedupe("completed", "archived");
+      return merged.sort(
+        (a, b) => new Date(b.start_at).getTime() - new Date(a.start_at).getTime(),
+      );
+    }
+    // active: joined active + upcoming + invited
+    return dedupe("active", "upcoming", "invited");
   }, [isMineTab, grouped, subTab]);
 
   const displayList = isMineTab ? mineList : list;
@@ -497,12 +537,15 @@ function SessionsPage() {
   const subOptions = isMineTab ? MINE_SUBS : NEARBY_SUBS;
   const mineCounts = isMineTab && grouped
     ? {
-        active: (grouped.active ?? []).length,
-        all: new Set([
+        active: new Set([
           ...(grouped.active ?? []),
           ...(grouped.upcoming ?? []),
-          ...(grouped.hosting ?? []),
           ...(grouped.invited ?? []),
+        ].filter((s: any) => s?.id).map((s: any) => s.id)).size,
+        hosting: (grouped.hosting ?? []).length,
+        history: new Set([
+          ...(grouped.completed ?? []),
+          ...(grouped.archived ?? []),
         ].filter((s: any) => s?.id).map((s: any) => s.id)).size,
       }
     : null;
@@ -630,22 +673,32 @@ function SessionsPage() {
               }`}
       </p>
 
-      <SessionsList
-        list={displayList}
-        rawCount={isMineTab ? displayList.length : (data?.pages ?? []).reduce((n: number, p: any) => n + (p?.items?.length ?? 0), 0)}
-        genderFilter={isMineTab ? "any" : gender}
-        onClearGender={() => setGender("any")}
-        onResetFilters={() => setFilters(DEFAULT_FILTERS)}
-        activeAdvanced={isMineTab ? 0 : activeAdvanced}
-        isLoading={isMineTab ? groupedLoading : isLoading}
-        highlight={highlight ?? null}
-        highlightRef={highlightRef}
-        sentinelRef={sentinelRef}
-        isFetchingNextPage={isMineTab ? false : isFetchingNextPage}
-        hasNextPage={isMineTab ? false : !!hasNextPage}
-        serverFailed={!isMineTab && (data?.pages ?? []).some((p: any) => p?.fallback === true)}
-        emptyTab={isMineTab ? subTab : undefined}
-      />
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={`${primaryTab}:${subTab}`}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <SessionsList
+            list={displayList}
+            rawCount={isMineTab ? displayList.length : (data?.pages ?? []).reduce((n: number, p: any) => n + (p?.items?.length ?? 0), 0)}
+            genderFilter={isMineTab ? "any" : gender}
+            onClearGender={() => setGender("any")}
+            onResetFilters={() => setFilters(DEFAULT_FILTERS)}
+            activeAdvanced={isMineTab ? 0 : activeAdvanced}
+            isLoading={isMineTab ? groupedLoading : isLoading}
+            highlight={highlight ?? null}
+            highlightRef={highlightRef}
+            sentinelRef={sentinelRef}
+            isFetchingNextPage={isMineTab ? false : isFetchingNextPage}
+            hasNextPage={isMineTab ? false : !!hasNextPage}
+            serverFailed={!isMineTab && (data?.pages ?? []).some((p: any) => p?.fallback === true)}
+            emptyTab={isMineTab ? subTab : undefined}
+          />
+        </motion.div>
+      </AnimatePresence>
 
       <div id="sessions-filter-sheet">
         <SessionsFilterSheet
@@ -782,6 +835,11 @@ function SessionRow({
   return (
     <div className="relative">
       <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} />
+      {s?.is_host && (
+        <span className="pointer-events-none absolute left-3 top-3 z-20">
+          <HostingBadge />
+        </span>
+      )}
       {chatEligible && (
         <>
           {/* Full-card overlay link: tapping any row routes to the session
@@ -963,10 +1021,11 @@ function SessionsList({
         </section>
       );
     }
-    const tabCopy: Record<string, { title: string; description: string }> = {
+    const tabCopy: Record<string, { title: string; description: string; cta?: string }> = {
       active: { title: "No sessions happening right now", description: "Sessions you're playing in will appear here as they go live." },
       upcoming: { title: "No upcoming sessions", description: "Join or host one to see it here." },
-      hosting: { title: "You're not hosting yet", description: "Create a session and bring people together." },
+      hosting: { title: "Bring athletes together.", description: "You haven’t hosted a session yet.", cta: "Host Session" },
+      history: { title: "Your history is empty", description: "Completed and past sessions will live here." },
       invited: { title: "No invites waiting", description: "Direct invites from hosts will land here." },
       pending: { title: "No pending requests", description: "Requests to join private sessions will appear here while awaiting approval." },
       completed: { title: "No completed sessions yet", description: "Finished sessions will be archived here." },
@@ -974,7 +1033,8 @@ function SessionsList({
     };
     const copy = emptyTab && tabCopy[emptyTab]
       ? tabCopy[emptyTab]
-      : { title: "No sessions in your area yet", description: "Be the first to host. Share a pitch, set a vibe, bring barakah." };
+      : { title: "No sessions in your area yet", description: "Be the first to host. Share a pitch, set a vibe, bring barakah.", cta: undefined as string | undefined };
+    const ctaLabel = copy.cta ?? "Host a session";
     return (
       <section className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]">
         <EmptyState
@@ -986,7 +1046,7 @@ function SessionsList({
               to="/sessions/new"
               className="inline-flex items-center gap-1.5 rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
             >
-              <SparklesIcon className="h-3.5 w-3.5" /> Host a session
+              <SparklesIcon className="h-3.5 w-3.5" /> {ctaLabel}
             </Link>
           }
         />
