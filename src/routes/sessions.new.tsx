@@ -116,6 +116,7 @@ const DEFAULT_FORM = {
   play_format: null as string | null,
   photographer: false,
   payment_qr_url: null as string | null,
+  payment_qr_verified: false,
 };
 
 function NewSessionPage() {
@@ -369,6 +370,7 @@ function NewSessionPage() {
           play_format: form.play_format ?? null,
           photographer: !!form.photographer,
           payment_qr_url: form.fee_mode === "free" ? null : form.payment_qr_url || null,
+          payment_qr_verified: form.fee_mode === "free" ? false : !!form.payment_qr_verified,
         },
       });
 
@@ -977,7 +979,10 @@ function SettingsStep({
             </div>
             <PaymentQrUploader
               value={form.payment_qr_url}
-              onChange={(url) => update({ payment_qr_url: url })}
+              verified={form.payment_qr_verified}
+              onChange={(url, verified) =>
+                update({ payment_qr_url: url, payment_qr_verified: verified })
+              }
             />
           </>
         )}
