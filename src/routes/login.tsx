@@ -199,6 +199,67 @@ function LoginPage() {
           ))}
         </div>
 
+        <AnimatePresence>
+          {unverifiedEmail && (
+            <motion.div
+              initial={{ opacity: 0, y: -6, height: 0 }}
+              animate={{ opacity: 1, y: 0, height: "auto" }}
+              exit={{ opacity: 0, y: -6, height: 0 }}
+              transition={{ duration: 0.22 }}
+              className="mt-4 overflow-hidden rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3"
+            >
+              <div className="flex items-start gap-2.5">
+                <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                <div className="flex-1 text-[12px] leading-relaxed text-pearl">
+                  Verify <span className="font-semibold text-amber-200">{unverifiedEmail}</span> to sign in.
+                  <button
+                    type="button"
+                    onClick={resendVerification}
+                    disabled={resending}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-100 transition-colors hover:bg-amber-400/20 disabled:opacity-60"
+                  >
+                    {resending ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                    Resend verification
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {signupSentTo && !unverifiedEmail && (
+            <motion.div
+              initial={{ opacity: 0, y: -6, height: 0 }}
+              animate={{ opacity: 1, y: 0, height: "auto" }}
+              exit={{ opacity: 0, y: -6, height: 0 }}
+              transition={{ duration: 0.22 }}
+              className="mt-4 overflow-hidden rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3"
+            >
+              <div className="flex items-start gap-2.5">
+                <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />
+                <div className="flex-1 text-[12px] leading-relaxed text-pearl">
+                  We sent a verification link to{" "}
+                  <span className="font-semibold text-emerald-glow">{signupSentTo}</span>. Open it to activate
+                  your account.
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUnverifiedEmail(signupSentTo);
+                      void resendVerification();
+                    }}
+                    disabled={resending}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-100 transition-colors hover:bg-emerald-400/20 disabled:opacity-60"
+                  >
+                    {resending ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                    Resend email
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <AnimatePresence mode="wait">
           <motion.div
             key={tab}
