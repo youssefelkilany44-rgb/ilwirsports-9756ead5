@@ -1,13 +1,57 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Loader2, Mail, Lock, User, Check, MailCheck, RefreshCw } from "lucide-react";
+import {
+  Loader2,
+  Mail,
+  Lock,
+  User,
+  Check,
+  MailCheck,
+  RefreshCw,
+  AlertTriangle,
+  ShieldCheck,
+  Clock,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { toast } from "sonner";
 import { signInSchema, signUpSchema, emailSchema } from "@/lib/validators/auth";
 
 type Tab = "signin" | "signup";
+type VerificationState = "unverified" | "pending" | "verified";
+
+// Client-side rate limit for "Resend verification" so users can't spam emails.
+// Backend rate limiting isn't available on this stack — these are best-effort
+// guards stored per-email in localStorage.
+const RESEND_COOLDOWN_SECONDS = 60;
+const RESEND_MAX_PER_WINDOW = 5;
+const RESEND_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+
+type ResendLog = { last: number; times: number[] };
+
+function readResendLog(email: string): ResendLog {
+  if (typeof window === "undefined") return { last: 0, times: [] };
+  try {
+    const raw = localStorage.getItem(`ilwir:resend:${email.toLowerCase()}`);
+    if (!raw) return { last: 0, times: [] };
+    const parsed = JSON.parse(raw) as ResendLog;
+    return {
+      last: parsed.last ?? 0,
+      times: (parsed.times ?? []).filter((t) => Date.now() - t < RESEND_WINDOW_MS),
+    };
+  } catch {
+    return { last: 0, times: [] };
+  }
+}
+
+function writeResendLog(email: string, log: ResendLog) {
+  try {
+    localStorage.setItem(`ilwir:resend:${email.toLowerCase()}`, JSON.stringify(log));
+  } catch {
+    /* ignore */
+  }
+}
 
 export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Sign in — ILWIR" }] }),
@@ -19,8 +63,14 @@ function LoginPage() {
   const [tab, setTab] = useState<Tab>("signin");
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
-  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
-  const [signupSentTo, setSignupSentTo] = useState<string | null>(null);
+
+  // Unified verification banner state
+  const [verification, setVerification] = useState<{
+    state: VerificationState;
+    email: string;
+  } | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+  const cooldownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // shared
   const [email, setEmail] = useState("");
@@ -30,11 +80,43 @@ function LoginPage() {
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      // Only redirect if user has verified their email.
-      if (session?.user?.email_confirmed_at) navigate({ to: "/" });
+      if (session?.user?.email_confirmed_at) {
+        setVerification({ state: "verified", email: session.user.email ?? "" });
+        navigate({ to: "/" });
+      }
     });
     return () => sub.subscription.unsubscribe();
   }, [navigate]);
+
+  // Whenever the active verification email changes, sync the cooldown from
+  // the persisted log so refreshes / tab changes still respect the limit.
+  useEffect(() => {
+    if (!verification?.email) {
+      setCooldown(0);
+      return;
+    }
+    const log = readResendLog(verification.email);
+    const remaining = Math.max(
+      0,
+      Math.ceil((log.last + RESEND_COOLDOWN_SECONDS * 1000 - Date.now()) / 1000),
+    );
+    setCooldown(remaining);
+  }, [verification?.email]);
+
+  // Tick the cooldown countdown.
+  useEffect(() => {
+    if (cooldown <= 0) {
+      if (cooldownTimer.current) clearInterval(cooldownTimer.current);
+      cooldownTimer.current = null;
+      return;
+    }
+    cooldownTimer.current = setInterval(() => {
+      setCooldown((c) => (c <= 1 ? 0 : c - 1));
+    }, 1000);
+    return () => {
+      if (cooldownTimer.current) clearInterval(cooldownTimer.current);
+    };
+  }, [cooldown]);
 
   const signInGoogle = async () => {
     if (tab === "signup" && !agreed) {
@@ -49,9 +131,18 @@ function LoginPage() {
   };
 
   const resendVerification = async () => {
-    const target = unverifiedEmail ?? email;
+    const target = verification?.email ?? email;
     const parsed = emailSchema.safeParse(target);
     if (!parsed.success) return toast.error("Enter a valid email first.");
+    const log = readResendLog(parsed.data);
+    const sinceLast = Date.now() - log.last;
+    if (sinceLast < RESEND_COOLDOWN_SECONDS * 1000) {
+      const wait = Math.ceil((RESEND_COOLDOWN_SECONDS * 1000 - sinceLast) / 1000);
+      return toast.error(`Please wait ${wait}s before requesting another email.`);
+    }
+    if (log.times.length >= RESEND_MAX_PER_WINDOW) {
+      return toast.error("Too many verification emails sent. Try again in an hour.");
+    }
     setResending(true);
     const { error } = await supabase.auth.resend({
       type: "signup",
@@ -60,6 +151,12 @@ function LoginPage() {
     });
     setResending(false);
     if (error) return toast.error(error.message);
+    const now = Date.now();
+    writeResendLog(parsed.data, {
+      last: now,
+      times: [...log.times.filter((t) => now - t < RESEND_WINDOW_MS), now],
+    });
+    setCooldown(RESEND_COOLDOWN_SECONDS);
     toast.success(`Verification email resent to ${parsed.data}.`);
   };
 
@@ -73,16 +170,18 @@ function LoginPage() {
     if (error) {
       const msg = error.message?.toLowerCase() ?? "";
       if (msg.includes("not confirmed") || msg.includes("not verified") || msg.includes("email_not_confirmed")) {
-        setUnverifiedEmail(parsed.data.email);
+        setVerification({ state: "unverified", email: parsed.data.email });
         toast.error("Please verify your email to sign in.");
         return;
       }
       return toast.error(error.message);
     }
     if (data.user && !data.user.email_confirmed_at) {
-      setUnverifiedEmail(parsed.data.email);
+      setVerification({ state: "unverified", email: parsed.data.email });
       await supabase.auth.signOut();
       toast.error("Please verify your email to continue.");
+    } else if (data.user?.email_confirmed_at) {
+      setVerification({ state: "verified", email: parsed.data.email });
     }
   };
 
@@ -102,13 +201,10 @@ function LoginPage() {
     });
     setBusy(false);
     if (error) return toast.error(error.message);
-    // If a session came back (auto-confirm enabled), keep them signed in;
-    // the auth listener will route once email_confirmed_at is set.
     if (data.user && !data.user.email_confirmed_at) {
-      // Ensure no half-authenticated session can bypass verification.
       await supabase.auth.signOut();
     }
-    setSignupSentTo(parsed.data.email);
+    setVerification({ state: "pending", email: parsed.data.email });
     toast.success("Check your email to verify your account.");
   };
 
@@ -199,66 +295,12 @@ function LoginPage() {
           ))}
         </div>
 
-        <AnimatePresence>
-          {unverifiedEmail && (
-            <motion.div
-              initial={{ opacity: 0, y: -6, height: 0 }}
-              animate={{ opacity: 1, y: 0, height: "auto" }}
-              exit={{ opacity: 0, y: -6, height: 0 }}
-              transition={{ duration: 0.22 }}
-              className="mt-4 overflow-hidden rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3"
-            >
-              <div className="flex items-start gap-2.5">
-                <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                <div className="flex-1 text-[12px] leading-relaxed text-pearl">
-                  Verify <span className="font-semibold text-amber-200">{unverifiedEmail}</span> to sign in.
-                  <button
-                    type="button"
-                    onClick={resendVerification}
-                    disabled={resending}
-                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-100 transition-colors hover:bg-amber-400/20 disabled:opacity-60"
-                  >
-                    {resending ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
-                    Resend verification
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {signupSentTo && !unverifiedEmail && (
-            <motion.div
-              initial={{ opacity: 0, y: -6, height: 0 }}
-              animate={{ opacity: 1, y: 0, height: "auto" }}
-              exit={{ opacity: 0, y: -6, height: 0 }}
-              transition={{ duration: 0.22 }}
-              className="mt-4 overflow-hidden rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3"
-            >
-              <div className="flex items-start gap-2.5">
-                <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />
-                <div className="flex-1 text-[12px] leading-relaxed text-pearl">
-                  We sent a verification link to{" "}
-                  <span className="font-semibold text-emerald-glow">{signupSentTo}</span>. Open it to activate
-                  your account.
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUnverifiedEmail(signupSentTo);
-                      void resendVerification();
-                    }}
-                    disabled={resending}
-                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-100 transition-colors hover:bg-emerald-400/20 disabled:opacity-60"
-                  >
-                    {resending ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
-                    Resend email
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <VerificationBanner
+          verification={verification}
+          resending={resending}
+          cooldown={cooldown}
+          onResend={resendVerification}
+        />
 
         <AnimatePresence mode="wait">
           <motion.div
@@ -404,5 +446,91 @@ function PrimaryButton({ busy, label }: { busy: boolean; label: string }) {
       {busy && <Loader2 className="h-4 w-4 animate-spin" />}
       <span className="relative">{label}</span>
     </button>
+  );
+}
+
+const BANNER_STYLES: Record<
+  VerificationState,
+  { wrap: string; icon: React.ReactNode; accent: string; title: string; body: (e: string) => React.ReactNode }
+> = {
+  unverified: {
+    wrap: "border-amber-500/30 bg-amber-500/5",
+    icon: <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />,
+    accent: "text-amber-200",
+    title: "Email not verified",
+    body: (e) => <>Verify <span className="font-semibold text-amber-200">{e}</span> to sign in.</>,
+  },
+  pending: {
+    wrap: "border-emerald-500/30 bg-emerald-500/5",
+    icon: <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />,
+    accent: "text-emerald-glow",
+    title: "Verification email sent",
+    body: (e) => (
+      <>We sent a link to <span className="font-semibold text-emerald-glow">{e}</span>. Open it to activate your account.</>
+    ),
+  },
+  verified: {
+    wrap: "border-emerald-500/40 bg-emerald-500/10",
+    icon: <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />,
+    accent: "text-emerald-glow",
+    title: "Email verified",
+    body: (e) => <>You're verified as <span className="font-semibold text-emerald-glow">{e}</span>. Redirecting…</>,
+  },
+};
+
+function VerificationBanner({
+  verification,
+  resending,
+  cooldown,
+  onResend,
+}: {
+  verification: { state: VerificationState; email: string } | null;
+  resending: boolean;
+  cooldown: number;
+  onResend: () => void;
+}) {
+  return (
+    <AnimatePresence>
+      {verification && (
+        <motion.div
+          key={verification.state + verification.email}
+          initial={{ opacity: 0, y: -6, height: 0 }}
+          animate={{ opacity: 1, y: 0, height: "auto" }}
+          exit={{ opacity: 0, y: -6, height: 0 }}
+          transition={{ duration: 0.22 }}
+          className={`mt-4 overflow-hidden rounded-2xl border p-3 ${BANNER_STYLES[verification.state].wrap}`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="flex items-start gap-2.5">
+            {BANNER_STYLES[verification.state].icon}
+            <div className="flex-1 text-[12px] leading-relaxed text-pearl">
+              <div className={`text-[10px] font-bold uppercase tracking-[0.25em] ${BANNER_STYLES[verification.state].accent}`}>
+                {BANNER_STYLES[verification.state].title}
+              </div>
+              <div className="mt-1">{BANNER_STYLES[verification.state].body(verification.email)}</div>
+              {verification.state !== "verified" && (
+                <button
+                  type="button"
+                  onClick={onResend}
+                  disabled={resending || cooldown > 0}
+                  aria-label="Resend verification email"
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-100 transition-colors hover:bg-emerald-400/20 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {resending ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : cooldown > 0 ? (
+                    <Clock className="h-3 w-3" />
+                  ) : (
+                    <RefreshCw className="h-3 w-3" />
+                  )}
+                  {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend verification"}
+                </button>
+              )}
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
