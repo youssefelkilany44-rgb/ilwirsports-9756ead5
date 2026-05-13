@@ -82,6 +82,10 @@ function ChatPage() {
   >([]);
   const [now, setNow] = useState(() => Date.now());
   const [allowed, setAllowed] = useState<boolean | null>(null);
+  // When the chat is closed because the session has ended or been cancelled,
+  // we still want to render a clear, friendly explanation (vs. the generic
+  // "Players only" gate). `null` => not closed for that reason.
+  const [closedReason, setClosedReason] = useState<"ended" | "cancelled" | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [reads, setReads] = useState<Record<string, string>>({});
@@ -113,11 +117,28 @@ function ChatPage() {
 
       const { data: s } = await supabase
         .from("sessions")
-        .select("id, title, host_id, start_at, venue_name, status")
+        .select("id, title, host_id, start_at, end_at, venue_name, status")
         .eq("id", sessionId)
         .maybeSingle();
       if (!active) return;
       if (!s) {
+        setAllowed(false);
+        setLoading(false);
+        return;
+      }
+
+      // Hard gate: past or cancelled sessions cannot access chat, even via
+      // direct URL. Mirrors the detail page's `isPastSession` rule.
+      const startMs = s.start_at ? new Date(s.start_at).getTime() : 0;
+      const endMs = s.end_at
+        ? new Date(s.end_at).getTime()
+        : startMs + 3 * 60 * 60 * 1000;
+      const isCancelled = s.status === "cancelled";
+      const isPast =
+        isCancelled || s.status === "completed" || (endMs > 0 && Date.now() > endMs);
+      if (isPast) {
+        setSessionTitle(s.title ?? "Session Chat");
+        setClosedReason(isCancelled ? "cancelled" : "ended");
         setAllowed(false);
         setLoading(false);
         return;
@@ -807,9 +828,19 @@ function ChatPage() {
       ) : allowed === false ? (
         <div className="m-5 flex flex-col items-center gap-3 rounded-2xl border border-border bg-card p-8 text-center">
           <Lock className="h-6 w-6 text-emerald-core" />
-          <p className="font-display text-lg font-bold text-pearl">Players only</p>
+          <p className="font-display text-lg font-bold text-pearl">
+            {closedReason === "cancelled"
+              ? "Chat closed — session cancelled"
+              : closedReason === "ended"
+                ? "Chat closed — session ended"
+                : "Players only"}
+          </p>
           <p className="text-sm text-mist">
-            Join this session to unlock its chat with the rest of the players.
+            {closedReason === "cancelled"
+              ? "This session was cancelled, so its chat is no longer available."
+              : closedReason === "ended"
+                ? "This session has ended. The chat is read-only history now and not open for new messages."
+                : "Join this session to unlock its chat with the rest of the players."}
           </p>
           <Link
             to="/sessions/$sessionId"
