@@ -447,25 +447,20 @@ function SessionsPage() {
       return out;
     };
     if (subTab === "hosting") {
-      // Group sensibly: live now → upcoming (soonest first) → past (most recent first).
+      // Hosting only shows live + upcoming (past hosted moved to History
+      // by the server fn). Live first, then soonest upcoming.
       const now = Date.now();
       const rows = ((grouped.hosting ?? []) as any[]).map((s) => ({ ...s, is_host: true }));
-      const bucketRank = (s: any) => {
+      const isLive = (s: any) => {
         const start = new Date(s.start_at).getTime();
         const end = s.end_at ? new Date(s.end_at).getTime() : start + 3 * 60 * 60 * 1000;
-        if (s.status === "cancelled") return 3;
-        if (now >= start && now <= end) return 0; // live
-        if (now < start) return 1; // upcoming
-        return 2; // past
+        return now >= start && now <= end;
       };
       return [...rows].sort((a, b) => {
-        const ra = bucketRank(a);
-        const rb = bucketRank(b);
-        if (ra !== rb) return ra - rb;
-        const ta = new Date(a.start_at).getTime();
-        const tb = new Date(b.start_at).getTime();
-        // upcoming/live: soonest first; past/cancelled: most recent first
-        return ra <= 1 ? ta - tb : tb - ta;
+        const la = isLive(a) ? 0 : 1;
+        const lb = isLive(b) ? 0 : 1;
+        if (la !== lb) return la - lb;
+        return new Date(a.start_at).getTime() - new Date(b.start_at).getTime();
       });
     }
     if (subTab === "history") {
@@ -863,15 +858,36 @@ function SessionRow({
   chatEligible?: boolean;
   unread?: number;
 }) {
+  // "Dead cart" treatment for past / cancelled sessions in History.
+  // Drains color (grayscale), softens contrast, and labels the state.
+  const startMs = s?.start_at ? new Date(s.start_at).getTime() : 0;
+  const endMs = s?.end_at
+    ? new Date(s.end_at).getTime()
+    : startMs + 3 * 60 * 60 * 1000;
+  const isCancelled = s?.status === "cancelled";
+  const isPast =
+    isCancelled || s?.status === "completed" || (endMs > 0 && Date.now() > endMs);
   return (
-    <div className="relative">
+    <div
+      className={cn(
+        "relative",
+        isPast &&
+          "[&_[data-testid=premium-session-card]]:grayscale [&_[data-testid=premium-session-card]]:opacity-75 [&_[data-testid=premium-session-card]]:saturate-0 [&_[data-testid=premium-session-card]]:contrast-90",
+      )}
+      aria-label={isPast ? "Past session" : undefined}
+    >
       <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} />
-      {s?.is_host && (
+      {isPast && (
+        <span className="pointer-events-none absolute right-3 top-3 z-30 rounded-full bg-zinc-700/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-zinc-300 ring-1 ring-zinc-500/40">
+          {isCancelled ? "Cancelled" : "Ended"}
+        </span>
+      )}
+      {!isPast && s?.is_host && (
         <span className="pointer-events-none absolute left-3 top-3 z-20">
           <HostingBadge />
         </span>
       )}
-      {chatEligible && (
+      {chatEligible && !isPast && (
         <>
           {/* Full-card overlay link: tapping any row routes to the session
               detail page. */}

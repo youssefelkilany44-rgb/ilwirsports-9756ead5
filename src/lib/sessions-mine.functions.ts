@@ -42,14 +42,23 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
     const now = Date.now();
     const FOUR_H = 4 * 60 * 60 * 1000;
 
-    const hosting = (hostingRows ?? []) as any[];
+    const hostingAll = (hostingRows ?? []) as any[];
+    // Hosting bucket only shows live + upcoming hosted sessions. Past or
+    // cancelled hosted sessions fall into history via the merged `all` map
+    // below (so they appear under History for both hosts and players).
+    const hosting = hostingAll.filter((s: any) => {
+      const start = new Date(s.start_at).getTime();
+      const end = s.end_at ? new Date(s.end_at).getTime() : start + 3 * 60 * 60 * 1000;
+      if (s.status === "cancelled" || s.status === "completed") return false;
+      return now <= end;
+    });
     const joinedSessions = ((partRows ?? []) as any[])
       .map((r) => ({ status: r.status, ...(r.session ?? {}) }))
       .filter((s) => s && s.id);
 
     const all = new Map<string, any>();
     for (const s of [
-      ...hosting.map((h) => ({ ...h, _hosting: true })),
+      ...hostingAll.map((h) => ({ ...h, _hosting: true, is_host: true })),
       ...joinedSessions,
     ]) {
       if (!all.has(s.id)) all.set(s.id, s);
