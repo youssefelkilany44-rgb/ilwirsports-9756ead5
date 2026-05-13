@@ -51,6 +51,7 @@ import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionA
 import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
 import { PaymentSelector } from "@/components/sessions/PaymentSelector";
 import { CinematicPaymentStage } from "@/components/sessions/CinematicPaymentStage";
+import { JoinConfirmationScene } from "@/components/sessions/JoinConfirmationScene";
 import { useSessionMotivations } from "@/hooks/use-session-motivations";
 import { Sparkles as SparklesIcon } from "lucide-react";
 
