@@ -718,15 +718,15 @@ function PaymentRow({
         {isUpload && row.receipt_url && (
           <button
             onClick={onAnalyze}
-            disabled={analyzing}
+            disabled={isRunning}
             className="flex items-center justify-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/20 disabled:opacity-50"
           >
-            {analyzing ? (
+            {isRunning ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Sparkles className="h-3.5 w-3.5" />
             )}
-            {ocr ? "Re-scan" : "AI scan"}
+            {isRunning ? "Scanning…" : ocr ? "Re-scan" : "AI scan"}
           </button>
         )}
         <button
