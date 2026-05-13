@@ -447,25 +447,20 @@ function SessionsPage() {
       return out;
     };
     if (subTab === "hosting") {
-      // Group sensibly: live now → upcoming (soonest first) → past (most recent first).
+      // Hosting only shows live + upcoming (past hosted moved to History
+      // by the server fn). Live first, then soonest upcoming.
       const now = Date.now();
       const rows = ((grouped.hosting ?? []) as any[]).map((s) => ({ ...s, is_host: true }));
-      const bucketRank = (s: any) => {
+      const isLive = (s: any) => {
         const start = new Date(s.start_at).getTime();
         const end = s.end_at ? new Date(s.end_at).getTime() : start + 3 * 60 * 60 * 1000;
-        if (s.status === "cancelled") return 3;
-        if (now >= start && now <= end) return 0; // live
-        if (now < start) return 1; // upcoming
-        return 2; // past
+        return now >= start && now <= end;
       };
       return [...rows].sort((a, b) => {
-        const ra = bucketRank(a);
-        const rb = bucketRank(b);
-        if (ra !== rb) return ra - rb;
-        const ta = new Date(a.start_at).getTime();
-        const tb = new Date(b.start_at).getTime();
-        // upcoming/live: soonest first; past/cancelled: most recent first
-        return ra <= 1 ? ta - tb : tb - ta;
+        const la = isLive(a) ? 0 : 1;
+        const lb = isLive(b) ? 0 : 1;
+        if (la !== lb) return la - lb;
+        return new Date(a.start_at).getTime() - new Date(b.start_at).getTime();
       });
     }
     if (subTab === "history") {
