@@ -241,11 +241,16 @@ function ReceiptUploadSheet({
 
   async function upload() {
     if (!file) return;
+    if (!isAllowedImage(file)) {
+      toast.error("Please upload a screenshot (PNG, JPG, or HEIC)");
+      return;
+    }
     setBusy(true);
     try {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) throw new Error("Not signed in");
-      const ext = file.name.split(".").pop() ?? "jpg";
+      const hash = await sha256OfFile(file);
+      const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase();
       const path = `${sessionId}/${u.user.id}/${Date.now()}.${ext}`;
       const { error } = await supabase.storage
         .from("manual-payments")
@@ -259,6 +264,7 @@ function ReceiptUploadSheet({
           session_id: sessionId,
           receipt_url: pub.publicUrl,
           receipt_path: path,
+          receipt_hash: hash,
           notes: notes || undefined,
         },
       });
