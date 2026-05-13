@@ -16,21 +16,44 @@ export async function sha256OfFile(file: File): Promise<string> {
   return hex;
 }
 
-/** Allowed image mime types for payment proofs and QR uploads. */
+/**
+ * Allowed image mime types for payment proofs and QR uploads.
+ * Stage 2: restricted to PNG / JPG / JPEG only — Malaysian banking apps
+ * and screenshots reliably produce these formats and they're the most
+ * compatible with downstream OCR and forensic analysis.
+ */
 export const ALLOWED_IMAGE_TYPES = [
   "image/png",
   "image/jpeg",
   "image/jpg",
-  "image/webp",
-  "image/heic",
-  "image/heif",
 ];
 
+/** Human-readable list for upload guidance copy. */
+export const ALLOWED_IMAGE_LABEL = "PNG · JPG · JPEG";
+
+/** Max upload size for receipt screenshots, in bytes. */
+export const MAX_RECEIPT_BYTES = 8 * 1024 * 1024;
+
 export function isAllowedImage(file: File): boolean {
-  // Some browsers/cameras report empty type for HEIC; trust extension as fallback.
-  if (file.type && file.type.startsWith("image/")) return true;
+  if (file.type) return ALLOWED_IMAGE_TYPES.includes(file.type);
+  // Fallback to extension if browser/camera reports empty type.
   const lower = file.name.toLowerCase();
-  return /\.(png|jpe?g|webp|heic|heif)$/.test(lower);
+  return /\.(png|jpe?g)$/.test(lower);
+}
+
+/** Returns a friendly rejection reason for a file that failed validation. */
+export function describeImageRejection(file: File): string | null {
+  if (!isAllowedImage(file)) {
+    return `Unsupported format. Please upload a ${ALLOWED_IMAGE_LABEL} screenshot.`;
+  }
+  if (file.size > MAX_RECEIPT_BYTES) {
+    const mb = (file.size / 1024 / 1024).toFixed(1);
+    return `Image is ${mb} MB — must be under 8 MB. Try a screenshot at lower quality.`;
+  }
+  if (file.size < 4 * 1024) {
+    return "Image looks too small to be a real receipt. Try the original screenshot.";
+  }
+  return null;
 }
 
 /**
