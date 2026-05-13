@@ -602,19 +602,34 @@ function PaymentRow({
         )}
       </div>
 
-      {isUpload && (ocr || flags || analyzing) && (
+      {isUpload && (ocr || flags || isRunning || ocrStatus === "failed") && (
         <div className="mt-3 rounded-xl border border-border/60 bg-background/40 p-2.5">
           <div className="mb-1.5 flex items-center justify-between">
             <p className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
               <Sparkles className="h-2.5 w-2.5" /> AI receipt scan
             </p>
-            {row.receipt_analyzed_at && (
-              <span className="text-[9px] uppercase tracking-[0.2em] text-mist">
-                {formatTime(row.receipt_analyzed_at)}
-              </span>
-            )}
+            <span
+              className={`text-[9px] uppercase tracking-[0.2em] ${
+                ocrStatus === "failed"
+                  ? "text-destructive"
+                  : ocrStatus === "running" || ocrStatus === "queued"
+                    ? "text-gold"
+                    : "text-mist"
+              }`}
+              data-testid="ocr-status"
+            >
+              {ocrStatus === "running"
+                ? "Running…"
+                : ocrStatus === "queued"
+                  ? "Queued"
+                  : ocrStatus === "failed"
+                    ? "Failed"
+                    : row.receipt_analyzed_at
+                      ? formatTime(row.receipt_analyzed_at)
+                      : "Idle"}
+            </span>
           </div>
-          {analyzing && !ocr ? (
+          {isRunning && !ocr ? (
             <p className="flex items-center gap-1.5 text-[11px] text-mist">
               <Loader2 className="h-3 w-3 animate-spin" /> Analyzing screenshot…
             </p>
@@ -662,6 +677,10 @@ function PaymentRow({
                 </span>
               )}
             </div>
+          ) : ocrStatus === "failed" ? (
+            <p className="text-[11px] text-destructive">
+              {ocrError ?? "AI scan failed. Try again."}
+            </p>
           ) : (
             <p className="text-[11px] text-mist">Not yet analyzed.</p>
           )}
