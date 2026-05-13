@@ -15,18 +15,22 @@ export function DuaBeforeLeavingModal({
   onClose,
   onConfirm,
   loading,
+  mode = "leave",
 }: {
   open: boolean;
   onClose: () => void;
   onConfirm: () => void;
   loading?: boolean;
+  mode?: "leave" | "join";
 }) {
+  const eyebrowLabel =
+    mode === "join" ? "Begin with intention" : "Dua before leaving home";
   return (
     <PremiumSheet
       open={open}
       onClose={onClose}
       tone="emerald"
-      eyebrow={<><Sparkles className="h-3.5 w-3.5" />Dua before leaving home</>}
+      eyebrow={<><Sparkles className="h-3.5 w-3.5" />{eyebrowLabel}</>}
     >
       <p
         dir="rtl"
