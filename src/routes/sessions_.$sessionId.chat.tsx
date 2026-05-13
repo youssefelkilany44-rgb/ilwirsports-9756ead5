@@ -715,16 +715,21 @@ function ChatPage() {
     isPastLive && endMsLive > 0 ? endMsLive + CHAT_GRACE_MS : null;
   const graceMsLeft = chatCloseAtMs != null ? chatCloseAtMs - now : null;
   const inGrace = graceMsLeft != null && graceMsLeft > 0;
+  // Read-only history: session is past AND the 24h grace window has expired.
+  // The transcript stays visible; the composer + reactions + delete actions
+  // are hidden, and a banner explains when the chat closed.
+  const readOnly = isPastLive && !inGrace && chatCloseAtMs != null;
   const closingReason: "ended" | "cancelled" =
     sessionMeta.status === "cancelled" ? "cancelled" : "ended";
 
-  // Auto-close once the grace window expires while the chat is open.
+  // Tear down the realtime channel once the grace window expires mid-session
+  // — the chat is now read-only history, so no further updates are expected.
   useEffect(() => {
-    if (allowed && chatCloseAtMs != null && now >= chatCloseAtMs) {
-      setClosedReason(closingReason);
-      setAllowed(false);
+    if (readOnly && channelRef.current) {
+      supabase.removeChannel(channelRef.current);
+      channelRef.current = null;
     }
-  }, [allowed, chatCloseAtMs, now, closingReason]);
+  }, [readOnly]);
 
   return (
     <div data-tab-accent="chats" className="relative flex min-h-screen flex-col bg-background pb-[calc(var(--bottom-nav-h)+76px)]">
