@@ -56,10 +56,27 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 vi.mock("@/lib/sessions.functions", () => ({
   cancelSession: vi.fn(),
+  cancelSessionAccessRequest: vi.fn(),
+  getMySessionAccessRequest: vi.fn(),
   getSessionDetail: vi.fn(),
   joinSession: vi.fn(),
   leaveSession: vi.fn(),
+  redeemSessionInvite: vi.fn(),
+  requestSessionAccess: vi.fn(),
 }));
+
+vi.mock("@/components/sessions/PrivacyBadge", () => ({ PrivacyBadge: () => null }));
+vi.mock("@/components/sessions/AccessBadge", () => ({ AccessBadge: () => null }));
+vi.mock("@/components/sessions/AccessChip", () => ({ AccessChip: () => null }));
+vi.mock("@/components/sessions/PrivacyManagerSheet", () => ({ PrivacyManagerSheet: () => null }));
+vi.mock("@/components/sessions/SessionInvitesSection", () => ({ SessionInvitesSection: () => null }));
+vi.mock("@/components/sessions/SessionAccessRequestsSection", () => ({ SessionAccessRequestsSection: () => null }));
+vi.mock("@/components/sessions/MySessionAccessRequestsSection", () => ({ MySessionAccessRequestsSection: () => null }));
+vi.mock("@/components/sessions/QrAttendancePass", () => ({ QrAttendancePass: () => null }));
+vi.mock("@/components/sessions/CinematicPaymentStage", () => ({ CinematicPaymentStage: () => null }));
+vi.mock("@/components/sessions/JoinConfirmationScene", () => ({ JoinConfirmationScene: () => null }));
+vi.mock("@/hooks/use-session-motivations", () => ({ useSessionMotivations: () => ({ motivations: [], loading: false }) }));
+vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 
 vi.mock("@/components/sessions/CapacityBar", () => ({
   CapacityBar: () => <div data-testid="capacity-bar" />,
