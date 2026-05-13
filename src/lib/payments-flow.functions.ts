@@ -143,12 +143,23 @@ export const choosePayAtVenue = createServerFn({ method: "POST" })
 export const submitReceipt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (d: { session_id: string; receipt_url: string; receipt_path: string; notes?: string }) =>
+    (d: {
+      session_id: string;
+      receipt_url: string;
+      receipt_path: string;
+      receipt_hash?: string;
+      notes?: string;
+    }) =>
       z
         .object({
           session_id: z.string().uuid(),
           receipt_url: z.string().url().max(1000),
           receipt_path: z.string().min(3).max(500),
+          // SHA-256 hex digest (64 chars) of the uploaded image bytes.
+          receipt_hash: z
+            .string()
+            .regex(/^[a-f0-9]{64}$/i, "invalid hash")
+            .optional(),
           notes: z.string().max(500).optional(),
         })
         .parse(d),
@@ -165,6 +176,7 @@ export const submitReceipt = createServerFn({ method: "POST" })
           status: "pending",
           receipt_url: data.receipt_url,
           receipt_path: data.receipt_path,
+          receipt_hash: data.receipt_hash ?? null,
           notes: data.notes ?? null,
         },
         { onConflict: "session_id,user_id" },
