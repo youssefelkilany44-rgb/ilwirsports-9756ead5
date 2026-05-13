@@ -127,8 +127,26 @@ function ChatsPage() {
           <ul className="divide-y divide-white/5">
             {filtered.map((row) => (
               <li key={row.id}>
+                {row.kind === "session" ? (
+                  <Link
+                    to="/sessions/$sessionId/chat"
+                    params={{ sessionId: row.refId }}
+                    className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
+                  >
+                    <ChatRowBody row={row} />
+                  </Link>
+                ) : row.kind === "club" ? (
+                  <Link
+                    to="/clubs/$clubId/room"
+                    params={{ clubId: row.refId }}
+                    className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
+                  >
+                    <ChatRowBody row={row} />
+                  </Link>
+                ) : null}
+                {false && (
                 <Link
-                  to={row.to as "/"}
+                  to="/"
                   className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
                 >
                   <Avatar className="h-12 w-12 border border-white/10">
