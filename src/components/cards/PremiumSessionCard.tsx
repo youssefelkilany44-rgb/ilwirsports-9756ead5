@@ -630,6 +630,23 @@ export function PremiumSessionCard({
           </div>
         </div>
 
+        {/* "You left this session" panel — shown when the viewer cancelled
+            their own participant row but the session is still rejoinable. */}
+        {!isPast && s._my_part_status === "cancelled" && s.status !== "cancelled" && (
+          <div
+            role="status"
+            aria-label="You left this session"
+            className="mt-4 flex w-full flex-col items-center gap-0.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-center"
+          >
+            <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-200">
+              You left this session
+            </span>
+            <span className="text-[10px] text-mist">
+              Your spot was released. Tap below to rejoin while seats remain.
+            </span>
+          </div>
+        )}
+
         {/* Primary CTA — full-width, gold, navigates to detail.
             For past/cancelled sessions, render a status panel that explains
             why joining is unavailable and surfaces the end time. */}
