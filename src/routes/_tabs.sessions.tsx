@@ -509,12 +509,15 @@ function SessionsPage() {
   const subOptions = isMineTab ? MINE_SUBS : NEARBY_SUBS;
   const mineCounts = isMineTab && grouped
     ? {
-        active: (grouped.active ?? []).length,
-        all: new Set([
+        active: new Set([
           ...(grouped.active ?? []),
           ...(grouped.upcoming ?? []),
-          ...(grouped.hosting ?? []),
           ...(grouped.invited ?? []),
+        ].filter((s: any) => s?.id).map((s: any) => s.id)).size,
+        hosting: (grouped.hosting ?? []).length,
+        history: new Set([
+          ...(grouped.completed ?? []),
+          ...(grouped.archived ?? []),
         ].filter((s: any) => s?.id).map((s: any) => s.id)).size,
       }
     : null;
