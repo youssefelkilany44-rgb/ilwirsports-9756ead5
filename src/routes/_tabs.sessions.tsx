@@ -613,6 +613,8 @@ function SessionsPage() {
             />
           </div>
         )}
+        </>
+        )}
       </section>
 
       {/* Screen-reader announcement of result counts and loading state */}
