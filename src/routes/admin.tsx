@@ -34,6 +34,7 @@ import {
   Command as CommandIcon,
   Plus,
   Activity,
+  TrendingDown,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin")({
