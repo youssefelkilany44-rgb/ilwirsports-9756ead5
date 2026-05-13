@@ -1906,6 +1906,7 @@ export type Database = {
           min_games_per_team: number | null
           min_skill: Database["public"]["Enums"]["skill_level"] | null
           parent_session_id: string | null
+          payment_qr_url: string | null
           photographer: boolean
           pinned_message_id: string | null
           play_format: string | null
@@ -1940,6 +1941,7 @@ export type Database = {
           min_games_per_team?: number | null
           min_skill?: Database["public"]["Enums"]["skill_level"] | null
           parent_session_id?: string | null
+          payment_qr_url?: string | null
           photographer?: boolean
           pinned_message_id?: string | null
           play_format?: string | null
@@ -1974,6 +1976,7 @@ export type Database = {
           min_games_per_team?: number | null
           min_skill?: Database["public"]["Enums"]["skill_level"] | null
           parent_session_id?: string | null
+          payment_qr_url?: string | null
           photographer?: boolean
           pinned_message_id?: string | null
           play_format?: string | null
