@@ -43,7 +43,7 @@ function runTimingMatrix(): Snap[] {
     { tick: "t2_repoll_waitlist", status: "waitlist" },
     { tick: "t3_promoted_joined", status: "joined" },
     { tick: "t4_attended", status: "attended" },
-    { tick: "t5_cancelled", status: "cancelled" },
+    { tick: "t5_left", status: "cancelled" },
     { tick: "t6_reflap_waitlist", status: "waitlist" },
   ];
   const decls = ticks.map((_, i) => `s${i} uuid := gen_random_uuid();`).join("\n  ");
@@ -105,7 +105,7 @@ d("QR free-waitlist timing overlap (DB-backed)", () => {
       "t2_repoll_waitlist",
       "t3_promoted_joined",
       "t4_attended",
-      "t5_cancelled",
+      "t5_left",
       "t6_reflap_waitlist",
     ]);
   });
@@ -115,7 +115,7 @@ d("QR free-waitlist timing overlap (DB-backed)", () => {
     ["t2_repoll_waitlist", false],
     ["t3_promoted_joined", true],
     ["t4_attended", true],
-    ["t5_cancelled", false],
+    ["t5_left", false],
     ["t6_reflap_waitlist", false],
   ] as const)("[%s] unlocked=%s", (tick, expected) => {
     const s = snaps.find((x) => x.tick === tick)!;
