@@ -239,6 +239,51 @@ export function FloatingActionButton({
                       "radial-gradient(50% 50% at 50% 50%, color-mix(in oklab, var(--emerald-glow) 55%, transparent) 0%, transparent 70%)",
                   }}
                 />
+                {pulse && !reduce && (
+                  <>
+                    <style>{`
+                      @keyframes fab-live-pulse {
+                        0%   { transform: scale(1);   opacity: .55; }
+                        70%  { transform: scale(1.6); opacity: 0;   }
+                        100% { transform: scale(1.6); opacity: 0;   }
+                      }
+                      @keyframes fab-live-breathe {
+                        0%, 100% { opacity: .35; }
+                        50%      { opacity: .8;  }
+                      }
+                      @media (prefers-reduced-motion: reduce) {
+                        .fab-pulse-ring, .fab-pulse-breathe { animation: none !important; }
+                      }
+                    `}</style>
+                    <span
+                      aria-hidden
+                      className="fab-pulse-ring pointer-events-none absolute inset-0 rounded-full"
+                      style={{
+                        boxShadow:
+                          "0 0 0 2px color-mix(in oklab, var(--emerald-glow) 60%, transparent)",
+                        animation: "fab-live-pulse 2.6s ease-out infinite",
+                      }}
+                    />
+                    <span
+                      aria-hidden
+                      className="fab-pulse-ring pointer-events-none absolute inset-0 rounded-full"
+                      style={{
+                        boxShadow:
+                          "0 0 0 2px color-mix(in oklab, var(--gold) 50%, transparent)",
+                        animation: "fab-live-pulse 2.6s ease-out 1.3s infinite",
+                      }}
+                    />
+                    <span
+                      aria-hidden
+                      className="fab-pulse-breathe pointer-events-none absolute -inset-3 rounded-full blur-2xl"
+                      style={{
+                        background:
+                          "radial-gradient(50% 50% at 50% 50%, color-mix(in oklab, var(--emerald-glow) 45%, transparent) 0%, transparent 70%)",
+                        animation: "fab-live-breathe 3.2s ease-in-out infinite",
+                      }}
+                    />
+                  </>
+                )}
                 <span
                   aria-hidden
                   className="pointer-events-none absolute inset-0 -translate-x-full opacity-0 transition-all duration-700 group-hover:translate-x-full group-hover:opacity-100"
