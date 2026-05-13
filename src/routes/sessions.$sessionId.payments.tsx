@@ -11,15 +11,19 @@ import {
   MessageCircle,
   Send,
   Sparkles,
+  Trash2,
   Upload,
   MapPin,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  clearDemoPayments,
   createSamplePayment,
   decidePayment,
+  listJoinedParticipants,
   listPaymentMessages,
   listSessionPayments,
   sendPaymentMessage,
@@ -40,12 +44,18 @@ function PaymentsConsole() {
   const fn = useServerFn(listSessionPayments);
   const decide = useServerFn(decidePayment);
   const sample = useServerFn(createSamplePayment);
+  const clearDemo = useServerFn(clearDemoPayments);
+  const listParts = useServerFn(listJoinedParticipants);
   const qc = useQueryClient();
   const [openThread, setOpenThread] = useState<{
     pid: string;
     name: string;
   } | null>(null);
   const [seeding, setSeeding] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
+  const [demoMethod, setDemoMethod] = useState<"venue" | "upload">("venue");
+  const [demoParticipant, setDemoParticipant] = useState<string>("__host__");
 
   const queryKey = ["session-payments", sessionId];
   const { data, isLoading } = useQuery({
@@ -54,8 +64,13 @@ function PaymentsConsole() {
     refetchInterval: 10_000,
   });
 
+  const { data: participants } = useQuery({
+    queryKey: ["session-joined-participants", sessionId],
+    queryFn: () => listParts({ data: { session_id: sessionId } }),
+    enabled: demoOpen,
+  });
+
   async function act(id: string, decision: "approved" | "rejected") {
-    // Optimistic update — flip status immediately so the row moves groups.
     const prev = qc.getQueryData<any[]>(queryKey);
     qc.setQueryData<any[]>(queryKey, (rows) =>
       (rows ?? []).map((r) => (r.id === id ? { ...r, status: decision } : r)),
@@ -73,8 +88,18 @@ function PaymentsConsole() {
   async function seedSample() {
     setSeeding(true);
     try {
-      await sample({ data: { session_id: sessionId } });
-      toast.success("Sample payment created");
+      await sample({
+        data: {
+          session_id: sessionId,
+          method: demoMethod,
+          participant_id:
+            demoParticipant === "__host__" ? undefined : demoParticipant,
+        },
+      });
+      toast.success(
+        `Sample ${demoMethod === "upload" ? "receipt" : "pay-at-venue"} created`,
+      );
+      setDemoOpen(false);
       qc.invalidateQueries({ queryKey });
     } catch (e: any) {
       toast.error(e.message);
@@ -83,11 +108,27 @@ function PaymentsConsole() {
     }
   }
 
+  async function clearAllDemo() {
+    setClearing(true);
+    try {
+      const res = await clearDemo({ data: { session_id: sessionId } });
+      toast.success(`Cleared ${res.removed} demo row${res.removed === 1 ? "" : "s"}`);
+      qc.invalidateQueries({ queryKey });
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setClearing(false);
+    }
+  }
+
   const groups = {
     pending: ((data ?? []) as any[]).filter((p) => p.status === "pending"),
     approved: ((data ?? []) as any[]).filter((p) => p.status === "approved"),
     rejected: ((data ?? []) as any[]).filter((p) => p.status === "rejected"),
   };
+  const hasDemo = ((data ?? []) as any[]).some((r) =>
+    (r.notes ?? "").startsWith("Demo"),
+  );
 
   return (
     <div className="min-h-screen bg-background pb-10">
@@ -107,19 +148,93 @@ function PaymentsConsole() {
             Approve receipts
           </h1>
         </div>
+        {hasDemo && (
+          <button
+            onClick={clearAllDemo}
+            disabled={clearing}
+            className="flex items-center gap-1.5 rounded-full border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-destructive disabled:opacity-50"
+          >
+            {clearing ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Trash2 className="h-3 w-3" />
+            )}
+            Clear demo
+          </button>
+        )}
         <button
-          onClick={seedSample}
-          disabled={seeding}
-          className="flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-gold disabled:opacity-50"
+          onClick={() => setDemoOpen((v) => !v)}
+          className="flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-gold"
         >
-          {seeding ? (
-            <Loader2 className="h-3 w-3 animate-spin" />
-          ) : (
-            <Sparkles className="h-3 w-3" />
-          )}
+          <Sparkles className="h-3 w-3" />
           Sample
+          <ChevronDown
+            className={`h-3 w-3 transition-transform ${demoOpen ? "rotate-180" : ""}`}
+          />
         </button>
       </header>
+
+      {demoOpen && (
+        <div className="mx-5 mt-4 space-y-3 rounded-2xl border border-gold/30 bg-gold/5 p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
+            Demo payment
+          </p>
+          <div>
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-mist">
+              Method
+            </p>
+            <div className="flex gap-2">
+              {(["venue", "upload"] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setDemoMethod(m)}
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-[11px] font-bold uppercase tracking-[0.18em] ${
+                    demoMethod === m
+                      ? "border-gold bg-gold/20 text-gold"
+                      : "border-border bg-card text-mist"
+                  }`}
+                >
+                  {m === "venue" ? (
+                    <MapPin className="h-3.5 w-3.5" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5" />
+                  )}
+                  {m === "venue" ? "Pay at venue" : "Receipt upload"}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-mist">
+              Participant
+            </p>
+            <select
+              value={demoParticipant}
+              onChange={(e) => setDemoParticipant(e.target.value)}
+              className="w-full rounded-xl border border-border bg-card px-3 py-2 text-[12px] text-pearl"
+            >
+              <option value="__host__">Host (me)</option>
+              {((participants as any[]) ?? []).map((p) => (
+                <option key={p.user_id} value={p.user_id}>
+                  {p.profiles?.display_name ?? p.profiles?.username ?? p.user_id}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            onClick={seedSample}
+            disabled={seeding}
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft disabled:opacity-50"
+          >
+            {seeding ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            Create sample payment
+          </button>
+        </div>
+      )}
 
       <div className="space-y-6 px-5 pt-5">
         {isLoading && (
@@ -170,15 +285,10 @@ function PaymentsConsole() {
               </li>
             </ul>
             <button
-              onClick={seedSample}
-              disabled={seeding}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft disabled:opacity-50"
+              onClick={() => setDemoOpen(true)}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft"
             >
-              {seeding ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5" />
-              )}
+              <Sparkles className="h-3.5 w-3.5" />
               Create sample payment
             </button>
           </div>

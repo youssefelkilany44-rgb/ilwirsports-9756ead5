@@ -19,11 +19,20 @@ export const getMyPayment = createServerFn({ method: "POST" })
     return row ?? null;
   });
 
-/** Host-only: insert a fake pending payment for demo / QA. */
+/** Host-only: insert a fake pending payment for demo / QA.
+ * Optional `method` ("venue" | "upload") and `participant_id` to attribute
+ * the demo row to a specific joined participant instead of the host. */
 export const createSamplePayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { session_id: string }) =>
-    z.object({ session_id: z.string().uuid() }).parse(d),
+  .inputValidator(
+    (d: { session_id: string; method?: "venue" | "upload"; participant_id?: string }) =>
+      z
+        .object({
+          session_id: z.string().uuid(),
+          method: z.enum(["venue", "upload"]).optional(),
+          participant_id: z.string().uuid().optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -33,20 +42,74 @@ export const createSamplePayment = createServerFn({ method: "POST" })
       .eq("id", data.session_id)
       .single();
     if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+    const method = data.method ?? "venue";
+    const targetUser = data.participant_id ?? userId;
+    const isUpload = method === "upload";
     const { data: row, error } = await supabase
       .from("participant_payments")
       .insert({
         session_id: data.session_id,
-        user_id: userId,
-        method: "venue",
+        user_id: targetUser,
+        method,
         status: "pending",
         amount_cents: sess.fee_cents ?? 0,
-        notes: "Demo payment — created from Payments Console",
+        receipt_url: isUpload
+          ? "https://placehold.co/600x800/png?text=Demo+Receipt"
+          : null,
+        receipt_path: isUpload ? `demo/${data.session_id}/${targetUser}.png` : null,
+        notes: `Demo ${isUpload ? "receipt" : "pay-at-venue"} — created from Payments Console`,
       })
       .select("*")
       .single();
     if (error) throw new Error(error.message);
     return row;
+  });
+
+/** Host-only: remove all demo payment rows (notes starting with "Demo"). */
+export const clearDemoPayments = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .single();
+    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+    const { data: removed, error } = await supabase
+      .from("participant_payments")
+      .delete()
+      .eq("session_id", data.session_id)
+      .ilike("notes", "Demo%")
+      .select("id");
+    if (error) throw new Error(error.message);
+    return { removed: removed?.length ?? 0 };
+  });
+
+/** Host-only: list joined participants for the demo participant selector. */
+export const listJoinedParticipants = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .single();
+    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+    const { data: rows, error } = await supabase
+      .from("session_participants")
+      .select("user_id, profiles:user_id(display_name, username, avatar_url)")
+      .eq("session_id", data.session_id)
+      .in("status", ["joined", "attended"]);
+    if (error) throw new Error(error.message);
+    return rows ?? [];
   });
 
 /** Mark Pay-at-Venue. Creates pending row, no receipt. */
