@@ -702,6 +702,32 @@ function ChatPage() {
   const diffMs = startMs ? startMs - now : null;
   const countdown = formatCountdown(diffMs);
 
+  // Closing-grace state — derived live from the 1s `now` ticker so the banner
+  // counts down and we can flip the chat closed mid-session.
+  const endMsLive = sessionMeta.end_at
+    ? new Date(sessionMeta.end_at).getTime()
+    : startMs
+      ? startMs + 3 * 60 * 60 * 1000
+      : 0;
+  const isPastLive =
+    sessionMeta.status === "cancelled" ||
+    sessionMeta.status === "completed" ||
+    (endMsLive > 0 && now > endMsLive);
+  const chatCloseAtMs =
+    isPastLive && endMsLive > 0 ? endMsLive + CHAT_GRACE_MS : null;
+  const graceMsLeft = chatCloseAtMs != null ? chatCloseAtMs - now : null;
+  const inGrace = graceMsLeft != null && graceMsLeft > 0;
+  const closingReason: "ended" | "cancelled" =
+    sessionMeta.status === "cancelled" ? "cancelled" : "ended";
+
+  // Auto-close once the grace window expires while the chat is open.
+  useEffect(() => {
+    if (allowed && chatCloseAtMs != null && now >= chatCloseAtMs) {
+      setClosedReason(closingReason);
+      setAllowed(false);
+    }
+  }, [allowed, chatCloseAtMs, now, closingReason]);
+
   return (
     <div data-tab-accent="chats" className="relative flex min-h-screen flex-col bg-background pb-[calc(var(--bottom-nav-h)+76px)]">
       {/* Ambient cinematic glow */}
