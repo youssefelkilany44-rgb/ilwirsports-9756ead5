@@ -1342,38 +1342,59 @@ function FloatingParticles({ tone }: { tone: string }) {
   );
 }
 
-function PaymentQrUploader({ value, onChange }: { value: string | null; onChange: (url: string | null) => void }) {
+function PaymentQrUploader({
+  value,
+  verified,
+  onChange,
+}: {
+  value: string | null;
+  verified: boolean;
+  onChange: (url: string | null, verified: boolean) => void;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
 
   async function pick(f: File | null) {
     if (!f) return;
-    if (!f.type.startsWith('image/')) {
-      toast.error('Please select an image');
+    setScanError(null);
+    if (!isAllowedImage(f)) {
+      toast.error("Screenshots only — PNG, JPG, or HEIC");
       return;
     }
     if (f.size > 5 * 1024 * 1024) {
-      toast.error('QR image must be under 5 MB');
+      toast.error("QR image must be under 5 MB");
       return;
     }
     setBusy(true);
     try {
+      // Decode QR client-side BEFORE uploading. Reject anything we can't read.
+      const payload = await decodeQrFromFile(f);
+      if (!payload) {
+        setScanError(
+          "We couldn't read a QR in that image. Try a sharper screenshot of the QR alone.",
+        );
+        toast.error("QR not detected");
+        return;
+      }
       const { data: auth } = await supabase.auth.getUser();
-      const uid = auth.user?.id ?? 'anon';
-      const ext = f.name.split('.').pop() ?? 'png';
+      const uid = auth.user?.id ?? "anon";
+      const ext = (f.name.split(".").pop() ?? "png").toLowerCase();
       const path = `${uid}/qr-${Date.now()}.${ext}`;
       const up = await supabase.storage
-        .from('manual-payments')
+        .from("manual-payments")
         .upload(path, f, { contentType: f.type, upsert: false });
       if (up.error) throw up.error;
       const { data: signed } = await supabase.storage
-        .from('manual-payments')
+        .from("manual-payments")
         .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
-      if (!signed?.signedUrl) throw new Error('Could not sign upload');
-      onChange(signed.signedUrl);
-      toast.success('DuitNow QR uploaded');
+      if (!signed?.signedUrl) throw new Error("Could not sign upload");
+      onChange(signed.signedUrl, true);
+      toast.success("Verified Payment QR", {
+        description: payload.length > 60 ? payload.slice(0, 57) + "…" : payload,
+      });
     } catch (e: any) {
-      toast.error(e.message ?? 'Upload failed');
+      toast.error(e.message ?? "Upload failed");
     } finally {
       setBusy(false);
     }
@@ -1387,7 +1408,7 @@ function PaymentQrUploader({ value, onChange }: { value: string | null; onChange
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept="image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif"
         className="hidden"
         onChange={(e) => pick(e.target.files?.[0] ?? null)}
       />
@@ -1395,12 +1416,30 @@ function PaymentQrUploader({ value, onChange }: { value: string | null; onChange
         <div className="flex items-stretch gap-2 rounded-2xl border border-border bg-card p-2">
           <img src={value} alt="DuitNow QR" className="h-24 w-24 rounded-xl object-cover" />
           <div className="flex flex-1 flex-col justify-between py-1">
-            <p className="text-[11px] text-mist">Players will see this QR when uploading their receipt.</p>
+            {verified ? (
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-glow">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Verified Payment QR
+              </p>
+            ) : (
+              <p className="text-[11px] text-mist">
+                Players will see this QR when uploading their receipt.
+              </p>
+            )}
             <div className="flex gap-2">
-              <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="flex-1 rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-pearl disabled:opacity-50">
-                {busy ? 'Uploading…' : 'Replace'}
+              <button
+                type="button"
+                onClick={() => inputRef.current?.click()}
+                disabled={busy}
+                className="flex-1 rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-pearl disabled:opacity-50"
+              >
+                {busy ? "Verifying…" : "Replace"}
               </button>
-              <button type="button" onClick={() => onChange(null)} className="rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
+              <button
+                type="button"
+                onClick={() => onChange(null, false)}
+                className="rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist"
+              >
                 Remove
               </button>
             </div>
@@ -1414,9 +1453,10 @@ function PaymentQrUploader({ value, onChange }: { value: string | null; onChange
           className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-black/20 px-4 py-5 text-[11px] font-bold uppercase tracking-[0.22em] text-mist transition hover:border-gold/50 hover:text-gold disabled:opacity-50"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-          {busy ? 'Uploading…' : 'Upload DuitNow QR'}
+          {busy ? "Verifying QR…" : "Upload DuitNow QR"}
         </button>
       )}
+      {scanError && <p className="mt-2 text-[11px] text-red-400">{scanError}</p>}
     </div>
   );
 }
