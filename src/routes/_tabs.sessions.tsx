@@ -630,19 +630,20 @@ function SessionsPage() {
       </p>
 
       <SessionsList
-        list={list}
-        rawCount={(data?.pages ?? []).reduce((n: number, p: any) => n + (p?.items?.length ?? 0), 0)}
-        genderFilter={gender}
+        list={displayList}
+        rawCount={isMineTab ? displayList.length : (data?.pages ?? []).reduce((n: number, p: any) => n + (p?.items?.length ?? 0), 0)}
+        genderFilter={isMineTab ? "any" : gender}
         onClearGender={() => setGender("any")}
         onResetFilters={() => setFilters(DEFAULT_FILTERS)}
-        activeAdvanced={activeAdvanced}
-        isLoading={isLoading}
+        activeAdvanced={isMineTab ? 0 : activeAdvanced}
+        isLoading={isMineTab ? groupedLoading : isLoading}
         highlight={highlight ?? null}
         highlightRef={highlightRef}
         sentinelRef={sentinelRef}
-        isFetchingNextPage={isFetchingNextPage}
-        hasNextPage={!!hasNextPage}
-        serverFailed={(data?.pages ?? []).some((p: any) => p?.fallback === true)}
+        isFetchingNextPage={isMineTab ? false : isFetchingNextPage}
+        hasNextPage={isMineTab ? false : !!hasNextPage}
+        serverFailed={!isMineTab && (data?.pages ?? []).some((p: any) => p?.fallback === true)}
+        emptyTab={isMineTab ? activeTab : undefined}
       />
 
       <div id="sessions-filter-sheet">
