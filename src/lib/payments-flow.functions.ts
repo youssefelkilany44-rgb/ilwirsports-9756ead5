@@ -210,6 +210,35 @@ export const submitReceipt = createServerFn({ method: "POST" })
  * Stores results in receipt_ocr, receipt_flags, receipt_analyzed_at.
  */
 async function analyzeReceiptInternal(supabase: any, paymentId: string) {
+  // Atomically claim this receipt for OCR. Returns false when another scan
+  // is already in progress (or when the caller is not host/owner) — in that
+  // case we silently skip rather than racing.
+  const { data: claimed, error: claimErr } = await supabase.rpc(
+    "claim_receipt_ocr",
+    { _payment_id: paymentId },
+  );
+  if (claimErr) {
+    console.error("[analyzeReceipt] claim error", claimErr.message);
+    return;
+  }
+  if (!claimed) return;
+
+  try {
+    await runAnalysis(supabase, paymentId);
+  } catch (e) {
+    const msg = (e as Error).message ?? "Unknown error";
+    console.error("[analyzeReceipt] failed:", msg);
+    await supabase
+      .from("participant_payments")
+      .update({
+        receipt_ocr_status: "failed",
+        receipt_ocr_error: msg.slice(0, 280),
+      })
+      .eq("id", paymentId);
+  }
+}
+
+async function runAnalysis(supabase: any, paymentId: string) {
   const { data: pay } = await supabase
     .from("participant_payments")
     .select(
@@ -217,7 +246,16 @@ async function analyzeReceiptInternal(supabase: any, paymentId: string) {
     )
     .eq("id", paymentId)
     .single();
-  if (!pay || !pay.receipt_path) return;
+  if (!pay || !pay.receipt_path) {
+    await supabase
+      .from("participant_payments")
+      .update({
+        receipt_ocr_status: "failed",
+        receipt_ocr_error: "No receipt image to scan",
+      })
+      .eq("id", paymentId);
+    return;
+  }
   const sess = (pay as any).sessions ?? {};
   const apiKey = process.env.LOVABLE_API_KEY;
   if (!apiKey) {
