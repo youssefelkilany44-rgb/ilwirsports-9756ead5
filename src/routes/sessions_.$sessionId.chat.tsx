@@ -82,6 +82,10 @@ function ChatPage() {
   >([]);
   const [now, setNow] = useState(() => Date.now());
   const [allowed, setAllowed] = useState<boolean | null>(null);
+  // When the chat is closed because the session has ended or been cancelled,
+  // we still want to render a clear, friendly explanation (vs. the generic
+  // "Players only" gate). `null` => not closed for that reason.
+  const [closedReason, setClosedReason] = useState<"ended" | "cancelled" | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [reads, setReads] = useState<Record<string, string>>({});
