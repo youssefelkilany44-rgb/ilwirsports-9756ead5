@@ -100,6 +100,14 @@ export function SessionsBarakahAura({
                 "linear-gradient(90deg, transparent 0%, oklch(0.95 0.06 156 / 0.18) 50%, transparent 100%)",
             }}
           />
+          {/* Premium laser beams — diagonal neon sweeps */}
+          {!reduce && (
+            <>
+              <span className="barakah-laser" />
+              <span className="barakah-laser barakah-laser--b" />
+              <span className="barakah-laser barakah-laser--c" />
+            </>
+          )}
           {/* Particles — skipped entirely under reduced-motion */}
           {!reduce &&
             particles.map((p) => (
