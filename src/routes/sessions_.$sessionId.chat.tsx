@@ -1045,7 +1045,7 @@ function ChatPage() {
                                 {m.body}
                               </div>
                             )}
-                            {!deleted && (
+                            {!deleted && !readOnly && (
                               <div className="relative">
                                 <ReactTrigger onClick={() => setPickerFor(m.id)} />
                                 <EmojiPicker
@@ -1055,7 +1055,7 @@ function ChatPage() {
                                 />
                               </div>
                             )}
-                            {mine && !deleted && (
+                            {mine && !deleted && !readOnly && (
                               <button
                                 type="button"
                                 onClick={() => softDelete(m.id)}
@@ -1070,7 +1070,7 @@ function ChatPage() {
                           <ReactionRow
                             reactions={rx}
                             meId={meId}
-                            onToggle={(e) => toggleReaction(m.id, e)}
+                            onToggle={readOnly ? () => {} : (e) => toggleReaction(m.id, e)}
                           />
 
                           <p
