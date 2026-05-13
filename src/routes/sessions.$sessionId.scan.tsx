@@ -1,7 +1,17 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
-import { ArrowLeft, Camera, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Camera,
+  CheckCircle2,
+  AlertCircle,
+  Keyboard,
+  Lock,
+  Clock,
+  ShieldAlert,
+  UserX,
+} from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -19,23 +29,132 @@ export const Route = createFileRoute("/sessions/$sessionId/scan")({
   component: ScannerPage,
 });
 
+type ScanReason =
+  | "ok"
+  | "already"
+  | "invalid_qr"
+  | "wrong_session"
+  | "not_host"
+  | "not_found"
+  | "not_unlocked"
+  | "unknown";
+
+type ScanEntry = {
+  id: number;
+  at: number;
+  reason: ScanReason;
+  name: string;
+  message?: string;
+};
+
+function classifyError(msg: string): { reason: ScanReason; copy: string } {
+  const m = (msg || "").toLowerCase();
+  if (m.includes("invalid qr"))
+    return { reason: "invalid_qr", copy: "QR not recognised — try again." };
+  if (m.includes("different session"))
+    return {
+      reason: "wrong_session",
+      copy: "This QR belongs to another session.",
+    };
+  if (m.includes("not the host"))
+    return { reason: "not_host", copy: "Only the host can scan." };
+  if (m.includes("participant not found"))
+    return {
+      reason: "not_found",
+      copy: "Player isn't on this session's roster.",
+    };
+  if (m.includes("not unlocked"))
+    return {
+      reason: "not_unlocked",
+      copy: "Player still pending payment or waitlist approval.",
+    };
+  return { reason: "unknown", copy: msg || "Scan failed" };
+}
+
+function reasonStyle(reason: ScanReason) {
+  switch (reason) {
+    case "ok":
+      return {
+        icon: CheckCircle2,
+        ring: "border-emerald-core/40",
+        accent: "text-emerald-glow",
+        chipBg: "bg-emerald-core/20",
+      };
+    case "already":
+      return {
+        icon: CheckCircle2,
+        ring: "border-[var(--border-active-gold)]",
+        accent: "text-gold",
+        chipBg: "bg-gold/15",
+      };
+    case "invalid_qr":
+      return {
+        icon: AlertCircle,
+        ring: "border-destructive/40",
+        accent: "text-destructive",
+        chipBg: "bg-destructive/15",
+      };
+    case "wrong_session":
+      return {
+        icon: ShieldAlert,
+        ring: "border-destructive/40",
+        accent: "text-destructive",
+        chipBg: "bg-destructive/15",
+      };
+    case "not_host":
+      return {
+        icon: Lock,
+        ring: "border-destructive/40",
+        accent: "text-destructive",
+        chipBg: "bg-destructive/15",
+      };
+    case "not_found":
+      return {
+        icon: UserX,
+        ring: "border-destructive/40",
+        accent: "text-destructive",
+        chipBg: "bg-destructive/15",
+      };
+    case "not_unlocked":
+      return {
+        icon: Clock,
+        ring: "border-[var(--border-active-gold)]",
+        accent: "text-gold",
+        chipBg: "bg-gold/15",
+      };
+    default:
+      return {
+        icon: AlertCircle,
+        ring: "border-border",
+        accent: "text-mist",
+        chipBg: "bg-card",
+      };
+  }
+}
+
 function ScannerPage() {
   const { sessionId } = Route.useParams();
   const containerId = "ilwir-scanner";
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [last, setLast] = useState<{
-    name: string;
-    already: boolean;
-  } | null>(null);
+  const [history, setHistory] = useState<ScanEntry[]>([]);
   const [celebrate, setCelebrate] = useState<{ name: string } | null>(null);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualValue, setManualValue] = useState("");
   const lastPayload = useRef<{ payload: string; at: number } | null>(null);
+  const idCounter = useRef(0);
 
   const scan = useServerFn(scanAttendance);
 
+  function pushEntry(entry: Omit<ScanEntry, "id" | "at">) {
+    idCounter.current += 1;
+    setHistory((prev) =>
+      [{ id: idCounter.current, at: Date.now(), ...entry }, ...prev].slice(0, 5),
+    );
+  }
+
   async function handleDecoded(payload: string) {
-    // de-dupe: ignore identical scan within 3s
     const now = Date.now();
     if (
       lastPayload.current &&
@@ -47,13 +166,15 @@ function ScannerPage() {
     try {
       const r: any = await scan({ data: { session_id: sessionId, payload } });
       const name = r.participant?.profiles?.display_name ?? "Player";
-      setLast({ name, already: !!r.already });
+      pushEntry({ reason: r.already ? "already" : "ok", name });
       if (!r.already) setCelebrate({ name });
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-        navigator.vibrate?.(60);
+        navigator.vibrate?.(r.already ? 30 : 60);
       }
     } catch (e: any) {
-      toast.error(e.message ?? "Scan failed");
+      const { reason, copy } = classifyError(e?.message ?? "");
+      pushEntry({ reason, name: copy, message: e?.message });
+      toast.error(copy);
     }
   }
 
@@ -72,7 +193,11 @@ function ScannerPage() {
       );
       setScanning(true);
     } catch (e: any) {
-      setError(e?.message ?? "Could not start camera");
+      setError(
+        e?.message ??
+          "Could not start camera. Use manual entry below to mark attendance.",
+      );
+      setManualOpen(true);
     }
   }
 
@@ -82,6 +207,14 @@ function ScannerPage() {
       scannerRef.current?.clear();
     } catch {}
     setScanning(false);
+  }
+
+  async function submitManual(e: React.FormEvent) {
+    e.preventDefault();
+    const v = manualValue.trim();
+    if (!v) return;
+    setManualValue("");
+    await handleDecoded(v);
   }
 
   useEffect(() => {
@@ -126,16 +259,20 @@ function ScannerPage() {
 
       <div className="px-5 pt-6">
         <div className="relative mx-auto aspect-square w-full max-w-sm overflow-hidden rounded-3xl border border-emerald-core/30 bg-black shadow-elegant">
-          <div id={containerId} className="absolute inset-0 [&_video]:h-full [&_video]:w-full [&_video]:object-cover" />
+          <div
+            id={containerId}
+            className="absolute inset-0 [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
+          />
           {!scanning && (
             <div className="absolute inset-0 grid place-items-center text-mist">
               <div className="text-center">
                 <Camera className="mx-auto h-10 w-10 text-emerald-glow" />
-                <p className="mt-3 text-xs uppercase tracking-[0.22em]">Camera idle</p>
+                <p className="mt-3 text-xs uppercase tracking-[0.22em]">
+                  Camera idle
+                </p>
               </div>
             </div>
           )}
-          {/* Targeting overlay */}
           {scanning && (
             <>
               <div className="pointer-events-none absolute inset-8 rounded-2xl border-2 border-emerald-glow/70 [box-shadow:0_0_30px_oklch(0.78_0.16_160_/_0.5)_inset]" />
@@ -147,7 +284,11 @@ function ScannerPage() {
                   boxShadow: "0 0 16px oklch(0.78 0.16 160)",
                 }}
                 animate={{ top: ["12%", "82%", "12%"] }}
-                transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+                transition={{
+                  duration: 2.4,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                }}
               />
             </>
           )}
@@ -169,6 +310,14 @@ function ScannerPage() {
               Stop
             </button>
           )}
+          <button
+            onClick={() => setManualOpen((v) => !v)}
+            aria-pressed={manualOpen}
+            className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist"
+          >
+            <Keyboard className="h-4 w-4" />
+            Manual
+          </button>
         </div>
 
         {error && (
@@ -178,35 +327,98 @@ function ScannerPage() {
           </div>
         )}
 
-        <AnimatePresence>
-          {last && (
-            <motion.div
-              key={last.name + (last.already ? "-a" : "")}
-              initial={{ opacity: 0, y: 14, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10 }}
-              onAnimationComplete={() => setTimeout(() => setLast(null), 2400)}
-              className="mt-5 flex items-center gap-3 rounded-2xl border border-emerald-core/40 bg-gradient-onyx p-4 shadow-emerald-soft"
+        <AnimatePresence initial={false}>
+          {manualOpen && (
+            <motion.form
+              onSubmit={submitManual}
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="mt-4 overflow-hidden rounded-2xl border border-border bg-card p-3"
             >
-              <div className="grid h-12 w-12 place-items-center rounded-full bg-emerald-core/20 text-emerald-glow">
-                <CheckCircle2 className="h-6 w-6" />
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+                Manual entry — paste participant ID or QR payload
+              </p>
+              <div className="mt-2 flex gap-2">
+                <input
+                  value={manualValue}
+                  onChange={(e) => setManualValue(e.target.value)}
+                  placeholder="ilwir://attend/… or participant UUID"
+                  className="flex-1 rounded-xl border border-border bg-black/40 px-3 py-2 text-[12px] text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
+                >
+                  Mark
+                </button>
               </div>
-              <div className="flex-1">
-                <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-                  {last.already ? "Already checked in" : "Attendance confirmed"}
-                </p>
-                <p className="font-display text-base font-bold text-pearl">
-                  {last.name}
-                </p>
-              </div>
-              {!last.already && (
-                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
-                  +120 XP
-                </p>
-              )}
-            </motion.div>
+            </motion.form>
           )}
         </AnimatePresence>
+
+        {history.length > 0 && (
+          <div className="mt-6">
+            <p className="px-1 text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
+              Last {history.length} scan{history.length === 1 ? "" : "s"}
+            </p>
+            <ul className="mt-2 space-y-2">
+              <AnimatePresence initial={false}>
+                {history.map((entry) => {
+                  const s = reasonStyle(entry.reason);
+                  const Icon = s.icon;
+                  const positive =
+                    entry.reason === "ok" || entry.reason === "already";
+                  return (
+                    <motion.li
+                      key={entry.id}
+                      layout
+                      initial={{ opacity: 0, y: 14, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      className={`flex items-center gap-3 rounded-2xl border bg-gradient-onyx p-3 ${s.ring}`}
+                    >
+                      <div
+                        className={`grid h-10 w-10 place-items-center rounded-full ${s.chipBg} ${s.accent}`}
+                      >
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={`text-[10px] font-bold uppercase tracking-[0.22em] ${s.accent}`}
+                        >
+                          {entry.reason === "ok"
+                            ? "Attendance confirmed"
+                            : entry.reason === "already"
+                              ? "Already checked in"
+                              : entry.reason === "not_unlocked"
+                                ? "Not unlocked yet"
+                                : entry.reason === "wrong_session"
+                                  ? "Wrong session"
+                                  : entry.reason === "not_host"
+                                    ? "Host only"
+                                    : entry.reason === "not_found"
+                                      ? "Not on roster"
+                                      : entry.reason === "invalid_qr"
+                                        ? "Invalid QR"
+                                        : "Scan failed"}
+                        </p>
+                        <p className="truncate font-display text-sm font-bold text-pearl">
+                          {entry.name}
+                        </p>
+                      </div>
+                      {positive && entry.reason === "ok" && (
+                        <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+                          +120 XP
+                        </p>
+                      )}
+                    </motion.li>
+                  );
+                })}
+              </AnimatePresence>
+            </ul>
+          </div>
+        )}
       </div>
     </div>
   );
