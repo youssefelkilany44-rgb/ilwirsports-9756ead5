@@ -299,17 +299,24 @@ function ChatPage() {
         setReads(m);
       }
 
-      // Mark read now
-      void supabase
-        .from("session_chat_reads")
-        .upsert(
-          { session_id: sessionId, user_id: uid, last_read_at: new Date().toISOString() },
-          { onConflict: "session_id,user_id" },
-        );
+      // Mark read now (skip when chat is read-only history — nothing new to read)
+      if (!chatExpiredAtMount) {
+        void supabase
+          .from("session_chat_reads")
+          .upsert(
+            { session_id: sessionId, user_id: uid, last_read_at: new Date().toISOString() },
+            { onConflict: "session_id,user_id" },
+          );
+      }
 
       setLoading(false);
 
-      // Realtime channel: messages + reactions + reads + typing presence
+      // Realtime channel: skip entirely once the chat is closed — no new
+      // messages, reactions, reads, or typing presence will arrive.
+      if (chatExpiredAtMount) {
+        return;
+      }
+
       const ch = supabase.channel(`session-chat-${sessionId}`, {
         config: { presence: { key: uid } },
       });
