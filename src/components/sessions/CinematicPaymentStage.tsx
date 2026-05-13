@@ -39,6 +39,8 @@ type Props = {
   hostMode?: boolean;
   /** Required for hostMode: payment row id to act on. */
   paymentId?: string;
+  /** Optional DuitNow QR uploaded by host, displayed inside the upload step. */
+  paymentQrUrl?: string | null;
 };
 
 type Stage = "idle" | "upload" | "venue" | "submitting" | "done";
