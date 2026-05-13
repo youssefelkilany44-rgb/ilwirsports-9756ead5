@@ -234,7 +234,7 @@ async function fetchChats(): Promise<ChatRow[]> {
     return {
       id: `club-${c.id}`,
       kind: "club",
-      to: `/clubs/${c.id}/room`,
+      refId: c.id,
       title: c.name,
       preview: "No messages yet",
       avatar: c.logo_url,
