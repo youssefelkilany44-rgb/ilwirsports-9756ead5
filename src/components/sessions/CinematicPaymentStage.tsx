@@ -33,7 +33,6 @@ import {
 import {
   ALLOWED_IMAGE_LABEL,
   describeImageRejection,
-  isAllowedImage,
   sha256OfFile,
 } from "@/lib/payment-image-utils";
 
