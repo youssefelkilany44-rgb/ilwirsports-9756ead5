@@ -53,6 +53,16 @@ export const getHostDashboard = createServerFn({ method: "POST" })
         )
         .eq("session_id", data.session_id)
         .order("created_at", { ascending: false }),
+      supabase
+        .from("xp_events")
+        .select(
+          "id, user_id, created_at, profiles:user_id(display_name, avatar_url, username)",
+        )
+        .eq("ref_type", "session")
+        .eq("ref_id", data.session_id)
+        .eq("reason", "session_attended")
+        .order("created_at", { ascending: false })
+        .limit(8),
     ]);
 
     const participants = participantsRes.data ?? [];
