@@ -495,6 +495,7 @@ function DarkLeafletMap({
           weight: 2.5,
           fillColor: fill,
           fillOpacity: 0.92,
+          className: "barakah-pin",
         });
         mk.on("click", () => onSelect(m.id));
         mk.bindTooltip(m.title, { direction: "top", offset: [0, -8] });
