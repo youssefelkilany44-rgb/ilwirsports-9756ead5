@@ -93,7 +93,7 @@ function seedSql(host: string, participant: string, scenarios: Scenario[]): stri
     .filter((s) => s.pay)
     .map(
       (s) =>
-        `(s_${s.v}, pid, 'upload', '${s.pay}'::public.payment_status)`,
+        `(s_${s.v}, pid, 'upload', '${s.pay}'::public.payment_review_status)`,
     )
     .join(",\n    ");
   return `
