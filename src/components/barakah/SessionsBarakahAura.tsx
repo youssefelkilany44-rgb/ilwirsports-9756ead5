@@ -21,7 +21,15 @@ export function SessionsBarakahAura() {
   const barakah = useApp((s) => s.barakah);
   const intensity = useApp((s) => s.barakahIntensity);
   const reduce = useReducedMotion();
-  const cfg = PRESETS[intensity] ?? PRESETS.standard;
+  const fpsFactor = useFpsThrottle(barakah);
+  const base = PRESETS[intensity] ?? PRESETS.standard;
+  // Throttle particle count + sweep/blob opacity when fps drops.
+  const cfg = {
+    ...base,
+    particles: Math.max(0, Math.round(base.particles * fpsFactor)),
+    blobOpacity: base.blobOpacity * (0.5 + 0.5 * fpsFactor),
+    sweepOpacity: base.sweepOpacity * fpsFactor,
+  };
 
   const particles = useMemo(
     () =>
