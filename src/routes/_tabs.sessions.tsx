@@ -364,9 +364,14 @@ function SessionsPage() {
     staleTime: 30_000,
   });
 
-  // Realtime: when hosted sessions are created / edited / cancelled, refresh
-  // the grouped query so the Hosting and History tabs stay in sync without
-  // manual reload.
+  // Realtime: when hosted sessions are created / edited / cancelled / deleted —
+  // OR when a session's host_id transfers to/away from the current user —
+  // refresh the grouped query so Hosting and History stay in sync.
+  //
+  // We intentionally subscribe WITHOUT a `host_id=eq.${uid}` filter because
+  // postgres_changes filters only match the NEW row for UPDATEs. That would
+  // miss the case where host_id transfers AWAY from the current user. Instead
+  // we subscribe broadly and check both old + new payloads on the client.
   useEffect(() => {
     if (typeof window === "undefined" || !isMineTab) return;
     let cancelled = false;
@@ -379,9 +384,13 @@ function SessionsPage() {
         .channel(`sessions-mine-host-${uid}`)
         .on(
           "postgres_changes",
-          { event: "*", schema: "public", table: "sessions", filter: `host_id=eq.${uid}` },
-          () => {
-            qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
+          { event: "*", schema: "public", table: "sessions" },
+          (payload: any) => {
+            const newHost = payload?.new?.host_id;
+            const oldHost = payload?.old?.host_id;
+            if (newHost === uid || oldHost === uid) {
+              qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
+            }
           },
         )
         .subscribe();
@@ -438,13 +447,35 @@ function SessionsPage() {
       return out;
     };
     if (subTab === "hosting") {
-      return ((grouped.hosting ?? []) as any[]).map((s) => ({ ...s, is_host: true }));
+      // Group sensibly: live now → upcoming (soonest first) → past (most recent first).
+      const now = Date.now();
+      const rows = ((grouped.hosting ?? []) as any[]).map((s) => ({ ...s, is_host: true }));
+      const bucketRank = (s: any) => {
+        const start = new Date(s.start_at).getTime();
+        const end = s.end_at ? new Date(s.end_at).getTime() : start + 3 * 60 * 60 * 1000;
+        if (s.status === "cancelled") return 3;
+        if (now >= start && now <= end) return 0; // live
+        if (now < start) return 1; // upcoming
+        return 2; // past
+      };
+      return [...rows].sort((a, b) => {
+        const ra = bucketRank(a);
+        const rb = bucketRank(b);
+        if (ra !== rb) return ra - rb;
+        const ta = new Date(a.start_at).getTime();
+        const tb = new Date(b.start_at).getTime();
+        // upcoming/live: soonest first; past/cancelled: most recent first
+        return ra <= 1 ? ta - tb : tb - ta;
+      });
     }
     if (subTab === "history") {
       const merged = dedupe("completed", "archived");
-      return merged.sort(
-        (a, b) => new Date(b.start_at).getTime() - new Date(a.start_at).getTime(),
-      );
+      // Most recent first — prefer end_at when present, fall back to start_at.
+      return merged.sort((a, b) => {
+        const ta = new Date(a.end_at ?? a.start_at).getTime();
+        const tb = new Date(b.end_at ?? b.start_at).getTime();
+        return tb - ta;
+      });
     }
     // active: joined active + upcoming + invited
     return dedupe("active", "upcoming", "invited");
@@ -1035,8 +1066,12 @@ function SessionsList({
       ? tabCopy[emptyTab]
       : { title: "No sessions in your area yet", description: "Be the first to host. Share a pitch, set a vibe, bring barakah.", cta: undefined as string | undefined };
     const ctaLabel = copy.cta ?? "Host a session";
+    const isHostingEmpty = emptyTab === "hosting";
     return (
-      <section className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]">
+      <section
+        className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]"
+        data-testid={isHostingEmpty ? "sessions-empty-hosting" : undefined}
+      >
         <EmptyState
           icon={CalendarOff}
           title={copy.title}
@@ -1044,7 +1079,9 @@ function SessionsList({
           action={
             <Link
               to="/sessions/new"
-              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+              data-testid={isHostingEmpty ? "host-session-cta" : undefined}
+              aria-label={isHostingEmpty ? "Host your first session" : ctaLabel}
+              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-emerald px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-[0_0_24px_-6px_var(--emerald-glow)] transition active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
             >
               <SparklesIcon className="h-3.5 w-3.5" /> {ctaLabel}
             </Link>
