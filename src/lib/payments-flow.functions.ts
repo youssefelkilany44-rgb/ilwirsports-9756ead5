@@ -482,6 +482,11 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
     bank_or_app: parsed.bank_or_app ?? null,
   };
 
+  // If anything tripped, auto-flag for manual review.
+  const reviewPatch = flags.suspicious
+    ? { manual_review_status: "needs_review" }
+    : {};
+
   await supabase
     .from("participant_payments")
     .update({
@@ -490,8 +495,50 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
       receipt_analyzed_at: new Date().toISOString(),
       receipt_ocr_status: "done",
       receipt_ocr_error: null,
+      ...reviewPatch,
     })
     .eq("id", paymentId);
+
+  // Monitoring: emit one event per anomaly + a final ocr_done.
+  const sessionId = (pay as any).session_id ?? null;
+  if (flags.amount_mismatch) {
+    await supabase.rpc("log_verification_event", {
+      _session_id: sessionId,
+      _payment_id: paymentId,
+      _kind: "amount_mismatch",
+      _severity: "warn",
+      _message: flags.reasons.find((r: string) => r.startsWith("Amount")) ?? null,
+      _metadata: { extracted: ocr.amount_cents, expected: sess.fee_cents ?? null },
+    });
+  }
+  if (flags.looks_ai_generated) {
+    await supabase.rpc("log_verification_event", {
+      _session_id: sessionId,
+      _payment_id: paymentId,
+      _kind: "ai_flag",
+      _severity: "warn",
+      _message: flags.notes ?? null,
+      _metadata: {},
+    });
+  }
+  if (flags.tamper_suspected) {
+    await supabase.rpc("log_verification_event", {
+      _session_id: sessionId,
+      _payment_id: paymentId,
+      _kind: "tamper_flag",
+      _severity: "warn",
+      _message: flags.notes ?? null,
+      _metadata: {},
+    });
+  }
+  await supabase.rpc("log_verification_event", {
+    _session_id: sessionId,
+    _payment_id: paymentId,
+    _kind: "ocr_done",
+    _severity: "info",
+    _message: null,
+    _metadata: { suspicious: flags.suspicious, fields: Object.keys(ocr).filter((k) => (ocr as any)[k] != null) },
+  });
 }
 
 /** Host: re-run AI analysis on a receipt. */
