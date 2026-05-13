@@ -228,6 +228,8 @@ export function SessionDetailPage() {
     | "cancelled"
     | undefined;
 
+  const joinInFlightRef = useRef(false);
+
   if (isLoading || !data) {
     return (
       <div className="flex min-h-screen items-center justify-center text-mist">
@@ -243,7 +245,6 @@ export function SessionDetailPage() {
     return <SessionDetailUnavailable message={reason} />;
   }
 
-  const joinInFlightRef = useRef(false);
   async function doJoin() {
     // Reentrance guard: prevents double-fire of join_attempt/join_success when
     // realtime invalidations or rapid taps re-enter doJoin before the first
