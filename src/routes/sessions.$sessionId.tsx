@@ -98,6 +98,26 @@ export const Route = createFileRoute("/sessions/$sessionId")({
 });
 
 export function SessionDetailPage() {
+  return (
+    <ReportingErrorBoundary
+      source="session-detail"
+      fallback={({ error, reset }) => (
+        <SessionDetailUnavailable
+          message={
+            error?.message
+              ? `Something went wrong loading this session: ${error.message}`
+              : "Something went wrong loading this session. Please try again."
+          }
+          onRetry={reset}
+        />
+      )}
+    >
+      <SessionDetailPageInner />
+    </ReportingErrorBoundary>
+  );
+}
+
+function SessionDetailPageInner() {
   const { sessionId } = Route.useParams();
   const { invite } = Route.useSearch();
   const navigate = useNavigate();
