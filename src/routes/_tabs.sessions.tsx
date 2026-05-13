@@ -1,5 +1,6 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
+import { formatSessionRange } from "@/lib/format-datetime";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import {
