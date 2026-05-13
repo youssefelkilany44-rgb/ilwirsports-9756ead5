@@ -17,18 +17,33 @@ const PRESETS = {
   cinematic: { particles: 28, blobOpacity: 1.40, sweepOpacity: 1.00, blobBlur: "blur-3xl" },
 } as const;
 
-export function SessionsBarakahAura() {
+export function SessionsBarakahAura({
+  /** Optional preview override — auditions an intensity without changing the global setting. */
+  intensityOverride,
+}: {
+  intensityOverride?: "subtle" | "standard" | "cinematic" | null;
+} = {}) {
   const barakah = useApp((s) => s.barakah);
   const intensity = useApp((s) => s.barakahIntensity);
-  const reduce = useReducedMotion();
+  const renderMode = useApp((s) => s.barakahRenderMode);
+  const a11yReduce = useApp((s) => s.barakahA11yReduce);
+  const speed = useApp((s) => s.barakahSpeed);
+  const glow = useApp((s) => s.barakahGlow);
+  const systemReduce = useReducedMotion();
+  const reduce = systemReduce || a11yReduce;
   const fpsFactor = useFpsThrottle(barakah);
-  const base = PRESETS[intensity] ?? PRESETS.standard;
-  // Throttle particle count + sweep/blob opacity when fps drops.
+  const effective = intensityOverride ?? intensity;
+  const base = PRESETS[effective] ?? PRESETS.standard;
+
+  // CPU mode → no particles, lighter blobs. GPU mode → full effect.
+  const cpuMode = renderMode === "cpu";
+  const particleBudget = cpuMode || reduce ? 0 : Math.round(base.particles * fpsFactor);
   const cfg = {
     ...base,
-    particles: Math.max(0, Math.round(base.particles * fpsFactor)),
-    blobOpacity: base.blobOpacity * (0.5 + 0.5 * fpsFactor),
-    sweepOpacity: base.sweepOpacity * fpsFactor,
+    particles: Math.max(0, particleBudget),
+    blobOpacity: base.blobOpacity * (0.5 + 0.5 * fpsFactor) * glow,
+    sweepOpacity: base.sweepOpacity * fpsFactor * glow,
+    blobBlur: cpuMode ? "blur-xl" : base.blobBlur,
   };
 
   const particles = useMemo(
@@ -38,11 +53,11 @@ export function SessionsBarakahAura() {
         left: Math.random() * 100,
         size: 2 + Math.random() * 5,
         delay: Math.random() * 10,
-        duration: 14 + Math.random() * 14,
+        duration: (14 + Math.random() * 14) / Math.max(0.5, speed),
         tx: (Math.random() - 0.5) * 60,
         opacity: 0.35 + Math.random() * 0.5,
       })),
-    [cfg.particles],
+    [cfg.particles, speed],
   );
 
   return (
