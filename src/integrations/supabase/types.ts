@@ -860,6 +860,7 @@ export type Database = {
           id: string
           method: Database["public"]["Enums"]["payment_method"]
           notes: string | null
+          receipt_hash: string | null
           receipt_path: string | null
           receipt_url: string | null
           refund_amount_cents: number | null
@@ -879,6 +880,7 @@ export type Database = {
           id?: string
           method: Database["public"]["Enums"]["payment_method"]
           notes?: string | null
+          receipt_hash?: string | null
           receipt_path?: string | null
           receipt_url?: string | null
           refund_amount_cents?: number | null
@@ -898,6 +900,7 @@ export type Database = {
           id?: string
           method?: Database["public"]["Enums"]["payment_method"]
           notes?: string | null
+          receipt_hash?: string | null
           receipt_path?: string | null
           receipt_url?: string | null
           refund_amount_cents?: number | null
@@ -2018,6 +2021,7 @@ export type Database = {
           min_skill: Database["public"]["Enums"]["skill_level"] | null
           parent_session_id: string | null
           payment_qr_url: string | null
+          payment_qr_verified: boolean
           photographer: boolean
           pinned_message_id: string | null
           play_format: string | null
@@ -2053,6 +2057,7 @@ export type Database = {
           min_skill?: Database["public"]["Enums"]["skill_level"] | null
           parent_session_id?: string | null
           payment_qr_url?: string | null
+          payment_qr_verified?: boolean
           photographer?: boolean
           pinned_message_id?: string | null
           play_format?: string | null
@@ -2088,6 +2093,7 @@ export type Database = {
           min_skill?: Database["public"]["Enums"]["skill_level"] | null
           parent_session_id?: string | null
           payment_qr_url?: string | null
+          payment_qr_verified?: boolean
           photographer?: boolean
           pinned_message_id?: string | null
           play_format?: string | null

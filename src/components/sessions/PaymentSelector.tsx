@@ -10,6 +10,10 @@ import {
   getMyPayment,
   submitReceipt,
 } from "@/lib/payments-flow.functions";
+import {
+  isAllowedImage,
+  sha256OfFile,
+} from "@/lib/payment-image-utils";
 import { PremiumButton } from "@/components/ui/ilwir";
 
 /**
@@ -237,11 +241,16 @@ function ReceiptUploadSheet({
 
   async function upload() {
     if (!file) return;
+    if (!isAllowedImage(file)) {
+      toast.error("Please upload a screenshot (PNG, JPG, or HEIC)");
+      return;
+    }
     setBusy(true);
     try {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) throw new Error("Not signed in");
-      const ext = file.name.split(".").pop() ?? "jpg";
+      const hash = await sha256OfFile(file);
+      const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase();
       const path = `${sessionId}/${u.user.id}/${Date.now()}.${ext}`;
       const { error } = await supabase.storage
         .from("manual-payments")
@@ -255,6 +264,7 @@ function ReceiptUploadSheet({
           session_id: sessionId,
           receipt_url: pub.publicUrl,
           receipt_path: path,
+          receipt_hash: hash,
           notes: notes || undefined,
         },
       });
@@ -299,13 +309,20 @@ function ReceiptUploadSheet({
             {file ? file.name : "Tap to choose receipt"}
           </span>
           <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
-            JPG · PNG · PDF · max 10MB
+            Screenshot · PNG · JPG · HEIC · max 10MB
           </span>
           <input
             type="file"
-            accept="image/*,application/pdf"
+            accept="image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif"
             className="hidden"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              const f = e.target.files?.[0] ?? null;
+              if (f && !isAllowedImage(f)) {
+                toast.error("Screenshots only — PDFs aren't accepted");
+                return;
+              }
+              setFile(f);
+            }}
           />
         </label>
 

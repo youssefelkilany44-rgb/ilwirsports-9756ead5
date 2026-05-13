@@ -93,6 +93,14 @@ function CheckoutPage() {
 
   const onReceiptFile = async (file: File) => {
     if (!order) return;
+    const lower = file.name.toLowerCase();
+    const looksImage =
+      (file.type && file.type.startsWith("image/")) ||
+      /\.(png|jpe?g|webp|heic|heif)$/.test(lower);
+    if (!looksImage) {
+      toast.error("Screenshots only — PDFs aren't accepted");
+      return;
+    }
     if (file.size > 10 * 1024 * 1024) {
       toast.error("Receipt must be under 10 MB");
       return;
@@ -268,12 +276,12 @@ function CheckoutPage() {
                         ? "Uploading…"
                         : receiptPath
                           ? "Receipt attached — tap to replace"
-                          : "Tap to choose image or PDF (max 10 MB)"}
+                          : "Tap to choose a screenshot (PNG, JPG, HEIC · max 10 MB)"}
                     </span>
                   </div>
                   <input
                     type="file"
-                    accept="image/*,application/pdf"
+                    accept="image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif"
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];

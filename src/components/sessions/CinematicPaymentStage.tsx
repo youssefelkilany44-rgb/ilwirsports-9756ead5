@@ -30,6 +30,7 @@ import {
   requestRefund,
   submitReceipt,
 } from "@/lib/payments-flow.functions";
+import { isAllowedImage, sha256OfFile } from "@/lib/payment-image-utils";
 
 type Props = {
   sessionId: string;
@@ -99,8 +100,8 @@ export function CinematicPaymentStage({
 
   function pickFile(f: File | null) {
     if (!f) return;
-    if (!f.type.startsWith("image/")) {
-      toast.error("Please select an image");
+    if (!isAllowedImage(f)) {
+      toast.error("Screenshots only — PNG, JPG, or HEIC");
       return;
     }
     if (f.size > 8 * 1024 * 1024) {
@@ -129,7 +130,8 @@ export function CinematicPaymentStage({
     if (!file) return;
     setStage("submitting");
     try {
-      const ext = file.name.split(".").pop() ?? "jpg";
+      const hash = await sha256OfFile(file);
+      const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase();
       const path = `${sessionId}/${crypto.randomUUID()}.${ext}`;
       const up = await supabase.storage
         .from("manual-payments")
@@ -144,6 +146,7 @@ export function CinematicPaymentStage({
           session_id: sessionId,
           receipt_url: signed.signedUrl,
           receipt_path: path,
+          receipt_hash: hash,
           notes: notes.trim() || undefined,
         },
       });
@@ -275,14 +278,14 @@ export function CinematicPaymentStage({
                     Drop receipt here
                   </p>
                   <p className="text-[11px] text-mist">
-                    PNG / JPG · up to 8 MB · clear amount visible
+                    Screenshot · PNG / JPG / HEIC · up to 8 MB · keep amount and reference visible
                   </p>
                 </div>
               )}
               <input
                 ref={inputRef}
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif"
                 className="hidden"
                 onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
               />
