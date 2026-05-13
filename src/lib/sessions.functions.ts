@@ -68,6 +68,7 @@ const SessionInput = z.object({
   gender: z.enum(["any", "male", "female"]).optional().nullable(),
   play_format: z.string().max(20).optional().nullable(),
   photographer: z.boolean().optional().default(false),
+  payment_qr_url: z.string().url().max(2048).optional().nullable(),
 });
 
 export const createSession = createServerFn({ method: "POST" })
