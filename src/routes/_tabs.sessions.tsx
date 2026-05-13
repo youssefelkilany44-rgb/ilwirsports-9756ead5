@@ -1066,8 +1066,12 @@ function SessionsList({
       ? tabCopy[emptyTab]
       : { title: "No sessions in your area yet", description: "Be the first to host. Share a pitch, set a vibe, bring barakah.", cta: undefined as string | undefined };
     const ctaLabel = copy.cta ?? "Host a session";
+    const isHostingEmpty = emptyTab === "hosting";
     return (
-      <section className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]">
+      <section
+        className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]"
+        data-testid={isHostingEmpty ? "sessions-empty-hosting" : undefined}
+      >
         <EmptyState
           icon={CalendarOff}
           title={copy.title}
@@ -1075,7 +1079,12 @@ function SessionsList({
           action={
             <Link
               to="/sessions/new"
-              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+              // Search params are a forward-compatible hint for the host
+              // creation flow; unknown params are safely ignored today.
+              search={{ intent: "host", from: "hosting-empty" } as any}
+              data-testid={isHostingEmpty ? "host-session-cta" : undefined}
+              aria-label={isHostingEmpty ? "Host your first session" : ctaLabel}
+              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-emerald px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-[0_0_24px_-6px_var(--emerald-glow)] transition active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
             >
               <SparklesIcon className="h-3.5 w-3.5" /> {ctaLabel}
             </Link>
