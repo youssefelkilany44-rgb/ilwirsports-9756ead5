@@ -1011,10 +1011,11 @@ function SessionsList({
         </section>
       );
     }
-    const tabCopy: Record<string, { title: string; description: string }> = {
+    const tabCopy: Record<string, { title: string; description: string; cta?: string }> = {
       active: { title: "No sessions happening right now", description: "Sessions you're playing in will appear here as they go live." },
       upcoming: { title: "No upcoming sessions", description: "Join or host one to see it here." },
-      hosting: { title: "You're not hosting yet", description: "Create a session and bring people together." },
+      hosting: { title: "Bring athletes together.", description: "You haven’t hosted a session yet.", cta: "Host Session" },
+      history: { title: "Your history is empty", description: "Completed and past sessions will live here." },
       invited: { title: "No invites waiting", description: "Direct invites from hosts will land here." },
       pending: { title: "No pending requests", description: "Requests to join private sessions will appear here while awaiting approval." },
       completed: { title: "No completed sessions yet", description: "Finished sessions will be archived here." },
@@ -1022,7 +1023,8 @@ function SessionsList({
     };
     const copy = emptyTab && tabCopy[emptyTab]
       ? tabCopy[emptyTab]
-      : { title: "No sessions in your area yet", description: "Be the first to host. Share a pitch, set a vibe, bring barakah." };
+      : { title: "No sessions in your area yet", description: "Be the first to host. Share a pitch, set a vibe, bring barakah.", cta: undefined as string | undefined };
+    const ctaLabel = copy.cta ?? "Host a session";
     return (
       <section className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]">
         <EmptyState
@@ -1034,7 +1036,7 @@ function SessionsList({
               to="/sessions/new"
               className="inline-flex items-center gap-1.5 rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
             >
-              <SparklesIcon className="h-3.5 w-3.5" /> Host a session
+              <SparklesIcon className="h-3.5 w-3.5" /> {ctaLabel}
             </Link>
           }
         />
