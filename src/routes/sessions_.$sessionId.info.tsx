@@ -312,7 +312,7 @@ function SessionInfoPage() {
   const isCompleted = session.status === "completed";
   const isCancelled = session.status === "cancelled";
   const startMs = session.start_at ? new Date(session.start_at).getTime() : null;
-  const endMs = session.end_at ? new Date(session.end_at).getTime() : null;
+  const endMs = (session as any).end_at ? new Date((session as any).end_at).getTime() : null;
   // Past = explicitly cancelled/completed, or end time (or +3h fallback) is behind us.
   // Disables join/leave actions while keeping the detail view readable.
   const isPastSession =
