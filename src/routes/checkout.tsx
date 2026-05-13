@@ -93,6 +93,14 @@ function CheckoutPage() {
 
   const onReceiptFile = async (file: File) => {
     if (!order) return;
+    const lower = file.name.toLowerCase();
+    const looksImage =
+      (file.type && file.type.startsWith("image/")) ||
+      /\.(png|jpe?g|webp|heic|heif)$/.test(lower);
+    if (!looksImage) {
+      toast.error("Screenshots only — PDFs aren't accepted");
+      return;
+    }
     if (file.size > 10 * 1024 * 1024) {
       toast.error("Receipt must be under 10 MB");
       return;
