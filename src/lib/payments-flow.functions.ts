@@ -200,60 +200,157 @@ export const listSessionPayments = createServerFn({ method: "POST" })
     return rows ?? [];
   });
 
-/** Host approves / rejects a payment row. Captures rejection reason. */
+/** Generate an AI-polished system message for a payment moderation event. */
+async function aiSystemMessage(
+  action: "approved" | "rejected" | "reupload_requested",
+  reason?: string,
+): Promise<string> {
+  const fallback =
+    action === "approved"
+      ? "Your payment has been verified successfully. You're confirmed for the session."
+      : action === "rejected"
+        ? `Your payment proof could not be verified${reason ? ` — ${reason}.` : "."} Please contact the host if you believe this is an error.`
+        : `Please upload a clearer payment screenshot${reason ? ` — ${reason}.` : "."}`;
+  const apiKey = process.env.LOVABLE_API_KEY;
+  if (!apiKey) return fallback;
+  try {
+    const prompt = `You are a luxury sports platform assistant writing a single short system message (max 220 chars, no emoji, warm but concise) to a participant whose payment was just ${action.replace("_", " ")}${reason ? ` for the reason: "${reason}"` : ""}. Address them in second person. No greeting, no signoff.`;
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "google/gemini-3-flash-preview",
+        messages: [{ role: "user", content: prompt }],
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return fallback;
+    const j = await res.json();
+    const text = j?.choices?.[0]?.message?.content?.trim();
+    return text && text.length > 4 ? text.slice(0, 280) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Host approves / rejects / requests-reupload on a payment row. */
 export const decidePayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
     (d: {
       payment_id: string;
-      decision: "approved" | "rejected";
+      decision: "approved" | "rejected" | "reupload_requested";
       reason?: string;
     }) =>
       z
         .object({
           payment_id: z.string().uuid(),
-          decision: z.enum(["approved", "rejected"]),
+          decision: z.enum(["approved", "rejected", "reupload_requested"]),
           reason: z.string().trim().max(500).optional(),
         })
+        .refine(
+          (v) => v.decision === "approved" || (v.reason && v.reason.length >= 3),
+          { message: "A reason is required to reject or request a re-upload" },
+        )
         .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const { data: pay } = await supabase
       .from("participant_payments")
-      .select("session_id, user_id, sessions:session_id(host_id)")
+      .select("session_id, user_id, status, sessions:session_id(host_id, title)")
       .eq("id", data.payment_id)
       .single();
     if (!pay || (pay as any).sessions.host_id !== userId)
       throw new Error("Not the host");
+    const previousStatus = pay.status as string;
     const patch: any = {
       status: data.decision,
       approved_by: userId,
       approved_at: new Date().toISOString(),
     };
-    if (data.decision === "rejected") patch.rejection_reason = data.reason ?? null;
+    if (data.decision !== "approved")
+      patch.rejection_reason = data.reason ?? null;
     const { error } = await supabase
       .from("participant_payments")
       .update(patch)
       .eq("id", data.payment_id);
     if (error) throw new Error(error.message);
+
+    // Audit log
+    await supabase.from("payment_audit_logs").insert({
+      payment_id: data.payment_id,
+      session_id: pay.session_id,
+      actor_id: userId,
+      action: data.decision,
+      previous_status: previousStatus,
+      new_status: data.decision,
+      reason: data.reason ?? null,
+    });
+
+    // Legacy refund-events row for backwards compat
     await supabase.from("payment_refund_events").insert({
       payment_id: data.payment_id,
       action: data.decision,
       actor_id: userId,
       note: data.reason ?? null,
     });
+
+    // AI-polished system chat message
+    const aiBody = await aiSystemMessage(data.decision, data.reason);
     await supabase.from("payment_messages").insert({
       session_id: pay.session_id,
       participant_id: pay.user_id,
       sender_id: userId,
       kind: "system",
-      body:
-        data.decision === "approved"
-          ? "Payment approved by host."
-          : `Payment rejected${data.reason ? `: ${data.reason}` : "."}`,
+      body: aiBody,
     });
+
+    // Notification to participant
+    const notifTitle =
+      data.decision === "approved"
+        ? "Payment approved"
+        : data.decision === "rejected"
+          ? "Payment rejected"
+          : "Re-upload required";
+    await supabase.from("notifications").insert({
+      user_id: pay.user_id,
+      type: `payment_${data.decision}`,
+      title: notifTitle,
+      body: aiBody,
+      link: `/sessions/${pay.session_id}`,
+    });
+
     return { ok: true };
+  });
+
+/** Host: list audit log entries for a session (newest first). */
+export const listPaymentAuditLogs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .single();
+    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+    const { data: rows, error } = await supabase
+      .from("payment_audit_logs")
+      .select(
+        "*, actor:actor_id(display_name, username), payment:payment_id(user_id, profiles:user_id(display_name, username))",
+      )
+      .eq("session_id", data.session_id)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error(error.message);
+    return rows ?? [];
   });
 
 /** Participant requests a refund on an approved payment. */

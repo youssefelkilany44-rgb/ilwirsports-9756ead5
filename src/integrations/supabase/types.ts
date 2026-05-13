@@ -919,6 +919,57 @@ export type Database = {
           },
         ]
       }
+      payment_audit_logs: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          id: string
+          new_status: string | null
+          payment_id: string
+          previous_status: string | null
+          reason: string | null
+          session_id: string
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          id?: string
+          new_status?: string | null
+          payment_id: string
+          previous_status?: string | null
+          reason?: string | null
+          session_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          id?: string
+          new_status?: string | null
+          payment_id?: string
+          previous_status?: string | null
+          reason?: string | null
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_audit_logs_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "participant_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_audit_logs_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_message_reports: {
         Row: {
           created_at: string
@@ -2837,6 +2888,7 @@ export type Database = {
         | "rejected"
         | "refund_requested"
         | "refunded"
+        | "reupload_requested"
       payment_status:
         | "pending"
         | "succeeded"
@@ -3041,6 +3093,7 @@ export const Constants = {
         "rejected",
         "refund_requested",
         "refunded",
+        "reupload_requested",
       ],
       payment_status: [
         "pending",

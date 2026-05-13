@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -15,15 +15,21 @@ import {
   Upload,
   MapPin,
   ChevronDown,
+  ShieldAlert,
+  ScrollText,
+  RefreshCcw,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { toast } from "sonner";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import {
   clearDemoPayments,
   createSamplePayment,
   decidePayment,
   listJoinedParticipants,
+  listPaymentAuditLogs,
   listPaymentMessages,
   listSessionPayments,
   sendPaymentMessage,
@@ -39,6 +45,38 @@ export const Route = createFileRoute("/sessions/$sessionId/payments")({
   component: PaymentsConsole,
 });
 
+type Decision = "approved" | "rejected" | "reupload_requested";
+type FilterTab = "all" | "pending" | "approved" | "rejected" | "suspicious";
+
+const REJECT_REASONS = [
+  "Amount mismatch",
+  "Screenshot unclear",
+  "Receiver mismatch",
+  "Suspicious transaction",
+  "Invalid payment proof",
+  "Cropped screenshot",
+];
+
+function isSuspicious(row: any, sessionFee?: number): boolean {
+  if (row.method === "upload" && !row.receipt_url) return true;
+  if (
+    sessionFee != null &&
+    row.amount_cents != null &&
+    row.amount_cents !== sessionFee
+  )
+    return true;
+  return false;
+}
+
+function formatTime(iso: string) {
+  const d = new Date(iso);
+  const today = new Date();
+  const sameDay = d.toDateString() === today.toDateString();
+  return sameDay
+    ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
 function PaymentsConsole() {
   const { sessionId } = Route.useParams();
   const fn = useServerFn(listSessionPayments);
@@ -46,22 +84,37 @@ function PaymentsConsole() {
   const sample = useServerFn(createSamplePayment);
   const clearDemo = useServerFn(clearDemoPayments);
   const listParts = useServerFn(listJoinedParticipants);
+  const listAudit = useServerFn(listPaymentAuditLogs);
   const qc = useQueryClient();
-  const [openThread, setOpenThread] = useState<{
-    pid: string;
-    name: string;
-  } | null>(null);
+
+  const [openThread, setOpenThread] = useState<{ pid: string; name: string } | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
   const [demoMethod, setDemoMethod] = useState<"venue" | "upload">("venue");
   const [demoParticipant, setDemoParticipant] = useState<string>("__host__");
+  const [filter, setFilter] = useState<FilterTab>("all");
+  const [reject, setReject] = useState<{ id: string; mode: "reject" | "reupload" } | null>(null);
+  const [preview, setPreview] = useState<any | null>(null);
+  const [auditOpen, setAuditOpen] = useState(false);
 
   const queryKey = ["session-payments", sessionId];
   const { data, isLoading } = useQuery({
     queryKey,
     queryFn: () => fn({ data: { session_id: sessionId } }),
-    refetchInterval: 10_000,
+    refetchInterval: 15_000,
+  });
+
+  const { data: sessionMeta } = useQuery({
+    queryKey: ["session-fee", sessionId],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("sessions")
+        .select("fee_cents, currency, title")
+        .eq("id", sessionId)
+        .maybeSingle();
+      return data;
+    },
   });
 
   const { data: participants } = useQuery({
@@ -70,18 +123,79 @@ function PaymentsConsole() {
     enabled: demoOpen,
   });
 
-  async function act(id: string, decision: "approved" | "rejected") {
+  const auditQueryKey = ["payment-audit", sessionId];
+  const { data: audit } = useQuery({
+    queryKey: auditQueryKey,
+    queryFn: () => listAudit({ data: { session_id: sessionId } }),
+    enabled: auditOpen,
+    refetchInterval: auditOpen ? 10_000 : false,
+  });
+
+  useEffect(() => {
+    const ch = supabase
+      .channel(`payments-console-${sessionId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "participant_payments", filter: `session_id=eq.${sessionId}` },
+        () => qc.invalidateQueries({ queryKey }),
+      )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "payment_audit_logs", filter: `session_id=eq.${sessionId}` },
+        () => qc.invalidateQueries({ queryKey: auditQueryKey }),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
+
+  const rows = useMemo(() => (data ?? []) as any[], [data]);
+  const fee = sessionMeta?.fee_cents ?? undefined;
+
+  const counts = useMemo(() => {
+    const c = { all: rows.length, pending: 0, approved: 0, rejected: 0, suspicious: 0 };
+    for (const r of rows) {
+      if (r.status === "pending" || r.status === "reupload_requested") c.pending++;
+      else if (r.status === "approved") c.approved++;
+      else if (r.status === "rejected") c.rejected++;
+      if (isSuspicious(r, fee)) c.suspicious++;
+    }
+    return c;
+  }, [rows, fee]);
+
+  const filtered = useMemo(() => {
+    return rows.filter((r) => {
+      if (filter === "all") return true;
+      if (filter === "pending") return r.status === "pending" || r.status === "reupload_requested";
+      if (filter === "approved") return r.status === "approved";
+      if (filter === "rejected") return r.status === "rejected";
+      if (filter === "suspicious") return isSuspicious(r, fee);
+      return true;
+    });
+  }, [rows, filter, fee]);
+
+  async function act(id: string, decision: Decision, reason?: string) {
     const prev = qc.getQueryData<any[]>(queryKey);
-    qc.setQueryData<any[]>(queryKey, (rows) =>
-      (rows ?? []).map((r) => (r.id === id ? { ...r, status: decision } : r)),
+    qc.setQueryData<any[]>(queryKey, (rs) =>
+      (rs ?? []).map((r) => (r.id === id ? { ...r, status: decision, rejection_reason: reason ?? r.rejection_reason } : r)),
     );
     try {
-      await decide({ data: { payment_id: id, decision } });
-      toast.success(decision === "approved" ? "Receipt approved" : "Rejected");
+      await decide({ data: { payment_id: id, decision, reason } });
+      const msg =
+        decision === "approved"
+          ? "Payment approved · Participant notified"
+          : decision === "rejected"
+            ? "Receipt rejected · Participant notified"
+            : "Re-upload requested · Participant notified";
+      if (decision === "approved") toast.success(msg);
+      else toast(msg, { description: reason });
       qc.invalidateQueries({ queryKey });
+      qc.invalidateQueries({ queryKey: auditQueryKey });
     } catch (e: any) {
       qc.setQueryData(queryKey, prev);
-      toast.error(e.message);
+      toast.error("Action failed", { description: e?.message });
     }
   }
 
@@ -92,13 +206,10 @@ function PaymentsConsole() {
         data: {
           session_id: sessionId,
           method: demoMethod,
-          participant_id:
-            demoParticipant === "__host__" ? undefined : demoParticipant,
+          participant_id: demoParticipant === "__host__" ? undefined : demoParticipant,
         },
       });
-      toast.success(
-        `Sample ${demoMethod === "upload" ? "receipt" : "pay-at-venue"} created`,
-      );
+      toast.success(`Sample ${demoMethod === "upload" ? "receipt" : "pay-at-venue"} created`);
       setDemoOpen(false);
       qc.invalidateQueries({ queryKey });
     } catch (e: any) {
@@ -121,18 +232,11 @@ function PaymentsConsole() {
     }
   }
 
-  const groups = {
-    pending: ((data ?? []) as any[]).filter((p) => p.status === "pending"),
-    approved: ((data ?? []) as any[]).filter((p) => p.status === "approved"),
-    rejected: ((data ?? []) as any[]).filter((p) => p.status === "rejected"),
-  };
-  const hasDemo = ((data ?? []) as any[]).some((r) =>
-    (r.notes ?? "").startsWith("Demo"),
-  );
+  const hasDemo = rows.some((r) => (r.notes ?? "").startsWith("Demo"));
 
   return (
-    <div className="min-h-screen bg-background pb-10">
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
+    <div className="min-h-screen bg-background pb-16">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/60 bg-background/80 px-5 py-3 backdrop-blur-xl">
         <Link
           to="/sessions/$sessionId"
           params={{ sessionId }}
@@ -140,196 +244,166 @@ function PaymentsConsole() {
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
             Payments console
           </p>
-          <h1 className="font-display text-base font-bold text-pearl">
-            Approve receipts
+          <h1 className="truncate font-display text-base font-bold text-pearl">
+            {sessionMeta?.title ?? "Approve receipts"}
           </h1>
         </div>
-        {hasDemo && (
-          <button
-            onClick={clearAllDemo}
-            disabled={clearing}
-            className="flex items-center gap-1.5 rounded-full border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-destructive disabled:opacity-50"
-          >
-            {clearing ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : (
-              <Trash2 className="h-3 w-3" />
-            )}
-            Clear demo
-          </button>
-        )}
+        <button
+          onClick={() => setAuditOpen(true)}
+          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist hover:text-gold"
+          aria-label="Audit log"
+        >
+          <ScrollText className="h-4 w-4" />
+        </button>
         <button
           onClick={() => setDemoOpen((v) => !v)}
           className="flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-gold"
         >
           <Sparkles className="h-3 w-3" />
-          Sample
-          <ChevronDown
-            className={`h-3 w-3 transition-transform ${demoOpen ? "rotate-180" : ""}`}
-          />
+          Demo
+          <ChevronDown className={`h-3 w-3 transition-transform ${demoOpen ? "rotate-180" : ""}`} />
         </button>
       </header>
 
-      {demoOpen && (
-        <div className="mx-5 mt-4 space-y-3 rounded-2xl border border-gold/30 bg-gold/5 p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
-            Demo payment
-          </p>
-          <div>
-            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-mist">
-              Method
-            </p>
-            <div className="flex gap-2">
-              {(["venue", "upload"] as const).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => setDemoMethod(m)}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-[11px] font-bold uppercase tracking-[0.18em] ${
-                    demoMethod === m
-                      ? "border-gold bg-gold/20 text-gold"
-                      : "border-border bg-card text-mist"
-                  }`}
-                >
-                  {m === "venue" ? (
-                    <MapPin className="h-3.5 w-3.5" />
-                  ) : (
-                    <Upload className="h-3.5 w-3.5" />
-                  )}
-                  {m === "venue" ? "Pay at venue" : "Receipt upload"}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-mist">
-              Participant
-            </p>
-            <select
-              value={demoParticipant}
-              onChange={(e) => setDemoParticipant(e.target.value)}
-              className="w-full rounded-xl border border-border bg-card px-3 py-2 text-[12px] text-pearl"
+      <div className="sticky top-[57px] z-10 flex gap-1.5 overflow-x-auto border-b border-border/40 bg-background/70 px-5 py-3 backdrop-blur-xl">
+        {([
+          ["all", "All", counts.all, "mist"],
+          ["pending", "Pending", counts.pending, "gold"],
+          ["approved", "Approved", counts.approved, "emerald"],
+          ["rejected", "Rejected", counts.rejected, "destructive"],
+          ["suspicious", "Suspicious", counts.suspicious, "destructive"],
+        ] as const).map(([key, label, count, tone]) => {
+          const active = filter === key;
+          const toneCls =
+            tone === "gold"
+              ? "border-gold/60 bg-gold/15 text-gold"
+              : tone === "emerald"
+                ? "border-emerald-core/60 bg-emerald-core/15 text-emerald-glow"
+                : tone === "destructive"
+                  ? "border-destructive/50 bg-destructive/10 text-destructive"
+                  : "border-border bg-card text-mist";
+          return (
+            <button
+              key={key}
+              onClick={() => setFilter(key as FilterTab)}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] transition ${
+                active ? toneCls : "border-border/60 bg-card/60 text-mist hover:text-pearl"
+              }`}
             >
-              <option value="__host__">Host (me)</option>
-              {((participants as any[]) ?? []).map((p) => (
-                <option key={p.user_id} value={p.user_id}>
-                  {p.profiles?.display_name ?? p.profiles?.username ?? p.user_id}
-                </option>
-              ))}
-            </select>
-          </div>
+              {label} · {count}
+            </button>
+          );
+        })}
+      </div>
+
+      {hasDemo && (
+        <div className="mx-5 mt-4 flex items-center justify-between rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-2">
+          <span className="text-[11px] uppercase tracking-[0.2em] text-destructive">Demo data present</span>
           <button
-            onClick={seedSample}
-            disabled={seeding}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft disabled:opacity-50"
+            onClick={clearAllDemo}
+            disabled={clearing}
+            className="flex items-center gap-1.5 rounded-full border border-destructive/40 bg-destructive/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-destructive disabled:opacity-50"
           >
-            {seeding ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5" />
-            )}
-            Create sample payment
+            {clearing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
+            Clear
           </button>
         </div>
       )}
 
-      <div className="space-y-6 px-5 pt-5">
+      <AnimatePresence>
+        {demoOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="mx-5 mt-4 space-y-3 rounded-2xl border border-gold/30 bg-gold/5 p-4">
+              <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">Demo payment</p>
+              <div className="flex gap-2">
+                {(["venue", "upload"] as const).map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setDemoMethod(m)}
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-[11px] font-bold uppercase tracking-[0.18em] ${
+                      demoMethod === m ? "border-gold bg-gold/20 text-gold" : "border-border bg-card text-mist"
+                    }`}
+                  >
+                    {m === "venue" ? <MapPin className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" />}
+                    {m === "venue" ? "Pay at venue" : "Receipt"}
+                  </button>
+                ))}
+              </div>
+              <select
+                value={demoParticipant}
+                onChange={(e) => setDemoParticipant(e.target.value)}
+                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-[12px] text-pearl"
+              >
+                <option value="__host__">Host (me)</option>
+                {((participants as any[]) ?? []).map((p) => (
+                  <option key={p.user_id} value={p.user_id}>
+                    {p.profiles?.display_name ?? p.profiles?.username ?? p.user_id}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={seedSample}
+                disabled={seeding}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft disabled:opacity-50"
+              >
+                {seeding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                Create sample
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="space-y-3 px-5 pt-5">
         {isLoading && (
           <div className="grid place-items-center py-12 text-mist">
             <Loader2 className="h-5 w-5 animate-spin" />
           </div>
         )}
-        {!isLoading && (data ?? []).length === 0 && (
-          <div className="rounded-3xl border border-border bg-gradient-onyx p-6">
-            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
-              No payments yet
-            </p>
-            <h2 className="mt-1 font-display text-lg font-bold text-pearl">
-              Waiting on your players
-            </h2>
-            <p className="mt-2 text-[13px] leading-relaxed text-mist">
-              Rows appear here the moment a participant chooses how to pay on
-              the session page.
-            </p>
-            <ul className="mt-4 space-y-3">
-              <li className="flex gap-3">
-                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
-                  <Upload className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-[12px] font-bold text-pearl">
-                    Upload receipt
-                  </p>
-                  <p className="text-[11px] text-mist">
-                    Player snaps their bank-transfer receipt — you approve or
-                    reject it here.
-                  </p>
-                </div>
-              </li>
-              <li className="flex gap-3">
-                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold/15 text-gold">
-                  <MapPin className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-[12px] font-bold text-pearl">
-                    Pay at venue
-                  </p>
-                  <p className="text-[11px] text-mist">
-                    Player commits to paying in person — you mark them
-                    approved once cash lands.
-                  </p>
-                </div>
-              </li>
-            </ul>
-            <button
-              onClick={() => setDemoOpen(true)}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Create sample payment
-            </button>
-          </div>
+        {!isLoading && rows.length === 0 && (
+          <EmptyState onCreate={() => setDemoOpen(true)} />
+        )}
+        {!isLoading && rows.length > 0 && filtered.length === 0 && (
+          <p className="py-12 text-center text-[12px] text-mist">No payments match this filter.</p>
         )}
 
-        <Group
-          title="Pending review"
-          tone="gold"
-          rows={groups.pending}
-          onAction={act}
-          onOpenThread={(p) =>
-            setOpenThread({
-              pid: p.user_id,
-              name: p.profiles?.display_name ?? "Player",
-            })
-          }
-        />
-        <Group
-          title="Approved"
-          tone="emerald"
-          rows={groups.approved}
-          onAction={act}
-          onOpenThread={(p) =>
-            setOpenThread({
-              pid: p.user_id,
-              name: p.profiles?.display_name ?? "Player",
-            })
-          }
-        />
-        <Group
-          title="Rejected"
-          tone="muted"
-          rows={groups.rejected}
-          onAction={act}
-          onOpenThread={(p) =>
-            setOpenThread({
-              pid: p.user_id,
-              name: p.profiles?.display_name ?? "Player",
-            })
-          }
-        />
+        <AnimatePresence initial={false}>
+          {filtered.map((p) => (
+            <motion.div
+              key={p.id}
+              layout
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              transition={{ duration: 0.18 }}
+            >
+              <PaymentRow
+                row={p}
+                fee={fee}
+                currency={sessionMeta?.currency ?? "MYR"}
+                onApprove={() => act(p.id, "approved")}
+                onReject={() => setReject({ id: p.id, mode: "reject" })}
+                onReupload={() => setReject({ id: p.id, mode: "reupload" })}
+                onPreview={() => setPreview(p)}
+                onOpenThread={() =>
+                  setOpenThread({
+                    pid: p.user_id,
+                    name: p.profiles?.display_name ?? "Player",
+                  })
+                }
+              />
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
 
       {openThread && (
@@ -340,6 +414,434 @@ function PaymentsConsole() {
           onClose={() => setOpenThread(null)}
         />
       )}
+
+      {reject && (
+        <RejectReasonSheet
+          mode={reject.mode}
+          onCancel={() => setReject(null)}
+          onSubmit={async (reason) => {
+            await act(reject.id, reject.mode === "reject" ? "rejected" : "reupload_requested", reason);
+            setReject(null);
+          }}
+        />
+      )}
+
+      {preview && (
+        <ReceiptPreviewModal
+          row={preview}
+          fee={fee}
+          currency={sessionMeta?.currency ?? "MYR"}
+          onClose={() => setPreview(null)}
+          onApprove={async () => {
+            await act(preview.id, "approved");
+            setPreview(null);
+          }}
+          onReject={() => {
+            setReject({ id: preview.id, mode: "reject" });
+            setPreview(null);
+          }}
+        />
+      )}
+
+      {auditOpen && (
+        <AuditLogDrawer rows={(audit as any[]) ?? []} onClose={() => setAuditOpen(false)} />
+      )}
+    </div>
+  );
+}
+
+function EmptyState({ onCreate }: { onCreate: () => void }) {
+  return (
+    <div className="rounded-3xl border border-border bg-gradient-onyx p-6">
+      <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">No payments yet</p>
+      <h2 className="mt-1 font-display text-lg font-bold text-pearl">Waiting on your players</h2>
+      <p className="mt-2 text-[13px] leading-relaxed text-mist">
+        Receipts and pay-at-venue claims appear here the moment a participant submits them.
+      </p>
+      <button
+        onClick={onCreate}
+        className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft"
+      >
+        <Sparkles className="h-3.5 w-3.5" /> Create sample payment
+      </button>
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const map: Record<string, { label: string; cls: string }> = {
+    pending: { label: "Pending review", cls: "border-gold/50 bg-gold/10 text-gold" },
+    approved: { label: "Approved", cls: "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" },
+    rejected: { label: "Rejected", cls: "border-destructive/50 bg-destructive/10 text-destructive" },
+    reupload_requested: { label: "Re-upload", cls: "border-gold/50 bg-gold/10 text-gold" },
+    refund_requested: { label: "Refund req.", cls: "border-border bg-card text-mist" },
+    refunded: { label: "Refunded", cls: "border-border bg-card text-mist" },
+  };
+  const m = map[status] ?? { label: status, cls: "border-border bg-card text-mist" };
+  return (
+    <span className={`rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${m.cls}`}>
+      {m.label}
+    </span>
+  );
+}
+
+function PaymentRow({
+  row,
+  fee,
+  currency,
+  onApprove,
+  onReject,
+  onReupload,
+  onPreview,
+  onOpenThread,
+}: {
+  row: any;
+  fee?: number;
+  currency: string;
+  onApprove: () => void;
+  onReject: () => void;
+  onReupload: () => void;
+  onPreview: () => void;
+  onOpenThread: () => void;
+}) {
+  const name = row.profiles?.display_name ?? row.profiles?.username ?? "Player";
+  const isUpload = row.method === "upload";
+  const suspicious = isSuspicious(row, fee);
+  const amount = row.amount_cents != null ? (row.amount_cents / 100).toFixed(2) : null;
+  const isPending = row.status === "pending" || row.status === "reupload_requested";
+
+  return (
+    <div
+      className={`relative overflow-hidden rounded-2xl border bg-gradient-onyx p-4 transition ${
+        suspicious ? "border-destructive/40 shadow-[0_0_0_1px_rgba(239,68,68,0.15)]" : "border-border"
+      }`}
+    >
+      {suspicious && (
+        <span className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-destructive/60 to-transparent" />
+      )}
+      <div className="flex items-start gap-3">
+        <button
+          onClick={onPreview}
+          className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-emerald-core/15 text-[11px] font-bold text-emerald-glow"
+        >
+          {row.profiles?.avatar_url ? (
+            <img src={row.profiles.avatar_url} alt={name} className="h-full w-full object-cover" />
+          ) : (
+            name[0]?.toUpperCase()
+          )}
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <p className="truncate font-display text-sm font-bold text-pearl">{name}</p>
+            <StatusBadge status={row.status} />
+            {suspicious && (
+              <span className="flex items-center gap-1 rounded-full border border-destructive/50 bg-destructive/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-destructive">
+                <ShieldAlert className="h-2.5 w-2.5" /> Sus
+              </span>
+            )}
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-mist">
+            <span className="flex items-center gap-1">
+              {isUpload ? <Upload className="h-3 w-3" /> : <MapPin className="h-3 w-3" />}
+              {isUpload ? "Receipt" : "Pay at venue"}
+            </span>
+            {amount && <span className="text-emerald-glow">{currency} {amount}</span>}
+            <span>· {formatTime(row.created_at)}</span>
+          </div>
+          {row.rejection_reason && (
+            <p className="mt-1.5 rounded-lg border-l-2 border-destructive/60 bg-destructive/5 px-2 py-1 text-[11px] italic text-destructive/90">
+              {row.rejection_reason}
+            </p>
+          )}
+        </div>
+        {isUpload && row.receipt_url && (
+          <button
+            onClick={onPreview}
+            className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-card text-emerald-glow"
+            aria-label="Preview receipt"
+          >
+            <img src={row.receipt_url} alt="" className="h-full w-full object-cover" />
+          </button>
+        )}
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {isPending && (
+          <>
+            <button
+              onClick={onApprove}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-emerald py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-onyx shadow-emerald-soft transition hover:brightness-110"
+            >
+              <Check className="h-3.5 w-3.5" /> Approve
+            </button>
+            <button
+              onClick={onReject}
+              className="flex items-center justify-center gap-1.5 rounded-full border border-destructive/40 bg-destructive/10 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-destructive transition hover:bg-destructive/20"
+            >
+              <X className="h-3.5 w-3.5" /> Reject
+            </button>
+            {isUpload && (
+              <button
+                onClick={onReupload}
+                className="flex items-center justify-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/20"
+              >
+                <RefreshCcw className="h-3.5 w-3.5" /> Re-upload
+              </button>
+            )}
+          </>
+        )}
+        <button
+          onClick={onOpenThread}
+          className="flex items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-mist hover:text-pearl"
+        >
+          <MessageCircle className="h-3.5 w-3.5" /> Chat
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function RejectReasonSheet({
+  mode,
+  onCancel,
+  onSubmit,
+}: {
+  mode: "reject" | "reupload";
+  onCancel: () => void;
+  onSubmit: (reason: string) => Promise<void>;
+}) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const [custom, setCustom] = useState("");
+  const [busy, setBusy] = useState(false);
+  const reason = (picked ?? custom).trim();
+  const valid = reason.length >= 3;
+  const title = mode === "reject" ? "Reject receipt" : "Request re-upload";
+  const cta = mode === "reject" ? "Confirm rejection" : "Send re-upload request";
+
+  async function go() {
+    if (!valid) return;
+    setBusy(true);
+    try {
+      await onSubmit(reason);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center">
+      <motion.div
+        initial={{ y: 40, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        className="w-full max-w-md rounded-t-3xl border-t border-border bg-card p-5 sm:rounded-3xl sm:border"
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">Reason required</p>
+            <h3 className="mt-0.5 font-display text-lg font-bold text-pearl">{title}</h3>
+          </div>
+          <button onClick={onCancel} className="grid h-8 w-8 place-items-center rounded-full bg-background text-mist">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="mb-3 text-[12px] leading-relaxed text-mist">
+          The participant will receive a notification with this reason and a polished message in their chat thread.
+        </p>
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          {REJECT_REASONS.map((r) => (
+            <button
+              key={r}
+              onClick={() => { setPicked(r); setCustom(""); }}
+              className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
+                picked === r
+                  ? "border-destructive bg-destructive/15 text-destructive"
+                  : "border-border bg-background text-mist hover:text-pearl"
+              }`}
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+        <textarea
+          value={custom}
+          onChange={(e) => { setCustom(e.target.value); setPicked(null); }}
+          placeholder="Or write a custom reason…"
+          maxLength={300}
+          rows={3}
+          className="w-full resize-none rounded-2xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-destructive focus:outline-none"
+        />
+        <div className="mt-4 flex gap-2">
+          <button
+            onClick={onCancel}
+            className="flex-1 rounded-full border border-border bg-background py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-mist"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={go}
+            disabled={!valid || busy}
+            className={`flex flex-1 items-center justify-center gap-2 rounded-full py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] transition ${
+              mode === "reject"
+                ? "bg-destructive/90 text-pearl shadow-[0_8px_30px_-12px_rgba(239,68,68,0.6)]"
+                : "bg-gradient-emerald text-onyx shadow-emerald-soft"
+            } disabled:opacity-50`}
+          >
+            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {cta}
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function ReceiptPreviewModal({
+  row, fee, currency, onClose, onApprove, onReject,
+}: {
+  row: any; fee?: number; currency: string;
+  onClose: () => void; onApprove: () => Promise<void> | void; onReject: () => void;
+}) {
+  const [zoom, setZoom] = useState(1);
+  const name = row.profiles?.display_name ?? "Player";
+  const suspicious = isSuspicious(row, fee);
+  const amount = row.amount_cents != null ? (row.amount_cents / 100).toFixed(2) : null;
+  const isPending = row.status === "pending" || row.status === "reupload_requested";
+
+  return (
+    <div className="fixed inset-0 z-[120] flex flex-col bg-black/90 backdrop-blur-md">
+      <header className="flex items-center justify-between border-b border-white/10 px-5 py-3">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">Receipt</p>
+          <h3 className="font-display text-base font-bold text-pearl">{name}</h3>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-pearl">
+            <ZoomOut className="h-4 w-4" />
+          </button>
+          <button onClick={() => setZoom((z) => Math.min(3, z + 0.25))} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-pearl">
+            <ZoomIn className="h-4 w-4" />
+          </button>
+          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-pearl">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      </header>
+
+      <div className="flex-1 overflow-auto p-4">
+        {row.method === "upload" && row.receipt_url ? (
+          <div className="grid min-h-full place-items-center">
+            <img
+              src={row.receipt_url}
+              alt="Receipt"
+              style={{ transform: `scale(${zoom})`, transition: "transform 200ms" }}
+              className="max-h-[70vh] origin-center rounded-2xl shadow-2xl"
+            />
+          </div>
+        ) : (
+          <div className="grid h-full place-items-center text-mist">
+            <div className="text-center">
+              <MapPin className="mx-auto h-8 w-8 text-gold" />
+              <p className="mt-3 text-[13px]">Pay-at-venue claim · no receipt to preview</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="border-t border-white/10 bg-black/60 p-4">
+        <div className="mb-3 grid grid-cols-3 gap-2 text-[10px] uppercase tracking-[0.2em] text-mist">
+          <div>
+            <p className="text-mist/70">Amount</p>
+            <p className="mt-0.5 font-display text-sm text-pearl">{amount ? `${currency} ${amount}` : "—"}</p>
+          </div>
+          <div>
+            <p className="text-mist/70">Submitted</p>
+            <p className="mt-0.5 text-[11px] text-pearl">{formatTime(row.created_at)}</p>
+          </div>
+          <div>
+            <p className="text-mist/70">Status</p>
+            <div className="mt-0.5"><StatusBadge status={row.status} /></div>
+          </div>
+        </div>
+        {suspicious && (
+          <div className="mb-3 flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2">
+            <ShieldAlert className="mt-0.5 h-3.5 w-3.5 text-destructive" />
+            <p className="text-[11px] leading-relaxed text-destructive">
+              Flagged as suspicious — amount or proof did not match expected values. Review carefully.
+            </p>
+          </div>
+        )}
+        {isPending && (
+          <div className="flex gap-2">
+            <button
+              onClick={onApprove}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-emerald py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft"
+            >
+              <Check className="h-3.5 w-3.5" /> Approve
+            </button>
+            <button
+              onClick={onReject}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-destructive/40 bg-destructive/10 py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-destructive"
+            >
+              <X className="h-3.5 w-3.5" /> Reject
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AuditLogDrawer({ rows, onClose }: { rows: any[]; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[115] flex justify-end bg-black/70 backdrop-blur-sm">
+      <motion.div
+        initial={{ x: 40, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        className="flex h-full w-full max-w-sm flex-col border-l border-border bg-card"
+      >
+        <header className="flex items-center justify-between border-b border-border px-5 py-4">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">Audit log</p>
+            <h3 className="font-display text-base font-bold text-pearl">Moderation history</h3>
+          </div>
+          <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full bg-background text-mist">
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+        <div className="flex-1 space-y-2 overflow-y-auto p-4">
+          {rows.length === 0 && (
+            <p className="py-8 text-center text-[12px] text-mist">No actions yet.</p>
+          )}
+          {rows.map((r) => {
+            const tone =
+              r.action === "approved"
+                ? "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow"
+                : r.action === "rejected"
+                  ? "border-destructive/40 bg-destructive/10 text-destructive"
+                  : "border-gold/40 bg-gold/10 text-gold";
+            const target = r.payment?.profiles?.display_name ?? r.payment?.profiles?.username ?? "Participant";
+            const actor = r.actor?.display_name ?? r.actor?.username ?? "Host";
+            return (
+              <div key={r.id} className="rounded-xl border border-border bg-background p-3">
+                <div className="flex items-center justify-between">
+                  <span className={`rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${tone}`}>
+                    {r.action.replace("_", " ")}
+                  </span>
+                  <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
+                    {formatTime(r.created_at)}
+                  </span>
+                </div>
+                <p className="mt-2 text-[12px] text-pearl">
+                  <span className="text-mist">{actor}</span> → {target}
+                </p>
+                {r.reason && (
+                  <p className="mt-1 text-[11px] italic text-mist">"{r.reason}"</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </motion.div>
     </div>
   );
 }
