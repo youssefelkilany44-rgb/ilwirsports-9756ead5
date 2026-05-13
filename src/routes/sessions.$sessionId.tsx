@@ -13,7 +13,7 @@ import {
   Loader2,
   Trash2,
   MessageCircle,
-  Trophy,
+  MessageCircle,
   Clock,
   ShieldCheck,
   LayoutDashboard,
