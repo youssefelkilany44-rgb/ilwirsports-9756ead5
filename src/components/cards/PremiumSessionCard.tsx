@@ -632,7 +632,7 @@ export function PremiumSessionCard({
 
         {/* "You left this session" panel — shown when the viewer cancelled
             their own participant row but the session is still rejoinable. */}
-        {!isPast && s._my_part_status === "cancelled" && s.status !== "cancelled" && (
+        {!isPast && s._my_part_status === "cancelled" && s.status !== "cancelled" && !full && (
           <div
             role="status"
             aria-label="You left this session"
