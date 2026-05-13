@@ -19,7 +19,6 @@ export function SessionsCreateFab({ hidden = false }: { hidden?: boolean }) {
       ariaLabel="Host a new session"
       hidden={hidden}
       compact
-      pulse
     />
   );
 }
