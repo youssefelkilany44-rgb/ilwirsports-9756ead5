@@ -37,7 +37,8 @@ import {
 import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
 import { HostingBadge } from "@/components/sessions/HostingBadge";
 import { SessionsBarakahAura } from "@/components/barakah/SessionsBarakahAura";
-import { useApp } from "@/lib/store";
+import { BarakahControls } from "@/components/barakah/BarakahControls";
+import { useApp, type BarakahIntensity } from "@/lib/store";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
