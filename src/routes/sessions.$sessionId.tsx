@@ -52,6 +52,7 @@ import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
 import { CinematicPaymentStage } from "@/components/sessions/CinematicPaymentStage";
 import { JoinConfirmationScene } from "@/components/sessions/JoinConfirmationScene";
 import { useSessionMotivations } from "@/hooks/use-session-motivations";
+import { track } from "@/lib/analytics";
 import { Sparkles as SparklesIcon } from "lucide-react";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
