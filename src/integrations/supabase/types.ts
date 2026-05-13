@@ -2716,6 +2716,10 @@ export type Database = {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
+      is_session_unlocked: {
+        Args: { _session_id: string; _user_id: string }
+        Returns: boolean
+      }
       is_staff: { Args: { _uid: string }; Returns: boolean }
       is_suspended: { Args: { _uid: string }; Returns: boolean }
       issue_qr_nonce: {
