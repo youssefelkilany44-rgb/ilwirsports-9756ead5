@@ -12,7 +12,8 @@ import { CalendarOff, Filter as FilterIcon, Sparkles as SparklesIcon } from "luc
 import { useServerFn } from "@tanstack/react-start";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
-import { Search, MapPinned, Loader2, SlidersHorizontal } from "lucide-react";
+import { Search, MapPinned, Loader2, X as XIcon } from "lucide-react";
+import { Segmented } from "@/components/ui/ilwir/Segmented";
 import { cn } from "@/lib/utils";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
