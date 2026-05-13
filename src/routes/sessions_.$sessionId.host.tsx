@@ -31,6 +31,7 @@ import {
   voteSessionPoll,
   exportAttendanceCsv,
   reconcileAttendance,
+  getAttendanceAuditLog,
 } from "@/lib/host-ops.functions";
 
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
