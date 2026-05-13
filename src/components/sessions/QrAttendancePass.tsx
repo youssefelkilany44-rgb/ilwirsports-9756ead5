@@ -429,6 +429,17 @@ function LockedPass({
         />
         Listening for approval in realtime
       </p>
+      {onRefresh && reason !== "no_payment" && (
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={isFetching}
+          className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.24em] text-gold transition hover:bg-gold/20 disabled:opacity-60"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+          {isFetching ? "Checking…" : "Refresh status"}
+        </button>
+      )}
     </PassFrame>
   );
 }
