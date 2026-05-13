@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -13,7 +13,6 @@ import {
   Loader2,
   Trash2,
   MessageCircle,
-  Trophy,
   Clock,
   ShieldCheck,
   LayoutDashboard,
@@ -49,8 +48,9 @@ import { SessionInvitesSection } from "@/components/sessions/SessionInvitesSecti
 import { SessionAccessRequestsSection } from "@/components/sessions/SessionAccessRequestsSection";
 import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionAccessRequestsSection";
 import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
-import { PaymentSelector } from "@/components/sessions/PaymentSelector";
+
 import { CinematicPaymentStage } from "@/components/sessions/CinematicPaymentStage";
+import { JoinConfirmationScene } from "@/components/sessions/JoinConfirmationScene";
 import { useSessionMotivations } from "@/hooks/use-session-motivations";
 import { Sparkles as SparklesIcon } from "lucide-react";
 
@@ -106,7 +106,9 @@ export function SessionDetailPage() {
   const [hostOpsNavigating, setHostOpsNavigating] = useState(false);
   const [hostOpsError, setHostOpsError] = useState<string | null>(null);
   const [showPrivacy, setShowPrivacy] = useState(false);
-  const [joinedScene, setJoinedScene] = useState<"joined" | "waitlist" | null>(null);
+  const [joinedScene, setJoinedScene] = useState<"joined-free" | "waitlist" | null>(null);
+  const [paymentHighlight, setPaymentHighlight] = useState(false);
+  const paymentSectionRef = useRef<HTMLElement | null>(null);
   
 
   const redeem = useServerFn(redeemSessionInvite);
@@ -275,8 +277,18 @@ export function SessionDetailPage() {
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       if (r?.status === "waitlist") {
         setJoinedScene("waitlist");
+      } else if ((s.fee_cents ?? 0) > 0) {
+        // Paid: stay on page, scroll to payment selector and pulse it.
+        setPaymentHighlight(true);
+        requestAnimationFrame(() => {
+          paymentSectionRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+        });
+        setTimeout(() => setPaymentHighlight(false), 2400);
       } else {
-        setJoinedScene("joined");
+        setJoinedScene("joined-free");
       }
     } catch (e: any) {
       // Roll back optimistic update.
@@ -407,18 +419,10 @@ export function SessionDetailPage() {
 
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
-      <CompletionScene
-        open={joinedScene === "joined"}
-        tone="emerald"
-        eyebrow="You're in"
-        title="Bismillah — your spot is locked."
-        subtitle="The squad is waiting. Bringing you to Your Sessions…"
-        icon={Trophy}
-        autoCloseMs={2200}
-        onDone={() => {
-          setJoinedScene(null);
-          navigate({ to: "/sessions" });
-        }}
+      <JoinConfirmationScene
+        open={joinedScene === "joined-free"}
+        sessionTitle={s.title}
+        onDone={() => setJoinedScene(null)}
       />
       <CompletionScene
         open={joinedScene === "waitlist"}
@@ -588,7 +592,14 @@ export function SessionDetailPage() {
 
       {/* Premium QR Attendance Pass + paid flow — joined participants only, non-host */}
       {!isHost && myPart && myPart.status !== "waitlist" && (
-        <section className="mt-6 space-y-4 px-5">
+        <section
+          ref={paymentSectionRef}
+          className={`mt-6 space-y-4 px-5 transition-all duration-500 ${
+            paymentHighlight
+              ? "rounded-3xl ring-2 ring-emerald-core/70 [box-shadow:0_0_50px_-10px_oklch(0.62_0.16_160/0.55)]"
+              : ""
+          }`}
+        >
           {s.fee_cents > 0 && (
             <CinematicPaymentStage
               sessionId={sessionId}
@@ -719,6 +730,7 @@ export function SessionDetailPage() {
         onClose={() => setShowDua(false)}
         onConfirm={doJoin}
         loading={acting}
+        mode="join"
       />
 
       <div
