@@ -70,19 +70,44 @@ export function CompletionScene({
 }: CompletionSceneProps) {
   const t = TONES[tone];
 
+  // Track whether the one-shot feedback (chime + haptic) has fired for the
+  // current open cycle so React Strict Mode double-invokes — and any parent
+  // re-renders that change effect dependencies — never replay the cue.
+  const feedbackFiredRef = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      feedbackFiredRef.current = false;
+    }
+  }, [open]);
+
   useEffect(() => {
     if (!open || !autoCloseMs) return;
     const id = setTimeout(() => onDone?.(), autoCloseMs);
     return () => clearTimeout(id);
   }, [open, autoCloseMs, onDone]);
 
-  // Sporty success chime (suppressed when user prefers reduced motion or muted)
+  // Sporty success chime + haptic — fire exactly once per open cycle.
+  // Suppressed when the user prefers reduced motion or has muted ILWIR.
   useEffect(() => {
     if (!open) return;
     if (typeof window === "undefined") return;
+    if (feedbackFiredRef.current) return;
+    feedbackFiredRef.current = true;
+
+    const reduced =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const muted =
+      typeof localStorage !== "undefined" &&
+      localStorage.getItem("ilwir.muted") === "1";
+
+    // Subtle haptic-style buzz pattern — one shot, mirrors the chime cadence.
+    if (!reduced) {
+      milestoneHaptic([14, 50, 22, 60, 28]);
+    }
+
+    if (reduced || muted) return;
+
     try {
-      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-      if (localStorage.getItem("ilwir.muted") === "1") return;
       const Ctx =
         (window as any).AudioContext || (window as any).webkitAudioContext;
       if (!Ctx) return;
