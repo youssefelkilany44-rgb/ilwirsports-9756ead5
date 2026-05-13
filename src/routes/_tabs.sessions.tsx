@@ -65,14 +65,15 @@ const PRIMARY_TABS = [
 ];
 const MINE_SUBS = [
   { value: "active" as const, label: "Active" },
-  { value: "all" as const, label: "All" },
+  { value: "hosting" as const, label: "Hosting" },
+  { value: "history" as const, label: "History" },
 ];
 const NEARBY_SUBS = [
   { value: "nearby" as const, label: "Nearby" },
   { value: "trending" as const, label: "Trending" },
 ];
 type PrimaryTab = "mine" | "nearby";
-type MineSub = "active" | "all";
+type MineSub = "active" | "hosting" | "history";
 type NearbySub = "nearby" | "trending";
 
 function SessionsPage() {
