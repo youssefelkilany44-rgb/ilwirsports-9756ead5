@@ -986,3 +986,83 @@ export const listPaymentMessages = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return rows ?? [];
   });
+
+/** Host: toggle Stage 2 AI receipt verification for a session. */
+export const setSessionPaymentVerification = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; enabled: boolean }) =>
+    z.object({ session_id: z.string().uuid(), enabled: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .single();
+    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+    const { error } = await supabase
+      .from("sessions")
+      .update({ payment_verification_enabled: data.enabled })
+      .eq("id", data.session_id);
+    if (error) throw new Error(error.message);
+    await supabase.rpc("log_verification_event", {
+      _session_id: data.session_id,
+      _payment_id: null,
+      _kind: data.enabled ? "verification_enabled" : "verification_disabled",
+      _severity: "info",
+      _message: null,
+      _metadata: {},
+    });
+    return { ok: true };
+  });
+
+/** Host: clear the manual-review flag on a payment after a human glance. */
+export const markPaymentReviewed = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { payment_id: string }) =>
+    z.object({ payment_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: pay } = await supabase
+      .from("participant_payments")
+      .select("session_id, sessions:session_id(host_id)")
+      .eq("id", data.payment_id)
+      .single();
+    if (!pay || (pay as any).sessions?.host_id !== userId)
+      throw new Error("Not the host");
+    const { error } = await supabase
+      .from("participant_payments")
+      .update({
+        manual_review_status: "reviewed",
+        manual_reviewed_at: new Date().toISOString(),
+        manual_reviewed_by: userId,
+      })
+      .eq("id", data.payment_id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Admin: aggregated verification stats for the monitoring dashboard. */
+export const getVerificationStats = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { hours?: number }) =>
+    z.object({ hours: z.number().int().min(1).max(720).optional() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const hours = data.hours ?? 24;
+    const since = new Date(Date.now() - hours * 3600_000).toISOString();
+    const { data: rows, error } = await supabase.rpc("verification_stats", {
+      _since: since,
+    });
+    if (error) throw new Error(error.message);
+    const { data: recent } = await supabase
+      .from("verification_events")
+      .select("id, kind, severity, message, created_at, session_id, payment_id")
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    return { since, hours, stats: rows ?? [], recent: recent ?? [] };
+  });
