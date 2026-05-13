@@ -41,6 +41,38 @@ export const Route = createFileRoute("/sessions_/$sessionId/chat")({
   component: ChatPage,
 });
 
+/**
+ * After a session ends or is cancelled, the chat stays usable for this
+ * many milliseconds so players can wrap up. After the grace expires the
+ * chat shows a read-only "closed" screen instead.
+ */
+const CHAT_GRACE_MS = 24 * 60 * 60 * 1000;
+
+function formatGraceCountdown(ms: number): string {
+  if (ms <= 0) return "any moment";
+  const totalMin = Math.ceil(ms / 60000);
+  if (totalMin < 60) return `${totalMin}m`;
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h < 24) return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  const d = Math.floor(h / 24);
+  const rh = h % 24;
+  return rh > 0 ? `${d}d ${rh}h` : `${d}d`;
+}
+
+const closeAtTimeFmt =
+  typeof Intl !== "undefined"
+    ? new Intl.DateTimeFormat(undefined, {
+        weekday: "short",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : null;
+function formatCloseAt(ms: number): string {
+  if (!closeAtTimeFmt || !Number.isFinite(ms)) return "";
+  return closeAtTimeFmt.format(new Date(ms));
+}
+
 type Profile = { display_name: string | null; avatar_url: string | null };
 type Msg = {
   id: string;
