@@ -828,9 +828,19 @@ function ChatPage() {
       ) : allowed === false ? (
         <div className="m-5 flex flex-col items-center gap-3 rounded-2xl border border-border bg-card p-8 text-center">
           <Lock className="h-6 w-6 text-emerald-core" />
-          <p className="font-display text-lg font-bold text-pearl">Players only</p>
+          <p className="font-display text-lg font-bold text-pearl">
+            {closedReason === "cancelled"
+              ? "Chat closed — session cancelled"
+              : closedReason === "ended"
+                ? "Chat closed — session ended"
+                : "Players only"}
+          </p>
           <p className="text-sm text-mist">
-            Join this session to unlock its chat with the rest of the players.
+            {closedReason === "cancelled"
+              ? "This session was cancelled, so its chat is no longer available."
+              : closedReason === "ended"
+                ? "This session has ended. The chat is read-only history now and not open for new messages."
+                : "Join this session to unlock its chat with the rest of the players."}
           </p>
           <Link
             to="/sessions/$sessionId"
