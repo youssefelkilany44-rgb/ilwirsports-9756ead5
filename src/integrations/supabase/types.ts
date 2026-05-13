@@ -860,7 +860,10 @@ export type Database = {
           id: string
           method: Database["public"]["Enums"]["payment_method"]
           notes: string | null
+          receipt_analyzed_at: string | null
+          receipt_flags: Json | null
           receipt_hash: string | null
+          receipt_ocr: Json | null
           receipt_path: string | null
           receipt_url: string | null
           refund_amount_cents: number | null
@@ -880,7 +883,10 @@ export type Database = {
           id?: string
           method: Database["public"]["Enums"]["payment_method"]
           notes?: string | null
+          receipt_analyzed_at?: string | null
+          receipt_flags?: Json | null
           receipt_hash?: string | null
+          receipt_ocr?: Json | null
           receipt_path?: string | null
           receipt_url?: string | null
           refund_amount_cents?: number | null
@@ -900,7 +906,10 @@ export type Database = {
           id?: string
           method?: Database["public"]["Enums"]["payment_method"]
           notes?: string | null
+          receipt_analyzed_at?: string | null
+          receipt_flags?: Json | null
           receipt_hash?: string | null
+          receipt_ocr?: Json | null
           receipt_path?: string | null
           receipt_url?: string | null
           refund_amount_cents?: number | null

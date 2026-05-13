@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  analyzeReceipt,
   clearDemoPayments,
   createSamplePayment,
   decidePayment,
@@ -71,6 +72,7 @@ function isSuspicious(
     return true;
   if (row.receipt_hash && hashCounts && (hashCounts.get(row.receipt_hash) ?? 0) > 1)
     return true;
+  if (row.receipt_flags?.suspicious) return true;
   return false;
 }
 
@@ -91,7 +93,22 @@ function PaymentsConsole() {
   const clearDemo = useServerFn(clearDemoPayments);
   const listParts = useServerFn(listJoinedParticipants);
   const listAudit = useServerFn(listPaymentAuditLogs);
+  const analyze = useServerFn(analyzeReceipt);
   const qc = useQueryClient();
+  const [analyzing, setAnalyzing] = useState<string | null>(null);
+
+  async function reanalyze(id: string) {
+    setAnalyzing(id);
+    try {
+      await analyze({ data: { payment_id: id } });
+      toast.success("Receipt re-analyzed");
+      qc.invalidateQueries({ queryKey });
+    } catch (e: any) {
+      toast.error("Re-analysis failed", { description: e?.message });
+    } finally {
+      setAnalyzing(null);
+    }
+  }
 
   const [openThread, setOpenThread] = useState<{ pid: string; name: string } | null>(null);
   const [seeding, setSeeding] = useState(false);
@@ -400,6 +417,8 @@ function PaymentsConsole() {
                 onReject={() => setReject({ id: p.id, mode: "reject" })}
                 onReupload={() => setReject({ id: p.id, mode: "reupload" })}
                 onPreview={() => setPreview(p)}
+                onAnalyze={() => reanalyze(p.id)}
+                analyzing={analyzing === p.id}
                 onOpenThread={() =>
                   setOpenThread({
                     pid: p.user_id,
@@ -499,6 +518,8 @@ function PaymentRow({
   onReject,
   onReupload,
   onPreview,
+  onAnalyze,
+  analyzing,
   onOpenThread,
 }: {
   row: any;
@@ -508,6 +529,8 @@ function PaymentRow({
   onReject: () => void;
   onReupload: () => void;
   onPreview: () => void;
+  onAnalyze: () => void;
+  analyzing: boolean;
   onOpenThread: () => void;
 }) {
   const name = row.profiles?.display_name ?? row.profiles?.username ?? "Player";
@@ -515,6 +538,11 @@ function PaymentRow({
   const suspicious = isSuspicious(row, fee);
   const amount = row.amount_cents != null ? (row.amount_cents / 100).toFixed(2) : null;
   const isPending = row.status === "pending" || row.status === "reupload_requested";
+  const ocr = row.receipt_ocr ?? null;
+  const flags = row.receipt_flags ?? null;
+  const ocrAmount =
+    ocr?.amount_cents != null ? (ocr.amount_cents / 100).toFixed(2) : null;
+  const ocrCurrency = ocr?.currency ?? currency;
 
   return (
     <div
@@ -571,6 +599,75 @@ function PaymentRow({
         )}
       </div>
 
+      {isUpload && (ocr || flags || analyzing) && (
+        <div className="mt-3 rounded-xl border border-border/60 bg-background/40 p-2.5">
+          <div className="mb-1.5 flex items-center justify-between">
+            <p className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
+              <Sparkles className="h-2.5 w-2.5" /> AI receipt scan
+            </p>
+            {row.receipt_analyzed_at && (
+              <span className="text-[9px] uppercase tracking-[0.2em] text-mist">
+                {formatTime(row.receipt_analyzed_at)}
+              </span>
+            )}
+          </div>
+          {analyzing && !ocr ? (
+            <p className="flex items-center gap-1.5 text-[11px] text-mist">
+              <Loader2 className="h-3 w-3 animate-spin" /> Analyzing screenshot…
+            </p>
+          ) : ocr ? (
+            <div className="flex flex-wrap gap-1.5 text-[10px]">
+              {ocrAmount && (
+                <span
+                  className={`rounded-md border px-2 py-0.5 ${
+                    flags?.amount_mismatch
+                      ? "border-destructive/50 bg-destructive/10 text-destructive"
+                      : "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow"
+                  }`}
+                >
+                  {ocrCurrency} {ocrAmount}
+                  {flags?.amount_mismatch && fee != null && (
+                    <span className="ml-1 opacity-70">
+                      ≠ {(fee / 100).toFixed(2)}
+                    </span>
+                  )}
+                </span>
+              )}
+              {ocr.receiver_name && (
+                <span className="rounded-md border border-border bg-card px-2 py-0.5 text-mist">
+                  → {ocr.receiver_name}
+                </span>
+              )}
+              {ocr.txn_id && (
+                <span className="rounded-md border border-border bg-card px-2 py-0.5 text-mist">
+                  #{String(ocr.txn_id).slice(0, 18)}
+                </span>
+              )}
+              {ocr.bank_or_app && (
+                <span className="rounded-md border border-border bg-card px-2 py-0.5 text-mist">
+                  {ocr.bank_or_app}
+                </span>
+              )}
+              {flags?.looks_ai_generated && (
+                <span className="rounded-md border border-destructive/50 bg-destructive/10 px-2 py-0.5 font-bold uppercase tracking-[0.18em] text-destructive">
+                  AI-generated?
+                </span>
+              )}
+              {flags?.tamper_suspected && (
+                <span className="rounded-md border border-destructive/50 bg-destructive/10 px-2 py-0.5 font-bold uppercase tracking-[0.18em] text-destructive">
+                  Tamper?
+                </span>
+              )}
+            </div>
+          ) : (
+            <p className="text-[11px] text-mist">Not yet analyzed.</p>
+          )}
+          {flags?.notes && (
+            <p className="mt-1.5 text-[10px] italic text-mist/80">{flags.notes}</p>
+          )}
+        </div>
+      )}
+
       <div className="mt-3 flex flex-wrap gap-2">
         {isPending && (
           <>
@@ -595,6 +692,20 @@ function PaymentRow({
               </button>
             )}
           </>
+        )}
+        {isUpload && row.receipt_url && (
+          <button
+            onClick={onAnalyze}
+            disabled={analyzing}
+            className="flex items-center justify-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/20 disabled:opacity-50"
+          >
+            {analyzing ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            {ocr ? "Re-scan" : "AI scan"}
+          </button>
         )}
         <button
           onClick={onOpenThread}

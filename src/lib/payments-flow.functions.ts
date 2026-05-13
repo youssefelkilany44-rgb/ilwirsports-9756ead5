@@ -178,13 +178,251 @@ export const submitReceipt = createServerFn({ method: "POST" })
           receipt_path: data.receipt_path,
           receipt_hash: data.receipt_hash ?? null,
           notes: data.notes ?? null,
+          // Reset prior analysis so the new screenshot gets re-scanned.
+          receipt_ocr: null,
+          receipt_flags: null,
+          receipt_analyzed_at: null,
         },
         { onConflict: "session_id,user_id" },
       )
       .select("*")
       .single();
     if (error) throw new Error(error.message);
-    return row;
+    // Fire AI receipt analysis inline (best-effort, ~3-8s).
+    // Failure must not block the submission — the host can re-run from the console.
+    try {
+      await analyzeReceiptInternal(supabase, row.id);
+      const { data: refreshed } = await supabase
+        .from("participant_payments")
+        .select("*")
+        .eq("id", row.id)
+        .single();
+      return refreshed ?? row;
+    } catch (e) {
+      console.error("[submitReceipt] analyze failed:", (e as Error).message);
+      return row;
+    }
+  });
+
+/**
+ * Internal: AI vision analysis of an uploaded receipt.
+ * Extracts amount/receiver/txn-id and computes heuristic fraud flags.
+ * Stores results in receipt_ocr, receipt_flags, receipt_analyzed_at.
+ */
+async function analyzeReceiptInternal(supabase: any, paymentId: string) {
+  const { data: pay } = await supabase
+    .from("participant_payments")
+    .select(
+      "id, session_id, receipt_path, receipt_url, sessions:session_id(fee_cents, currency)",
+    )
+    .eq("id", paymentId)
+    .single();
+  if (!pay || !pay.receipt_path) return;
+  const sess = (pay as any).sessions ?? {};
+  const apiKey = process.env.LOVABLE_API_KEY;
+  if (!apiKey) {
+    console.warn("[analyzeReceipt] LOVABLE_API_KEY missing — skipping");
+    return;
+  }
+
+  // Sign a short-lived URL the model can fetch.
+  const { data: signed } = await supabase.storage
+    .from("manual-payments")
+    .createSignedUrl(pay.receipt_path, 300);
+  const imageUrl = signed?.signedUrl ?? pay.receipt_url;
+  if (!imageUrl) return;
+
+  const expectedAmount =
+    sess.fee_cents != null ? (sess.fee_cents / 100).toFixed(2) : "(unknown)";
+  const expectedCurrency = sess.currency ?? "MYR";
+
+  const tools = [
+    {
+      type: "function",
+      function: {
+        name: "report_receipt",
+        description:
+          "Report structured payment-receipt details and forensic flags.",
+        parameters: {
+          type: "object",
+          properties: {
+            amount_cents: {
+              type: ["integer", "null"],
+              description:
+                "Total amount paid, in minor units (cents). Null if unreadable.",
+            },
+            currency: {
+              type: ["string", "null"],
+              description: "ISO 4217 currency code (e.g. MYR, SGD, USD).",
+            },
+            receiver_name: {
+              type: ["string", "null"],
+              description: "Recipient / payee name shown on the receipt.",
+            },
+            receiver_account: {
+              type: ["string", "null"],
+              description:
+                "Recipient account, phone, DuitNow ID or reference shown.",
+            },
+            txn_id: {
+              type: ["string", "null"],
+              description: "Transaction / reference / receipt number.",
+            },
+            paid_at: {
+              type: ["string", "null"],
+              description: "ISO 8601 datetime of payment if shown.",
+            },
+            bank_or_app: {
+              type: ["string", "null"],
+              description:
+                "Bank, e-wallet or app the screenshot is from (Maybank, CIMB, TnG, DuitNow, etc).",
+            },
+            looks_ai_generated: {
+              type: "boolean",
+              description:
+                "True if the image shows hallmarks of AI-generated content (warped fonts, inconsistent kerning, melted UI chrome, impossible alignment).",
+            },
+            tamper_suspected: {
+              type: "boolean",
+              description:
+                "True if there are visible signs of editing: mismatched fonts, pixel artifacts around text, inconsistent backgrounds, copy-paste seams.",
+            },
+            forensic_notes: {
+              type: "string",
+              description:
+                "One short sentence (max 140 chars) explaining the forensic verdict.",
+            },
+          },
+          required: [
+            "amount_cents",
+            "currency",
+            "receiver_name",
+            "txn_id",
+            "looks_ai_generated",
+            "tamper_suspected",
+            "forensic_notes",
+          ],
+          additionalProperties: false,
+        },
+      },
+    },
+  ];
+
+  const systemPrompt = `You are a forensic payment-receipt analyst for a Malaysian sports platform.
+You receive a screenshot a player uploaded as proof of payment for a session.
+The expected amount is ${expectedCurrency} ${expectedAmount}.
+Always call the report_receipt tool. If something is unreadable, return null for that field.
+Be conservative on tamper_suspected and looks_ai_generated — only flag true with clear visual evidence.`;
+
+  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "google/gemini-3-flash-preview",
+      messages: [
+        { role: "system", content: systemPrompt },
+        {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: "Extract the receipt details and report any forensic concerns.",
+            },
+            { type: "image_url", image_url: { url: imageUrl } },
+          ],
+        },
+      ],
+      tools,
+      tool_choice: { type: "function", function: { name: "report_receipt" } },
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) {
+    console.error("[analyzeReceipt] AI gateway error", res.status);
+    return;
+  }
+  const j = await res.json();
+  const call = j?.choices?.[0]?.message?.tool_calls?.[0];
+  if (!call) return;
+  let parsed: any = {};
+  try {
+    parsed = JSON.parse(call.function?.arguments ?? "{}");
+  } catch {
+    return;
+  }
+
+  // Compute flags vs the session's expected amount/currency.
+  const reasons: string[] = [];
+  let amount_mismatch = false;
+  if (
+    sess.fee_cents != null &&
+    typeof parsed.amount_cents === "number" &&
+    Math.abs(parsed.amount_cents - sess.fee_cents) > 50 // >50 cents tolerance
+  ) {
+    amount_mismatch = true;
+    reasons.push(
+      `Amount ${parsed.amount_cents / 100} ≠ expected ${(sess.fee_cents / 100).toFixed(2)}`,
+    );
+  }
+  if (parsed.looks_ai_generated) reasons.push("Possible AI-generated image");
+  if (parsed.tamper_suspected) reasons.push("Possible tampering");
+
+  const flags = {
+    amount_mismatch,
+    looks_ai_generated: !!parsed.looks_ai_generated,
+    tamper_suspected: !!parsed.tamper_suspected,
+    suspicious: amount_mismatch || parsed.looks_ai_generated || parsed.tamper_suspected,
+    reasons,
+    notes: parsed.forensic_notes ?? null,
+  };
+
+  const ocr = {
+    amount_cents: parsed.amount_cents ?? null,
+    currency: parsed.currency ?? null,
+    receiver_name: parsed.receiver_name ?? null,
+    receiver_account: parsed.receiver_account ?? null,
+    txn_id: parsed.txn_id ?? null,
+    paid_at: parsed.paid_at ?? null,
+    bank_or_app: parsed.bank_or_app ?? null,
+  };
+
+  await supabase
+    .from("participant_payments")
+    .update({
+      receipt_ocr: ocr,
+      receipt_flags: flags,
+      receipt_analyzed_at: new Date().toISOString(),
+    })
+    .eq("id", paymentId);
+}
+
+/** Host: re-run AI analysis on a receipt. */
+export const analyzeReceipt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { payment_id: string }) =>
+    z.object({ payment_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: pay } = await supabase
+      .from("participant_payments")
+      .select("user_id, sessions:session_id(host_id)")
+      .eq("id", data.payment_id)
+      .single();
+    if (!pay) throw new Error("Payment not found");
+    const isHost = (pay as any).sessions?.host_id === userId;
+    const isOwner = pay.user_id === userId;
+    if (!isHost && !isOwner) throw new Error("Not allowed");
+    await analyzeReceiptInternal(supabase, data.payment_id);
+    const { data: refreshed } = await supabase
+      .from("participant_payments")
+      .select("*")
+      .eq("id", data.payment_id)
+      .single();
+    return refreshed;
   });
 
 /** Host: list all payment rows for a hosted session. */
