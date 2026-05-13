@@ -655,3 +655,11 @@ body.modal-open .leaflet-container * {
     animation: none !important;
   }
 }
+
+/* FAB barakah pulse — applies to the inner Link/anchor of the shared FAB */
+.barakah-fab-wrap a {
+  animation: barakah-fab-float 3.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .barakah-fab-wrap a { animation: none !important; }
+}
