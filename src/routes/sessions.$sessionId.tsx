@@ -278,8 +278,18 @@ export function SessionDetailPage() {
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       if (r?.status === "waitlist") {
         setJoinedScene("waitlist");
+      } else if ((s.fee_cents ?? 0) > 0) {
+        // Paid: stay on page, scroll to payment selector and pulse it.
+        setPaymentHighlight(true);
+        requestAnimationFrame(() => {
+          paymentSectionRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+        });
+        setTimeout(() => setPaymentHighlight(false), 2400);
       } else {
-        setJoinedScene("joined");
+        setJoinedScene("joined-free");
       }
     } catch (e: any) {
       // Roll back optimistic update.
