@@ -84,7 +84,7 @@ function SessionsPage() {
   const primaryTab: PrimaryTab = search.tab === "mine" ? "mine" : "nearby";
   const isMineTab = primaryTab === "mine";
   const subTab: MineSub | NearbySub = isMineTab
-    ? ((["active", "all"] as const).find((v) => v === search.sub) ?? "active")
+    ? ((["active", "hosting", "history"] as const).find((v) => v === search.sub) ?? "active")
     : ((["nearby", "trending"] as const).find((v) => v === search.sub) ?? "nearby");
   const setPrimaryTab = (t: PrimaryTab) => {
     void navigate({
