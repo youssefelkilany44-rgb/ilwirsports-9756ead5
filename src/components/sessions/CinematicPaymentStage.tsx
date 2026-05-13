@@ -302,18 +302,56 @@ export function CinematicPaymentStage({
                     Drop receipt here
                   </p>
                   <p className="text-[11px] text-mist">
-                    Screenshot · PNG / JPG / HEIC · up to 8 MB · keep amount and reference visible
+                    Screenshot · {ALLOWED_IMAGE_LABEL} · up to 8 MB · keep amount and reference visible
                   </p>
                 </div>
               )}
               <input
                 ref={inputRef}
                 type="file"
-                accept="image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif"
+                accept="image/png,image/jpeg,image/jpg"
                 className="hidden"
                 onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
               />
             </div>
+
+            {uploadError && (
+              <div
+                role="alert"
+                className="mt-3 flex items-start gap-2 rounded-2xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-[11px] text-destructive"
+              >
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{uploadError}</span>
+              </div>
+            )}
+
+            {uploadStep && (
+              <div className="mt-3 space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+                  <span>
+                    {uploadStep === "hashing"
+                      ? "Hashing receipt…"
+                      : uploadStep === "uploading"
+                        ? "Uploading securely…"
+                        : "AI verification scan…"}
+                  </span>
+                  <Loader2 className="h-3 w-3 animate-spin text-gold" />
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-card">
+                  <div
+                    className="h-full bg-gradient-emerald transition-all duration-500"
+                    style={{
+                      width:
+                        uploadStep === "hashing"
+                          ? "20%"
+                          : uploadStep === "uploading"
+                            ? "60%"
+                            : "92%",
+                    }}
+                  />
+                </div>
+              </div>
+            )}
 
             <textarea
               value={notes}
@@ -325,11 +363,17 @@ export function CinematicPaymentStage({
             />
 
             <button
-              disabled={!file}
+              disabled={!file || !!uploadStep}
               onClick={handleUpload}
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-3 text-[12px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft disabled:opacity-50"
             >
-              Send to host
+              {uploadStep ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Sending…
+                </>
+              ) : (
+                "Send to host"
+              )}
             </button>
           </motion.div>
         )}
