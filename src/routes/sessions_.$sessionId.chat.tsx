@@ -67,12 +67,13 @@ function ChatPage() {
   const [sessionTitle, setSessionTitle] = useState<string>("Session Chat");
   const [sessionMeta, setSessionMeta] = useState<{
     start_at: string | null;
+    end_at: string | null;
     venue_name: string | null;
     status: string | null;
     host_id: string | null;
     participants: number;
     isHost: boolean;
-  }>({ start_at: null, venue_name: null, status: null, host_id: null, participants: 0, isHost: false });
+  }>({ start_at: null, end_at: null, venue_name: null, status: null, host_id: null, participants: 0, isHost: false });
   const [participantList, setParticipantList] = useState<
     Array<{ user_id: string; display_name: string | null; avatar_url: string | null; isHost: boolean }>
   >([]);
