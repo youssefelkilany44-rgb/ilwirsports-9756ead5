@@ -247,9 +247,6 @@ export const submitReceipt = createServerFn({ method: "POST" })
  * Stores results in receipt_ocr, receipt_flags, receipt_analyzed_at.
  */
 async function analyzeReceiptInternal(supabase: any, paymentId: string) {
-  // Atomically claim this receipt for OCR. Returns false when another scan
-  // is already in progress (or when the caller is not host/owner) — in that
-  // case we silently skip rather than racing.
   const { data: claimed, error: claimErr } = await supabase.rpc(
     "claim_receipt_ocr",
     { _payment_id: paymentId },
@@ -259,6 +256,23 @@ async function analyzeReceiptInternal(supabase: any, paymentId: string) {
     return;
   }
   if (!claimed) return;
+
+  // Look up session for monitoring metadata.
+  const { data: payMeta } = await supabase
+    .from("participant_payments")
+    .select("session_id")
+    .eq("id", paymentId)
+    .single();
+  const sessionId = payMeta?.session_id ?? null;
+
+  await supabase.rpc("log_verification_event", {
+    _session_id: sessionId,
+    _payment_id: paymentId,
+    _kind: "ocr_started",
+    _severity: "info",
+    _message: null,
+    _metadata: {},
+  });
 
   try {
     await runAnalysis(supabase, paymentId);
@@ -272,6 +286,14 @@ async function analyzeReceiptInternal(supabase: any, paymentId: string) {
         receipt_ocr_error: msg.slice(0, 280),
       })
       .eq("id", paymentId);
+    await supabase.rpc("log_verification_event", {
+      _session_id: sessionId,
+      _payment_id: paymentId,
+      _kind: "ocr_failed",
+      _severity: "error",
+      _message: msg.slice(0, 400),
+      _metadata: {},
+    });
   }
 }
 
