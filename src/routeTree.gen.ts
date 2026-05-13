@@ -51,6 +51,7 @@ import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminImportVerifyRouteImport } from './routes/admin.import-verify'
 import { Route as AdminImportAuditRouteImport } from './routes/admin.import-audit'
+import { Route as AdminFunnelRouteImport } from './routes/admin.funnel'
 import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
@@ -281,6 +282,11 @@ const AdminImportAuditRoute = AdminImportAuditRouteImport.update({
   path: '/import-audit',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminFunnelRoute = AdminFunnelRouteImport.update({
+  id: '/funnel',
+  path: '/funnel',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminErrorsRoute = AdminErrorsRouteImport.update({
   id: '/errors',
   path: '/errors',
@@ -409,6 +415,7 @@ export interface FileRoutesByFullPath {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/errors': typeof AdminErrorsRoute
+  '/admin/funnel': typeof AdminFunnelRoute
   '/admin/import-audit': typeof AdminImportAuditRoute
   '/admin/import-verify': typeof AdminImportVerifyRoute
   '/admin/login': typeof AdminLoginRoute
@@ -470,6 +477,7 @@ export interface FileRoutesByTo {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/errors': typeof AdminErrorsRoute
+  '/admin/funnel': typeof AdminFunnelRoute
   '/admin/import-audit': typeof AdminImportAuditRoute
   '/admin/import-verify': typeof AdminImportVerifyRoute
   '/admin/login': typeof AdminLoginRoute
@@ -535,6 +543,7 @@ export interface FileRoutesById {
   '/_tabs/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/errors': typeof AdminErrorsRoute
+  '/admin/funnel': typeof AdminFunnelRoute
   '/admin/import-audit': typeof AdminImportAuditRoute
   '/admin/import-verify': typeof AdminImportVerifyRoute
   '/admin/login': typeof AdminLoginRoute
@@ -601,6 +610,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/errors'
+    | '/admin/funnel'
     | '/admin/import-audit'
     | '/admin/import-verify'
     | '/admin/login'
@@ -662,6 +672,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/errors'
+    | '/admin/funnel'
     | '/admin/import-audit'
     | '/admin/import-verify'
     | '/admin/login'
@@ -726,6 +737,7 @@ export interface FileRouteTypes {
     | '/_tabs/store'
     | '/admin/analytics'
     | '/admin/errors'
+    | '/admin/funnel'
     | '/admin/import-audit'
     | '/admin/import-verify'
     | '/admin/login'
@@ -1097,6 +1109,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminImportAuditRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/funnel': {
+      id: '/admin/funnel'
+      path: '/funnel'
+      fullPath: '/admin/funnel'
+      preLoaderRoute: typeof AdminFunnelRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/errors': {
       id: '/admin/errors'
       path: '/errors'
@@ -1265,6 +1284,7 @@ const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
 interface AdminRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminErrorsRoute: typeof AdminErrorsRoute
+  AdminFunnelRoute: typeof AdminFunnelRoute
   AdminImportAuditRoute: typeof AdminImportAuditRoute
   AdminImportVerifyRoute: typeof AdminImportVerifyRoute
   AdminLoginRoute: typeof AdminLoginRoute
@@ -1285,6 +1305,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminErrorsRoute: AdminErrorsRoute,
+  AdminFunnelRoute: AdminFunnelRoute,
   AdminImportAuditRoute: AdminImportAuditRoute,
   AdminImportVerifyRoute: AdminImportVerifyRoute,
   AdminLoginRoute: AdminLoginRoute,
