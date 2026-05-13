@@ -6,9 +6,9 @@
  * (session type × participant status × payment status) cell — so the QR pass
  * and session chat can never silently drift apart.
  *
- * The test seeds disposable rows inside a single transaction and rolls back
- * at the end (no test data persists). Skipped automatically when the
- * sandbox doesn't expose the managed Postgres env vars.
+ * Seeds disposable rows inside a single transaction and rolls back at the
+ * end (no test data persists). Skipped automatically when the sandbox
+ * doesn't expose the managed Postgres env vars.
  */
 import { describe, it, expect } from "vitest";
 import { execFileSync } from "node:child_process";
@@ -18,103 +18,132 @@ const d = HAS_DB ? describe : describe.skip;
 
 type Row = { scenario: string; unlocked: boolean; chat: boolean; expected: boolean };
 
+const SCENARIOS = [
+  "host",
+  "free_joined",
+  "free_attended",
+  "free_waitlist",
+  "paid_no_pay",
+  "paid_pending",
+  "paid_rejected",
+  "paid_approved",
+  "paid_waitlist",
+  "stranger",
+] as const;
+
+function pickUserIds(): { host: string; participant: string } {
+  // sessions.host_id and session_participants.user_id are FKs to auth.users.
+  // Pick two real ids from profiles (which mirrors auth.users).
+  const out = execFileSync(
+    "psql",
+    ["-tA", "-c", "SELECT id FROM public.profiles ORDER BY created_at LIMIT 2"],
+    { encoding: "utf8" },
+  )
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (out.length < 2) throw new Error("Need at least 2 profile ids to seed matrix");
+  return { host: out[0], participant: out[1] };
+}
+
 function runMatrix(): Row[] {
-  // One transactional psql invocation: seed → assert → rollback.
-  // We emit a CSV-ish line per scenario and parse it back in JS.
+  const { host, participant } = pickUserIds();
+
+  // One session per scenario (so a single participant row covers each cell).
+  // Wrapped in a single transaction with ROLLBACK at the end.
   const sql = `
 BEGIN;
 DO $$
 DECLARE
-  host_id uuid := gen_random_uuid();
-  free_sid uuid := gen_random_uuid();
-  paid_sid uuid := gen_random_uuid();
-  u_free_joined uuid := gen_random_uuid();
-  u_free_wait   uuid := gen_random_uuid();
-  u_free_attended uuid := gen_random_uuid();
-  u_paid_no_pay uuid := gen_random_uuid();
-  u_paid_pending uuid := gen_random_uuid();
-  u_paid_rejected uuid := gen_random_uuid();
-  u_paid_approved uuid := gen_random_uuid();
-  u_paid_wait uuid := gen_random_uuid();
-  u_stranger uuid := gen_random_uuid();
+  host_id uuid := '${host}';
+  participant_id uuid := '${participant}';
+  s_host uuid := gen_random_uuid();
+  s_fj   uuid := gen_random_uuid();
+  s_fa   uuid := gen_random_uuid();
+  s_fw   uuid := gen_random_uuid();
+  s_pn   uuid := gen_random_uuid();
+  s_pp   uuid := gen_random_uuid();
+  s_pr   uuid := gen_random_uuid();
+  s_pa   uuid := gen_random_uuid();
+  s_pw   uuid := gen_random_uuid();
+  s_str  uuid := gen_random_uuid();
+  stranger_uid uuid := gen_random_uuid();
 BEGIN
-  INSERT INTO public.sessions (id, host_id, title, start_at, end_at, capacity, fee_cents, currency, visibility, status, sport_id)
+  -- Free sessions
+  INSERT INTO public.sessions (id, host_id, title, start_at, end_at, capacity, fee_cents, currency, visibility, status)
   VALUES
-    (free_sid, host_id, 'rls-test-free', now() + interval '1 day', now() + interval '1 day 1 hour', 10, 0, 'MYR', 'public', 'scheduled', NULL),
-    (paid_sid, host_id, 'rls-test-paid', now() + interval '1 day', now() + interval '1 day 1 hour', 10, 1500, 'MYR', 'public', 'scheduled', NULL);
+    (s_host, host_id, 'rls-host', now()+interval '1d', now()+interval '1d 1h', 10, 0, 'MYR', 'public', 'scheduled'),
+    (s_fj,   host_id, 'rls-fj',   now()+interval '1d', now()+interval '1d 1h', 10, 0, 'MYR', 'public', 'scheduled'),
+    (s_fa,   host_id, 'rls-fa',   now()+interval '1d', now()+interval '1d 1h', 10, 0, 'MYR', 'public', 'scheduled'),
+    (s_fw,   host_id, 'rls-fw',   now()+interval '1d', now()+interval '1d 1h', 10, 0, 'MYR', 'public', 'scheduled'),
+    (s_pn,   host_id, 'rls-pn',   now()+interval '1d', now()+interval '1d 1h', 10, 1500, 'MYR', 'public', 'scheduled'),
+    (s_pp,   host_id, 'rls-pp',   now()+interval '1d', now()+interval '1d 1h', 10, 1500, 'MYR', 'public', 'scheduled'),
+    (s_pr,   host_id, 'rls-pr',   now()+interval '1d', now()+interval '1d 1h', 10, 1500, 'MYR', 'public', 'scheduled'),
+    (s_pa,   host_id, 'rls-pa',   now()+interval '1d', now()+interval '1d 1h', 10, 1500, 'MYR', 'public', 'scheduled'),
+    (s_pw,   host_id, 'rls-pw',   now()+interval '1d', now()+interval '1d 1h', 10, 1500, 'MYR', 'public', 'scheduled'),
+    (s_str,  host_id, 'rls-str',  now()+interval '1d', now()+interval '1d 1h', 10, 1500, 'MYR', 'public', 'scheduled');
 
   INSERT INTO public.session_participants (session_id, user_id, status) VALUES
-    (free_sid, u_free_joined,   'joined'),
-    (free_sid, u_free_wait,     'waitlist'),
-    (free_sid, u_free_attended, 'attended'),
-    (paid_sid, u_paid_no_pay,   'joined'),
-    (paid_sid, u_paid_pending,  'joined'),
-    (paid_sid, u_paid_rejected, 'joined'),
-    (paid_sid, u_paid_approved, 'joined'),
-    (paid_sid, u_paid_wait,     'waitlist');
+    (s_fj, participant_id, 'joined'),
+    (s_fa, participant_id, 'attended'),
+    (s_fw, participant_id, 'waitlist'),
+    (s_pn, participant_id, 'joined'),
+    (s_pp, participant_id, 'joined'),
+    (s_pr, participant_id, 'joined'),
+    (s_pa, participant_id, 'joined'),
+    (s_pw, participant_id, 'waitlist');
 
   INSERT INTO public.participant_payments (session_id, user_id, method, status) VALUES
-    (paid_sid, u_paid_pending,  'receipt', 'pending'),
-    (paid_sid, u_paid_rejected, 'receipt', 'rejected'),
-    (paid_sid, u_paid_approved, 'receipt', 'approved');
+    (s_pp, participant_id, 'receipt', 'pending'),
+    (s_pr, participant_id, 'receipt', 'rejected'),
+    (s_pa, participant_id, 'receipt', 'approved');
 
-  -- Emit one row per scenario: scenario|unlocked|chat|expected
   RAISE NOTICE 'ROW=host|%|%|true',
-    public.is_session_unlocked(paid_sid, host_id),
-    public.can_access_session_chat(paid_sid, host_id);
+    public.is_session_unlocked(s_host, host_id),
+    public.can_access_session_chat(s_host, host_id);
   RAISE NOTICE 'ROW=free_joined|%|%|true',
-    public.is_session_unlocked(free_sid, u_free_joined),
-    public.can_access_session_chat(free_sid, u_free_joined);
+    public.is_session_unlocked(s_fj, participant_id),
+    public.can_access_session_chat(s_fj, participant_id);
   RAISE NOTICE 'ROW=free_attended|%|%|true',
-    public.is_session_unlocked(free_sid, u_free_attended),
-    public.can_access_session_chat(free_sid, u_free_attended);
+    public.is_session_unlocked(s_fa, participant_id),
+    public.can_access_session_chat(s_fa, participant_id);
   RAISE NOTICE 'ROW=free_waitlist|%|%|false',
-    public.is_session_unlocked(free_sid, u_free_wait),
-    public.can_access_session_chat(free_sid, u_free_wait);
+    public.is_session_unlocked(s_fw, participant_id),
+    public.can_access_session_chat(s_fw, participant_id);
   RAISE NOTICE 'ROW=paid_no_pay|%|%|false',
-    public.is_session_unlocked(paid_sid, u_paid_no_pay),
-    public.can_access_session_chat(paid_sid, u_paid_no_pay);
+    public.is_session_unlocked(s_pn, participant_id),
+    public.can_access_session_chat(s_pn, participant_id);
   RAISE NOTICE 'ROW=paid_pending|%|%|false',
-    public.is_session_unlocked(paid_sid, u_paid_pending),
-    public.can_access_session_chat(paid_sid, u_paid_pending);
+    public.is_session_unlocked(s_pp, participant_id),
+    public.can_access_session_chat(s_pp, participant_id);
   RAISE NOTICE 'ROW=paid_rejected|%|%|false',
-    public.is_session_unlocked(paid_sid, u_paid_rejected),
-    public.can_access_session_chat(paid_sid, u_paid_rejected);
+    public.is_session_unlocked(s_pr, participant_id),
+    public.can_access_session_chat(s_pr, participant_id);
   RAISE NOTICE 'ROW=paid_approved|%|%|true',
-    public.is_session_unlocked(paid_sid, u_paid_approved),
-    public.can_access_session_chat(paid_sid, u_paid_approved);
+    public.is_session_unlocked(s_pa, participant_id),
+    public.can_access_session_chat(s_pa, participant_id);
   RAISE NOTICE 'ROW=paid_waitlist|%|%|false',
-    public.is_session_unlocked(paid_sid, u_paid_wait),
-    public.can_access_session_chat(paid_sid, u_paid_wait);
+    public.is_session_unlocked(s_pw, participant_id),
+    public.can_access_session_chat(s_pw, participant_id);
   RAISE NOTICE 'ROW=stranger|%|%|false',
-    public.is_session_unlocked(paid_sid, u_stranger),
-    public.can_access_session_chat(paid_sid, u_stranger);
+    public.is_session_unlocked(s_str, stranger_uid),
+    public.can_access_session_chat(s_str, stranger_uid);
 END $$;
 ROLLBACK;
 `;
-  const out = execFileSync("psql", ["-v", "ON_ERROR_STOP=1", "-q", "-c", sql], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  // psql writes RAISE NOTICE to stderr — we re-route by capturing both.
-  const combined = out + (execFileSync("true", [], { encoding: "utf8" }) || "");
-  // Re-run through stderr capture (execFileSync above only returns stdout).
-  // Easiest: rerun and merge — but to avoid double-seeding cost, parse stdout
-  // first; if empty, fall back to the second invocation that captures stderr.
-  const lines = combined.split("\n").filter((l) => l.includes("ROW="));
-  if (lines.length === 0) {
-    // psql emits NOTICE on stderr — re-run with stderr merged into stdout.
-    const merged = execFileSync(
-      "bash",
-      ["-c", `psql -v ON_ERROR_STOP=1 -q -c ${JSON.stringify(sql)} 2>&1`],
-      { encoding: "utf8" },
-    );
-    for (const l of merged.split("\n")) {
-      if (l.includes("ROW=")) lines.push(l);
-    }
+
+  // psql writes RAISE NOTICE to stderr — merge it into stdout via bash.
+  const merged = execFileSync(
+    "bash",
+    ["-c", `psql -v ON_ERROR_STOP=1 -q -c ${JSON.stringify(sql)} 2>&1`],
+    { encoding: "utf8" },
+  );
+  if (/^ERROR:/m.test(merged)) {
+    throw new Error(`psql seeding failed:\n${merged}`);
   }
+  const lines = merged.split("\n").filter((l) => l.includes("ROW="));
   return lines.map((line) => {
-    const m = line.match(/ROW=([^|]+)\|([tf]|true|false)\|([tf]|true|false)\|(true|false)/);
+    const m = line.match(/ROW=([a-z_]+)\|([tf]|true|false)\|([tf]|true|false)\|(true|false)/);
     if (!m) throw new Error(`Unparseable line: ${line}`);
     const toBool = (v: string) => v === "t" || v === "true";
     return {
@@ -129,34 +158,13 @@ ROLLBACK;
 d("session unlock matrix (DB-backed)", () => {
   const rows = runMatrix();
 
-  it("seeded all 10 scenarios", () => {
-    expect(rows.map((r) => r.scenario)).toEqual([
-      "host",
-      "free_joined",
-      "free_attended",
-      "free_waitlist",
-      "paid_no_pay",
-      "paid_pending",
-      "paid_rejected",
-      "paid_approved",
-      "paid_waitlist",
-      "stranger",
-    ]);
+  it("seeded all matrix scenarios", () => {
+    expect(rows.map((r) => r.scenario).sort()).toEqual([...SCENARIOS].sort());
   });
 
-  it.each([
-    "host",
-    "free_joined",
-    "free_attended",
-    "free_waitlist",
-    "paid_no_pay",
-    "paid_pending",
-    "paid_rejected",
-    "paid_approved",
-    "paid_waitlist",
-    "stranger",
-  ])("[%s] unlock matches expected", (name) => {
+  it.each(SCENARIOS)("[%s] unlock matches expected", (name) => {
     const row = rows.find((r) => r.scenario === name)!;
+    expect(row, `missing scenario ${name}`).toBeTruthy();
     expect(row.unlocked).toBe(row.expected);
   });
 
