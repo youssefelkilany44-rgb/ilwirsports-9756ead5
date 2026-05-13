@@ -72,6 +72,7 @@ function isSuspicious(
     return true;
   if (row.receipt_hash && hashCounts && (hashCounts.get(row.receipt_hash) ?? 0) > 1)
     return true;
+  if (row.receipt_flags?.suspicious) return true;
   return false;
 }
 
