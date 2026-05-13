@@ -3,7 +3,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, MapPin, Search, Users2, X as XIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronRight,
+  Loader2,
+  MapPin,
+  MapPinOff,
+  Search,
+  Users2,
+  X as XIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { listNearbySessions } from "@/lib/sessions.functions";
@@ -19,10 +28,12 @@ import {
 
 /**
  * Fullscreen premium session discovery map. Opens from the Sessions page
- * map button. Uses a dark CartoDB tile theme, emerald + gold pins, a
- * floating top overlay (back, search, quick chips), pin tap → floating
- * mini session card, and a draggable bottom sheet of nearby results
- * synced with the map.
+ * map button. Dark CartoDB tiles, emerald + gold pins, floating top
+ * overlay (back, search, quick chips), pin tap → floating mini session
+ * card, draggable bottom sheet of nearby results synced with the map
+ * (search, sport chips, Active today toggle), infinite scroll inside
+ * the sheet, polished loading/empty states, and graceful manual
+ * location fallback when geolocation is denied or unavailable.
  */
 export const Route = createFileRoute("/sessions/map")({
   beforeLoad: async () => {
@@ -55,6 +66,9 @@ function SessionsMapPage() {
     if (geo.status === "idle") geo.request();
   }, [geo]);
 
+  const geoBlocked = geo.status === "denied" || geo.status === "unavailable";
+  const geoReady = geo.lat != null && geo.lng != null;
+
   const { data: sports } = useQuery({
     queryKey: ["sports"],
     queryFn: withAuthFallbackArray<{ id: string; name: string; slug: string }>(async () => {
@@ -69,8 +83,17 @@ function SessionsMapPage() {
   });
 
   const fetchNearby = useServerFn(listNearbySessions);
-  const { data, isLoading } = useInfiniteQuery({
-    queryKey: ["nearby-sessions-map", { sportId, when, query, lat: geo.lat, lng: geo.lng }],
+  const {
+    data,
+    isLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: [
+      "nearby-sessions-map",
+      { sportId, when, query, lat: geo.lat, lng: geo.lng },
+    ],
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) =>
       (await fetchNearby({
@@ -82,11 +105,12 @@ function SessionsMapPage() {
           fee: "any",
           when,
           query: query || null,
-          limit: 60,
+          limit: 30,
           cursor: pageParam,
         },
       })) as any,
     getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
+    enabled: geoReady,
     placeholderData: (prev) => prev,
     staleTime: 30_000,
   });
@@ -114,6 +138,14 @@ function SessionsMapPage() {
     () => ({ lat: geo.lat ?? 1.3521, lng: geo.lng ?? 103.8198 }),
     [geo.lat, geo.lng],
   );
+
+  const filtersActive =
+    query.trim().length > 0 || sportId !== null || when !== "any";
+  const resetFilters = () => {
+    setQuery("");
+    setSportId(null);
+    setWhen("any");
+  };
 
   return (
     <motion.div
@@ -154,6 +186,16 @@ function SessionsMapPage() {
               placeholder="Search nearby…"
               className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
             />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+                className="rounded-full p-1 text-mist hover:text-pearl"
+              >
+                <XIcon className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -172,9 +214,16 @@ function SessionsMapPage() {
             />
           ))}
         </div>
+
+        {/* Geolocation denied/unavailable banner with manual fallback */}
+        {geoBlocked && !geoReady && (
+          <ManualLocationBanner
+            onPick={(lat, lng) => geo.set(lat, lng)}
+          />
+        )}
       </div>
 
-      {/* Floating mini card on pin tap */}
+      {/* Floating mini card on pin tap — entire card taps through to detail */}
       <AnimatePresence>
         {selected && (
           <motion.div
@@ -182,56 +231,67 @@ function SessionsMapPage() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.97 }}
             transition={transitions.springSoft}
-            className="absolute left-1/2 top-1/2 z-20 w-[280px] -translate-x-1/2 -translate-y-[140%] rounded-2xl bg-[var(--surface-glass)] p-4 backdrop-blur-2xl hairline-soft shadow-[0_24px_60px_-20px_rgba(0,0,0,0.7)]"
+            className="absolute left-1/2 top-1/2 z-20 w-[280px] -translate-x-1/2 -translate-y-[140%]"
           >
-            <button
-              type="button"
-              onClick={() => setSelected(null)}
-              className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full text-mist hover:text-pearl"
-              aria-label="Close"
-            >
-              <XIcon className="h-3.5 w-3.5" />
-            </button>
-            <p className="pr-6 font-display text-base font-semibold text-pearl">
-              {selected.title}
-            </p>
-            <p className="mt-0.5 text-[11px] uppercase tracking-[0.16em] text-emerald-glow">
-              {selected.sports?.name ?? selected.sport_name ?? "Session"}
-            </p>
-            <div className="mt-3 flex items-center gap-3 text-[11px] text-mist">
-              <span className="inline-flex items-center gap-1">
-                <Users2 className="h-3 w-3" />
-                {selected.joined_count ?? 0}/{selected.capacity ?? "—"}
-              </span>
-              {selected.distance_km != null && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3 w-3" />
-                  {selected.distance_km.toFixed(1)} km
+            <div className="relative rounded-2xl bg-[var(--surface-glass)] p-4 backdrop-blur-2xl hairline-soft shadow-[0_24px_60px_-20px_rgba(0,0,0,0.7)]">
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                className="absolute right-2 top-2 z-10 grid h-7 w-7 place-items-center rounded-full text-mist hover:text-pearl"
+                aria-label="Close"
+              >
+                <XIcon className="h-3.5 w-3.5" />
+              </button>
+              <Link
+                to="/sessions/$sessionId"
+                params={{ sessionId: selected.id }}
+                aria-label={`Open ${selected.title}`}
+                className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow rounded-xl"
+              >
+                <p className="pr-6 font-display text-base font-semibold text-pearl">
+                  {selected.title}
+                </p>
+                <p className="mt-0.5 text-[11px] uppercase tracking-[0.16em] text-emerald-glow">
+                  {selected.sports?.name ?? selected.sport_name ?? "Session"}
+                </p>
+                <div className="mt-3 flex items-center gap-3 text-[11px] text-mist">
+                  <span className="inline-flex items-center gap-1">
+                    <Users2 className="h-3 w-3" />
+                    {selected.joined_count ?? 0}/{selected.capacity ?? "—"}
+                  </span>
+                  {selected.distance_km != null && (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3 w-3" />
+                      {selected.distance_km.toFixed(1)} km
+                    </span>
+                  )}
+                  <span>{formatTime(selected.start_at)}</span>
+                </div>
+                <span className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm">
+                  View session <ChevronRight className="h-3 w-3" />
                 </span>
-              )}
-              <span>{formatTime(selected.start_at)}</span>
+              </Link>
             </div>
-            <Link
-              to="/sessions/$sessionId"
-              params={{ sessionId: selected.id }}
-              className="mt-3 inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm"
-            >
-              Quick join
-            </Link>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Bottom sheet */}
+      {/* Bottom sheet — synced with map filters, infinite scroll, polished states */}
       <BottomSheet
         snap={sheetSnap}
         onSnapChange={setSheetSnap}
         sessions={sessions}
         isLoading={isLoading}
-        onPick={(s) => {
+        isFetchingNextPage={isFetchingNextPage}
+        hasNextPage={!!hasNextPage}
+        onLoadMore={() => fetchNextPage()}
+        onPickPin={(s) => {
           setSelected(s);
-          setSheetSnap("peek");
         }}
+        filtersActive={filtersActive}
+        onResetFilters={resetFilters}
+        geoReady={geoReady}
+        geoBlocked={geoBlocked}
       />
     </motion.div>
   );
@@ -275,6 +335,112 @@ function formatTime(iso?: string | null) {
   }
 }
 
+/**
+ * Banner shown when browser geolocation is denied or unavailable.
+ * Offers a city search (Nominatim forward geocode) plus a one-tap
+ * fallback to a sensible default city center so the map stays usable.
+ */
+function ManualLocationBanner({
+  onPick,
+}: {
+  onPick: (lat: number, lng: number) => void;
+}) {
+  const [city, setCity] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const search = async () => {
+    const q = city.trim();
+    if (!q) return;
+    setSearching(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`,
+        { headers: { Accept: "application/json" } },
+      );
+      if (!res.ok) throw new Error(String(res.status));
+      const json = (await res.json()) as Array<{ lat: string; lon: string }>;
+      const hit = json[0];
+      if (!hit) {
+        setError("No place matched that name.");
+        return;
+      }
+      onPick(parseFloat(hit.lat), parseFloat(hit.lon));
+    } catch {
+      setError("Couldn't look that up. Try a different city.");
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  return (
+    <div className="pointer-events-auto rounded-2xl bg-[var(--surface-glass)] p-3 backdrop-blur-xl hairline-soft">
+      <div className="flex items-start gap-2.5">
+        <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-core/10 text-emerald-glow">
+          <MapPinOff className="h-3.5 w-3.5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[12px] font-semibold text-pearl">
+            Location is off
+          </p>
+          <p className="mt-0.5 text-[11px] text-mist">
+            Type a city to center the map, or use a default below.
+          </p>
+        </div>
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          search();
+        }}
+        className="mt-2 flex items-center gap-2"
+      >
+        <input
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          placeholder="e.g. Singapore"
+          aria-label="City"
+          className="h-9 flex-1 rounded-full bg-card/70 px-3.5 text-[12px] text-pearl placeholder:text-mist hairline-soft focus:outline-none focus:ring-1 focus:ring-emerald-glow"
+        />
+        <button
+          type="submit"
+          disabled={searching || !city.trim()}
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] text-onyx glow-emerald-sm disabled:opacity-50"
+          aria-label="Find city"
+        >
+          {searching ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Search className="h-3.5 w-3.5" />
+          )}
+        </button>
+      </form>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {DEFAULT_CITIES.map((c) => (
+          <button
+            key={c.label}
+            type="button"
+            onClick={() => onPick(c.lat, c.lng)}
+            className="rounded-full bg-card/60 px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-mist hairline-soft hover:text-pearl"
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+      {error && (
+        <p className="mt-1.5 text-[11px] text-rose-400/90">{error}</p>
+      )}
+    </div>
+  );
+}
+
+const DEFAULT_CITIES: Array<{ label: string; lat: number; lng: number }> = [
+  { label: "Singapore", lat: 1.3521, lng: 103.8198 },
+  { label: "Kuala Lumpur", lat: 3.139, lng: 101.6869 },
+  { label: "Jakarta", lat: -6.2088, lng: 106.8456 },
+];
+
 /** Dark luxury Leaflet map. Lazy-imports leaflet on the client only. */
 function DarkLeafletMap({
   center,
@@ -310,6 +476,8 @@ function DarkLeafletMap({
             subdomains: "abcd",
           },
         ).addTo(mapRef.current);
+      } else {
+        mapRef.current.setView([center.lat, center.lng], mapRef.current.getZoom());
       }
       if (layerRef.current) layerRef.current.clearLayers();
       layerRef.current = L.layerGroup().addTo(mapRef.current);
@@ -354,19 +522,33 @@ function DarkLeafletMap({
   );
 }
 
-/** Draggable bottom sheet with three snap points. */
+/** Draggable bottom sheet with three snap points + infinite scroll. */
 function BottomSheet({
   snap,
   onSnapChange,
   sessions,
   isLoading,
-  onPick,
+  isFetchingNextPage,
+  hasNextPage,
+  onLoadMore,
+  onPickPin,
+  filtersActive,
+  onResetFilters,
+  geoReady,
+  geoBlocked,
 }: {
   snap: "peek" | "mid" | "full";
   onSnapChange: (s: "peek" | "mid" | "full") => void;
   sessions: any[];
   isLoading: boolean;
-  onPick: (s: any) => void;
+  isFetchingNextPage: boolean;
+  hasNextPage: boolean;
+  onLoadMore: () => void;
+  onPickPin: (s: any) => void;
+  filtersActive: boolean;
+  onResetFilters: () => void;
+  geoReady: boolean;
+  geoBlocked: boolean;
 }) {
   const [vh, setVh] = useState(0);
   useEffect(() => {
@@ -380,6 +562,23 @@ function BottomSheet({
     [vh],
   );
   const h = heights[snap];
+
+  // Infinite-scroll sentinel inside the scrollable content.
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!sentinelRef.current || !hasNextPage || isFetchingNextPage) return;
+    const el = sentinelRef.current;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) onLoadMore();
+      },
+      { rootMargin: "200px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasNextPage, isFetchingNextPage, onLoadMore, sessions.length]);
+
+  const showWaitingForLocation = !geoReady && !geoBlocked;
 
   return (
     <motion.div
@@ -407,57 +606,166 @@ function BottomSheet({
         </span>
       </button>
       <div className="mt-3 h-[calc(100%-56px)] overflow-y-auto px-4 pb-[max(env(safe-area-inset-bottom),16px)]">
-        {isLoading && sessions.length === 0 ? (
-          <div className="space-y-2">
+        {showWaitingForLocation ? (
+          <div className="space-y-2" aria-busy="true">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-20 animate-pulse rounded-2xl bg-card/60" />
+              <div
+                key={i}
+                className="h-20 animate-pulse rounded-2xl bg-card/60"
+                style={{ animationDelay: `${i * 80}ms` }}
+              />
+            ))}
+            <p className="pt-2 text-center text-[11px] uppercase tracking-[0.18em] text-mist">
+              Locating you…
+            </p>
+          </div>
+        ) : isLoading && sessions.length === 0 ? (
+          <div className="space-y-2" aria-busy="true">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-20 animate-pulse rounded-2xl bg-card/60"
+                style={{ animationDelay: `${i * 80}ms` }}
+              />
             ))}
           </div>
         ) : sessions.length === 0 ? (
-          <div className="grid place-items-center px-4 py-12 text-center">
-            <p className="font-display text-base font-semibold text-pearl">
-              No nearby sessions tonight.
-            </p>
-            <p className="mt-1 text-[12px] text-mist">
-              Start one and bring athletes together.
-            </p>
-            <Link
-              to="/sessions/new"
-              className="mt-4 inline-flex rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-5 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm"
-            >
-              Host a session
-            </Link>
-          </div>
+          <EmptyMapState
+            filtersActive={filtersActive}
+            onResetFilters={onResetFilters}
+            geoBlocked={geoBlocked && !geoReady}
+          />
         ) : (
           <ul className="space-y-2">
             {sessions.map((s) => (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  onClick={() => onPick(s)}
-                  className="w-full rounded-2xl bg-card/60 p-3 text-left transition hover:bg-card active:scale-[0.99]"
+              <li key={s.id} className="relative">
+                <Link
+                  to="/sessions/$sessionId"
+                  params={{ sessionId: s.id }}
+                  className="block w-full rounded-2xl bg-card/60 p-3 text-left transition hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+                  aria-label={`Open ${s.title}`}
                 >
-                  <p className="line-clamp-1 font-display text-sm font-semibold text-pearl">
-                    {s.title}
-                  </p>
-                  <div className="mt-1 flex items-center gap-3 text-[11px] text-mist">
-                    <span className="text-emerald-glow">
-                      {s.sports?.name ?? "Session"}
-                    </span>
-                    <span>{formatTime(s.start_at)}</span>
-                    {s.distance_km != null && (
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3 w-3" />
-                        {s.distance_km.toFixed(1)} km
-                      </span>
-                    )}
+                  <div className="flex items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-1 font-display text-sm font-semibold text-pearl">
+                        {s.title}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-mist">
+                        <span className="text-emerald-glow">
+                          {s.sports?.name ?? "Session"}
+                        </span>
+                        <span>{formatTime(s.start_at)}</span>
+                        {s.distance_km != null && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3 w-3" />
+                            {s.distance_km.toFixed(1)} km
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1">
+                          <Users2 className="h-3 w-3" />
+                          {s.joined_count ?? 0}/{s.capacity ?? "—"}
+                        </span>
+                      </div>
+                    </div>
+                    <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-mist" />
                   </div>
-                </button>
+                </Link>
+                {/* Tap the small map icon to preview on the map without leaving */}
+                {s.lat != null && s.lng != null && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPickPin(s);
+                      onSnapChange("peek");
+                    }}
+                    aria-label={`Show ${s.title} on map`}
+                    className="absolute right-10 top-3 grid h-7 w-7 place-items-center rounded-full bg-card/80 text-mist hairline-soft hover:text-emerald-glow"
+                  >
+                    <MapPin className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </li>
             ))}
+            <div
+              ref={sentinelRef}
+              className="flex h-12 items-center justify-center"
+              aria-live="polite"
+              aria-busy={isFetchingNextPage}
+            >
+              {isFetchingNextPage ? (
+                <span className="inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-mist">
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Loading more
+                </span>
+              ) : !hasNextPage && sessions.length > 0 ? (
+                <span className="text-[10px] uppercase tracking-[0.3em] text-mist">
+                  End of list
+                </span>
+              ) : null}
+            </div>
           </ul>
         )}
       </div>
     </motion.div>
+  );
+}
+
+function EmptyMapState({
+  filtersActive,
+  onResetFilters,
+  geoBlocked,
+}: {
+  filtersActive: boolean;
+  onResetFilters: () => void;
+  geoBlocked: boolean;
+}) {
+  if (geoBlocked) {
+    return (
+      <div className="grid place-items-center px-4 py-12 text-center">
+        <p className="font-display text-base font-semibold text-pearl">
+          Set a location to discover sessions
+        </p>
+        <p className="mt-1 max-w-xs text-[12px] text-mist">
+          We need a starting point to find games near you. Pick a city above
+          to get started.
+        </p>
+      </div>
+    );
+  }
+  if (filtersActive) {
+    return (
+      <div className="grid place-items-center px-4 py-12 text-center">
+        <p className="font-display text-base font-semibold text-pearl">
+          No sessions match these filters
+        </p>
+        <p className="mt-1 max-w-xs text-[12px] text-mist">
+          Try clearing the search or chip filters to see more nearby games.
+        </p>
+        <button
+          type="button"
+          onClick={onResetFilters}
+          className="mt-4 inline-flex rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-5 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm"
+        >
+          Reset filters
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="grid place-items-center px-4 py-12 text-center">
+      <p className="font-display text-base font-semibold text-pearl">
+        No nearby sessions tonight.
+      </p>
+      <p className="mt-1 max-w-xs text-[12px] text-mist">
+        Start one and bring athletes together.
+      </p>
+      <Link
+        to="/sessions/new"
+        className="mt-4 inline-flex rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-5 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm"
+      >
+        Host a session
+      </Link>
+    </div>
   );
 }
