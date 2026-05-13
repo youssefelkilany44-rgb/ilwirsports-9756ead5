@@ -628,26 +628,40 @@ export function PremiumSessionCard({
           </div>
         </div>
 
-        {/* Primary CTA — full-width, gold, navigates to detail */}
-        <motion.button
-          type="button"
-          onClick={handleJoinNav}
-          whileTap={{ scale: 0.97 }}
-          transition={transitions.spring}
-          className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 overflow-hidden rounded-full text-[12px] font-bold uppercase tracking-[0.22em]"
-          style={{
-            background: full
-              ? "linear-gradient(135deg, oklch(0.65 0.20 25), oklch(0.78 0.18 22))"
-              : "var(--gradient-gold)",
-            color: full ? "white" : "oklch(0.18 0.02 80)",
-            boxShadow: full
-              ? "0 12px 32px -12px oklch(0.65 0.20 25 / 0.6)"
-              : "0 12px 32px -12px color-mix(in oklab, var(--gold) 60%, transparent)",
-          }}
-          aria-label={ctaLabel}
-        >
-          {ctaLabel}
-        </motion.button>
+        {/* Primary CTA — full-width, gold, navigates to detail.
+            For past/cancelled sessions, render a disabled label instead. */}
+        {isPast ? (
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            aria-label={s.status === "cancelled" ? "Session cancelled" : "Session ended"}
+            onClick={stop}
+            className="mt-4 inline-flex h-11 w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-full bg-zinc-700/50 text-[12px] font-bold uppercase tracking-[0.22em] text-zinc-300 ring-1 ring-zinc-600/40"
+          >
+            {s.status === "cancelled" ? "Cancelled" : "Session ended"}
+          </button>
+        ) : (
+          <motion.button
+            type="button"
+            onClick={handleJoinNav}
+            whileTap={{ scale: 0.97 }}
+            transition={transitions.spring}
+            className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 overflow-hidden rounded-full text-[12px] font-bold uppercase tracking-[0.22em]"
+            style={{
+              background: full
+                ? "linear-gradient(135deg, oklch(0.65 0.20 25), oklch(0.78 0.18 22))"
+                : "var(--gradient-gold)",
+              color: full ? "white" : "oklch(0.18 0.02 80)",
+              boxShadow: full
+                ? "0 12px 32px -12px oklch(0.65 0.20 25 / 0.6)"
+                : "0 12px 32px -12px color-mix(in oklab, var(--gold) 60%, transparent)",
+            }}
+            aria-label={ctaLabel}
+          >
+            {ctaLabel}
+          </motion.button>
+        )}
 
       </div>
     </motion.div>
