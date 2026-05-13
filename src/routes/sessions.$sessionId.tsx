@@ -243,7 +243,13 @@ export function SessionDetailPage() {
     return <SessionDetailUnavailable message={reason} />;
   }
 
+  const joinInFlightRef = useRef(false);
   async function doJoin() {
+    // Reentrance guard: prevents double-fire of join_attempt/join_success when
+    // realtime invalidations or rapid taps re-enter doJoin before the first
+    // call resolves.
+    if (joinInFlightRef.current) return;
+    joinInFlightRef.current = true;
     setShowDua(false);
     setActing(true);
     const flow = (s.fee_cents ?? 0) > 0 ? "paid" : "free";
@@ -252,6 +258,8 @@ export function SessionDetailPage() {
       flow,
       fee_cents: s.fee_cents ?? 0,
       capacity_left: Math.max(0, (s.capacity ?? 0) - joinedCount),
+      __dedupe_key: `${sessionId}:${flow}`,
+      __dedupe_ms: 3000,
     });
     // Optimistic: add a synthetic participant immediately so the capacity bar
     // and CTA flip before the network round-trip resolves.
