@@ -50,7 +50,14 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
     }
 
     const isFree = !sess.fee_cents || sess.fee_cents === 0;
-    let unlocked = isFree;
+
+    // Source-of-truth unlock predicate (shared with chat RLS via
+    // public.can_access_session_chat → public.is_session_unlocked).
+    const { data: unlockedRpc } = await supabase.rpc("is_session_unlocked", {
+      _session_id: data.session_id,
+      _user_id: userId,
+    });
+    let unlocked = !!unlockedRpc;
     let reason:
       | "free"
       | "approved"
@@ -67,16 +74,12 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
         .eq("user_id", userId)
         .maybeSingle();
       if (!pay) {
-        unlocked = false;
         reason = "no_payment";
       } else if (pay.status === "approved") {
-        unlocked = true;
         reason = "approved";
       } else if (pay.method === "venue") {
-        unlocked = false;
         reason = "pay_at_venue_pending";
       } else {
-        unlocked = false;
         reason = "pending_payment";
       }
     }
