@@ -663,3 +663,107 @@ body.modal-open .leaflet-container * {
 @media (prefers-reduced-motion: reduce) {
   .barakah-fab-wrap a { animation: none !important; }
 }
+
+/* ============================================================
+   Barakah intensity presets — drive shared CSS vars from
+   data-barakah-intensity on the AppShell root.
+   ============================================================ */
+[data-barakah-intensity="off"] {
+  --bk-card-glow-soft: var(--glow-emerald-sm);
+  --bk-card-glow-strong: var(--glow-emerald-md);
+  --bk-card-anim-dur: 5.2s;
+  --bk-shine-opacity: 0;
+}
+[data-barakah-intensity="subtle"] {
+  --bk-card-glow-soft: var(--glow-emerald-sm);
+  --bk-card-glow-strong: var(--glow-emerald-md);
+  --bk-card-anim-dur: 6s;
+  --bk-shine-opacity: 0.35;
+}
+[data-barakah-intensity="standard"] {
+  --bk-card-glow-soft: var(--barakah-glow-soft);
+  --bk-card-glow-strong: var(--barakah-glow-strong);
+  --bk-card-anim-dur: 4.4s;
+  --bk-shine-opacity: 0.7;
+}
+[data-barakah-intensity="cinematic"] {
+  --bk-card-glow-soft: var(--barakah-glow-soft);
+  --bk-card-glow-strong: var(--barakah-glow-strong);
+  --bk-card-anim-dur: 3.2s;
+  --bk-shine-opacity: 1;
+}
+
+/* Apply scaled glow + duration on cards via the unified preset vars */
+[data-barakah-scope="sessions"][data-barakah="on"] [data-testid="premium-session-card"] {
+  animation: barakah-breathe-border var(--bk-card-anim-dur, 4.4s) ease-in-out infinite;
+}
+[data-barakah-scope="sessions"][data-barakah="on"] [data-testid="premium-session-card"][data-host="true"],
+[data-barakah-scope="sessions"][data-barakah="on"] [data-testid="premium-session-card"][data-state="live"] {
+  animation-duration: calc(var(--bk-card-anim-dur, 4.4s) * 0.75);
+}
+
+/* Scale the search shine opacity with intensity */
+[data-barakah-scope="sessions"][data-barakah="on"] .barakah-shine::after {
+  opacity: var(--bk-shine-opacity, 0.7);
+}
+
+/* ============================================================
+   Audit gate — premium animated effects only run when Barakah is ON.
+   Static styling stays. This keeps the OFF state cleaner & cheaper.
+   ============================================================ */
+:root:not(.barakah) .premium-shine::after,
+:root:not(.barakah) .pulse-soft,
+:root:not(.barakah) .sweep::after,
+:root:not(.barakah) .pulse-ring::before,
+:root:not(.barakah) .pulse-ring::after,
+:root:not(.barakah) .aura-emerald::before,
+:root:not(.barakah) .aura-breathe,
+:root:not(.barakah) .pulse-live,
+:root:not(.barakah) .shimmer-bar::after,
+:root:not(.barakah) .scan-line-overlay::before,
+:root:not(.barakah) .stadium-burst,
+:root:not(.barakah) .flame {
+  animation: none !important;
+}
+/* fallback in case .barakah is on a descendant rather than :root — gate via body */
+body:not(.barakah) .premium-shine::after,
+body:not(.barakah) .pulse-soft,
+body:not(.barakah) .sweep::after,
+body:not(.barakah) .pulse-ring::before,
+body:not(.barakah) .pulse-ring::after,
+body:not(.barakah) .aura-emerald::before,
+body:not(.barakah) .aura-breathe,
+body:not(.barakah) .pulse-live,
+body:not(.barakah) .shimmer-bar::after,
+body:not(.barakah) .scan-line-overlay::before,
+body:not(.barakah) .stadium-burst,
+body:not(.barakah) .flame {
+  animation: none !important;
+}
+
+/* ============================================================
+   Reduced motion — comprehensive Barakah disable.
+   Keeps static gradients/glows but stops every keyframe loop.
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  [data-barakah-scope="sessions"] *,
+  .barakah-fab-wrap a,
+  .barakah-aura-blob,
+  .barakah-aura-sweep,
+  [data-barakah-map="on"] .barakah-pin,
+  [data-testid="premium-session-card"] {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============================================================
+   Lower-end / small viewport perf — soften blurs to keep 60fps.
+   Reduces the heaviest cost (filter blur) on phones.
+   ============================================================ */
+@media (max-width: 480px) {
+  [data-barakah-intensity="subtle"] .barakah-aura-blob,
+  [data-barakah-intensity="subtle"] .barakah-aura-sweep {
+    filter: blur(20px);
+  }
+}
