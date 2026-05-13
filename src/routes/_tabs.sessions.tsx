@@ -890,7 +890,7 @@ function SessionRow({
       )}
       aria-label={isPast ? "Past session" : undefined}
     >
-      <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} />
+      <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} isPast={isPast} />
       {isPast && (
         <span className="pointer-events-none absolute right-3 top-3 z-30 rounded-full bg-zinc-700/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-zinc-300 ring-1 ring-zinc-500/40">
           {isCancelled ? "Cancelled" : "Ended"}

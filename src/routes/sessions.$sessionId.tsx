@@ -398,6 +398,12 @@ export function SessionDetailPage() {
 
   const start = new Date(s.start_at);
   const end = s.end_at ? new Date(s.end_at) : null;
+  // Past = explicitly cancelled/completed, or end time is behind us. Used to
+  // disable join/leave/chat surfaces while keeping the detail view readable.
+  const isPastSession =
+    s.status === "cancelled" ||
+    s.status === "completed" ||
+    (end ? Date.now() > end.getTime() : Date.now() > start.getTime() + 3 * 60 * 60 * 1000);
 
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
@@ -672,7 +678,7 @@ export function SessionDetailPage() {
         <MySessionAccessRequestsSection currentSessionId={sessionId} />
       )}
 
-      {(isHost || (myPart && myPart.status !== "waitlist")) && (
+      {!isPastSession && (isHost || (myPart && myPart.status !== "waitlist")) && (
         <section className="mt-6 px-5">
           <Link
             to="/sessions/$sessionId/chat"
@@ -715,7 +721,19 @@ export function SessionDetailPage() {
         className="fixed inset-x-0 z-30 flex gap-2 border-t border-border/60 bg-background/85 p-4 backdrop-blur-xl"
         style={{ bottom: "var(--action-bar-offset)", boxShadow: "var(--action-bar-shadow)" }}
       >
-        {isHost ? (
+        {isPastSession ? (
+          // Past / cancelled: hide all join + leave + chat actions. Detail
+          // view stays accessible above; only a status pill remains here.
+          <PremiumButton
+            variant="ghost"
+            size="md"
+            disabled
+            aria-disabled="true"
+            className="flex-1 uppercase tracking-[0.22em]"
+          >
+            {s.status === "cancelled" ? "Session cancelled" : "Session ended"}
+          </PremiumButton>
+        ) : isHost ? (
           <>
             <PremiumButton variant="danger" size="md" onClick={doCancel} disabled={acting || s.status === "cancelled"} className="flex-1 uppercase tracking-[0.22em]">
               <Trash2 className="h-3.5 w-3.5" /> Cancel
