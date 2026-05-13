@@ -1,132 +1,106 @@
 
-# Sessions Tab Redesign — Sportall UX × ILWIR Luxury
+# Add a dedicated Hosting tab inside My Sessions
 
-Scope: only the Sessions page shell (`src/routes/_tabs.sessions.tsx`), a new fullscreen map route, and one new floating mini-card component. Session cards, bottom nav, colors, and theme tokens are untouched.
+Scope: only `src/routes/_tabs.sessions.tsx` plus one tiny badge component. Cards, layout, sport row, primary segmented, nearby tab, and host creation flow are untouched. No backend changes — `listMySessionsGrouped` already returns `active`, `upcoming`, `hosting`, `invited`, `completed`, `archived`.
 
 ---
 
-## 1. New Page Hierarchy
+## 1. Sub-tab model
 
-Replace the current 8-tab pill row + stacked filter rows with a clean 4-zone layout:
+In `_tabs.sessions.tsx`, replace:
 
-```text
-┌──────────────────────────────────────────┐
-│ Header (logo · barakah · notifications)  │  ← unchanged
-├──────────────────────────────────────────┤
-│ [🔍 Search premium glass field]  [🗺]    │  ← search + map button only
-├──────────────────────────────────────────┤
-│ All  Football  Badminton  Basketball ... │  ← single sport row, h-scroll
-├──────────────────────────────────────────┤
-│  ▌ My Sessions ▐    Nearby Sessions      │  ← primary segmented control
-│   [ Active ] [ All ]                     │  ← secondary mini pills
-├──────────────────────────────────────────┤
-│ Session list (existing PremiumSessionCard│
-│  + EmptyState — no card redesign)        │
-└──────────────────────────────────────────┘
+```ts
+const MINE_SUBS = [
+  { value: "active", label: "Active" },
+  { value: "all",    label: "All" },
+];
+type MineSub = "active" | "all";
 ```
 
-Removed from page: `WHEN_OPTIONS` (Anytime/Today/Tomorrow/Week) row, `FEE_OPTIONS` row, "Filters" advanced sheet button, inline `SessionMapView`, the 8-tab `SESSION_TABS` strip.
+with:
 
-Kept logic (still wired, just not surfaced as visible filters): fee/when/skill/gender/visibility/radius state — defaults remain `any` so existing queries behave the same. Advanced filter sheet code stays in repo, simply unmounted from this page.
-
----
-
-## 2. Tab Model
-
-Two-level structure driven by URL search params (`?tab=mine|nearby&sub=…`):
-
-| Primary | Secondary | Source data |
-|---|---|---|
-| My Sessions | Active · All | `listMySessionsGrouped` — Active = `grouped.active`, All = active+upcoming+hosting+invited de-duped |
-| Nearby Sessions | Nearby · Trending | `listNearbySessions` — Nearby = current sort, Trending = sort by `joined_count` desc client-side |
-
-Default tab: `nearby / nearby` (matches today's behavior).
-
----
-
-## 3. Search & Sport Row
-
-- Search bar: rounded-full, `bg-[var(--surface-glass)]`, hairline-soft border, subtle emerald inset glow on focus, leading `Search` icon, trailing clear `×` when filled.
-- Map button: round 44px glass icon button with `MapPinned` icon to the right of the search field. Tap → navigates to new fullscreen route.
-- Sport row: horizontal scroller using existing data from `sports` query. `[All]` chip prepended. Active chip uses emerald gradient + `glow-emerald-sm` already in tokens. `scroll-snap-type: x mandatory`, `snap-align: center`. Reuses `motion` + `LayoutGroup` for the active indicator.
-
----
-
-## 4. Primary + Secondary Tabs
-
-- Primary: reuse `Segmented` component (`src/components/ui/ilwir/Segmented.tsx`) — already has the sliding pill indicator, perfect Sportall feel. Two items: My / Nearby.
-- Secondary: smaller compact pill row (`h-8`, `text-[11px] uppercase tracking-wider`) matching Segmented styling at `size="sm"`, swapped per primary tab.
-
----
-
-## 5. Fullscreen Map Experience
-
-New route: `src/routes/sessions.map.tsx` (page route, not a child of `_tabs`, so no bottom nav and full bleed).
-
-Structure:
-
-```text
-┌──────────────────────────────────────────┐
-│ ◀ Back  [🔍 search]  [Active][Football…] │  ← floating glass overlay
-│                                          │
-│                                          │
-│         🟢 emerald pins                  │
-│         🟡 gold featured pins            │
-│            (clustered)                   │
-│                                          │
-│                                          │
-│ ╭──────────────────────────────────────╮ │
-│ │ ━━ Nearby Sessions  (drag handle)    │ │  ← bottom sheet
-│ │ compact list synced w/ pins          │ │
-│ ╰──────────────────────────────────────╯ │
-└──────────────────────────────────────────┘
+```ts
+const MINE_SUBS = [
+  { value: "active",  label: "Active" },
+  { value: "hosting", label: "Hosting" },
+  { value: "history", label: "History" },
+];
+type MineSub = "active" | "hosting" | "history";
 ```
 
-Behavior:
-- Cinematic open: route transition fades preview then scales map in (`PageTransition` + custom `initial={{opacity:0,scale:1.04,filter:"blur(8px)"}}`).
-- Reuses `SessionMapView` extended with: dark luxury tile layer (CartoDB `dark_all` URL), gold tone for `featured` markers, leaflet.markercluster (already-installed leaflet only — add cluster via simple radius grouping in JS to avoid new dep; if a dep is needed, `leaflet.markercluster` would be added).
-- Tap pin → opens new `FloatingSessionMiniCard` component (glassmorphism, ~280px, title/sport/time/slots/distance/Quick Join CTA linking to `/sessions/$sessionId`).
-- Bottom sheet: draggable using `framer-motion` drag with snap points (peek 96px / mid 50% / full 88%). Tapping a list row pans+zooms map and highlights pin.
-- Floating top chips: `Active`, `Upcoming`, `Football` (current sport), `Friends` — drive same nearby query filters.
-- Back arrow returns to `/sessions` preserving prior tab.
+Update the `subTab` derivation (line 85-87) and the `setSubTab` URL contract accordingly. Default remains `active`. Stale `?sub=all` from old links falls back to `active`.
+
+The pill row already uses `Segmented`-style markup with the shared `layoutId="sub-pill"` indicator (lines 600-617), so the third pill animates in for free with the existing emerald glow + spring transition.
+
+## 2. Bucket mapping (drives `mineList`)
+
+Replace the current `mineList` memo (lines 396-411) with a switch on the new `subTab`:
+
+| Sub-tab  | Source buckets                                  |
+|----------|-------------------------------------------------|
+| active   | `active` ∪ `upcoming` ∪ `invited` (dedupe by id) |
+| hosting  | `hosting` (already includes upcoming + live hosted; sorted asc by `start_at`) |
+| history  | `completed` ∪ `archived`, sorted by `start_at` desc, plus past joined sessions already living in `completed` |
+
+`hosting` rows in `listMySessionsGrouped` come from `sessions.host_id = userId`, so any newly created or edited session shows up after the next query refresh. The existing realtime invalidation block already invalidates `["my-sessions-grouped"]` on participant changes; we'll add a lightweight realtime listener on `sessions` rows where `host_id = me` (postgres_changes filter) so create / edit / cancel propagate live without manual refetch. If a generic invalidate is simpler, we'll just listen to any row in `sessions` for the current user and call `qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] })`.
+
+## 3. HOSTING badge on cards
+
+Cards are not redesigned. We add a tiny absolute-positioned chip rendered as a sibling overlay inside the existing `SessionRow` (lines 769-804), only when `s.is_host === true` OR the session is rendered inside the Hosting sub-tab.
+
+New file: `src/components/sessions/HostingBadge.tsx` — a 22px-tall pill, uppercase 10px tracking, emerald glow background with a subtle gold hairline outline, positioned `top-3 left-3` over the card image. Pure presentation, uses existing tokens (`--emerald-glow`, `--gold`, `glow-emerald-sm`).
+
+```tsx
+<span className="rounded-full border border-[color:color-mix(in_oklab,var(--gold)_55%,transparent)] bg-emerald-core/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow shadow-[0_0_14px_-4px_var(--emerald-glow)]">
+  Hosting
+</span>
+```
+
+In `SessionRow`, render it inside a non-interactive wrapper above the link overlay so taps still route to the detail page.
+
+## 4. Hosting empty state
+
+Reuse the existing `tabCopy` map in `SessionsList` (lines 966-974). Add/replace:
+
+```ts
+hosting: {
+  title: "Bring athletes together.",
+  description: "You haven’t hosted a session yet.",
+},
+history: {
+  title: "Your history is empty",
+  description: "Completed and past sessions will live here.",
+},
+```
+
+The CTA already links to `/sessions/new` (host creation flow) — no change needed; just ensure the button label reads "Host Session" when `emptyTab === "hosting"`. Pass an optional `actionLabel` through `SessionsList`.
+
+## 5. Animations
+
+Wrap the sub-tab content area in `<AnimatePresence mode="wait">` with a `motion.div` keyed on `subTab` doing a 180ms `opacity + y:6` fade. Sub-pill indicator already animates via `layoutId="sub-pill"` (springSoft). No other motion changes — the directive forbids broader redesign.
+
+## 6. Smart behavior
+
+- New session → after `/sessions/new` create, the existing flow already invalidates `["my-sessions-grouped"]`; since `hosting` reads from that bucket, the new card appears immediately on tab return.
+- Edit/cancel hosted session → handled by the new `sessions` realtime listener (Section 2).
+- Cancelled hosted session moves from Hosting → History (because `archived` flows into `history`).
 
 ---
 
-## 6. Interactions & Motion
-
-- All tab swaps: `LayoutGroup` shared `layoutId` indicator (already used).
-- List enter: existing `cardEnter` + staggered children.
-- Sport chip tap: `whileTap={tap}` from `motion.ts`.
-- Map open/close: `dur.cinematic` + `ease.spring`.
-- Bottom sheet: `transitions.springSoft`.
-- Empty states: `EmptyState` component with sport-aware copy ("No nearby football sessions tonight." / "Start one and bring athletes together." → CTA to `/sessions/new`).
-
----
-
-## 7. Files to Touch
+## Files
 
 Edit:
-- `src/routes/_tabs.sessions.tsx` — replace top section + tab system; keep grouped/nearby queries, realtime hook, infinite scroll, virtualizer, and `PremiumSessionCard` rendering exactly as-is.
+- `src/routes/_tabs.sessions.tsx` — sub-tab list, `mineList` memo, `SessionsList` empty copy + optional action label, badge render in `SessionRow`, optional realtime hook on hosted sessions.
 
 Create:
-- `src/routes/sessions.map.tsx` — fullscreen map route.
-- `src/components/sessions/FloatingSessionMiniCard.tsx` — pin tap card.
-- `src/components/sessions/MapBottomSheet.tsx` — draggable nearby list.
-- `src/components/sessions/SessionsSearchBar.tsx` — extracted premium search field with map button slot.
-- `src/components/sessions/SportChipsRow.tsx` — horizontal snap row with `[All]` + sports.
+- `src/components/sessions/HostingBadge.tsx` — 30-line presentational chip.
 
-Untouched (per user directive):
-- `PremiumSessionCard`, `SessionCard` and all chips/CTAs.
-- `BottomNav`, theme tokens in `styles.css`.
-- Existing filter persistence (still saves background defaults).
+Untouched:
+- `PremiumSessionCard`, primary segmented, sport row, nearby flow, filter sheet, host creation flow, theme tokens, bottom nav.
 
----
+## Out of scope (per directive)
 
-## Technical Notes
-
-- URL contract: `?tab=mine|nearby` + `?sub=active|all|nearby|trending` + existing `?sport`, `?q`. Removed from URL surface (kept in localStorage only): `fee`, `when`, `skill`, `gender`, `visibility`.
-- Trending sort: client-side `[...list].sort((a,b)=>(b.joined_count??0)-(a.joined_count??0))` — no server change.
-- Dark map tiles: swap tile URL inside `SessionMapView` only when a new `theme="dark"` prop is passed (default keeps OSM for any other consumer).
-- Cluster strategy: simple grid-bucketing in `mapMarkers` memo (no new deps) — pins within ~40px screen distance combine to a numeric badge marker.
-- Auth lapse + realtime hooks remain identical.
-- No DB migrations, no server function changes.
+- New host creation flow.
+- Card redesign.
+- Sessions layout redesign.
+- Any change to nearby tab, filters, or backend functions.
