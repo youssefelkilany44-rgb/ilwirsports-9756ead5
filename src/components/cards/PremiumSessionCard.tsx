@@ -132,11 +132,14 @@ export function PremiumSessionCard({
   highlighted = false,
   variant = "list",
   innerRef,
+  isPast = false,
 }: {
   s: PremiumSession;
   highlighted?: boolean;
   variant?: "list" | "carousel";
   innerRef?: React.Ref<HTMLDivElement>;
+  /** Past or cancelled session — joining/waitlist actions are disabled. */
+  isPast?: boolean;
 }) {
   const navigate = useNavigate();
   const reduce = useReducedMotion();
