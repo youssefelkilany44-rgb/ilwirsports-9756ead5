@@ -149,7 +149,20 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
   }
 
   if (!data.unlocked) {
-    return <LockedPass reason={data.reason as any} />;
+    return (
+      <LockedPass
+        reason={data.reason as any}
+        onRefresh={() => {
+          track("pending_status_refresh", {
+            session_id: sessionId,
+            reason: data.reason,
+          });
+          refetch();
+          qc.invalidateQueries({ queryKey: ["session", sessionId] });
+        }}
+        isFetching={isFetching}
+      />
+    );
   }
 
   return (
