@@ -364,9 +364,14 @@ function SessionsPage() {
     staleTime: 30_000,
   });
 
-  // Realtime: when hosted sessions are created / edited / cancelled, refresh
-  // the grouped query so the Hosting and History tabs stay in sync without
-  // manual reload.
+  // Realtime: when hosted sessions are created / edited / cancelled / deleted —
+  // OR when a session's host_id transfers to/away from the current user —
+  // refresh the grouped query so Hosting and History stay in sync.
+  //
+  // We intentionally subscribe WITHOUT a `host_id=eq.${uid}` filter because
+  // postgres_changes filters only match the NEW row for UPDATEs. That would
+  // miss the case where host_id transfers AWAY from the current user. Instead
+  // we subscribe broadly and check both old + new payloads on the client.
   useEffect(() => {
     if (typeof window === "undefined" || !isMineTab) return;
     let cancelled = false;
@@ -379,9 +384,13 @@ function SessionsPage() {
         .channel(`sessions-mine-host-${uid}`)
         .on(
           "postgres_changes",
-          { event: "*", schema: "public", table: "sessions", filter: `host_id=eq.${uid}` },
-          () => {
-            qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
+          { event: "*", schema: "public", table: "sessions" },
+          (payload: any) => {
+            const newHost = payload?.new?.host_id;
+            const oldHost = payload?.old?.host_id;
+            if (newHost === uid || oldHost === uid) {
+              qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
+            }
           },
         )
         .subscribe();
