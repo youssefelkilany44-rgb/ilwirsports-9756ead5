@@ -335,11 +335,35 @@ export function PremiumSessionCard({
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute -inset-x-10 -top-10 h-24 -rotate-12 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+        className={cn(
+          "pointer-events-none absolute -inset-x-10 -top-10 h-24 -rotate-12 opacity-0 transition-opacity duration-500 group-hover:opacity-100",
+          highlighted && "opacity-80",
+        )}
         style={{
           background:
             "linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--card-glow) 28%, transparent) 50%, transparent 100%)",
           filter: "blur(20px)",
+        }}
+      />
+      {/* Gold/amber ember accent — reacts on hover and selection */}
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-focus-visible:opacity-100",
+          highlighted && "opacity-90",
+        )}
+        style={{
+          background:
+            "radial-gradient(120% 70% at 90% 110%, color-mix(in oklab, var(--gold) 22%, transparent) 0%, transparent 55%), radial-gradient(60% 50% at 10% -10%, color-mix(in oklab, var(--gold-soft) 18%, transparent) 0%, transparent 60%)",
+        }}
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-x-100"
+        style={{
+          background:
+            "linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--gold) 80%, transparent) 50%, transparent 100%)",
+          opacity: highlighted ? 1 : 0.85,
         }}
       />
 
