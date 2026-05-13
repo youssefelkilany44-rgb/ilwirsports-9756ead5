@@ -16,6 +16,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getMyAttendancePass } from "@/lib/attendance.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { XpCelebration } from "./XpCelebration";
+import { track, trackOnce } from "@/lib/analytics";
 
 /**
  * Cinematic QR Attendance Pass with live security indicators:
