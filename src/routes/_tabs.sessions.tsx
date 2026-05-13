@@ -15,6 +15,7 @@ import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
 import { Search, MapPinned, Loader2, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listNearbySessions } from "@/lib/sessions.functions";
+import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
 import { useGeoStore } from "@/lib/geo";
 import { useDistanceStore } from "@/lib/distance";
 import { supabase } from "@/integrations/supabase/client";
@@ -69,10 +70,33 @@ const FEE_OPTIONS = [
   { v: "paid", label: "Paid" },
 ] as const;
 
+const SESSION_TABS = [
+  { v: "active", label: "Active" },
+  { v: "upcoming", label: "Upcoming" },
+  { v: "hosting", label: "Hosting" },
+  { v: "invited", label: "Invited" },
+  { v: "pending", label: "Pending Approval" },
+  { v: "completed", label: "Completed" },
+  { v: "nearby", label: "Nearby" },
+  { v: "archived", label: "Archived" },
+] as const;
+type SessionTab = (typeof SESSION_TABS)[number]["v"];
+const TAB_VALUES = SESSION_TABS.map((t) => t.v) as readonly SessionTab[];
+
 function SessionsPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/sessions" });
   const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = search;
+  const activeTab: SessionTab = (TAB_VALUES as readonly string[]).includes(search.tab ?? "")
+    ? (search.tab as SessionTab)
+    : "nearby";
+  const setActiveTab = (t: SessionTab) => {
+    void navigate({
+      search: (prev: any) => ({ ...prev, tab: t === "nearby" ? undefined : t }),
+      replace: true,
+      resetScroll: false,
+    });
+  };
 
   // Hydrate persisted filter state once (URL > localStorage > defaults).
   const initial = useMemo(() => {
@@ -314,6 +338,29 @@ function SessionsPage() {
     };
   }, [sportId, fee, when, query, radiusKm, geo.lat, geo.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Grouped "my sessions" query — drives every tab except Nearby.
+  const fetchGrouped = useServerFn(listMySessionsGrouped);
+  const isMineTab = activeTab !== "nearby";
+  const { data: grouped, isLoading: groupedLoading } = useQuery({
+    queryKey: ["my-sessions-grouped"],
+    queryFn: async () => {
+      const { isAuthError } = await import("@/lib/query-client");
+      const { markAuthLapse, isAuthLapsed } = await import("@/lib/auth-lapse");
+      if (isAuthLapsed()) return null;
+      try {
+        return (await fetchGrouped({ data: {} })) as any;
+      } catch (err) {
+        if (isAuthError(err)) {
+          markAuthLapse();
+          return null;
+        }
+        throw err;
+      }
+    },
+    enabled: isMineTab,
+    staleTime: 30_000,
+  });
+
   const list = useMemo<any[]>(() => {
     const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
     const filtered = all.filter((s: any) => {
@@ -339,6 +386,13 @@ function SessionsPage() {
     }
     return filtered;
   }, [data, skill, gender, visibility, barakah, liveOnly, sortMode]);
+
+  const mineList = useMemo<any[]>(() => {
+    if (!isMineTab || !grouped) return [];
+    return (grouped[activeTab] ?? []) as any[];
+  }, [isMineTab, grouped, activeTab]);
+
+  const displayList = isMineTab ? mineList : list;
 
   const mapMarkers = useMemo(
     () =>
@@ -428,6 +482,30 @@ function SessionsPage() {
         <h1 className="font-display text-3xl font-bold text-pearl">Sessions</h1>
         <p className="mt-1 text-sm text-mist">Find your game. Book a pitch. Bring barakah.</p>
 
+        {/* Tabs — switch between personal buckets and Nearby discovery. */}
+        <PillRow className="mt-4" aria-label="Sessions view">
+          <LayoutGroup id="sessions-tabs">
+            {SESSION_TABS.map((t) => {
+              const count = isMineTab && t.v !== "nearby" ? grouped?.[t.v]?.length : undefined;
+              return (
+                <Pill
+                  key={t.v}
+                  groupId="tab"
+                  active={activeTab === t.v}
+                  onClick={() => setActiveTab(t.v)}
+                >
+                  {t.label}
+                  {typeof count === "number" && count > 0 && (
+                    <span className="ml-1.5 text-mist/70">{count}</span>
+                  )}
+                </Pill>
+              );
+            })}
+          </LayoutGroup>
+        </PillRow>
+
+        {!isMineTab && (
+        <>
         <div className="mt-4 flex gap-2">
           <div className="flex flex-1 items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5">
             <Search className="h-4 w-4 text-mist" />
@@ -536,6 +614,8 @@ function SessionsPage() {
             />
           </div>
         )}
+        </>
+        )}
       </section>
 
       {/* Screen-reader announcement of result counts and loading state */}
@@ -550,19 +630,20 @@ function SessionsPage() {
       </p>
 
       <SessionsList
-        list={list}
-        rawCount={(data?.pages ?? []).reduce((n: number, p: any) => n + (p?.items?.length ?? 0), 0)}
-        genderFilter={gender}
+        list={displayList}
+        rawCount={isMineTab ? displayList.length : (data?.pages ?? []).reduce((n: number, p: any) => n + (p?.items?.length ?? 0), 0)}
+        genderFilter={isMineTab ? "any" : gender}
         onClearGender={() => setGender("any")}
         onResetFilters={() => setFilters(DEFAULT_FILTERS)}
-        activeAdvanced={activeAdvanced}
-        isLoading={isLoading}
+        activeAdvanced={isMineTab ? 0 : activeAdvanced}
+        isLoading={isMineTab ? groupedLoading : isLoading}
         highlight={highlight ?? null}
         highlightRef={highlightRef}
         sentinelRef={sentinelRef}
-        isFetchingNextPage={isFetchingNextPage}
-        hasNextPage={!!hasNextPage}
-        serverFailed={(data?.pages ?? []).some((p: any) => p?.fallback === true)}
+        isFetchingNextPage={isMineTab ? false : isFetchingNextPage}
+        hasNextPage={isMineTab ? false : !!hasNextPage}
+        serverFailed={!isMineTab && (data?.pages ?? []).some((p: any) => p?.fallback === true)}
+        emptyTab={isMineTab ? activeTab : undefined}
       />
 
       <div id="sessions-filter-sheet">
@@ -703,6 +784,7 @@ function SessionsList({
   isFetchingNextPage,
   hasNextPage,
   serverFailed,
+  emptyTab,
 }: {
   list: any[];
   rawCount: number;
@@ -717,6 +799,7 @@ function SessionsList({
   isFetchingNextPage: boolean;
   hasNextPage: boolean;
   serverFailed?: boolean;
+  emptyTab?: string;
 }) {
   const parentRef = useRef<HTMLDivElement | null>(null);
   const lapsed = useIsAuthLapsed();
@@ -842,12 +925,24 @@ function SessionsList({
         </section>
       );
     }
+    const tabCopy: Record<string, { title: string; description: string }> = {
+      active: { title: "No sessions happening right now", description: "Sessions you're playing in will appear here as they go live." },
+      upcoming: { title: "No upcoming sessions", description: "Join or host one to see it here." },
+      hosting: { title: "You're not hosting yet", description: "Create a session and bring people together." },
+      invited: { title: "No invites waiting", description: "Direct invites from hosts will land here." },
+      pending: { title: "No pending requests", description: "Requests to join private sessions will appear here while awaiting approval." },
+      completed: { title: "No completed sessions yet", description: "Finished sessions will be archived here." },
+      archived: { title: "Nothing archived", description: "Cancelled sessions will appear here." },
+    };
+    const copy = emptyTab && tabCopy[emptyTab]
+      ? tabCopy[emptyTab]
+      : { title: "No sessions in your area yet", description: "Be the first to host. Share a pitch, set a vibe, bring barakah." };
     return (
       <section className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]">
         <EmptyState
           icon={CalendarOff}
-          title="No sessions in your area yet"
-          description="Be the first to host. Share a pitch, set a vibe, bring barakah."
+          title={copy.title}
+          description={copy.description}
           action={
             <Link
               to="/sessions/new"
