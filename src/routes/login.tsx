@@ -448,3 +448,89 @@ function PrimaryButton({ busy, label }: { busy: boolean; label: string }) {
     </button>
   );
 }
+
+const BANNER_STYLES: Record<
+  VerificationState,
+  { wrap: string; icon: React.ReactNode; accent: string; title: string; body: (e: string) => React.ReactNode }
+> = {
+  unverified: {
+    wrap: "border-amber-500/30 bg-amber-500/5",
+    icon: <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />,
+    accent: "text-amber-200",
+    title: "Email not verified",
+    body: (e) => <>Verify <span className="font-semibold text-amber-200">{e}</span> to sign in.</>,
+  },
+  pending: {
+    wrap: "border-emerald-500/30 bg-emerald-500/5",
+    icon: <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />,
+    accent: "text-emerald-glow",
+    title: "Verification email sent",
+    body: (e) => (
+      <>We sent a link to <span className="font-semibold text-emerald-glow">{e}</span>. Open it to activate your account.</>
+    ),
+  },
+  verified: {
+    wrap: "border-emerald-500/40 bg-emerald-500/10",
+    icon: <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />,
+    accent: "text-emerald-glow",
+    title: "Email verified",
+    body: (e) => <>You're verified as <span className="font-semibold text-emerald-glow">{e}</span>. Redirecting…</>,
+  },
+};
+
+function VerificationBanner({
+  verification,
+  resending,
+  cooldown,
+  onResend,
+}: {
+  verification: { state: VerificationState; email: string } | null;
+  resending: boolean;
+  cooldown: number;
+  onResend: () => void;
+}) {
+  return (
+    <AnimatePresence>
+      {verification && (
+        <motion.div
+          key={verification.state + verification.email}
+          initial={{ opacity: 0, y: -6, height: 0 }}
+          animate={{ opacity: 1, y: 0, height: "auto" }}
+          exit={{ opacity: 0, y: -6, height: 0 }}
+          transition={{ duration: 0.22 }}
+          className={`mt-4 overflow-hidden rounded-2xl border p-3 ${BANNER_STYLES[verification.state].wrap}`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="flex items-start gap-2.5">
+            {BANNER_STYLES[verification.state].icon}
+            <div className="flex-1 text-[12px] leading-relaxed text-pearl">
+              <div className={`text-[10px] font-bold uppercase tracking-[0.25em] ${BANNER_STYLES[verification.state].accent}`}>
+                {BANNER_STYLES[verification.state].title}
+              </div>
+              <div className="mt-1">{BANNER_STYLES[verification.state].body(verification.email)}</div>
+              {verification.state !== "verified" && (
+                <button
+                  type="button"
+                  onClick={onResend}
+                  disabled={resending || cooldown > 0}
+                  aria-label="Resend verification email"
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-100 transition-colors hover:bg-emerald-400/20 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {resending ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : cooldown > 0 ? (
+                    <Clock className="h-3 w-3" />
+                  ) : (
+                    <RefreshCw className="h-3 w-3" />
+                  )}
+                  {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend verification"}
+                </button>
+              )}
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
