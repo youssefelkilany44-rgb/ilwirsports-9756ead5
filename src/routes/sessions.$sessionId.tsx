@@ -420,18 +420,10 @@ export function SessionDetailPage() {
 
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
-      <CompletionScene
-        open={joinedScene === "joined"}
-        tone="emerald"
-        eyebrow="You're in"
-        title="Bismillah — your spot is locked."
-        subtitle="The squad is waiting. Bringing you to Your Sessions…"
-        icon={Trophy}
-        autoCloseMs={2200}
-        onDone={() => {
-          setJoinedScene(null);
-          navigate({ to: "/sessions" });
-        }}
+      <JoinConfirmationScene
+        open={joinedScene === "joined-free"}
+        sessionTitle={s.title}
+        onDone={() => setJoinedScene(null)}
       />
       <CompletionScene
         open={joinedScene === "waitlist"}
