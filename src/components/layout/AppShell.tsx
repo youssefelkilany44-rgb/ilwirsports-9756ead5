@@ -19,6 +19,7 @@ function accentForPath(path: string): string {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const barakah = useApp((s) => s.barakah);
+  const intensity = useApp((s) => s.barakahIntensity);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const accent = accentForPath(path);
   const isAdmin = accent === "admin";
@@ -26,6 +27,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div
       data-tab-accent={accent}
+      data-barakah-intensity={barakah ? intensity : "off"}
       className={cn(
         "relative flex min-h-dvh flex-col bg-background",
         barakah && "barakah",
