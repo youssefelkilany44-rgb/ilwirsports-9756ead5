@@ -338,6 +338,29 @@ function SessionsPage() {
     };
   }, [sportId, fee, when, query, radiusKm, geo.lat, geo.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Grouped "my sessions" query — drives every tab except Nearby.
+  const fetchGrouped = useServerFn(listMySessionsGrouped);
+  const isMineTab = activeTab !== "nearby";
+  const { data: grouped, isLoading: groupedLoading } = useQuery({
+    queryKey: ["my-sessions-grouped"],
+    queryFn: async () => {
+      const { isAuthError } = await import("@/lib/query-client");
+      const { markAuthLapse, isAuthLapsed } = await import("@/lib/auth-lapse");
+      if (isAuthLapsed()) return null;
+      try {
+        return (await fetchGrouped({ data: {} })) as any;
+      } catch (err) {
+        if (isAuthError(err)) {
+          markAuthLapse();
+          return null;
+        }
+        throw err;
+      }
+    },
+    enabled: isMineTab,
+    staleTime: 30_000,
+  });
+
   const list = useMemo<any[]>(() => {
     const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
     const filtered = all.filter((s: any) => {
