@@ -61,7 +61,7 @@ export function BottomNav() {
       />
       <LayoutGroup id="bottom-nav">
         <ul className="mx-auto flex max-w-screen-sm items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
-          {tabs.map(({ to, label, icon: Icon, exact, accent }) => {
+          {visibleTabs.map(({ to, label, icon: Icon, exact, accent }) => {
             const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
             return (
               <li key={to} className="flex-1" data-tab-accent={accent}>
