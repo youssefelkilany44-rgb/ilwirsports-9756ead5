@@ -244,6 +244,10 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
           </motion.div>
         )}
 
+        {lastSuppression?.reason && (
+          <SuppressionChip reason={lastSuppression.reason} deltaDays={lastSuppression.deltaDays} />
+        )}
+
         {next && etaDays != null && etaDays > 0 && breakdown && (
           <EtaBreakdown
             etaDays={etaDays}
