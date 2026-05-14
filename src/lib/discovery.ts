@@ -135,9 +135,9 @@ export function classifySession(s: DiscoverySession, ctx: RailCtx): Set<Bucket> 
   if (ctx.prefs?.favorite_sport_ids?.length && s.sport_id && ctx.prefs.favorite_sport_ids.includes(s.sport_id)) {
     tags.add("your_sport");
   }
-  const skill = (s.skill_level ?? "").toLowerCase();
-  if (skill === "beginner" || skill === "all" || skill === "any") tags.add("beginner");
-  if (s.is_competitive || skill === "advanced" || skill === "competitive") tags.add("competitive");
+  const skill = (s.min_skill ?? "").toLowerCase();
+  if (!skill || skill === "beginner" || skill === "all" || skill === "any") tags.add("beginner");
+  if (skill === "advanced" || skill === "competitive" || skill === "expert") tags.add("competitive");
 
   return tags;
 }
