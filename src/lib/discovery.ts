@@ -95,7 +95,9 @@ export type Bucket =
   | "your_sport"
   | "beginner"
   | "competitive"
-  | "barakah";
+  | "barakah"
+  | "fajr_club"
+  | "friends_playing";
 
 export function classifySession(s: DiscoverySession, ctx: RailCtx): Set<Bucket> {
   const tags = new Set<Bucket>();
