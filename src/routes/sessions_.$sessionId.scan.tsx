@@ -22,7 +22,7 @@ import {
 } from "@/lib/attendance.functions";
 import { XpCelebration } from "@/components/sessions/XpCelebration";
 
-export const Route = createFileRoute("/sessions/$sessionId/scan")({
+export const Route = createFileRoute("/sessions_/$sessionId/scan")({
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getSession();
