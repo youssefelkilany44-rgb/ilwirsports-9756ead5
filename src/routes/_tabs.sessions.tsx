@@ -885,9 +885,9 @@ function SessionRow({
   return (
     <div
       className={cn(
-        "relative",
+        "relative [&_[data-testid=premium-session-card]]:opacity-75",
         isPast &&
-          "[&_[data-testid=premium-session-card]]:grayscale [&_[data-testid=premium-session-card]]:opacity-75 [&_[data-testid=premium-session-card]]:saturate-0 [&_[data-testid=premium-session-card]]:contrast-90",
+          "[&_[data-testid=premium-session-card]]:grayscale [&_[data-testid=premium-session-card]]:saturate-0 [&_[data-testid=premium-session-card]]:contrast-90",
       )}
       aria-label={isPast ? "Past session" : undefined}
     >
