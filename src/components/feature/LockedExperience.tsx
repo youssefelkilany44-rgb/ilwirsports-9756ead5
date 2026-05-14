@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import type { FeatureFlag, FeatureKey } from "@/lib/feature-flags";
 import { generateLockedMotivation } from "@/lib/locked-motivation.functions";
-import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -88,41 +87,27 @@ const THEMES: Record<FeatureKey, Theme> = {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Hook: user's XP for personalization
-// ─────────────────────────────────────────────────────────────────────────────
-
-function useUserXp() {
-  return useQuery({
-    queryKey: ["locked", "xp"],
-    queryFn: async (): Promise<number> => {
-      const { data: u } = await supabase.auth.getUser();
-      if (!u.user) return 0;
-      const { data, error } = await supabase
-        .from("reward_points_ledger")
-        .select("delta")
-        .eq("user_id", u.user.id);
-      if (error || !data) return 0;
-      return data.reduce((acc: number, r: any) => acc + (r.delta ?? 0), 0);
-    },
-    staleTime: 60_000,
-  });
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // Main
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function LockedExperience({ flag }: { flag: FeatureFlag }) {
   const theme = THEMES[flag.key];
-  const { data: xp } = useUserXp();
   const generate = useServerFn(generateLockedMotivation);
 
+  // Single source of truth: server returns AI line + level / xp / next / etaDays
+  // so the locked screen always reflects the user's real position in the
+  // ecosystem and personalises the teaser content + countdown.
   const { data: ai } = useQuery({
-    queryKey: ["locked", "motivation", flag.key, xp ?? null],
-    queryFn: () => generate({ data: { feature: flag.key, xp: xp ?? undefined } }),
+    queryKey: ["locked", "motivation", flag.key],
+    queryFn: () => generate({ data: { feature: flag.key } }),
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
   });
+
+  const xp = ai?.xp ?? 0;
+  const level = ai?.level ?? 1;
+  const next = ai?.next ?? null;
+  const etaDays = ai?.etaDays ?? null;
 
   const headline = flag.title?.trim() || theme.defaultTitle;
   const subline = flag.message?.trim() || theme.defaultMessage;
@@ -153,7 +138,7 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
           {subline}
         </motion.p>
 
-        {/* AI motivational line */}
+        {/* AI motivational line — references the user's tier + next unlock */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: ai?.message ? 1 : 0 }}
@@ -161,18 +146,34 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
           className="mt-6 flex items-center gap-2 rounded-full border border-border/60 bg-card/50 px-4 py-2 text-[11px] font-medium text-pearl/90 backdrop-blur-xl"
         >
           <Sparkles className="h-3 w-3 text-[var(--gold)]" />
-          <span className="line-clamp-1">{ai?.message ?? "…"}</span>
+          <span className="line-clamp-2 text-left">{ai?.message ?? "…"}</span>
         </motion.div>
 
-        {/* XP progress (only when meaningful) */}
-        {flag.key === "store" && (
-          <XpProgress xp={xp ?? 0} />
+        {/* Next-unlock ETA strip — adapts to recent XP velocity */}
+        {next && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.5 }}
+            className="mt-3 inline-flex items-center gap-2 rounded-full border border-[var(--gold)]/30 bg-gradient-to-r from-[var(--emerald-deep)]/40 to-[var(--gold)]/15 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-pearl"
+          >
+            <Zap className="h-3 w-3 text-[var(--gold-soft)]" />
+            Next unlock · Lv {next.level} · {next.percent}% off
+            {etaDays != null && etaDays > 0 && (
+              <span className="text-mist/80 normal-case tracking-normal">· ~{etaDays}d at your pace</span>
+            )}
+            {etaDays === 0 && (
+              <span className="text-emerald-glow normal-case tracking-normal">· ready now</span>
+            )}
+          </motion.div>
         )}
 
-        {/* Locked reward / teaser cards */}
-        {theme.scene === "store" && <StoreTeaserCards />}
-        {theme.scene === "clubs" && <ClubsTeaserCards />}
-        {theme.scene === "tournaments" && <TournamentsTeaserCards />}
+        <XpProgress xp={xp} level={level} next={next} etaDays={etaDays} />
+
+        {/* Locked reward / teaser cards — adapt to the user's level */}
+        {theme.scene === "store" && <StoreTeaserCards level={level} />}
+        {theme.scene === "clubs" && <ClubsTeaserCards level={level} />}
+        {theme.scene === "tournaments" && <TournamentsTeaserCards level={level} />}
 
         <BackToTabButton featureKey={flag.key} />
 
