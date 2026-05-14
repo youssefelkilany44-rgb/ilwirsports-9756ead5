@@ -559,7 +559,11 @@ function PaymentsConsole() {
       )}
 
       {auditOpen && (
-        <AuditLogDrawer rows={(audit as any[]) ?? []} onClose={() => setAuditOpen(false)} />
+        <AuditLogDrawer
+          rows={(audit as any[]) ?? []}
+          loading={auditLoading}
+          onClose={() => setAuditOpen(false)}
+        />
       )}
     </div>
   );
