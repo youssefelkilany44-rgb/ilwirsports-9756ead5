@@ -72,6 +72,7 @@ import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
 import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.versions'
 import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
+import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
 import { Route as AdminStoreHomepageRouteImport } from './routes/admin.store.homepage'
 import { Route as AdminStoreCollectionsRouteImport } from './routes/admin.store.collections'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
@@ -395,6 +396,11 @@ const AdminStoreProductsRoute = AdminStoreProductsRouteImport.update({
   path: '/products',
   getParentRoute: () => AdminStoreRoute,
 } as any)
+const AdminStorePreviewRoute = AdminStorePreviewRouteImport.update({
+  id: '/preview',
+  path: '/preview',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
 const AdminStoreHomepageRoute = AdminStoreHomepageRouteImport.update({
   id: '/homepage',
   path: '/homepage',
@@ -484,6 +490,7 @@ export interface FileRoutesByFullPath {
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
+  '/admin/store/preview': typeof AdminStorePreviewRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -553,6 +560,7 @@ export interface FileRoutesByTo {
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
+  '/admin/store/preview': typeof AdminStorePreviewRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -625,6 +633,7 @@ export interface FileRoutesById {
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
+  '/admin/store/preview': typeof AdminStorePreviewRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -697,6 +706,7 @@ export interface FileRouteTypes {
     | '/admin/invite/$token'
     | '/admin/store/collections'
     | '/admin/store/homepage'
+    | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/versions'
     | '/clubs/$clubId/room'
@@ -766,6 +776,7 @@ export interface FileRouteTypes {
     | '/admin/invite/$token'
     | '/admin/store/collections'
     | '/admin/store/homepage'
+    | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/versions'
     | '/clubs/$clubId/room'
@@ -837,6 +848,7 @@ export interface FileRouteTypes {
     | '/admin/invite/$token'
     | '/admin/store/collections'
     | '/admin/store/homepage'
+    | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/versions'
     | '/clubs_/$clubId/room'
@@ -1330,6 +1342,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoreProductsRouteImport
       parentRoute: typeof AdminStoreRoute
     }
+    '/admin/store/preview': {
+      id: '/admin/store/preview'
+      path: '/preview'
+      fullPath: '/admin/store/preview'
+      preLoaderRoute: typeof AdminStorePreviewRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
     '/admin/store/homepage': {
       id: '/admin/store/homepage'
       path: '/homepage'
@@ -1400,6 +1419,7 @@ const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
 interface AdminStoreRouteChildren {
   AdminStoreCollectionsRoute: typeof AdminStoreCollectionsRoute
   AdminStoreHomepageRoute: typeof AdminStoreHomepageRoute
+  AdminStorePreviewRoute: typeof AdminStorePreviewRoute
   AdminStoreProductsRoute: typeof AdminStoreProductsRoute
   AdminStoreVersionsRoute: typeof AdminStoreVersionsRoute
 }
@@ -1407,6 +1427,7 @@ interface AdminStoreRouteChildren {
 const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreCollectionsRoute: AdminStoreCollectionsRoute,
   AdminStoreHomepageRoute: AdminStoreHomepageRoute,
+  AdminStorePreviewRoute: AdminStorePreviewRoute,
   AdminStoreProductsRoute: AdminStoreProductsRoute,
   AdminStoreVersionsRoute: AdminStoreVersionsRoute,
 }
