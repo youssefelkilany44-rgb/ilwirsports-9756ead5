@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { usePrefetchTabs } from "@/lib/prefetch";
 import { markTabSwitchStart } from "@/lib/perf";
 import { transitions, tapStrong } from "@/lib/motion";
+import { useFeatureFlags, type FeatureKey } from "@/lib/feature-flags";
 
 type Tab = {
   to: string;
