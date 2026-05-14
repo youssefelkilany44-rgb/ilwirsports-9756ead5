@@ -190,13 +190,11 @@ export function buildRails(allSessions: DiscoverySession[], ctx: RailCtx): Rail[
   });
 
   push({
-    id: "starting_soon",
-    title: "Starting soon",
-    subtitle: "Within the next 90 minutes",
+    id: "last_spots",
+    title: "Last spots left",
+    subtitle: "Grab them before they go",
     tone: "urgent",
-    sessions: has("starting_soon").sort(
-      (a, b) => +new Date(a.start_at) - +new Date(b.start_at),
-    ),
+    sessions: has("last_spots"),
   });
 
   push({
