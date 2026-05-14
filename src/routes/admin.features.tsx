@@ -1,0 +1,292 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import {
+  Home as HomeIcon,
+  Calendar,
+  MessageCircle,
+  Shield,
+  ShoppingBag,
+  Trophy,
+  Sparkles,
+  Wrench,
+  Loader2,
+  Save,
+  PowerOff,
+  Power,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { FEATURE_KEYS, type FeatureFlag, type FeatureKey } from "@/lib/feature-flags";
+import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/admin/features")({
+  head: () => ({ meta: [{ title: "Feature Control · ILWIR Admin" }] }),
+  component: AdminFeaturesPage,
+});
+
+const META: Record<FeatureKey, { label: string; desc: string; Icon: typeof HomeIcon }> = {
+  home: { label: "Home", desc: "Landing feed and discovery surface", Icon: HomeIcon },
+  sessions: { label: "Sessions", desc: "Session browsing and joining", Icon: Calendar },
+  chats: { label: "Chats", desc: "Direct, session and club messaging", Icon: MessageCircle },
+  clubs: { label: "Clubs", desc: "Club directory, membership and rooms", Icon: Shield },
+  store: { label: "Store", desc: "Merchandise catalog and checkout", Icon: ShoppingBag },
+  tournaments: { label: "Tournaments", desc: "Tournament discovery and joining", Icon: Trophy },
+};
+
+type Draft = Record<FeatureKey, FeatureFlag>;
+
+function AdminFeaturesPage() {
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [savingKey, setSavingKey] = useState<FeatureKey | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const { data, error } = await supabase.from("feature_flags").select("*");
+      if (!alive) return;
+      if (error) {
+        toast.error("Failed to load feature flags");
+        setLoading(false);
+        return;
+      }
+      const map: Draft = {} as Draft;
+      for (const k of FEATURE_KEYS) {
+        const row = data?.find((r: any) => r.key === k);
+        map[k] = {
+          key: k,
+          enabled: row?.enabled ?? true,
+          status: (row?.status === "maintenance" ? "maintenance" : "coming_soon"),
+          title: row?.title ?? null,
+          message: row?.message ?? null,
+        };
+      }
+      setDraft(map);
+      setLoading(false);
+    })();
+
+    const ch = supabase
+      .channel("admin_feature_flags")
+      .on("postgres_changes", { event: "*", schema: "public", table: "feature_flags" }, (payload: any) => {
+        const row = payload.new ?? payload.old;
+        if (!row?.key) return;
+        setDraft((d) =>
+          d
+            ? {
+                ...d,
+                [row.key as FeatureKey]: {
+                  key: row.key,
+                  enabled: !!row.enabled,
+                  status: row.status === "maintenance" ? "maintenance" : "coming_soon",
+                  title: row.title ?? null,
+                  message: row.message ?? null,
+                },
+              }
+            : d,
+        );
+      })
+      .subscribe();
+    return () => {
+      alive = false;
+      supabase.removeChannel(ch);
+    };
+  }, []);
+
+  function update(k: FeatureKey, patch: Partial<FeatureFlag>) {
+    setDraft((d) => (d ? { ...d, [k]: { ...d[k], ...patch } } : d));
+  }
+
+  async function save(k: FeatureKey) {
+    if (!draft) return;
+    const f = draft[k];
+    setSavingKey(k);
+    const { data: u } = await supabase.auth.getUser();
+    const { error } = await supabase.from("feature_flags").upsert({
+      key: k,
+      enabled: f.enabled,
+      status: f.status,
+      title: f.title,
+      message: f.message,
+      updated_by: u.user?.id ?? null,
+    });
+    setSavingKey(null);
+    if (error) {
+      toast.error(`Failed to save ${META[k].label}: ${error.message}`);
+    } else {
+      toast.success(`${META[k].label} updated`);
+    }
+  }
+
+  async function quickToggle(k: FeatureKey, enabled: boolean) {
+    update(k, { enabled });
+    setSavingKey(k);
+    const { data: u } = await supabase.auth.getUser();
+    const { error } = await supabase
+      .from("feature_flags")
+      .upsert({
+        key: k,
+        enabled,
+        status: draft?.[k].status ?? "coming_soon",
+        title: draft?.[k].title ?? null,
+        message: draft?.[k].message ?? null,
+        updated_by: u.user?.id ?? null,
+      });
+    setSavingKey(null);
+    if (error) toast.error(error.message);
+    else toast.success(`${META[k].label} ${enabled ? "enabled" : "disabled"}`);
+  }
+
+  if (loading || !draft) {
+    return (
+      <div className="grid min-h-[60vh] place-items-center text-emerald-200/60">
+        <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
+    );
+  }
+
+  const enabledCount = FEATURE_KEYS.filter((k) => draft[k].enabled).length;
+
+  return (
+    <div className="mx-auto max-w-5xl p-6 md:p-8">
+      <header className="mb-8">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-emerald-300/60">
+          Operations
+        </p>
+        <h1 className="mt-2 font-display text-3xl font-bold text-emerald-50">Feature Control</h1>
+        <p className="mt-2 max-w-2xl text-sm text-emerald-200/60">
+          Globally enable or disable major modules. Disabled modules vanish from the bottom nav and
+          their pages render a premium maintenance screen — backend data is preserved.
+        </p>
+        <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1 text-[11px] text-emerald-200/70">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          {enabledCount} of {FEATURE_KEYS.length} modules live
+        </div>
+      </header>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        {FEATURE_KEYS.map((k) => {
+          const f = draft[k];
+          const m = META[k];
+          const Icon = m.Icon;
+          const isSaving = savingKey === k;
+          return (
+            <article
+              key={k}
+              className={cn(
+                "group relative overflow-hidden rounded-2xl border bg-black/40 p-5 backdrop-blur-xl transition-all",
+                f.enabled
+                  ? "border-emerald-500/20 shadow-[0_8px_30px_-12px_rgba(16,185,129,0.25)]"
+                  : "border-rose-500/20 shadow-[0_8px_30px_-12px_rgba(244,63,94,0.2)]",
+              )}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div
+                    className={cn(
+                      "grid h-10 w-10 place-items-center rounded-xl ring-1",
+                      f.enabled
+                        ? "bg-emerald-500/10 text-emerald-200 ring-emerald-400/30"
+                        : "bg-rose-500/10 text-rose-200 ring-rose-400/30",
+                    )}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-display text-base font-bold text-emerald-50">{m.label}</h3>
+                    <p className="text-xs text-emerald-200/50">{m.desc}</p>
+                  </div>
+                </div>
+                <Switch
+                  checked={f.enabled}
+                  onCheckedChange={(v) => quickToggle(k, v)}
+                  disabled={isSaving}
+                />
+              </div>
+
+              <div className="mt-4 grid gap-3">
+                <div>
+                  <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/40">
+                    Status when disabled
+                  </label>
+                  <div className="mt-1.5 grid grid-cols-2 gap-2">
+                    {(["coming_soon", "maintenance"] as const).map((s) => {
+                      const active = f.status === s;
+                      const SI = s === "coming_soon" ? Sparkles : Wrench;
+                      return (
+                        <button
+                          key={s}
+                          onClick={() => update(k, { status: s })}
+                          className={cn(
+                            "flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors",
+                            active
+                              ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100"
+                              : "border-emerald-900/40 bg-black/40 text-emerald-200/60 hover:bg-emerald-500/5",
+                          )}
+                        >
+                          <SI className="h-3.5 w-3.5" />
+                          {s === "coming_soon" ? "Coming Soon" : "Maintenance"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/40">
+                    Headline
+                  </label>
+                  <Input
+                    value={f.title ?? ""}
+                    onChange={(e) => update(k, { title: e.target.value })}
+                    placeholder="e.g. Something special is on the way"
+                    className="mt-1.5 border-emerald-900/40 bg-black/40 text-emerald-50 placeholder:text-emerald-200/30"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/40">
+                    Message
+                  </label>
+                  <Textarea
+                    value={f.message ?? ""}
+                    onChange={(e) => update(k, { message: e.target.value })}
+                    placeholder="Shown to users on the disabled page."
+                    rows={3}
+                    className="mt-1.5 border-emerald-900/40 bg-black/40 text-emerald-50 placeholder:text-emerald-200/30"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em]",
+                      f.enabled ? "text-emerald-300" : "text-rose-300",
+                    )}
+                  >
+                    {f.enabled ? <Power className="h-3 w-3" /> : <PowerOff className="h-3 w-3" />}
+                    {f.enabled ? "Live" : "Hidden"}
+                  </span>
+                  <button
+                    onClick={() => save(k)}
+                    disabled={isSaving}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/90 px-3 py-1.5 text-xs font-semibold text-emerald-950 transition hover:bg-emerald-400 disabled:opacity-50"
+                  >
+                    {isSaving ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5" />
+                    )}
+                    Save copy
+                  </button>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
