@@ -251,15 +251,13 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
       };
     }
 
-    const { data: part } = await supabase
+    const { data: rawPart } = await supabase
       .from("session_participants")
-      .select(
-        "id, user_id, status, profiles:user_id(display_name, avatar_url, username)",
-      )
+      .select("id, user_id, status")
       .eq("id", participantId)
       .eq("session_id", data.session_id)
       .maybeSingle();
-    if (!part) {
+    if (!rawPart) {
       return {
         ok: false as const,
         reason: "not_found" as const,
@@ -267,6 +265,7 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
         format,
       };
     }
+    const part = await attachProfile(supabase, rawPart);
     if (part.status === "attended") {
       return {
         ok: true as const,
