@@ -456,7 +456,7 @@ export function PremiumSessionCard({
         "group relative block overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-within:ring-2 focus-within:ring-[color:var(--card-glow)] focus-within:ring-offset-2 focus-within:ring-offset-background",
         !isPast && !reduce && "touch-pan-y cursor-grab active:cursor-grabbing",
         persona.accent === "neon" && "[--card-glow-boost:1.4]",
-        variant === "carousel" && "h-auto w-[320px] min-w-[320px] max-w-[320px] self-stretch snap-start",
+        variant === "carousel" && "w-[280px] min-w-[280px] max-w-[280px] self-stretch snap-start",
         highlighted
           ? "ring-2 ring-[color:var(--card-glow)] [border-color:color-mix(in_oklab,var(--card-glow)_55%,transparent)]"
           : "border-border hover:[border-color:color-mix(in_oklab,var(--card-core)_45%,transparent)]",
@@ -546,9 +546,9 @@ export function PremiumSessionCard({
                 </motion.span>
               )}
             </div>
-            <h3 className="mt-1 font-display text-[15px] font-bold leading-tight text-pearl">
-              <span aria-hidden className="mr-1">{emoji}</span>
-              <span className="truncate">{s.title}</span>
+            <h3 className="mt-1 flex items-baseline gap-1 font-display text-[15px] font-bold leading-tight text-pearl">
+              <span aria-hidden>{emoji}</span>
+              <span className="min-w-0 flex-1 truncate">{s.title}</span>
             </h3>
             <p className="mt-1 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-mist">
               <span className="inline-flex items-center gap-1">
