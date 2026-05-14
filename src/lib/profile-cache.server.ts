@@ -80,3 +80,26 @@ export function sortByProfileCompleteness<T extends { profiles?: Profile | null 
       profileCompletenessScore(b.profiles) - profileCompletenessScore(a.profiles),
   );
 }
+
+/**
+ * Drop cached profile entries for the given user ids so the next
+ * `fetchProfilesByIds` call re-reads fresh rows from the database. Call this
+ * whenever a user mutates their profile (display_name / avatar_url / username)
+ * so payments and participant lists never show stale names or avatars.
+ */
+export function invalidateProfileCache(
+  userIds: Array<string | null | undefined>,
+): number {
+  let removed = 0;
+  for (const id of userIds) {
+    if (typeof id === "string" && id && cache.delete(id)) removed++;
+  }
+  return removed;
+}
+
+/** Flush the entire profile cache (e.g. on admin bulk profile imports). */
+export function invalidateAllProfiles(): number {
+  const n = cache.size;
+  cache.clear();
+  return n;
+}
