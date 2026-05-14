@@ -690,6 +690,14 @@ function PaymentRow({
                 <ShieldAlert className="h-2.5 w-2.5" /> Sus
               </span>
             )}
+            {profileMissing && (
+              <span
+                title="No profile data for this user"
+                className="rounded-full border border-border bg-card px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-mist"
+              >
+                No profile
+              </span>
+            )}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-mist">
             <span className="flex items-center gap-1">
