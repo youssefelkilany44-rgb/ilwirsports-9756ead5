@@ -369,9 +369,59 @@ function HomePage() {
               <p className="font-display text-[16px] font-extrabold tracking-tight text-pearl">
                 Explore Clubs
               </p>
-              <p className="truncate text-[11px] text-mist">
-                Train with brothers · build your circle · grow in deen
-              </p>
+              <div className="lux-marquee mt-0.5 space-y-0.5">
+                <div className="lux-marquee-row">
+                  <div className="lux-marquee-track lux-marquee-ltr">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <span key={`a${i}`} className="lux-marquee-item">
+                        Iman <span className="text-emerald-glow/60">·</span> Leadership <span className="text-emerald-glow/60">·</span> Workrate <span className="text-emerald-glow/60">·</span> Ikhlas <span className="text-emerald-glow/60">·</span> Respect <span className="text-emerald-glow/60">·</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="lux-marquee-row">
+                  <div className="lux-marquee-track lux-marquee-rtl">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <span key={`b${i}`} className="lux-marquee-item lux-marquee-item--gold">
+                        Respect <span className="text-gold/60">·</span> Ikhlas <span className="text-gold/60">·</span> Workrate <span className="text-gold/60">·</span> Leadership <span className="text-gold/60">·</span> Iman <span className="text-gold/60">·</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <style>{`
+                .lux-marquee-row {
+                  position: relative;
+                  overflow: hidden;
+                  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+                  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+                }
+                .lux-marquee-track {
+                  display: inline-flex;
+                  white-space: nowrap;
+                  will-change: transform;
+                }
+                .lux-marquee-item {
+                  display: inline-block;
+                  padding-right: 1.25rem;
+                  font-size: 10px;
+                  letter-spacing: 0.18em;
+                  text-transform: uppercase;
+                  color: oklch(0.78 0.08 158);
+                  font-weight: 600;
+                }
+                .lux-marquee-item--gold { color: oklch(0.82 0.10 82); }
+                .lux-marquee-ltr { animation: lux-marquee-ltr 22s linear infinite; }
+                .lux-marquee-rtl { animation: lux-marquee-rtl 26s linear infinite; }
+                @keyframes lux-marquee-ltr {
+                  0%   { transform: translateX(0); }
+                  100% { transform: translateX(-50%); }
+                }
+                @keyframes lux-marquee-rtl {
+                  0%   { transform: translateX(-50%); }
+                  100% { transform: translateX(0); }
+                }
+              `}</style>
             </div>
             <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow transition-colors group-hover:bg-emerald-core/20">
               Explore
