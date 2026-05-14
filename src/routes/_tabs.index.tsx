@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,11 +9,16 @@ import { LuxuryClubIcon } from "@/components/LuxuryClubIcon";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { getHomeFeed } from "@/lib/home.functions";
+import { getSmartHome } from "@/lib/smart-home.functions";
 import { normalizeHomeFeed, type HomeFeed } from "@/lib/home-feed";
 import { imgProps } from "@/lib/img";
 import { useAuth } from "@/lib/auth";
 import { isAuthError } from "@/lib/query-client";
 import { logQueryError } from "@/lib/query-logger";
+import { useGeoStore } from "@/lib/geo";
+import { buildSmartSections } from "@/lib/smart-sections";
+import { SmartSection, useTickEveryMinute } from "@/components/home/SmartSection";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import {
@@ -148,9 +153,41 @@ function HomeSkeleton() {
   );
 }
 
+// Kuala Lumpur city center — used as a graceful fallback so the smart feed
+// can still rank by distance even when the user denies geolocation or is
+// rendering server-side.
+const KL_FALLBACK = { lat: 3.139, lng: 101.6869 } as const;
+
 function HomePage() {
   const fetchFeed = useServerFn(getHomeFeed);
+  const fetchSmart = useServerFn(getSmartHome);
   const { isAuthenticated, loading: authLoading } = useAuth();
+  const { reduced } = useMotionPreference();
+
+  // Geolocation: ask once on mount, fall back to KL silently if denied.
+  const geo = useGeoStore();
+  useEffect(() => {
+    if (geo.status === "idle") geo.request();
+  }, [geo.status]);
+  const usingFallback = geo.status !== "granted" || geo.lat == null || geo.lng == null;
+  const lat = usingFallback ? KL_FALLBACK.lat : (geo.lat as number);
+  const lng = usingFallback ? KL_FALLBACK.lng : (geo.lng as number);
+  const tz = useMemo(
+    () =>
+      (typeof Intl !== "undefined" && Intl.DateTimeFormat().resolvedOptions().timeZone) ||
+      "Asia/Kuala_Lumpur",
+    [],
+  );
+
+  // Tick once a minute so countdown subtitles stay fresh.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (reduced) return;
+    const id = window.setInterval(() => setTick((n) => n + 1), 60_000);
+    return () => window.clearInterval(id);
+  }, [reduced]);
+  useTickEveryMinute(!reduced);
+
   const { data, isLoading } = useQuery({
     queryKey: ["home-feed"],
     // Only fire once the Supabase session has hydrated, otherwise the protected
@@ -173,6 +210,24 @@ function HomePage() {
     placeholderData: (prev) => prev,
   });
 
+  const { data: smart } = useQuery({
+    queryKey: ["smart-home", lat.toFixed(2), lng.toFixed(2)],
+    enabled: isAuthenticated,
+    queryFn: async () => {
+      try {
+        return await fetchSmart({ data: { lat, lng } });
+      } catch (err) {
+        if (isAuthError(err)) return null;
+        logQueryError(["smart-home"], err, { source: "smart-home.query" });
+        return null;
+      }
+    },
+    retry: (count, err) => !isAuthError(err) && count < 2,
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+    placeholderData: (prev) => prev,
+  });
+
   // While auth is still resolving OR the first fetch is in-flight, show the
   // skeleton — never the bare spinner — so the layout stays stable.
   if (authLoading || (isLoading && !data)) {
@@ -181,6 +236,19 @@ function HomePage() {
   if (!data) {
     return <HomeSkeleton />;
   }
+
+  // Tick reference so the inner closure recomputes subtitles on the minute.
+  void tick;
+
+  const smartSections = smart
+    ? buildSmartSections(smart.sessions ?? [], {
+        nowMs: Date.now(),
+        lat,
+        lng,
+        tz,
+        prefs: smart.prefs ?? { favoriteSportIds: [], favoriteSportSlugs: [] },
+      })
+    : [];
 
   const feed: HomeFeed = normalizeHomeFeed(data);
   const greetingName = feed.profile?.display_name?.split(" ")[0] ?? "akhi";
@@ -212,7 +280,21 @@ function HomePage() {
 
       <PersonalMotivation surface="home" className="mx-5 mt-4" />
 
-      <LiveNearYou count={liveCount} liveSessionId={liveSessionId ?? undefined} />
+      <LiveNearYou count={smart?.liveCount ?? liveCount} liveSessionId={smart?.liveSessionId ?? liveSessionId ?? undefined} />
+
+      {usingFallback && geo.status !== "loading" && (
+        <button
+          onClick={() => geo.request()}
+          className="mx-5 mt-3 flex w-[calc(100%-2.5rem)] items-center justify-between gap-3 rounded-2xl border border-border bg-card/60 px-4 py-2.5 text-left transition hover:border-emerald-core/40"
+        >
+          <span className="text-[11px] text-mist">
+            Showing games near <span className="text-pearl">Kuala Lumpur</span>. Allow location for sessions around you.
+          </span>
+          <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow">
+            Use my location
+          </span>
+        </button>
+      )}
 
       {/* Quick stats */}
       <section className="mx-5 mt-5 grid grid-cols-3 gap-2.5">
@@ -236,24 +318,31 @@ function HomePage() {
         ))}
       </section>
 
-      {/* Nearby sessions */}
-      <SectionHeader eyebrow="Nearby" title="Sessions tonight" />
-      {sessions.length === 0 ? (
-        <div className="mx-5 rounded-3xl border border-border bg-card p-6 text-center">
-          <p className="text-sm text-mist">No upcoming sessions yet.</p>
-          <Link
-            to="/sessions/new"
-            className="mt-3 inline-flex rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
-          >
-            Host a session
-          </Link>
-        </div>
+      {/* Smart discovery sections — driven by location, time, capacity, prefs */}
+      {smartSections.length > 0 ? (
+        smartSections.map((sec) => <SmartSection key={sec.key} section={sec} />)
+      ) : sessions.length === 0 ? (
+        <>
+          <SectionHeader eyebrow="Nearby" title="Sessions tonight" />
+          <div className="mx-5 rounded-3xl border border-border bg-card p-6 text-center">
+            <p className="text-sm text-mist">No upcoming sessions yet.</p>
+            <Link
+              to="/sessions/new"
+              className="mt-3 inline-flex rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+            >
+              Host a session
+            </Link>
+          </div>
+        </>
       ) : (
-        <div className="flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-5 pb-2">
-          {sessions.map((s: any) => (
-            <PremiumSessionCard key={s.id} s={s} variant="carousel" />
-          ))}
-        </div>
+        <>
+          <SectionHeader eyebrow="Nearby" title="Sessions tonight" />
+          <div className="flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-5 pb-2">
+            {sessions.map((s: any) => (
+              <PremiumSessionCard key={s.id} s={s} variant="carousel" />
+            ))}
+          </div>
+        </>
       )}
 
       {/* Tournament highlight */}
