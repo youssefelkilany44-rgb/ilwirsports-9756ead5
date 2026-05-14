@@ -16,11 +16,12 @@ import { Label } from "@/components/ui/label";
 import {
   getMySportPrefs,
   upsertMySportPrefs,
+  resetMySportPrefs,
   TIME_BANDS,
   SKILL_LEVELS,
   type TimeBand,
 } from "@/lib/sport-prefs.functions";
-import { Sliders, Loader2, Check, Sparkles, Moon, Sunrise, Sun, Sunset } from "lucide-react";
+import { Loader2, Check, Sparkles, Moon, Sunrise, Sun, Sunset, AlertCircle, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
