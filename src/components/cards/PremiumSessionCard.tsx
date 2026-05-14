@@ -41,6 +41,8 @@ import {
   Link2,
   Camera,
   ArrowRight,
+  RefreshCw,
+  AlertCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
