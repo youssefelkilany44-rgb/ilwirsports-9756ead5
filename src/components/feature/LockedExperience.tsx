@@ -126,9 +126,13 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
   // Compare to last seen ETA for this reward tier; fire a premium toast
   // when the prediction moves enough — gated by the user's notification
   // preferences (frequency / quiet hours) and reduced-motion setting.
-  const reducedMotion = !!useReducedMotion();
+  const { reduced: reducedMotion } = useMotionPreference();
   const prefs = useEtaToastPrefs();
   const toastedRef = useRef(false);
+  const [lastSuppression, setLastSuppression] = useState<{
+    reason: ToastSuppressionReason;
+    deltaDays: number;
+  } | null>(null);
   useEffect(() => {
     if (!next || etaDays == null) return;
     const key = `ilwir.eta.last.${next.level}`;
@@ -138,12 +142,12 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
       const now = Date.now();
       if (prev && !toastedRef.current) {
         const delta = etaDays - prev.eta;
-        const fire = shouldFireToast({
+        const decision = evaluateToast({
           deltaDays: delta,
           prefs,
           reducedMotion,
         });
-        if (fire) {
+        if (decision.fire) {
           toastedRef.current = true;
           const faster = delta < 0;
           const abs = Math.abs(delta);
@@ -161,6 +165,12 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
               duration: 5500,
             },
           );
+          setLastSuppression(null);
+        } else if (decision.reason && decision.reason !== "below-threshold") {
+          // Only surface a suppression chip when we *would* have fired but
+          // chose not to (quiet hours / off / reduced motion). Sub-threshold
+          // shifts are too noisy to flag.
+          setLastSuppression({ reason: decision.reason, deltaDays: delta });
         }
       }
       localStorage.setItem(key, JSON.stringify({ eta: etaDays, at: now }));
