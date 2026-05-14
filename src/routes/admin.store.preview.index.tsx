@@ -87,7 +87,7 @@ function PreviewIndex() {
               <Link
                 key={p.id}
                 to={"/admin/store/preview/product/$slug" as any}
-                params={{ slug: p.slug }}
+                params={{ slug: p.slug } as any}
                 className="group relative overflow-hidden rounded-2xl border border-emerald-900/40 bg-black/40 transition hover:border-emerald-400/40 hover:shadow-[0_0_30px_rgba(52,211,153,0.15)]"
               >
                 {img ? (
