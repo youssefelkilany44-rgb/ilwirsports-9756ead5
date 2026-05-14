@@ -453,7 +453,7 @@ export function PremiumSessionCard({
         if (info.offset.x > 70 || info.velocity.x > 500) open();
       }}
       className={cn(
-        "group relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-within:ring-2 focus-within:ring-[color:var(--card-glow)] focus-within:ring-offset-2 focus-within:ring-offset-background",
+        "group relative block overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-within:ring-2 focus-within:ring-[color:var(--card-glow)] focus-within:ring-offset-2 focus-within:ring-offset-background",
         !isPast && !reduce && "touch-pan-y cursor-grab active:cursor-grabbing",
         persona.accent === "neon" && "[--card-glow-boost:1.4]",
         variant === "carousel" && "min-w-[300px] snap-start",
@@ -501,7 +501,7 @@ export function PremiumSessionCard({
         </div>
       )}
 
-      <div className="relative flex flex-1 flex-col p-3.5">
+      <div className="relative p-3.5">
         {/* Header row: medallion + title block + slots pill */}
         <div className="flex items-start gap-2.5">
           <motion.div
@@ -885,7 +885,7 @@ export function PremiumSessionCard({
             <div
               role="status"
               aria-label={cancelled ? "Session cancelled" : "Session ended"}
-              className="mt-auto flex w-full flex-col items-center gap-0.5 rounded-2xl border border-zinc-700/40 bg-zinc-800/40 px-4 py-3 text-center"
+              className="mt-4 flex w-full flex-col items-center gap-0.5 rounded-2xl border border-zinc-700/40 bg-zinc-800/40 px-4 py-3 text-center"
             >
               <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-zinc-200">
                 {cancelled ? "Session cancelled" : "Session ended"}
@@ -912,7 +912,7 @@ export function PremiumSessionCard({
                   : `View and join ${s.title}`
             }
             aria-describedby={`cta-hint-${s.id}`}
-            className="group/cta relative mt-auto flex w-full items-center justify-between gap-3 overflow-hidden rounded-2xl px-3 py-2 pt-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="group/cta relative mt-3 flex w-full items-center justify-between gap-3 overflow-hidden rounded-2xl px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             style={{
               background:
                 "linear-gradient(90deg, color-mix(in oklab, var(--card-core) 12%, transparent) 0%, color-mix(in oklab, var(--card-glow) 6%, transparent) 100%)",
