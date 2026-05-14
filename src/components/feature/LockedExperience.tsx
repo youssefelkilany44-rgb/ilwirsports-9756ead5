@@ -543,7 +543,7 @@ function EtaBreakdown({
                 Icon={Trend}
               />
               <Stat
-                label="XP to Lv " + rewardLevel as any}
+                label={`XP to Lv ${rewardLevel}`}
                 value={`${breakdown.xpToNextReward.toLocaleString()}`}
                 sub="reward gap"
               />
