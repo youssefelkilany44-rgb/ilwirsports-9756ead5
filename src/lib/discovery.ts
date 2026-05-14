@@ -1,0 +1,308 @@
+/**
+ * Smart discovery engine — pure rail builder.
+ *
+ * Given a flat list of upcoming sessions plus contextual signals (now, geo,
+ * user preferences, friend joins, view velocity), return an ordered list of
+ * non-empty rails for the Home feed. No React, no Supabase — fully unit
+ * testable.
+ */
+import { haversine } from "@/lib/geo";
+
+export type DiscoverySession = {
+  id: string;
+  title?: string | null;
+  venue_name?: string | null;
+  venue_address?: string | null;
+  start_at: string;
+  capacity?: number | null;
+  fee_cents?: number | null;
+  currency?: string | null;
+  status?: string | null;
+  sport_id?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  skill_level?: string | null;
+  is_competitive?: boolean | null;
+  sports?: { name?: string | null; slug?: string | null } | null;
+};
+
+export type UserSportPrefs = {
+  favorite_sport_ids: string[];
+  skill_level: "beginner" | "intermediate" | "advanced" | "any";
+  preferred_distance_km: number;
+  preferred_time_bands: string[];
+  barakah_mode: boolean;
+};
+
+export type RailCtx = {
+  now: Date;
+  geo?: { lat: number; lng: number } | null;
+  area?: string | null;
+  prefs?: UserSportPrefs | null;
+  joinedCounts: Map<string, number>;
+  friendsJoined: Map<string, number>;
+  viewVelocity: Map<string, number>; // views in last 6h
+};
+
+export type RailTone = "urgent" | "live" | "warm" | "calm";
+
+export type Rail = {
+  id: string;
+  title: string;
+  subtitle?: string;
+  tone: RailTone;
+  sessions: DiscoverySession[];
+};
+
+const HOUR = 3600 * 1000;
+
+function startOfDay(d: Date) {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+
+function distanceKm(s: DiscoverySession, geo?: RailCtx["geo"]): number | null {
+  if (!geo || s.lat == null || s.lng == null) return null;
+  return haversine(geo.lat, geo.lng, s.lat, s.lng);
+}
+
+export function remainingSpots(s: DiscoverySession, joined: number): number | null {
+  if (!s.capacity || s.capacity <= 0) return null;
+  return Math.max(0, s.capacity - joined);
+}
+
+export function fillPct(s: DiscoverySession, joined: number): number {
+  if (!s.capacity || s.capacity <= 0) return 0;
+  return Math.min(100, (joined / s.capacity) * 100);
+}
+
+export type Bucket =
+  | "starting_soon"
+  | "tonight"
+  | "tomorrow"
+  | "this_week"
+  | "weekend"
+  | "morning"
+  | "afternoon"
+  | "evening"
+  | "late_night"
+  | "almost_full"
+  | "last_spots"
+  | "after_work"
+  | "trending"
+  | "your_sport"
+  | "beginner"
+  | "competitive"
+  | "barakah";
+
+export function classifySession(s: DiscoverySession, ctx: RailCtx): Set<Bucket> {
+  const tags = new Set<Bucket>();
+  const start = new Date(s.start_at).getTime();
+  const now = ctx.now.getTime();
+  const diff = start - now;
+  if (diff < 0) return tags;
+
+  const hour = new Date(s.start_at).getHours();
+  const sameDay = startOfDay(new Date(start)).getTime() === startOfDay(ctx.now).getTime();
+  const tomorrowStart = startOfDay(new Date(now + 24 * HOUR)).getTime();
+  const isTomorrow =
+    startOfDay(new Date(start)).getTime() === tomorrowStart;
+  const dow = new Date(start).getDay();
+
+  if (diff <= 90 * 60 * 1000) tags.add("starting_soon");
+  if (sameDay && hour >= 17) tags.add("tonight");
+  if (isTomorrow) tags.add("tomorrow");
+  if (diff <= 7 * 24 * HOUR) tags.add("this_week");
+  if ((dow === 0 || dow === 6 || dow === 5) && diff <= 7 * 24 * HOUR) tags.add("weekend");
+
+  if (hour >= 5 && hour < 12) tags.add("morning");
+  else if (hour >= 12 && hour < 17) tags.add("afternoon");
+  else if (hour >= 17 && hour < 22) tags.add("evening");
+  else tags.add("late_night");
+
+  if (hour >= 18 && hour <= 22 && diff <= 36 * HOUR) tags.add("after_work");
+
+  const joined = ctx.joinedCounts.get(s.id) ?? 0;
+  const remaining = remainingSpots(s, joined);
+  const pct = fillPct(s, joined);
+  if (remaining !== null && remaining > 0 && remaining <= 2) tags.add("last_spots");
+  if (remaining !== null && remaining > 0 && pct >= 70) tags.add("almost_full");
+
+  const v = ctx.viewVelocity.get(s.id) ?? 0;
+  if (v >= 5) tags.add("trending");
+
+  if (ctx.prefs?.favorite_sport_ids?.length && s.sport_id && ctx.prefs.favorite_sport_ids.includes(s.sport_id)) {
+    tags.add("your_sport");
+  }
+  const skill = (s.skill_level ?? "").toLowerCase();
+  if (skill === "beginner" || skill === "all" || skill === "any") tags.add("beginner");
+  if (s.is_competitive || skill === "advanced" || skill === "competitive") tags.add("competitive");
+
+  return tags;
+}
+
+function nearby(sessions: DiscoverySession[], geo: RailCtx["geo"], maxKm: number) {
+  if (!geo) return [];
+  return sessions
+    .map((s) => ({ s, d: distanceKm(s, geo) }))
+    .filter((x) => x.d != null && x.d <= maxKm)
+    .sort((a, b) => (a.d! - b.d!))
+    .map((x) => x.s);
+}
+
+export function buildRails(allSessions: DiscoverySession[], ctx: RailCtx): Rail[] {
+  // pre-classify once
+  const tagged = allSessions.map((s) => ({ s, tags: classifySession(s, ctx) }));
+  const has = (b: Bucket) => tagged.filter((t) => t.tags.has(b)).map((t) => t.s);
+
+  const rails: Rail[] = [];
+
+  const push = (rail: Rail, max = 12) => {
+    if (rail.sessions.length === 0) return;
+    rails.push({ ...rail, sessions: rail.sessions.slice(0, max) });
+  };
+
+  push({
+    id: "starting_soon",
+    title: "Starting soon",
+    subtitle: "Within the next 90 minutes",
+    tone: "urgent",
+    sessions: has("starting_soon").sort(
+      (a, b) => +new Date(a.start_at) - +new Date(b.start_at),
+    ),
+  });
+
+  push({
+    id: "last_spots",
+    title: "Last spots left",
+    subtitle: "Grab them before they go",
+    tone: "urgent",
+    sessions: has("last_spots"),
+  });
+
+  push({
+    id: "almost_full",
+    title: "Almost full",
+    subtitle: "70%+ taken — join before it locks",
+    tone: "urgent",
+    sessions: has("almost_full"),
+  });
+
+  push({
+    id: "tonight",
+    title: "Sessions tonight",
+    subtitle: ctx.area ? `Around ${ctx.area}` : "Lock in your evening",
+    tone: "live",
+    sessions: has("tonight"),
+  });
+
+  if (ctx.geo) {
+    const near5 = nearby(allSessions, ctx.geo, 5);
+    push({
+      id: "nearby_5",
+      title: "Within 5 km",
+      subtitle: `${near5.length} sessions close to you`,
+      tone: "live",
+      sessions: near5,
+    });
+    const near10 = nearby(allSessions, ctx.geo, 10).filter(
+      (s) => !near5.find((n) => n.id === s.id),
+    );
+    push({
+      id: "nearby_10",
+      title: "Within 10 km",
+      tone: "live",
+      sessions: near10,
+    });
+  }
+
+  if (ctx.prefs?.favorite_sport_ids?.length) {
+    push({
+      id: "your_sport",
+      title: "Your sports",
+      subtitle: "Picked from your favorites",
+      tone: "warm",
+      sessions: has("your_sport"),
+    });
+  }
+
+  push({
+    id: "trending",
+    title: "Trending near you",
+    subtitle: "Players are checking these out",
+    tone: "warm",
+    sessions: has("trending"),
+  });
+
+  push({
+    id: "after_work",
+    title: "After-work sessions",
+    subtitle: "6pm – 10pm",
+    tone: "warm",
+    sessions: has("after_work").sort(
+      (a, b) => +new Date(a.start_at) - +new Date(b.start_at),
+    ),
+  });
+
+  push({
+    id: "beginner",
+    title: "Beginner friendly",
+    subtitle: "Open skill level",
+    tone: "calm",
+    sessions: has("beginner"),
+  });
+
+  push({
+    id: "competitive",
+    title: "Competitive sessions",
+    subtitle: "Bring your A-game",
+    tone: "warm",
+    sessions: has("competitive"),
+  });
+
+  push({
+    id: "weekend",
+    title: "Weekend sessions",
+    tone: "calm",
+    sessions: has("weekend"),
+  });
+
+  push({
+    id: "this_week",
+    title: "Happening this week",
+    tone: "calm",
+    sessions: has("this_week"),
+  });
+
+  if (ctx.area) {
+    push({
+      id: "popular_area",
+      title: `Popular around ${ctx.area}`,
+      tone: "warm",
+      sessions: nearby(allSessions, ctx.geo, 25),
+    });
+  }
+
+  // de-duplicate trailing rails: drop rails whose entire roster appeared
+  // earlier — keeps the feed from feeling repetitive.
+  const seenSets = new Map<string, Set<string>>();
+  const filtered: Rail[] = [];
+  for (const r of rails) {
+    const ids = new Set(r.sessions.map((s) => s.id));
+    let containedFully = false;
+    for (const prev of filtered) {
+      const prevIds = seenSets.get(prev.id)!;
+      if ([...ids].every((id) => prevIds.has(id))) {
+        containedFully = true;
+        break;
+      }
+    }
+    if (!containedFully) {
+      filtered.push(r);
+      seenSets.set(r.id, ids);
+    }
+  }
+
+  return filtered;
+}
