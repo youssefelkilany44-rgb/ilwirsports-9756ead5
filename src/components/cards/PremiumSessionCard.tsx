@@ -393,7 +393,7 @@ export function PremiumSessionCard({
                     boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--gold) 40%, transparent)",
                   }}
                 >
-                  <Wand2 className="h-2.5 w-2.5" /> AI Pick
+                  <IconAiPick className="h-2.5 w-2.5" /> {labels.aiPick}
                 </motion.span>
               )}
             </div>
