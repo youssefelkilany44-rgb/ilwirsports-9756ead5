@@ -790,6 +790,19 @@ export const decidePayment = createServerFn({ method: "POST" })
       .eq("id", data.payment_id);
     if (error) throw new Error(error.message);
 
+    // On approval: stamp confirmed_at + last_payment_id on the participant
+    // row so the UI can render the unlock state without re-querying payments.
+    if (data.decision === "approved") {
+      await supabase
+        .from("session_participants")
+        .update({
+          confirmed_at: new Date().toISOString(),
+          last_payment_id: data.payment_id,
+        })
+        .eq("session_id", pay.session_id)
+        .eq("user_id", pay.user_id);
+    }
+
     // Audit log
     await supabase.from("payment_audit_logs").insert({
       payment_id: data.payment_id,
