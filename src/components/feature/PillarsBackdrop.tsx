@@ -1,117 +1,260 @@
-import { motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { useEffect, useMemo, useState } from "react";
 
-const PILLARS = [
-  { label: "Brotherhood", glyph: "اخوة" },
-  { label: "Discipline", glyph: "نظام" },
-  { label: "Excellence", glyph: "إتقان" },
-  { label: "Deen", glyph: "دين" },
-  { label: "Legacy", glyph: "إرث" },
+/**
+ * 5 Pillars of ILWIR — cinematic 3D metallic typography that floats
+ * dynamically across the entire app. Deep emerald + brushed gold,
+ * holographic shine sweeps, stadium lighting, layered depth.
+ *
+ * Decorative only · pointer-events-none · fixed z-0.
+ */
+
+type Pillar = {
+  label: string;
+  glyph: string;
+  // Symbolic mark — kept as text glyph so we never ship extra assets.
+  mark: string;
+};
+
+const PILLARS: Pillar[] = [
+  { label: "Iman", glyph: "إيمان", mark: "✦" },
+  { label: "Leadership", glyph: "قيادة", mark: "◆" },
+  { label: "Workrate", glyph: "اجتهاد", mark: "⚡" },
+  { label: "Ikhlas", glyph: "إخلاص", mark: "❖" },
+  { label: "Respect", glyph: "احترام", mark: "✶" },
 ];
 
-// Drift positions (vw / vh) — slow, calm, ecosystem-wide.
-const PATHS = [
-  { x: ["-6vw", "12vw", "-4vw"], y: ["8vh", "60vh", "20vh"], rotate: [-6, 4, -2], dur: 48, delay: 0 },
-  { x: ["80vw", "60vw", "78vw"], y: ["12vh", "40vh", "70vh"], rotate: [3, -5, 2], dur: 56, delay: 4 },
-  { x: ["18vw", "40vw", "22vw"], y: ["80vh", "28vh", "75vh"], rotate: [-4, 6, -3], dur: 64, delay: 8 },
-  { x: ["55vw", "30vw", "60vw"], y: ["55vh", "18vh", "62vh"], rotate: [5, -3, 4], dur: 60, delay: 12 },
-  { x: ["8vw", "70vw", "20vw"], y: ["35vh", "78vh", "30vh"], rotate: [-2, 6, -5], dur: 72, delay: 16 },
-];
+// Randomised drift orbits — every mount picks a fresh path so the
+// ecosystem always feels alive without ever looking choreographed.
+function makePath(seed: number) {
+  const rand = (a: number, b: number) =>
+    a + ((Math.sin(seed * 9301 + 49297) + 1) / 2) * (b - a) * Math.random();
+  const xs = [rand(-8, 90), rand(-8, 90), rand(-8, 90), rand(-8, 90)].map((v) => `${v}vw`);
+  const ys = [rand(0, 85), rand(0, 85), rand(0, 85), rand(0, 85)].map((v) => `${v}vh`);
+  const rs = [rand(-7, 7), rand(-7, 7), rand(-7, 7), rand(-7, 7)];
+  const sc = [rand(0.85, 1.15), rand(0.9, 1.2), rand(0.85, 1.15), rand(0.9, 1.1)];
+  return {
+    x: xs,
+    y: ys,
+    rotate: rs,
+    scale: sc,
+    dur: 56 + Math.random() * 36,
+    delay: Math.random() * 8,
+  };
+}
 
 export function PillarsBackdrop() {
   const [mounted, setMounted] = useState(false);
+  const reduce = useReducedMotion();
   useEffect(() => setMounted(true), []);
+
+  const paths = useMemo(() => PILLARS.map((_, i) => makePath(i + 1)), []);
   if (!mounted) return null;
+
   return (
     <div
       aria-hidden
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
       style={{ contain: "strict" }}
     >
-      {/* Ambient stadium lighting */}
-      <div className="absolute inset-0 bg-[radial-gradient(60vmax_40vmax_at_15%_10%,color-mix(in_oklab,var(--emerald-glow)_8%,transparent),transparent_60%),radial-gradient(50vmax_35vmax_at_85%_90%,color-mix(in_oklab,var(--gold)_6%,transparent),transparent_60%)]" />
+      {/* Stadium ambient lighting — emerald top-left, gold bottom-right */}
+      <div className="absolute inset-0 bg-[radial-gradient(70vmax_50vmax_at_12%_8%,color-mix(in_oklab,var(--emerald-glow)_10%,transparent),transparent_60%),radial-gradient(60vmax_45vmax_at_88%_92%,color-mix(in_oklab,var(--gold)_8%,transparent),transparent_60%)]" />
+
+      {/* Soft volumetric thunder beam */}
+      <motion.div
+        className="absolute -top-24 left-1/2 h-[55vh] w-[140vw] -translate-x-1/2 blur-3xl"
+        style={{
+          background:
+            "radial-gradient(closest-side, color-mix(in oklab, var(--emerald-glow) 12%, transparent), transparent 70%)",
+        }}
+        animate={reduce ? undefined : { opacity: [0.55, 0.85, 0.55] }}
+        transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
+      />
 
       {PILLARS.map((p, i) => {
-        const path = PATHS[i % PATHS.length];
+        const path = paths[i];
         return (
           <motion.div
             key={p.label}
             initial={{ opacity: 0 }}
-            animate={{
-              opacity: [0, 0.18, 0.22, 0.18, 0],
-              x: path.x,
-              y: path.y,
-              rotate: path.rotate,
-            }}
+            animate={
+              reduce
+                ? { opacity: 0.16, x: path.x[0], y: path.y[0] }
+                : {
+                    opacity: [0, 0.22, 0.28, 0.22, 0],
+                    x: path.x,
+                    y: path.y,
+                    rotate: path.rotate,
+                    scale: path.scale,
+                  }
+            }
             transition={{
               duration: path.dur,
               delay: path.delay,
               repeat: Infinity,
               ease: "easeInOut",
-              times: [0, 0.2, 0.5, 0.8, 1],
+              times: [0, 0.22, 0.5, 0.78, 1],
             }}
             className="absolute left-0 top-0"
-            style={{ willChange: "transform, opacity" }}
+            style={{ willChange: "transform, opacity", perspective: 1200 }}
           >
-            <PillarText label={p.label} glyph={p.glyph} index={i} />
+            <PillarText pillar={p} index={i} reduce={!!reduce} />
           </motion.div>
         );
       })}
 
-      {/* Subtle film grain / vignette overlay */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_40%,color-mix(in_oklab,var(--onyx)_70%,transparent)_100%)]" />
+      {/* Cinematic vignette */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_38%,color-mix(in_oklab,var(--onyx)_72%,transparent)_100%)]" />
     </div>
   );
 }
 
-function PillarText({ label, glyph, index }: { label: string; glyph: string; index: number }) {
-  // Alternate emerald and gold for variety.
+function PillarText({
+  pillar,
+  index,
+  reduce,
+}: {
+  pillar: Pillar;
+  index: number;
+  reduce: boolean;
+}) {
   const goldish = index % 2 === 1;
+
+  // Deep metallic gradient — multi-stop for "machined" depth.
   const fill = goldish
-    ? "linear-gradient(180deg, oklch(0.94 0.10 84) 0%, oklch(0.78 0.12 82) 45%, oklch(0.55 0.12 82) 100%)"
-    : "linear-gradient(180deg, oklch(0.92 0.13 156) 0%, oklch(0.68 0.16 158) 45%, oklch(0.42 0.12 160) 100%)";
+    ? "linear-gradient(180deg, oklch(0.96 0.10 86) 0%, oklch(0.86 0.13 84) 28%, oklch(0.62 0.13 82) 60%, oklch(0.40 0.10 82) 100%)"
+    : "linear-gradient(180deg, oklch(0.94 0.14 158) 0%, oklch(0.78 0.17 156) 30%, oklch(0.52 0.14 160) 62%, oklch(0.30 0.10 162) 100%)";
+
   const stroke = goldish
-    ? "oklch(0.86 0.08 84 / 0.4)"
-    : "oklch(0.78 0.17 156 / 0.4)";
+    ? "oklch(0.92 0.10 84 / 0.45)"
+    : "oklch(0.84 0.17 156 / 0.45)";
+
+  const haloColor = goldish
+    ? "oklch(0.86 0.12 84 / 0.35)"
+    : "oklch(0.78 0.17 156 / 0.35)";
 
   return (
-    <div className="relative select-none">
+    <div
+      className="relative select-none"
+      style={{
+        transformStyle: "preserve-3d",
+        transform: `rotateX(8deg) rotateY(${goldish ? -6 : 6}deg)`,
+      }}
+    >
+      {/* Holographic halo behind the word */}
+      <div
+        className="absolute inset-0 -z-10 blur-2xl"
+        style={{
+          background: `radial-gradient(closest-side, ${haloColor}, transparent 70%)`,
+          transform: "translateZ(-40px) scale(1.15)",
+        }}
+      />
+
+      {/* Drop-shadow word — back layer creates physical depth */}
       <span
-        className="block font-display text-[18vmin] font-black uppercase leading-[0.85] tracking-tighter"
+        className="absolute inset-0 block font-display text-[19vmin] font-black uppercase leading-[0.85] tracking-tighter"
+        style={{
+          color: "transparent",
+          WebkitTextStroke: `1px ${stroke}`,
+          transform: "translate3d(2px, 4px, -10px)",
+          filter: "blur(3px) opacity(0.55)",
+          background:
+            "linear-gradient(180deg, oklch(0.18 0.02 160) 0%, oklch(0.10 0.01 160) 100%)",
+          WebkitBackgroundClip: "text",
+          backgroundClip: "text",
+        }}
+      >
+        {pillar.label}
+      </span>
+
+      {/* Front metallic word */}
+      <span
+        className="relative block font-display text-[19vmin] font-black uppercase leading-[0.85] tracking-tighter"
         style={{
           backgroundImage: fill,
           WebkitBackgroundClip: "text",
           backgroundClip: "text",
           color: "transparent",
           WebkitTextStroke: `1px ${stroke}`,
-          filter: "drop-shadow(0 8px 22px rgba(0,0,0,0.55))",
+          filter:
+            "drop-shadow(0 12px 28px rgba(0,0,0,0.6)) drop-shadow(0 2px 0 rgba(255,255,255,0.06))",
         }}
       >
-        {label}
+        {pillar.label}
       </span>
-      <span
-        className="absolute -bottom-[1vmin] left-1/2 -translate-x-1/2 font-display text-[3vmin] tracking-[0.5em]"
-        style={{
-          color: goldish ? "oklch(0.86 0.08 84 / 0.45)" : "oklch(0.78 0.17 156 / 0.45)",
-        }}
+
+      {/* Glyph + mark row */}
+      <div
+        className="absolute -bottom-[1.2vmin] left-1/2 flex -translate-x-1/2 items-center gap-[1.4vmin]"
+        style={{ color: goldish ? "oklch(0.88 0.10 84 / 0.55)" : "oklch(0.82 0.17 156 / 0.55)" }}
       >
-        {glyph}
-      </span>
+        <span className="font-display text-[2.4vmin] tracking-[0.45em]">
+          {pillar.mark}
+        </span>
+        <span className="font-arabic text-[3.2vmin] tracking-[0.3em]">
+          {pillar.glyph}
+        </span>
+        <span className="font-display text-[2.4vmin] tracking-[0.45em]">
+          {pillar.mark}
+        </span>
+      </div>
+
       {/* Metallic shine sweep */}
-      <motion.span
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        initial={{ x: "-120%" }}
-        animate={{ x: "120%" }}
-        transition={{ duration: 6, repeat: Infinity, repeatDelay: 8, ease: "easeInOut" }}
-        style={{
-          background:
-            "linear-gradient(105deg, transparent 40%, color-mix(in oklab, var(--pearl) 55%, transparent) 50%, transparent 60%)",
-          mixBlendMode: "overlay",
-          WebkitMaskImage:
-            "linear-gradient(180deg, white, white)",
-        }}
-      />
+      {!reduce && (
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          initial={{ x: "-130%" }}
+          animate={{ x: "130%" }}
+          transition={{
+            duration: 5.5,
+            repeat: Infinity,
+            repeatDelay: 6 + index * 1.4,
+            ease: "easeInOut",
+          }}
+          style={{
+            background:
+              "linear-gradient(105deg, transparent 38%, color-mix(in oklab, var(--pearl) 65%, transparent) 50%, transparent 62%)",
+            mixBlendMode: "overlay",
+          }}
+        />
+      )}
+
+      {/* Holographic chromatic ribbon — subtle iridescence */}
+      {!reduce && (
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          animate={{ opacity: [0.06, 0.18, 0.06] }}
+          transition={{ duration: 7 + index, repeat: Infinity, ease: "easeInOut" }}
+          style={{
+            background:
+              "linear-gradient(120deg, oklch(0.86 0.12 84 / 0.0) 30%, oklch(0.86 0.12 84 / 0.35) 45%, oklch(0.78 0.17 156 / 0.35) 55%, transparent 70%)",
+            mixBlendMode: "screen",
+            WebkitMaskImage: "linear-gradient(180deg, white, transparent 90%)",
+          }}
+        />
+      )}
+
+      {/* Thunder energy spark */}
+      {!reduce && (
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute -top-[1vmin] right-[-1vmin] h-[1.2vmin] w-[1.2vmin] rounded-full"
+          style={{
+            background: "var(--emerald-glow)",
+            boxShadow:
+              "0 0 12px var(--emerald-glow), 0 0 24px color-mix(in oklab, var(--emerald-glow) 50%, transparent)",
+          }}
+          animate={{ opacity: [0, 1, 0], scale: [0.6, 1.4, 0.6] }}
+          transition={{
+            duration: 3.4,
+            repeat: Infinity,
+            repeatDelay: 5 + index * 1.2,
+            ease: "easeOut",
+          }}
+        />
+      )}
     </div>
   );
 }
