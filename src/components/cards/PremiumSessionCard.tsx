@@ -179,6 +179,7 @@ export function PremiumSessionCard({
   const sportVariants = SPORT_MOTION[sportName];
   const persona: Personality = SPORT_PERSONALITY[sportName] ?? { glow: 1, pulseDur: 1.8 };
   const [swipeProgress, setSwipeProgress] = React.useState(0);
+  const instanceId = React.useId();
 
   // Distance preferences + GPS area for the right-aligned distance pill.
   const distUnit = useDistanceStore((s) => s.unit);
@@ -264,7 +265,7 @@ export function PremiumSessionCard({
     fetchCount();
 
     const ch = supabase
-      .channel(`sp:${s.id}:${refreshNonce}`)
+      .channel(`sp:${s.id}:${instanceId}:${refreshNonce}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "session_participants", filter: `session_id=eq.${s.id}` },
