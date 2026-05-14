@@ -146,7 +146,7 @@ export const upsertHomepageSection = createServerFn({ method: "POST" })
   .inputValidator((d: any) => sectionSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertPerm(supabase, userId, "edit");
     const payload: any = { ...data, created_by: userId };
     if (!payload.id) delete payload.id;
     const { data: row, error } = await supabaseAdmin
@@ -163,7 +163,7 @@ export const deleteHomepageSection = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertPerm(supabase, userId, "edit");
     const { error } = await supabaseAdmin.from("store_homepage_sections").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
