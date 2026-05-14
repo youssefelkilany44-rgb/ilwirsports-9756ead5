@@ -626,25 +626,86 @@ export function PremiumSessionCard({
           </div>
         )}
 
-        {/* Capacity progress + slots-left label (photo 2) */}
+        {/* Capacity progress + slots-left label */}
         <div className="mt-3">
           <div className="mb-1.5 flex items-center justify-between gap-3 text-[11px]">
-            <motion.span
-              key={`pl-${taken}`}
-              initial={{ opacity: 0.6 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.35 }}
-              className="inline-flex items-center gap-1.5 text-mist"
-            >
-              <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
-              <span className="font-semibold text-pearl">{taken}</span>
-              <span className="text-mist/70">/ {total} joined</span>
-            </motion.span>
+            {capLoading && liveCount === null ? (
+              <span className="inline-flex items-center gap-1.5 text-mist">
+                <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+                <span className="inline-block h-3 w-10 animate-pulse rounded bg-muted" />
+                <span className="text-mist/70">/ {hasCapacity ? total : "—"} joined</span>
+              </span>
+            ) : capError && liveCount === null ? (
+              <span className="inline-flex items-center gap-1.5 text-rose-300">
+                <AlertCircle className="h-3 w-3" />
+                <span className="font-semibold">Couldn't load</span>
+                <button
+                  type="button"
+                  onClick={handleRefreshCapacity}
+                  className="ml-1 rounded-full border border-rose-300/40 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-rose-200 hover:bg-rose-300/10"
+                >
+                  Retry
+                </button>
+              </span>
+            ) : (
+              <motion.span
+                key={`pl-${taken}-${total}`}
+                initial={{ opacity: 0.6 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.35 }}
+                className="inline-flex items-center gap-1.5 text-mist"
+              >
+                <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+                <span className="font-semibold text-pearl">{taken}</span>
+                <span className="text-mist/70">
+                  / {hasCapacity ? total : "∞"} joined
+                  {oversold && <span className="ml-1 text-gold">(+{rawTaken - total})</span>}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleRefreshCapacity}
+                  aria-label="Refresh capacity"
+                  title={
+                    subStatus === "live"
+                      ? "Live · tap to refresh"
+                      : subStatus === "error"
+                        ? "Reconnect live updates"
+                        : "Refresh"
+                  }
+                  className="ml-1 grid h-5 w-5 place-items-center rounded-full text-mist/60 hover:bg-muted hover:text-pearl"
+                >
+                  <RefreshCw className={cn("h-2.5 w-2.5", subStatus === "joining" && "animate-spin")} />
+                </button>
+                {subStatus === "live" && (
+                  <span
+                    aria-label="Live"
+                    title="Live updates active"
+                    className="relative ml-0.5 inline-block h-1.5 w-1.5"
+                  >
+                    <span className="absolute inset-0 rounded-full bg-emerald-400" />
+                    <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-60" />
+                  </span>
+                )}
+                {subStatus === "error" && (
+                  <span
+                    aria-label="Live updates offline"
+                    title="Live updates offline · tap refresh"
+                    className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-rose-400/80"
+                  />
+                )}
+              </motion.span>
+            )}
             <span
               className="text-[10px] font-bold uppercase tracking-[0.2em]"
               style={{ color: full ? "oklch(0.85 0.15 22)" : almostFull ? "var(--gold)" : "var(--card-glow)" }}
             >
-              {full ? "Waitlist open" : `${remaining} left`}
+              {!hasCapacity
+                ? "Open"
+                : capLoading && liveCount === null
+                  ? "…"
+                  : full
+                    ? "Waitlist open"
+                    : `${remaining} left`}
             </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-muted">
