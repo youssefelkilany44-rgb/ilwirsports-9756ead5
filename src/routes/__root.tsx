@@ -17,6 +17,7 @@ import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { AnalyticsDebugOverlay } from "@/components/AnalyticsDebugOverlay";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { IntroSplash } from "@/components/intro/IntroSplash";
+import { FeatureFlagsProvider } from "@/lib/feature-flags";
 
 import appCss from "../styles.css?url";
 
