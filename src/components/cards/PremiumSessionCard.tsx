@@ -506,14 +506,6 @@ export function PremiumSessionCard({
           {s.photographer === true && <PhotographerChip />}
 
           <AccessChip access={(s as any).access} size="xs" />
-          {(s.visibility === "public" || !s.visibility) && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow"
-              aria-label="Public session, anyone can join"
-            >
-              <Sparkles className="h-2.5 w-2.5" aria-hidden="true" /> Public
-            </span>
-          )}
           {s.visibility === "unlisted" && (
             <span className="inline-flex items-center gap-1 rounded-full border border-violet-400/30 bg-violet-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-violet-300">
               <Link2 className="h-2.5 w-2.5" /> Unlisted
