@@ -445,7 +445,7 @@ export function PremiumSessionCard({
             <span className="font-semibold text-pearl/80">{s.sports?.name ?? "Sport"}</span>
             <span className="text-mist/60">·</span>
             <span className="inline-flex min-w-0 flex-1 items-center gap-1 truncate" aria-label={`Location ${venueName}`}>
-              <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
+              <IconLocation className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
               <span className="truncate font-medium text-pearl/90">{venueName}</span>
             </span>
             <span
