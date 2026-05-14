@@ -80,11 +80,21 @@ function StoreShell() {
 
 function StagingBar() {
   const fetchState = useServerFn(getStagingState);
+  const fetchPerms = useServerFn(getMyStorePerms);
+  const fetchSchedule = useServerFn(getScheduleInfo);
   const deploy = useServerFn(deployStoreLive);
   const rollback = useServerFn(rollbackStoreVersion);
+  const publishNow = useServerFn(publishScheduledNow);
   const qc = useQueryClient();
 
   const { data } = useQuery({ queryKey: ["staging-state"], queryFn: () => fetchState() });
+  const { data: permsData } = useQuery({ queryKey: ["store-perms"], queryFn: () => fetchPerms() });
+  const { data: schedule } = useQuery({
+    queryKey: ["store-schedule"],
+    queryFn: () => fetchSchedule(),
+    refetchInterval: 60000,
+  });
+  const perms = permsData?.perms ?? { view: true, edit: false, deploy: false, rollback: false };
 
   useEffect(() => {
     const channel = supabase
@@ -96,6 +106,7 @@ function StagingBar() {
           qc.invalidateQueries({ queryKey: ["staging-state"] });
           qc.invalidateQueries({ queryKey: ["store-audit-log"] });
           qc.invalidateQueries({ queryKey: ["admin-products"] });
+          qc.invalidateQueries({ queryKey: ["store-schedule"] });
         },
       )
       .on(
@@ -129,10 +140,21 @@ function StagingBar() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["staging-state"] }),
   });
 
+  const publishNowMut = useMutation({
+    mutationFn: () => publishNow({}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["store-schedule"] });
+      qc.invalidateQueries({ queryKey: ["staging-state"] });
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+    },
+  });
+
   const active = data?.deployment?.active_version;
   const draftCount = data?.counts?.draft ?? 0;
   const hasDrafts = draftCount > 0;
   const previousVersion = (data?.versions ?? []).find((v: any) => v.id !== active?.id);
+  const next = schedule?.next;
+  const dueCount = schedule?.due ?? 0;
 
   return (
     <>
@@ -158,6 +180,24 @@ function StagingBar() {
           <span>· {draftCount} draft product(s)</span>
         </div>
 
+        {next && (
+          <div
+            className="hidden items-center gap-1.5 rounded-full border border-teal-900/40 bg-teal-500/10 px-2.5 py-1 text-[11px] text-teal-200 md:inline-flex"
+            title={`Next auto-publish: ${new Date(next.publish_at).toLocaleString()}`}
+          >
+            <CalendarClock className="h-3 w-3" />
+            <span>
+              {dueCount > 0 ? `${dueCount} due now · ` : "Next auto-publish "}
+              {new Date(next.publish_at).toLocaleString(undefined, {
+                month: "short",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
+          </div>
+        )}
+
         <div className="ml-auto flex items-center gap-2">
           <Link
             to={"/admin/store/preview" as any}
@@ -165,7 +205,18 @@ function StagingBar() {
           >
             <Eye className="h-3.5 w-3.5" /> Preview
           </Link>
-          {previousVersion && (
+          {perms.deploy && (schedule?.total ?? 0) > 0 && (
+            <button
+              onClick={() => publishNowMut.mutate()}
+              disabled={publishNowMut.isPending}
+              className="inline-flex items-center gap-1.5 rounded-full border border-teal-900/40 bg-teal-500/10 px-3 py-1.5 text-xs text-teal-100 hover:bg-teal-500/20 disabled:opacity-50"
+              title="Promote any scheduled drafts whose time has passed (or run all due) immediately"
+            >
+              <Zap className="h-3.5 w-3.5" />
+              {publishNowMut.isPending ? "Publishing…" : "Publish scheduled"}
+            </button>
+          )}
+          {perms.rollback && previousVersion && (
             <button
               onClick={() => {
                 if (confirm(`Rollback to "${previousVersion.label}"?`)) {
@@ -178,12 +229,18 @@ function StagingBar() {
               <Undo2 className="h-3.5 w-3.5" /> Rollback
             </button>
           )}
-          <button
-            onClick={() => setShowDeploy(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-emerald-950 shadow-[0_0_24px_rgba(52,211,153,0.4)] hover:bg-emerald-400"
-          >
-            <Rocket className="h-3.5 w-3.5" /> Deploy live
-          </button>
+          {perms.deploy ? (
+            <button
+              onClick={() => setShowDeploy(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-emerald-950 shadow-[0_0_24px_rgba(52,211,153,0.4)] hover:bg-emerald-400"
+            >
+              <Rocket className="h-3.5 w-3.5" /> Deploy live
+            </button>
+          ) : (
+            <span className="rounded-full border border-emerald-900/40 px-3 py-1.5 text-[11px] text-emerald-200/40">
+              Read-only
+            </span>
+          )}
         </div>
       </div>
 
