@@ -130,7 +130,7 @@ function PaymentsConsole() {
   const [auditOpen, setAuditOpen] = useState(false);
 
   const queryKey = ["session-payments", sessionId];
-  const { data, isLoading, isFetching, error: paymentsError } = useQuery({
+  const { data, isLoading, error: paymentsError } = useQuery({
     queryKey,
     queryFn: () => fn({ data: { session_id: sessionId } }),
     refetchInterval: 15_000,
