@@ -283,25 +283,51 @@ export function DiscoveryPrefsSheet({
               <Switch checked={barakah} onCheckedChange={setBarakah} />
             </section>
 
-            <div className="sticky bottom-0 -mx-6 flex gap-2 border-t border-border bg-card/95 px-6 py-3 backdrop-blur">
+            {!canSave && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-[11px] text-amber-200"
+              >
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>Pick at least one favorite sport so we know what to surface.</span>
+              </div>
+            )}
+
+            <div className="sticky bottom-0 -mx-6 flex flex-col gap-2 border-t border-border bg-card/95 px-6 py-3 backdrop-blur">
+              <div className="flex gap-2">
+                <Button
+                  variant="ghost"
+                  className="flex-1"
+                  onClick={() => onOpenChange(false)}
+                  disabled={busy}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  className="flex-1 bg-gradient-emerald text-primary-foreground"
+                  onClick={() => mutation.mutate()}
+                  disabled={busy || !canSave}
+                >
+                  {mutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    "Save preferences"
+                  )}
+                </Button>
+              </div>
               <Button
                 variant="ghost"
-                className="flex-1"
-                onClick={() => onOpenChange(false)}
-                disabled={mutation.isPending}
+                size="sm"
+                onClick={() => resetMutation.mutate()}
+                disabled={busy}
+                className="self-center text-[11px] text-mist hover:text-pearl"
               >
-                Cancel
-              </Button>
-              <Button
-                className="flex-1 bg-gradient-emerald text-primary-foreground"
-                onClick={() => mutation.mutate()}
-                disabled={mutation.isPending}
-              >
-                {mutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                {resetMutation.isPending ? (
+                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
                 ) : (
-                  "Save preferences"
+                  <RotateCcw className="mr-1 h-3 w-3" />
                 )}
+                Reset to defaults
               </Button>
             </div>
           </div>
