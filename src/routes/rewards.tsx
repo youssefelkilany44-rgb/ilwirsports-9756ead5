@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { getRewards, checkRewardExpiryAlerts } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 import { formatCountdown, computeCountdown } from "@/lib/countdown";
+import { PersonalMotivation } from "@/components/PersonalMotivation";
 
 function useNowTick(intervalMs = 30_000): [number, () => void] {
   const [now, setNow] = useState(() => Date.now());
