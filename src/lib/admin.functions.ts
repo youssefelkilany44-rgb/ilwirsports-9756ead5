@@ -854,6 +854,146 @@ export const getAdminAnalytics = createServerFn({ method: "GET" })
     };
   });
 
+// ============ RECENT ACTIVITY ============
+
+export type AdminActivityItem = {
+  id: string;
+  kind:
+    | "order"
+    | "payment"
+    | "report"
+    | "session"
+    | "user"
+    | "store";
+  title: string;
+  detail?: string | null;
+  href?: string | null;
+  ts: string;
+  tone?: "default" | "warning" | "success" | "danger";
+};
+
+export const getRecentActivity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId);
+
+    const [orders, payments, reports, sessions, profiles, audit] = await Promise.all([
+      supabaseAdmin
+        .from("orders")
+        .select("id, status, total_cents, created_at")
+        .order("created_at", { ascending: false })
+        .limit(10),
+      supabaseAdmin
+        .from("payments")
+        .select("id, status, amount_cents, created_at")
+        .order("created_at", { ascending: false })
+        .limit(10),
+      supabaseAdmin
+        .from("reports")
+        .select("id, reason, status, created_at")
+        .order("created_at", { ascending: false })
+        .limit(10),
+      supabaseAdmin
+        .from("sessions")
+        .select("id, title, created_at")
+        .order("created_at", { ascending: false })
+        .limit(10),
+      supabaseAdmin
+        .from("profiles")
+        .select("id, display_name, created_at")
+        .order("created_at", { ascending: false })
+        .limit(10),
+      supabaseAdmin
+        .from("store_audit_log")
+        .select("id, action, entity, created_at")
+        .order("created_at", { ascending: false })
+        .limit(10)
+        .then((r) => r, () => ({ data: [] as any[] })),
+    ]);
+
+    const items: AdminActivityItem[] = [];
+
+    for (const o of (orders.data ?? []) as any[]) {
+      items.push({
+        id: `order:${o.id}`,
+        kind: "order",
+        title: `Order ${String(o.id).slice(0, 8)} · ${o.status}`,
+        detail:
+          typeof o.total_cents === "number"
+            ? `RM ${(o.total_cents / 100).toFixed(2)}`
+            : null,
+        href: "/admin/orders",
+        ts: o.created_at,
+        tone: o.status === "paid" ? "success" : "default",
+      });
+    }
+    for (const p of (payments.data ?? []) as any[]) {
+      items.push({
+        id: `payment:${p.id}`,
+        kind: "payment",
+        title: `Payment ${p.status}`,
+        detail:
+          typeof p.amount_cents === "number"
+            ? `RM ${(p.amount_cents / 100).toFixed(2)}`
+            : null,
+        href: "/admin/payments",
+        ts: p.created_at,
+        tone:
+          p.status === "pending_review"
+            ? "warning"
+            : p.status === "approved"
+            ? "success"
+            : p.status === "rejected"
+            ? "danger"
+            : "default",
+      });
+    }
+    for (const r of (reports.data ?? []) as any[]) {
+      items.push({
+        id: `report:${r.id}`,
+        kind: "report",
+        title: `Report · ${r.reason ?? "flagged"}`,
+        detail: r.status,
+        href: "/admin/reports",
+        ts: r.created_at,
+        tone: r.status === "open" ? "warning" : "default",
+      });
+    }
+    for (const s of (sessions.data ?? []) as any[]) {
+      items.push({
+        id: `session:${s.id}`,
+        kind: "session",
+        title: `New session · ${s.title ?? "Untitled"}`,
+        href: null,
+        ts: s.created_at,
+      });
+    }
+    for (const u of (profiles.data ?? []) as any[]) {
+      items.push({
+        id: `user:${u.id}`,
+        kind: "user",
+        title: `New user · ${u.display_name ?? "Unnamed"}`,
+        href: "/admin/users",
+        ts: u.created_at,
+      });
+    }
+    for (const a of ((audit as any).data ?? []) as any[]) {
+      items.push({
+        id: `audit:${a.id}`,
+        kind: "store",
+        title: `Store · ${a.action}`,
+        detail: a.entity,
+        href: "/admin/store/audit",
+        ts: a.created_at,
+        tone: String(a.action).includes("fail") ? "danger" : "default",
+      });
+    }
+
+    items.sort((a, b) => (a.ts < b.ts ? 1 : -1));
+    return items.slice(0, 20);
+  });
+
 // ============ SHIPPING RATES ============
 
 export const listShippingRates = createServerFn({ method: "GET" })
