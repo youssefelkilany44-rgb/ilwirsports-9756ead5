@@ -1,8 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { listAuditLog, getVersionDiff } from "@/lib/store-admin.functions";
+import {
+  listAuditLog,
+  getVersionDiff,
+  retryScheduledPublishes,
+  getMyStorePerms,
+} from "@/lib/store-admin.functions";
 import {
   ScrollText,
   Rocket,
@@ -15,8 +20,12 @@ import {
   Download,
   X,
   GitCompare,
-  Filter,
+  AlertTriangle,
+  RefreshCw,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/store/audit")({ component: AuditPage });
 
@@ -27,6 +36,7 @@ const ICONS: Record<string, any> = {
   update: Pencil,
   delete: Trash2,
   scheduled_publish: Clock,
+  scheduled_publish_failed: AlertTriangle,
 };
 const COLORS: Record<string, string> = {
   deploy: "text-emerald-300",
@@ -35,8 +45,18 @@ const COLORS: Record<string, string> = {
   update: "text-violet-300",
   delete: "text-rose-300",
   scheduled_publish: "text-teal-300",
+  scheduled_publish_failed: "text-rose-300",
 };
-const ACTIONS = ["", "deploy", "rollback", "insert", "update", "delete", "scheduled_publish"];
+const ACTIONS = [
+  "",
+  "deploy",
+  "rollback",
+  "insert",
+  "update",
+  "delete",
+  "scheduled_publish",
+  "scheduled_publish_failed",
+];
 const ENTITIES = [
   "",
   "products",
@@ -60,23 +80,30 @@ function csvEscape(v: any): string {
 
 function AuditPage() {
   const fetchLog = useServerFn(listAuditLog);
+  const fetchPerms = useServerFn(getMyStorePerms);
+  const retryFn = useServerFn(retryScheduledPublishes);
+  const qc = useQueryClient();
+
   const [search, setSearch] = useState("");
   const [action, setAction] = useState("");
   const [entity, setEntity] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [diffVersion, setDiffVersion] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const [diffEntry, setDiffEntry] = useState<any | null>(null);
 
   const params = useMemo(
     () => ({
-      limit: 500,
+      page,
+      pageSize,
       ...(search ? { search } : {}),
       ...(action ? { action } : {}),
       ...(entity ? { entity } : {}),
       ...(from ? { from: new Date(from).toISOString() } : {}),
       ...(to ? { to: new Date(to).toISOString() } : {}),
     }),
-    [search, action, entity, from, to],
+    [page, pageSize, search, action, entity, from, to],
   );
 
   const { data, isLoading, isFetching } = useQuery({
@@ -84,13 +111,46 @@ function AuditPage() {
     queryFn: () => fetchLog({ data: params }),
     refetchInterval: 15000,
   });
+  const { data: permsData } = useQuery({
+    queryKey: ["store-perms"],
+    queryFn: () => fetchPerms(),
+  });
 
-  const rows = data ?? [];
+  const result = (data ?? { rows: [], total: 0, page: 1, pageSize, hasMore: false }) as {
+    rows: any[];
+    total: number;
+    page: number;
+    pageSize: number;
+    hasMore: boolean;
+  };
+  const rows = Array.isArray(result) ? (result as any[]) : result.rows;
+  const total = Array.isArray(result) ? rows.length : result.total;
+  const hasMore = Array.isArray(result) ? false : result.hasMore;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+  const retryMut = useMutation({
+    mutationFn: () => retryFn({}),
+    onSuccess: () => {
+      toast.success("Scheduled publish re-run queued");
+      qc.invalidateQueries({ queryKey: ["store-audit-log"] });
+      qc.invalidateQueries({ queryKey: ["store-schedule"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Retry failed"),
+  });
 
   const exportCsv = () => {
-    const header = ["created_at", "action", "entity", "entity_id", "actor", "label", "before", "after"];
+    const header = [
+      "created_at",
+      "action",
+      "entity",
+      "entity_id",
+      "actor",
+      "label",
+      "before",
+      "after",
+    ];
     const lines = [header.join(",")];
-    for (const r of rows as any[]) {
+    for (const r of rows) {
       const label =
         r.after?.label ?? r.after?.title ?? r.after?.slug ?? r.before?.label ?? r.before?.title ?? "";
       lines.push(
@@ -123,9 +183,10 @@ function AuditPage() {
     setEntity("");
     setFrom("");
     setTo("");
+    setPage(1);
   };
-
   const hasFilters = search || action || entity || from || to;
+  const canDeploy = permsData?.perms?.deploy ?? false;
 
   return (
     <div className="p-6 md:p-10">
@@ -133,7 +194,7 @@ function AuditPage() {
         <ScrollText className="h-6 w-6 text-emerald-300" />
         <h1 className="font-display text-2xl font-bold text-emerald-50">Audit log</h1>
         <span className="text-xs text-emerald-200/40">
-          {rows.length} {rows.length === 1 ? "entry" : "entries"}
+          {total} {total === 1 ? "entry" : "entries"} · page {page}/{totalPages}
           {isFetching && " · syncing…"}
         </span>
         <button
@@ -150,14 +211,20 @@ function AuditPage() {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-emerald-200/40" />
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search actor, label, entity id, payload…"
             className="w-full rounded-lg border border-emerald-900/40 bg-black/40 py-1.5 pl-8 pr-3 text-xs text-emerald-50 outline-none focus:border-emerald-500/50"
           />
         </div>
         <select
           value={action}
-          onChange={(e) => setAction(e.target.value)}
+          onChange={(e) => {
+            setAction(e.target.value);
+            setPage(1);
+          }}
           className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
         >
           {ACTIONS.map((a) => (
@@ -168,7 +235,10 @@ function AuditPage() {
         </select>
         <select
           value={entity}
-          onChange={(e) => setEntity(e.target.value)}
+          onChange={(e) => {
+            setEntity(e.target.value);
+            setPage(1);
+          }}
           className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
         >
           {ENTITIES.map((e) => (
@@ -180,16 +250,36 @@ function AuditPage() {
         <input
           type="date"
           value={from}
-          onChange={(e) => setFrom(e.target.value)}
+          onChange={(e) => {
+            setFrom(e.target.value);
+            setPage(1);
+          }}
           className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
         />
         <span className="text-xs text-emerald-200/40">→</span>
         <input
           type="date"
           value={to}
-          onChange={(e) => setTo(e.target.value)}
+          onChange={(e) => {
+            setTo(e.target.value);
+            setPage(1);
+          }}
           className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
         />
+        <select
+          value={pageSize}
+          onChange={(e) => {
+            setPageSize(Number(e.target.value));
+            setPage(1);
+          }}
+          className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+        >
+          {[25, 50, 100, 200].map((n) => (
+            <option key={n} value={n}>
+              {n}/page
+            </option>
+          ))}
+        </select>
         {hasFilters && (
           <button
             onClick={clearFilters}
@@ -198,7 +288,6 @@ function AuditPage() {
             <X className="h-3 w-3" /> Clear
           </button>
         )}
-        <Filter className="hidden h-3.5 w-3.5 text-emerald-200/30 sm:block" />
       </div>
 
       {isLoading && <div className="text-sm text-emerald-200/50">Loading…</div>}
@@ -219,7 +308,10 @@ function AuditPage() {
             {rows.map((row: any) => {
               const Icon = ICONS[row.action] ?? Pencil;
               const color = COLORS[row.action] ?? "text-emerald-200";
+              const isFailed = row.action === "scheduled_publish_failed";
+              const errorMsg = isFailed ? row.after?.error : null;
               const label =
+                errorMsg ??
                 row.after?.label ??
                 row.after?.title ??
                 row.after?.slug ??
@@ -229,7 +321,10 @@ function AuditPage() {
               const isVersionLink =
                 (row.action === "deploy" || row.action === "rollback") && row.entity_id;
               return (
-                <tr key={row.id} className="border-t border-emerald-900/30 hover:bg-emerald-500/5">
+                <tr
+                  key={row.id}
+                  className={`border-t border-emerald-900/30 hover:bg-emerald-500/5 ${isFailed ? "bg-rose-950/20" : ""}`}
+                >
                   <td className="whitespace-nowrap px-4 py-3 text-xs text-emerald-200/60">
                     {new Date(row.created_at).toLocaleString()}
                   </td>
@@ -243,16 +338,30 @@ function AuditPage() {
                   <td className="px-4 py-3 font-mono text-[11px] text-emerald-200/50">
                     {row.actor ? row.actor.slice(0, 8) : "system"}
                   </td>
-                  <td className="px-4 py-3 text-xs text-emerald-100/70">{label}</td>
+                  <td className={`px-4 py-3 text-xs ${isFailed ? "text-rose-200" : "text-emerald-100/70"}`}>
+                    {label}
+                  </td>
                   <td className="px-4 py-3 text-right">
-                    {isVersionLink && (
-                      <button
-                        onClick={() => setDiffVersion(row.entity_id)}
-                        className="inline-flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2.5 py-1 text-[11px] text-emerald-100 hover:bg-emerald-500/10"
-                      >
-                        <GitCompare className="h-3 w-3" /> Diff
-                      </button>
-                    )}
+                    <div className="inline-flex items-center gap-1.5">
+                      {isFailed && canDeploy && (
+                        <button
+                          onClick={() => retryMut.mutate()}
+                          disabled={retryMut.isPending}
+                          className="inline-flex items-center gap-1 rounded-full border border-rose-900/40 bg-rose-950/30 px-2.5 py-1 text-[11px] text-rose-200 hover:bg-rose-500/10 disabled:opacity-40"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          {retryMut.isPending ? "Retrying…" : "Retry"}
+                        </button>
+                      )}
+                      {(isVersionLink || isFailed) && (
+                        <button
+                          onClick={() => setDiffEntry(row)}
+                          className="inline-flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2.5 py-1 text-[11px] text-emerald-100 hover:bg-emerald-500/10"
+                        >
+                          <GitCompare className="h-3 w-3" /> Details
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               );
@@ -268,18 +377,48 @@ function AuditPage() {
         </table>
       </div>
 
-      {diffVersion && <DiffPeek versionId={diffVersion} onClose={() => setDiffVersion(null)} />}
+      <div className="mt-4 flex items-center justify-between text-xs text-emerald-200/60">
+        <span>
+          Showing {rows.length ? (page - 1) * pageSize + 1 : 0}–
+          {(page - 1) * pageSize + rows.length} of {total}
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page <= 1 || isFetching}
+            className="inline-flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-emerald-100 hover:bg-emerald-500/10 disabled:opacity-30"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" /> Prev
+          </button>
+          <span className="px-2">
+            {page} / {totalPages}
+          </span>
+          <button
+            onClick={() => setPage((p) => p + 1)}
+            disabled={!hasMore || isFetching}
+            className="inline-flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-emerald-100 hover:bg-emerald-500/10 disabled:opacity-30"
+          >
+            Next <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {diffEntry && <DiffPeek entry={diffEntry} onClose={() => setDiffEntry(null)} />}
     </div>
   );
 }
 
-function DiffPeek({ versionId, onClose }: { versionId: string; onClose: () => void }) {
+function DiffPeek({ entry, onClose }: { entry: any; onClose: () => void }) {
   const fetchDiff = useServerFn(getVersionDiff);
+  const isVersion =
+    (entry.action === "deploy" || entry.action === "rollback") && entry.entity_id;
   const { data, isLoading } = useQuery({
-    queryKey: ["audit-version-diff", versionId],
-    queryFn: () => fetchDiff({ data: { version_id: versionId } }),
+    queryKey: ["audit-version-diff", entry.entity_id, entry.id],
+    queryFn: () => fetchDiff({ data: { version_id: entry.entity_id } }),
+    enabled: isVersion,
   });
-  const rows: Array<[string, string]> = [
+
+  const summaryRows: Array<[string, string]> = [
     ["Products", "products"],
     ["Variants", "variants"],
     ["Images", "images"],
@@ -288,34 +427,90 @@ function DiffPeek({ versionId, onClose }: { versionId: string; onClose: () => vo
     ["XP rules", "xp_rules"],
     ["Discounts", "discounts"],
   ];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="relative w-full max-w-md rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
-        <button onClick={onClose} className="absolute right-4 top-4 text-emerald-200/60 hover:text-emerald-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+      <div className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
+        <button
+          onClick={onClose}
+          className="absolute right-4 top-4 text-emerald-200/60 hover:text-emerald-100"
+        >
           <X className="h-4 w-4" />
         </button>
-        <h2 className="font-display text-xl font-bold text-emerald-50">Version snapshot</h2>
+        <h2 className="font-display text-xl font-bold text-emerald-50">
+          {entry.action} · {entry.entity}
+        </h2>
         <p className="mt-1 text-xs text-emerald-200/60">
-          {data?.target?.label ?? "—"}
-          {data?.target?.created_at && ` · ${new Date(data.target.created_at).toLocaleString()}`}
+          {new Date(entry.created_at).toLocaleString()} ·{" "}
+          {entry.actor ? `by ${entry.actor.slice(0, 8)}` : "by system"}
         </p>
-        {isLoading && <p className="mt-4 text-sm text-emerald-200/50">Loading…</p>}
-        {data?.target && (
-          <div className="mt-5 overflow-hidden rounded-xl border border-emerald-900/30">
-            <table className="w-full text-sm">
-              <tbody>
-                {rows.map(([label, key]) => (
-                  <tr key={key} className="border-t border-emerald-900/30 first:border-t-0">
-                    <td className="px-3 py-2 text-emerald-100/80">{label}</td>
-                    <td className="px-3 py-2 text-right text-emerald-50">
-                      {(data.target?.summary as any)?.[key] ?? 0}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+
+        {isVersion && (
+          <>
+            {isLoading && <p className="mt-4 text-sm text-emerald-200/50">Loading snapshot…</p>}
+            {data?.target && (
+              <div className="mt-5 overflow-hidden rounded-xl border border-emerald-900/30">
+                <div className="grid grid-cols-3 border-b border-emerald-900/30 bg-emerald-950/30 px-3 py-2 text-[11px] uppercase tracking-wider text-emerald-200/60">
+                  <span>Entity</span>
+                  <span className="text-right">Before ({data.base?.label ?? "—"})</span>
+                  <span className="text-right">After ({data.target.label})</span>
+                </div>
+                <table className="w-full text-sm">
+                  <tbody>
+                    {summaryRows.map(([label, key]) => {
+                      const a = (data.base?.summary as any)?.[key] ?? 0;
+                      const b = (data.target?.summary as any)?.[key] ?? 0;
+                      const changed = a !== b;
+                      const ch = (data as any).changes?.[key];
+                      return (
+                        <tr
+                          key={key}
+                          className={`border-t border-emerald-900/30 first:border-t-0 ${changed ? "bg-amber-950/10" : ""}`}
+                        >
+                          <td className="px-3 py-2 text-emerald-100/80">
+                            {label}
+                            {ch && (ch.added || ch.removed) ? (
+                              <span className="ml-2 text-[10px] text-emerald-200/50">
+                                {ch.added ? `+${ch.added}` : ""}
+                                {ch.added && ch.removed ? " " : ""}
+                                {ch.removed ? `−${ch.removed}` : ""}
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="px-3 py-2 text-right text-emerald-200/60">{a}</td>
+                          <td
+                            className={`px-3 py-2 text-right ${changed ? "text-amber-200" : "text-emerald-50"}`}
+                          >
+                            {b}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
         )}
+
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <div>
+            <h3 className="mb-2 text-[11px] uppercase tracking-wider text-emerald-200/50">
+              Before
+            </h3>
+            <pre className="max-h-72 overflow-auto rounded-lg border border-emerald-900/30 bg-black/50 p-3 text-[11px] text-emerald-100/80">
+              {entry.before ? JSON.stringify(entry.before, null, 2) : "—"}
+            </pre>
+          </div>
+          <div>
+            <h3 className="mb-2 text-[11px] uppercase tracking-wider text-emerald-200/50">
+              After
+            </h3>
+            <pre className="max-h-72 overflow-auto rounded-lg border border-emerald-900/30 bg-black/50 p-3 text-[11px] text-emerald-100/80">
+              {entry.after ? JSON.stringify(entry.after, null, 2) : "—"}
+            </pre>
+          </div>
+        </div>
       </div>
     </div>
   );

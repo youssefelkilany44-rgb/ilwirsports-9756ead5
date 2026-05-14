@@ -1082,6 +1082,17 @@ export const adjustVariantStock = createServerFn({ method: "POST" })
 // ============ ADMIN INVITES & ROLE MANAGEMENT ============
 
 const ADMIN_ROLES = ["admin", "super_admin"] as const;
+const ALL_STAFF_ROLES = ["admin", "super_admin", "store_manager", "moderator"] as const;
+const STAFF_ROLE_ENUM = z.enum(ALL_STAFF_ROLES);
+type GrantableRole = z.infer<typeof STAFF_ROLE_ENUM>;
+
+async function assertCanGrantRole(supabase: any, userId: string, role: GrantableRole) {
+  if (role === "super_admin") {
+    await assertSuperAdmin(supabase, userId);
+  } else {
+    await assertAdmin(supabase, userId);
+  }
+}
 
 function genToken() {
   // 32 hex chars
@@ -1099,7 +1110,7 @@ export const listAdmins = createServerFn({ method: "GET" })
     const { data: rows, error } = await supabaseAdmin
       .from("user_roles")
       .select("id, user_id, role, created_at")
-      .in("role", ADMIN_ROLES as unknown as any)
+      .in("role", ALL_STAFF_ROLES as unknown as any)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
 
@@ -1139,11 +1150,11 @@ export const listAdminInvites = createServerFn({ method: "GET" })
 
 export const createAdminInvite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { email: string; role?: "admin" | "super_admin" }) =>
+  .inputValidator((d: { email: string; role?: GrantableRole }) =>
     z
       .object({
         email: z.string().email().max(200),
-        role: z.enum(["admin", "super_admin"]).optional(),
+        role: STAFF_ROLE_ENUM.optional(),
       })
       .parse(d),
   )
@@ -1222,11 +1233,11 @@ export const acceptAdminInvite = createServerFn({ method: "POST" })
 
 export const revokeAdminRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { user_id: string; role: "admin" | "super_admin" }) =>
+  .inputValidator((d: { user_id: string; role: GrantableRole }) =>
     z
       .object({
         user_id: z.string().uuid(),
-        role: z.enum(["admin", "super_admin"]),
+        role: STAFF_ROLE_ENUM,
       })
       .parse(d),
   )
@@ -1249,11 +1260,11 @@ export const revokeAdminRole = createServerFn({ method: "POST" })
 
 export const grantAdminByEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { email: string; role?: "admin" | "super_admin" }) =>
+  .inputValidator((d: { email: string; role?: GrantableRole }) =>
     z
       .object({
         email: z.string().email().max(200),
-        role: z.enum(["admin", "super_admin"]).optional(),
+        role: STAFF_ROLE_ENUM.optional(),
       })
       .parse(d),
   )
