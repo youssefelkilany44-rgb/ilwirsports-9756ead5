@@ -1,6 +1,7 @@
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { useRouterState } from "@tanstack/react-router";
 import { usePersonalMotivation } from "@/hooks/use-personal-motivation";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 /**
  * Personalized sports-energy atmosphere layer.
@@ -13,7 +14,7 @@ import { usePersonalMotivation } from "@/hooks/use-personal-motivation";
  * backdrop, never blocks input.
  */
 export function AtmosphereLayer() {
-  const reduced = useReducedMotion();
+  const { reduced } = useMotionPreference();
   const path = useRouterState({ select: (s) => s.location.pathname });
   // Hide on admin / onboarding / auth surfaces.
   if (

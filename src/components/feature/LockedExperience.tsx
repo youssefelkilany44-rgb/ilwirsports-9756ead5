@@ -1,4 +1,4 @@
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -18,11 +18,15 @@ import {
   Info,
   TrendingDown,
   TrendingUp,
+  BellOff,
+  Moon,
+  EyeOff,
 } from "lucide-react";
 import type { FeatureFlag, FeatureKey } from "@/lib/feature-flags";
 import { generateLockedMotivation } from "@/lib/locked-motivation.functions";
 import { useEtaToastPrefs } from "@/lib/eta-toast-prefs";
-import { shouldFireToast } from "@/lib/eta-math";
+import { evaluateToast, type ToastSuppressionReason } from "@/lib/eta-math";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { cn } from "@/lib/utils";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -122,9 +126,13 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
   // Compare to last seen ETA for this reward tier; fire a premium toast
   // when the prediction moves enough — gated by the user's notification
   // preferences (frequency / quiet hours) and reduced-motion setting.
-  const reducedMotion = !!useReducedMotion();
+  const { reduced: reducedMotion } = useMotionPreference();
   const prefs = useEtaToastPrefs();
   const toastedRef = useRef(false);
+  const [lastSuppression, setLastSuppression] = useState<{
+    reason: ToastSuppressionReason;
+    deltaDays: number;
+  } | null>(null);
   useEffect(() => {
     if (!next || etaDays == null) return;
     const key = `ilwir.eta.last.${next.level}`;
@@ -134,12 +142,12 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
       const now = Date.now();
       if (prev && !toastedRef.current) {
         const delta = etaDays - prev.eta;
-        const fire = shouldFireToast({
+        const decision = evaluateToast({
           deltaDays: delta,
           prefs,
           reducedMotion,
         });
-        if (fire) {
+        if (decision.fire) {
           toastedRef.current = true;
           const faster = delta < 0;
           const abs = Math.abs(delta);
@@ -157,6 +165,12 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
               duration: 5500,
             },
           );
+          setLastSuppression(null);
+        } else if (decision.reason && decision.reason !== "below-threshold") {
+          // Only surface a suppression chip when we *would* have fired but
+          // chose not to (quiet hours / off / reduced motion). Sub-threshold
+          // shifts are too noisy to flag.
+          setLastSuppression({ reason: decision.reason, deltaDays: delta });
         }
       }
       localStorage.setItem(key, JSON.stringify({ eta: etaDays, at: now }));
@@ -228,6 +242,10 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
               <span className="text-emerald-glow normal-case tracking-normal">· ready now</span>
             )}
           </motion.div>
+        )}
+
+        {lastSuppression?.reason && (
+          <SuppressionChip reason={lastSuppression.reason} deltaDays={lastSuppression.deltaDays} />
         )}
 
         {next && etaDays != null && etaDays > 0 && breakdown && (
@@ -871,5 +889,54 @@ function Lightning({ gold = false }: { gold?: boolean }) {
         filter: "blur(2px)",
       }}
     />
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Suppression chip — explains why an ETA-shift toast was silently skipped
+// ─────────────────────────────────────────────────────────────────────────────
+
+function SuppressionChip({
+  reason,
+  deltaDays,
+}: {
+  reason: NonNullable<ToastSuppressionReason>;
+  deltaDays: number;
+}) {
+  const abs = Math.abs(deltaDays);
+  const direction = deltaDays < 0 ? "faster" : "further";
+  const config: Record<NonNullable<ToastSuppressionReason>, { Icon: typeof Moon; label: string; sub: string }> = {
+    "quiet-hours": {
+      Icon: Moon,
+      label: "Quiet hours",
+      sub: `Toast for a ${abs}d ${direction} shift was held back.`,
+    },
+    "reduced-motion": {
+      Icon: EyeOff,
+      label: "Reduced motion",
+      sub: `Toast for a ${abs}d ${direction} shift was hidden.`,
+    },
+    off: {
+      Icon: BellOff,
+      label: "Toasts off",
+      sub: `ETA moved ${abs}d ${direction} — silent per your settings.`,
+    },
+    "below-threshold": {
+      Icon: BellOff,
+      label: "Below threshold",
+      sub: `Shift of ${abs}d didn't meet your alert threshold.`,
+    },
+  };
+  const { Icon, label, sub } = config[reason];
+  return (
+    <Link
+      to="/rewards"
+      aria-label={`Notification skipped — ${label}. Open notification settings.`}
+      className="mt-2 inline-flex items-center gap-2 rounded-full border border-border/60 bg-onyx/40 px-3 py-1 text-[10px] font-medium text-mist/80 backdrop-blur-xl transition hover:border-emerald-glow/40 hover:text-pearl"
+    >
+      <Icon className="h-3 w-3 text-mist" />
+      <span className="font-bold uppercase tracking-[0.18em] text-pearl/90">{label}</span>
+      <span className="text-mist/70 normal-case tracking-normal">· {sub}</span>
+    </Link>
   );
 }
