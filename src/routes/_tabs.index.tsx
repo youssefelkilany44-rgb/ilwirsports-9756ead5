@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { isAuthError } from "@/lib/query-client";
 import { logQueryError } from "@/lib/query-logger";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
+import { PersonalMotivation } from "@/components/PersonalMotivation";
 import {
   CheckCircle2,
   Trophy,
@@ -208,6 +209,8 @@ function HomePage() {
         </h1>
         <span aria-hidden className="mt-3 block h-px w-16 rounded-full bg-gradient-emerald" />
       </section>
+
+      <PersonalMotivation surface="home" className="mx-5 mt-4" />
 
       <LiveNearYou count={liveCount} liveSessionId={liveSessionId ?? undefined} />
 
