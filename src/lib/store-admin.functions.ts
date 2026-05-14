@@ -82,7 +82,7 @@ export const upsertCollection = createServerFn({ method: "POST" })
   .inputValidator((d: any) => collectionSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertPerm(supabase, userId, "edit");
     const payload: any = { ...data, created_by: userId };
     if (!payload.id) delete payload.id;
     const { data: row, error } = await supabaseAdmin
@@ -93,6 +93,13 @@ export const upsertCollection = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return row;
   });
+
+export const deleteCollection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertPerm(supabase, userId, "edit");
 
 export const deleteCollection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
