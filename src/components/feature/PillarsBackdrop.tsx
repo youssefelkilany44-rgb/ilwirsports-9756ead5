@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
 
 const PILLARS = [
   { label: "Brotherhood", glyph: "اخوة" },
