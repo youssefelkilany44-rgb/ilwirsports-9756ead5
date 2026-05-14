@@ -42,6 +42,7 @@ export type RailCtx = {
   joinedCounts: Map<string, number>;
   friendsJoined: Map<string, number>;
   viewVelocity: Map<string, number>; // views in last 6h
+  prayerStreak?: number; // unique days logged in last 7
 };
 
 export type RailTone = "urgent" | "live" | "warm" | "calm";
