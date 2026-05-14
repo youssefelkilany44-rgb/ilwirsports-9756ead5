@@ -177,6 +177,8 @@ export function PremiumSessionCard({
   const palette = TONE[tone];
   const emoji = meta?.emoji ?? "🏆";
   const sportVariants = SPORT_MOTION[sportName];
+  const persona: Personality = SPORT_PERSONALITY[sportName] ?? { glow: 1, pulseDur: 1.8 };
+  const [swipeProgress, setSwipeProgress] = React.useState(0);
 
   // Distance preferences + GPS area for the right-aligned distance pill.
   const distUnit = useDistanceStore((s) => s.unit);
