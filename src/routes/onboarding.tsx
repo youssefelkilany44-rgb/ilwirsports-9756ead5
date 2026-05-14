@@ -316,6 +316,9 @@ function OnboardingPage() {
       position: picked.position || null,
       jersey_size: picked.size,
     });
+    // Drop server-side profile cache so payments/participant lists pick up
+    // the freshly-onboarded display name and avatar without TTL delay.
+    notifyProfileUpdated({ data: {} }).catch(() => {});
     toast.success("Bismillah — welcome to ILWIR.");
     navigate({ to: "/" });
   };
