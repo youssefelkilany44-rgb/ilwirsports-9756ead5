@@ -148,8 +148,13 @@ function PaymentsConsole() {
     const msg = (paymentsError as any)?.message ?? "Couldn't load payments.";
     toast.error("Couldn't load payments", {
       description: msg.length > 140 ? msg.slice(0, 137) + "…" : msg,
+      action: {
+        label: "Retry",
+        onClick: () => qc.invalidateQueries({ queryKey }),
+      },
     });
-  }, [paymentsError]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paymentsError, qc, sessionId]);
 
   const { data: sessionMeta } = useQuery({
     queryKey: ["session-fee", sessionId],
