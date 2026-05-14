@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -19,7 +20,7 @@ import { CompletionScene } from "@/components/ui/ilwir";
 
 export const Route = createFileRoute("/tournaments/$tournamentId")({
   head: () => ({ meta: [{ title: "Tournament — ILWIR" }] }),
-  component: TournamentDetail,
+  component: () => (<FeatureGate feature="tournaments"><TournamentDetail /></FeatureGate>),
 });
 
 type Tab = "overview" | "teams" | "bracket" | "standings" | "leaderboard";

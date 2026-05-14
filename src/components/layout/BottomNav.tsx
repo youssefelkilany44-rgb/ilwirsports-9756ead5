@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { usePrefetchTabs } from "@/lib/prefetch";
 import { markTabSwitchStart } from "@/lib/perf";
 import { transitions, tapStrong } from "@/lib/motion";
+import { useFeatureFlags, type FeatureKey } from "@/lib/feature-flags";
 
 type Tab = {
   to: string;
@@ -26,9 +27,22 @@ const tabs: Tab[] = [
 
 const TAB_PATHS = tabs.map((t) => t.to);
 
+const FEATURE_FOR_TAB: Partial<Record<Tab["accent"], FeatureKey>> = {
+  home: "home",
+  sessions: "sessions",
+  chats: "chats",
+  clubs: "clubs",
+  store: "store",
+};
+
 export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  usePrefetchTabs(TAB_PATHS.filter((p) => p !== path));
+  const flags = useFeatureFlags();
+  const visibleTabs = tabs.filter((t) => {
+    const fk = FEATURE_FOR_TAB[t.accent];
+    return !fk || flags[fk]?.enabled;
+  });
+  usePrefetchTabs(visibleTabs.map((t) => t.to).filter((p) => p !== path));
 
   return (
     <nav
@@ -47,7 +61,7 @@ export function BottomNav() {
       />
       <LayoutGroup id="bottom-nav">
         <ul className="mx-auto flex max-w-screen-sm items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
-          {tabs.map(({ to, label, icon: Icon, exact, accent }) => {
+          {visibleTabs.map(({ to, label, icon: Icon, exact, accent }) => {
             const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
             return (
               <li key={to} className="flex-1" data-tab-accent={accent}>

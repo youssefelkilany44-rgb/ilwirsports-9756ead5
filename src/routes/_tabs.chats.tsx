@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Search, UserPlus2, Mail, MessageCircle } from "lucide-react";
@@ -8,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export const Route = createFileRoute("/_tabs/chats")({
-  component: ChatsPage,
+  component: () => (<FeatureGate feature="chats"><ChatsPage /></FeatureGate>),
 });
 
 type TopTab = "chats" | "requests";

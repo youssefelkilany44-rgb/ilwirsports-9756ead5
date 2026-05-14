@@ -1,4 +1,5 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/feature/FeatureGate";
 import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { formatSessionRange } from "@/lib/format-datetime";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -58,7 +59,7 @@ export const Route = createFileRoute("/_tabs/sessions")({
     if (!data.session) throw redirect({ to: "/login" });
   },
   head: () => ({ meta: [{ title: "Sessions — ILWIR" }] }),
-  component: SessionsPage,
+  component: () => (<FeatureGate feature="sessions"><SessionsPage /></FeatureGate>),
 });
 
 const PRIMARY_TABS = [

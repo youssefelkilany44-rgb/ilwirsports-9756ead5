@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useQuery } from "@tanstack/react-query";
 import { Trophy, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/tournaments/")({
   head: () => ({ meta: [{ title: "Tournaments — ILWIR" }] }),
-  component: TournamentsIndex,
+  component: () => (<FeatureGate feature="tournaments"><TournamentsIndex /></FeatureGate>),
 });
 
 function TournamentsIndex() {
