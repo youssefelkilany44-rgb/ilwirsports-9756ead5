@@ -88,7 +88,7 @@ export const getPersonalMotivation = createServerFn({ method: "POST" })
       supabase.from("profiles_private").select("location").eq("id", userId).maybeSingle(),
       supabase.from("user_achievements").select("code,unlocked_at")
         .eq("user_id", userId).order("unlocked_at", { ascending: false }).limit(5),
-      supabase.from("user_reward_unlocks").select("reward_code,level,percent,label")
+      supabase.from("reward_unlocks").select("reward_code,level,percent,label")
         .eq("user_id", userId).order("level", { ascending: false }),
     ]);
 
