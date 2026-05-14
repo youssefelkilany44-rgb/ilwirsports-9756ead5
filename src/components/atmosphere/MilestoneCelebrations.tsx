@@ -80,7 +80,7 @@ export function MilestoneCelebrations() {
     } catch {
       /* ignore */
     }
-  }, [user, data]);
+  }, [user, data, reduced]);
 
   return null;
 }
