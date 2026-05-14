@@ -155,16 +155,16 @@ export const scanAttendance = createServerFn({ method: "POST" })
       .single();
     if (!sess || sess.host_id !== userId) throw new Error("Not the host");
 
-    // Find participant
-    const { data: part } = await supabase
+    // Find participant — profile is hydrated separately via the cache helper
+    // so we don't depend on a PostgREST FK relationship.
+    const { data: rawPart } = await supabase
       .from("session_participants")
-      .select(
-        "id, user_id, status, profiles:user_id(display_name, avatar_url, username)",
-      )
+      .select("id, user_id, status")
       .eq("id", participantId)
       .eq("session_id", data.session_id)
       .maybeSingle();
-    if (!part) throw new Error("Participant not found in this session");
+    if (!rawPart) throw new Error("Participant not found in this session");
+    const part = await attachProfile(supabase, rawPart);
     if (part.status === "attended") {
       return { ok: true, already: true, participant: part };
     }
