@@ -22,6 +22,7 @@ function QrPage() {
     venue: string | null;
     start: string | null;
     holder: string;
+    referenceId: string | null;
   } | null>(null);
 
   useEffect(() => {
@@ -36,13 +37,23 @@ function QrPage() {
       ]);
       const userId = u.data.user?.id;
       let holder = "Player";
+      let referenceId: string | null = null;
       if (userId) {
-        const { data: p } = await supabase
-          .from("profiles")
-          .select("display_name, username")
-          .eq("id", userId)
-          .maybeSingle();
+        const [{ data: p }, { data: part }] = await Promise.all([
+          supabase
+            .from("profiles")
+            .select("display_name, username")
+            .eq("id", userId)
+            .maybeSingle(),
+          supabase
+            .from("session_participants")
+            .select("reference_id")
+            .eq("session_id", sessionId)
+            .eq("user_id", userId)
+            .maybeSingle(),
+        ]);
         holder = p?.display_name || p?.username || holder;
+        referenceId = (part as any)?.reference_id ?? null;
       }
       if (s.data) {
         setInfo({
@@ -51,6 +62,7 @@ function QrPage() {
           venue: s.data.venue_name,
           start: s.data.start_at,
           holder,
+          referenceId,
         });
       }
     })();
