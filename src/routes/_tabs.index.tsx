@@ -16,6 +16,10 @@ import { isAuthError } from "@/lib/query-client";
 import { logQueryError } from "@/lib/query-logger";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
+import { DiscoveryRail } from "@/components/home/DiscoveryRail";
+import { getDiscoveryFeed } from "@/lib/discovery.functions";
+import { buildRails, type DiscoverySession } from "@/lib/discovery";
+import { useGeoStore } from "@/lib/geo";
 import {
   CheckCircle2,
   Trophy,
