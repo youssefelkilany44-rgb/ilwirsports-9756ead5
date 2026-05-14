@@ -265,7 +265,7 @@ export function PremiumSessionCard({
     fetchCount();
 
     const ch = supabase
-      .channel(`sp:${s.id}:${refreshNonce}`)
+      .channel(`sp:${s.id}:${instanceId}:${refreshNonce}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "session_participants", filter: `session_id=eq.${s.id}` },
