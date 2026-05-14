@@ -253,15 +253,6 @@ export function PremiumSessionCard({
   const open = () => {
     void navigate({ to: "/sessions/$sessionId", params: { sessionId: s.id } });
   };
-  const stop = (e: React.SyntheticEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-  };
-  const handleJoinNav = (e: React.SyntheticEvent) => {
-    stop(e);
-    open();
-  };
-
   const styleVars = {
     "--card-core": palette.core,
     "--card-glow": palette.glow,
@@ -306,17 +297,7 @@ export function PremiumSessionCard({
       whileTap={tap}
       transition={transitions.spring}
       style={styleVars}
-      role="button"
-      tabIndex={0}
-      aria-label={`Open session ${s.title}`}
       data-testid="premium-session-card"
-      onClick={open}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          open();
-        }
-      }}
       className={cn(
         "group relative block cursor-pointer overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)]",
         variant === "carousel" && "min-w-[300px] snap-start",
@@ -675,7 +656,7 @@ export function PremiumSessionCard({
         })() : (
           <motion.button
             type="button"
-            onClick={handleJoinNav}
+            onClick={open}
             whileTap={{ scale: 0.97 }}
             transition={transitions.spring}
             className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 overflow-hidden rounded-full text-[12px] font-bold uppercase tracking-[0.22em]"
