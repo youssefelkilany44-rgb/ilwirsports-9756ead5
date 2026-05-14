@@ -49,6 +49,7 @@ import { formatDistance, useDistanceStore } from "@/lib/distance";
 import { useGeoStore } from "@/lib/geo";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
+import { useCardLabels, useCardIcon } from "@/lib/cardLabels";
 
 export type PremiumSession = {
   id: string;
@@ -238,12 +239,21 @@ export function PremiumSessionCard({
       ? { bg: "color-mix(in oklab, var(--gold) 18%, transparent)", fg: "var(--gold)" }
       : { bg: "var(--card-soft)", fg: "var(--card-glow)" };
 
+  const labels = useCardLabels();
+  const IconDate = useCardIcon("date");
+  const IconTime = useCardIcon("time");
+  const IconLocation = useCardIcon("location");
+  const IconPlayers = useCardIcon("players");
+  const IconHost = useCardIcon("host");
+  const IconAiPick = useCardIcon("aiPick");
+  const IconCta = useCardIcon("cta");
+
   const statusLabel = full ? "Full" : almostFull ? "Almost full" : isLive ? "Live" : "Open";
   const ctaLabel = full
-    ? "Join Waitlist"
+    ? labels.ctaWaitlist
     : s.visibility === "private" || s.visibility === "club"
-      ? "Request to Join"
-      : "+ Join Session";
+      ? labels.ctaRequest
+      : labels.ctaJoin;
 
   // UI state ------------------------------------------------------------------
   
@@ -383,7 +393,7 @@ export function PremiumSessionCard({
                     boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--gold) 40%, transparent)",
                   }}
                 >
-                  <Wand2 className="h-2.5 w-2.5" /> AI Pick
+                  <IconAiPick className="h-2.5 w-2.5" /> {labels.aiPick}
                 </motion.span>
               )}
             </div>
@@ -393,11 +403,11 @@ export function PremiumSessionCard({
             </h3>
             <p className="mt-1 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-mist">
               <span className="inline-flex items-center gap-1">
-                <Calendar className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+                <IconDate className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
                 {fmtDate(s.start_at)}
               </span>
               <span className="inline-flex items-center gap-1">
-                <Clock className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+                <IconTime className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
                 {fmtTime(s.start_at)}
                 {s.end_at ? ` – ${fmtTime(s.end_at)}` : ""}
                 <span className="ml-1 text-[10px] text-mist/60">{formatTimeZone(s.start_at)}</span>
@@ -435,7 +445,7 @@ export function PremiumSessionCard({
             <span className="font-semibold text-pearl/80">{s.sports?.name ?? "Sport"}</span>
             <span className="text-mist/60">·</span>
             <span className="inline-flex min-w-0 flex-1 items-center gap-1 truncate" aria-label={`Location ${venueName}`}>
-              <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
+              <IconLocation className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
               <span className="truncate font-medium text-pearl/90">{venueName}</span>
             </span>
             <span
@@ -469,8 +479,8 @@ export function PremiumSessionCard({
                   {s.host_name.charAt(0).toUpperCase()}
                 </span>
               )}
-              {s.is_host ? <Crown className="h-2.5 w-2.5 text-gold" /> : null}
-              Hosted by <span className="text-pearl/80">{s.host_name}</span>
+              {s.is_host ? <IconHost className="h-2.5 w-2.5 text-gold" /> : null}
+              {labels.hostedBy} <span className="text-pearl/80">{s.host_name}</span>
             </p>
           )}
           {s.ai_pick && s.ai_reason && (
@@ -602,16 +612,16 @@ export function PremiumSessionCard({
         <div className="mt-3">
           <div className="mb-1 flex items-center justify-between text-[11px]">
             <span className="inline-flex items-center gap-1 text-mist">
-              <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+              <IconPlayers className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
               <motion.span key={`pl-${taken}`} initial={{ scale: 1 }} animate={{ scale: [1, 1.06, 1] }} transition={{ duration: 0.45 }}>
-                {taken}/{total} Players
+                {taken}/{total} {labels.playersSuffix}
               </motion.span>
             </span>
             <span
               className="text-[10px] font-bold uppercase tracking-[0.2em]"
               style={{ color: full ? "oklch(0.85 0.15 22)" : almostFull ? "var(--gold)" : "var(--card-glow)" }}
             >
-              {full ? "Full — join waitlist" : `${remaining} ${remaining === 1 ? "Slot" : "Slots"} Left`}
+              {full ? labels.fullLabel : `${remaining} ${remaining === 1 ? labels.slotLeftSingular : labels.slotLeftPlural}`}
             </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -688,7 +698,7 @@ export function PremiumSessionCard({
             }}
             aria-label={ctaLabel}
           >
-            {ctaLabel}
+            <span className="inline-flex items-center gap-1.5">{ctaLabel}<IconCta className="h-3.5 w-3.5" /></span>
           </motion.button>
         )}
 
