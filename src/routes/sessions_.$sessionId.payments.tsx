@@ -407,18 +407,32 @@ function PaymentsConsole() {
                   </button>
                 ))}
               </div>
-              <select
-                value={demoParticipant}
-                onChange={(e) => setDemoParticipant(e.target.value)}
-                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-[12px] text-pearl"
-              >
-                <option value="__host__">Host (me)</option>
-                {((participants as any[]) ?? []).map((p) => (
-                  <option key={p.user_id} value={p.user_id}>
-                    {p.profiles?.display_name ?? p.profiles?.username ?? p.user_id}
-                  </option>
-                ))}
-              </select>
+              {participantsLoading ? (
+                <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-[11px] text-mist">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Loading participants…
+                </div>
+              ) : (
+                <select
+                  value={demoParticipant}
+                  onChange={(e) => setDemoParticipant(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-card px-3 py-2 text-[12px] text-pearl"
+                >
+                  <option value="__host__">Host (me)</option>
+                  {((participants as any[]) ?? []).map((p) => {
+                    const label =
+                      p.profiles?.display_name?.trim() ||
+                      p.profiles?.username?.trim() ||
+                      `Player ${String(p.user_id).slice(0, 6)}`;
+                    return (
+                      <option key={p.user_id} value={p.user_id}>
+                        {label}
+                        {p.profiles ? "" : " · profile incomplete"}
+                      </option>
+                    );
+                  })}
+                </select>
+              )}
               <button
                 onClick={seedSample}
                 disabled={seeding}
