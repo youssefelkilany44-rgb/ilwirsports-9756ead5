@@ -1,10 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   fetchProfilesByIds,
   sortByProfileCompleteness,
 } from "@/lib/profile-cache.server";
+
 
 /** Returns the current user's payment row for a session (or null). */
 export const getMyPayment = createServerFn({ method: "POST" })
