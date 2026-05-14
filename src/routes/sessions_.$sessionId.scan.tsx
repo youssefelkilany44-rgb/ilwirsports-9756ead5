@@ -321,7 +321,7 @@ function ScannerPage() {
         <div className="relative mx-auto aspect-square w-full max-w-sm overflow-hidden rounded-3xl border border-emerald-core/30 bg-black shadow-elegant">
           <div
             id={containerId}
-            className="absolute inset-0 grid place-items-center [&_video]:h-full [&_video]:w-full [&_video]:object-cover [&>div]:!absolute [&>div]:!inset-0 [&>div]:!flex [&>div]:!items-center [&>div]:!justify-center [&_#qr-shaded-region]:!absolute [&_#qr-shaded-region]:!left-1/2 [&_#qr-shaded-region]:!top-1/2 [&_#qr-shaded-region]:!-translate-x-1/2 [&_#qr-shaded-region]:!-translate-y-1/2 [&_#qr-shaded-region]:!border-0"
+            className="absolute inset-0 [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
           />
           {!scanning && (
             <div className="absolute inset-0 grid place-items-center text-mist">
