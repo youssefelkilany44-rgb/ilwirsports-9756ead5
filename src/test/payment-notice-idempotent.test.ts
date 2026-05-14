@@ -34,9 +34,12 @@ function makeSupabase() {
         return api;
       },
       ilike(col: string, pattern: string) {
+        // Postgres ILIKE is case-insensitive substring/wildcard matching
+        // across the entire string (newlines included). Build an
+        // equivalent JS regex with the `s` flag so `.` matches \n.
         const re = new RegExp(
           "^" + pattern.replace(/%/g, ".*").replace(/_/g, ".") + "$",
-          "i",
+          "is",
         );
         filters.push((r) => typeof r[col] === "string" && re.test(r[col]));
         return api;
