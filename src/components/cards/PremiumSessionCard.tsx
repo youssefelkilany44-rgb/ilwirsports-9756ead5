@@ -885,7 +885,7 @@ export function PremiumSessionCard({
             <div
               role="status"
               aria-label={cancelled ? "Session cancelled" : "Session ended"}
-              className="mt-4 flex w-full flex-col items-center gap-0.5 rounded-2xl border border-zinc-700/40 bg-zinc-800/40 px-4 py-3 text-center"
+              className="mt-auto flex w-full flex-col items-center gap-0.5 rounded-2xl border border-zinc-700/40 bg-zinc-800/40 px-4 py-3 text-center"
             >
               <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-zinc-200">
                 {cancelled ? "Session cancelled" : "Session ended"}
