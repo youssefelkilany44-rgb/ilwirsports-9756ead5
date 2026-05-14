@@ -501,7 +501,7 @@ export function PremiumSessionCard({
         </div>
       )}
 
-      <div className="relative p-3.5">
+      <div className="relative flex flex-1 flex-col p-3.5">
         {/* Header row: medallion + title block + slots pill */}
         <div className="flex items-start gap-2.5">
           <motion.div
