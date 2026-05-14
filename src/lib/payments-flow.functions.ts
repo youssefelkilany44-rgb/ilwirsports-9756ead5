@@ -795,7 +795,7 @@ export const decidePayment = createServerFn({ method: "POST" })
     // On approval: stamp confirmed_at + last_payment_id on the participant
     // row so the UI can render the unlock state without re-querying payments.
     if (data.decision === "approved") {
-      await supabase
+      await supabaseAdmin
         .from("session_participants")
         .update({
           confirmed_at: new Date().toISOString(),
