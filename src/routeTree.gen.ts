@@ -76,6 +76,7 @@ import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.prev
 import { Route as AdminStoreHomepageRouteImport } from './routes/admin.store.homepage'
 import { Route as AdminStoreCollectionsRouteImport } from './routes/admin.store.collections'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
+import { Route as AdminStorePreviewIndexRouteImport } from './routes/admin.store.preview.index'
 import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
@@ -416,6 +417,11 @@ const AdminInviteTokenRoute = AdminInviteTokenRouteImport.update({
   path: '/invite/$token',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminStorePreviewIndexRoute = AdminStorePreviewIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminStorePreviewRoute,
+} as any)
 const TournamentsTournamentIdMatchesMatchIdRoute =
   TournamentsTournamentIdMatchesMatchIdRouteImport.update({
     id: '/matches/$matchId',
@@ -490,7 +496,7 @@ export interface FileRoutesByFullPath {
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
-  '/admin/store/preview': typeof AdminStorePreviewRoute
+  '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -503,6 +509,7 @@ export interface FileRoutesByFullPath {
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
+  '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
 }
 export interface FileRoutesByTo {
@@ -560,7 +567,6 @@ export interface FileRoutesByTo {
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
-  '/admin/store/preview': typeof AdminStorePreviewRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -573,6 +579,7 @@ export interface FileRoutesByTo {
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
+  '/admin/store/preview': typeof AdminStorePreviewIndexRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
 }
 export interface FileRoutesById {
@@ -633,7 +640,7 @@ export interface FileRoutesById {
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
-  '/admin/store/preview': typeof AdminStorePreviewRoute
+  '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -646,6 +653,7 @@ export interface FileRoutesById {
   '/sessions_/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
+  '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
 }
 export interface FileRouteTypes {
@@ -719,6 +727,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/scan'
     | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
+    | '/admin/store/preview/'
     | '/api/public/og/session/$sessionId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -776,7 +785,6 @@ export interface FileRouteTypes {
     | '/admin/invite/$token'
     | '/admin/store/collections'
     | '/admin/store/homepage'
-    | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/versions'
     | '/clubs/$clubId/room'
@@ -789,6 +797,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/scan'
     | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
+    | '/admin/store/preview'
     | '/api/public/og/session/$sessionId'
   id:
     | '__root__'
@@ -861,6 +870,7 @@ export interface FileRouteTypes {
     | '/sessions_/$sessionId/scan'
     | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
+    | '/admin/store/preview/'
     | '/api/public/og/session/$sessionId'
   fileRoutesById: FileRoutesById
 }
@@ -1370,6 +1380,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminInviteTokenRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/store/preview/': {
+      id: '/admin/store/preview/'
+      path: '/'
+      fullPath: '/admin/store/preview/'
+      preLoaderRoute: typeof AdminStorePreviewIndexRouteImport
+      parentRoute: typeof AdminStorePreviewRoute
+    }
     '/tournaments/$tournamentId/matches/$matchId': {
       id: '/tournaments/$tournamentId/matches/$matchId'
       path: '/matches/$matchId'
@@ -1416,10 +1433,21 @@ const TabsRouteChildren: TabsRouteChildren = {
 
 const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
 
+interface AdminStorePreviewRouteChildren {
+  AdminStorePreviewIndexRoute: typeof AdminStorePreviewIndexRoute
+}
+
+const AdminStorePreviewRouteChildren: AdminStorePreviewRouteChildren = {
+  AdminStorePreviewIndexRoute: AdminStorePreviewIndexRoute,
+}
+
+const AdminStorePreviewRouteWithChildren =
+  AdminStorePreviewRoute._addFileChildren(AdminStorePreviewRouteChildren)
+
 interface AdminStoreRouteChildren {
   AdminStoreCollectionsRoute: typeof AdminStoreCollectionsRoute
   AdminStoreHomepageRoute: typeof AdminStoreHomepageRoute
-  AdminStorePreviewRoute: typeof AdminStorePreviewRoute
+  AdminStorePreviewRoute: typeof AdminStorePreviewRouteWithChildren
   AdminStoreProductsRoute: typeof AdminStoreProductsRoute
   AdminStoreVersionsRoute: typeof AdminStoreVersionsRoute
 }
@@ -1427,7 +1455,7 @@ interface AdminStoreRouteChildren {
 const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreCollectionsRoute: AdminStoreCollectionsRoute,
   AdminStoreHomepageRoute: AdminStoreHomepageRoute,
-  AdminStorePreviewRoute: AdminStorePreviewRoute,
+  AdminStorePreviewRoute: AdminStorePreviewRouteWithChildren,
   AdminStoreProductsRoute: AdminStoreProductsRoute,
   AdminStoreVersionsRoute: AdminStoreVersionsRoute,
 }
