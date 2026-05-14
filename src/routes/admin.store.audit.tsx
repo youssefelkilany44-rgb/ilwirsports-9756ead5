@@ -90,7 +90,7 @@ function AuditPage() {
   const exportCsv = () => {
     const header = ["created_at", "action", "entity", "entity_id", "actor", "label", "before", "after"];
     const lines = [header.join(",")];
-    for (const r of rows) {
+    for (const r of rows as any[]) {
       const label =
         r.after?.label ?? r.after?.title ?? r.after?.slug ?? r.before?.label ?? r.before?.title ?? "";
       lines.push(
