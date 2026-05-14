@@ -172,40 +172,97 @@ export function PremiumSessionCard({
     }) ?? area ?? "Nearby";
 
   // Realtime joined count -----------------------------------------------------
-  const [liveCount, setLiveCount] = React.useState<number>(s.joined_count ?? 0);
+  // Track count + loading + error + subscription health so the capacity row
+  // never gets stuck on a stale value and surfaces a retry path.
+  const initialCount = typeof s.joined_count === "number" ? s.joined_count : null;
+  const [liveCount, setLiveCount] = React.useState<number | null>(initialCount);
+  const [capLoading, setCapLoading] = React.useState<boolean>(initialCount === null);
+  const [capError, setCapError] = React.useState<string | null>(null);
+  const [subStatus, setSubStatus] = React.useState<"idle" | "joining" | "live" | "error">("idle");
+  const [refreshNonce, setRefreshNonce] = React.useState(0);
+
+  // Sync prop -> state when the parent gives us a fresh count.
   React.useEffect(() => {
-    setLiveCount(s.joined_count ?? 0);
+    if (typeof s.joined_count === "number") {
+      setLiveCount(s.joined_count);
+      setCapLoading(false);
+    }
   }, [s.joined_count]);
+
+  const fetchCount = React.useCallback(async () => {
+    try {
+      setCapError(null);
+      const { count, error } = await supabase
+        .from("session_participants")
+        .select("id", { count: "exact", head: true })
+        .eq("session_id", s.id)
+        .eq("status", "joined");
+      if (error) throw error;
+      if (typeof count === "number") {
+        setLiveCount(count);
+        setCapLoading(false);
+      }
+    } catch (e: any) {
+      setCapError(e?.message ?? "Could not load capacity");
+      setCapLoading(false);
+    }
+  }, [s.id]);
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
+    let cancelled = false;
+    setSubStatus("joining");
+
+    // Always fetch a fresh count on mount/refresh — don't trust stale props.
+    fetchCount();
+
     const ch = supabase
-      .channel(`sp:${s.id}`)
+      .channel(`sp:${s.id}:${refreshNonce}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "session_participants", filter: `session_id=eq.${s.id}` },
-        async () => {
-          const { count } = await supabase
-            .from("session_participants")
-            .select("id", { count: "exact", head: true })
-            .eq("session_id", s.id)
-            .eq("status", "joined");
-          if (typeof count === "number") setLiveCount(count);
+        () => {
+          if (!cancelled) fetchCount();
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (cancelled) return;
+        if (status === "SUBSCRIBED") setSubStatus("live");
+        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setSubStatus("error");
+          setCapError("Live updates disconnected");
+        }
+      });
     return () => {
+      cancelled = true;
       supabase.removeChannel(ch);
     };
-  }, [s.id]);
+  }, [s.id, refreshNonce, fetchCount]);
+
+  const handleRefreshCapacity = React.useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation();
+      e.preventDefault();
+      setCapLoading(liveCount === null);
+      setCapError(null);
+      // Bump nonce to also re-establish the realtime channel and re-fetch.
+      setRefreshNonce((n) => n + 1);
+    },
+    [liveCount],
+  );
 
   // Derived numbers -----------------------------------------------------------
-  const taken = Math.max(0, liveCount);
-  const total = Math.max(1, s.capacity ?? 0);
-  const remaining = Math.max(0, total - taken);
-  const pct = Math.min(100, (taken / total) * 100);
-  const full = remaining === 0;
+  // Clamp to handle bad data: capacity changes, oversold sessions, null counts.
+  const hasCapacity = typeof s.capacity === "number" && s.capacity > 0;
+  const total = hasCapacity ? s.capacity! : 0;
+  const rawTaken = liveCount ?? 0;
+  // If host oversold (rare) or capacity shrunk below taken, clamp display.
+  const taken = total > 0 ? Math.min(rawTaken, total) : rawTaken;
+  const remaining = total > 0 ? Math.max(0, total - taken) : 0;
+  const pct = total > 0 ? Math.min(100, (taken / total) * 100) : 0;
+  const full = total > 0 && remaining === 0;
   const almostFull = !full && pct >= 70;
+  const oversold = total > 0 && rawTaken > total;
 
   const startMs = new Date(s.start_at).getTime();
   const minsToStart = Math.round((startMs - Date.now()) / 60000);
