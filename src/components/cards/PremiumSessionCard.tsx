@@ -912,7 +912,7 @@ export function PremiumSessionCard({
                   : `View and join ${s.title}`
             }
             aria-describedby={`cta-hint-${s.id}`}
-            className="group/cta relative mt-3 flex w-full items-center justify-between gap-3 overflow-hidden rounded-2xl px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="group/cta relative mt-auto flex w-full items-center justify-between gap-3 overflow-hidden rounded-2xl px-3 py-2 pt-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             style={{
               background:
                 "linear-gradient(90deg, color-mix(in oklab, var(--card-core) 12%, transparent) 0%, color-mix(in oklab, var(--card-glow) 6%, transparent) 100%)",
