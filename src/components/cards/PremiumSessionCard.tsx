@@ -1065,7 +1065,7 @@ function HintBadge({ hint, children }: { hint: string; children: React.ReactNode
         align="center"
         sideOffset={6}
         className="w-auto max-w-[240px] rounded-xl border border-border bg-onyx/95 px-3 py-2 text-[11px] font-medium normal-case tracking-normal text-pearl shadow-elegant backdrop-blur"
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e: React.MouseEvent) => e.stopPropagation()}
       >
         {hint}
       </PopoverContent>
