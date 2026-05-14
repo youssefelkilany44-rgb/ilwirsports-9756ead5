@@ -190,11 +190,43 @@ export function buildRails(allSessions: DiscoverySession[], ctx: RailCtx): Rail[
   });
 
   push({
-    id: "last_spots",
-    title: "Last spots left",
-    subtitle: "Grab them before they go",
+    id: "starting_soon",
+    title: "Starting soon",
+    subtitle: "Within the next 90 minutes",
     tone: "urgent",
-    sessions: has("last_spots"),
+    sessions: has("starting_soon").sort(
+      (a, b) => +new Date(a.start_at) - +new Date(b.start_at),
+    ),
+  });
+
+  push({
+    id: "friends_playing",
+    title: "Friends playing",
+    subtitle: "Players you follow are in",
+    tone: "live",
+    sessions: has("friends_playing").sort(
+      (a, b) =>
+        (ctx.friendsJoined.get(b.id) ?? 0) -
+        (ctx.friendsJoined.get(a.id) ?? 0),
+    ),
+  });
+
+  push({
+    id: "fajr_club",
+    title: "Fajr Sports Club",
+    subtitle: "Dawn sessions for the disciplined",
+    tone: "warm",
+    sessions: has("fajr_club").sort(
+      (a, b) => +new Date(a.start_at) - +new Date(b.start_at),
+    ),
+  });
+
+  push({
+    id: "barakah",
+    title: "Barakah sessions",
+    subtitle: "Dawn-window pickup, before the day starts",
+    tone: "calm",
+    sessions: has("barakah"),
   });
 
   push({
