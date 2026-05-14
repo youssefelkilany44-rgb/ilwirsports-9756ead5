@@ -1,7 +1,8 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import {
   getStagingState,
   deployStoreLive,
@@ -18,6 +19,7 @@ import {
   CircleDot,
   X,
   Sparkles,
+  ScrollText,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
@@ -28,6 +30,7 @@ const TABS = [
   { to: "/admin/store/homepage", label: "Homepage", icon: Home },
   { to: "/admin/store/preview", label: "Preview", icon: Sparkles },
   { to: "/admin/store/versions", label: "Versions", icon: History },
+  { to: "/admin/store/audit", label: "Audit", icon: ScrollText },
 ];
 
 function StoreShell() {
@@ -75,6 +78,30 @@ function StagingBar() {
   const qc = useQueryClient();
 
   const { data } = useQuery({ queryKey: ["staging-state"], queryFn: () => fetchState() });
+
+  useEffect(() => {
+    const channel = supabase
+      .channel("admin-store-deployment")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "store_deployment" },
+        () => {
+          qc.invalidateQueries({ queryKey: ["staging-state"] });
+          qc.invalidateQueries({ queryKey: ["store-audit-log"] });
+          qc.invalidateQueries({ queryKey: ["admin-products"] });
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "store_versions" },
+        () => qc.invalidateQueries({ queryKey: ["staging-state"] }),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [qc]);
+
   const [showDeploy, setShowDeploy] = useState(false);
   const [label, setLabel] = useState("");
   const [notes, setNotes] = useState("");

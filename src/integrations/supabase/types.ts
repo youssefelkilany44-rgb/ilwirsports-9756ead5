@@ -3427,6 +3427,10 @@ export type Database = {
         }
         Returns: string
       }
+      deploy_store_live: {
+        Args: { _label: string; _notes?: string }
+        Returns: Json
+      }
       gen_participant_reference: {
         Args: { _session_id: string }
         Returns: string
@@ -3508,6 +3512,7 @@ export type Database = {
         }
         Returns: string
       }
+      process_scheduled_store_publishes: { Args: never; Returns: undefined }
       redeem_session_invite: { Args: { _token: string }; Returns: string }
       report_client_error: {
         Args: {
@@ -3522,6 +3527,7 @@ export type Database = {
         }
         Returns: string
       }
+      rollback_store_version: { Args: { _version_id: string }; Returns: Json }
       send_weekly_plan_reminders: { Args: never; Returns: undefined }
       verification_stats: {
         Args: { _since: string }

@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import {
   getStagingState,
   rollbackStoreVersion,
+  getVersionDiff,
 } from "@/lib/store-admin.functions";
-import { History, Undo2, CheckCircle2 } from "lucide-react";
+import { History, Undo2, CheckCircle2, GitCompare, X } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store/versions")({ component: VersionsPage });
 
@@ -22,6 +24,7 @@ function VersionsPage() {
 
   const activeId = data?.deployment?.active_version_id;
   const versions = data?.versions ?? [];
+  const [diffOpen, setDiffOpen] = useState<{ id: string; compareTo?: string } | null>(null);
 
   return (
     <div className="p-6 md:p-10">
@@ -44,8 +47,9 @@ function VersionsPage() {
             </p>
           </div>
         )}
-        {versions.map((v: any) => {
+        {versions.map((v: any, idx: number) => {
           const active = v.id === activeId;
+          const previous = versions[idx + 1];
           return (
             <div
               key={v.id}
@@ -76,6 +80,12 @@ function VersionsPage() {
                   {v.notes ? ` · ${v.notes}` : ""}
                 </p>
               </div>
+              <button
+                onClick={() => setDiffOpen({ id: v.id, compareTo: previous?.id })}
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:bg-emerald-500/10"
+              >
+                <GitCompare className="h-3.5 w-3.5" /> Diff
+              </button>
               {!active && (
                 <button
                   onClick={() => confirm(`Rollback to "${v.label}"?`) && rollbackMut.mutate(v.id)}
@@ -88,6 +98,90 @@ function VersionsPage() {
             </div>
           );
         })}
+      </div>
+
+      {diffOpen && <DiffModal versionId={diffOpen.id} compareTo={diffOpen.compareTo} onClose={() => setDiffOpen(null)} />}
+    </div>
+  );
+}
+
+function DiffModal({
+  versionId,
+  compareTo,
+  onClose,
+}: {
+  versionId: string;
+  compareTo?: string;
+  onClose: () => void;
+}) {
+  const fetchDiff = useServerFn(getVersionDiff);
+  const { data, isLoading } = useQuery({
+    queryKey: ["version-diff", versionId, compareTo ?? null],
+    queryFn: () => fetchDiff({ data: { version_id: versionId, compare_to: compareTo ?? null } }),
+  });
+
+  const rows: Array<[string, string]> = [
+    ["Products", "products"],
+    ["Variants", "variants"],
+    ["Images", "images"],
+    ["Collections", "collections"],
+    ["Sections", "sections"],
+    ["XP rules", "xp_rules"],
+    ["Discounts", "discounts"],
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+      <div className="relative w-full max-w-lg rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
+        <button onClick={onClose} className="absolute right-4 top-4 text-emerald-200/60 hover:text-emerald-100">
+          <X className="h-4 w-4" />
+        </button>
+        <h2 className="font-display text-xl font-bold text-emerald-50">Version diff</h2>
+        <p className="mt-1 text-xs text-emerald-200/60">
+          {data?.target?.label ?? "—"} {data?.base ? `vs ${data.base.label}` : "(no previous version)"}
+        </p>
+
+        {isLoading && <p className="mt-4 text-sm text-emerald-200/50">Loading…</p>}
+
+        {data && (
+          <div className="mt-5 overflow-hidden rounded-xl border border-emerald-900/30">
+            <table className="w-full text-sm">
+              <thead className="bg-emerald-950/40 text-[11px] uppercase tracking-widest text-emerald-200/60">
+                <tr>
+                  <th className="px-3 py-2 text-left">Entity</th>
+                  <th className="px-3 py-2 text-right">{data.base?.label ?? "—"}</th>
+                  <th className="px-3 py-2 text-right">{data.target?.label}</th>
+                  <th className="px-3 py-2 text-right">Δ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(([label, key]) => {
+                  const t = (data.target?.summary as any)?.[key] ?? 0;
+                  const b = (data.base?.summary as any)?.[key] ?? 0;
+                  const delta = t - b;
+                  return (
+                    <tr key={key} className="border-t border-emerald-900/30">
+                      <td className="px-3 py-2 text-emerald-100/80">{label}</td>
+                      <td className="px-3 py-2 text-right text-emerald-200/60">{b}</td>
+                      <td className="px-3 py-2 text-right text-emerald-50">{t}</td>
+                      <td
+                        className={`px-3 py-2 text-right font-mono text-xs ${
+                          delta > 0
+                            ? "text-emerald-300"
+                            : delta < 0
+                              ? "text-rose-300"
+                              : "text-emerald-200/40"
+                        }`}
+                      >
+                        {delta > 0 ? `+${delta}` : delta}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
