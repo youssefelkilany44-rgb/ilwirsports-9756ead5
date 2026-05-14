@@ -436,25 +436,31 @@ export const getAttendanceAuditLog = createServerFn({ method: "POST" })
     const actorIds = Array.from(new Set((rows ?? []).map((r: any) => r.actor_id).filter(Boolean)));
     const partIds = Array.from(new Set((rows ?? []).map((r: any) => r.participant_id).filter(Boolean)));
 
-    const [actorsRes, partsRes] = await Promise.all([
-      actorIds.length
-        ? supabase.from("profiles").select("id, display_name, username").in("id", actorIds)
-        : Promise.resolve({ data: [] as any[] }),
-      partIds.length
-        ? supabase
-            .from("session_participants")
-            .select("id, user_id, profiles:user_id(display_name, username)")
-            .in("id", partIds)
-        : Promise.resolve({ data: [] as any[] }),
-    ]);
+    const partsRes = partIds.length
+      ? await supabase
+          .from("session_participants")
+          .select("id, user_id")
+          .in("id", partIds)
+      : { data: [] as any[] };
 
-    const actorMap = new Map((actorsRes.data ?? []).map((p: any) => [p.id, p]));
-    const partMap = new Map((partsRes.data ?? []).map((p: any) => [p.id, p]));
+    const partMap = new Map(
+      (partsRes.data ?? []).map((p: any) => [p.id, p]),
+    );
+    const partUserIds = (partsRes.data ?? [])
+      .map((p: any) => p.user_id)
+      .filter((x: any): x is string => !!x);
+
+    const profileIds = Array.from(
+      new Set([...actorIds, ...partUserIds] as string[]),
+    );
+    const profById = profileIds.length
+      ? await fetchProfilesByIds(supabase, profileIds)
+      : new Map<string, any>();
 
     const entries = (rows ?? []).map((r: any) => {
       const part: any = partMap.get(r.participant_id);
-      const actor: any = actorMap.get(r.actor_id);
-      const partProf = part?.profiles ?? {};
+      const actor: any = r.actor_id ? profById.get(r.actor_id) : null;
+      const partProf: any = part?.user_id ? profById.get(part.user_id) : null;
       return {
         id: r.id,
         created_at: r.created_at,
@@ -465,7 +471,7 @@ export const getAttendanceAuditLog = createServerFn({ method: "POST" })
         source: r.source,
         actor_name: actor?.display_name ?? actor?.username ?? "Host",
         participant_name:
-          partProf.display_name ?? partProf.username ?? "Participant",
+          partProf?.display_name ?? partProf?.username ?? "Participant",
       };
     });
 
