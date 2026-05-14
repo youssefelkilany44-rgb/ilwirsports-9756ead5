@@ -433,6 +433,7 @@ function PaymentsConsole() {
                 onReupload={() => setReject({ id: p.id, mode: "reupload" })}
                 onPreview={() => setPreview(p)}
                 onAnalyze={() => reanalyze(p.id)}
+                onMarkReviewed={() => clearReview(p.id)}
                 analyzing={analyzing === p.id}
                 onOpenThread={() =>
                   setOpenThread({
