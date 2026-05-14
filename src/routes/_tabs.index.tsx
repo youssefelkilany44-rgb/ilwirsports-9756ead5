@@ -370,7 +370,7 @@ function HomePage() {
                 Explore Clubs
               </p>
               <p className="truncate text-[11px] text-mist">
-                {clubs.slice(0, 3).map((c: any) => c.name).filter(Boolean).join(" · ") || "Find brotherhoods training near you"}
+                Train with brothers · build your circle · grow in deen
               </p>
             </div>
             <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow transition-colors group-hover:bg-emerald-core/20">
