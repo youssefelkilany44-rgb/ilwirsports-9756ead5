@@ -183,46 +183,13 @@ export const deployStoreLive = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
-
-    // Snapshot draft -> published (atomic-ish; final atomic txn lands in Phase 4)
-    const [products, variants, images, collections, sections, xp, discounts] = await Promise.all([
-      supabaseAdmin.from("products").select("*"),
-      supabaseAdmin.from("product_variants").select("*"),
-      supabaseAdmin.from("product_images").select("*"),
-      supabaseAdmin.from("store_collections").select("*"),
-      supabaseAdmin.from("store_homepage_sections").select("*"),
-      supabaseAdmin.from("product_xp_rules").select("*"),
-      supabaseAdmin.from("discount_codes").select("*"),
-    ]);
-
-    const snapshot = {
-      products: products.data ?? [],
-      variants: variants.data ?? [],
-      images: images.data ?? [],
-      collections: collections.data ?? [],
-      sections: sections.data ?? [],
-      xp_rules: xp.data ?? [],
-      discounts: discounts.data ?? [],
-    };
-
-    const { data: version, error: vErr } = await supabaseAdmin
-      .from("store_versions")
-      .insert({ label: data.label, notes: data.notes ?? null, snapshot, created_by: userId })
-      .select()
-      .single();
-    if (vErr) throw new Error(vErr.message);
-
-    // Promote drafts -> published
-    await supabaseAdmin.from("products").update({ status: "published" }).eq("status", "draft");
-    await supabaseAdmin.from("store_collections").update({ status: "published" }).eq("status", "draft");
-    await supabaseAdmin.from("store_homepage_sections").update({ status: "published" }).eq("status", "draft");
-
-    const { error: dErr } = await supabaseAdmin
-      .from("store_deployment")
-      .upsert({ id: true, active_version_id: version.id, updated_by: userId, updated_at: new Date().toISOString() });
-    if (dErr) throw new Error(dErr.message);
-
-    return { ok: true, version };
+    // Atomic: snapshot + promote drafts/scheduled + flip active_version_id + audit
+    const { data: result, error } = await supabase.rpc("deploy_store_live", {
+      _label: data.label,
+      _notes: data.notes ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return result;
   });
 
 export const rollbackStoreVersion = createServerFn({ method: "POST" })
@@ -231,9 +198,64 @@ export const rollbackStoreVersion = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
-    const { error } = await supabaseAdmin
-      .from("store_deployment")
-      .upsert({ id: true, active_version_id: data.version_id, updated_by: userId, updated_at: new Date().toISOString() });
+    const { data: result, error } = await supabase.rpc("rollback_store_version", {
+      _version_id: data.version_id,
+    });
     if (error) throw new Error(error.message);
-    return { ok: true };
+    return result;
+  });
+
+// ============ AUDIT LOG ============
+
+export const listAuditLog = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z.object({ limit: z.number().int().min(1).max(200).default(50) }).partial().parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { data: rows, error } = await supabaseAdmin
+      .from("store_audit_log")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(data?.limit ?? 50);
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+// ============ VERSION DIFF ============
+
+export const getVersionDiff = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z.object({
+      version_id: z.string().uuid(),
+      compare_to: z.string().uuid().nullable().optional(),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const ids = [data.version_id, data.compare_to].filter(Boolean) as string[];
+    const { data: rows, error } = await supabaseAdmin
+      .from("store_versions")
+      .select("id, label, snapshot, created_at")
+      .in("id", ids);
+    if (error) throw new Error(error.message);
+    const target = rows?.find((r: any) => r.id === data.version_id);
+    const base = data.compare_to ? rows?.find((r: any) => r.id === data.compare_to) : null;
+    const summarize = (snap: any) => ({
+      products: (snap?.products ?? []).length,
+      variants: (snap?.variants ?? []).length,
+      images: (snap?.images ?? []).length,
+      collections: (snap?.collections ?? []).length,
+      sections: (snap?.sections ?? []).length,
+      xp_rules: (snap?.xp_rules ?? []).length,
+      discounts: (snap?.discounts ?? []).length,
+    });
+    return {
+      target: target ? { ...target, summary: summarize(target.snapshot) } : null,
+      base: base ? { ...base, summary: summarize(base.snapshot) } : null,
+    };
   });
