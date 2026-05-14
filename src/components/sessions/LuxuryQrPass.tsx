@@ -12,6 +12,9 @@ type Props = {
   title: string;
   subtitle?: string;
   holder?: string;
+  /** Per-participant Reference ID (e.g. `KB-0607-K7QM`). Surfaced on the
+   *  pass face so participants can quote it during payment approval. */
+  referenceId?: string | null;
   size?: number;
 };
 
@@ -20,6 +23,7 @@ export function LuxuryQrPass({
   title,
   subtitle,
   holder,
+  referenceId,
   size = 280,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -77,6 +81,16 @@ export function LuxuryQrPass({
               </h2>
               {subtitle && (
                 <p className="mt-0.5 text-[11px] text-mist">{subtitle}</p>
+              )}
+              {referenceId && (
+                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-active-gold)]/70 bg-black/40 px-2.5 py-1">
+                  <span className="text-[8px] font-bold uppercase tracking-[0.28em] text-gold/80">
+                    Ref
+                  </span>
+                  <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-pearl">
+                    {referenceId}
+                  </span>
+                </div>
               )}
             </div>
             <div className="grid h-9 w-9 place-items-center rounded-full border border-[var(--border-active-gold)] bg-black/40 text-gold">

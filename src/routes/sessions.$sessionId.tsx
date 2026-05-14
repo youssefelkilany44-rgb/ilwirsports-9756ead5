@@ -51,6 +51,9 @@ import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionA
 import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
 
 import { CinematicPaymentStage } from "@/components/sessions/CinematicPaymentStage";
+import { AwaitingApprovalCard } from "@/components/sessions/AwaitingApprovalCard";
+import { ApprovalCelebration } from "@/components/sessions/ApprovalCelebration";
+import { getMyPayment } from "@/lib/payments-flow.functions";
 import { JoinConfirmationScene } from "@/components/sessions/JoinConfirmationScene";
 import { useSessionMotivations } from "@/hooks/use-session-motivations";
 import { track } from "@/lib/analytics";
@@ -261,6 +264,75 @@ function SessionDetailPageInner() {
     | undefined;
 
   const joinInFlightRef = useRef(false);
+
+  // ───── Participant payment state for AwaitingApprovalCard / celebration.
+  // Re-fetched whenever the realtime channel above invalidates the session
+  // query (we share the cache key so a single invalidation refreshes both).
+  const fetchMyPayment = useServerFn(getMyPayment);
+  const { data: myPayment } = useQuery<any>({
+    queryKey: ["my-payment", sessionId, me?.id],
+    queryFn: () => fetchMyPayment({ data: { session_id: sessionId } }),
+    enabled: !!me?.id && !!s && !isHost && !!myPart && myPart.status !== "waitlist" && (s?.fee_cents ?? 0) > 0,
+    refetchOnWindowFocus: true,
+  });
+
+  // Queue position: count of pending payments in this session submitted
+  // strictly before mine. Best-effort, fails silently — the card hides the
+  // chip when null.
+  const { data: queuePosition } = useQuery<number | null>({
+    queryKey: ["my-payment-queue-pos", sessionId, myPayment?.id, myPayment?.status],
+    queryFn: async () => {
+      if (!myPayment || myPayment.status !== "pending" || !myPayment.created_at) return null;
+      const { count } = await supabase
+        .from("participant_payments")
+        .select("id", { head: true, count: "exact" })
+        .eq("session_id", sessionId)
+        .in("status", ["pending", "reupload_requested"])
+        .lt("created_at", myPayment.created_at);
+      return (count ?? 0) + 1;
+    },
+    enabled: !!myPayment && myPayment.status === "pending",
+  });
+
+  // Detect pending → approved transition for the celebration overlay.
+  const lastPaymentStatusRef = useRef<string | null>(null);
+  const [showApprovalCelebration, setShowApprovalCelebration] = useState(false);
+  useEffect(() => {
+    const next = (myPayment?.status ?? null) as string | null;
+    const prev = lastPaymentStatusRef.current;
+    if (prev && prev !== next && next === "approved") {
+      setShowApprovalCelebration(true);
+    }
+    lastPaymentStatusRef.current = next;
+  }, [myPayment?.status]);
+
+  // Mirror payment realtime into the my-payment query so transitions fire.
+  useEffect(() => {
+    if (!me?.id || !sessionId) return;
+    const ch = supabase
+      .channel(`mypay-${sessionId}-${me.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "participant_payments",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload: any) => {
+          const row = payload.new ?? payload.old;
+          if (row?.user_id === me.id) {
+            qc.invalidateQueries({ queryKey: ["my-payment", sessionId, me.id] });
+            qc.invalidateQueries({ queryKey: ["my-payment-queue-pos", sessionId] });
+          }
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [me?.id, sessionId, qc]);
+
 
   if (isLoading || !data) {
     return (
@@ -504,6 +576,10 @@ function SessionDetailPageInner() {
           navigate({ to: "/sessions" });
         }}
       />
+      <ApprovalCelebration
+        open={showApprovalCelebration}
+        onClose={() => setShowApprovalCelebration(false)}
+      />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <Link to="/sessions" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist">
           <ArrowLeft className="h-4 w-4" />
@@ -674,6 +750,19 @@ function SessionDetailPageInner() {
               paymentQrUrl={(s as any).payment_qr_url ?? null}
             />
           )}
+          {s.fee_cents > 0 &&
+            myPayment &&
+            (myPayment.status === "pending" ||
+              myPayment.status === "reupload_requested") && (
+              <AwaitingApprovalCard
+                referenceId={myPayment.reference_id ?? null}
+                amountCents={myPayment.amount_cents ?? s.fee_cents}
+                currency={s.currency ?? "MYR"}
+                submittedAt={myPayment.created_at ?? null}
+                queuePosition={queuePosition ?? null}
+                status={myPayment.status}
+              />
+            )}
           <QrAttendancePass sessionId={sessionId} />
         </section>
       )}
