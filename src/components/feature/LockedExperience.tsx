@@ -377,6 +377,47 @@ function TournamentsTeaserCards() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Back-to-tab control — restores the originating bottom tab
+// ─────────────────────────────────────────────────────────────────────────────
+
+function BackToTabButton({ featureKey }: { featureKey: FeatureKey }) {
+  const [target, setTarget] = useState<{ path: string; label: string } | null>(null);
+
+  useEffect(() => {
+    // Read on mount (client-only). Exclude the locked feature itself so
+    // we never bounce the user back to the same locked screen.
+    import("@/lib/last-tab").then(({ getLastTab }) => {
+      const t = getLastTab(featureKey);
+      setTarget(t ?? { path: "/", label: "Home" });
+    });
+  }, [featureKey]);
+
+  const label = target?.label ?? "Home";
+  const path = target?.path ?? "/";
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.55 }}
+      className="mt-8 flex flex-col items-center gap-2"
+    >
+      <Link
+        to={path as "/"}
+        className="group inline-flex items-center gap-2 rounded-full border border-[var(--emerald-glow)]/40 bg-gradient-to-r from-[var(--emerald-deep)]/40 to-[var(--gold)]/15 px-6 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-pearl shadow-[0_18px_50px_-20px_color-mix(in_oklab,var(--emerald-glow)_60%,transparent)] backdrop-blur-xl transition-all hover:scale-[1.02] hover:from-[var(--emerald-deep)]/60 hover:to-[var(--gold)]/25"
+      >
+        <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
+        Back to {label}
+      </Link>
+      <p className="text-[10px] uppercase tracking-[0.22em] text-mist/50">
+        Restores your previous tab
+      </p>
+    </motion.div>
+  );
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Scene backdrops — cinematic, theme-specific
 // ─────────────────────────────────────────────────────────────────────────────
 
