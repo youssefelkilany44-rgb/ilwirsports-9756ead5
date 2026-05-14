@@ -100,13 +100,6 @@ export const deleteCollection = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "edit");
-
-export const deleteCollection = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
     const { error } = await supabaseAdmin.from("store_collections").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
