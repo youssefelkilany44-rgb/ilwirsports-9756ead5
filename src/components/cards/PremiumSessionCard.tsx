@@ -444,12 +444,12 @@ export function PremiumSessionCard({
         }}
       />
 
-      <div className="relative p-4">
+      <div className="relative p-3.5">
         {/* Header row: medallion + title block + slots pill */}
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-2.5">
           <motion.div
             variants={reduce ? undefined : sportVariants}
-            className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-xl will-change-transform"
+            className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-lg will-change-transform"
             style={{
               background:
                 "linear-gradient(135deg, color-mix(in oklab, var(--card-core) 28%, transparent), color-mix(in oklab, var(--card-glow) 18%, transparent))",
@@ -532,7 +532,7 @@ export function PremiumSessionCard({
         </div>
 
         {/* Sport · Venue · Host row */}
-        <div className="mt-3 space-y-1 text-[11px] text-mist">
+        <div className="mt-2.5 space-y-1 text-[11px] text-mist">
           <p className="flex items-center gap-2">
             <span className="font-semibold text-pearl/80">{s.sports?.name ?? "Sport"}</span>
             <span className="text-mist/60">·</span>
@@ -590,7 +590,7 @@ export function PremiumSessionCard({
         </div>
 
         {/* Photo-1 chip strip: fee, status, skill, gender, tags */}
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <div className="mt-2.5 flex flex-wrap items-center gap-1">
           {fee === "Free" ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
               Free
@@ -693,8 +693,8 @@ export function PremiumSessionCard({
         )}
 
         {/* Capacity progress + slots-left label */}
-        <div className="mt-3">
-          <div className="mb-1.5 flex items-center justify-between gap-3 text-[11px]">
+        <div className="mt-2.5">
+          <div className="mb-1 flex items-center justify-between gap-3 text-[11px]">
             {capLoading && liveCount === null ? (
               <span className="inline-flex items-center gap-1.5 text-mist">
                 <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
@@ -843,24 +843,68 @@ export function PremiumSessionCard({
           <motion.button
             type="button"
             onClick={open}
+            whileHover={reduce ? undefined : { x: 2 }}
             whileTap={{ scale: 0.97 }}
             transition={transitions.spring}
-            className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 overflow-hidden rounded-full text-[12px] font-bold uppercase tracking-[0.22em]"
+            aria-label={full ? "Join Waitlist" : isPrivateOrClub ? "Request to Join" : "Join Session"}
+            className="group/cta relative mt-3 flex w-full items-center justify-between gap-3 overflow-hidden rounded-2xl px-3 py-2 text-left"
             style={{
-              background: full
-                ? "linear-gradient(135deg, oklch(0.65 0.20 25), oklch(0.78 0.18 22))"
-                : "var(--gradient-gold)",
-              color: full ? "white" : "oklch(0.18 0.02 80)",
-              boxShadow: full
-                ? "0 12px 32px -12px oklch(0.65 0.20 25 / 0.6)"
-                : "0 12px 32px -12px color-mix(in oklab, var(--gold) 60%, transparent)",
+              background:
+                "linear-gradient(90deg, color-mix(in oklab, var(--card-core) 12%, transparent) 0%, color-mix(in oklab, var(--card-glow) 6%, transparent) 100%)",
+              boxShadow:
+                "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 24%, transparent)",
             }}
-            aria-label={full ? "Join Waitlist" : isPrivateOrClub ? "Request to Join" : "+ Join Session"}
           >
-            <span className="inline-flex items-center gap-1.5">
-              {full ? "Join Waitlist" : isPrivateOrClub ? "Request to Join" : "+ Join Session"}
-              <ArrowRight className="h-3.5 w-3.5" />
+            <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+              <span
+                className="absolute -inset-y-2 -left-1/3 w-1/3 -skew-x-12 opacity-0 transition-all duration-700 group-hover/cta:left-[110%] group-hover/cta:opacity-100"
+                style={{
+                  background:
+                    "linear-gradient(90deg, transparent, color-mix(in oklab, var(--card-glow) 35%, transparent), transparent)",
+                  filter: "blur(8px)",
+                }}
+              />
             </span>
+
+            <span className="flex min-w-0 flex-col">
+              <span
+                className="text-[9px] font-bold uppercase tracking-[0.28em]"
+                style={{ color: "var(--card-glow)" }}
+              >
+                {full ? "Waitlist" : isPrivateOrClub ? "Request" : "Join"}
+              </span>
+              <span className="truncate text-[12px] font-semibold text-pearl/95">
+                {full
+                  ? "Add me to the waitlist"
+                  : isPrivateOrClub
+                    ? "Send a join request"
+                    : "Tap to view & join"}
+              </span>
+            </span>
+
+            <motion.span
+              aria-hidden
+              animate={
+                reduce
+                  ? undefined
+                  : {
+                      boxShadow: [
+                        "0 0 0 0 color-mix(in oklab, var(--card-glow) 50%, transparent)",
+                        "0 0 0 10px color-mix(in oklab, var(--card-glow) 0%, transparent)",
+                      ],
+                    }
+              }
+              transition={{ duration: 1.8, repeat: Infinity, ease: "easeOut" }}
+              className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full"
+              style={{
+                background: full
+                  ? "linear-gradient(135deg, oklch(0.65 0.20 25), oklch(0.78 0.18 22))"
+                  : "linear-gradient(135deg, var(--card-core), var(--card-glow))",
+                color: full ? "white" : "oklch(0.14 0.02 160)",
+              }}
+            >
+              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover/cta:translate-x-0.5" />
+            </motion.span>
           </motion.button>
         )}
 
