@@ -78,6 +78,7 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
     label: "Overview",
     items: [
       { to: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
+      { to: "/admin/features", label: "Feature Control", icon: ToggleRight },
       { to: "/admin/analytics", label: "Analytics", icon: LineChart },
       { to: "/admin/funnel", label: "Join Funnel", icon: TrendingDown },
       { to: "/admin/perf", label: "Performance", icon: Activity },
