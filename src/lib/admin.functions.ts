@@ -994,6 +994,167 @@ export const getRecentActivity = createServerFn({ method: "GET" })
     return items.slice(0, 20);
   });
 
+// ============ ONBOARDING FUNNEL HEALTH ============
+
+/**
+ * Detect users that reached `onboarding_profile_fields_completed` (or were
+ * marked onboarded in `profiles`) but never recorded `onboarding_completed`.
+ * Returns counts plus a sample of the offending user_ids so the admin can
+ * either trigger the backfill or inspect a specific id in the debug view.
+ */
+export const getOnboardingFunnelHealth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId);
+
+    const [completed, pfc, onboardedProfiles] = await Promise.all([
+      supabaseAdmin
+        .from("analytics_events")
+        .select("user_id")
+        .eq("name", "onboarding_completed")
+        .not("user_id", "is", null),
+      supabaseAdmin
+        .from("analytics_events")
+        .select("user_id")
+        .eq("name", "onboarding_profile_fields_completed")
+        .not("user_id", "is", null),
+      supabaseAdmin
+        .from("profiles")
+        .select("id, updated_at, created_at")
+        .eq("onboarded", true),
+    ]);
+
+    const completedSet = new Set(
+      ((completed.data ?? []) as any[]).map((r) => r.user_id),
+    );
+    const pfcUsers = new Set(
+      ((pfc.data ?? []) as any[]).map((r) => r.user_id),
+    );
+    const onboardedRows = (onboardedProfiles.data ?? []) as any[];
+
+    const missingFromPfc = [...pfcUsers].filter((u) => !completedSet.has(u));
+    const missingFromProfiles = onboardedRows
+      .filter((p) => !completedSet.has(p.id))
+      .map((p) => p.id);
+
+    // Union, deduped — these are the candidates the backfill would touch.
+    const missing = Array.from(
+      new Set<string>([...missingFromPfc, ...missingFromProfiles]),
+    );
+
+    return {
+      completed_user_count: completedSet.size,
+      profile_fields_completed_user_count: pfcUsers.size,
+      onboarded_profile_count: onboardedRows.length,
+      missing_completed_count: missing.length,
+      missing_from_profile_fields_completed: missingFromPfc.length,
+      missing_from_onboarded_profiles: missingFromProfiles.length,
+      sample_missing_user_ids: missing.slice(0, 25),
+    };
+  });
+
+/**
+ * Manually re-run the onboarding `onboarding_completed` backfill.
+ * Inserts a synthetic event for any `profiles.onboarded = true` user that
+ * has no `onboarding_completed` row yet.
+ */
+export const runOnboardingBackfill = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "super_admin"]);
+
+    const [completed, onboardedProfiles] = await Promise.all([
+      supabaseAdmin
+        .from("analytics_events")
+        .select("user_id")
+        .eq("name", "onboarding_completed")
+        .not("user_id", "is", null),
+      supabaseAdmin
+        .from("profiles")
+        .select("id, updated_at, created_at")
+        .eq("onboarded", true),
+    ]);
+
+    const completedSet = new Set(
+      ((completed.data ?? []) as any[]).map((r) => r.user_id),
+    );
+    const candidates = ((onboardedProfiles.data ?? []) as any[]).filter(
+      (p) => !completedSet.has(p.id),
+    );
+
+    if (candidates.length === 0) {
+      return { inserted: 0, candidates: 0 };
+    }
+
+    const rows = candidates.map((p) => ({
+      name: "onboarding_completed",
+      props: { backfilled: true, source: "manual_admin_backfill" } as any,
+      user_id: p.id,
+      created_at: p.updated_at ?? p.created_at ?? new Date().toISOString(),
+    }));
+
+    const { error } = await supabaseAdmin.from("analytics_events").insert(rows);
+    if (error) throw new Error(error.message);
+
+    return { inserted: rows.length, candidates: candidates.length };
+  });
+
+/**
+ * Per-user debug view: every onboarding analytics event the user emitted,
+ * plus the localStorage `trackOnce` keys we expect for them. The admin can
+ * cross-check with the user's browser if events are mysteriously missing.
+ */
+export const debugUserOnboarding = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string }) =>
+    z.object({ userId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId);
+
+    const { data: events, error } = await supabaseAdmin
+      .from("analytics_events")
+      .select("name, props, created_at, session_id, path")
+      .eq("user_id", data.userId)
+      .like("name", "onboarding%")
+      .order("created_at", { ascending: true })
+      .limit(500);
+    if (error) throw new Error(error.message);
+
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("id, display_name, onboarded, created_at, updated_at")
+      .eq("id", data.userId)
+      .maybeSingle();
+
+    const eventNames = new Set((events ?? []).map((e: any) => e.name));
+    const trackOnceKeys = [
+      {
+        key: "onboarding_started",
+        ls_key: "ilwir.once.onboarding_started",
+        emitted: eventNames.has("onboarding_started"),
+      },
+      {
+        key: `onboarding_completed:${data.userId}`,
+        ls_key: `ilwir.once.onboarding_completed:${data.userId}`,
+        emitted: eventNames.has("onboarding_completed"),
+      },
+    ];
+
+    return {
+      profile,
+      events: events ?? [],
+      track_once_keys: trackOnceKeys,
+      counts: {
+        total: events?.length ?? 0,
+        unique_names: eventNames.size,
+      },
+    };
+  });
+
 // ============ SHIPPING RATES ============
 
 export const listShippingRates = createServerFn({ method: "GET" })
