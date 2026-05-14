@@ -532,7 +532,7 @@ export function PremiumSessionCard({
         </div>
 
         {/* Sport · Venue · Host row */}
-        <div className="mt-3 space-y-1 text-[11px] text-mist">
+        <div className="mt-2.5 space-y-1 text-[11px] text-mist">
           <p className="flex items-center gap-2">
             <span className="font-semibold text-pearl/80">{s.sports?.name ?? "Sport"}</span>
             <span className="text-mist/60">·</span>
