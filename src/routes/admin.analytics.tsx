@@ -436,3 +436,265 @@ function DebugOverlayToggle() {
     </section>
   );
 }
+
+function FunnelHealthPanel() {
+  const qc = useQueryClient();
+  const healthFn = useServerFn(getOnboardingFunnelHealth);
+  const backfillFn = useServerFn(runOnboardingBackfill);
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ["onboarding-funnel-health"],
+    queryFn: () => healthFn(),
+    refetchInterval: 60_000,
+  });
+  const m = useMutation({
+    mutationFn: () => backfillFn({}),
+    onSuccess: (r: any) => {
+      toast.success(
+        r.inserted
+          ? `Backfilled ${r.inserted} of ${r.candidates} missing completion event(s).`
+          : "No missing completion events found.",
+      );
+      qc.invalidateQueries({ queryKey: ["onboarding-funnel-health"] });
+      // The funnel is computed client-side from `rows` — reload the page-level
+      // analytics_events fetch by forcing a remount of the page query.
+      window.location.reload();
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Backfill failed"),
+  });
+
+  const drift = (data?.missing_completed_count ?? 0) > 0;
+
+  return (
+    <section
+      className={
+        "rounded-xl border p-4 " +
+        (drift
+          ? "border-amber-500/40 bg-amber-500/[0.04]"
+          : "border-emerald-900/40 bg-black/30")
+      }
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-emerald-50">
+            {drift ? (
+              <AlertTriangle className="h-4 w-4 text-amber-300" />
+            ) : (
+              <Trophy className="h-4 w-4 text-emerald-300" />
+            )}
+            Funnel health check
+          </h2>
+          <p className="mt-1 text-xs text-emerald-200/60">
+            Flags users marked onboarded (or who reached profile-fields-completed)
+            but never recorded an <code className="text-emerald-200">onboarding_completed</code> event.
+          </p>
+          {isLoading ? (
+            <p className="mt-3 text-xs text-emerald-200/50">Checking…</p>
+          ) : data ? (
+            <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-emerald-200/80 sm:grid-cols-4">
+              <Metric label="Completed users" value={data.completed_user_count} />
+              <Metric label="PFC users" value={data.profile_fields_completed_user_count} />
+              <Metric label="Onboarded profiles" value={data.onboarded_profile_count} />
+              <Metric
+                label="Missing completion"
+                value={data.missing_completed_count}
+                tone={drift ? "warn" : "ok"}
+              />
+            </div>
+          ) : null}
+          {data && data.sample_missing_user_ids.length > 0 && (
+            <details className="mt-3 text-[11px] text-emerald-200/60">
+              <summary className="cursor-pointer text-amber-200">
+                {data.sample_missing_user_ids.length} sample user_id(s)
+              </summary>
+              <ul className="mt-2 space-y-0.5 font-mono text-[10px]">
+                {data.sample_missing_user_ids.map((id: string) => (
+                  <li key={id} className="truncate text-emerald-200/70">
+                    {id}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+        <div className="flex flex-col gap-2">
+          <button
+            onClick={() => refetch()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Recheck
+          </button>
+          <button
+            onClick={() => m.mutate()}
+            disabled={m.isPending || !drift}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-100 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {m.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" />
+            )}
+            Re-run backfill
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Metric({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone?: "ok" | "warn";
+}) {
+  return (
+    <div>
+      <div className="text-[10px] uppercase tracking-widest text-emerald-200/50">
+        {label}
+      </div>
+      <div
+        className={
+          "font-display text-base " +
+          (tone === "warn" ? "text-amber-200" : "text-emerald-50")
+        }
+      >
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function UserDebugPanel() {
+  const debugFn = useServerFn(debugUserOnboarding);
+  const [input, setInput] = useState("");
+  const [target, setTarget] = useState<string | null>(null);
+  const isUuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      input.trim(),
+    );
+
+  const { data, isFetching, error } = useQuery({
+    queryKey: ["onboarding-user-debug", target],
+    queryFn: () => debugFn({ data: { userId: target as string } }),
+    enabled: !!target,
+  });
+
+  return (
+    <section className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-emerald-50">
+            <Bug className="h-4 w-4 text-emerald-300" />
+            User onboarding debug
+          </h2>
+          <p className="mt-1 text-xs text-emerald-200/60">
+            Inspect every onboarding event a user emitted, plus the localStorage
+            <code className="mx-1 text-emerald-200">trackOnce</code> keys we
+            expect for them.
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="user_id (uuid)"
+          className="min-w-[280px] flex-1 rounded-md border border-emerald-900/50 bg-black/40 px-3 py-1.5 text-xs font-mono text-emerald-50"
+        />
+        <button
+          onClick={() => isUuid && setTarget(input.trim())}
+          disabled={!isUuid}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-500/20 disabled:opacity-40"
+        >
+          Inspect
+        </button>
+      </div>
+      {error && (
+        <p className="mt-3 text-xs text-rose-300">{(error as any).message}</p>
+      )}
+      {isFetching && (
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-emerald-200/60">
+          <Loader2 className="h-3 w-3 animate-spin" /> Loading…
+        </p>
+      )}
+      {data && (
+        <div className="mt-4 space-y-4 text-[11px] text-emerald-200/80">
+          <div>
+            <div className="text-[10px] uppercase tracking-widest text-emerald-200/50">
+              Profile
+            </div>
+            <pre className="mt-1 max-h-32 overflow-auto rounded-md border border-emerald-900/30 bg-black/40 p-2 font-mono text-[10px] text-emerald-100">
+              {JSON.stringify(data.profile, null, 2)}
+            </pre>
+          </div>
+          <div>
+            <div className="text-[10px] uppercase tracking-widest text-emerald-200/50">
+              trackOnce keys
+            </div>
+            <ul className="mt-1 space-y-1">
+              {data.track_once_keys.map((k: any) => (
+                <li
+                  key={k.key}
+                  className="flex items-center justify-between rounded-md border border-emerald-900/30 bg-black/40 px-2 py-1.5 font-mono text-[10px]"
+                >
+                  <span className="truncate text-emerald-200/80">{k.ls_key}</span>
+                  <span
+                    className={
+                      "ml-2 shrink-0 rounded-full px-2 py-0.5 text-[9px] uppercase tracking-widest " +
+                      (k.emitted
+                        ? "bg-emerald-500/20 text-emerald-200"
+                        : "bg-rose-500/15 text-rose-200")
+                    }
+                  >
+                    {k.emitted ? "emitted" : "missing"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-emerald-200/50">
+              <span>Events ({data.counts.total})</span>
+              <span>{data.counts.unique_names} unique names</span>
+            </div>
+            <div className="mt-1 max-h-72 overflow-auto rounded-md border border-emerald-900/30">
+              <table className="w-full text-left font-mono text-[10px]">
+                <thead className="sticky top-0 bg-emerald-950/60 text-emerald-200/60">
+                  <tr>
+                    <th className="px-2 py-1">When</th>
+                    <th className="px-2 py-1">Event</th>
+                    <th className="px-2 py-1">Props</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.events.length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="px-2 py-3 text-center text-emerald-200/40">
+                        No onboarding events for this user.
+                      </td>
+                    </tr>
+                  )}
+                  {data.events.map((e: any, i: number) => (
+                    <tr key={i} className="border-t border-emerald-900/30">
+                      <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">
+                        {new Date(e.created_at).toISOString().slice(0, 19).replace("T", " ")}
+                      </td>
+                      <td className="px-2 py-1 text-emerald-100">{e.name}</td>
+                      <td className="px-2 py-1 text-emerald-200/70">
+                        {JSON.stringify(e.props)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
