@@ -180,13 +180,20 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
           transition={{ delay: 0.55 }}
           className="mt-8"
         >
-          <Link
-            to="/"
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined" && window.history.length > 1) {
+                window.history.back();
+              } else {
+                window.location.href = "/";
+              }
+            }}
             className="group inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/60 px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-pearl backdrop-blur-xl transition-colors hover:bg-card"
           >
             <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
-            Back to Home
-          </Link>
+            Back
+          </button>
         </motion.div>
 
         <div className="mt-6 inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-mist/60">
