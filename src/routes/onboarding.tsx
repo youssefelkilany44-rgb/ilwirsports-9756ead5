@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { track, trackOnce } from "@/lib/analytics";
 import { haptic } from "@/lib/haptics";
+import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
 
 export const Route = createFileRoute("/onboarding")({
   beforeLoad: async () => {
