@@ -21,8 +21,8 @@ export type DiscoverySession = {
   sport_id?: string | null;
   lat?: number | null;
   lng?: number | null;
-  skill_level?: string | null;
-  is_competitive?: boolean | null;
+  min_skill?: string | null;
+  play_format?: string | null;
   sports?: { name?: string | null; slug?: string | null } | null;
 };
 
