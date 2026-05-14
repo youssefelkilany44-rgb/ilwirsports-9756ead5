@@ -115,15 +115,12 @@ export const listJoinedParticipants = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     const userIds = (rows ?? []).map((r: any) => r.user_id).filter(Boolean);
     if (userIds.length === 0) return [];
-    const { data: profs } = await supabase
-      .from("profiles")
-      .select("id, display_name, username, avatar_url")
-      .in("id", userIds);
-    const byId = new Map((profs ?? []).map((p: any) => [p.id, p]));
-    return userIds.map((uid: string) => ({
+    const byId = await fetchProfilesByIds(supabase, userIds);
+    const merged = userIds.map((uid: string) => ({
       user_id: uid,
       profiles: byId.get(uid) ?? null,
     }));
+    return sortByProfileCompleteness(merged);
   });
 
 /** Mark Pay-at-Venue. Creates pending row, no receipt. */
