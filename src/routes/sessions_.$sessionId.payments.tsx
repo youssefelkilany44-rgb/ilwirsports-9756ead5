@@ -130,11 +130,26 @@ function PaymentsConsole() {
   const [auditOpen, setAuditOpen] = useState(false);
 
   const queryKey = ["session-payments", sessionId];
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching, error: paymentsError } = useQuery({
     queryKey,
     queryFn: () => fn({ data: { session_id: sessionId } }),
     refetchInterval: 15_000,
+    // Cache profile-enriched rows briefly so back-and-forth navigation
+    // (payments ↔ host ↔ scanner) doesn't re-fetch the same profile rows.
+    staleTime: 30_000,
+    gcTime: 5 * 60_000,
+    retry: 1,
   });
+
+  // User-friendly toast on failure (e.g. profile/RLS hiccup) so the host
+  // knows the list didn't silently come up empty.
+  useEffect(() => {
+    if (!paymentsError) return;
+    const msg = (paymentsError as any)?.message ?? "Couldn't load payments.";
+    toast.error("Couldn't load payments", {
+      description: msg.length > 140 ? msg.slice(0, 137) + "…" : msg,
+    });
+  }, [paymentsError]);
 
   const { data: sessionMeta } = useQuery({
     queryKey: ["session-fee", sessionId],
@@ -146,21 +161,38 @@ function PaymentsConsole() {
         .maybeSingle();
       return data;
     },
+    staleTime: 5 * 60_000,
   });
 
-  const { data: participants } = useQuery({
+  const { data: participants, isLoading: participantsLoading, error: participantsError } = useQuery({
     queryKey: ["session-joined-participants", sessionId],
     queryFn: () => listParts({ data: { session_id: sessionId } }),
     enabled: demoOpen,
+    staleTime: 60_000,
   });
 
+  useEffect(() => {
+    if (!participantsError) return;
+    toast.error("Couldn't load participants", {
+      description: (participantsError as any)?.message ?? "Try again in a moment.",
+    });
+  }, [participantsError]);
+
   const auditQueryKey = ["payment-audit", sessionId];
-  const { data: audit } = useQuery({
+  const { data: audit, isLoading: auditLoading, error: auditError } = useQuery({
     queryKey: auditQueryKey,
     queryFn: () => listAudit({ data: { session_id: sessionId } }),
     enabled: auditOpen,
     refetchInterval: auditOpen ? 10_000 : false,
+    staleTime: 15_000,
   });
+
+  useEffect(() => {
+    if (!auditError) return;
+    toast.error("Couldn't load audit log", {
+      description: (auditError as any)?.message ?? "Try again in a moment.",
+    });
+  }, [auditError]);
 
   useEffect(() => {
     const ch = supabase
