@@ -164,3 +164,122 @@ describe("shouldFireToast — gating", () => {
     ).toBe(true);
   });
 });
+
+import { evaluateToast } from "@/lib/eta-math";
+import { resolveReducedMotion } from "@/lib/motion-prefs";
+
+describe("evaluateToast — suppression reasons", () => {
+  const noon = new Date();
+  noon.setHours(12, 0, 0, 0);
+
+  it("reports 'reduced-motion' when reduced motion is on", () => {
+    const d = evaluateToast({
+      deltaDays: 10,
+      prefs: DEFAULT_TOAST_PREFS,
+      reducedMotion: true,
+      now: noon,
+    });
+    expect(d.fire).toBe(false);
+    expect(d.reason).toBe("reduced-motion");
+  });
+
+  it("reports 'off' when frequency is off", () => {
+    const d = evaluateToast({
+      deltaDays: 30,
+      prefs: { ...DEFAULT_TOAST_PREFS, frequency: "off" },
+      reducedMotion: false,
+      now: noon,
+    });
+    expect(d.reason).toBe("off");
+  });
+
+  it("reports 'below-threshold' for sub-2d shifts on 'all'", () => {
+    const d = evaluateToast({
+      deltaDays: 1,
+      prefs: DEFAULT_TOAST_PREFS,
+      reducedMotion: false,
+      now: noon,
+    });
+    expect(d.reason).toBe("below-threshold");
+  });
+
+  it("reports 'below-threshold' for 3d shift on 'major'", () => {
+    const d = evaluateToast({
+      deltaDays: 3,
+      prefs: { ...DEFAULT_TOAST_PREFS, frequency: "major" },
+      reducedMotion: false,
+      now: noon,
+    });
+    expect(d.reason).toBe("below-threshold");
+  });
+
+  it("reports 'quiet-hours' inside the wrap-around window", () => {
+    const lateNight = new Date();
+    lateNight.setHours(23, 30, 0, 0);
+    const d = evaluateToast({
+      deltaDays: 10,
+      prefs: { ...DEFAULT_TOAST_PREFS, quietHoursEnabled: true },
+      reducedMotion: false,
+      now: lateNight,
+    });
+    expect(d.reason).toBe("quiet-hours");
+  });
+
+  it("fires (reason null) for a 5d major shift outside quiet hours", () => {
+    const d = evaluateToast({
+      deltaDays: MAJOR_SHIFT_DAYS,
+      prefs: { ...DEFAULT_TOAST_PREFS, frequency: "major", quietHoursEnabled: true },
+      reducedMotion: false,
+      now: noon,
+    });
+    expect(d.fire).toBe(true);
+    expect(d.reason).toBeNull();
+  });
+
+  it("low-XP path: estimateEta returns null and toast cannot fire on null delta logic", () => {
+    // Confirms the upstream behavior — when ETA is unknown, the LockedExperience
+    // effect short-circuits before calling evaluateToast (etaDays == null guard).
+    const r = estimateEta(0, 14, 500, new Array(14).fill(0));
+    expect(r.etaDays).toBeNull();
+    // Sanity: a 0-delta would be classified as below-threshold, never as fire.
+    const d = evaluateToast({ deltaDays: 0, prefs: DEFAULT_TOAST_PREFS, reducedMotion: false, now: noon });
+    expect(d.fire).toBe(false);
+    expect(d.reason).toBe("below-threshold");
+  });
+
+  it("missing pace data: same-perDay path gates toasts identically", () => {
+    const r = estimateEta(120, 0, 500, []);
+    expect(r.etaDays).toBeNull();
+    const d = evaluateToast({ deltaDays: 0, prefs: DEFAULT_TOAST_PREFS, reducedMotion: false, now: noon });
+    expect(d.fire).toBe(false);
+  });
+
+  it("reduced-motion takes precedence over quiet-hours and frequency", () => {
+    const lateNight = new Date();
+    lateNight.setHours(23, 30, 0, 0);
+    const d = evaluateToast({
+      deltaDays: 30,
+      prefs: { ...DEFAULT_TOAST_PREFS, frequency: "off", quietHoursEnabled: true },
+      reducedMotion: true,
+      now: lateNight,
+    });
+    expect(d.reason).toBe("reduced-motion");
+  });
+});
+
+describe("resolveReducedMotion — manual override", () => {
+  it("'auto' follows the OS preference", () => {
+    expect(resolveReducedMotion("auto", true)).toBe(true);
+    expect(resolveReducedMotion("auto", false)).toBe(false);
+  });
+
+  it("'reduce' forces reduced motion regardless of OS", () => {
+    expect(resolveReducedMotion("reduce", false)).toBe(true);
+    expect(resolveReducedMotion("reduce", true)).toBe(true);
+  });
+
+  it("'full' forces full motion regardless of OS", () => {
+    expect(resolveReducedMotion("full", true)).toBe(false);
+    expect(resolveReducedMotion("full", false)).toBe(false);
+  });
+});
