@@ -749,6 +749,15 @@ function PaymentRow({
             {isRunning ? "Scanning…" : ocr ? "Re-scan" : "AI scan"}
           </button>
         )}
+        {row.manual_review_status === "needs_review" && (
+          <button
+            data-testid="mark-reviewed"
+            onClick={onMarkReviewed}
+            className="flex items-center justify-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-300 transition hover:bg-emerald-500/20"
+          >
+            <Check className="h-3.5 w-3.5" /> Mark reviewed
+          </button>
+        )}
         <button
           onClick={onOpenThread}
           className="flex items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-mist hover:text-pearl"
