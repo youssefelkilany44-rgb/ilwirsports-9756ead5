@@ -535,6 +535,7 @@ function PaymentRow({
   onReupload,
   onPreview,
   onAnalyze,
+  onMarkReviewed,
   analyzing,
   onOpenThread,
 }: {
@@ -547,6 +548,7 @@ function PaymentRow({
   onReupload: () => void;
   onPreview: () => void;
   onAnalyze: () => void;
+  onMarkReviewed: () => void;
   analyzing: boolean;
   onOpenThread: () => void;
 }) {
