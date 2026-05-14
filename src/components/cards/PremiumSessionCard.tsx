@@ -444,12 +444,12 @@ export function PremiumSessionCard({
         }}
       />
 
-      <div className="relative p-4">
+      <div className="relative p-3.5">
         {/* Header row: medallion + title block + slots pill */}
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-2.5">
           <motion.div
             variants={reduce ? undefined : sportVariants}
-            className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-xl will-change-transform"
+            className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-lg will-change-transform"
             style={{
               background:
                 "linear-gradient(135deg, color-mix(in oklab, var(--card-core) 28%, transparent), color-mix(in oklab, var(--card-glow) 18%, transparent))",
