@@ -456,7 +456,7 @@ export function PremiumSessionCard({
         "group relative block overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-within:ring-2 focus-within:ring-[color:var(--card-glow)] focus-within:ring-offset-2 focus-within:ring-offset-background",
         !isPast && !reduce && "touch-pan-y cursor-grab active:cursor-grabbing",
         persona.accent === "neon" && "[--card-glow-boost:1.4]",
-        variant === "carousel" && "min-w-[300px] snap-start",
+        variant === "carousel" && "h-auto w-[320px] min-w-[320px] max-w-[320px] self-stretch snap-start",
         highlighted
           ? "ring-2 ring-[color:var(--card-glow)] [border-color:color-mix(in_oklab,var(--card-glow)_55%,transparent)]"
           : "border-border hover:[border-color:color-mix(in_oklab,var(--card-core)_45%,transparent)]",
