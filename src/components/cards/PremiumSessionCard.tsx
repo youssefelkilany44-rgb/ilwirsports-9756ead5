@@ -758,10 +758,15 @@ export function PremiumSessionCard({
                 )}
                 {subStatus === "error" && (
                   <span
-                    aria-label="Live updates offline"
-                    title="Live updates offline · tap refresh"
-                    className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-rose-400/80"
-                  />
+                    aria-label={retrySecondsLeft > 0 ? `Live updates offline · retrying in ${retrySecondsLeft}s` : "Live updates offline · tap refresh"}
+                    title={retrySecondsLeft > 0 ? `Reconnecting in ${retrySecondsLeft}s` : "Live updates offline · tap refresh"}
+                    className="ml-0.5 inline-flex items-center gap-1"
+                  >
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-rose-400/80" />
+                    {retrySecondsLeft > 0 && (
+                      <span className="text-[9px] text-rose-300/80">{retrySecondsLeft}s</span>
+                    )}
+                  </span>
                 )}
               </motion.span>
             )}
