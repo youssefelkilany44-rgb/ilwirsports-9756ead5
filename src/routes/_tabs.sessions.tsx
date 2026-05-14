@@ -906,23 +906,11 @@ function SessionRow({
           {dateTimeLabel}
         </span>
       )}
-      {chatEligible && !isPast && (
-        <>
-          {/* Full-card overlay link: tapping any row routes to the session
-              detail page. */}
-          <Link
-            to="/sessions/$sessionId"
-            params={{ sessionId: s.id }}
-            aria-label={`Open ${s.title ?? "session"}${unread ? `, ${unread} unread` : ""}`}
-            className="absolute inset-0 z-10 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
-          />
-          {unread ? (
-            <span className="pointer-events-none absolute right-3 top-3 z-20 inline-grid h-5 min-w-5 place-items-center rounded-full bg-[var(--emerald-glow)] px-1.5 text-[10px] font-bold text-onyx shadow-[0_0_12px_-2px_var(--emerald-glow)]">
-              {unread > 9 ? "9+" : unread}
-            </span>
-          ) : null}
-        </>
-      )}
+      {chatEligible && !isPast && unread ? (
+        <span className="pointer-events-none absolute right-3 top-3 z-20 inline-grid h-5 min-w-5 place-items-center rounded-full bg-[var(--emerald-glow)] px-1.5 text-[10px] font-bold text-onyx shadow-[0_0_12px_-2px_var(--emerald-glow)]">
+          {unread > 9 ? "9+" : unread}
+        </span>
+      ) : null}
     </div>
   );
 }
