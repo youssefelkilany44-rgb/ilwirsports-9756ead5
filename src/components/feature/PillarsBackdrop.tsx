@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
 
 const PILLARS = [
   { label: "Brotherhood", glyph: "اخوة" },
@@ -18,6 +19,9 @@ const PATHS = [
 ];
 
 export function PillarsBackdrop() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
   return (
     <div
       aria-hidden
