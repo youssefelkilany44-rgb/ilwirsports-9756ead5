@@ -465,10 +465,32 @@ function HomePage() {
 function DiscoveryFeed() {
   const fetchFeed = useServerFn(getDiscoveryFeed);
   const fetchAi = useServerFn(getAiRecommendations);
+  const fetchPrefs = useServerFn(getMySportPrefs);
   const { isAuthenticated } = useAuth();
   const lat = useGeoStore((s) => s.lat);
   const lng = useGeoStore((s) => s.lng);
   const area = useGeoStore((s) => s.area);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+
+  // Pre-load prefs once auth is up so we can auto-open the sheet for new users
+  // who haven't tuned their feed yet.
+  const { data: prefsData } = useQuery({
+    queryKey: ["my-sport-prefs"],
+    queryFn: () => fetchPrefs({ data: {} as any }),
+    enabled: isAuthenticated,
+    staleTime: 5 * 60_000,
+  });
+  useEffect(() => {
+    if (!prefsData) return;
+    if (prefsData.prefs) return;
+    if (typeof window === "undefined") return;
+    try {
+      const k = "ilwir.prefs.prompted";
+      if (sessionStorage.getItem(k) === "1") return;
+      sessionStorage.setItem(k, "1");
+    } catch {}
+    setPrefsOpen(true);
+  }, [prefsData]);
 
   const { data } = useQuery({
     queryKey: ["discovery-feed", lat, lng, area],
