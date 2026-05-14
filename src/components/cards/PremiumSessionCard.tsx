@@ -569,18 +569,23 @@ export function PremiumSessionCard({
 
         {/* Capacity progress + slots-left label (photo 2) */}
         <div className="mt-3">
-          <div className="mb-1 flex items-center justify-between text-[11px]">
-            <span className="inline-flex items-center gap-1 text-mist">
+          <div className="mb-1.5 flex items-center justify-between gap-3 text-[11px]">
+            <motion.span
+              key={`pl-${taken}`}
+              initial={{ opacity: 0.6 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.35 }}
+              className="inline-flex items-center gap-1.5 text-mist"
+            >
               <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
-              <motion.span key={`pl-${taken}`} initial={{ scale: 1 }} animate={{ scale: [1, 1.06, 1] }} transition={{ duration: 0.45 }}>
-                {taken}/{total} Players
-              </motion.span>
-            </span>
+              <span className="font-semibold text-pearl">{taken}</span>
+              <span className="text-mist/70">/ {total} joined</span>
+            </motion.span>
             <span
               className="text-[10px] font-bold uppercase tracking-[0.2em]"
               style={{ color: full ? "oklch(0.85 0.15 22)" : almostFull ? "var(--gold)" : "var(--card-glow)" }}
             >
-              {full ? "Full — join waitlist" : `${remaining} ${remaining === 1 ? "Slot Left" : "Slots Left"}`}
+              {full ? "Waitlist open" : `${remaining} left`}
             </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-muted">
