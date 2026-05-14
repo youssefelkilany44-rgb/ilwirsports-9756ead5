@@ -17,8 +17,11 @@ import { logQueryError } from "@/lib/query-logger";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { DiscoveryRail } from "@/components/home/DiscoveryRail";
+import { AiRecommendedRail } from "@/components/home/AiRecommendedRail";
 import { getDiscoveryFeed } from "@/lib/discovery.functions";
+import { getAiRecommendations } from "@/lib/ai-recommendations.functions";
 import { buildRails, type DiscoverySession } from "@/lib/discovery";
+import { haversine } from "@/lib/geo";
 import { useGeoStore } from "@/lib/geo";
 import {
   CheckCircle2,
