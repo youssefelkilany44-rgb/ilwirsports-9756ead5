@@ -1065,7 +1065,15 @@ function ReceiptPreviewModal({
   );
 }
 
-function AuditLogDrawer({ rows, onClose }: { rows: any[]; onClose: () => void }) {
+function AuditLogDrawer({
+  rows,
+  loading,
+  onClose,
+}: {
+  rows: any[];
+  loading?: boolean;
+  onClose: () => void;
+}) {
   return (
     <div className="fixed inset-0 z-[115] flex justify-end bg-black/70 backdrop-blur-sm">
       <motion.div
@@ -1083,7 +1091,14 @@ function AuditLogDrawer({ rows, onClose }: { rows: any[]; onClose: () => void })
           </button>
         </header>
         <div className="flex-1 space-y-2 overflow-y-auto p-4">
-          {rows.length === 0 && (
+          {loading && rows.length === 0 && (
+            <div className="space-y-2" aria-label="Loading audit log">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-16 w-full animate-pulse rounded-xl bg-graphite/70" />
+              ))}
+            </div>
+          )}
+          {!loading && rows.length === 0 && (
             <p className="py-8 text-center text-[12px] text-mist">No actions yet.</p>
           )}
           {rows.map((r) => {
