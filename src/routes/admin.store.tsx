@@ -17,6 +17,7 @@ import {
   Undo2,
   CircleDot,
   X,
+  Sparkles,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
@@ -25,6 +26,7 @@ const TABS = [
   { to: "/admin/store/products", label: "Products", icon: ShoppingBag },
   { to: "/admin/store/collections", label: "Collections", icon: LayoutGrid },
   { to: "/admin/store/homepage", label: "Homepage", icon: Home },
+  { to: "/admin/store/preview", label: "Preview", icon: Sparkles },
   { to: "/admin/store/versions", label: "Versions", icon: History },
 ];
 
@@ -123,14 +125,12 @@ function StagingBar() {
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          <a
-            href="/store?preview=1"
-            target="_blank"
-            rel="noreferrer"
+          <Link
+            to={"/admin/store/preview" as any}
             className="inline-flex items-center gap-1.5 rounded-full border border-emerald-900/50 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:bg-emerald-500/10"
           >
             <Eye className="h-3.5 w-3.5" /> Preview
-          </a>
+          </Link>
           {previousVersion && (
             <button
               onClick={() => {
