@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,12 +9,16 @@ import { LuxuryClubIcon } from "@/components/LuxuryClubIcon";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { getHomeFeed } from "@/lib/home.functions";
+import { getSmartHome } from "@/lib/smart-home.functions";
 import { normalizeHomeFeed, type HomeFeed } from "@/lib/home-feed";
 import { imgProps } from "@/lib/img";
 import { useAuth } from "@/lib/auth";
 import { isAuthError } from "@/lib/query-client";
 import { logQueryError } from "@/lib/query-logger";
-import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
+import { useGeoStore } from "@/lib/geo";
+import { buildSmartSections } from "@/lib/smart-sections";
+import { SmartSection, useTickEveryMinute } from "@/components/home/SmartSection";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import {
   CheckCircle2,
