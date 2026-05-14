@@ -614,8 +614,8 @@ export const listSessionPayments = createServerFn({ method: "POST" })
       .eq("session_id", data.session_id)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    const userIds = Array.from(
-      new Set((rows ?? []).map((r: any) => r.user_id).filter(Boolean)),
+    const userIds: string[] = Array.from(
+      new Set((rows ?? []).map((r: any) => r.user_id).filter(Boolean) as string[]),
     );
     const byId = userIds.length
       ? await fetchProfilesByIds(supabase, userIds)
