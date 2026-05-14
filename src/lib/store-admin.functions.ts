@@ -365,6 +365,7 @@ export const retryScheduledPublishes = createServerFn({ method: "POST" })
 
 // ============ VERSION DIFF ============
 
+export const getVersionDiff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
     z.object({
