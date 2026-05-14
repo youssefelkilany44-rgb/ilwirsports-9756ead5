@@ -612,9 +612,9 @@ export function PremiumSessionCard({
         <div className="mt-3">
           <div className="mb-1 flex items-center justify-between text-[11px]">
             <span className="inline-flex items-center gap-1 text-mist">
-              <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+              <IconPlayers className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
               <motion.span key={`pl-${taken}`} initial={{ scale: 1 }} animate={{ scale: [1, 1.06, 1] }} transition={{ duration: 0.45 }}>
-                {taken}/{total} Players
+                {taken}/{total} {labels.playersSuffix}
               </motion.span>
             </span>
             <span
