@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import type { Rail, RailTone } from "@/lib/discovery";
-import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
+import { SmartSessionCard } from "@/components/home/SmartSessionCard";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 const TONE: Record<RailTone, { eyebrow: string; chip: string; bar: string }> = {
@@ -27,7 +27,15 @@ const TONE: Record<RailTone, { eyebrow: string; chip: string; bar: string }> = {
   },
 };
 
-export function DiscoveryRail({ rail }: { rail: Rail }) {
+export function DiscoveryRail({
+  rail,
+  friendsPerSession = {},
+  joinedCounts = {},
+}: {
+  rail: Rail;
+  friendsPerSession?: Record<string, { name: string; avatar?: string | null }[]>;
+  joinedCounts?: Record<string, number>;
+}) {
   const tone = TONE[rail.tone];
   const { reduced } = useMotionPreference();
   const count = rail.sessions.length;
@@ -62,7 +70,12 @@ export function DiscoveryRail({ rail }: { rail: Rail }) {
 
       <div className="flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-5 pb-2">
         {rail.sessions.map((s) => (
-          <PremiumSessionCard key={`${rail.id}-${s.id}`} s={s as any} variant="carousel" />
+          <SmartSessionCard
+            key={`${rail.id}-${s.id}`}
+            session={s}
+            friends={friendsPerSession[s.id] ?? []}
+            initialJoined={joinedCounts[s.id]}
+          />
         ))}
       </div>
     </section>
