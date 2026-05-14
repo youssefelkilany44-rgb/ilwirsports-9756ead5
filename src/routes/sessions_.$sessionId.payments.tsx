@@ -175,8 +175,13 @@ function PaymentsConsole() {
     if (!participantsError) return;
     toast.error("Couldn't load participants", {
       description: (participantsError as any)?.message ?? "Try again in a moment.",
+      action: {
+        label: "Retry",
+        onClick: () =>
+          qc.invalidateQueries({ queryKey: ["session-joined-participants", sessionId] }),
+      },
     });
-  }, [participantsError]);
+  }, [participantsError, qc, sessionId]);
 
   const auditQueryKey = ["payment-audit", sessionId];
   const { data: audit, isLoading: auditLoading, error: auditError } = useQuery({
