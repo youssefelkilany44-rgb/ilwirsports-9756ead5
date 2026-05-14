@@ -153,6 +153,9 @@ export const getPersonalMotivation = createServerFn({ method: "POST" })
 
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) {
+      await logMotivationEvent(supabase, userId, {
+        surface, source: "fallback", reason: "no_api_key", level, tier, xp,
+      });
       return { message: fallbackLine(surface, level, tier), source: "fallback" as const, level, tier, xp, next };
     }
 
@@ -178,6 +181,9 @@ Rules: no emojis, no quotes, no hashtags, no clichés ("keep grinding"), no excl
 Reference at least ONE concrete user-context detail (their tier, next reward, top sport, streak, or unlocked code) so the line feels personal.
 End with a period.`;
 
+    const startedAt = Date.now();
+    let httpStatus: number | null = null;
+    let errorReason: string | null = null;
     try {
       const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
@@ -185,22 +191,41 @@ End with a period.`;
         body: JSON.stringify({
           model: "google/gemini-3-flash-preview",
           messages: [
-            { role: "system", content: "You are the ILWIR Sports motivational engine. Output one short cinematic line, plain text only." },
+            { role: "system", content: "You are the ILWIR Sports motivational engine. Output one short cinematic line, plain text only. No emojis, no hashtags, no profanity, no clichés." },
             { role: "user", content: prompt },
           ],
         }),
       });
+      httpStatus = r.status;
       if (!r.ok) {
-        return { message: fallbackLine(surface, level, tier), source: "fallback" as const, level, tier, xp, next };
+        errorReason = `http_${r.status}`;
+      } else {
+        const j: any = await r.json();
+        const raw: string = j?.choices?.[0]?.message?.content ?? "";
+        const cleaned = raw.replace(/["“”`]/g, "").replace(/^\s*[-•*]\s*/, "").trim().split("\n")[0]?.slice(0, 200) || "";
+        if (!cleaned) {
+          errorReason = "empty_completion";
+        } else {
+          const unsafe = safetyCheck(cleaned);
+          if (unsafe) {
+            errorReason = `unsafe_${unsafe}`;
+          } else {
+            const latencyMs = Date.now() - startedAt;
+            await logMotivationEvent(supabase, userId, {
+              surface, source: "ai", level, tier, xp, latency_ms: latencyMs, http_status: httpStatus,
+            });
+            return { message: cleaned, source: "ai" as const, level, tier, xp, next };
+          }
+        }
       }
-      const j: any = await r.json();
-      const raw: string = j?.choices?.[0]?.message?.content ?? "";
-      const cleaned = raw.replace(/["“”`]/g, "").replace(/^\s*[-•*]\s*/, "").trim().split("\n")[0]?.slice(0, 200) || "";
-      if (!cleaned) {
-        return { message: fallbackLine(surface, level, tier), source: "fallback" as const, level, tier, xp, next };
-      }
-      return { message: cleaned, source: "ai" as const, level, tier, xp, next };
-    } catch {
-      return { message: fallbackLine(surface, level, tier), source: "fallback" as const, level, tier, xp, next };
+    } catch (e: any) {
+      errorReason = `exception_${(e?.name ?? "Error").toString().slice(0, 40)}`;
     }
+
+    const latencyMs = Date.now() - startedAt;
+    await logMotivationEvent(supabase, userId, {
+      surface, source: "fallback", reason: errorReason ?? "unknown",
+      level, tier, xp, latency_ms: latencyMs, http_status: httpStatus,
+    });
+    return { message: fallbackLine(surface, level, tier), source: "fallback" as const, level, tier, xp, next };
   });
