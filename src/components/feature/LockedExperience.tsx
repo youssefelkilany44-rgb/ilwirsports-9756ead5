@@ -1,4 +1,4 @@
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -18,11 +18,15 @@ import {
   Info,
   TrendingDown,
   TrendingUp,
+  BellOff,
+  Moon,
+  EyeOff,
 } from "lucide-react";
 import type { FeatureFlag, FeatureKey } from "@/lib/feature-flags";
 import { generateLockedMotivation } from "@/lib/locked-motivation.functions";
 import { useEtaToastPrefs } from "@/lib/eta-toast-prefs";
-import { shouldFireToast } from "@/lib/eta-math";
+import { evaluateToast, type ToastSuppressionReason } from "@/lib/eta-math";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { cn } from "@/lib/utils";
 
 // ─────────────────────────────────────────────────────────────────────────────
