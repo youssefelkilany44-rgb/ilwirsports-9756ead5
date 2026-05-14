@@ -1,0 +1,73 @@
+import { Link } from "@tanstack/react-router";
+import { motion, useReducedMotion } from "framer-motion";
+import { Sparkles, ArrowUpRight } from "lucide-react";
+import { usePersonalMotivation, type MotivationSurface } from "@/hooks/use-personal-motivation";
+import { cn } from "@/lib/utils";
+
+/**
+ * Premium pill that surfaces an AI-personalized motivational line tied to the
+ * user's XP / tier / sport / unlocked rewards. Tap → /profile so every surface
+ * (Store, Rewards, Sessions, Home…) routes the user back to their identity.
+ */
+export function PersonalMotivation({
+  surface,
+  className,
+  variant = "card",
+}: {
+  surface: MotivationSurface;
+  className?: string;
+  variant?: "card" | "inline";
+}) {
+  const { data, isLoading } = usePersonalMotivation(surface);
+  const reduced = useReducedMotion();
+  const message = data?.message;
+  const tier = data?.tier ?? "Rookie";
+  const level = data?.level ?? 1;
+  const next = data?.next;
+
+  return (
+    <Link
+      to="/profile"
+      aria-label={message ? `${message}. Open your identity.` : "Open your identity"}
+      className={cn(
+        "group relative block overflow-hidden rounded-2xl border border-border/70 bg-card/60 backdrop-blur-xl transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60",
+        variant === "card" ? "p-3.5" : "px-3 py-2",
+        className,
+      )}
+    >
+      {/* ambient sweep */}
+      {!reduced && (
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-40"
+          style={{
+            background:
+              "linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--emerald-glow) 22%, transparent) 50%, transparent 70%)",
+          }}
+          initial={{ x: "-120%" }}
+          animate={{ x: "120%" }}
+          transition={{ duration: 6, repeat: Infinity, ease: "linear" }}
+        />
+      )}
+      <div className="relative flex items-center gap-3">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
+          <Sparkles className="h-3.5 w-3.5 text-onyx" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+            For you · {tier} · Lv {level}
+          </p>
+          <p className="mt-0.5 truncate text-[12.5px] leading-snug text-pearl">
+            {isLoading ? "Reading your momentum…" : (message ?? "Stay ready.")}
+          </p>
+          {next && (
+            <p className="mt-0.5 truncate text-[10px] text-mist">
+              Next unlock · Lv {next.level} → {next.percent}% off {next.label}
+            </p>
+          )}
+        </div>
+        <ArrowUpRight className="h-4 w-4 shrink-0 text-mist transition group-hover:text-pearl" />
+      </div>
+    </Link>
+  );
+}

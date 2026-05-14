@@ -1,0 +1,172 @@
+/**
+ * AI-driven personalized motivational engine.
+ *
+ * Pulls a rich slice of the user's ILWIR ecosystem context (XP, level, tier,
+ * top sports, attendance/hosting counts, streak signal, unlocked rewards,
+ * achievements unlocked, location) and asks Lovable AI to generate ONE
+ * cinematic, premium, sport-coded motivational line tailored to the surface
+ * the user is currently looking at (profile, store, rewards, sessions, home,
+ * clubs, deen, chats, tournaments).
+ *
+ * The whole ecosystem (XP → tier → store discounts → rewards → sessions)
+ * is folded into the prompt so every line connects the dots for the user.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const SURFACES = [
+  "profile",
+  "store",
+  "rewards",
+  "sessions",
+  "home",
+  "clubs",
+  "deen",
+  "chats",
+  "tournaments",
+] as const;
+type Surface = (typeof SURFACES)[number];
+
+const REWARDS = [
+  { level: 3, percent: 5, label: "Rising Discount" },
+  { level: 6, percent: 10, label: "ILWIR+ Welcome" },
+  { level: 12, percent: 15, label: "Vanguard Drop" },
+  { level: 20, percent: 20, label: "Champion Tier" },
+  { level: 30, percent: 25, label: "Legend Status" },
+];
+
+function levelFromXp(xp: number) {
+  let level = 1, need = 200, acc = 0;
+  while (acc + need <= xp) { acc += need; level += 1; need = Math.round(need * 1.25); }
+  return { level, xpIntoLevel: xp - acc, xpForNext: need };
+}
+function tierFromLevel(level: number) {
+  if (level >= 30) return "Legend";
+  if (level >= 20) return "Champion";
+  if (level >= 12) return "Vanguard";
+  if (level >= 6) return "Rising";
+  return "Rookie";
+}
+
+const SURFACE_BRIEF: Record<Surface, string> = {
+  profile: "User is viewing their Identity / Profile. Anchor on who they are becoming, tier momentum, and the next level unlock.",
+  store: "User is in the ILWIR Store. Anchor on how their XP unlocks discounts and exclusive jersey drops — connect tier → reward code → wardrobe.",
+  rewards: "User is on the Rewards screen. Anchor on the next discount tier and the gap to unlock it. Make the XP-to-reward bridge feel earned.",
+  sessions: "User is browsing sessions. Anchor on the brotherhood, attendance streak, and squad sharpness.",
+  home: "User is on Home. Anchor on the day's pulse — prayer + pitch + brotherhood as one ecosystem.",
+  clubs: "User is in Clubs. Anchor on loyalty, badge, brotherhood forming around them.",
+  deen: "User is in Deen. Anchor on quiet discipline — Iman compounds like XP.",
+  chats: "User is in Chats. Anchor on the brotherhood lines, voice of the squad.",
+  tournaments: "User is in Tournaments. Anchor on the bracket, the cup, championship hunger.",
+};
+
+function fallbackLine(surface: Surface, level: number, tier: string): string {
+  const next = REWARDS.find((r) => r.level > level);
+  if (surface === "store" && next) return `${next.percent}% off waits ${next.level - level} levels away — keep earning.`;
+  if (surface === "rewards" && next) return `Lv ${next.level} unlocks ${next.percent}% off ${next.label}. Close the gap.`;
+  if (surface === "profile") return `${tier} tier · Lv ${level}. The next chapter is yours to write.`;
+  return `Stay ready, ${tier}. The ecosystem is leveling up around you.`;
+}
+
+export const getPersonalMotivation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { surface: unknown }) =>
+    z.object({ surface: z.enum(SURFACES) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const surface = data.surface as Surface;
+    const { supabase, userId } = (context ?? {}) as any;
+
+    // Pull user context in parallel. All queries are tolerant — missing
+    // tables/rows just collapse to neutral defaults.
+    const [xpRes, partsRes, profileRes, achRes, rewardsHistRes] = await Promise.all([
+      supabase.from("xp_events").select("amount,reason,created_at")
+        .eq("user_id", userId).order("created_at", { ascending: false }).limit(60),
+      supabase.from("session_participants").select("status, session:session_id(sports(name))")
+        .eq("user_id", userId).limit(80),
+      supabase.from("profiles_private").select("location").eq("id", userId).maybeSingle(),
+      supabase.from("user_achievements").select("code,unlocked_at")
+        .eq("user_id", userId).order("unlocked_at", { ascending: false }).limit(5),
+      supabase.from("user_reward_unlocks").select("reward_code,level,percent,label")
+        .eq("user_id", userId).order("level", { ascending: false }),
+    ]);
+
+    const xpRows: any[] = xpRes.data ?? [];
+    const xp = xpRows.reduce((a, r) => a + (r.amount ?? 0), 0);
+    const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
+    const tier = tierFromLevel(level);
+    const next = REWARDS.find((r) => r.level > level);
+
+    // Sport tally + streak signal (distinct days in last 14d).
+    const tally = new Map<string, number>();
+    let attended = 0, hosted = 0;
+    for (const r of (partsRes.data ?? []) as any[]) {
+      const n = r?.session?.sports?.name;
+      if (n) tally.set(n, (tally.get(n) ?? 0) + 1);
+      if (r.status === "attended") attended++;
+    }
+    const recentDays = new Set<string>();
+    const cutoff = Date.now() - 14 * 86400_000;
+    for (const e of xpRows) {
+      if (e.reason === "session_hosted") hosted++;
+      const t = new Date(e.created_at).getTime();
+      if (t >= cutoff) recentDays.add(new Date(e.created_at).toISOString().slice(0, 10));
+    }
+    const topSports = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n);
+    const unlockedRewards = (rewardsHistRes.data ?? []).map((r: any) => `${r.percent}% (${r.reward_code})`);
+    const recentAchievements = (achRes.data ?? []).map((a: any) => a.code);
+
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) {
+      return { message: fallbackLine(surface, level, tier), source: "fallback" as const, level, tier, xp, next };
+    }
+
+    const ctxLines = [
+      `Tier: ${tier} (Lv ${level}, ${xp} XP, ${xpIntoLevel}/${xpForNext} into next)`,
+      next ? `Next reward: Lv ${next.level} → ${next.percent}% off "${next.label}"` : "All discount tiers unlocked.",
+      topSports.length ? `Top sports: ${topSports.join(", ")}` : "Sport identity still forming.",
+      `Sessions attended: ${attended} · hosted: ${hosted}`,
+      `Active days (14d): ${recentDays.size}`,
+      unlockedRewards.length ? `Unlocked discount codes: ${unlockedRewards.join(", ")}` : "No discount codes unlocked yet.",
+      recentAchievements.length ? `Recent achievements: ${recentAchievements.join(", ")}` : "",
+      profileRes.data?.location ? `Region: ${profileRes.data.location}` : "",
+    ].filter(Boolean).join("\n");
+
+    const prompt = `${SURFACE_BRIEF[surface]}
+
+User context:
+${ctxLines}
+
+Write ONE motivational line (max 18 words) for this ${surface} surface.
+Tone: elite, sporty, calm-confident, Islamic brotherhood undertone, premium luxury sports-tech.
+Rules: no emojis, no quotes, no hashtags, no clichés ("keep grinding"), no exclamation marks.
+Reference at least ONE concrete user-context detail (their tier, next reward, top sport, streak, or unlocked code) so the line feels personal.
+End with a period.`;
+
+    try {
+      const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "google/gemini-3-flash-preview",
+          messages: [
+            { role: "system", content: "You are the ILWIR Sports motivational engine. Output one short cinematic line, plain text only." },
+            { role: "user", content: prompt },
+          ],
+        }),
+      });
+      if (!r.ok) {
+        return { message: fallbackLine(surface, level, tier), source: "fallback" as const, level, tier, xp, next };
+      }
+      const j: any = await r.json();
+      const raw: string = j?.choices?.[0]?.message?.content ?? "";
+      const cleaned = raw.replace(/["“”`]/g, "").replace(/^\s*[-•*]\s*/, "").trim().split("\n")[0]?.slice(0, 200) || "";
+      if (!cleaned) {
+        return { message: fallbackLine(surface, level, tier), source: "fallback" as const, level, tier, xp, next };
+      }
+      return { message: cleaned, source: "ai" as const, level, tier, xp, next };
+    } catch {
+      return { message: fallbackLine(surface, level, tier), source: "fallback" as const, level, tier, xp, next };
+    }
+  });
