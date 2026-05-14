@@ -79,6 +79,7 @@ import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$tok
 import { Route as AdminStorePreviewIndexRouteImport } from './routes/admin.store.preview.index'
 import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
+import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
 import { Route as AdminStorePreviewProductSlugRouteImport } from './routes/admin.store.preview.product.$slug'
@@ -435,6 +436,12 @@ const ApiPublicWebhooksHitpayRoute = ApiPublicWebhooksHitpayRouteImport.update({
   path: '/api/public/webhooks/hitpay',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminStorePreviewCheckoutRoute =
+  AdminStorePreviewCheckoutRouteImport.update({
+    id: '/checkout',
+    path: '/checkout',
+    getParentRoute: () => AdminStorePreviewRoute,
+  } as any)
 const AdminStorePreviewCartRoute = AdminStorePreviewCartRouteImport.update({
   id: '/cart',
   path: '/cart',
@@ -521,6 +528,7 @@ export interface FileRoutesByFullPath {
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
+  '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
@@ -593,6 +601,7 @@ export interface FileRoutesByTo {
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
+  '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview': typeof AdminStorePreviewIndexRoute
@@ -669,6 +678,7 @@ export interface FileRoutesById {
   '/sessions_/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions_/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
+  '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
@@ -745,6 +755,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/payments'
     | '/sessions/$sessionId/scan'
     | '/admin/store/preview/cart'
+    | '/admin/store/preview/checkout'
     | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview/'
@@ -817,6 +828,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/payments'
     | '/sessions/$sessionId/scan'
     | '/admin/store/preview/cart'
+    | '/admin/store/preview/checkout'
     | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview'
@@ -892,6 +904,7 @@ export interface FileRouteTypes {
     | '/sessions_/$sessionId/payments'
     | '/sessions_/$sessionId/scan'
     | '/admin/store/preview/cart'
+    | '/admin/store/preview/checkout'
     | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview/'
@@ -1426,6 +1439,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksHitpayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/store/preview/checkout': {
+      id: '/admin/store/preview/checkout'
+      path: '/checkout'
+      fullPath: '/admin/store/preview/checkout'
+      preLoaderRoute: typeof AdminStorePreviewCheckoutRouteImport
+      parentRoute: typeof AdminStorePreviewRoute
+    }
     '/admin/store/preview/cart': {
       id: '/admin/store/preview/cart'
       path: '/cart'
@@ -1474,12 +1494,14 @@ const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
 
 interface AdminStorePreviewRouteChildren {
   AdminStorePreviewCartRoute: typeof AdminStorePreviewCartRoute
+  AdminStorePreviewCheckoutRoute: typeof AdminStorePreviewCheckoutRoute
   AdminStorePreviewIndexRoute: typeof AdminStorePreviewIndexRoute
   AdminStorePreviewProductSlugRoute: typeof AdminStorePreviewProductSlugRoute
 }
 
 const AdminStorePreviewRouteChildren: AdminStorePreviewRouteChildren = {
   AdminStorePreviewCartRoute: AdminStorePreviewCartRoute,
+  AdminStorePreviewCheckoutRoute: AdminStorePreviewCheckoutRoute,
   AdminStorePreviewIndexRoute: AdminStorePreviewIndexRoute,
   AdminStorePreviewProductSlugRoute: AdminStorePreviewProductSlugRoute,
 }
