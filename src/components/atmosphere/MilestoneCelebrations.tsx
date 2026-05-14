@@ -63,13 +63,15 @@ export function MilestoneCelebrations() {
       });
     }
 
-    for (const e of events) {
-      const Icon = e.icon;
-      toast(e.title, {
-        description: e.body,
-        icon: <Icon className="h-4 w-4 text-emerald-glow" />,
-        duration: 6000,
-      });
+    if (!reduced) {
+      for (const e of events) {
+        const Icon = e.icon;
+        toast(e.title, {
+          description: e.body,
+          icon: <Icon className="h-4 w-4 text-emerald-glow" />,
+          duration: 6000,
+        });
+      }
     }
 
     fired.current = true;
