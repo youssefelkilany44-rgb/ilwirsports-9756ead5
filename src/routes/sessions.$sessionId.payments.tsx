@@ -100,6 +100,7 @@ function PaymentsConsole() {
       toast.error("Re-analysis failed", { description: e?.message });
     } finally {
       setAnalyzing(null);
+    }
   }
 
   async function clearReview(id: string) {
@@ -115,7 +116,6 @@ function PaymentsConsole() {
       qc.setQueryData(queryKey, prev);
       toast.error("Could not mark reviewed", { description: e?.message });
     }
-  }
   }
 
   const [openThread, setOpenThread] = useState<{ pid: string; name: string } | null>(null);
@@ -433,6 +433,7 @@ function PaymentsConsole() {
                 onReupload={() => setReject({ id: p.id, mode: "reupload" })}
                 onPreview={() => setPreview(p)}
                 onAnalyze={() => reanalyze(p.id)}
+                onMarkReviewed={() => clearReview(p.id)}
                 analyzing={analyzing === p.id}
                 onOpenThread={() =>
                   setOpenThread({
@@ -535,6 +536,7 @@ function PaymentRow({
   onReupload,
   onPreview,
   onAnalyze,
+  onMarkReviewed,
   analyzing,
   onOpenThread,
 }: {
@@ -547,6 +549,7 @@ function PaymentRow({
   onReupload: () => void;
   onPreview: () => void;
   onAnalyze: () => void;
+  onMarkReviewed: () => void;
   analyzing: boolean;
   onOpenThread: () => void;
 }) {
@@ -744,6 +747,15 @@ function PaymentRow({
               <Sparkles className="h-3.5 w-3.5" />
             )}
             {isRunning ? "Scanning…" : ocr ? "Re-scan" : "AI scan"}
+          </button>
+        )}
+        {row.manual_review_status === "needs_review" && (
+          <button
+            data-testid="mark-reviewed"
+            onClick={onMarkReviewed}
+            className="flex items-center justify-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-300 transition hover:bg-emerald-500/20"
+          >
+            <Check className="h-3.5 w-3.5" /> Mark reviewed
           </button>
         )}
         <button
