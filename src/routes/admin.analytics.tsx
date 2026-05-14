@@ -1,11 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { TrendingDown, Users, Trophy, Loader2, Download } from "lucide-react";
+import { TrendingDown, Users, Trophy, Loader2, Download, RefreshCw, AlertTriangle, Bug } from "lucide-react";
 import {
   isAnalyticsDebugEnabled,
   setAnalyticsDebugEnabled,
 } from "@/components/AnalyticsDebugOverlay";
+import {
+  getOnboardingFunnelHealth,
+  runOnboardingBackfill,
+  debugUserOnboarding,
+} from "@/lib/admin.functions";
+import { toast } from "sonner";
 
 function downloadCSV(filename: string, rows: (string | number)[][]) {
   const esc = (v: string | number) => {
