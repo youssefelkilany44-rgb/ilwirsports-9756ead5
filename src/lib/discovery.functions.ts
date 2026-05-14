@@ -28,7 +28,7 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
       supabase
         .from("sessions")
         .select(
-          "id,title,venue_name,venue_address,start_at,capacity,fee_cents,currency,status,sport_id,lat,lng,skill_level,sports(name,slug)",
+          "id,title,venue_name,venue_address,start_at,capacity,fee_cents,currency,status,sport_id,lat,lng,min_skill,play_format,sports(name,slug)",
         )
         .gte("start_at", nowIso)
         .lte("start_at", monthIso)
