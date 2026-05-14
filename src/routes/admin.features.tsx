@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   Home as HomeIcon,
@@ -14,6 +14,11 @@ import {
   Save,
   PowerOff,
   Power,
+  History,
+  CheckCircle2,
+  XCircle,
+  Pencil,
+  Plus,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { FEATURE_KEYS, type FeatureFlag, type FeatureKey } from "@/lib/feature-flags";
@@ -21,6 +26,17 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+
+
+type HistoryRow = {
+  id: string;
+  feature_key: string;
+  action: string;
+  changed_by_email: string | null;
+  changed_at: string;
+  previous: any;
+  next: any;
+};
 
 export const Route = createFileRoute("/admin/features")({
   head: () => ({ meta: [{ title: "Feature Control · ILWIR Admin" }] }),
@@ -139,6 +155,47 @@ function AdminFeaturesPage() {
     else toast.success(`${META[k].label} ${enabled ? "enabled" : "disabled"}`);
   }
 
+  async function bulkSet(enabled: boolean) {
+    if (!draft) return;
+    const { data: u } = await supabase.auth.getUser();
+    const rows = FEATURE_KEYS.map((k) => ({
+      key: k,
+      enabled,
+      status: draft[k].status,
+      title: draft[k].title,
+      message: draft[k].message,
+      updated_by: u.user?.id ?? null,
+    }));
+    const { error } = await supabase.from("feature_flags").upsert(rows);
+    if (error) toast.error(error.message);
+    else toast.success(enabled ? "All modules enabled" : "All modules disabled");
+  }
+
+  const [history, setHistory] = useState<HistoryRow[]>([]);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const { data } = await supabase
+        .from("feature_flag_history")
+        .select("*")
+        .order("changed_at", { ascending: false })
+        .limit(40);
+      if (alive && data) setHistory(data as HistoryRow[]);
+    })();
+    const ch = supabase
+      .channel("ffh_rt")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "feature_flag_history" },
+        (payload: any) => setHistory((h) => [payload.new as HistoryRow, ...h].slice(0, 40)),
+      )
+      .subscribe();
+    return () => {
+      alive = false;
+      supabase.removeChannel(ch);
+    };
+  }, []);
+
   if (loading || !draft) {
     return (
       <div className="grid min-h-[60vh] place-items-center text-emerald-200/60">
@@ -160,9 +217,23 @@ function AdminFeaturesPage() {
           Globally enable or disable major modules. Disabled modules vanish from the bottom nav and
           their pages render a premium maintenance screen — backend data is preserved.
         </p>
-        <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1 text-[11px] text-emerald-200/70">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          {enabledCount} of {FEATURE_KEYS.length} modules live
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1 text-[11px] text-emerald-200/70">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            {enabledCount} of {FEATURE_KEYS.length} modules live
+          </div>
+          <button
+            onClick={() => bulkSet(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-200 hover:bg-emerald-500/20"
+          >
+            <Power className="h-3 w-3" /> Enable all
+          </button>
+          <button
+            onClick={() => bulkSet(false)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-rose-200 hover:bg-rose-500/20"
+          >
+            <PowerOff className="h-3 w-3" /> Disable all
+          </button>
         </div>
       </header>
 

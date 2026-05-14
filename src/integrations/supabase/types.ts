@@ -548,6 +548,39 @@ export type Database = {
         }
         Relationships: []
       }
+      feature_flag_history: {
+        Row: {
+          action: string
+          changed_at: string
+          changed_by: string | null
+          changed_by_email: string | null
+          feature_key: string
+          id: string
+          next: Json | null
+          previous: Json | null
+        }
+        Insert: {
+          action: string
+          changed_at?: string
+          changed_by?: string | null
+          changed_by_email?: string | null
+          feature_key: string
+          id?: string
+          next?: Json | null
+          previous?: Json | null
+        }
+        Update: {
+          action?: string
+          changed_at?: string
+          changed_by?: string | null
+          changed_by_email?: string | null
+          feature_key?: string
+          id?: string
+          next?: Json | null
+          previous?: Json | null
+        }
+        Relationships: []
+      }
       feature_flags: {
         Row: {
           enabled: boolean

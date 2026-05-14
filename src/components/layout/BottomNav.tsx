@@ -38,11 +38,14 @@ const FEATURE_FOR_TAB: Partial<Record<Tab["accent"], FeatureKey>> = {
 export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const flags = useFeatureFlags();
-  const visibleTabs = tabs.filter((t) => {
-    const fk = FEATURE_FOR_TAB[t.accent];
-    return !fk || flags[fk]?.enabled;
-  });
-  usePrefetchTabs(visibleTabs.map((t) => t.to).filter((p) => p !== path));
+  usePrefetchTabs(
+    tabs
+      .filter((t) => {
+        const fk = FEATURE_FOR_TAB[t.accent];
+        return (!fk || flags[fk]?.enabled) && t.to !== path;
+      })
+      .map((t) => t.to),
+  );
 
   return (
     <nav
@@ -50,7 +53,6 @@ export function BottomNav() {
       data-bottom-nav
       className="fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-background/85 backdrop-blur-2xl"
     >
-      {/* Hairline accent that tints with the active tab */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 -top-px h-px"
@@ -61,17 +63,32 @@ export function BottomNav() {
       />
       <LayoutGroup id="bottom-nav">
         <ul className="mx-auto flex max-w-screen-sm items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
-          {visibleTabs.map(({ to, label, icon: Icon, exact, accent }) => {
+          {tabs.map(({ to, label, icon: Icon, exact, accent }) => {
             const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
+            const fk = FEATURE_FOR_TAB[accent];
+            const flag = fk ? flags[fk] : null;
+            const disabled = !!flag && !flag.enabled;
+            const status: "live" | "coming_soon" | "maintenance" = !flag || flag.enabled
+              ? "live"
+              : flag.status === "maintenance"
+                ? "maintenance"
+                : "coming_soon";
+
             return (
               <li key={to} className="flex-1" data-tab-accent={accent}>
                 <Link
                   to={to as "/"}
                   onClick={() => markTabSwitchStart(to)}
                   aria-current={active ? "page" : undefined}
+                  aria-label={
+                    disabled
+                      ? `${label} — ${status === "maintenance" ? "under maintenance" : "coming soon"}`
+                      : label
+                  }
                   className={cn(
                     "group relative flex flex-col items-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors",
                     active ? "text-pearl" : "text-mist hover:text-pearl",
+                    disabled && "opacity-70",
                   )}
                 >
                   <motion.span
@@ -90,6 +107,16 @@ export function BottomNav() {
                       />
                     )}
                     <Icon className="relative h-[18px] w-[18px]" strokeWidth={active ? 2.4 : 2} />
+                    {status !== "live" && (
+                      <span
+                        aria-hidden
+                        title={status === "maintenance" ? "Under maintenance" : "Coming soon"}
+                        className={cn(
+                          "absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-background",
+                          status === "maintenance" ? "bg-amber-400" : "bg-rose-400",
+                        )}
+                      />
+                    )}
                   </motion.span>
                   <span className="relative">
                     {label}
