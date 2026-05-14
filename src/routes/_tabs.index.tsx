@@ -17,8 +17,11 @@ import { logQueryError } from "@/lib/query-logger";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { DiscoveryRail } from "@/components/home/DiscoveryRail";
+import { AiRecommendedRail } from "@/components/home/AiRecommendedRail";
 import { getDiscoveryFeed } from "@/lib/discovery.functions";
+import { getAiRecommendations } from "@/lib/ai-recommendations.functions";
 import { buildRails, type DiscoverySession } from "@/lib/discovery";
+import { haversine } from "@/lib/geo";
 import { useGeoStore } from "@/lib/geo";
 import {
   CheckCircle2,
@@ -458,6 +461,7 @@ function HomePage() {
 
 function DiscoveryFeed() {
   const fetchFeed = useServerFn(getDiscoveryFeed);
+  const fetchAi = useServerFn(getAiRecommendations);
   const { isAuthenticated } = useAuth();
   const lat = useGeoStore((s) => s.lat);
   const lng = useGeoStore((s) => s.lng);
@@ -480,8 +484,51 @@ function DiscoveryFeed() {
     placeholderData: (prev) => prev,
   });
 
+  const sessions = ((data?.sessions ?? []) as DiscoverySession[]);
+  const geo = data?.geo ?? null;
+  const joinedCounts = data?.joinedCounts ?? {};
+  const friendsJoined = data?.friendsJoined ?? {};
+
+  // Build compact candidate payload for AI (top 30 nearest/soonest).
+  const candidates = sessions.slice(0, 30).map((s) => {
+    const joined = (joinedCounts as any)[s.id] ?? 0;
+    const distance =
+      geo && s.lat != null && s.lng != null
+        ? Number(haversine(geo.lat, geo.lng, s.lat, s.lng).toFixed(1))
+        : null;
+    return {
+      id: s.id,
+      title: s.title ?? null,
+      sport: s.sports?.name ?? null,
+      start_at: s.start_at,
+      venue: s.venue_name ?? null,
+      distance_km: distance,
+      spots_left: s.capacity ? Math.max(0, s.capacity - joined) : null,
+      capacity: s.capacity ?? null,
+      min_skill: s.min_skill ?? null,
+      fee_cents: s.fee_cents ?? null,
+      friends_joined: (friendsJoined as any)[s.id] ?? 0,
+    };
+  });
+
+  const candidateKey = candidates.map((c) => c.id).join(",");
+  const { data: aiData } = useQuery({
+    queryKey: ["discovery-ai", candidateKey],
+    enabled: isAuthenticated && candidates.length >= 3,
+    queryFn: async () => {
+      try {
+        return await fetchAi({ data: { candidates } });
+      } catch (err) {
+        if (isAuthError(err)) return null;
+        logQueryError(["discovery-ai"], err, { source: "discovery-ai.query" });
+        return null;
+      }
+    },
+    staleTime: 10 * 60_000,
+    gcTime: 30 * 60_000,
+  });
+
   if (!data) return null;
-  const sessions = (data.sessions ?? []) as DiscoverySession[];
   if (sessions.length === 0) {
     return (
       <div className="mx-5 mt-6 rounded-3xl border border-border bg-card p-6 text-center">
@@ -504,8 +551,10 @@ function DiscoveryFeed() {
     friendsJoined: new Map(Object.entries(data.friendsJoined ?? {})),
     viewVelocity: new Map(Object.entries(data.viewVelocity ?? {})),
   });
+  const aiPicks = aiData?.recommendations ?? [];
   return (
     <>
+      {aiPicks.length > 0 && <AiRecommendedRail sessions={sessions} picks={aiPicks} />}
       {rails.map((r) => (
         <DiscoveryRail key={r.id} rail={r} />
       ))}
