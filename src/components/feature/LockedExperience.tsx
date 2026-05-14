@@ -112,6 +112,45 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
   const level = ai?.level ?? 1;
   const next = ai?.next ?? null;
   const etaDays = ai?.etaDays ?? null;
+  const lowDays = (ai as any)?.lowDays ?? null;
+  const highDays = (ai as any)?.highDays ?? null;
+  const breakdown = (ai as any)?.breakdown ?? null;
+
+  // ── Significant ETA-shift toast ─────────────────────────────────────────
+  // Compare to last seen ETA for this reward tier; fire a premium toast
+  // when the prediction moves by 2+ days due to fresh XP events.
+  const toastedRef = useRef(false);
+  useEffect(() => {
+    if (!next || etaDays == null) return;
+    const key = `ilwir.eta.last.${next.level}`;
+    try {
+      const raw = localStorage.getItem(key);
+      const prev = raw ? JSON.parse(raw) as { eta: number; at: number } : null;
+      const now = Date.now();
+      if (prev && Math.abs(prev.eta - etaDays) >= 2 && !toastedRef.current) {
+        toastedRef.current = true;
+        const faster = etaDays < prev.eta;
+        const delta = Math.abs(prev.eta - etaDays);
+        toast(
+          faster
+            ? `ETA accelerated · ${delta}d faster`
+            : `ETA slipped · ${delta}d further`,
+          {
+            description: faster
+              ? `Lv ${next.level} → ${next.percent}% off now ~${etaDays}d at your pace.`
+              : `Stay consistent — Lv ${next.level} now ~${etaDays}d away.`,
+            icon: faster ? "⚡" : "⏳",
+            className:
+              "border border-[var(--gold)]/40 bg-gradient-to-r from-[var(--emerald-deep)]/90 to-[var(--gold)]/15 text-pearl backdrop-blur-xl",
+            duration: 5500,
+          },
+        );
+      }
+      localStorage.setItem(key, JSON.stringify({ eta: etaDays, at: now }));
+    } catch {
+      // ignore storage errors
+    }
+  }, [next?.level, etaDays]);
 
   const headline = flag.title?.trim() || theme.defaultTitle;
   const subline = flag.message?.trim() || theme.defaultMessage;
@@ -164,12 +203,28 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
             <Zap className="h-3 w-3 text-[var(--gold-soft)]" />
             Next unlock · Lv {next.level} · {next.percent}% off
             {etaDays != null && etaDays > 0 && (
-              <span className="text-mist/80 normal-case tracking-normal">· ~{etaDays}d at your pace</span>
+              <span className="text-mist/80 normal-case tracking-normal">
+                · ~{etaDays}d
+                {lowDays != null && highDays != null && highDays > lowDays && (
+                  <span className="text-mist/60"> ±{Math.max(1, Math.round((highDays - lowDays) / 2))}d</span>
+                )}
+                {" "}at your pace
+              </span>
             )}
             {etaDays === 0 && (
               <span className="text-emerald-glow normal-case tracking-normal">· ready now</span>
             )}
           </motion.div>
+        )}
+
+        {next && etaDays != null && etaDays > 0 && breakdown && (
+          <EtaBreakdown
+            etaDays={etaDays}
+            lowDays={lowDays}
+            highDays={highDays}
+            breakdown={breakdown}
+            rewardLevel={next.level}
+          />
         )}
 
         <XpProgress xp={xp} level={level} next={next} etaDays={etaDays} />
