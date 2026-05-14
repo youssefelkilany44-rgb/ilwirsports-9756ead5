@@ -155,6 +155,47 @@ function AdminFeaturesPage() {
     else toast.success(`${META[k].label} ${enabled ? "enabled" : "disabled"}`);
   }
 
+  async function bulkSet(enabled: boolean) {
+    if (!draft) return;
+    const { data: u } = await supabase.auth.getUser();
+    const rows = FEATURE_KEYS.map((k) => ({
+      key: k,
+      enabled,
+      status: draft[k].status,
+      title: draft[k].title,
+      message: draft[k].message,
+      updated_by: u.user?.id ?? null,
+    }));
+    const { error } = await supabase.from("feature_flags").upsert(rows);
+    if (error) toast.error(error.message);
+    else toast.success(enabled ? "All modules enabled" : "All modules disabled");
+  }
+
+  const [history, setHistory] = useState<HistoryRow[]>([]);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const { data } = await supabase
+        .from("feature_flag_history")
+        .select("*")
+        .order("changed_at", { ascending: false })
+        .limit(40);
+      if (alive && data) setHistory(data as HistoryRow[]);
+    })();
+    const ch = supabase
+      .channel("ffh_rt")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "feature_flag_history" },
+        (payload: any) => setHistory((h) => [payload.new as HistoryRow, ...h].slice(0, 40)),
+      )
+      .subscribe();
+    return () => {
+      alive = false;
+      supabase.removeChannel(ch);
+    };
+  }, []);
+
   if (loading || !draft) {
     return (
       <div className="grid min-h-[60vh] place-items-center text-emerald-200/60">
