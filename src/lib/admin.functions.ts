@@ -1086,7 +1086,7 @@ const ALL_STAFF_ROLES = ["admin", "super_admin", "store_manager", "moderator"] a
 const STAFF_ROLE_ENUM = z.enum(ALL_STAFF_ROLES);
 type GrantableRole = z.infer<typeof STAFF_ROLE_ENUM>;
 
-async function assertCanGrantRole(supabase: any, userId: string, role: StaffRole) {
+async function assertCanGrantRole(supabase: any, userId: string, role: GrantableRole) {
   if (role === "super_admin") {
     await assertSuperAdmin(supabase, userId);
   } else {
