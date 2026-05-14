@@ -3,6 +3,8 @@ import { useRouterState } from "@tanstack/react-router";
 import { TopBar } from "./TopBar";
 import { BarakahBackdrop } from "@/components/barakah/BarakahBackdrop";
 import { PillarsBackdrop } from "@/components/feature/PillarsBackdrop";
+import { AtmosphereLayer } from "@/components/atmosphere/AtmosphereLayer";
+import { MilestoneCelebrations } from "@/components/atmosphere/MilestoneCelebrations";
 import { useApp } from "@/lib/store";
 import { useFeatureFlags, FEATURE_KEYS } from "@/lib/feature-flags";
 import { rememberTab } from "@/lib/last-tab";
@@ -46,6 +48,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     >
       <BarakahBackdrop />
       {!isAdmin && <PillarsBackdrop />}
+      {!isAdmin && <AtmosphereLayer />}
+      {!isAdmin && <MilestoneCelebrations />}
       <div className="relative z-10 flex flex-1 flex-col">
         <TopBar />
         <main className="mx-auto w-full max-w-screen-sm flex-1 pb-[calc(var(--bottom-nav-h)+1.5rem)]">

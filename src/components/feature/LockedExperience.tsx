@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import type { FeatureFlag, FeatureKey } from "@/lib/feature-flags";
 import { generateLockedMotivation } from "@/lib/locked-motivation.functions";
-import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -88,41 +87,27 @@ const THEMES: Record<FeatureKey, Theme> = {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Hook: user's XP for personalization
-// ─────────────────────────────────────────────────────────────────────────────
-
-function useUserXp() {
-  return useQuery({
-    queryKey: ["locked", "xp"],
-    queryFn: async (): Promise<number> => {
-      const { data: u } = await supabase.auth.getUser();
-      if (!u.user) return 0;
-      const { data, error } = await supabase
-        .from("reward_points_ledger")
-        .select("delta")
-        .eq("user_id", u.user.id);
-      if (error || !data) return 0;
-      return data.reduce((acc: number, r: any) => acc + (r.delta ?? 0), 0);
-    },
-    staleTime: 60_000,
-  });
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // Main
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function LockedExperience({ flag }: { flag: FeatureFlag }) {
   const theme = THEMES[flag.key];
-  const { data: xp } = useUserXp();
   const generate = useServerFn(generateLockedMotivation);
 
+  // Single source of truth: server returns AI line + level / xp / next / etaDays
+  // so the locked screen always reflects the user's real position in the
+  // ecosystem and personalises the teaser content + countdown.
   const { data: ai } = useQuery({
-    queryKey: ["locked", "motivation", flag.key, xp ?? null],
-    queryFn: () => generate({ data: { feature: flag.key, xp: xp ?? undefined } }),
+    queryKey: ["locked", "motivation", flag.key],
+    queryFn: () => generate({ data: { feature: flag.key } }),
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
   });
+
+  const xp = ai?.xp ?? 0;
+  const level = ai?.level ?? 1;
+  const next = ai?.next ?? null;
+  const etaDays = ai?.etaDays ?? null;
 
   const headline = flag.title?.trim() || theme.defaultTitle;
   const subline = flag.message?.trim() || theme.defaultMessage;
@@ -153,7 +138,7 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
           {subline}
         </motion.p>
 
-        {/* AI motivational line */}
+        {/* AI motivational line — references the user's tier + next unlock */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: ai?.message ? 1 : 0 }}
@@ -161,18 +146,34 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
           className="mt-6 flex items-center gap-2 rounded-full border border-border/60 bg-card/50 px-4 py-2 text-[11px] font-medium text-pearl/90 backdrop-blur-xl"
         >
           <Sparkles className="h-3 w-3 text-[var(--gold)]" />
-          <span className="line-clamp-1">{ai?.message ?? "…"}</span>
+          <span className="line-clamp-2 text-left">{ai?.message ?? "…"}</span>
         </motion.div>
 
-        {/* XP progress (only when meaningful) */}
-        {flag.key === "store" && (
-          <XpProgress xp={xp ?? 0} />
+        {/* Next-unlock ETA strip — adapts to recent XP velocity */}
+        {next && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.5 }}
+            className="mt-3 inline-flex items-center gap-2 rounded-full border border-[var(--gold)]/30 bg-gradient-to-r from-[var(--emerald-deep)]/40 to-[var(--gold)]/15 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-pearl"
+          >
+            <Zap className="h-3 w-3 text-[var(--gold-soft)]" />
+            Next unlock · Lv {next.level} · {next.percent}% off
+            {etaDays != null && etaDays > 0 && (
+              <span className="text-mist/80 normal-case tracking-normal">· ~{etaDays}d at your pace</span>
+            )}
+            {etaDays === 0 && (
+              <span className="text-emerald-glow normal-case tracking-normal">· ready now</span>
+            )}
+          </motion.div>
         )}
 
-        {/* Locked reward / teaser cards */}
-        {theme.scene === "store" && <StoreTeaserCards />}
-        {theme.scene === "clubs" && <ClubsTeaserCards />}
-        {theme.scene === "tournaments" && <TournamentsTeaserCards />}
+        <XpProgress xp={xp} level={level} next={next} etaDays={etaDays} />
+
+        {/* Locked reward / teaser cards — adapt to the user's level */}
+        {theme.scene === "store" && <StoreTeaserCards level={level} />}
+        {theme.scene === "clubs" && <ClubsTeaserCards level={level} />}
+        {theme.scene === "tournaments" && <TournamentsTeaserCards level={level} />}
 
         <BackToTabButton featureKey={flag.key} />
 
@@ -247,13 +248,23 @@ function MetallicText({ children, accent }: { children: React.ReactNode; accent:
 // XP progress
 // ─────────────────────────────────────────────────────────────────────────────
 
-function XpProgress({ xp }: { xp: number }) {
-  // Find next "milestone" for narrative — every 500 XP unlocks a "drop tier".
-  const tier = Math.floor(xp / 500);
-  const into = xp % 500;
-  const pct = Math.min(100, (into / 500) * 100);
-  const next = (tier + 1) * 500;
+type NextReward = { level: number; percent: number; label: string } | null;
 
+function XpProgress({
+  xp,
+  level,
+  next,
+  etaDays,
+}: {
+  xp: number;
+  level: number;
+  next: NextReward;
+  etaDays: number | null;
+}) {
+  // If user has no next reward, show their lifetime XP as a calm trophy bar.
+  const nextLevel = next?.level ?? level;
+  const span = Math.max(1, nextLevel - 1);
+  const pct = Math.min(100, Math.max(4, ((level - 0) / span) * 100));
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -262,9 +273,9 @@ function XpProgress({ xp }: { xp: number }) {
       className="mt-7 w-full max-w-sm rounded-2xl border border-border/60 bg-card/40 p-4 backdrop-blur-xl"
     >
       <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.18em]">
-        <span className="text-mist/70">Drop Tier {tier + 1}</span>
+        <span className="text-mist/70">Lv {level} · {xp.toLocaleString()} XP</span>
         <span className="text-[var(--gold-soft)]">
-          {xp.toLocaleString()} / {next.toLocaleString()} XP
+          {next ? `Lv ${next.level} → ${next.percent}% off` : "All tiers unlocked"}
         </span>
       </div>
       <div className="relative mt-3 h-2 overflow-hidden rounded-full bg-pearl/5 ring-1 ring-inset ring-border/40">
@@ -279,7 +290,6 @@ function XpProgress({ xp }: { xp: number }) {
             boxShadow: "0 0 22px color-mix(in oklab, var(--emerald-glow) 60%, transparent)",
           }}
         />
-        {/* sheen */}
         <motion.div
           aria-hidden
           className="absolute inset-y-0 w-1/3"
@@ -293,21 +303,36 @@ function XpProgress({ xp }: { xp: number }) {
         />
       </div>
       <p className="mt-3 text-[11px] text-mist/80">
-        Earn {Math.max(0, next - xp).toLocaleString()} more XP to unlock the next premium drop tier.
+        {next
+          ? etaDays != null && etaDays > 0
+            ? `${next.level - level} ${next.level - level === 1 ? "level" : "levels"} away · ~${etaDays} days at your current pace.`
+            : etaDays === 0
+              ? "Ready to unlock — open Rewards to claim it."
+              : `${next.level - level} ${next.level - level === 1 ? "level" : "levels"} away. Earn XP through sessions, attendance and Barakah streaks.`
+          : "You've climbed every reward tier. Stay on the throne."}
       </p>
     </motion.div>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Teaser cards
+// Teaser cards — adaptive to the user's current level
 // ─────────────────────────────────────────────────────────────────────────────
 
-function TeaserGrid({ items }: { items: { title: string; tag: string; Icon: typeof Trophy }[] }) {
+type TeaserItem = { title: string; unlockLevel: number; Icon: typeof Trophy };
+
+function tagFor(level: number, unlockLevel: number): string {
+  if (level >= unlockLevel) return "Unlocked";
+  const gap = unlockLevel - level;
+  return `Lv ${unlockLevel} · ${gap} away`;
+}
+
+function TeaserGrid({ items, level }: { items: TeaserItem[]; level: number }) {
   return (
     <div className="mt-7 grid w-full max-w-sm grid-cols-3 gap-2">
       {items.map((it, i) => {
         const Icon = it.Icon;
+        const unlocked = level >= it.unlockLevel;
         return (
           <motion.div
             key={it.title}
@@ -315,7 +340,12 @@ function TeaserGrid({ items }: { items: { title: string; tag: string; Icon: type
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.55 + i * 0.08, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             whileHover={{ y: -4, scale: 1.02 }}
-            className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-border/60 bg-gradient-to-b from-card/70 to-card/30 p-3 backdrop-blur-xl"
+            className={cn(
+              "group relative aspect-[3/4] overflow-hidden rounded-xl border p-3 backdrop-blur-xl",
+              unlocked
+                ? "border-[var(--gold)]/40 bg-gradient-to-b from-[var(--gold)]/15 to-card/40"
+                : "border-border/60 bg-gradient-to-b from-card/70 to-card/30",
+            )}
           >
             <div className="absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
               style={{
@@ -325,12 +355,17 @@ function TeaserGrid({ items }: { items: { title: string; tag: string; Icon: type
             />
             <div className="relative flex h-full flex-col">
               <div className="flex items-center justify-between">
-                <Icon className="h-4 w-4 text-pearl/90" />
-                <Lock className="h-3 w-3 text-mist/60" />
+                <Icon className={cn("h-4 w-4", unlocked ? "text-[var(--gold-soft)]" : "text-pearl/90")} />
+                {unlocked
+                  ? <Sparkles className="h-3 w-3 text-[var(--gold-soft)]" />
+                  : <Lock className="h-3 w-3 text-mist/60" />}
               </div>
               <div className="mt-auto">
-                <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[var(--gold-soft)]/80">
-                  {it.tag}
+                <p className={cn(
+                  "text-[9px] font-semibold uppercase tracking-[0.2em]",
+                  unlocked ? "text-emerald-glow" : "text-[var(--gold-soft)]/80",
+                )}>
+                  {tagFor(level, it.unlockLevel)}
                 </p>
                 <p className="mt-0.5 line-clamp-2 text-[11px] font-bold text-pearl">{it.title}</p>
               </div>
@@ -342,35 +377,38 @@ function TeaserGrid({ items }: { items: { title: string; tag: string; Icon: type
   );
 }
 
-function StoreTeaserCards() {
+function StoreTeaserCards({ level }: { level: number }) {
   return (
     <TeaserGrid
+      level={level}
       items={[
-        { title: "Heritage Jersey", tag: "Drop 01", Icon: ShoppingBag },
-        { title: "Captain Armband", tag: "Locked", Icon: Trophy },
-        { title: "Limited Boots", tag: "XP Tier 3", Icon: Zap },
+        { title: "Heritage Jersey", unlockLevel: 6, Icon: ShoppingBag },
+        { title: "Captain Armband", unlockLevel: 12, Icon: Trophy },
+        { title: "Limited Boots", unlockLevel: 20, Icon: Zap },
       ]}
     />
   );
 }
-function ClubsTeaserCards() {
+function ClubsTeaserCards({ level }: { level: number }) {
   return (
     <TeaserGrid
+      level={level}
       items={[
-        { title: "Found Your Squad", tag: "Brotherhood", Icon: Shield },
-        { title: "Loyalty Ranks", tag: "Tiered", Icon: Trophy },
-        { title: "Crest Builder", tag: "Soon", Icon: Sparkles },
+        { title: "Found Your Squad", unlockLevel: 3, Icon: Shield },
+        { title: "Loyalty Ranks", unlockLevel: 12, Icon: Trophy },
+        { title: "Crest Builder", unlockLevel: 20, Icon: Sparkles },
       ]}
     />
   );
 }
-function TournamentsTeaserCards() {
+function TournamentsTeaserCards({ level }: { level: number }) {
   return (
     <TeaserGrid
+      level={level}
       items={[
-        { title: "Cup Nights", tag: "Arena", Icon: Trophy },
-        { title: "Knockout Bracket", tag: "Drawn Soon", Icon: Zap },
-        { title: "Champion Crest", tag: "Locked", Icon: Shield },
+        { title: "Cup Nights", unlockLevel: 6, Icon: Trophy },
+        { title: "Knockout Bracket", unlockLevel: 12, Icon: Zap },
+        { title: "Champion Crest", unlockLevel: 20, Icon: Shield },
       ]}
     />
   );
