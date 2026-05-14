@@ -702,15 +702,19 @@ export function PremiumSessionCard({
                 <span className="text-mist/70">/ {hasCapacity ? total : "—"} joined</span>
               </span>
             ) : capError && liveCount === null ? (
-              <span className="inline-flex items-center gap-1.5 text-rose-300">
+              <span className="inline-flex items-center gap-1.5 text-rose-300" data-testid="capacity-error">
                 <AlertCircle className="h-3 w-3" />
                 <span className="font-semibold">Couldn't load</span>
+                {retrySecondsLeft > 0 && (
+                  <span className="text-[10px] text-rose-200/80">retrying in {retrySecondsLeft}s</span>
+                )}
                 <button
                   type="button"
                   onClick={handleRefreshCapacity}
                   className="ml-1 rounded-full border border-rose-300/40 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-rose-200 hover:bg-rose-300/10"
+                  title="Reconnect live updates and re-fetch the joined count"
                 >
-                  Retry
+                  Retry now
                 </button>
               </span>
             ) : (
