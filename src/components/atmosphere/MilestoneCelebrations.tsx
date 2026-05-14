@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Sparkles, Trophy, Zap } from "lucide-react";
 import { usePersonalMotivation } from "@/hooks/use-personal-motivation";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useAuth } from "@/lib/auth";
 
 /**
@@ -9,11 +10,14 @@ import { useAuth } from "@/lib/auth";
  * and fires a single premium celebration toast when a meaningful milestone
  * is crossed — level-up, tier promotion, or the moment a new reward unlocks.
  *
- * Per-user localStorage dedupe ensures every milestone fires once.
+ * Per-user localStorage dedupe ensures every milestone fires once. When the
+ * user has reduced motion enabled (OS or manual override), celebrations are
+ * silenced — the milestone is still recorded so it doesn't refire later.
  */
 export function MilestoneCelebrations() {
   const { user } = useAuth();
   const { data } = usePersonalMotivation("home");
+  const { reduced } = useMotionPreference();
   const fired = useRef(false);
 
   useEffect(() => {
