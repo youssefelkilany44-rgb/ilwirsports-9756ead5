@@ -317,14 +317,12 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
     const [partsRes, scansRes, auditRes] = await Promise.all([
       supabase
         .from("session_participants")
-        .select(
-          "id, status, joined_at, profiles:user_id(display_name, username)",
-        )
+        .select("id, user_id, status, joined_at")
         .eq("session_id", data.session_id)
         .order("joined_at", { ascending: true }),
       supabase
         .from("xp_events")
-        .select("user_id, created_at, profiles:user_id(display_name, username)")
+        .select("user_id, created_at")
         .eq("ref_type", "session")
         .eq("ref_id", data.session_id)
         .eq("reason", "session_attended")
@@ -335,6 +333,19 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
         .eq("session_id", data.session_id)
         .order("created_at", { ascending: false }),
     ]);
+
+    // Hydrate profiles via cache for both participants and scans.
+    const exportProfileIds = Array.from(
+      new Set(
+        [
+          ...((partsRes.data ?? []) as any[]).map((p) => p.user_id),
+          ...((scansRes.data ?? []) as any[]).map((s) => s.user_id),
+        ].filter((x): x is string => !!x),
+      ),
+    );
+    const exportProfById = exportProfileIds.length
+      ? await fetchProfilesByIds(supabase, exportProfileIds)
+      : new Map<string, any>();
 
     const escape = (v: any) => {
       const s = v == null ? "" : String(v);
@@ -350,7 +361,7 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
     lines.push(sectionTitle("Participants"));
     lines.push(["Name", "Username", "Status", "Joined at"].join(","));
     for (const p of partsRes.data ?? []) {
-      const prof = (p as any).profiles ?? {};
+      const prof = (exportProfById.get((p as any).user_id) ?? {}) as any;
       lines.push(
         [
           escape(prof.display_name ?? ""),
@@ -364,7 +375,7 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
     lines.push(sectionTitle("Scans (attendance confirmations)"));
     lines.push(["Name", "Username", "Scanned at"].join(","));
     for (const s of scansRes.data ?? []) {
-      const prof = (s as any).profiles ?? {};
+      const prof = (exportProfById.get((s as any).user_id) ?? {}) as any;
       lines.push(
         [
           escape(prof.display_name ?? ""),
