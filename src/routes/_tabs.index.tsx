@@ -249,7 +249,7 @@ function HomePage() {
           </Link>
         </div>
       ) : (
-        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2">
+        <div className="flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-5 pb-2">
           {sessions.map((s: any) => (
             <PremiumSessionCard key={s.id} s={s} variant="carousel" />
           ))}
