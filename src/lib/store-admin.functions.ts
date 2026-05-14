@@ -293,7 +293,8 @@ export const listAuditLog = createServerFn({ method: "POST" })
   .inputValidator((d: any) =>
     z
       .object({
-        limit: z.number().int().min(1).max(1000).default(200),
+        page: z.number().int().min(1).max(10000).default(1),
+        pageSize: z.number().int().min(5).max(200).default(50),
         search: z.string().max(120).optional(),
         action: z.string().max(40).optional(),
         entity: z.string().max(40).optional(),
@@ -306,20 +307,28 @@ export const listAuditLog = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
+    const page = data?.page ?? 1;
+    const pageSize = data?.pageSize ?? 50;
+    const hasSearch = !!data?.search;
+
+    // When searching we have to filter in JS, so fetch a wider window then paginate.
+    const fetchLimit = hasSearch ? 1000 : page * pageSize;
+
     let q = supabaseAdmin
       .from("store_audit_log")
-      .select("*")
+      .select("*", { count: "exact" })
       .order("created_at", { ascending: false })
-      .limit(data?.limit ?? 200);
+      .limit(fetchLimit);
     if (data?.action) q = q.eq("action", data.action);
     if (data?.entity) q = q.eq("entity", data.entity);
     if (data?.from) q = q.gte("created_at", data.from);
     if (data?.to) q = q.lte("created_at", data.to);
-    const { data: rows, error } = await q;
+    const { data: rows, count, error } = await q;
     if (error) throw new Error(error.message);
     let result = rows ?? [];
-    if (data?.search) {
-      const s = data.search.toLowerCase();
+    let total = count ?? result.length;
+    if (hasSearch) {
+      const s = data!.search!.toLowerCase();
       result = result.filter((r: any) => {
         const blob = JSON.stringify({
           a: r.action,
@@ -331,8 +340,27 @@ export const listAuditLog = createServerFn({ method: "POST" })
         }).toLowerCase();
         return blob.includes(s);
       });
+      total = result.length;
     }
-    return result;
+    const start = (page - 1) * pageSize;
+    const pageRows = result.slice(start, start + pageSize);
+    return {
+      rows: pageRows,
+      total,
+      page,
+      pageSize,
+      hasMore: start + pageRows.length < total,
+    };
+  });
+
+export const retryScheduledPublishes = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertPerm(supabase, userId, "deploy");
+    const { error } = await supabaseAdmin.rpc("process_scheduled_store_publishes");
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });
 
 // ============ VERSION DIFF ============
