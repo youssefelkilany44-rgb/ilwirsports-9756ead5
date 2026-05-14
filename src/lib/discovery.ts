@@ -142,6 +142,19 @@ export function classifySession(s: DiscoverySession, ctx: RailCtx): Set<Bucket> 
   if (!skill || skill === "beginner" || skill === "all" || skill === "any") tags.add("beginner");
   if (skill === "advanced" || skill === "competitive" || skill === "expert") tags.add("competitive");
 
+  // Barakah: dawn/Fajr-window sessions (4–7am).
+  if (hour >= 4 && hour < 7) tags.add("barakah");
+  // Fajr Club: Barakah + (barakah_mode on or strong prayer streak).
+  if (
+    hour >= 4 && hour < 7 &&
+    (ctx.prefs?.barakah_mode || (ctx.prayerStreak ?? 0) >= 3)
+  ) {
+    tags.add("fajr_club");
+  }
+
+  // Friends playing
+  if ((ctx.friendsJoined.get(s.id) ?? 0) > 0) tags.add("friends_playing");
+
   return tags;
 }
 
