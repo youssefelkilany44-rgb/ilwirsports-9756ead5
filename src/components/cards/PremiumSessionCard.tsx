@@ -239,13 +239,7 @@ export function PremiumSessionCard({
       ? { bg: "color-mix(in oklab, var(--gold) 18%, transparent)", fg: "var(--gold)" }
       : { bg: "var(--card-soft)", fg: "var(--card-glow)" };
 
-  const statusLabel = full ? "Full" : almostFull ? "Almost full" : isLive ? "Live" : "Open";
   const isPrivateOrClub = s.visibility === "private" || s.visibility === "club";
-  const ctaLabel = full
-    ? "Join Waitlist"
-    : isPrivateOrClub
-      ? "Request to Join"
-      : "+ Join Session";
 
   // UI state ------------------------------------------------------------------
   
@@ -253,15 +247,6 @@ export function PremiumSessionCard({
   const open = () => {
     void navigate({ to: "/sessions/$sessionId", params: { sessionId: s.id } });
   };
-  const stop = (e: React.SyntheticEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-  };
-  const handleJoinNav = (e: React.SyntheticEvent) => {
-    stop(e);
-    open();
-  };
-
   const styleVars = {
     "--card-core": palette.core,
     "--card-glow": palette.glow,
@@ -306,19 +291,9 @@ export function PremiumSessionCard({
       whileTap={tap}
       transition={transitions.spring}
       style={styleVars}
-      role="button"
-      tabIndex={0}
-      aria-label={`Open session ${s.title}`}
       data-testid="premium-session-card"
-      onClick={open}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          open();
-        }
-      }}
       className={cn(
-        "group relative block cursor-pointer overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)]",
+        "group relative block overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)]",
         variant === "carousel" && "min-w-[300px] snap-start",
         highlighted
           ? "ring-2 ring-[color:var(--card-glow)] [border-color:color-mix(in_oklab,var(--card-glow)_55%,transparent)]"
@@ -675,7 +650,7 @@ export function PremiumSessionCard({
         })() : (
           <motion.button
             type="button"
-            onClick={handleJoinNav}
+            onClick={open}
             whileTap={{ scale: 0.97 }}
             transition={transitions.spring}
             className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 overflow-hidden rounded-full text-[12px] font-bold uppercase tracking-[0.22em]"
@@ -688,9 +663,12 @@ export function PremiumSessionCard({
                 ? "0 12px 32px -12px oklch(0.65 0.20 25 / 0.6)"
                 : "0 12px 32px -12px color-mix(in oklab, var(--gold) 60%, transparent)",
             }}
-            aria-label={ctaLabel}
+            aria-label={full ? "Join Waitlist" : isPrivateOrClub ? "Request to Join" : "+ Join Session"}
           >
-            <span className="inline-flex items-center gap-1.5">{ctaLabel}<ArrowRight className="h-3.5 w-3.5" /></span>
+            <span className="inline-flex items-center gap-1.5">
+              {full ? "Join Waitlist" : isPrivateOrClub ? "Request to Join" : "+ Join Session"}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </span>
           </motion.button>
         )}
 
