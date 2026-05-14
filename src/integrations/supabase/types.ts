@@ -491,6 +491,57 @@ export type Database = {
           },
         ]
       }
+      discount_codes: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          ends_at: string | null
+          id: string
+          kind: Database["public"]["Enums"]["discount_kind"]
+          max_uses: number | null
+          min_subtotal_cents: number
+          notes: string | null
+          starts_at: string | null
+          status: Database["public"]["Enums"]["store_entity_status"]
+          updated_at: string
+          used_count: number
+          value: number
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          id?: string
+          kind: Database["public"]["Enums"]["discount_kind"]
+          max_uses?: number | null
+          min_subtotal_cents?: number
+          notes?: string | null
+          starts_at?: string | null
+          status?: Database["public"]["Enums"]["store_entity_status"]
+          updated_at?: string
+          used_count?: number
+          value?: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["discount_kind"]
+          max_uses?: number | null
+          min_subtotal_cents?: number
+          notes?: string | null
+          starts_at?: string | null
+          status?: Database["public"]["Enums"]["store_entity_status"]
+          updated_at?: string
+          used_count?: number
+          value?: number
+        }
+        Relationships: []
+      }
       dua_bookmarks: {
         Row: {
           created_at: string
@@ -1297,6 +1348,166 @@ export type Database = {
         }
         Relationships: []
       }
+      preview_cart_items: {
+        Row: {
+          cart_id: string
+          created_at: string
+          id: string
+          quantity: number
+          variant_id: string
+        }
+        Insert: {
+          cart_id: string
+          created_at?: string
+          id?: string
+          quantity?: number
+          variant_id: string
+        }
+        Update: {
+          cart_id?: string
+          created_at?: string
+          id?: string
+          quantity?: number
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "preview_cart_items_cart_id_fkey"
+            columns: ["cart_id"]
+            isOneToOne: false
+            referencedRelation: "preview_carts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      preview_carts: {
+        Row: {
+          created_at: string
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      preview_order_items: {
+        Row: {
+          id: string
+          order_id: string
+          product_title: string
+          quantity: number
+          unit_price_cents: number
+          variant_id: string
+          variant_label: string | null
+        }
+        Insert: {
+          id?: string
+          order_id: string
+          product_title: string
+          quantity?: number
+          unit_price_cents: number
+          variant_id: string
+          variant_label?: string | null
+        }
+        Update: {
+          id?: string
+          order_id?: string
+          product_title?: string
+          quantity?: number
+          unit_price_cents?: number
+          variant_id?: string
+          variant_label?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "preview_order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "preview_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      preview_orders: {
+        Row: {
+          created_at: string
+          currency: string
+          discount_cents: number
+          id: string
+          notes: string | null
+          payment_method: string | null
+          payment_outcome: string | null
+          shipping_address: string | null
+          shipping_cents: number
+          shipping_city: string | null
+          shipping_country: string | null
+          shipping_name: string | null
+          shipping_phone: string | null
+          shipping_postcode: string | null
+          status: string
+          subtotal_cents: number
+          total_cents: number
+          updated_at: string
+          user_id: string
+          xp_redeemed: number
+        }
+        Insert: {
+          created_at?: string
+          currency?: string
+          discount_cents?: number
+          id?: string
+          notes?: string | null
+          payment_method?: string | null
+          payment_outcome?: string | null
+          shipping_address?: string | null
+          shipping_cents?: number
+          shipping_city?: string | null
+          shipping_country?: string | null
+          shipping_name?: string | null
+          shipping_phone?: string | null
+          shipping_postcode?: string | null
+          status?: string
+          subtotal_cents?: number
+          total_cents?: number
+          updated_at?: string
+          user_id: string
+          xp_redeemed?: number
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          discount_cents?: number
+          id?: string
+          notes?: string | null
+          payment_method?: string | null
+          payment_outcome?: string | null
+          shipping_address?: string | null
+          shipping_cents?: number
+          shipping_city?: string | null
+          shipping_country?: string | null
+          shipping_name?: string | null
+          shipping_phone?: string | null
+          shipping_postcode?: string | null
+          status?: string
+          subtotal_cents?: number
+          total_cents?: number
+          updated_at?: string
+          user_id?: string
+          xp_redeemed?: number
+        }
+        Relationships: []
+      }
       product_images: {
         Row: {
           alt: string | null
@@ -1304,6 +1515,7 @@ export type Database = {
           position: number
           product_id: string
           url: string
+          version_id: string | null
         }
         Insert: {
           alt?: string | null
@@ -1311,6 +1523,7 @@ export type Database = {
           position?: number
           product_id: string
           url: string
+          version_id?: string | null
         }
         Update: {
           alt?: string | null
@@ -1318,6 +1531,7 @@ export type Database = {
           position?: number
           product_id?: string
           url?: string
+          version_id?: string | null
         }
         Relationships: [
           {
@@ -1337,6 +1551,7 @@ export type Database = {
           product_id: string
           size: string | null
           sku: string | null
+          sort: number
           stock: number
         }
         Insert: {
@@ -1346,6 +1561,7 @@ export type Database = {
           product_id: string
           size?: string | null
           sku?: string | null
+          sort?: number
           stock?: number
         }
         Update: {
@@ -1355,6 +1571,7 @@ export type Database = {
           product_id?: string
           size?: string | null
           sku?: string | null
+          sort?: number
           stock?: number
         }
         Relationships: [
@@ -1367,42 +1584,104 @@ export type Database = {
           },
         ]
       }
-      products: {
+      product_xp_rules: {
         Row: {
-          club_id: string | null
-          created_at: string
-          currency: string
-          description: string | null
-          id: string
-          is_active: boolean
-          price_cents: number
-          slug: string
-          title: string
+          exclusive: boolean
+          product_id: string
+          redeem_cost: number
+          redeem_discount_cents: number
+          unlock_threshold: number
           updated_at: string
         }
         Insert: {
-          club_id?: string | null
-          created_at?: string
-          currency?: string
-          description?: string | null
-          id?: string
-          is_active?: boolean
-          price_cents: number
-          slug: string
-          title: string
+          exclusive?: boolean
+          product_id: string
+          redeem_cost?: number
+          redeem_discount_cents?: number
+          unlock_threshold?: number
           updated_at?: string
         }
         Update: {
+          exclusive?: boolean
+          product_id?: string
+          redeem_cost?: number
+          redeem_discount_cents?: number
+          unlock_threshold?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_xp_rules_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      products: {
+        Row: {
+          archived_at: string | null
+          club_id: string | null
+          collection_id: string | null
+          created_at: string
+          currency: string
+          description: string | null
+          draft_of: string | null
+          drop_at: string | null
+          id: string
+          is_active: boolean
+          preorder: boolean
+          price_cents: number
+          publish_at: string | null
+          slug: string
+          sort: number
+          status: Database["public"]["Enums"]["store_entity_status"]
+          title: string
+          updated_at: string
+          version_id: string | null
+        }
+        Insert: {
+          archived_at?: string | null
           club_id?: string | null
+          collection_id?: string | null
           created_at?: string
           currency?: string
           description?: string | null
+          draft_of?: string | null
+          drop_at?: string | null
           id?: string
           is_active?: boolean
+          preorder?: boolean
+          price_cents: number
+          publish_at?: string | null
+          slug: string
+          sort?: number
+          status?: Database["public"]["Enums"]["store_entity_status"]
+          title: string
+          updated_at?: string
+          version_id?: string | null
+        }
+        Update: {
+          archived_at?: string | null
+          club_id?: string | null
+          collection_id?: string | null
+          created_at?: string
+          currency?: string
+          description?: string | null
+          draft_of?: string | null
+          drop_at?: string | null
+          id?: string
+          is_active?: boolean
+          preorder?: boolean
           price_cents?: number
+          publish_at?: string | null
           slug?: string
+          sort?: number
+          status?: Database["public"]["Enums"]["store_entity_status"]
           title?: string
           updated_at?: string
+          version_id?: string | null
         }
         Relationships: [
           {
@@ -1410,6 +1689,20 @@ export type Database = {
             columns: ["club_id"]
             isOneToOne: false
             referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_collection_fk"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "store_collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_draft_of_fkey"
+            columns: ["draft_of"]
+            isOneToOne: false
+            referencedRelation: "products"
             referencedColumns: ["id"]
           },
         ]
@@ -2336,6 +2629,204 @@ export type Database = {
         }
         Relationships: []
       }
+      store_audit_log: {
+        Row: {
+          action: string
+          actor: string | null
+          after: Json | null
+          before: Json | null
+          created_at: string
+          entity: string
+          entity_id: string | null
+          id: string
+        }
+        Insert: {
+          action: string
+          actor?: string | null
+          after?: Json | null
+          before?: Json | null
+          created_at?: string
+          entity: string
+          entity_id?: string | null
+          id?: string
+        }
+        Update: {
+          action?: string
+          actor?: string | null
+          after?: Json | null
+          before?: Json | null
+          created_at?: string
+          entity?: string
+          entity_id?: string | null
+          id?: string
+        }
+        Relationships: []
+      }
+      store_collections: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          draft_of: string | null
+          hero_url: string | null
+          id: string
+          publish_at: string | null
+          slug: string
+          sort: number
+          status: Database["public"]["Enums"]["store_entity_status"]
+          subtitle: string | null
+          title: string
+          updated_at: string
+          version_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          draft_of?: string | null
+          hero_url?: string | null
+          id?: string
+          publish_at?: string | null
+          slug: string
+          sort?: number
+          status?: Database["public"]["Enums"]["store_entity_status"]
+          subtitle?: string | null
+          title: string
+          updated_at?: string
+          version_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          draft_of?: string | null
+          hero_url?: string | null
+          id?: string
+          publish_at?: string | null
+          slug?: string
+          sort?: number
+          status?: Database["public"]["Enums"]["store_entity_status"]
+          subtitle?: string | null
+          title?: string
+          updated_at?: string
+          version_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_collections_draft_of_fkey"
+            columns: ["draft_of"]
+            isOneToOne: false
+            referencedRelation: "store_collections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_deployment: {
+        Row: {
+          active_version_id: string | null
+          id: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          active_version_id?: string | null
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active_version_id?: string | null
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_deployment_active_version_id_fkey"
+            columns: ["active_version_id"]
+            isOneToOne: false
+            referencedRelation: "store_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_homepage_sections: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          draft_of: string | null
+          id: string
+          kind: Database["public"]["Enums"]["store_section_kind"]
+          payload: Json
+          publish_at: string | null
+          sort: number
+          status: Database["public"]["Enums"]["store_entity_status"]
+          title: string | null
+          updated_at: string
+          version_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          draft_of?: string | null
+          id?: string
+          kind: Database["public"]["Enums"]["store_section_kind"]
+          payload?: Json
+          publish_at?: string | null
+          sort?: number
+          status?: Database["public"]["Enums"]["store_entity_status"]
+          title?: string | null
+          updated_at?: string
+          version_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          draft_of?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["store_section_kind"]
+          payload?: Json
+          publish_at?: string | null
+          sort?: number
+          status?: Database["public"]["Enums"]["store_entity_status"]
+          title?: string | null
+          updated_at?: string
+          version_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_homepage_sections_draft_of_fkey"
+            columns: ["draft_of"]
+            isOneToOne: false
+            referencedRelation: "store_homepage_sections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_versions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          label: string
+          notes: string | null
+          snapshot: Json
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label: string
+          notes?: string | null
+          snapshot?: Json
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label?: string
+          notes?: string | null
+          snapshot?: Json
+        }
+        Relationships: []
+      }
       tournament_matches: {
         Row: {
           away_club: string | null
@@ -3056,6 +3547,7 @@ export type Database = {
         | "tournament_manager"
       chat_kind: "text" | "image" | "voice" | "system"
       club_role: "owner" | "admin" | "member"
+      discount_kind: "percent" | "amount" | "xp_redeem" | "free_shipping"
       order_status:
         | "pending"
         | "paid"
@@ -3095,6 +3587,15 @@ export type Database = {
       session_status: "scheduled" | "live" | "completed" | "cancelled"
       session_visibility: "public" | "private" | "club" | "unlisted"
       skill_level: "beginner" | "intermediate" | "advanced" | "pro"
+      store_entity_status: "draft" | "scheduled" | "published" | "archived"
+      store_section_kind:
+        | "hero_banner"
+        | "featured_grid"
+        | "drop_teaser"
+        | "xp_reward_strip"
+        | "countdown"
+        | "collection_row"
+        | "rich_text"
       tournament_format: "single_elim" | "round_robin"
       tournament_status: "draft" | "open" | "live" | "completed"
       xp_category:
@@ -3260,6 +3761,7 @@ export const Constants = {
       ],
       chat_kind: ["text", "image", "voice", "system"],
       club_role: ["owner", "admin", "member"],
+      discount_kind: ["percent", "amount", "xp_redeem", "free_shipping"],
       order_status: [
         "pending",
         "paid",
@@ -3303,6 +3805,16 @@ export const Constants = {
       session_status: ["scheduled", "live", "completed", "cancelled"],
       session_visibility: ["public", "private", "club", "unlisted"],
       skill_level: ["beginner", "intermediate", "advanced", "pro"],
+      store_entity_status: ["draft", "scheduled", "published", "archived"],
+      store_section_kind: [
+        "hero_banner",
+        "featured_grid",
+        "drop_teaser",
+        "xp_reward_strip",
+        "countdown",
+        "collection_row",
+        "rich_text",
+      ],
       tournament_format: ["single_elim", "round_robin"],
       tournament_status: ["draft", "open", "live", "completed"],
       xp_category: [
