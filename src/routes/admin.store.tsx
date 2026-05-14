@@ -7,6 +7,9 @@ import {
   getStagingState,
   deployStoreLive,
   rollbackStoreVersion,
+  getMyStorePerms,
+  getScheduleInfo,
+  publishScheduledNow,
 } from "@/lib/store-admin.functions";
 import {
   ShoppingBag,
@@ -21,6 +24,8 @@ import {
   Sparkles,
   ScrollText,
   LineChart,
+  CalendarClock,
+  Zap,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
