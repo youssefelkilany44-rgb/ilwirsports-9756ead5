@@ -54,6 +54,7 @@ import { formatDistance, useDistanceStore } from "@/lib/distance";
 import { useGeoStore } from "@/lib/geo";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
+import { subscribeSessionCapacity } from "@/lib/session-capacity-realtime";
 
 export type PremiumSession = {
   id: string;
@@ -263,40 +264,28 @@ export function PremiumSessionCard({
     // Always fetch a fresh count on mount/refresh — don't trust stale props.
     fetchCount();
 
-    const uniqueId =
-      (typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : Math.random().toString(36).slice(2)) as string;
-    const ch = supabase
-      .channel(`sp:${s.id}:${refreshNonce}:${uniqueId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "session_participants", filter: `session_id=eq.${s.id}` },
-        () => {
-          if (!cancelled) fetchCount();
-        },
-      )
-      .subscribe((status) => {
+    const unsubscribe = subscribeSessionCapacity(s.id, {
+      onChange: () => {
+        if (!cancelled) fetchCount();
+      },
+      onStatus: (status, reason) => {
         if (cancelled) return;
-        if (status === "SUBSCRIBED") {
+        if (status === "live") {
           setSubStatus("live");
           setCapError(null);
           setRetryAttempt(0);
           setNextRetryAt(null);
           reportSub("live");
-        } else if (
-          status === "CHANNEL_ERROR" ||
-          status === "TIMED_OUT" ||
-          status === "CLOSED"
-        ) {
+        } else if (status === "error") {
           setSubStatus("error");
           setCapError("Live updates disconnected");
-          reportSub("error", { reason: status });
+          reportSub("error", reason ? { reason } : undefined);
         }
-      });
+      },
+    });
     return () => {
       cancelled = true;
-      supabase.removeChannel(ch);
+      unsubscribe();
     };
   }, [s.id, refreshNonce, fetchCount, reportSub, retryAttempt]);
 
