@@ -49,7 +49,7 @@ function AdminRolesPage() {
   const [role, setRole] = useState<"admin" | "super_admin" | "store_manager" | "moderator">("admin");
 
   const createMut = useMutation({
-    mutationFn: (vars: { email: string; role: "admin" | "super_admin" }) =>
+    mutationFn: (vars: { email: string; role: any }) =>
       createInviteFn({ data: vars }),
     onSuccess: (row: any) => {
       const link = `${window.location.origin}/admin/invite/${row.token}`;
@@ -62,7 +62,7 @@ function AdminRolesPage() {
   });
 
   const grantMut = useMutation({
-    mutationFn: (vars: { email: string; role: "admin" | "super_admin" }) =>
+    mutationFn: (vars: { email: string; role: any }) =>
       grantFn({ data: vars }),
     onSuccess: (res: any) => {
       if (res?.ok) {
@@ -80,7 +80,7 @@ function AdminRolesPage() {
   });
 
   const revokeMut = useMutation({
-    mutationFn: (vars: { user_id: string; role: "admin" | "super_admin" }) =>
+    mutationFn: (vars: { user_id: string; role: any }) =>
       revokeRoleFn({ data: vars }),
     onSuccess: () => {
       toast.success("Role revoked");
