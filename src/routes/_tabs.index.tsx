@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -18,8 +18,10 @@ import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { DiscoveryRail } from "@/components/home/DiscoveryRail";
 import { AiRecommendedRail } from "@/components/home/AiRecommendedRail";
+import { DiscoveryPrefsSheet } from "@/components/home/DiscoveryPrefsSheet";
 import { getDiscoveryFeed } from "@/lib/discovery.functions";
 import { getAiRecommendations } from "@/lib/ai-recommendations.functions";
+import { getMySportPrefs } from "@/lib/sport-prefs.functions";
 import { buildRails, type DiscoverySession } from "@/lib/discovery";
 import { haversine } from "@/lib/geo";
 import { useGeoStore } from "@/lib/geo";
@@ -30,6 +32,7 @@ import {
   Loader2,
   ShoppingBag,
   AlertTriangle,
+  Sliders,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_tabs/")({
@@ -462,10 +465,32 @@ function HomePage() {
 function DiscoveryFeed() {
   const fetchFeed = useServerFn(getDiscoveryFeed);
   const fetchAi = useServerFn(getAiRecommendations);
+  const fetchPrefs = useServerFn(getMySportPrefs);
   const { isAuthenticated } = useAuth();
   const lat = useGeoStore((s) => s.lat);
   const lng = useGeoStore((s) => s.lng);
   const area = useGeoStore((s) => s.area);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+
+  // Pre-load prefs once auth is up so we can auto-open the sheet for new users
+  // who haven't tuned their feed yet.
+  const { data: prefsData } = useQuery({
+    queryKey: ["my-sport-prefs"],
+    queryFn: () => fetchPrefs({ data: {} as any }),
+    enabled: isAuthenticated,
+    staleTime: 5 * 60_000,
+  });
+  useEffect(() => {
+    if (!prefsData) return;
+    if (prefsData.prefs) return;
+    if (typeof window === "undefined") return;
+    try {
+      const k = "ilwir.prefs.prompted";
+      if (sessionStorage.getItem(k) === "1") return;
+      sessionStorage.setItem(k, "1");
+    } catch {}
+    setPrefsOpen(true);
+  }, [prefsData]);
 
   const { data } = useQuery({
     queryKey: ["discovery-feed", lat, lng, area],
@@ -556,6 +581,19 @@ function DiscoveryFeed() {
   const friendsPerSession = (data as any).friendsPerSession ?? {};
   return (
     <>
+      <div className="mt-6 flex items-center justify-between px-5">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
+          For you · Live around you
+        </p>
+        <button
+          type="button"
+          onClick={() => setPrefsOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-glow transition-colors hover:border-emerald-core hover:bg-emerald-core/15"
+        >
+          <Sliders className="h-3.5 w-3.5" />
+          Tune feed
+        </button>
+      </div>
       {aiPicks.length > 0 && <AiRecommendedRail sessions={sessions} picks={aiPicks} />}
       {rails.map((r) => (
         <DiscoveryRail
@@ -565,6 +603,7 @@ function DiscoveryFeed() {
           joinedCounts={data.joinedCounts ?? {}}
         />
       ))}
+      <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} />
     </>
   );
 }
