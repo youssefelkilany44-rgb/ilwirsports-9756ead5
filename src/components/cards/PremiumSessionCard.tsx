@@ -317,6 +317,21 @@ export function PremiumSessionCard({
     return () => window.clearInterval(t);
   }, [subStatus, nextRetryAt]);
 
+  // Polling fallback: while the realtime subscription is in an error state,
+  // poll the participant count on an interval so the capacity row keeps
+  // updating even without push events. Stops as soon as we recover to "live".
+  React.useEffect(() => {
+    if (subStatus !== "error") return;
+    track("session_card.capacity_polling_started", { session_id: s.id });
+    const interval = window.setInterval(() => {
+      fetchCount();
+    }, 10_000);
+    return () => {
+      window.clearInterval(interval);
+      track("session_card.capacity_polling_stopped", { session_id: s.id });
+    };
+  }, [subStatus, fetchCount, s.id]);
+
   const handleRefreshCapacity = React.useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
