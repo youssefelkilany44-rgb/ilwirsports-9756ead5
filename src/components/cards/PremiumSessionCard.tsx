@@ -693,8 +693,8 @@ export function PremiumSessionCard({
         )}
 
         {/* Capacity progress + slots-left label */}
-        <div className="mt-3">
-          <div className="mb-1.5 flex items-center justify-between gap-3 text-[11px]">
+        <div className="mt-2.5">
+          <div className="mb-1 flex items-center justify-between gap-3 text-[11px]">
             {capLoading && liveCount === null ? (
               <span className="inline-flex items-center gap-1.5 text-mist">
                 <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
