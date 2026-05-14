@@ -265,6 +265,75 @@ function SessionDetailPageInner() {
 
   const joinInFlightRef = useRef(false);
 
+  // ───── Participant payment state for AwaitingApprovalCard / celebration.
+  // Re-fetched whenever the realtime channel above invalidates the session
+  // query (we share the cache key so a single invalidation refreshes both).
+  const fetchMyPayment = useServerFn(getMyPayment);
+  const { data: myPayment } = useQuery<any>({
+    queryKey: ["my-payment", sessionId, me?.id],
+    queryFn: () => fetchMyPayment({ data: { session_id: sessionId } }),
+    enabled: !!me?.id && !!s && !isHost && !!myPart && myPart.status !== "waitlist" && (s?.fee_cents ?? 0) > 0,
+    refetchOnWindowFocus: true,
+  });
+
+  // Queue position: count of pending payments in this session submitted
+  // strictly before mine. Best-effort, fails silently — the card hides the
+  // chip when null.
+  const { data: queuePosition } = useQuery<number | null>({
+    queryKey: ["my-payment-queue-pos", sessionId, myPayment?.id, myPayment?.status],
+    queryFn: async () => {
+      if (!myPayment || myPayment.status !== "pending" || !myPayment.created_at) return null;
+      const { count } = await supabase
+        .from("participant_payments")
+        .select("id", { head: true, count: "exact" })
+        .eq("session_id", sessionId)
+        .in("status", ["pending", "reupload_requested"])
+        .lt("created_at", myPayment.created_at);
+      return (count ?? 0) + 1;
+    },
+    enabled: !!myPayment && myPayment.status === "pending",
+  });
+
+  // Detect pending → approved transition for the celebration overlay.
+  const lastPaymentStatusRef = useRef<string | null>(null);
+  const [showApprovalCelebration, setShowApprovalCelebration] = useState(false);
+  useEffect(() => {
+    const next = (myPayment?.status ?? null) as string | null;
+    const prev = lastPaymentStatusRef.current;
+    if (prev && prev !== next && next === "approved") {
+      setShowApprovalCelebration(true);
+    }
+    lastPaymentStatusRef.current = next;
+  }, [myPayment?.status]);
+
+  // Mirror payment realtime into the my-payment query so transitions fire.
+  useEffect(() => {
+    if (!me?.id || !sessionId) return;
+    const ch = supabase
+      .channel(`mypay-${sessionId}-${me.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "participant_payments",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload: any) => {
+          const row = payload.new ?? payload.old;
+          if (row?.user_id === me.id) {
+            qc.invalidateQueries({ queryKey: ["my-payment", sessionId, me.id] });
+            qc.invalidateQueries({ queryKey: ["my-payment-queue-pos", sessionId] });
+          }
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [me?.id, sessionId, qc]);
+
+
   if (isLoading || !data) {
     return (
       <div className="flex min-h-screen items-center justify-center text-mist">
