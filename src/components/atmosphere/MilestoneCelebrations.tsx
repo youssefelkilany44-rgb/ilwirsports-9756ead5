@@ -1,0 +1,80 @@
+import { useEffect, useRef } from "react";
+import { toast } from "sonner";
+import { Sparkles, Trophy, Zap } from "lucide-react";
+import { usePersonalMotivation } from "@/hooks/use-personal-motivation";
+import { useAuth } from "@/lib/auth";
+
+/**
+ * Watches the user's personal motivation snapshot (tier / Lv / next unlock)
+ * and fires a single premium celebration toast when a meaningful milestone
+ * is crossed — level-up, tier promotion, or the moment a new reward unlocks.
+ *
+ * Per-user localStorage dedupe ensures every milestone fires once.
+ */
+export function MilestoneCelebrations() {
+  const { user } = useAuth();
+  const { data } = usePersonalMotivation("home");
+  const fired = useRef(false);
+
+  useEffect(() => {
+    if (!user || !data || fired.current) return;
+    const key = `ilwir:milestones:${user.id}`;
+    let seen: { level?: number; tier?: string; nextLevel?: number | null } = {};
+    try {
+      seen = JSON.parse(localStorage.getItem(key) ?? "{}");
+    } catch {
+      seen = {};
+    }
+
+    const level = data.level ?? 1;
+    const tier = data.tier ?? "Rookie";
+    const nextLevel = data.next?.level ?? null;
+
+    const events: Array<{ icon: any; title: string; body: string }> = [];
+
+    if (typeof seen.level === "number" && level > seen.level) {
+      events.push({
+        icon: Zap,
+        title: `Level Up · Lv ${level}`,
+        body: data.message ?? "Your ILWIR XP is rising fast.",
+      });
+    }
+    if (seen.tier && tier !== seen.tier && tier !== "Rookie") {
+      events.push({
+        icon: Trophy,
+        title: `${tier} Tier Unlocked`,
+        body: `Promotion confirmed. You're now ${tier} tier.`,
+      });
+    }
+    if (
+      typeof seen.nextLevel === "number" &&
+      nextLevel !== null &&
+      seen.nextLevel !== nextLevel &&
+      level >= seen.nextLevel
+    ) {
+      events.push({
+        icon: Sparkles,
+        title: "New Reward Unlocked",
+        body: "Open Rewards to claim your latest discount drop.",
+      });
+    }
+
+    for (const e of events) {
+      const Icon = e.icon;
+      toast(e.title, {
+        description: e.body,
+        icon: <Icon className="h-4 w-4 text-emerald-glow" />,
+        duration: 6000,
+      });
+    }
+
+    fired.current = true;
+    try {
+      localStorage.setItem(key, JSON.stringify({ level, tier, nextLevel }));
+    } catch {
+      /* ignore */
+    }
+  }, [user, data]);
+
+  return null;
+}
