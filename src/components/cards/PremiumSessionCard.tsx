@@ -54,7 +54,6 @@ import { formatDistance, useDistanceStore } from "@/lib/distance";
 import { useGeoStore } from "@/lib/geo";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export type PremiumSession = {
   id: string;
@@ -398,56 +397,33 @@ export function PremiumSessionCard({
     "--card-ink": palette.ink,
   } as React.CSSProperties;
 
-  // Tag chips list (template, min-games, host, skill, gender, then free tags).
-  const chipList: Array<{ label: string; hint: string; tone?: "muted" | "skill" | "gender" | "template" | "host" }> = [];
+  // Tag chips list (template, min-games, host, skill, gender, then up to 2 free tags).
+  const chipList: Array<{ label: string; tone?: "muted" | "skill" | "gender" | "template" | "host" }> = [];
   const TEMPLATE_LABEL: Record<string, string> = {
     casual: "Casual",
     king_stay: "King Stay",
     league: "League",
     mini_playoff: "Mini Playoff",
   };
-  const TEMPLATE_HINT: Record<string, string> = {
-    casual: "Casual run — relaxed pace, friendly play.",
-    king_stay: "King-stay format — winning team holds the court.",
-    league: "League match — counts toward standings.",
-    mini_playoff: "Mini-playoff — short bracket with a winner.",
-  };
   if (s.game_template && TEMPLATE_LABEL[s.game_template]) {
-    chipList.push({
-      label: TEMPLATE_LABEL[s.game_template],
-      hint: TEMPLATE_HINT[s.game_template] ?? "Game format for this session.",
-      tone: "template",
-    });
+    chipList.push({ label: TEMPLATE_LABEL[s.game_template], tone: "template" });
   }
   if (s.play_format) {
-    chipList.push({
-      label: s.play_format,
-      hint: `Play format: ${s.play_format} (players per side).`,
-      tone: "template",
-    });
+    chipList.push({ label: s.play_format, tone: "template" });
   }
   if (s.min_games_per_team && s.min_games_per_team > 0) {
     chipList.push({
       label: `Min ${s.min_games_per_team} ${s.min_games_per_team === 1 ? "Game" : "Games"}/Team`,
-      hint: `Each team is guaranteed at least ${s.min_games_per_team} game${s.min_games_per_team === 1 ? "" : "s"}.`,
       tone: "muted",
     });
   }
-  const SKILL_HINT: Record<string, string> = {
-    beginner: "Beginner-friendly — new players welcome.",
-    intermediate: "Intermediate level — some experience expected.",
-    advanced: "Advanced — confident, experienced players.",
-    pro: "Pro level — competitive, high-tempo play.",
-  };
-  chipList.push({
-    label: s.min_skill ? cap(s.min_skill) : "All Levels",
-    hint: s.min_skill ? SKILL_HINT[s.min_skill] ?? "Recommended skill level." : "Open to all skill levels.",
-    tone: "skill",
-  });
-  if (s.gender === "male") chipList.push({ label: "Men Only", hint: "This session is for men only.", tone: "gender" });
-  else if (s.gender === "female") chipList.push({ label: "Women Only", hint: "This session is for women only.", tone: "gender" });
-  else chipList.push({ label: "Mixed", hint: "Mixed — open to all genders.", tone: "gender" });
-  for (const t of (s.tags ?? [])) chipList.push({ label: t, hint: `Tag added by host: ${t}.`, tone: "muted" });
+  // Host-playing flag is shown inline next to the host name (see header),
+  // not as a duplicate chip in the strip.
+  chipList.push({ label: s.min_skill ? cap(s.min_skill) : "All Levels", tone: "skill" });
+  if (s.gender === "male") chipList.push({ label: "Men Only", tone: "gender" });
+  else if (s.gender === "female") chipList.push({ label: "Women Only", tone: "gender" });
+  else chipList.push({ label: "Mixed", tone: "gender" });
+  for (const t of (s.tags ?? [])) chipList.push({ label: t, tone: "muted" });
 
   return (
     <motion.div
@@ -711,62 +687,51 @@ export function PremiumSessionCard({
           )}
           {s.photographer === true && <PhotographerChip />}
 
-          <HintWrap hint="Anyone can join this open session.">
-            <AccessChip access={(s as any).access} size="xs" />
-          </HintWrap>
+          <AccessChip access={(s as any).access} size="xs" />
           {s.visibility === "unlisted" && (
-            <HintBadge hint="Unlisted — only people with the link can find this session.">
-              <span className="inline-flex items-center gap-1 rounded-full border border-violet-400/30 bg-violet-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-violet-300">
-                <Link2 className="h-2.5 w-2.5" /> Unlisted
-              </span>
-            </HintBadge>
+            <span className="inline-flex items-center gap-1 rounded-full border border-violet-400/30 bg-violet-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-violet-300">
+              <Link2 className="h-2.5 w-2.5" /> Unlisted
+            </span>
           )}
           {s.visibility === "club" && (
-            <HintBadge hint="Club only — you must be a member of the host's club to join.">
-              <span
-                className="inline-flex items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow"
-                aria-label="Club only session"
-              >
-                <Shield className="h-2.5 w-2.5" /> Club only
-              </span>
-            </HintBadge>
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow"
+              aria-label="Club only session"
+            >
+              <Shield className="h-2.5 w-2.5" /> Club only
+            </span>
           )}
           {s.visibility === "private" && (
-            <HintBadge hint="Invite only — the host approves each request before you can join.">
-              <span
-                className="inline-flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-rose-300"
-                aria-label="Invite only session"
-              >
-                <Lock className="h-2.5 w-2.5" /> Invite only
-              </span>
-            </HintBadge>
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-rose-300"
+              aria-label="Invite only session"
+            >
+              <Lock className="h-2.5 w-2.5" /> Invite only
+            </span>
           )}
           {s.recurrence_rule && (
-            <HintBadge hint="Recurring weekly — same time, same place each week.">
-              <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
-                <Repeat className="h-2.5 w-2.5" /> Weekly
-              </span>
-            </HintBadge>
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
+              <Repeat className="h-2.5 w-2.5" /> Weekly
+            </span>
           )}
           {chipList.map((c) => (
-            <HintBadge key={c.label} hint={c.hint}>
-              <span
-                title={c.hint}
-                data-testid={c.label && /^(\d+v\d+)$/i.test(c.label) ? "card-play-format" : undefined}
-                className={cn(
-                  "inline-flex max-w-[160px] items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]",
-                  c.tone === "skill" && "bg-gold/12 text-gold",
-                  c.tone === "gender" && "bg-[var(--card-soft)] text-[color:var(--card-glow)]",
-                  c.tone === "template" && "border border-border bg-[var(--surface-glass)] text-pearl/85",
-                  c.tone === "host" && "bg-[var(--card-soft)] text-[color:var(--card-glow)]",
-                  (!c.tone || c.tone === "muted") && "border border-border bg-[var(--surface-glass)] text-mist",
-                )}
-              >
-                {c.tone === "skill" && <Flame className="h-2.5 w-2.5 shrink-0" />}
-                {c.tone === "host" && <Crown className="h-2.5 w-2.5 shrink-0" />}
-                <span className="truncate">{c.label}</span>
-              </span>
-            </HintBadge>
+            <span
+              key={c.label}
+              title={c.label}
+              data-testid={c.label && /^(\d+v\d+)$/i.test(c.label) ? "card-play-format" : undefined}
+              className={cn(
+                "inline-flex max-w-[160px] items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]",
+                c.tone === "skill" && "bg-gold/12 text-gold",
+                c.tone === "gender" && "bg-[var(--card-soft)] text-[color:var(--card-glow)]",
+                c.tone === "template" && "border border-border bg-[var(--surface-glass)] text-pearl/85",
+                c.tone === "host" && "bg-[var(--card-soft)] text-[color:var(--card-glow)]",
+                (!c.tone || c.tone === "muted") && "border border-border bg-[var(--surface-glass)] text-mist",
+              )}
+            >
+              {c.tone === "skill" && <Flame className="h-2.5 w-2.5 shrink-0" />}
+              {c.tone === "host" && <Crown className="h-2.5 w-2.5 shrink-0" />}
+              <span className="truncate">{c.label}</span>
+            </span>
           ))}
         </div>
 
@@ -1019,66 +984,6 @@ export function PremiumSessionCard({
 function cap(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
-
-/**
- * HintBadge — wraps a badge so it shows an explanatory tooltip on
- * hover (desktop) and on tap (mobile). Uses a controlled Popover so
- * touch users get the same affordance as mouse users.
- */
-function HintBadge({ hint, children }: { hint: string; children: React.ReactNode }) {
-  const [open, setOpen] = React.useState(false);
-  const closeT = React.useRef<number | null>(null);
-  const clear = () => {
-    if (closeT.current) {
-      window.clearTimeout(closeT.current);
-      closeT.current = null;
-    }
-  };
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={hint}
-          onClick={(e) => {
-            e.stopPropagation();
-            e.preventDefault();
-            setOpen((v) => !v);
-          }}
-          onPointerEnter={(e) => {
-            if (e.pointerType !== "mouse") return;
-            clear();
-            setOpen(true);
-          }}
-          onPointerLeave={(e) => {
-            if (e.pointerType !== "mouse") return;
-            clear();
-            closeT.current = window.setTimeout(() => setOpen(false), 120);
-          }}
-          className="inline-flex max-w-full items-center bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)] focus-visible:ring-offset-2 focus-visible:ring-offset-onyx rounded-full"
-        >
-          {children}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        side="top"
-        align="center"
-        sideOffset={6}
-        className="w-auto max-w-[240px] rounded-xl border border-border bg-onyx/95 px-3 py-2 text-[11px] font-medium normal-case tracking-normal text-pearl shadow-elegant backdrop-blur"
-        onClick={(e: React.MouseEvent) => e.stopPropagation()}
-      >
-        {hint}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/** Same as HintBadge, but for components that already render their own
- *  interactive element (e.g. AccessChip) — uses a span trigger. */
-function HintWrap({ hint, children }: { hint: string; children: React.ReactNode }) {
-  return <HintBadge hint={hint}>{children as any}</HintBadge>;
-}
-
 
 /**
  * PhotographerChip — flashy 3D-tilting camera badge with a periodic
