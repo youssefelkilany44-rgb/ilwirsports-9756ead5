@@ -90,24 +90,57 @@ export function isInQuietHours(
 }
 
 /**
- * Decide whether a toast should fire for an ETA shift.
- * Pure — no DOM access. `now` is injectable for tests.
+ * Reason a toast was suppressed. `null` means it fired (or no shift yet).
+ *  - "reduced-motion" → user (or OS) is in reduced-motion mode
+ *  - "off"            → frequency setting is "off"
+ *  - "below-threshold"→ shift smaller than MIN_SHIFT_DAYS (or MAJOR for "major")
+ *  - "quiet-hours"    → currently inside the user's quiet-hours window
  */
+export type ToastSuppressionReason =
+  | "reduced-motion"
+  | "off"
+  | "below-threshold"
+  | "quiet-hours"
+  | null;
+
+export type ToastDecision = {
+  fire: boolean;
+  reason: ToastSuppressionReason;
+};
+
+/**
+ * Decide whether a toast should fire for an ETA shift, and report WHY it was
+ * suppressed when it doesn't. Pure — no DOM access. `now` is injectable for tests.
+ */
+export function evaluateToast(opts: {
+  deltaDays: number;
+  prefs: ToastPrefs;
+  reducedMotion: boolean;
+  now?: Date;
+}): ToastDecision {
+  const { deltaDays, prefs, reducedMotion } = opts;
+  if (reducedMotion) return { fire: false, reason: "reduced-motion" };
+  if (prefs.frequency === "off") return { fire: false, reason: "off" };
+  const abs = Math.abs(deltaDays);
+  if (abs < MIN_SHIFT_DAYS) return { fire: false, reason: "below-threshold" };
+  if (prefs.frequency === "major" && abs < MAJOR_SHIFT_DAYS) {
+    return { fire: false, reason: "below-threshold" };
+  }
+  if (prefs.quietHoursEnabled) {
+    const h = (opts.now ?? new Date()).getHours();
+    if (isInQuietHours(h, prefs.quietStart, prefs.quietEnd)) {
+      return { fire: false, reason: "quiet-hours" };
+    }
+  }
+  return { fire: true, reason: null };
+}
+
+/** Backwards-compatible boolean wrapper around `evaluateToast`. */
 export function shouldFireToast(opts: {
   deltaDays: number;
   prefs: ToastPrefs;
   reducedMotion: boolean;
   now?: Date;
 }): boolean {
-  const { deltaDays, prefs, reducedMotion } = opts;
-  if (reducedMotion) return false;
-  if (prefs.frequency === "off") return false;
-  const abs = Math.abs(deltaDays);
-  if (abs < MIN_SHIFT_DAYS) return false;
-  if (prefs.frequency === "major" && abs < MAJOR_SHIFT_DAYS) return false;
-  if (prefs.quietHoursEnabled) {
-    const h = (opts.now ?? new Date()).getHours();
-    if (isInQuietHours(h, prefs.quietStart, prefs.quietEnd)) return false;
-  }
-  return true;
+  return evaluateToast(opts).fire;
 }
