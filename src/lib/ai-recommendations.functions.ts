@@ -1,0 +1,188 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+/**
+ * AI re-ranking via Lovable AI Gateway (Gemini 3 Flash preview).
+ *
+ * Given a candidate pool of upcoming sessions plus the caller's recent
+ * activity + preferences, ask the model to surface the 5 best matches
+ * with a one-line "why" string for each. Cached per-user for 10 minutes
+ * (in-memory) to limit token spend.
+ *
+ * Returns `{ recommendations: { sessionId, reason }[] }`. Falls back to
+ * an empty array on any upstream / parsing error so the UI degrades
+ * gracefully to the heuristic rails.
+ */
+
+const CandidateSchema = z.object({
+  id: z.string(),
+  title: z.string().nullable().optional(),
+  sport: z.string().nullable().optional(),
+  start_at: z.string(),
+  venue: z.string().nullable().optional(),
+  distance_km: z.number().nullable().optional(),
+  spots_left: z.number().nullable().optional(),
+  capacity: z.number().nullable().optional(),
+  min_skill: z.string().nullable().optional(),
+  fee_cents: z.number().nullable().optional(),
+  friends_joined: z.number().nullable().optional(),
+});
+
+const InputSchema = z.object({
+  candidates: z.array(CandidateSchema).min(1).max(40),
+});
+
+type CacheEntry = { at: number; value: { sessionId: string; reason: string }[] };
+const cache = new Map<string, CacheEntry>();
+const TTL_MS = 10 * 60 * 1000;
+
+export const getAiRecommendations = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => InputSchema.parse(d))
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+
+    const cached = cache.get(userId);
+    if (cached && Date.now() - cached.at < TTL_MS) {
+      return { recommendations: cached.value, cached: true };
+    }
+
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) {
+      return { recommendations: [], cached: false, error: "no_api_key" };
+    }
+
+    // Pull recent user signals (last 20 joined + viewed) for personalization.
+    const [profileRes, joinedRes, viewedRes, prefsRes] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("display_name,city,country")
+        .eq("id", userId)
+        .maybeSingle(),
+      supabase
+        .from("session_participants")
+        .select("sessions(title,start_at,sports(name))")
+        .eq("user_id", userId)
+        .in("status", ["joined", "attended"])
+        .order("created_at", { ascending: false })
+        .limit(20),
+      supabase
+        .from("session_views")
+        .select("sessions(title,sports(name))")
+        .eq("user_id", userId)
+        .order("viewed_at", { ascending: false })
+        .limit(20),
+      supabase.from("user_sport_prefs").select("*").eq("user_id", userId).maybeSingle(),
+    ]);
+
+    const profile = profileRes.data ?? {};
+    const recentJoined = (joinedRes.data ?? [])
+      .map((r: any) => r.sessions)
+      .filter(Boolean)
+      .map((s: any) => ({ title: s.title, sport: s.sports?.name, when: s.start_at }));
+    const recentViewed = (viewedRes.data ?? [])
+      .map((r: any) => r.sessions)
+      .filter(Boolean)
+      .map((s: any) => ({ title: s.title, sport: s.sports?.name }));
+    const prefs = prefsRes.data ?? null;
+
+    const systemPrompt = `You are the personalization engine for a sports community app.
+Rank upcoming sessions by how well they match this player. Favor:
+- sports they actually play (history + favorites)
+- start times near their usual play windows
+- nearby venues (low distance_km)
+- sessions where friends have joined
+- sessions filling up (urgency) but not full
+- skill match
+Return EXACTLY 5 picks unless fewer candidates exist. The "reason" must be a single short, exciting sentence (max 90 chars), human-toned, no emojis, that explains the pick.`;
+
+    const userPayload = {
+      now_iso: new Date().toISOString(),
+      profile: { city: profile.city, country: profile.country },
+      preferences: prefs,
+      recently_joined: recentJoined,
+      recently_viewed: recentViewed,
+      candidates: data.candidates,
+    };
+
+    try {
+      const upstream = await fetch(
+        "https://ai.gateway.lovable.dev/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "google/gemini-3-flash-preview",
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: JSON.stringify(userPayload) },
+            ],
+            tools: [
+              {
+                type: "function",
+                function: {
+                  name: "rank_sessions",
+                  description: "Return ranked session picks for the user.",
+                  parameters: {
+                    type: "object",
+                    properties: {
+                      picks: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            sessionId: { type: "string" },
+                            reason: { type: "string" },
+                          },
+                          required: ["sessionId", "reason"],
+                          additionalProperties: false,
+                        },
+                      },
+                    },
+                    required: ["picks"],
+                    additionalProperties: false,
+                  },
+                },
+              },
+            ],
+            tool_choice: { type: "function", function: { name: "rank_sessions" } },
+          }),
+        },
+      );
+
+      if (!upstream.ok) {
+        if (upstream.status === 429) {
+          return { recommendations: [], cached: false, error: "rate_limited" };
+        }
+        if (upstream.status === 402) {
+          return { recommendations: [], cached: false, error: "payment_required" };
+        }
+        return { recommendations: [], cached: false, error: `upstream_${upstream.status}` };
+      }
+
+      const json: any = await upstream.json();
+      const call = json?.choices?.[0]?.message?.tool_calls?.[0];
+      const argsRaw = call?.function?.arguments;
+      if (!argsRaw) return { recommendations: [], cached: false, error: "no_tool_call" };
+
+      const parsed = JSON.parse(argsRaw);
+      const validIds = new Set(data.candidates.map((c) => c.id));
+      const picks: { sessionId: string; reason: string }[] = (parsed.picks ?? [])
+        .filter(
+          (p: any) =>
+            p && typeof p.sessionId === "string" && validIds.has(p.sessionId) && typeof p.reason === "string",
+        )
+        .slice(0, 5)
+        .map((p: any) => ({ sessionId: p.sessionId, reason: p.reason.slice(0, 120) }));
+
+      cache.set(userId, { at: Date.now(), value: picks });
+      return { recommendations: picks, cached: false };
+    } catch (err) {
+      console.error("ai-recommendations error", err);
+      return { recommendations: [], cached: false, error: "exception" };
+    }
+  });
