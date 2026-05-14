@@ -59,23 +59,7 @@ const REJECT_REASONS = [
   "Cropped screenshot",
 ];
 
-function isSuspicious(
-  row: any,
-  sessionFee?: number,
-  hashCounts?: Map<string, number>,
-): boolean {
-  if (row.method === "upload" && !row.receipt_url) return true;
-  if (
-    sessionFee != null &&
-    row.amount_cents != null &&
-    row.amount_cents !== sessionFee
-  )
-    return true;
-  if (row.receipt_hash && hashCounts && (hashCounts.get(row.receipt_hash) ?? 0) > 1)
-    return true;
-  if (row.receipt_flags?.suspicious) return true;
-  return false;
-}
+import { isSuspicious, buildHashCounts } from "@/lib/payment-suspicious";
 
 function formatTime(iso: string) {
   const d = new Date(iso);
@@ -201,17 +185,20 @@ function PaymentsConsole() {
   const rows = useMemo(() => (data ?? []) as any[], [data]);
   const fee = sessionMeta?.fee_cents ?? undefined;
 
+  // Map of receipt_hash -> count, used to flag duplicate uploads in the UI.
+  const hashCounts = useMemo(() => buildHashCounts(rows), [rows]);
+
   const counts = useMemo(() => {
     const c = { all: rows.length, pending: 0, approved: 0, rejected: 0, suspicious: 0, needs_review: 0 };
     for (const r of rows) {
       if (r.status === "pending" || r.status === "reupload_requested") c.pending++;
       else if (r.status === "approved") c.approved++;
       else if (r.status === "rejected") c.rejected++;
-      if (isSuspicious(r, fee)) c.suspicious++;
+      if (isSuspicious(r, fee, hashCounts)) c.suspicious++;
       if (r.manual_review_status === "needs_review") c.needs_review++;
     }
     return c;
-  }, [rows, fee]);
+  }, [rows, fee, hashCounts]);
 
   const filtered = useMemo(() => {
     return rows.filter((r) => {
@@ -219,11 +206,11 @@ function PaymentsConsole() {
       if (filter === "pending") return r.status === "pending" || r.status === "reupload_requested";
       if (filter === "approved") return r.status === "approved";
       if (filter === "rejected") return r.status === "rejected";
-      if (filter === "suspicious") return isSuspicious(r, fee);
+      if (filter === "suspicious") return isSuspicious(r, fee, hashCounts);
       if (filter === "needs_review") return r.manual_review_status === "needs_review";
       return true;
     });
-  }, [rows, filter, fee]);
+  }, [rows, filter, fee, hashCounts]);
 
   async function act(id: string, decision: Decision, reason?: string) {
     const prev = qc.getQueryData<any[]>(queryKey);
@@ -439,6 +426,7 @@ function PaymentsConsole() {
               <PaymentRow
                 row={p}
                 fee={fee}
+                hashCounts={hashCounts}
                 currency={sessionMeta?.currency ?? "MYR"}
                 onApprove={() => act(p.id, "approved")}
                 onReject={() => setReject({ id: p.id, mode: "reject" })}
@@ -540,6 +528,7 @@ function StatusBadge({ status }: { status: string }) {
 function PaymentRow({
   row,
   fee,
+  hashCounts,
   currency,
   onApprove,
   onReject,
@@ -551,6 +540,7 @@ function PaymentRow({
 }: {
   row: any;
   fee?: number;
+  hashCounts?: Map<string, number>;
   currency: string;
   onApprove: () => void;
   onReject: () => void;
@@ -562,7 +552,7 @@ function PaymentRow({
 }) {
   const name = row.profiles?.display_name ?? row.profiles?.username ?? "Player";
   const isUpload = row.method === "upload";
-  const suspicious = isSuspicious(row, fee);
+  const suspicious = isSuspicious(row, fee, hashCounts);
   const amount = row.amount_cents != null ? (row.amount_cents / 100).toFixed(2) : null;
   const isPending = row.status === "pending" || row.status === "reupload_requested";
   const ocr = row.receipt_ocr ?? null;

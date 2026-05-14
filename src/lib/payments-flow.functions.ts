@@ -153,8 +153,24 @@ export const submitReceipt = createServerFn({ method: "POST" })
       z
         .object({
           session_id: z.string().uuid(),
-          receipt_url: z.string().url().max(1000),
-          receipt_path: z.string().min(3).max(500),
+          // Only allow PNG/JPG/JPEG image URLs — reject PDFs and any other
+          // non-image extension even if the client tries to bypass the picker.
+          receipt_url: z
+            .string()
+            .url()
+            .max(1000)
+            .refine(
+              (u) => /\.(png|jpe?g)(\?|#|$)/i.test(u),
+              "receipt_url must be a PNG or JPG image",
+            ),
+          receipt_path: z
+            .string()
+            .min(3)
+            .max(500)
+            .refine(
+              (p) => /\.(png|jpe?g)$/i.test(p),
+              "receipt_path must be a PNG or JPG image",
+            ),
           // SHA-256 hex digest (64 chars) of the uploaded image bytes.
           receipt_hash: z
             .string()
