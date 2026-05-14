@@ -54,6 +54,7 @@ import { formatDistance, useDistanceStore } from "@/lib/distance";
 import { useGeoStore } from "@/lib/geo";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
+import { subscribeSessionCapacity } from "@/lib/session-capacity-realtime";
 
 export type PremiumSession = {
   id: string;
