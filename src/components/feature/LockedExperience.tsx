@@ -1,8 +1,9 @@
-import { motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   ShoppingBag,
   Shield,
@@ -14,6 +15,9 @@ import {
   Lock,
   ArrowLeft,
   Zap,
+  Info,
+  TrendingDown,
+  TrendingUp,
 } from "lucide-react";
 import type { FeatureFlag, FeatureKey } from "@/lib/feature-flags";
 import { generateLockedMotivation } from "@/lib/locked-motivation.functions";
