@@ -54,7 +54,6 @@ import { Route as AdminImportVerifyRouteImport } from './routes/admin.import-ver
 import { Route as AdminImportAuditRouteImport } from './routes/admin.import-audit'
 import { Route as AdminFunnelRouteImport } from './routes/admin.funnel'
 import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
-import { Route as AdminCardLabelsRouteImport } from './routes/admin.card-labels'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
 import { Route as TabsSessionsRouteImport } from './routes/_tabs.sessions'
@@ -299,11 +298,6 @@ const AdminErrorsRoute = AdminErrorsRouteImport.update({
   path: '/errors',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminCardLabelsRoute = AdminCardLabelsRouteImport.update({
-  id: '/card-labels',
-  path: '/card-labels',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
@@ -426,7 +420,6 @@ export interface FileRoutesByFullPath {
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
-  '/admin/card-labels': typeof AdminCardLabelsRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/funnel': typeof AdminFunnelRoute
   '/admin/import-audit': typeof AdminImportAuditRoute
@@ -490,7 +483,6 @@ export interface FileRoutesByTo {
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
-  '/admin/card-labels': typeof AdminCardLabelsRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/funnel': typeof AdminFunnelRoute
   '/admin/import-audit': typeof AdminImportAuditRoute
@@ -558,7 +550,6 @@ export interface FileRoutesById {
   '/_tabs/sessions': typeof TabsSessionsRoute
   '/_tabs/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
-  '/admin/card-labels': typeof AdminCardLabelsRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/funnel': typeof AdminFunnelRoute
   '/admin/import-audit': typeof AdminImportAuditRoute
@@ -627,7 +618,6 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/store'
     | '/admin/analytics'
-    | '/admin/card-labels'
     | '/admin/errors'
     | '/admin/funnel'
     | '/admin/import-audit'
@@ -691,7 +681,6 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/store'
     | '/admin/analytics'
-    | '/admin/card-labels'
     | '/admin/errors'
     | '/admin/funnel'
     | '/admin/import-audit'
@@ -758,7 +747,6 @@ export interface FileRouteTypes {
     | '/_tabs/sessions'
     | '/_tabs/store'
     | '/admin/analytics'
-    | '/admin/card-labels'
     | '/admin/errors'
     | '/admin/funnel'
     | '/admin/import-audit'
@@ -1156,13 +1144,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminErrorsRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/card-labels': {
-      id: '/admin/card-labels'
-      path: '/card-labels'
-      fullPath: '/admin/card-labels'
-      preLoaderRoute: typeof AdminCardLabelsRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/analytics': {
       id: '/admin/analytics'
       path: '/analytics'
@@ -1323,7 +1304,6 @@ const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
 
 interface AdminRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
-  AdminCardLabelsRoute: typeof AdminCardLabelsRoute
   AdminErrorsRoute: typeof AdminErrorsRoute
   AdminFunnelRoute: typeof AdminFunnelRoute
   AdminImportAuditRoute: typeof AdminImportAuditRoute
@@ -1346,7 +1326,6 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
-  AdminCardLabelsRoute: AdminCardLabelsRoute,
   AdminErrorsRoute: AdminErrorsRoute,
   AdminFunnelRoute: AdminFunnelRoute,
   AdminImportAuditRoute: AdminImportAuditRoute,
@@ -1468,3 +1447,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
