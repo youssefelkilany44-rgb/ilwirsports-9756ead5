@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { TopBar } from "./TopBar";
 import { BarakahBackdrop } from "@/components/barakah/BarakahBackdrop";
+import { PillarsBackdrop } from "@/components/feature/PillarsBackdrop";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
