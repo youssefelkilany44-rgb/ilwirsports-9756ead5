@@ -772,14 +772,48 @@ export const listPaymentAuditLogs = createServerFn({ method: "POST" })
     if (!sess || sess.host_id !== userId) throw new Error("Not the host");
     const { data: rows, error } = await supabase
       .from("payment_audit_logs")
-      .select(
-        "*, actor:actor_id(display_name, username), payment:payment_id(user_id, profiles:user_id(display_name, username))",
-      )
+      .select("*")
       .eq("session_id", data.session_id)
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    const auditRows = rows ?? [];
+    if (auditRows.length === 0) return [];
+
+    // Hydrate actor profiles + payment owner profiles via the cache helper
+    // so we never depend on PostgREST FK relationships.
+    const actorIds = auditRows
+      .map((r: any) => r.actor_id)
+      .filter((x: any): x is string => !!x);
+    const paymentIds = auditRows
+      .map((r: any) => r.payment_id)
+      .filter((x: any): x is string => !!x);
+
+    let paymentsById = new Map<string, any>();
+    if (paymentIds.length > 0) {
+      const { data: pays } = await supabase
+        .from("participant_payments")
+        .select("id, user_id")
+        .in("id", paymentIds);
+      paymentsById = new Map((pays ?? []).map((p: any) => [p.id, p]));
+    }
+    const ownerIds = Array.from(paymentsById.values()).map((p: any) => p.user_id);
+    const profileIds = Array.from(new Set([...actorIds, ...ownerIds]));
+    const profById = profileIds.length
+      ? await fetchProfilesByIds(supabase, profileIds)
+      : new Map<string, any>();
+
+    return auditRows.map((r: any) => {
+      const pay = r.payment_id ? paymentsById.get(r.payment_id) : null;
+      const ownerProfile = pay?.user_id ? profById.get(pay.user_id) ?? null : null;
+      return {
+        ...r,
+        actor: r.actor_id ? profById.get(r.actor_id) ?? null : null,
+        payment: pay
+          ? { user_id: pay.user_id, profiles: ownerProfile }
+          : null,
+      };
+    });
   });
 
 /** Participant requests a refund on an approved payment. */
