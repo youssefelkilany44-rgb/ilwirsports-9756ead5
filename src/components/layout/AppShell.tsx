@@ -34,6 +34,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
     >
       <BarakahBackdrop />
+      {!isAdmin && <PillarsBackdrop />}
       <div className="relative z-10 flex flex-1 flex-col">
         <TopBar />
         <main className="mx-auto w-full max-w-screen-sm flex-1 pb-[calc(var(--bottom-nav-h)+1.5rem)]">
