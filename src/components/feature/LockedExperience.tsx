@@ -891,3 +891,52 @@ function Lightning({ gold = false }: { gold?: boolean }) {
     />
   );
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Suppression chip — explains why an ETA-shift toast was silently skipped
+// ─────────────────────────────────────────────────────────────────────────────
+
+function SuppressionChip({
+  reason,
+  deltaDays,
+}: {
+  reason: NonNullable<ToastSuppressionReason>;
+  deltaDays: number;
+}) {
+  const abs = Math.abs(deltaDays);
+  const direction = deltaDays < 0 ? "faster" : "further";
+  const config: Record<NonNullable<ToastSuppressionReason>, { Icon: typeof Moon; label: string; sub: string }> = {
+    "quiet-hours": {
+      Icon: Moon,
+      label: "Quiet hours",
+      sub: `Toast for a ${abs}d ${direction} shift was held back.`,
+    },
+    "reduced-motion": {
+      Icon: EyeOff,
+      label: "Reduced motion",
+      sub: `Toast for a ${abs}d ${direction} shift was hidden.`,
+    },
+    off: {
+      Icon: BellOff,
+      label: "Toasts off",
+      sub: `ETA moved ${abs}d ${direction} — silent per your settings.`,
+    },
+    "below-threshold": {
+      Icon: BellOff,
+      label: "Below threshold",
+      sub: `Shift of ${abs}d didn't meet your alert threshold.`,
+    },
+  };
+  const { Icon, label, sub } = config[reason];
+  return (
+    <Link
+      to="/rewards"
+      aria-label={`Notification skipped — ${label}. Open notification settings.`}
+      className="mt-2 inline-flex items-center gap-2 rounded-full border border-border/60 bg-onyx/40 px-3 py-1 text-[10px] font-medium text-mist/80 backdrop-blur-xl transition hover:border-emerald-glow/40 hover:text-pearl"
+    >
+      <Icon className="h-3 w-3 text-mist" />
+      <span className="font-bold uppercase tracking-[0.18em] text-pearl/90">{label}</span>
+      <span className="text-mist/70 normal-case tracking-normal">· {sub}</span>
+    </Link>
+  );
+}
