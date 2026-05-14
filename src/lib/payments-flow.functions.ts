@@ -279,11 +279,9 @@ export const submitReceipt = createServerFn({ method: "POST" })
     }
   });
 
-// `postPaymentNotice` lives in `payments-notice.server.ts` so that integration
-// tests can import it without dragging the admin client through the splitter.
-// It is re-exported below for any in-repo callers that already import from
-// this module.
-export { postPaymentNotice } from "@/lib/payments-notice.server";
+// `postPaymentNotice` lives in `payments-notice.server.ts` and is imported
+// at the top of this module so integration tests can import it without
+// dragging the admin client through the Vite splitter.
 
 /**
  * Internal: AI vision analysis of an uploaded receipt.
