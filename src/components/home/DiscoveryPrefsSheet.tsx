@@ -79,9 +79,20 @@ export function DiscoveryPrefsSheet({
     setBands((prev) => (prev.includes(b) ? prev.filter((x) => x !== b) : [...prev, b]));
   };
 
+  const resetPrefs = useServerFn(resetMySportPrefs);
+  const canSave = favorites.length > 0;
+
+  const invalidateAll = () => {
+    qc.invalidateQueries({ queryKey: ["my-sport-prefs"] });
+    qc.invalidateQueries({ queryKey: ["discovery-feed"] });
+    qc.invalidateQueries({ queryKey: ["discovery-ai"] });
+  };
+
   const mutation = useMutation({
-    mutationFn: () =>
-      savePrefs({
+    mutationKey: ["my-sport-prefs", "save"],
+    mutationFn: () => {
+      const id = toast.loading("Updating your feed…");
+      return savePrefs({
         data: {
           favorite_sport_ids: favorites,
           skill_level: skill,
@@ -89,16 +100,35 @@ export function DiscoveryPrefsSheet({
           preferred_time_bands: bands.length ? bands : ["evening"],
           barakah_mode: barakah,
         } as any,
-      }),
+      }).finally(() => toast.dismiss(id));
+    },
     onSuccess: () => {
       toast.success("Feed tuned to your style");
-      qc.invalidateQueries({ queryKey: ["my-sport-prefs"] });
-      qc.invalidateQueries({ queryKey: ["discovery-feed"] });
-      qc.invalidateQueries({ queryKey: ["discovery-ai"] });
+      invalidateAll();
       onOpenChange(false);
     },
     onError: (e: any) => toast.error(e?.message ?? "Couldn't save your prefs"),
   });
+
+  const resetMutation = useMutation({
+    mutationKey: ["my-sport-prefs", "reset"],
+    mutationFn: () => {
+      const id = toast.loading("Re-personalizing your feed…");
+      return resetPrefs({ data: {} as any }).finally(() => toast.dismiss(id));
+    },
+    onSuccess: () => {
+      setFavorites([]);
+      setSkill("any");
+      setDistance(10);
+      setBands(["evening"]);
+      setBarakah(false);
+      toast.success("Preferences cleared — feed is fresh");
+      invalidateAll();
+      onOpenChange(false);
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Couldn't reset your prefs"),
+  });
+  const busy = mutation.isPending || resetMutation.isPending;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
