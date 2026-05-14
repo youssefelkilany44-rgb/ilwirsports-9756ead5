@@ -385,7 +385,7 @@ export function PremiumSessionCard({
                     boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--gold) 40%, transparent)",
                   }}
                 >
-                  <IconAiPick className="h-2.5 w-2.5" /> {labels.aiPick}
+                  <Wand2 className="h-2.5 w-2.5" /> AI Pick
                 </motion.span>
               )}
             </div>
@@ -395,11 +395,11 @@ export function PremiumSessionCard({
             </h3>
             <p className="mt-1 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-mist">
               <span className="inline-flex items-center gap-1">
-                <IconDate className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+                <Calendar className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
                 {fmtDate(s.start_at)}
               </span>
               <span className="inline-flex items-center gap-1">
-                <IconTime className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+                <Clock className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
                 {fmtTime(s.start_at)}
                 {s.end_at ? ` – ${fmtTime(s.end_at)}` : ""}
                 <span className="ml-1 text-[10px] text-mist/60">{formatTimeZone(s.start_at)}</span>
@@ -437,7 +437,7 @@ export function PremiumSessionCard({
             <span className="font-semibold text-pearl/80">{s.sports?.name ?? "Sport"}</span>
             <span className="text-mist/60">·</span>
             <span className="inline-flex min-w-0 flex-1 items-center gap-1 truncate" aria-label={`Location ${venueName}`}>
-              <IconLocation className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
+              <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
               <span className="truncate font-medium text-pearl/90">{venueName}</span>
             </span>
             <span
@@ -471,8 +471,8 @@ export function PremiumSessionCard({
                   {s.host_name.charAt(0).toUpperCase()}
                 </span>
               )}
-              {s.is_host ? <IconHost className="h-2.5 w-2.5 text-gold" /> : null}
-              {labels.hostedBy} <span className="text-pearl/80">{s.host_name}</span>
+              {s.is_host ? <Crown className="h-2.5 w-2.5 text-gold" /> : null}
+              Hosted by <span className="text-pearl/80">{s.host_name}</span>
             </p>
           )}
           {s.ai_pick && s.ai_reason && (
@@ -604,9 +604,9 @@ export function PremiumSessionCard({
         <div className="mt-3">
           <div className="mb-1 flex items-center justify-between text-[11px]">
             <span className="inline-flex items-center gap-1 text-mist">
-              <IconPlayers className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+              <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
               <motion.span key={`pl-${taken}`} initial={{ scale: 1 }} animate={{ scale: [1, 1.06, 1] }} transition={{ duration: 0.45 }}>
-                {taken}/{total} {labels.playersSuffix}
+                {taken}/{total} Players
               </motion.span>
             </span>
             <span
@@ -690,7 +690,7 @@ export function PremiumSessionCard({
             }}
             aria-label={ctaLabel}
           >
-            <span className="inline-flex items-center gap-1.5">{ctaLabel}<IconCta className="h-3.5 w-3.5" /></span>
+            <span className="inline-flex items-center gap-1.5">{ctaLabel}<ArrowRight className="h-3.5 w-3.5" /></span>
           </motion.button>
         )}
 
