@@ -217,9 +217,23 @@ function AdminFeaturesPage() {
           Globally enable or disable major modules. Disabled modules vanish from the bottom nav and
           their pages render a premium maintenance screen — backend data is preserved.
         </p>
-        <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1 text-[11px] text-emerald-200/70">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          {enabledCount} of {FEATURE_KEYS.length} modules live
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1 text-[11px] text-emerald-200/70">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            {enabledCount} of {FEATURE_KEYS.length} modules live
+          </div>
+          <button
+            onClick={() => bulkSet(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-200 hover:bg-emerald-500/20"
+          >
+            <Power className="h-3 w-3" /> Enable all
+          </button>
+          <button
+            onClick={() => bulkSet(false)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-rose-200 hover:bg-rose-500/20"
+          >
+            <PowerOff className="h-3 w-3" /> Disable all
+          </button>
         </div>
       </header>
 
