@@ -479,8 +479,8 @@ export function PremiumSessionCard({
                   {s.host_name.charAt(0).toUpperCase()}
                 </span>
               )}
-              {s.is_host ? <Crown className="h-2.5 w-2.5 text-gold" /> : null}
-              Hosted by <span className="text-pearl/80">{s.host_name}</span>
+              {s.is_host ? <IconHost className="h-2.5 w-2.5 text-gold" /> : null}
+              {labels.hostedBy} <span className="text-pearl/80">{s.host_name}</span>
             </p>
           )}
           {s.ai_pick && s.ai_reason && (
