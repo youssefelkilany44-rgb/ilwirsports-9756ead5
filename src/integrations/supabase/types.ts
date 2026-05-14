@@ -2487,6 +2487,27 @@ export type Database = {
           },
         ]
       }
+      session_views: {
+        Row: {
+          id: string
+          session_id: string
+          user_id: string
+          viewed_at: string
+        }
+        Insert: {
+          id?: string
+          session_id: string
+          user_id: string
+          viewed_at?: string
+        }
+        Update: {
+          id?: string
+          session_id?: string
+          user_id?: string
+          viewed_at?: string
+        }
+        Relationships: []
+      }
       sessions: {
         Row: {
           access: string
@@ -3219,6 +3240,24 @@ export type Database = {
         }
         Relationships: []
       }
+      user_follows: {
+        Row: {
+          created_at: string
+          followed_id: string
+          follower_id: string
+        }
+        Insert: {
+          created_at?: string
+          followed_id: string
+          follower_id: string
+        }
+        Update: {
+          created_at?: string
+          followed_id?: string
+          follower_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -3236,6 +3275,36 @@ export type Database = {
           created_at?: string
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_sport_prefs: {
+        Row: {
+          barakah_mode: boolean
+          favorite_sport_ids: string[]
+          preferred_distance_km: number
+          preferred_time_bands: string[]
+          skill_level: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          barakah_mode?: boolean
+          favorite_sport_ids?: string[]
+          preferred_distance_km?: number
+          preferred_time_bands?: string[]
+          skill_level?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          barakah_mode?: boolean
+          favorite_sport_ids?: string[]
+          preferred_distance_km?: number
+          preferred_time_bands?: string[]
+          skill_level?: string
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
