@@ -34,9 +34,7 @@ export const getHostDashboard = createServerFn({ method: "POST" })
     const [participantsRes, paymentsRes, xpRes, pollsRes, scansRes] = await Promise.all([
       supabase
         .from("session_participants")
-        .select(
-          "id, user_id, status, joined_at, profiles:user_id(display_name, avatar_url, username)",
-        )
+        .select("id, user_id, status, joined_at")
         .eq("session_id", data.session_id)
         .order("joined_at", { ascending: true }),
       supabase
@@ -59,9 +57,7 @@ export const getHostDashboard = createServerFn({ method: "POST" })
         .order("created_at", { ascending: false }),
       supabase
         .from("xp_events")
-        .select(
-          "id, user_id, created_at, profiles:user_id(display_name, avatar_url, username)",
-        )
+        .select("id, user_id, created_at")
         .eq("ref_type", "session")
         .eq("ref_id", data.session_id)
         .eq("reason", "session_attended")
@@ -69,7 +65,24 @@ export const getHostDashboard = createServerFn({ method: "POST" })
         .limit(8),
     ]);
 
-    const participants = participantsRes.data ?? [];
+    const rawParticipants = participantsRes.data ?? [];
+    const rawScans = scansRes.data ?? [];
+    // Hydrate profiles via cached helper instead of PostgREST FK embeds.
+    const profileIds = Array.from(
+      new Set(
+        [
+          ...rawParticipants.map((p: any) => p.user_id),
+          ...rawScans.map((r: any) => r.user_id),
+        ].filter((x): x is string => !!x),
+      ),
+    );
+    const profById = profileIds.length
+      ? await fetchProfilesByIds(supabase, profileIds)
+      : new Map<string, any>();
+    const participants = rawParticipants.map((p: any) => ({
+      ...p,
+      profiles: profById.get(p.user_id) ?? null,
+    }));
     const payments = paymentsRes.data ?? [];
     const grouped = {
       joined: participants.filter((p: any) => p.status === "joined"),
