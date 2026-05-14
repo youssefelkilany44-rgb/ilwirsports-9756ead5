@@ -663,15 +663,27 @@ function PaymentRow({
           onClick={onPreview}
           className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-emerald-core/15 text-[11px] font-bold text-emerald-glow"
         >
-          {row.profiles?.avatar_url ? (
-            <img src={row.profiles.avatar_url} alt={name} className="h-full w-full object-cover" />
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt={name}
+              className="h-full w-full object-cover"
+              onError={(e) => {
+                // If avatar URL 404s, fall back to initial without breaking layout
+                (e.currentTarget as HTMLImageElement).style.display = "none";
+              }}
+            />
           ) : (
-            name[0]?.toUpperCase()
+            <span aria-label={profileMissing ? "Profile missing" : undefined}>
+              {initial}
+            </span>
           )}
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p className="truncate font-display text-sm font-bold text-pearl">{name}</p>
+            <p className="truncate font-display text-sm font-bold text-pearl">
+              {name}
+            </p>
             <StatusBadge status={row.status} />
             {suspicious && (
               <span className="flex items-center gap-1 rounded-full border border-destructive/50 bg-destructive/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-destructive">
