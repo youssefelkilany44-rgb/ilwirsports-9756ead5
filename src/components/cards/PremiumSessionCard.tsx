@@ -397,33 +397,56 @@ export function PremiumSessionCard({
     "--card-ink": palette.ink,
   } as React.CSSProperties;
 
-  // Tag chips list (template, min-games, host, skill, gender, then up to 2 free tags).
-  const chipList: Array<{ label: string; tone?: "muted" | "skill" | "gender" | "template" | "host" }> = [];
+  // Tag chips list (template, min-games, host, skill, gender, then free tags).
+  const chipList: Array<{ label: string; hint: string; tone?: "muted" | "skill" | "gender" | "template" | "host" }> = [];
   const TEMPLATE_LABEL: Record<string, string> = {
     casual: "Casual",
     king_stay: "King Stay",
     league: "League",
     mini_playoff: "Mini Playoff",
   };
+  const TEMPLATE_HINT: Record<string, string> = {
+    casual: "Casual run — relaxed pace, friendly play.",
+    king_stay: "King-stay format — winning team holds the court.",
+    league: "League match — counts toward standings.",
+    mini_playoff: "Mini-playoff — short bracket with a winner.",
+  };
   if (s.game_template && TEMPLATE_LABEL[s.game_template]) {
-    chipList.push({ label: TEMPLATE_LABEL[s.game_template], tone: "template" });
+    chipList.push({
+      label: TEMPLATE_LABEL[s.game_template],
+      hint: TEMPLATE_HINT[s.game_template] ?? "Game format for this session.",
+      tone: "template",
+    });
   }
   if (s.play_format) {
-    chipList.push({ label: s.play_format, tone: "template" });
+    chipList.push({
+      label: s.play_format,
+      hint: `Play format: ${s.play_format} (players per side).`,
+      tone: "template",
+    });
   }
   if (s.min_games_per_team && s.min_games_per_team > 0) {
     chipList.push({
       label: `Min ${s.min_games_per_team} ${s.min_games_per_team === 1 ? "Game" : "Games"}/Team`,
+      hint: `Each team is guaranteed at least ${s.min_games_per_team} game${s.min_games_per_team === 1 ? "" : "s"}.`,
       tone: "muted",
     });
   }
-  // Host-playing flag is shown inline next to the host name (see header),
-  // not as a duplicate chip in the strip.
-  chipList.push({ label: s.min_skill ? cap(s.min_skill) : "All Levels", tone: "skill" });
-  if (s.gender === "male") chipList.push({ label: "Men Only", tone: "gender" });
-  else if (s.gender === "female") chipList.push({ label: "Women Only", tone: "gender" });
-  else chipList.push({ label: "Mixed", tone: "gender" });
-  for (const t of (s.tags ?? [])) chipList.push({ label: t, tone: "muted" });
+  const SKILL_HINT: Record<string, string> = {
+    beginner: "Beginner-friendly — new players welcome.",
+    intermediate: "Intermediate level — some experience expected.",
+    advanced: "Advanced — confident, experienced players.",
+    pro: "Pro level — competitive, high-tempo play.",
+  };
+  chipList.push({
+    label: s.min_skill ? cap(s.min_skill) : "All Levels",
+    hint: s.min_skill ? SKILL_HINT[s.min_skill] ?? "Recommended skill level." : "Open to all skill levels.",
+    tone: "skill",
+  });
+  if (s.gender === "male") chipList.push({ label: "Men Only", hint: "This session is for men only.", tone: "gender" });
+  else if (s.gender === "female") chipList.push({ label: "Women Only", hint: "This session is for women only.", tone: "gender" });
+  else chipList.push({ label: "Mixed", hint: "Mixed — open to all genders.", tone: "gender" });
+  for (const t of (s.tags ?? [])) chipList.push({ label: t, hint: `Tag added by host: ${t}.`, tone: "muted" });
 
   return (
     <motion.div
