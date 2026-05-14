@@ -317,10 +317,11 @@ export function PremiumSessionCard({
       setRetryAttempt(0);
       setNextRetryAt(null);
       track("session_card.capacity_manual_refresh", { session_id: s.id });
-      // Bump nonce to also re-establish the realtime channel and re-fetch.
+      // Bump nonce (re-fetch count) and force a fresh realtime channel.
       setRefreshNonce((n) => n + 1);
+      realtime.reconnect();
     },
-    [liveCount, s.id],
+    [liveCount, s.id, realtime],
   );
 
   // Derived numbers via shared pure helper (unit-tested separately).
