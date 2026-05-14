@@ -1,0 +1,78 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+export type TimeBand = "morning" | "afternoon" | "evening" | "late_night";
+export const TIME_BANDS: TimeBand[] = ["morning", "afternoon", "evening", "late_night"];
+export const SKILL_LEVELS = ["any", "beginner", "intermediate", "advanced"] as const;
+
+export type MyPrefs = {
+  favorite_sport_ids: string[];
+  skill_level: string;
+  preferred_distance_km: number;
+  preferred_time_bands: string[];
+  barakah_mode: boolean;
+} | null;
+
+export type SportLite = { id: string; name: string; slug: string | null };
+
+export const getMySportPrefs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const [prefsRes, sportsRes] = await Promise.all([
+      supabase
+        .from("user_sport_prefs")
+        .select(
+          "favorite_sport_ids,skill_level,preferred_distance_km,preferred_time_bands,barakah_mode",
+        )
+        .eq("user_id", userId)
+        .maybeSingle(),
+      supabase.from("sports").select("id,name,slug").order("name", { ascending: true }),
+    ]);
+    return {
+      prefs: (prefsRes.data ?? null) as MyPrefs,
+      sports: (sportsRes.data ?? []) as SportLite[],
+    };
+  });
+
+function sanitize(input: unknown) {
+  const x = (input ?? {}) as Record<string, unknown>;
+  const fav = Array.isArray(x.favorite_sport_ids)
+    ? (x.favorite_sport_ids as unknown[])
+        .filter((v): v is string => typeof v === "string")
+        .slice(0, 12)
+    : [];
+  const skill = typeof x.skill_level === "string" ? x.skill_level : "any";
+  const skillSafe = (SKILL_LEVELS as readonly string[]).includes(skill) ? skill : "any";
+  const distRaw = typeof x.preferred_distance_km === "number" ? x.preferred_distance_km : 10;
+  const distance = Math.max(1, Math.min(100, Math.round(distRaw)));
+  const bands = Array.isArray(x.preferred_time_bands)
+    ? (x.preferred_time_bands as unknown[])
+        .filter((v): v is string => typeof v === "string")
+        .filter((v) => (TIME_BANDS as string[]).includes(v))
+    : [];
+  const bandsSafe = bands.length ? bands : ["evening"];
+  const barakah = !!x.barakah_mode;
+  return {
+    favorite_sport_ids: fav,
+    skill_level: skillSafe,
+    preferred_distance_km: distance,
+    preferred_time_bands: bandsSafe,
+    barakah_mode: barakah,
+  };
+}
+
+export const upsertMySportPrefs = createServerFn({ method: "POST" })
+  .inputValidator(sanitize)
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    const { error } = await supabase
+      .from("user_sport_prefs")
+      .upsert(
+        { user_id: userId, ...data, updated_at: new Date().toISOString() },
+        { onConflict: "user_id" },
+      );
+    if (error) throw new Error(error.message);
+    return { ok: true, prefs: data };
+  });
