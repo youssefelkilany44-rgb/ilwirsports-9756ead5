@@ -263,6 +263,11 @@ function AdminAnalyticsPage() {
 
       <DebugOverlayToggle />
 
+      <FunnelHealthPanel />
+
+      <UserDebugPanel />
+
+
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <Stat icon={Users} label="Started (Step 1)" value={stepStart} />
         <Stat icon={Trophy} label="Completed" value={funnel.completed} />
