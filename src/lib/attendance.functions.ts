@@ -1,6 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { fetchProfilesByIds } from "@/lib/profile-cache.server";
+
+async function attachProfile(supabase: any, part: any) {
+  if (!part?.user_id) return part;
+  const map = await fetchProfilesByIds(supabase, [part.user_id]);
+  return { ...part, profiles: map.get(part.user_id) ?? null };
+}
 
 /**
  * Returns the QR payload + unlock state for the current user on a session.
