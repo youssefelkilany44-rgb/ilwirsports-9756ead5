@@ -177,9 +177,8 @@ function AdminDashboard() {
               View analytics <ArrowUpRight className="h-3 w-3" />
             </Link>
           </div>
-          <div className="mt-6 grid h-32 place-items-center rounded-xl border border-dashed border-emerald-900/40 text-xs text-emerald-200/40">
-            Activity timeline placeholder
-          </div>
+          <ActivityTimeline items={activity ?? []} loading={activityLoading} />
+
         </div>
 
         <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-6">
