@@ -105,11 +105,21 @@ export const listJoinedParticipants = createServerFn({ method: "POST" })
     if (!sess || sess.host_id !== userId) throw new Error("Not the host");
     const { data: rows, error } = await supabase
       .from("session_participants")
-      .select("user_id, profiles:user_id(display_name, username, avatar_url)")
+      .select("user_id")
       .eq("session_id", data.session_id)
       .in("status", ["joined", "attended"]);
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    const userIds = (rows ?? []).map((r: any) => r.user_id).filter(Boolean);
+    if (userIds.length === 0) return [];
+    const { data: profs } = await supabase
+      .from("profiles")
+      .select("id, display_name, username, avatar_url")
+      .in("id", userIds);
+    const byId = new Map((profs ?? []).map((p: any) => [p.id, p]));
+    return userIds.map((uid: string) => ({
+      user_id: uid,
+      profiles: byId.get(uid) ?? null,
+    }));
   });
 
 /** Mark Pay-at-Venue. Creates pending row, no receipt. */
@@ -599,13 +609,25 @@ export const listSessionPayments = createServerFn({ method: "POST" })
     if (!sess || sess.host_id !== userId) throw new Error("Not the host");
     const { data: rows, error } = await supabase
       .from("participant_payments")
-      .select(
-        "*, profiles:user_id(display_name, avatar_url, username)",
-      )
+      .select("*")
       .eq("session_id", data.session_id)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    const userIds = Array.from(
+      new Set((rows ?? []).map((r: any) => r.user_id).filter(Boolean)),
+    );
+    let byId = new Map<string, any>();
+    if (userIds.length > 0) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id, display_name, avatar_url, username")
+        .in("id", userIds);
+      byId = new Map((profs ?? []).map((p: any) => [p.id, p]));
+    }
+    return (rows ?? []).map((r: any) => ({
+      ...r,
+      profiles: byId.get(r.user_id) ?? null,
+    }));
   });
 
 /** Generate an AI-polished system message for a payment moderation event. */
