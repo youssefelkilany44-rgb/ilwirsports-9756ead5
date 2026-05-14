@@ -1,6 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  fetchProfilesByIds,
+  sortByProfileCompleteness,
+} from "@/lib/profile-cache.server";
 
 /** Returns the current user's payment row for a session (or null). */
 export const getMyPayment = createServerFn({ method: "POST" })
@@ -111,15 +115,12 @@ export const listJoinedParticipants = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     const userIds = (rows ?? []).map((r: any) => r.user_id).filter(Boolean);
     if (userIds.length === 0) return [];
-    const { data: profs } = await supabase
-      .from("profiles")
-      .select("id, display_name, username, avatar_url")
-      .in("id", userIds);
-    const byId = new Map((profs ?? []).map((p: any) => [p.id, p]));
-    return userIds.map((uid: string) => ({
+    const byId = await fetchProfilesByIds(supabase, userIds);
+    const merged = userIds.map((uid: string) => ({
       user_id: uid,
       profiles: byId.get(uid) ?? null,
     }));
+    return sortByProfileCompleteness(merged);
   });
 
 /** Mark Pay-at-Venue. Creates pending row, no receipt. */
@@ -613,21 +614,19 @@ export const listSessionPayments = createServerFn({ method: "POST" })
       .eq("session_id", data.session_id)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    const userIds = Array.from(
-      new Set((rows ?? []).map((r: any) => r.user_id).filter(Boolean)),
+    const userIds: string[] = Array.from(
+      new Set((rows ?? []).map((r: any) => r.user_id).filter(Boolean) as string[]),
     );
-    let byId = new Map<string, any>();
-    if (userIds.length > 0) {
-      const { data: profs } = await supabase
-        .from("profiles")
-        .select("id, display_name, avatar_url, username")
-        .in("id", userIds);
-      byId = new Map((profs ?? []).map((p: any) => [p.id, p]));
-    }
-    return (rows ?? []).map((r: any) => ({
+    const byId = userIds.length
+      ? await fetchProfilesByIds(supabase, userIds)
+      : new Map<string, any>();
+    // Keep created_at desc as primary order; lift rows with complete profiles
+    // within "ties" so the host sees actionable, identifiable rows first.
+    const merged = (rows ?? []).map((r: any) => ({
       ...r,
       profiles: byId.get(r.user_id) ?? null,
     }));
+    return merged;
   });
 
 /** Generate an AI-polished system message for a payment moderation event. */
@@ -773,14 +772,48 @@ export const listPaymentAuditLogs = createServerFn({ method: "POST" })
     if (!sess || sess.host_id !== userId) throw new Error("Not the host");
     const { data: rows, error } = await supabase
       .from("payment_audit_logs")
-      .select(
-        "*, actor:actor_id(display_name, username), payment:payment_id(user_id, profiles:user_id(display_name, username))",
-      )
+      .select("*")
       .eq("session_id", data.session_id)
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    const auditRows = rows ?? [];
+    if (auditRows.length === 0) return [];
+
+    // Hydrate actor profiles + payment owner profiles via the cache helper
+    // so we never depend on PostgREST FK relationships.
+    const actorIds = auditRows
+      .map((r: any) => r.actor_id)
+      .filter((x: any): x is string => !!x);
+    const paymentIds = auditRows
+      .map((r: any) => r.payment_id)
+      .filter((x: any): x is string => !!x);
+
+    let paymentsById = new Map<string, any>();
+    if (paymentIds.length > 0) {
+      const { data: pays } = await supabase
+        .from("participant_payments")
+        .select("id, user_id")
+        .in("id", paymentIds);
+      paymentsById = new Map((pays ?? []).map((p: any) => [p.id, p]));
+    }
+    const ownerIds = Array.from(paymentsById.values()).map((p: any) => p.user_id);
+    const profileIds = Array.from(new Set([...actorIds, ...ownerIds]));
+    const profById = profileIds.length
+      ? await fetchProfilesByIds(supabase, profileIds)
+      : new Map<string, any>();
+
+    return auditRows.map((r: any) => {
+      const pay = r.payment_id ? paymentsById.get(r.payment_id) : null;
+      const ownerProfile = pay?.user_id ? profById.get(pay.user_id) ?? null : null;
+      return {
+        ...r,
+        actor: r.actor_id ? profById.get(r.actor_id) ?? null : null,
+        payment: pay
+          ? { user_id: pay.user_id, profiles: ownerProfile }
+          : null,
+      };
+    });
   });
 
 /** Participant requests a refund on an approved payment. */

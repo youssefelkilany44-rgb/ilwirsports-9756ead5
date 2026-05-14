@@ -1,6 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { fetchProfilesByIds } from "@/lib/profile-cache.server";
+
+async function attachProfile(supabase: any, part: any) {
+  if (!part?.user_id) return part;
+  const map = await fetchProfilesByIds(supabase, [part.user_id]);
+  return { ...part, profiles: map.get(part.user_id) ?? null };
+}
 
 /**
  * Returns the QR payload + unlock state for the current user on a session.
@@ -148,16 +155,16 @@ export const scanAttendance = createServerFn({ method: "POST" })
       .single();
     if (!sess || sess.host_id !== userId) throw new Error("Not the host");
 
-    // Find participant
-    const { data: part } = await supabase
+    // Find participant — profile is hydrated separately via the cache helper
+    // so we don't depend on a PostgREST FK relationship.
+    const { data: rawPart } = await supabase
       .from("session_participants")
-      .select(
-        "id, user_id, status, profiles:user_id(display_name, avatar_url, username)",
-      )
+      .select("id, user_id, status")
       .eq("id", participantId)
       .eq("session_id", data.session_id)
       .maybeSingle();
-    if (!part) throw new Error("Participant not found in this session");
+    if (!rawPart) throw new Error("Participant not found in this session");
+    const part = await attachProfile(supabase, rawPart);
     if (part.status === "attended") {
       return { ok: true, already: true, participant: part };
     }
@@ -244,15 +251,13 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
       };
     }
 
-    const { data: part } = await supabase
+    const { data: rawPart } = await supabase
       .from("session_participants")
-      .select(
-        "id, user_id, status, profiles:user_id(display_name, avatar_url, username)",
-      )
+      .select("id, user_id, status")
       .eq("id", participantId)
       .eq("session_id", data.session_id)
       .maybeSingle();
-    if (!part) {
+    if (!rawPart) {
       return {
         ok: false as const,
         reason: "not_found" as const,
@@ -260,6 +265,7 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
         format,
       };
     }
+    const part = await attachProfile(supabase, rawPart);
     if (part.status === "attended") {
       return {
         ok: true as const,

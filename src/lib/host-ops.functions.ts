@@ -5,6 +5,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  fetchProfilesByIds,
+  sortByProfileCompleteness,
+} from "@/lib/profile-cache.server";
 
 async function assertHost(supabase: any, userId: string, sessionId: string) {
   const { data, error } = await supabase
@@ -30,9 +34,7 @@ export const getHostDashboard = createServerFn({ method: "POST" })
     const [participantsRes, paymentsRes, xpRes, pollsRes, scansRes] = await Promise.all([
       supabase
         .from("session_participants")
-        .select(
-          "id, user_id, status, joined_at, profiles:user_id(display_name, avatar_url, username)",
-        )
+        .select("id, user_id, status, joined_at")
         .eq("session_id", data.session_id)
         .order("joined_at", { ascending: true }),
       supabase
@@ -55,9 +57,7 @@ export const getHostDashboard = createServerFn({ method: "POST" })
         .order("created_at", { ascending: false }),
       supabase
         .from("xp_events")
-        .select(
-          "id, user_id, created_at, profiles:user_id(display_name, avatar_url, username)",
-        )
+        .select("id, user_id, created_at")
         .eq("ref_type", "session")
         .eq("ref_id", data.session_id)
         .eq("reason", "session_attended")
@@ -65,13 +65,31 @@ export const getHostDashboard = createServerFn({ method: "POST" })
         .limit(8),
     ]);
 
-    const participants = participantsRes.data ?? [];
+    const rawParticipants = participantsRes.data ?? [];
+    const rawScans = scansRes.data ?? [];
+    // Hydrate profiles via cached helper instead of PostgREST FK embeds.
+    const profileIds = Array.from(
+      new Set(
+        [
+          ...rawParticipants.map((p: any) => p.user_id),
+          ...rawScans.map((r: any) => r.user_id),
+        ].filter((x): x is string => !!x),
+      ),
+    );
+    const profById = profileIds.length
+      ? await fetchProfilesByIds(supabase, profileIds)
+      : new Map<string, any>();
+    const participants = rawParticipants.map((p: any) => ({
+      ...p,
+      profiles: profById.get(p.user_id) ?? null,
+    }));
     const payments = paymentsRes.data ?? [];
+    // Sort each group so participants with complete profile data appear first.
     const grouped = {
-      joined: participants.filter((p: any) => p.status === "joined"),
-      attended: participants.filter((p: any) => p.status === "attended"),
-      waitlist: participants.filter((p: any) => p.status === "waitlist"),
-      cancelled: participants.filter((p: any) => p.status === "cancelled"),
+      joined: sortByProfileCompleteness(participants.filter((p: any) => p.status === "joined")),
+      attended: sortByProfileCompleteness(participants.filter((p: any) => p.status === "attended")),
+      waitlist: sortByProfileCompleteness(participants.filter((p: any) => p.status === "waitlist")),
+      cancelled: sortByProfileCompleteness(participants.filter((p: any) => p.status === "cancelled")),
     };
     const paymentSummary = {
       pending: payments.filter((p: any) => p.status === "pending").length,
@@ -100,11 +118,11 @@ export const getHostDashboard = createServerFn({ method: "POST" })
       payments,
       attendanceRate,
       noShowCount,
-      recentScans: (scansRes.data ?? []).map((r: any) => ({
+      recentScans: rawScans.map((r: any) => ({
         id: r.id,
         user_id: r.user_id,
         created_at: r.created_at,
-        profile: r.profiles ?? null,
+        profile: r.user_id ? profById.get(r.user_id) ?? null : null,
       })),
       xpFeed: xpRes.data ?? [],
       polls: (pollsRes.data ?? []).map((p: any) => {
@@ -299,14 +317,12 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
     const [partsRes, scansRes, auditRes] = await Promise.all([
       supabase
         .from("session_participants")
-        .select(
-          "id, status, joined_at, profiles:user_id(display_name, username)",
-        )
+        .select("id, user_id, status, joined_at")
         .eq("session_id", data.session_id)
         .order("joined_at", { ascending: true }),
       supabase
         .from("xp_events")
-        .select("user_id, created_at, profiles:user_id(display_name, username)")
+        .select("user_id, created_at")
         .eq("ref_type", "session")
         .eq("ref_id", data.session_id)
         .eq("reason", "session_attended")
@@ -317,6 +333,19 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
         .eq("session_id", data.session_id)
         .order("created_at", { ascending: false }),
     ]);
+
+    // Hydrate profiles via cache for both participants and scans.
+    const exportProfileIds = Array.from(
+      new Set(
+        [
+          ...((partsRes.data ?? []) as any[]).map((p) => p.user_id),
+          ...((scansRes.data ?? []) as any[]).map((s) => s.user_id),
+        ].filter((x): x is string => !!x),
+      ),
+    );
+    const exportProfById = exportProfileIds.length
+      ? await fetchProfilesByIds(supabase, exportProfileIds)
+      : new Map<string, any>();
 
     const escape = (v: any) => {
       const s = v == null ? "" : String(v);
@@ -332,7 +361,7 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
     lines.push(sectionTitle("Participants"));
     lines.push(["Name", "Username", "Status", "Joined at"].join(","));
     for (const p of partsRes.data ?? []) {
-      const prof = (p as any).profiles ?? {};
+      const prof = (exportProfById.get((p as any).user_id) ?? {}) as any;
       lines.push(
         [
           escape(prof.display_name ?? ""),
@@ -346,7 +375,7 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
     lines.push(sectionTitle("Scans (attendance confirmations)"));
     lines.push(["Name", "Username", "Scanned at"].join(","));
     for (const s of scansRes.data ?? []) {
-      const prof = (s as any).profiles ?? {};
+      const prof = (exportProfById.get((s as any).user_id) ?? {}) as any;
       lines.push(
         [
           escape(prof.display_name ?? ""),
@@ -407,25 +436,31 @@ export const getAttendanceAuditLog = createServerFn({ method: "POST" })
     const actorIds = Array.from(new Set((rows ?? []).map((r: any) => r.actor_id).filter(Boolean)));
     const partIds = Array.from(new Set((rows ?? []).map((r: any) => r.participant_id).filter(Boolean)));
 
-    const [actorsRes, partsRes] = await Promise.all([
-      actorIds.length
-        ? supabase.from("profiles").select("id, display_name, username").in("id", actorIds)
-        : Promise.resolve({ data: [] as any[] }),
-      partIds.length
-        ? supabase
-            .from("session_participants")
-            .select("id, user_id, profiles:user_id(display_name, username)")
-            .in("id", partIds)
-        : Promise.resolve({ data: [] as any[] }),
-    ]);
+    const partsRes = partIds.length
+      ? await supabase
+          .from("session_participants")
+          .select("id, user_id")
+          .in("id", partIds)
+      : { data: [] as any[] };
 
-    const actorMap = new Map((actorsRes.data ?? []).map((p: any) => [p.id, p]));
-    const partMap = new Map((partsRes.data ?? []).map((p: any) => [p.id, p]));
+    const partMap = new Map(
+      (partsRes.data ?? []).map((p: any) => [p.id, p]),
+    );
+    const partUserIds = (partsRes.data ?? [])
+      .map((p: any) => p.user_id)
+      .filter((x: any): x is string => !!x);
+
+    const profileIds = Array.from(
+      new Set([...actorIds, ...partUserIds] as string[]),
+    );
+    const profById = profileIds.length
+      ? await fetchProfilesByIds(supabase, profileIds)
+      : new Map<string, any>();
 
     const entries = (rows ?? []).map((r: any) => {
       const part: any = partMap.get(r.participant_id);
-      const actor: any = actorMap.get(r.actor_id);
-      const partProf = part?.profiles ?? {};
+      const actor: any = r.actor_id ? profById.get(r.actor_id) : null;
+      const partProf: any = part?.user_id ? profById.get(part.user_id) : null;
       return {
         id: r.id,
         created_at: r.created_at,
@@ -436,7 +471,7 @@ export const getAttendanceAuditLog = createServerFn({ method: "POST" })
         source: r.source,
         actor_name: actor?.display_name ?? actor?.username ?? "Host",
         participant_name:
-          partProf.display_name ?? partProf.username ?? "Participant",
+          partProf?.display_name ?? partProf?.username ?? "Participant",
       };
     });
 
