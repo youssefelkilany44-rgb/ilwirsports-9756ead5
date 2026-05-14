@@ -27,6 +27,7 @@ import {
   Truck,
   LineChart,
   ShieldCheck,
+  ToggleRight,
   LogOut,
   Menu,
   Search,
