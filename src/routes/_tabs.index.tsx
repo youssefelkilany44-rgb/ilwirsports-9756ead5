@@ -550,13 +550,20 @@ function DiscoveryFeed() {
     joinedCounts: new Map(Object.entries(data.joinedCounts ?? {})),
     friendsJoined: new Map(Object.entries(data.friendsJoined ?? {})),
     viewVelocity: new Map(Object.entries(data.viewVelocity ?? {})),
+    prayerStreak: (data as any).prayerStreak ?? 0,
   });
   const aiPicks = aiData?.recommendations ?? [];
+  const friendsPerSession = (data as any).friendsPerSession ?? {};
   return (
     <>
       {aiPicks.length > 0 && <AiRecommendedRail sessions={sessions} picks={aiPicks} />}
       {rails.map((r) => (
-        <DiscoveryRail key={r.id} rail={r} />
+        <DiscoveryRail
+          key={r.id}
+          rail={r}
+          friendsPerSession={friendsPerSession}
+          joinedCounts={data.joinedCounts ?? {}}
+        />
       ))}
     </>
   );
