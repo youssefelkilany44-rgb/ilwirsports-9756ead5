@@ -1,0 +1,51 @@
+import { Sparkles } from "lucide-react";
+import type { DiscoverySession } from "@/lib/discovery";
+import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
+
+export type AiPick = { sessionId: string; reason: string };
+
+export function AiRecommendedRail({
+  sessions,
+  picks,
+}: {
+  sessions: DiscoverySession[];
+  picks: AiPick[];
+}) {
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  const items = picks
+    .map((p) => ({ session: byId.get(p.sessionId), reason: p.reason }))
+    .filter((x): x is { session: DiscoverySession; reason: string } => Boolean(x.session));
+
+  if (items.length === 0) return null;
+
+  return (
+    <section className="mt-8">
+      <header className="mx-5 mb-3 flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow inline-flex items-center gap-1.5">
+            <Sparkles className="h-3 w-3" /> AI Picks
+          </p>
+          <h2 className="mt-0.5 font-display text-[20px] font-bold leading-tight text-pearl">
+            Recommended For You
+          </h2>
+          <span aria-hidden className="mt-1.5 block h-px w-10 rounded-full bg-gradient-emerald" />
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-core/40 bg-emerald-core/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow">
+          {items.length} for you
+        </span>
+      </header>
+
+      <div className="flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-5 pb-2">
+        {items.map(({ session, reason }) => (
+          <div key={`ai-${session.id}`} className="flex w-[260px] shrink-0 flex-col gap-2 snap-start">
+            <PremiumSessionCard s={session as any} variant="carousel" />
+            <p className="rounded-2xl border border-emerald-core/30 bg-emerald-core/10 px-3 py-2 text-[11px] leading-snug text-emerald-glow">
+              <Sparkles className="mr-1 inline h-3 w-3" />
+              {reason}
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
