@@ -37,7 +37,7 @@ import {
   markPaymentReviewed,
 } from "@/lib/payments-flow.functions";
 
-export const Route = createFileRoute("/sessions/$sessionId/payments")({
+export const Route = createFileRoute("/sessions_/$sessionId/payments")({
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getSession();
