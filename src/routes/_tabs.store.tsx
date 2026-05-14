@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/feature/FeatureGate";
 import { ProductCard } from "@/components/cards/ProductCard";
 import { products } from "@/lib/mock";
 import { Search, ShoppingBag, Heart } from "lucide-react";
@@ -6,7 +7,7 @@ import { SmartImage } from "@/components/SmartImage";
 
 export const Route = createFileRoute("/_tabs/store")({
   head: () => ({ meta: [{ title: "Store — ILWIR" }] }),
-  component: StorePage,
+  component: () => (<FeatureGate feature="store"><StorePage /></FeatureGate>),
 });
 
 function StorePage() {

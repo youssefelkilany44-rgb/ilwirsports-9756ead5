@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -11,7 +12,7 @@ import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 
 export const Route = createFileRoute("/_tabs/clubs")({
   head: () => ({ meta: [{ title: "Clubs — ILWIR" }] }),
-  component: ClubsPage,
+  component: () => (<FeatureGate feature="clubs"><ClubsPage /></FeatureGate>),
 });
 
 function ClubsPage() {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FeatureGate } from "@/components/feature/FeatureGate";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQuery } from "@tanstack/react-query";
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/_tabs/")({
       { name: "description", content: "Premium Islamic sports super-app: sessions, clubs, tournaments, deen, brotherhood, commerce." },
     ],
   }),
-  component: HomeRoute,
+  component: () => (<FeatureGate feature="home"><HomeRoute /></FeatureGate>),
 });
 
 function HomeRoute() {
