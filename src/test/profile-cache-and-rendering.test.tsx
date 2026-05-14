@@ -113,7 +113,7 @@ function ParticipantCell({ profile, userId }: { profile: P | null; userId: strin
 describe("null-safe avatar/name rendering", () => {
   it("renders initial fallback and 'No profile' chip when profile is null", () => {
     render(<ParticipantCell profile={null} userId="abcdef-1234" />);
-    expect(screen.getByTestId("avatar-fallback")).toHaveTextContent("?");
+    expect(screen.getByTestId("avatar-fallback").textContent).toBe("?");
     expect(screen.getByTestId("avatar-fallback").getAttribute("aria-label")).toBe(
       "Profile missing",
     );
