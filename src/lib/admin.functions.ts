@@ -1110,7 +1110,7 @@ export const listAdmins = createServerFn({ method: "GET" })
     const { data: rows, error } = await supabaseAdmin
       .from("user_roles")
       .select("id, user_id, role, created_at")
-      .in("role", ADMIN_ROLES as unknown as any)
+      .in("role", ALL_STAFF_ROLES as unknown as any)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
 
