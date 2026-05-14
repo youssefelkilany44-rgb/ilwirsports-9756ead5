@@ -48,6 +48,8 @@ import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { supabase } from "@/integrations/supabase/client";
+import { computeCapacity, nextBackoffMs } from "@/lib/capacity";
+import { track } from "@/lib/analytics";
 import { formatDistance, useDistanceStore } from "@/lib/distance";
 import { useGeoStore } from "@/lib/geo";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
@@ -180,6 +182,9 @@ export function PremiumSessionCard({
   const [capError, setCapError] = React.useState<string | null>(null);
   const [subStatus, setSubStatus] = React.useState<"idle" | "joining" | "live" | "error">("idle");
   const [refreshNonce, setRefreshNonce] = React.useState(0);
+  const [retryAttempt, setRetryAttempt] = React.useState(0);
+  const [nextRetryAt, setNextRetryAt] = React.useState<number | null>(null);
+  const lastReportedStatusRef = React.useRef<string | null>(null);
 
   // Sync prop -> state when the parent gives us a fresh count.
   React.useEffect(() => {
@@ -201,17 +206,41 @@ export function PremiumSessionCard({
       if (typeof count === "number") {
         setLiveCount(count);
         setCapLoading(false);
+        track("session_card.capacity_refresh", {
+          session_id: s.id,
+          count,
+          source: "fetch",
+          __dedupe_key: `cap-fetch:${s.id}:${count}`,
+          __dedupe_ms: 800,
+        });
       }
     } catch (e: any) {
-      setCapError(e?.message ?? "Could not load capacity");
+      const msg = e?.message ?? "Could not load capacity";
+      setCapError(msg);
       setCapLoading(false);
+      track("session_card.capacity_fetch_error", { session_id: s.id, message: msg });
     }
   }, [s.id]);
+
+  // Helper: report subscription status change exactly once per transition.
+  const reportSub = React.useCallback(
+    (status: "live" | "offline" | "error" | "joining", extra?: Record<string, unknown>) => {
+      if (lastReportedStatusRef.current === status) return;
+      lastReportedStatusRef.current = status;
+      track("session_card.capacity_sub_status", {
+        session_id: s.id,
+        status,
+        ...(extra ?? {}),
+      });
+    },
+    [s.id],
+  );
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     let cancelled = false;
     setSubStatus("joining");
+    reportSub("joining", { attempt: retryAttempt });
 
     // Always fetch a fresh count on mount/refresh — don't trust stale props.
     fetchCount();
@@ -227,17 +256,55 @@ export function PremiumSessionCard({
       )
       .subscribe((status) => {
         if (cancelled) return;
-        if (status === "SUBSCRIBED") setSubStatus("live");
-        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        if (status === "SUBSCRIBED") {
+          setSubStatus("live");
+          setCapError(null);
+          setRetryAttempt(0);
+          setNextRetryAt(null);
+          reportSub("live");
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
           setSubStatus("error");
           setCapError("Live updates disconnected");
+          reportSub("error", { reason: status });
         }
       });
     return () => {
       cancelled = true;
       supabase.removeChannel(ch);
     };
-  }, [s.id, refreshNonce, fetchCount]);
+  }, [s.id, refreshNonce, fetchCount, reportSub, retryAttempt]);
+
+  // Backoff retry: when the channel errors, schedule another reconnect
+  // attempt using `nextBackoffMs` and surface the wait time so the UI can
+  // show "retrying in Ns".
+  React.useEffect(() => {
+    if (subStatus !== "error") return;
+    const delay = nextBackoffMs(retryAttempt);
+    const target = Date.now() + delay;
+    setNextRetryAt(target);
+    track("session_card.capacity_retry_scheduled", {
+      session_id: s.id,
+      attempt: retryAttempt + 1,
+      delay_ms: delay,
+    });
+    const t = window.setTimeout(() => {
+      setRetryAttempt((n) => n + 1);
+      setRefreshNonce((n) => n + 1);
+    }, delay);
+    return () => window.clearTimeout(t);
+  }, [subStatus, retryAttempt, s.id]);
+
+  // Tick every second while waiting on a retry so the countdown updates.
+  const [, forceTick] = React.useState(0);
+  React.useEffect(() => {
+    if (subStatus !== "error" || nextRetryAt === null) return;
+    const t = window.setInterval(() => forceTick((n) => n + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [subStatus, nextRetryAt]);
 
   const handleRefreshCapacity = React.useCallback(
     (e: React.MouseEvent) => {
@@ -245,24 +312,23 @@ export function PremiumSessionCard({
       e.preventDefault();
       setCapLoading(liveCount === null);
       setCapError(null);
+      setRetryAttempt(0);
+      setNextRetryAt(null);
+      track("session_card.capacity_manual_refresh", { session_id: s.id });
       // Bump nonce to also re-establish the realtime channel and re-fetch.
       setRefreshNonce((n) => n + 1);
     },
-    [liveCount],
+    [liveCount, s.id],
   );
 
-  // Derived numbers -----------------------------------------------------------
-  // Clamp to handle bad data: capacity changes, oversold sessions, null counts.
-  const hasCapacity = typeof s.capacity === "number" && s.capacity > 0;
-  const total = hasCapacity ? s.capacity! : 0;
-  const rawTaken = liveCount ?? 0;
-  // If host oversold (rare) or capacity shrunk below taken, clamp display.
-  const taken = total > 0 ? Math.min(rawTaken, total) : rawTaken;
-  const remaining = total > 0 ? Math.max(0, total - taken) : 0;
-  const pct = total > 0 ? Math.min(100, (taken / total) * 100) : 0;
-  const full = total > 0 && remaining === 0;
-  const almostFull = !full && pct >= 70;
-  const oversold = total > 0 && rawTaken > total;
+  // Derived numbers via shared pure helper (unit-tested separately).
+  const capacityState = computeCapacity({ capacity: s.capacity, joinedCount: liveCount });
+  const { hasCapacity, total, rawTaken, taken, remaining, pct, full, almostFull, oversold } = capacityState;
+
+  const retrySecondsLeft =
+    subStatus === "error" && nextRetryAt !== null
+      ? Math.max(0, Math.ceil((nextRetryAt - Date.now()) / 1000))
+      : 0;
 
   const startMs = new Date(s.start_at).getTime();
   const minsToStart = Math.round((startMs - Date.now()) / 60000);
@@ -636,15 +702,19 @@ export function PremiumSessionCard({
                 <span className="text-mist/70">/ {hasCapacity ? total : "—"} joined</span>
               </span>
             ) : capError && liveCount === null ? (
-              <span className="inline-flex items-center gap-1.5 text-rose-300">
+              <span className="inline-flex items-center gap-1.5 text-rose-300" data-testid="capacity-error">
                 <AlertCircle className="h-3 w-3" />
                 <span className="font-semibold">Couldn't load</span>
+                {retrySecondsLeft > 0 && (
+                  <span className="text-[10px] text-rose-200/80">retrying in {retrySecondsLeft}s</span>
+                )}
                 <button
                   type="button"
                   onClick={handleRefreshCapacity}
                   className="ml-1 rounded-full border border-rose-300/40 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-rose-200 hover:bg-rose-300/10"
+                  title="Reconnect live updates and re-fetch the joined count"
                 >
-                  Retry
+                  Retry now
                 </button>
               </span>
             ) : (
@@ -688,10 +758,15 @@ export function PremiumSessionCard({
                 )}
                 {subStatus === "error" && (
                   <span
-                    aria-label="Live updates offline"
-                    title="Live updates offline · tap refresh"
-                    className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-rose-400/80"
-                  />
+                    aria-label={retrySecondsLeft > 0 ? `Live updates offline · retrying in ${retrySecondsLeft}s` : "Live updates offline · tap refresh"}
+                    title={retrySecondsLeft > 0 ? `Reconnecting in ${retrySecondsLeft}s` : "Live updates offline · tap refresh"}
+                    className="ml-0.5 inline-flex items-center gap-1"
+                  >
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-rose-400/80" />
+                    {retrySecondsLeft > 0 && (
+                      <span className="text-[9px] text-rose-300/80">{retrySecondsLeft}s</span>
+                    )}
+                  </span>
                 )}
               </motion.span>
             )}
