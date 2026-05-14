@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { Radar, MapPin } from "lucide-react";
+import { motion } from "framer-motion";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 /**
  * "LIVE NEAR YOU" — emerald breathing animation, pulsing dot, light sweep,
- * matte black surface, no glowing borders (per PRD).
+ * floating sport particles overlay (Turn 3), matte black surface.
  *
  * Tapping opens the top live session's detail page when provided; otherwise
  * falls back to the sessions list filtered to live.
@@ -17,15 +19,46 @@ export function LiveNearYou({
   city?: string;
   liveSessionId?: string;
 }) {
+  const { reduced } = useMotionPreference();
   const linkProps = liveSessionId
     ? ({ to: "/sessions", search: { highlight: liveSessionId } } as const)
     : ({ to: "/sessions", search: { filter: "live" } } as const);
+
+  // Deterministic particle positions (no SSR/CSR mismatch).
+  const particles = Array.from({ length: 8 }).map((_, i) => ({
+    left: `${(i * 13 + 7) % 95}%`,
+    delay: (i * 0.4) % 3,
+    duration: 4 + (i % 4),
+    size: 4 + (i % 3),
+  }));
+
   return (
     <Link
       {...(linkProps as any)}
       className="sweep animate-fade-in group relative mx-5 mt-5 block overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant transition hover:border-emerald-core/40"
     >
-      <div className="flex items-center justify-between">
+      {/* Floating particles */}
+      {!reduced && (
+        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+          {particles.map((p, i) => (
+            <motion.span
+              key={i}
+              className="absolute bottom-0 rounded-full bg-emerald-glow/30 blur-[1px]"
+              style={{ left: p.left, width: p.size, height: p.size }}
+              initial={{ y: 0, opacity: 0 }}
+              animate={{ y: -120, opacity: [0, 0.8, 0] }}
+              transition={{
+                duration: p.duration,
+                delay: p.delay,
+                repeat: Infinity,
+                ease: "easeOut",
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      <div className="relative flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="relative grid h-10 w-10 place-items-center rounded-2xl bg-emerald-core/10">
             <Radar className="h-5 w-5 text-emerald-glow" />
@@ -42,7 +75,7 @@ export function LiveNearYou({
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between">
+      <div className="relative mt-4 flex items-center justify-between">
         <span className="flex items-center gap-1.5 text-[11px] text-mist">
           <MapPin className="h-3 w-3" /> {city} · within 8 km
         </span>

@@ -3,11 +3,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
  * Smart discovery feed: pulls a generous window of upcoming sessions plus
- * the signals (joined counts, friend joins, view velocity, prefs, recent
- * profile activity) the client needs to bucket them into rails.
- *
- * Falls back gracefully on any optional table missing — never throws on
- * absent prefs / follows / views rows. Geo is sent from the client.
+ * the signals (joined counts, friend joins/names, view velocity, prefs,
+ * prayer streak for barakah rails) the client needs to bucket them into
+ * rails. Falls back gracefully on any optional table missing.
  */
 export const getDiscoveryFeed = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => {
@@ -23,31 +21,47 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
     const nowIso = new Date().toISOString();
     const monthIso = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
     const sixHoursAgoIso = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000)
+      .toISOString()
+      .slice(0, 10);
 
-    const [sessionsRes, prefsRes, followsRes, viewsRes] = await Promise.all([
-      supabase
-        .from("sessions")
-        .select(
-          "id,title,venue_name,venue_address,start_at,capacity,fee_cents,currency,status,sport_id,lat,lng,min_skill,play_format,sports(name,slug)",
-        )
-        .gte("start_at", nowIso)
-        .lte("start_at", monthIso)
-        .neq("status", "cancelled")
-        .order("start_at", { ascending: true })
-        .limit(120),
-      supabase.from("user_sport_prefs").select("*").eq("user_id", userId).maybeSingle(),
-      supabase.from("user_follows").select("followed_id").eq("follower_id", userId),
-      supabase
-        .from("session_views")
-        .select("session_id")
-        .gte("viewed_at", sixHoursAgoIso)
-        .limit(2000),
-    ]);
+    const [sessionsRes, prefsRes, followsRes, viewsRes, prayerRes] =
+      await Promise.all([
+        supabase
+          .from("sessions")
+          .select(
+            "id,title,venue_name,venue_address,start_at,capacity,fee_cents,currency,status,sport_id,lat,lng,min_skill,play_format,sports(name,slug)",
+          )
+          .gte("start_at", nowIso)
+          .lte("start_at", monthIso)
+          .neq("status", "cancelled")
+          .order("start_at", { ascending: true })
+          .limit(120),
+        supabase
+          .from("user_sport_prefs")
+          .select("*")
+          .eq("user_id", userId)
+          .maybeSingle(),
+        supabase.from("user_follows").select("followed_id").eq("follower_id", userId),
+        supabase
+          .from("session_views")
+          .select("session_id")
+          .gte("viewed_at", sixHoursAgoIso)
+          .limit(2000),
+        supabase
+          .from("prayer_logs")
+          .select("prayer_date")
+          .eq("user_id", userId)
+          .gte("prayer_date", sevenDaysAgo),
+      ]);
 
     const sessions = sessionsRes.data ?? [];
     const sessionIds = sessions.map((s: any) => s.id);
 
-    // Pull joined counts + friend joins in a single follow-up query.
+    const followIds = new Set<string>(
+      (followsRes.data ?? []).map((r: any) => r.followed_id),
+    );
+
     let participants: { session_id: string; user_id: string }[] = [];
     if (sessionIds.length) {
       const { data: parts } = await supabase
@@ -58,17 +72,45 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
       participants = (parts ?? []) as any;
     }
 
-    const followIds = new Set<string>(
-      (followsRes.data ?? []).map((r: any) => r.followed_id),
-    );
-
     const joinedCounts: Record<string, number> = {};
     const friendsJoined: Record<string, number> = {};
+    const friendUserIds: Record<string, string[]> = {};
     for (const p of participants) {
       joinedCounts[p.session_id] = (joinedCounts[p.session_id] ?? 0) + 1;
       if (followIds.has(p.user_id)) {
         friendsJoined[p.session_id] = (friendsJoined[p.session_id] ?? 0) + 1;
+        (friendUserIds[p.session_id] ??= []).push(p.user_id);
       }
+    }
+
+    // Resolve display names + avatars for friends shown on session cards.
+    const allFriendUserIds = Array.from(
+      new Set(Object.values(friendUserIds).flat()),
+    );
+    const friendNames: Record<string, { name: string; avatar?: string | null }> =
+      {};
+    if (allFriendUserIds.length) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id,display_name,avatar_url")
+        .in("id", allFriendUserIds);
+      for (const p of profs ?? []) {
+        friendNames[(p as any).id] = {
+          name: (p as any).display_name ?? "Friend",
+          avatar: (p as any).avatar_url ?? null,
+        };
+      }
+    }
+
+    const friendsPerSession: Record<
+      string,
+      { name: string; avatar?: string | null }[]
+    > = {};
+    for (const [sid, ids] of Object.entries(friendUserIds)) {
+      friendsPerSession[sid] = ids
+        .slice(0, 3)
+        .map((uid) => friendNames[uid])
+        .filter(Boolean) as any;
     }
 
     const viewVelocity: Record<string, number> = {};
@@ -76,13 +118,23 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
       viewVelocity[v.session_id] = (viewVelocity[v.session_id] ?? 0) + 1;
     }
 
+    const prayerDays = new Set<string>(
+      (prayerRes.data ?? []).map((r: any) => r.prayer_date),
+    );
+    const prayerStreak = prayerDays.size; // unique days logged in last 7
+
     return {
       sessions,
       prefs: prefsRes.data ?? null,
       joinedCounts,
       friendsJoined,
+      friendsPerSession,
       viewVelocity,
+      prayerStreak,
       area: data.area,
-      geo: data.lat != null && data.lng != null ? { lat: data.lat, lng: data.lng } : null,
+      geo:
+        data.lat != null && data.lng != null
+          ? { lat: data.lat, lng: data.lng }
+          : null,
     };
   });

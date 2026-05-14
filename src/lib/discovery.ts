@@ -42,6 +42,7 @@ export type RailCtx = {
   joinedCounts: Map<string, number>;
   friendsJoined: Map<string, number>;
   viewVelocity: Map<string, number>; // views in last 6h
+  prayerStreak?: number; // unique days logged in last 7
 };
 
 export type RailTone = "urgent" | "live" | "warm" | "calm";
@@ -94,7 +95,9 @@ export type Bucket =
   | "your_sport"
   | "beginner"
   | "competitive"
-  | "barakah";
+  | "barakah"
+  | "fajr_club"
+  | "friends_playing";
 
 export function classifySession(s: DiscoverySession, ctx: RailCtx): Set<Bucket> {
   const tags = new Set<Bucket>();
@@ -139,6 +142,19 @@ export function classifySession(s: DiscoverySession, ctx: RailCtx): Set<Bucket> 
   if (!skill || skill === "beginner" || skill === "all" || skill === "any") tags.add("beginner");
   if (skill === "advanced" || skill === "competitive" || skill === "expert") tags.add("competitive");
 
+  // Barakah: dawn/Fajr-window sessions (4–7am).
+  if (hour >= 4 && hour < 7) tags.add("barakah");
+  // Fajr Club: Barakah + (barakah_mode on or strong prayer streak).
+  if (
+    hour >= 4 && hour < 7 &&
+    (ctx.prefs?.barakah_mode || (ctx.prayerStreak ?? 0) >= 3)
+  ) {
+    tags.add("fajr_club");
+  }
+
+  // Friends playing
+  if ((ctx.friendsJoined.get(s.id) ?? 0) > 0) tags.add("friends_playing");
+
   return tags;
 }
 
@@ -179,6 +195,36 @@ export function buildRails(allSessions: DiscoverySession[], ctx: RailCtx): Rail[
     subtitle: "Grab them before they go",
     tone: "urgent",
     sessions: has("last_spots"),
+  });
+
+  push({
+    id: "friends_playing",
+    title: "Friends playing",
+    subtitle: "Players you follow are in",
+    tone: "live",
+    sessions: has("friends_playing").sort(
+      (a, b) =>
+        (ctx.friendsJoined.get(b.id) ?? 0) -
+        (ctx.friendsJoined.get(a.id) ?? 0),
+    ),
+  });
+
+  push({
+    id: "fajr_club",
+    title: "Fajr Sports Club",
+    subtitle: "Dawn sessions for the disciplined",
+    tone: "warm",
+    sessions: has("fajr_club").sort(
+      (a, b) => +new Date(a.start_at) - +new Date(b.start_at),
+    ),
+  });
+
+  push({
+    id: "barakah",
+    title: "Barakah sessions",
+    subtitle: "Dawn-window pickup, before the day starts",
+    tone: "calm",
+    sessions: has("barakah"),
   });
 
   push({
