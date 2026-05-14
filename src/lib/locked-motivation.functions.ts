@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { estimateEta } from "@/lib/eta-math";
 
 const FALLBACKS: Record<string, string[]> = {
   store: [
