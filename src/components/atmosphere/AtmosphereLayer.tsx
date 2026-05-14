@@ -1,5 +1,4 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { useMemo } from "framer-motion" as any;
 import { useRouterState } from "@tanstack/react-router";
 import { usePersonalMotivation } from "@/hooks/use-personal-motivation";
 
