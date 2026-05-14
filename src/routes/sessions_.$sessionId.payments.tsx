@@ -448,11 +448,39 @@ function PaymentsConsole() {
 
       <div className="space-y-3 px-5 pt-5">
         {isLoading && (
-          <div className="grid place-items-center py-12 text-mist">
-            <Loader2 className="h-5 w-5 animate-spin" />
+          <div className="space-y-3" aria-label="Loading payments">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="flex items-start gap-3 rounded-2xl border border-border bg-gradient-onyx p-4"
+              >
+                <div className="h-11 w-11 shrink-0 animate-pulse rounded-full bg-graphite" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-1/3 animate-pulse rounded bg-graphite" />
+                  <div className="h-3 w-2/3 animate-pulse rounded bg-graphite" />
+                  <div className="h-16 w-full animate-pulse rounded-xl bg-graphite/70" />
+                </div>
+              </div>
+            ))}
           </div>
         )}
-        {!isLoading && rows.length === 0 && (
+        {!isLoading && paymentsError && rows.length === 0 && (
+          <div className="rounded-2xl border border-destructive/40 bg-destructive/5 p-5 text-center">
+            <p className="font-display text-sm font-bold text-destructive">
+              Couldn't load payments
+            </p>
+            <p className="mt-1 text-[12px] text-mist">
+              {(paymentsError as any)?.message ?? "Try again in a moment."}
+            </p>
+            <button
+              onClick={() => qc.invalidateQueries({ queryKey })}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl"
+            >
+              <RefreshCcw className="h-3 w-3" /> Retry
+            </button>
+          </div>
+        )}
+        {!isLoading && !paymentsError && rows.length === 0 && (
           <EmptyState onCreate={() => setDemoOpen(true)} />
         )}
         {!isLoading && rows.length > 0 && filtered.length === 0 && (
