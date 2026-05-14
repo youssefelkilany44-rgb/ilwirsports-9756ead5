@@ -263,8 +263,12 @@ export function PremiumSessionCard({
     // Always fetch a fresh count on mount/refresh — don't trust stale props.
     fetchCount();
 
+    const uniqueId =
+      (typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : Math.random().toString(36).slice(2)) as string;
     const ch = supabase
-      .channel(`sp:${s.id}:${refreshNonce}`)
+      .channel(`sp:${s.id}:${refreshNonce}:${uniqueId}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "session_participants", filter: `session_id=eq.${s.id}` },
