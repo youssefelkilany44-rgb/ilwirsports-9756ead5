@@ -580,6 +580,9 @@ function DiscoveryFeed() {
   });
   const aiPicks = aiData?.recommendations ?? [];
   const friendsPerSession = (data as any).friendsPerSession ?? {};
+  const savingPrefs =
+    useIsMutating({ mutationKey: ["my-sport-prefs", "save"] }) +
+    useIsMutating({ mutationKey: ["my-sport-prefs", "reset"] }) > 0;
   return (
     <>
       <div className="mt-6 flex items-center justify-between px-5">
@@ -589,12 +592,18 @@ function DiscoveryFeed() {
         <button
           type="button"
           onClick={() => setPrefsOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-glow transition-colors hover:border-emerald-core hover:bg-emerald-core/15"
+          disabled={savingPrefs}
+          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-glow transition-colors hover:border-emerald-core hover:bg-emerald-core/15 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <Sliders className="h-3.5 w-3.5" />
-          Tune feed
+          {savingPrefs ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sliders className="h-3.5 w-3.5" />}
+          {savingPrefs ? "Updating…" : "Tune feed"}
         </button>
       </div>
+      <TunedFiltersChips
+        prefs={prefsData?.prefs ?? null}
+        sports={prefsData?.sports ?? []}
+        onTune={() => setPrefsOpen(true)}
+      />
       {aiPicks.length > 0 && <AiRecommendedRail sessions={sessions} picks={aiPicks} />}
       {rails.map((r) => (
         <DiscoveryRail
