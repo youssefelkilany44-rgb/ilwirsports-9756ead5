@@ -214,11 +214,9 @@ function OnboardingPage() {
     }
     completing.current = true;
     setBusy(true);
-    const { data: u } = await supabase.auth.getUser();
-    const userId = u.user?.id;
-    if (!userId) {
-      completing.current = false;
-    // Capture which profile fields the user actually completed before submit.
+
+    // Fire submission-time analytics for ALL users (logged-in or not), so the
+    // onboarding funnel actually has a "completed" stage to compare against.
     const completedFields = [
       picked.sports.length > 0 ? "sports" : null,
       picked.skill ? "skill" : null,
@@ -260,18 +258,35 @@ function OnboardingPage() {
       });
     }
 
-    setBusy(false);
+    const { data: u } = await supabase.auth.getUser();
+    const userId = u.user?.id;
+    if (!userId) {
+      completing.current = false;
+      setBusy(false);
       navigate({ to: "/login" });
       return;
     }
 
-    // If the user is somehow already onboarded, skip the work and the event.
+    const completedProps = {
+      sports: picked.sports,
+      sport_count: picked.sports.length,
+      skill: picked.skill,
+      position: picked.position || null,
+      jersey_size: picked.size,
+    };
+
+    // If the user is somehow already onboarded, skip the DB work but still
+    // record the funnel completion (idempotent via trackOnce key).
     const { data: existing } = await supabase
       .from("profiles")
       .select("onboarded")
       .eq("id", userId)
       .maybeSingle();
     if (existing?.onboarded) {
+      trackOnce(`onboarding_completed:${userId}`, "onboarding_completed", {
+        ...completedProps,
+        already_onboarded: true,
+      });
       setBusy(false);
       navigate({ to: "/" });
       return;
@@ -309,13 +324,7 @@ function OnboardingPage() {
       await supabase.from("user_sports").upsert(rows, { onConflict: "user_id,sport_id" });
     }
     setBusy(false);
-    trackOnce(`onboarding_completed:${userId}`, "onboarding_completed", {
-      sports: picked.sports,
-      sport_count: picked.sports.length,
-      skill: picked.skill,
-      position: picked.position || null,
-      jersey_size: picked.size,
-    });
+    trackOnce(`onboarding_completed:${userId}`, "onboarding_completed", completedProps);
     // Drop server-side profile cache so payments/participant lists pick up
     // the freshly-onboarded display name and avatar without TTL delay.
     notifyProfileUpdated({ data: {} }).catch(() => {});
