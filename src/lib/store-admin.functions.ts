@@ -3,17 +3,50 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-async function assertAdmin(supabase: any, userId: string) {
-  const { data, error } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
+// Role-based permissions for the Store admin
+//   super_admin / admin : full (deploy + rollback + edit)
+//   store_manager       : edit catalog (no deploy / rollback)
+//   moderator           : read-only (audit + versions view)
+type StorePerm = "view" | "edit" | "deploy" | "rollback";
+
+async function getRoles(supabase: any, userId: string): Promise<string[]> {
+  const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId);
   if (error) throw new Error(error.message);
-  const roles = (data ?? []).map((r: any) => r.role);
-  if (!roles.some((r: string) => r === "admin" || r === "super_admin" || r === "store_manager")) {
-    throw new Error("Admin access required");
-  }
+  return (data ?? []).map((r: any) => r.role);
 }
+
+function permsFor(roles: string[]): Record<StorePerm, boolean> {
+  const has = (...r: string[]) => roles.some((x) => r.includes(x));
+  const full = has("admin", "super_admin");
+  const manager = has("store_manager");
+  const mod = has("moderator");
+  return {
+    view: full || manager || mod,
+    edit: full || manager,
+    deploy: full,
+    rollback: full,
+  };
+}
+
+async function assertPerm(supabase: any, userId: string, perm: StorePerm) {
+  const roles = await getRoles(supabase, userId);
+  const perms = permsFor(roles);
+  if (!perms[perm]) throw new Error(`Not authorized: requires "${perm}" permission`);
+  return perms;
+}
+
+// Backwards-compat: any read endpoint requires at least "view"
+async function assertAdmin(supabase: any, userId: string) {
+  await assertPerm(supabase, userId, "view");
+}
+
+export const getMyStorePerms = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const roles = await getRoles(supabase, userId);
+    return { roles, perms: permsFor(roles) };
+  });
 
 const STATUS = z.enum(["draft", "scheduled", "published", "archived"]);
 
