@@ -78,6 +78,30 @@ function StagingBar() {
   const qc = useQueryClient();
 
   const { data } = useQuery({ queryKey: ["staging-state"], queryFn: () => fetchState() });
+
+  useEffect(() => {
+    const channel = supabase
+      .channel("admin-store-deployment")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "store_deployment" },
+        () => {
+          qc.invalidateQueries({ queryKey: ["staging-state"] });
+          qc.invalidateQueries({ queryKey: ["store-audit-log"] });
+          qc.invalidateQueries({ queryKey: ["admin-products"] });
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "store_versions" },
+        () => qc.invalidateQueries({ queryKey: ["staging-state"] }),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [qc]);
+
   const [showDeploy, setShowDeploy] = useState(false);
   const [label, setLabel] = useState("");
   const [notes, setNotes] = useState("");
