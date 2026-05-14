@@ -1057,20 +1057,36 @@ function PhotographerChip({ speed = 3.2, intensity = 0.85 }: PhotographerChipCon
         contain: "paint",
       }}
     >
-      {/* Periodic camera-flash sweep — synced to one beat per period */}
+      {/* Hard camera-flash burst — sharp white pop synced to the beat */}
       {!staticFallback && (
-        <motion.span
-          aria-hidden
-          className="pointer-events-none absolute inset-0"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: [0, flashOpacity, 0] }}
-          transition={{ duration: period, repeat: Infinity, ease: "easeOut", times: [0, 0.18, 0.45] }}
-          style={{
-            background:
-              "radial-gradient(circle at 30% 50%, oklch(1 0 0 / 0.85) 0%, oklch(1 0 0 / 0.2) 25%, transparent 60%)",
-            mixBlendMode: "screen",
-          }}
-        />
+        <>
+          <motion.span
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0, 1, 0.35, 0] }}
+            transition={{ duration: period, repeat: Infinity, ease: "easeOut", times: [0, 0.06, 0.18, 0.5] }}
+            style={{
+              background:
+                "radial-gradient(circle at 22% 50%, oklch(1 0 0 / 1) 0%, oklch(1 0.04 95 / 0.6) 18%, oklch(1 0 0 / 0.15) 40%, transparent 70%)",
+              mixBlendMode: "screen",
+            }}
+          />
+          {/* Lens bloom ring expanding from the camera */}
+          <motion.span
+            aria-hidden
+            className="pointer-events-none absolute left-1.5 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full"
+            initial={{ scale: 0.4, opacity: 0 }}
+            animate={{ scale: [0.4, 3.2, 4], opacity: [0, flashOpacity, 0] }}
+            transition={{ duration: period, repeat: Infinity, ease: "easeOut", times: [0, 0.18, 0.55] }}
+            style={{
+              background: "oklch(1 0 0 / 0.9)",
+              boxShadow: "0 0 14px 4px oklch(1 0.04 95 / 0.85)",
+              mixBlendMode: "screen",
+              filter: "blur(0.5px)",
+            }}
+          />
+        </>
       )}
       {/* Specular shine sweep — same period as breathing */}
       {!staticFallback && (
