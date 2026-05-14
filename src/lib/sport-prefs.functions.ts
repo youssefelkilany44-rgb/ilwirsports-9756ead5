@@ -76,3 +76,15 @@ export const upsertMySportPrefs = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true, prefs: data };
   });
+
+export const resetMySportPrefs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const { error } = await supabase
+      .from("user_sport_prefs")
+      .delete()
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });

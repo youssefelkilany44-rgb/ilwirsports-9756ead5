@@ -16,11 +16,12 @@ import { Label } from "@/components/ui/label";
 import {
   getMySportPrefs,
   upsertMySportPrefs,
+  resetMySportPrefs,
   TIME_BANDS,
   SKILL_LEVELS,
   type TimeBand,
 } from "@/lib/sport-prefs.functions";
-import { Sliders, Loader2, Check, Sparkles, Moon, Sunrise, Sun, Sunset } from "lucide-react";
+import { Loader2, Check, Sparkles, Moon, Sunrise, Sun, Sunset, AlertCircle, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -78,9 +79,20 @@ export function DiscoveryPrefsSheet({
     setBands((prev) => (prev.includes(b) ? prev.filter((x) => x !== b) : [...prev, b]));
   };
 
+  const resetPrefs = useServerFn(resetMySportPrefs);
+  const canSave = favorites.length > 0;
+
+  const invalidateAll = () => {
+    qc.invalidateQueries({ queryKey: ["my-sport-prefs"] });
+    qc.invalidateQueries({ queryKey: ["discovery-feed"] });
+    qc.invalidateQueries({ queryKey: ["discovery-ai"] });
+  };
+
   const mutation = useMutation({
-    mutationFn: () =>
-      savePrefs({
+    mutationKey: ["my-sport-prefs", "save"],
+    mutationFn: () => {
+      const id = toast.loading("Updating your feed…");
+      return savePrefs({
         data: {
           favorite_sport_ids: favorites,
           skill_level: skill,
@@ -88,16 +100,35 @@ export function DiscoveryPrefsSheet({
           preferred_time_bands: bands.length ? bands : ["evening"],
           barakah_mode: barakah,
         } as any,
-      }),
+      }).finally(() => toast.dismiss(id));
+    },
     onSuccess: () => {
       toast.success("Feed tuned to your style");
-      qc.invalidateQueries({ queryKey: ["my-sport-prefs"] });
-      qc.invalidateQueries({ queryKey: ["discovery-feed"] });
-      qc.invalidateQueries({ queryKey: ["discovery-ai"] });
+      invalidateAll();
       onOpenChange(false);
     },
     onError: (e: any) => toast.error(e?.message ?? "Couldn't save your prefs"),
   });
+
+  const resetMutation = useMutation({
+    mutationKey: ["my-sport-prefs", "reset"],
+    mutationFn: () => {
+      const id = toast.loading("Re-personalizing your feed…");
+      return resetPrefs({ data: {} as any }).finally(() => toast.dismiss(id));
+    },
+    onSuccess: () => {
+      setFavorites([]);
+      setSkill("any");
+      setDistance(10);
+      setBands(["evening"]);
+      setBarakah(false);
+      toast.success("Preferences cleared — feed is fresh");
+      invalidateAll();
+      onOpenChange(false);
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Couldn't reset your prefs"),
+  });
+  const busy = mutation.isPending || resetMutation.isPending;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -252,25 +283,51 @@ export function DiscoveryPrefsSheet({
               <Switch checked={barakah} onCheckedChange={setBarakah} />
             </section>
 
-            <div className="sticky bottom-0 -mx-6 flex gap-2 border-t border-border bg-card/95 px-6 py-3 backdrop-blur">
+            {!canSave && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-[11px] text-amber-200"
+              >
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>Pick at least one favorite sport so we know what to surface.</span>
+              </div>
+            )}
+
+            <div className="sticky bottom-0 -mx-6 flex flex-col gap-2 border-t border-border bg-card/95 px-6 py-3 backdrop-blur">
+              <div className="flex gap-2">
+                <Button
+                  variant="ghost"
+                  className="flex-1"
+                  onClick={() => onOpenChange(false)}
+                  disabled={busy}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  className="flex-1 bg-gradient-emerald text-primary-foreground"
+                  onClick={() => mutation.mutate()}
+                  disabled={busy || !canSave}
+                >
+                  {mutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    "Save preferences"
+                  )}
+                </Button>
+              </div>
               <Button
                 variant="ghost"
-                className="flex-1"
-                onClick={() => onOpenChange(false)}
-                disabled={mutation.isPending}
+                size="sm"
+                onClick={() => resetMutation.mutate()}
+                disabled={busy}
+                className="self-center text-[11px] text-mist hover:text-pearl"
               >
-                Cancel
-              </Button>
-              <Button
-                className="flex-1 bg-gradient-emerald text-primary-foreground"
-                onClick={() => mutation.mutate()}
-                disabled={mutation.isPending}
-              >
-                {mutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                {resetMutation.isPending ? (
+                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
                 ) : (
-                  "Save preferences"
+                  <RotateCcw className="mr-1 h-3 w-3" />
                 )}
+                Reset to defaults
               </Button>
             </div>
           </div>
