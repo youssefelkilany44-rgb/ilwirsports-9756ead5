@@ -108,6 +108,7 @@ function QrPage() {
               title={info.title}
               subtitle={subtitle}
               holder={info.holder}
+              referenceId={info.referenceId}
             />
           ) : (
             <div className="mx-auto h-80 w-full max-w-[360px] animate-pulse rounded-[32px] bg-card" />
