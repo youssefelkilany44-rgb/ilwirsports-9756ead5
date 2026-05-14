@@ -47,35 +47,7 @@ function pickFallback(feature: string): string {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-/**
- * Estimate how many days until the user reaches the next reward tier given
- * their recent XP velocity. Returns the central estimate plus a confidence
- * range derived from per-day variability (stddev).
- */
-function estimateEta(
-  recentXp: number,
-  recentDays: number,
-  xpGap: number,
-  dailyTotals: number[],
-): { etaDays: number | null; lowDays: number | null; highDays: number | null; perDay: number; stddev: number } {
-  if (xpGap <= 0) return { etaDays: 0, lowDays: 0, highDays: 0, perDay: 0, stddev: 0 };
-  if (recentXp <= 0 || recentDays <= 0) return { etaDays: null, lowDays: null, highDays: null, perDay: 0, stddev: 0 };
-  const perDay = recentXp / recentDays;
-  if (perDay <= 0) return { etaDays: null, lowDays: null, highDays: null, perDay: 0, stddev: 0 };
 
-  const mean = dailyTotals.length ? dailyTotals.reduce((a, b) => a + b, 0) / dailyTotals.length : perDay;
-  const variance = dailyTotals.length
-    ? dailyTotals.reduce((a, b) => a + (b - mean) ** 2, 0) / dailyTotals.length
-    : 0;
-  const stddev = Math.sqrt(variance);
-
-  const central = Math.min(365, Math.ceil(xpGap / perDay));
-  const fast = Math.max(0.0001, perDay + stddev);
-  const slow = Math.max(0.0001, perDay - stddev);
-  const lowDays = Math.max(0, Math.floor(xpGap / fast));
-  const highDays = Math.min(365, Math.ceil(xpGap / slow));
-  return { etaDays: central, lowDays, highDays, perDay, stddev };
-}
 
 export const generateLockedMotivation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
