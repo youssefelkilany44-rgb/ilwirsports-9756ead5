@@ -3,17 +3,50 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-async function assertAdmin(supabase: any, userId: string) {
-  const { data, error } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
+// Role-based permissions for the Store admin
+//   super_admin / admin : full (deploy + rollback + edit)
+//   store_manager       : edit catalog (no deploy / rollback)
+//   moderator           : read-only (audit + versions view)
+type StorePerm = "view" | "edit" | "deploy" | "rollback";
+
+async function getRoles(supabase: any, userId: string): Promise<string[]> {
+  const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId);
   if (error) throw new Error(error.message);
-  const roles = (data ?? []).map((r: any) => r.role);
-  if (!roles.some((r: string) => r === "admin" || r === "super_admin" || r === "store_manager")) {
-    throw new Error("Admin access required");
-  }
+  return (data ?? []).map((r: any) => r.role);
 }
+
+function permsFor(roles: string[]): Record<StorePerm, boolean> {
+  const has = (...r: string[]) => roles.some((x) => r.includes(x));
+  const full = has("admin", "super_admin");
+  const manager = has("store_manager");
+  const mod = has("moderator");
+  return {
+    view: full || manager || mod,
+    edit: full || manager,
+    deploy: full,
+    rollback: full,
+  };
+}
+
+async function assertPerm(supabase: any, userId: string, perm: StorePerm) {
+  const roles = await getRoles(supabase, userId);
+  const perms = permsFor(roles);
+  if (!perms[perm]) throw new Error(`Not authorized: requires "${perm}" permission`);
+  return perms;
+}
+
+// Backwards-compat: any read endpoint requires at least "view"
+async function assertAdmin(supabase: any, userId: string) {
+  await assertPerm(supabase, userId, "view");
+}
+
+export const getMyStorePerms = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const roles = await getRoles(supabase, userId);
+    return { roles, perms: permsFor(roles) };
+  });
 
 const STATUS = z.enum(["draft", "scheduled", "published", "archived"]);
 
@@ -49,7 +82,7 @@ export const upsertCollection = createServerFn({ method: "POST" })
   .inputValidator((d: any) => collectionSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertPerm(supabase, userId, "edit");
     const payload: any = { ...data, created_by: userId };
     if (!payload.id) delete payload.id;
     const { data: row, error } = await supabaseAdmin
@@ -66,7 +99,7 @@ export const deleteCollection = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertPerm(supabase, userId, "edit");
     const { error } = await supabaseAdmin.from("store_collections").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -113,7 +146,7 @@ export const upsertHomepageSection = createServerFn({ method: "POST" })
   .inputValidator((d: any) => sectionSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertPerm(supabase, userId, "edit");
     const payload: any = { ...data, created_by: userId };
     if (!payload.id) delete payload.id;
     const { data: row, error } = await supabaseAdmin
@@ -130,7 +163,7 @@ export const deleteHomepageSection = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertPerm(supabase, userId, "edit");
     const { error } = await supabaseAdmin.from("store_homepage_sections").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -182,8 +215,7 @@ export const deployStoreLive = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
-    // Atomic: snapshot + promote drafts/scheduled + flip active_version_id + audit
+    await assertPerm(supabase, userId, "deploy");
     const { data: result, error } = await supabase.rpc("deploy_store_live", {
       _label: data.label,
       _notes: data.notes ?? null,
@@ -197,7 +229,7 @@ export const rollbackStoreVersion = createServerFn({ method: "POST" })
   .inputValidator((d: any) => z.object({ version_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertPerm(supabase, userId, "rollback");
     const { data: result, error } = await supabase.rpc("rollback_store_version", {
       _version_id: data.version_id,
     });
@@ -205,23 +237,102 @@ export const rollbackStoreVersion = createServerFn({ method: "POST" })
     return result;
   });
 
+// ============ SCHEDULED PUBLISHING ============
+
+export const getScheduleInfo = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const [products, collections, sections] = await Promise.all([
+      supabaseAdmin
+        .from("products")
+        .select("id, title, publish_at")
+        .eq("status", "scheduled")
+        .not("publish_at", "is", null)
+        .order("publish_at", { ascending: true }),
+      supabaseAdmin
+        .from("store_collections")
+        .select("id, title, publish_at")
+        .eq("status", "scheduled")
+        .not("publish_at", "is", null)
+        .order("publish_at", { ascending: true }),
+      supabaseAdmin
+        .from("store_homepage_sections")
+        .select("id, title, kind, publish_at")
+        .eq("status", "scheduled")
+        .not("publish_at", "is", null)
+        .order("publish_at", { ascending: true }),
+    ]);
+    const all = [
+      ...(products.data ?? []).map((r: any) => ({ entity: "product", ...r })),
+      ...(collections.data ?? []).map((r: any) => ({ entity: "collection", ...r })),
+      ...(sections.data ?? []).map((r: any) => ({ entity: "section", ...r })),
+    ].sort(
+      (a: any, b: any) =>
+        new Date(a.publish_at).getTime() - new Date(b.publish_at).getTime(),
+    );
+    const due = all.filter((r: any) => new Date(r.publish_at).getTime() <= Date.now()).length;
+    return { upcoming: all.slice(0, 10), next: all[0] ?? null, total: all.length, due };
+  });
+
+export const publishScheduledNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertPerm(supabase, userId, "deploy");
+    const { error } = await supabaseAdmin.rpc("process_scheduled_store_publishes");
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 // ============ AUDIT LOG ============
 
-export const listAuditLog = createServerFn({ method: "GET" })
+export const listAuditLog = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
-    z.object({ limit: z.number().int().min(1).max(200).default(50) }).partial().parse(d ?? {}),
+    z
+      .object({
+        limit: z.number().int().min(1).max(1000).default(200),
+        search: z.string().max(120).optional(),
+        action: z.string().max(40).optional(),
+        entity: z.string().max(40).optional(),
+        from: z.string().datetime().optional(),
+        to: z.string().datetime().optional(),
+      })
+      .partial()
+      .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
-    const { data: rows, error } = await supabaseAdmin
+    let q = supabaseAdmin
       .from("store_audit_log")
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(data?.limit ?? 50);
+      .limit(data?.limit ?? 200);
+    if (data?.action) q = q.eq("action", data.action);
+    if (data?.entity) q = q.eq("entity", data.entity);
+    if (data?.from) q = q.gte("created_at", data.from);
+    if (data?.to) q = q.lte("created_at", data.to);
+    const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    let result = rows ?? [];
+    if (data?.search) {
+      const s = data.search.toLowerCase();
+      result = result.filter((r: any) => {
+        const blob = JSON.stringify({
+          a: r.action,
+          e: r.entity,
+          id: r.entity_id,
+          actor: r.actor,
+          before: r.before,
+          after: r.after,
+        }).toLowerCase();
+        return blob.includes(s);
+      });
+    }
+    return result;
   });
 
 // ============ VERSION DIFF ============
