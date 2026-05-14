@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { track, trackOnce } from "@/lib/analytics";
 import { haptic } from "@/lib/haptics";
+import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
 
 export const Route = createFileRoute("/onboarding")({
   beforeLoad: async () => {
@@ -315,6 +316,9 @@ function OnboardingPage() {
       position: picked.position || null,
       jersey_size: picked.size,
     });
+    // Drop server-side profile cache so payments/participant lists pick up
+    // the freshly-onboarded display name and avatar without TTL delay.
+    notifyProfileUpdated({ data: {} }).catch(() => {});
     toast.success("Bismillah — welcome to ILWIR.");
     navigate({ to: "/" });
   };

@@ -148,8 +148,13 @@ function PaymentsConsole() {
     const msg = (paymentsError as any)?.message ?? "Couldn't load payments.";
     toast.error("Couldn't load payments", {
       description: msg.length > 140 ? msg.slice(0, 137) + "…" : msg,
+      action: {
+        label: "Retry",
+        onClick: () => qc.invalidateQueries({ queryKey }),
+      },
     });
-  }, [paymentsError]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paymentsError, qc, sessionId]);
 
   const { data: sessionMeta } = useQuery({
     queryKey: ["session-fee", sessionId],
@@ -175,8 +180,13 @@ function PaymentsConsole() {
     if (!participantsError) return;
     toast.error("Couldn't load participants", {
       description: (participantsError as any)?.message ?? "Try again in a moment.",
+      action: {
+        label: "Retry",
+        onClick: () =>
+          qc.invalidateQueries({ queryKey: ["session-joined-participants", sessionId] }),
+      },
     });
-  }, [participantsError]);
+  }, [participantsError, qc, sessionId]);
 
   const auditQueryKey = ["payment-audit", sessionId];
   const { data: audit, isLoading: auditLoading, error: auditError } = useQuery({
@@ -191,8 +201,13 @@ function PaymentsConsole() {
     if (!auditError) return;
     toast.error("Couldn't load audit log", {
       description: (auditError as any)?.message ?? "Try again in a moment.",
+      action: {
+        label: "Retry",
+        onClick: () => qc.invalidateQueries({ queryKey: auditQueryKey }),
+      },
     });
-  }, [auditError]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auditError, qc, sessionId]);
 
   useEffect(() => {
     const ch = supabase
