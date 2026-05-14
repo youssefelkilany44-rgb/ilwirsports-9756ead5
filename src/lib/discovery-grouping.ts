@@ -423,8 +423,243 @@ export function buildSections(
     ),
   });
 
-  // 20. Friends Playing Nearby — placeholder (no friend graph yet)
-  // Skipped: requires a friends/follows table that doesn't exist yet.
+  // ============================================================
+  // "This Week" dynamic rails — surface the next 7 days with
+  // weekday-aware prioritization, distance bands, and habit signals.
+  // ============================================================
+
+  const todayDOW = today.getDay(); // 0=Sun .. 6=Sat
+  const isWithinDays = (s: DiscoverySession, d: number) => within(s, d * DAY_MS);
+  const inWeek = enriched.filter((s) => isWithinDays(s, 7));
+
+  // Sessions This Week — overview with live counts
+  const next24h = inWeek.filter((s) => isWithinDays(s, 1));
+  const next3d = inWeek.filter((s) => isWithinDays(s, 3));
+  push({
+    id: "sessions_this_week",
+    eyebrow: "Your week ahead",
+    title: "Sessions this week",
+    subtitle:
+      `${inWeek.length} upcoming · ${next24h.length} in 24h · ${next3d.length} in 3 days`,
+    accent: "emerald",
+    sessions: cap(inWeek.sort(byStart), 12),
+  });
+
+  // Tonight Near You — today after 16:00, sorted by distance
+  if (ctx.lat != null && ctx.lng != null) {
+    push({
+      id: "tonight_near_you",
+      eyebrow: "Tonight near you",
+      title: "Tonight near you",
+      subtitle: "Closest first",
+      accent: "rose",
+      live: true,
+      sessions: cap(
+        enriched
+          .filter((s) => isToday(s) && startHour(s) >= 16 && (s.distance_km ?? 99) <= 25)
+          .sort(byDistance),
+      ),
+    });
+  }
+
+  // Weekend Football
+  push({
+    id: "weekend_football",
+    eyebrow: "Weekend hot pick",
+    title: "Weekend football",
+    accent: "gold",
+    sessions: cap(
+      inWeek
+        .filter((s) => isWeekend(s) && /football|futsal|soccer/.test(sportSlug(s) + sportName(s)))
+        .sort(byStart),
+    ),
+  });
+
+  // Thursday Futsal
+  push({
+    id: "thursday_futsal",
+    eyebrow: "Thursday nights",
+    title: "Thursday futsal",
+    accent: "violet",
+    sessions: cap(
+      inWeek
+        .filter((s) => startDOW(s) === 4 && /futsal|football|soccer/.test(sportSlug(s) + sportName(s)))
+        .sort(byStart),
+    ),
+  });
+
+  // Friday Night Games
+  push({
+    id: "friday_night",
+    eyebrow: "Friday night lights",
+    title: "Friday night games",
+    accent: "gold",
+    sessions: cap(
+      inWeek.filter((s) => startDOW(s) === 5 && startHour(s) >= 18).sort(byStart),
+    ),
+  });
+
+  // Starting Tomorrow
+  push({
+    id: "starting_tomorrow",
+    eyebrow: "Starts tomorrow",
+    title: "Starting tomorrow",
+    accent: "sky",
+    sessions: cap(enriched.filter(isTomorrow).sort(byStart)),
+  });
+
+  // After Work Sessions (this week, weekday 18-22)
+  push({
+    id: "after_work_week",
+    eyebrow: "Wind down",
+    title: "After work this week",
+    accent: "emerald",
+    sessions: cap(
+      inWeek
+        .filter((s) => {
+          const d = startDOW(s);
+          const h = startHour(s);
+          return d >= 1 && d <= 5 && h >= 18 && h <= 22;
+        })
+        .sort(byStart),
+    ),
+  });
+
+  // Popular This Week
+  push({
+    id: "popular_week",
+    eyebrow: "Most joined",
+    title: "Popular this week",
+    accent: "rose",
+    sessions: cap(
+      inWeek.filter((s) => (s.joined_count ?? 0) >= 3).sort(byPopularity),
+    ),
+  });
+
+  // Almost Full This Week
+  push({
+    id: "almost_full_week",
+    eyebrow: "Filling fast",
+    title: "Almost full this week",
+    subtitle: "Lock your spot before it's gone",
+    accent: "rose",
+    sessions: cap(
+      inWeek
+        .filter(
+          (s) => s.energy_tags?.includes("almost_full") || s.energy_tags?.includes("last_spots"),
+        )
+        .sort(byPopularity),
+    ),
+  });
+
+  // Trending Around You — within 25km, popular
+  if (ctx.lat != null && ctx.lng != null) {
+    push({
+      id: "trending_around",
+      eyebrow: "Trending around you",
+      title: "Trending around you",
+      accent: "violet",
+      sessions: cap(
+        inWeek
+          .filter((s) => (s.distance_km ?? 99) <= 25 && (s.joined_count ?? 0) >= 2)
+          .sort((a, b) => byPopularity(a, b) || byDistance(a, b)),
+      ),
+    });
+  }
+
+  // Your Weekly Routine — preferred hours + favorite sports
+  if (ctx.preferredHours.length > 0 || ctx.favoriteSportIds.length > 0) {
+    push({
+      id: "weekly_routine",
+      eyebrow: "Your routine",
+      title: "Your weekly routine",
+      subtitle: "Based on when you usually play",
+      accent: "emerald",
+      sessions: cap(
+        inWeek
+          .filter((s) => {
+            const matchHour =
+              ctx.preferredHours.length === 0 ||
+              ctx.preferredHours.some((h) => Math.abs(startHour(s) - h) <= 1);
+            const matchSport =
+              ctx.favoriteSportIds.length === 0 ||
+              (s.sport_id ? ctx.favoriteSportIds.includes(s.sport_id) : false);
+            return matchHour && matchSport;
+          })
+          .sort(byStart),
+      ),
+    });
+  }
+
+  // Recommended For You (this week)
+  if (ctx.favoriteSportIds.length > 0) {
+    push({
+      id: "recommended_week",
+      eyebrow: "For you",
+      title: "Recommended this week",
+      accent: "gold",
+      sessions: cap(
+        inWeek
+          .filter(
+            (s) =>
+              s.sport_id &&
+              ctx.favoriteSportIds.includes(s.sport_id) &&
+              (ctx.lat == null || (s.distance_km ?? 99) <= 25),
+          )
+          .sort((a, b) => byDistance(a, b) || byStart(a, b)),
+      ),
+    });
+  }
+
+  // Friends Playing This Week — proxy: favorite venues you've played at
+  if (ctx.favoriteVenues.length > 0) {
+    const fav = new Set(ctx.favoriteVenues.map((v) => v.toLowerCase()));
+    push({
+      id: "friends_playing_week",
+      eyebrow: "Familiar faces",
+      title: "Players you've met this week",
+      subtitle: "At venues you've played",
+      accent: "violet",
+      sessions: cap(
+        inWeek
+          .filter((s) => s.venue_name && fav.has(s.venue_name.toLowerCase()))
+          .sort(byStart),
+      ),
+    });
+  }
+
+  // Beginner Sessions This Week
+  push({
+    id: "beginner_week",
+    eyebrow: "Welcoming",
+    title: "Beginner sessions this week",
+    accent: "sky",
+    sessions: cap(
+      inWeek.filter((s) => s.min_skill === "beginner").sort(byStart),
+    ),
+  });
+
+  // Competitive Games This Week (already exists as competitive_week earlier — skip duplicate)
+
+  // Weekday-aware priority nudges: prioritize 2-3 days ahead.
+  // Adds a contextual rail when "weekend is near" (Wed-Fri).
+  if (todayDOW >= 3 && todayDOW <= 5) {
+    push({
+      id: "weekend_incoming",
+      eyebrow: "Weekend incoming",
+      title: "Lock your weekend games",
+      subtitle: "Sat & Sun — going fast",
+      accent: "gold",
+      sessions: cap(
+        inWeek
+          .filter((s) => {
+            const d = startDOW(s);
+            return d === 6 || d === 0;
+          })
+          .sort((a, b) => byPopularity(a, b) || byStart(a, b)),
+      ),
+    });
+  }
 
   return sections;
 }
