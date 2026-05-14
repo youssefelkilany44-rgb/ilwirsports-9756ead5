@@ -100,6 +100,7 @@ function PaymentsConsole() {
       toast.error("Re-analysis failed", { description: e?.message });
     } finally {
       setAnalyzing(null);
+    }
   }
 
   async function clearReview(id: string) {
@@ -115,7 +116,6 @@ function PaymentsConsole() {
       qc.setQueryData(queryKey, prev);
       toast.error("Could not mark reviewed", { description: e?.message });
     }
-  }
   }
 
   const [openThread, setOpenThread] = useState<{ pid: string; name: string } | null>(null);
