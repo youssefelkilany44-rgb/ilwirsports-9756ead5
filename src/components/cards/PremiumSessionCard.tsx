@@ -621,7 +621,7 @@ export function PremiumSessionCard({
               className="text-[10px] font-bold uppercase tracking-[0.2em]"
               style={{ color: full ? "oklch(0.85 0.15 22)" : almostFull ? "var(--gold)" : "var(--card-glow)" }}
             >
-              {full ? "Full — join waitlist" : `${remaining} ${remaining === 1 ? "Slot" : "Slots"} Left`}
+              {full ? labels.fullLabel : `${remaining} ${remaining === 1 ? labels.slotLeftSingular : labels.slotLeftPlural}`}
             </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-muted">
