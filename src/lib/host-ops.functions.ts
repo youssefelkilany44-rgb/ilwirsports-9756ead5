@@ -118,11 +118,11 @@ export const getHostDashboard = createServerFn({ method: "POST" })
       payments,
       attendanceRate,
       noShowCount,
-      recentScans: (scansRes.data ?? []).map((r: any) => ({
+      recentScans: rawScans.map((r: any) => ({
         id: r.id,
         user_id: r.user_id,
         created_at: r.created_at,
-        profile: r.profiles ?? null,
+        profile: r.user_id ? profById.get(r.user_id) ?? null : null,
       })),
       xpFeed: xpRes.data ?? [],
       polls: (pollsRes.data ?? []).map((p: any) => {
