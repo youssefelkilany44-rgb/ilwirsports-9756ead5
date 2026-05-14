@@ -1163,8 +1163,8 @@ function PhotographerChip({ speed = 3.2, intensity = 0.85 }: PhotographerChipCon
         }
       >
         Photo
-        <style>{`@keyframes photo-shine { 0% { background-position: 200% 0; } 100% { background-position: -50% 0; } }`}</style>
       </span>
+      <style>{`@keyframes photo-shine { 0% { background-position: 200% 0; } 100% { background-position: -50% 0; } }`}</style>
     </motion.span>
   );
 }
