@@ -281,50 +281,6 @@ function HomePage() {
         </div>
       </Link>
 
-      {/* Recommended clubs */}
-      <SectionHeader eyebrow="Brotherhood" title="Recommended clubs" />
-      {clubs.length === 0 ? (
-        <div className="mx-5 rounded-3xl border border-border bg-card p-6 text-center">
-          <p className="text-sm text-mist">No clubs yet.</p>
-          <Link
-            to="/clubs/new"
-            className="mt-3 inline-flex rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
-          >
-            Create a club
-          </Link>
-        </div>
-      ) : (
-        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2">
-          {clubs.map((c: any) => (
-            <Link
-              key={c.id}
-              to="/clubs/$clubId"
-              params={{ clubId: c.id }}
-              className="snap-start min-w-[220px] overflow-hidden rounded-3xl border border-border bg-card shadow-elegant transition hover:border-gold/30"
-            >
-              <div className="relative h-24 w-full overflow-hidden bg-graphite">
-                {c.banner_url && (
-                  <img {...imgProps(c.banner_url, { width: 220, quality: 65 })} alt="" className="h-full w-full object-cover opacity-70" />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-card to-transparent" />
-              </div>
-              <div className="-mt-8 flex items-center gap-3 p-4">
-                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-border bg-graphite shadow-elegant">
-                  {c.logo_url && <img {...imgProps(c.logo_url, { width: 56, quality: 70 })} alt="" className="h-full w-full object-cover" />}
-                </div>
-                <div className="min-w-0 flex-1 pt-3">
-                  <p className="truncate font-display text-sm font-bold text-pearl">{c.name}</p>
-                  <p className="text-[11px] text-mist">{c.sports?.name ?? "Club"} · {c.region ?? "—"}</p>
-                  <p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-emerald-glow">
-                    {c.member_count ?? 0} members
-                  </p>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-
       {/* WhatsApp Communities */}
       {whatsapp.length > 0 && (
         <>
