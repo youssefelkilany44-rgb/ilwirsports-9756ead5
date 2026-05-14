@@ -1020,6 +1020,66 @@ function cap(s: string) {
 }
 
 /**
+ * HintBadge — wraps a badge so it shows an explanatory tooltip on
+ * hover (desktop) and on tap (mobile). Uses a controlled Popover so
+ * touch users get the same affordance as mouse users.
+ */
+function HintBadge({ hint, children }: { hint: string; children: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false);
+  const closeT = React.useRef<number | null>(null);
+  const clear = () => {
+    if (closeT.current) {
+      window.clearTimeout(closeT.current);
+      closeT.current = null;
+    }
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={hint}
+          onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            setOpen((v) => !v);
+          }}
+          onPointerEnter={(e) => {
+            if (e.pointerType !== "mouse") return;
+            clear();
+            setOpen(true);
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType !== "mouse") return;
+            clear();
+            closeT.current = window.setTimeout(() => setOpen(false), 120);
+          }}
+          className="inline-flex max-w-full items-center bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)] focus-visible:ring-offset-2 focus-visible:ring-offset-onyx rounded-full"
+        >
+          {children}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="center"
+        sideOffset={6}
+        className="w-auto max-w-[240px] rounded-xl border border-border bg-onyx/95 px-3 py-2 text-[11px] font-medium normal-case tracking-normal text-pearl shadow-elegant backdrop-blur"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {hint}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Same as HintBadge, but for components that already render their own
+ *  interactive element (e.g. AccessChip) — uses a span trigger. */
+function HintWrap({ hint, children }: { hint: string; children: React.ReactNode }) {
+  return <HintBadge hint={hint}>{children as any}</HintBadge>;
+}
+
+
+/**
  * PhotographerChip — flashy 3D-tilting camera badge with a periodic
  * "flash" pulse to telegraph that a photographer will be on-site.
  * Designed to feel premium, satisfying, and attention-grabbing without
