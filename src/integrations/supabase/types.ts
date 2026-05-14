@@ -625,6 +625,66 @@ export type Database = {
         }
         Relationships: []
       }
+      eta_predictions: {
+        Row: {
+          accuracy_days: number | null
+          actual_unlock_date: string | null
+          created_at: string
+          current_level: number
+          current_xp: number
+          id: string
+          per_day_xp: number
+          predicted_eta_days: number
+          predicted_high_days: number | null
+          predicted_low_days: number | null
+          predicted_unlock_date: string
+          recent_days: number
+          recent_xp: number
+          resolved_at: string | null
+          reward_level: number
+          user_id: string
+          velocity_stddev: number | null
+        }
+        Insert: {
+          accuracy_days?: number | null
+          actual_unlock_date?: string | null
+          created_at?: string
+          current_level: number
+          current_xp: number
+          id?: string
+          per_day_xp: number
+          predicted_eta_days: number
+          predicted_high_days?: number | null
+          predicted_low_days?: number | null
+          predicted_unlock_date: string
+          recent_days: number
+          recent_xp: number
+          resolved_at?: string | null
+          reward_level: number
+          user_id: string
+          velocity_stddev?: number | null
+        }
+        Update: {
+          accuracy_days?: number | null
+          actual_unlock_date?: string | null
+          created_at?: string
+          current_level?: number
+          current_xp?: number
+          id?: string
+          per_day_xp?: number
+          predicted_eta_days?: number
+          predicted_high_days?: number | null
+          predicted_low_days?: number | null
+          predicted_unlock_date?: string
+          recent_days?: number
+          recent_xp?: number
+          resolved_at?: string | null
+          reward_level?: number
+          user_id?: string
+          velocity_stddev?: number | null
+        }
+        Relationships: []
+      }
       feature_flag_history: {
         Row: {
           action: string
