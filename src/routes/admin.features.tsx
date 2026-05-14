@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   Home as HomeIcon,
@@ -14,6 +14,11 @@ import {
   Save,
   PowerOff,
   Power,
+  History,
+  CheckCircle2,
+  XCircle,
+  Pencil,
+  Plus,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { FEATURE_KEYS, type FeatureFlag, type FeatureKey } from "@/lib/feature-flags";
@@ -21,6 +26,30 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/admin/features")({
+  head: () => ({ meta: [{ title: "Feature Control · ILWIR Admin" }] }),
+  component: AdminFeaturesPage,
+});
+
+const META: Record<FeatureKey, { label: string; desc: string; Icon: typeof HomeIcon }> = {
+  home: { label: "Home", desc: "Landing feed and discovery surface", Icon: HomeIcon },
+  sessions: { label: "Sessions", desc: "Session browsing and joining", Icon: Calendar },
+  chats: { label: "Chats", desc: "Direct, session and club messaging", Icon: MessageCircle },
+  clubs: { label: "Clubs", desc: "Club directory, membership and rooms", Icon: Shield },
+  store: { label: "Store", desc: "Merchandise catalog and checkout", Icon: ShoppingBag },
+  tournaments: { label: "Tournaments", desc: "Tournament discovery and joining", Icon: Trophy },
+};
+
+type HistoryRow = {
+  id: string;
+  feature_key: string;
+  action: string;
+  changed_by_email: string | null;
+  changed_at: string;
+  previous: any;
+  next: any;
+};
 
 export const Route = createFileRoute("/admin/features")({
   head: () => ({ meta: [{ title: "Feature Control · ILWIR Admin" }] }),
