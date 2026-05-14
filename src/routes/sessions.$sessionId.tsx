@@ -746,6 +746,19 @@ function SessionDetailPageInner() {
               paymentQrUrl={(s as any).payment_qr_url ?? null}
             />
           )}
+          {s.fee_cents > 0 &&
+            myPayment &&
+            (myPayment.status === "pending" ||
+              myPayment.status === "reupload_requested") && (
+              <AwaitingApprovalCard
+                referenceId={myPayment.reference_id ?? null}
+                amountCents={myPayment.amount_cents ?? s.fee_cents}
+                currency={s.currency ?? "MYR"}
+                submittedAt={myPayment.created_at ?? null}
+                queuePosition={queuePosition ?? null}
+                status={myPayment.status}
+              />
+            )}
           <QrAttendancePass sessionId={sessionId} />
         </section>
       )}
