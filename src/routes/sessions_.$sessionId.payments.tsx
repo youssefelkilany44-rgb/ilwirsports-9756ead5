@@ -627,7 +627,15 @@ function PaymentRow({
   analyzing: boolean;
   onOpenThread: () => void;
 }) {
-  const name = row.profiles?.display_name ?? row.profiles?.username ?? "Player";
+  const profile = row.profiles ?? null;
+  const displayName =
+    profile?.display_name?.trim() ||
+    profile?.username?.trim() ||
+    "";
+  const name = displayName || `Player ${String(row.user_id ?? "").slice(0, 6) || "?"}`;
+  const avatarUrl = profile?.avatar_url || null;
+  const initial = (displayName || "?")[0]?.toUpperCase() || "?";
+  const profileMissing = !profile;
   const isUpload = row.method === "upload";
   const suspicious = isSuspicious(row, fee, hashCounts);
   const amount = row.amount_cents != null ? (row.amount_cents / 100).toFixed(2) : null;
