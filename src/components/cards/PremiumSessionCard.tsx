@@ -403,11 +403,11 @@ export function PremiumSessionCard({
             </h3>
             <p className="mt-1 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-mist">
               <span className="inline-flex items-center gap-1">
-                <Calendar className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+                <IconDate className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
                 {fmtDate(s.start_at)}
               </span>
               <span className="inline-flex items-center gap-1">
-                <Clock className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+                <IconTime className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
                 {fmtTime(s.start_at)}
                 {s.end_at ? ` – ${fmtTime(s.end_at)}` : ""}
                 <span className="ml-1 text-[10px] text-mist/60">{formatTimeZone(s.start_at)}</span>
