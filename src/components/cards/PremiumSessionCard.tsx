@@ -698,7 +698,7 @@ export function PremiumSessionCard({
             }}
             aria-label={ctaLabel}
           >
-            {ctaLabel}
+            <span className="inline-flex items-center gap-1.5">{ctaLabel}<IconCta className="h-3.5 w-3.5" /></span>
           </motion.button>
         )}
 
