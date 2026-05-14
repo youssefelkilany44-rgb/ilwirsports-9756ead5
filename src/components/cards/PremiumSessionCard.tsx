@@ -239,13 +239,7 @@ export function PremiumSessionCard({
       ? { bg: "color-mix(in oklab, var(--gold) 18%, transparent)", fg: "var(--gold)" }
       : { bg: "var(--card-soft)", fg: "var(--card-glow)" };
 
-  const statusLabel = full ? "Full" : almostFull ? "Almost full" : isLive ? "Live" : "Open";
   const isPrivateOrClub = s.visibility === "private" || s.visibility === "club";
-  const ctaLabel = full
-    ? "Join Waitlist"
-    : isPrivateOrClub
-      ? "Request to Join"
-      : "+ Join Session";
 
   // UI state ------------------------------------------------------------------
   
@@ -299,7 +293,7 @@ export function PremiumSessionCard({
       style={styleVars}
       data-testid="premium-session-card"
       className={cn(
-        "group relative block cursor-pointer overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)]",
+        "group relative block overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)]",
         variant === "carousel" && "min-w-[300px] snap-start",
         highlighted
           ? "ring-2 ring-[color:var(--card-glow)] [border-color:color-mix(in_oklab,var(--card-glow)_55%,transparent)]"
@@ -669,9 +663,12 @@ export function PremiumSessionCard({
                 ? "0 12px 32px -12px oklch(0.65 0.20 25 / 0.6)"
                 : "0 12px 32px -12px color-mix(in oklab, var(--gold) 60%, transparent)",
             }}
-            aria-label={ctaLabel}
+            aria-label={full ? "Join Waitlist" : isPrivateOrClub ? "Request to Join" : "+ Join Session"}
           >
-            <span className="inline-flex items-center gap-1.5">{ctaLabel}<ArrowRight className="h-3.5 w-3.5" /></span>
+            <span className="inline-flex items-center gap-1.5">
+              {full ? "Join Waitlist" : isPrivateOrClub ? "Request to Join" : "+ Join Session"}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </span>
           </motion.button>
         )}
 
