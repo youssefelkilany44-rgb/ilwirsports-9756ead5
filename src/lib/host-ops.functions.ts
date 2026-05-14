@@ -84,11 +84,12 @@ export const getHostDashboard = createServerFn({ method: "POST" })
       profiles: profById.get(p.user_id) ?? null,
     }));
     const payments = paymentsRes.data ?? [];
+    // Sort each group so participants with complete profile data appear first.
     const grouped = {
-      joined: participants.filter((p: any) => p.status === "joined"),
-      attended: participants.filter((p: any) => p.status === "attended"),
-      waitlist: participants.filter((p: any) => p.status === "waitlist"),
-      cancelled: participants.filter((p: any) => p.status === "cancelled"),
+      joined: sortByProfileCompleteness(participants.filter((p: any) => p.status === "joined")),
+      attended: sortByProfileCompleteness(participants.filter((p: any) => p.status === "attended")),
+      waitlist: sortByProfileCompleteness(participants.filter((p: any) => p.status === "waitlist")),
+      cancelled: sortByProfileCompleteness(participants.filter((p: any) => p.status === "cancelled")),
     };
     const paymentSummary = {
       pending: payments.filter((p: any) => p.status === "pending").length,
