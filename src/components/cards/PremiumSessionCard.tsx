@@ -50,6 +50,7 @@ import { getSportMeta } from "@/lib/allowed-sports";
 import { supabase } from "@/integrations/supabase/client";
 import { computeCapacity, nextBackoffMs } from "@/lib/capacity";
 import { track } from "@/lib/analytics";
+import { useRealtimeChannel } from "@/hooks/use-realtime-channel";
 import { formatDistance, useDistanceStore } from "@/lib/distance";
 import { useGeoStore } from "@/lib/geo";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
