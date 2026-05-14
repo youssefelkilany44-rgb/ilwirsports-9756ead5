@@ -1,9 +1,11 @@
-import { ReactNode } from "react";
+import { ReactNode, useEffect } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { TopBar } from "./TopBar";
 import { BarakahBackdrop } from "@/components/barakah/BarakahBackdrop";
 import { PillarsBackdrop } from "@/components/feature/PillarsBackdrop";
 import { useApp } from "@/lib/store";
+import { useFeatureFlags, FEATURE_KEYS } from "@/lib/feature-flags";
+import { rememberTab } from "@/lib/last-tab";
 import { cn } from "@/lib/utils";
 
 function accentForPath(path: string): string {
@@ -23,6 +25,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const accent = accentForPath(path);
   const isAdmin = accent === "admin";
+  const flags = useFeatureFlags();
+
+  useEffect(() => {
+    const enabledMap = FEATURE_KEYS.reduce<Record<string, boolean>>((acc, k) => {
+      acc[k] = flags[k]?.enabled !== false;
+      return acc;
+    }, {});
+    rememberTab(path, enabledMap);
+  }, [path, flags]);
 
   return (
     <div

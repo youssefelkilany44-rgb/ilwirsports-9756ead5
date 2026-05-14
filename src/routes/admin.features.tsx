@@ -171,30 +171,45 @@ function AdminFeaturesPage() {
     else toast.success(enabled ? "All modules enabled" : "All modules disabled");
   }
 
+  const PAGE_SIZE = 20;
   const [history, setHistory] = useState<HistoryRow[]>([]);
+  const [historyHasMore, setHistoryHasMore] = useState(true);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  async function loadMoreHistory(reset = false) {
+    setHistoryLoading(true);
+    const offset = reset ? 0 : history.length;
+    const { data, error } = await supabase
+      .from("feature_flag_history")
+      .select("*")
+      .order("changed_at", { ascending: false })
+      .range(offset, offset + PAGE_SIZE - 1);
+    setHistoryLoading(false);
+    if (error) {
+      toast.error("Failed to load history");
+      return;
+    }
+    const rows = (data ?? []) as HistoryRow[];
+    setHistory((h) => (reset ? rows : [...h, ...rows]));
+    setHistoryHasMore(rows.length === PAGE_SIZE);
+  }
+
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      const { data } = await supabase
-        .from("feature_flag_history")
-        .select("*")
-        .order("changed_at", { ascending: false })
-        .limit(40);
-      if (alive && data) setHistory(data as HistoryRow[]);
-    })();
+    loadMoreHistory(true);
     const ch = supabase
       .channel("ffh_rt")
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "feature_flag_history" },
-        (payload: any) => setHistory((h) => [payload.new as HistoryRow, ...h].slice(0, 40)),
+        (payload: any) => setHistory((h) => [payload.new as HistoryRow, ...h]),
       )
       .subscribe();
     return () => {
-      alive = false;
       supabase.removeChannel(ch);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
 
   if (loading || !draft) {
     return (
@@ -358,6 +373,90 @@ function AdminFeaturesPage() {
           );
         })}
       </div>
+
+      <section className="mt-10">
+        <header className="mb-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <History className="h-4 w-4 text-emerald-300/70" />
+            <h2 className="font-display text-lg font-bold text-emerald-50">Change history</h2>
+          </div>
+          <span className="text-[11px] uppercase tracking-[0.18em] text-emerald-200/40">
+            {history.length} {history.length === 1 ? "entry" : "entries"}
+          </span>
+        </header>
+
+        {history.length === 0 ? (
+          <p className="rounded-2xl border border-emerald-900/40 bg-black/30 p-6 text-center text-xs text-emerald-200/50">
+            No changes yet. Toggles and edits will appear here.
+          </p>
+        ) : (
+          <ul className="overflow-hidden rounded-2xl border border-emerald-900/40 bg-black/30 backdrop-blur-xl">
+            {history.map((row, i) => {
+              const meta = META[row.feature_key as FeatureKey];
+              const Icon = meta?.Icon ?? Pencil;
+              const ActIcon =
+                row.action === "enable"
+                  ? CheckCircle2
+                  : row.action === "disable"
+                    ? XCircle
+                    : row.action === "create"
+                      ? Plus
+                      : Pencil;
+              const tone =
+                row.action === "enable"
+                  ? "text-emerald-300"
+                  : row.action === "disable"
+                    ? "text-rose-300"
+                    : "text-amber-200";
+              const when = new Date(row.changed_at);
+              return (
+                <li
+                  key={row.id}
+                  className={cn(
+                    "flex items-center gap-3 px-4 py-3 text-sm",
+                    i > 0 && "border-t border-emerald-900/30",
+                  )}
+                >
+                  <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/5 text-emerald-200/80 ring-1 ring-emerald-900/40">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-emerald-50">
+                      <span className="font-semibold">{meta?.label ?? row.feature_key}</span>
+                      <span className="mx-1.5 text-emerald-200/40">·</span>
+                      <span className={cn("font-semibold uppercase tracking-[0.12em] text-[11px]", tone)}>
+                        {row.action}
+                      </span>
+                    </p>
+                    <p className="truncate text-[11px] text-emerald-200/50">
+                      {row.changed_by_email ?? "system"} · {when.toLocaleString()}
+                    </p>
+                  </div>
+                  <ActIcon className={cn("h-4 w-4 shrink-0", tone)} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {historyHasMore && history.length > 0 && (
+          <div className="mt-4 flex justify-center">
+            <button
+              onClick={() => loadMoreHistory(false)}
+              disabled={historyLoading}
+              className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50"
+            >
+              {historyLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <History className="h-3.5 w-3.5" />
+              )}
+              Load more
+            </button>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
+
