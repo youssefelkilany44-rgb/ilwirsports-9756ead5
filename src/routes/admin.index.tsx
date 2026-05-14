@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { getAdminAnalytics } from "@/lib/admin.functions";
+import { getAdminAnalytics, getRecentActivity, type AdminActivityItem } from "@/lib/admin.functions";
 import {
   Users,
   Building2,
