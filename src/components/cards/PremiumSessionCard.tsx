@@ -500,7 +500,7 @@ export function PremiumSessionCard({
               }}
               aria-label="Host is playing in this session"
             >
-              <Shield className="h-2.5 w-2.5" aria-hidden="true" /> Host playing
+              <Crown className="h-2.5 w-2.5" aria-hidden="true" /> Host playing
             </span>
           )}
           {s.photographer === true && <PhotographerChip />}
