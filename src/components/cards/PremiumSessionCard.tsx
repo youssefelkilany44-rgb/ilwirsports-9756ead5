@@ -322,8 +322,8 @@ export function PremiumSessionCard({
   );
 
   // Derived numbers via shared pure helper (unit-tested separately).
-  const cap = computeCapacity({ capacity: s.capacity, joinedCount: liveCount });
-  const { hasCapacity, total, rawTaken, taken, remaining, pct, full, almostFull, oversold } = cap;
+  const capacityState = computeCapacity({ capacity: s.capacity, joinedCount: liveCount });
+  const { hasCapacity, total, rawTaken, taken, remaining, pct, full, almostFull, oversold } = capacityState;
 
   const retrySecondsLeft =
     subStatus === "error" && nextRetryAt !== null
