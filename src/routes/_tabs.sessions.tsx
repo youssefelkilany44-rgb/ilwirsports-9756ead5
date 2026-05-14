@@ -38,6 +38,7 @@ import {
 } from "@/components/sessions/SessionsFilterSheet";
 import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
 import { HostingBadge } from "@/components/sessions/HostingBadge";
+import { PersonalMotivation } from "@/components/PersonalMotivation";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -587,6 +588,8 @@ function SessionsPage() {
       <section className="px-5 pt-5">
         <h1 className="font-display text-3xl font-bold text-pearl">Sessions</h1>
         <p className="mt-1 text-sm text-mist">Find your game. Book a pitch. Bring barakah.</p>
+
+        <PersonalMotivation surface="sessions" className="mt-4" />
 
         {/* Premium glass search + map button */}
         <div className="mt-5 flex items-center gap-2.5">

@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { getIdentity, getAiIdentityPlan, getPlanCompletions, togglePlanItem, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
+import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { cn } from "@/lib/utils";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
@@ -151,6 +152,8 @@ function ProfilePage() {
               <Settings className="h-4 w-4" />
             </Link>
           </div>
+
+          <PersonalMotivation surface="profile" variant="inline" className="mt-4" />
 
           {/* XP rail */}
           <div className="relative mt-5">

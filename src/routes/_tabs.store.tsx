@@ -4,6 +4,7 @@ import { ProductCard } from "@/components/cards/ProductCard";
 import { products } from "@/lib/mock";
 import { Search, ShoppingBag, Heart } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
+import { PersonalMotivation } from "@/components/PersonalMotivation";
 
 export const Route = createFileRoute("/_tabs/store")({
   head: () => ({ meta: [{ title: "Store — ILWIR" }] }),
@@ -29,7 +30,9 @@ function StorePage() {
           </div>
         </div>
 
-        <div className="mt-4 flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5">
+        <PersonalMotivation surface="store" className="mt-4" />
+
+        <div className="mt-3 flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5">
           <Search className="h-4 w-4 text-mist" />
           <input placeholder="Search jerseys, hoodies, accessories" className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none" />
         </div>
