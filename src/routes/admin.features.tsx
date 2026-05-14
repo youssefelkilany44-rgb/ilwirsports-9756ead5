@@ -51,19 +51,7 @@ type HistoryRow = {
   next: any;
 };
 
-export const Route = createFileRoute("/admin/features")({
-  head: () => ({ meta: [{ title: "Feature Control · ILWIR Admin" }] }),
-  component: AdminFeaturesPage,
-});
-
-const META: Record<FeatureKey, { label: string; desc: string; Icon: typeof HomeIcon }> = {
-  home: { label: "Home", desc: "Landing feed and discovery surface", Icon: HomeIcon },
-  sessions: { label: "Sessions", desc: "Session browsing and joining", Icon: Calendar },
-  chats: { label: "Chats", desc: "Direct, session and club messaging", Icon: MessageCircle },
-  clubs: { label: "Clubs", desc: "Club directory, membership and rooms", Icon: Shield },
-  store: { label: "Store", desc: "Merchandise catalog and checkout", Icon: ShoppingBag },
-  tournaments: { label: "Tournaments", desc: "Tournament discovery and joining", Icon: Trophy },
-};
+type Draft = Record<FeatureKey, FeatureFlag>;
 
 type Draft = Record<FeatureKey, FeatureFlag>;
 
