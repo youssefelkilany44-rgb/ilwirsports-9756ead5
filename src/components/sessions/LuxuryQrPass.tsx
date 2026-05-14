@@ -12,6 +12,9 @@ type Props = {
   title: string;
   subtitle?: string;
   holder?: string;
+  /** Per-participant Reference ID (e.g. `KB-0607-K7QM`). Surfaced on the
+   *  pass face so participants can quote it during payment approval. */
+  referenceId?: string | null;
   size?: number;
 };
 
@@ -20,6 +23,7 @@ export function LuxuryQrPass({
   title,
   subtitle,
   holder,
+  referenceId,
   size = 280,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
