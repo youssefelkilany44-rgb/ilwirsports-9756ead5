@@ -239,12 +239,21 @@ export function PremiumSessionCard({
       ? { bg: "color-mix(in oklab, var(--gold) 18%, transparent)", fg: "var(--gold)" }
       : { bg: "var(--card-soft)", fg: "var(--card-glow)" };
 
+  const labels = useCardLabels();
+  const IconDate = useCardIcon("date");
+  const IconTime = useCardIcon("time");
+  const IconLocation = useCardIcon("location");
+  const IconPlayers = useCardIcon("players");
+  const IconHost = useCardIcon("host");
+  const IconAiPick = useCardIcon("aiPick");
+  const IconCta = useCardIcon("cta");
+
   const statusLabel = full ? "Full" : almostFull ? "Almost full" : isLive ? "Live" : "Open";
   const ctaLabel = full
-    ? "Join Waitlist"
+    ? labels.ctaWaitlist
     : s.visibility === "private" || s.visibility === "club"
-      ? "Request to Join"
-      : "+ Join Session";
+      ? labels.ctaRequest
+      : labels.ctaJoin;
 
   // UI state ------------------------------------------------------------------
   
