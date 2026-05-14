@@ -251,6 +251,14 @@ export const submitReceipt = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message);
 
+    // Auto-open the private payment thread with a structured AI notice
+    // addressed to the host. Best-effort — never block submission on this.
+    try {
+      await postPaymentNotice(supabase, row.id, userId);
+    } catch (e) {
+      console.error("[submitReceipt] notice failed:", (e as Error).message);
+    }
+
     if (!verifyOn) return row;
 
     // Fire AI receipt analysis inline (best-effort, ~3-8s).
@@ -267,6 +275,79 @@ export const submitReceipt = createServerFn({ method: "POST" })
       return row;
     }
   });
+
+/**
+ * Build the structured payment notification using only DB-derived values
+ * (no client input is trusted) and post it as a `system` message in the
+ * private payment thread between the participant and the host. Becomes the
+ * official kickoff message for the thread.
+ */
+async function postPaymentNotice(
+  supabase: any,
+  paymentId: string,
+  participantUserId: string,
+) {
+  const { data: pay } = await supabase
+    .from("participant_payments")
+    .select(
+      "id, session_id, user_id, amount_cents, reference_id, sessions:session_id(title, venue_name, start_at, fee_cents, currency, host_id)",
+    )
+    .eq("id", paymentId)
+    .single();
+  if (!pay) return;
+
+  // Skip if a system notice already exists for this thread (re-uploads).
+  const { data: existing } = await supabase
+    .from("payment_messages")
+    .select("id")
+    .eq("session_id", pay.session_id)
+    .eq("participant_id", pay.user_id)
+    .eq("kind", "system")
+    .ilike("body", "Hi%")
+    .limit(1);
+  if (existing && existing.length > 0) return;
+
+  const sess = (pay as any).sessions ?? {};
+  const ids = [participantUserId, sess.host_id].filter(Boolean);
+  const profMap = ids.length
+    ? await fetchProfilesByIds(supabase, ids)
+    : new Map<string, any>();
+  const playerName =
+    profMap.get(participantUserId)?.display_name ||
+    profMap.get(participantUserId)?.username ||
+    "Player";
+  const hostName =
+    profMap.get(sess.host_id)?.display_name ||
+    profMap.get(sess.host_id)?.username ||
+    "Admin";
+
+  const cents = pay.amount_cents ?? sess.fee_cents ?? 0;
+  const amount = (cents / 100).toFixed(2);
+  const currency = sess.currency || "MYR";
+  const dateStr = sess.start_at
+    ? new Date(sess.start_at).toISOString().slice(0, 10)
+    : "TBA";
+
+  const body =
+    `Hi ${hostName}, I've registered and completed payment for this session.\n\n` +
+    `Session: ${sess.title ?? "Session"}\n` +
+    `Venue: ${sess.venue_name ?? "TBA"}\n` +
+    `Date: ${dateStr}\n` +
+    `Player Name: ${playerName}\n` +
+    `Reference ID: ${pay.reference_id ?? "—"}\n` +
+    `Fee Paid: ${currency} ${amount}\n\n` +
+    `My payment receipt has been uploaded successfully inside ILWIR for verification. ` +
+    `Please review and confirm my payment approval when available.\n\n` +
+    `JazakAllahu khair 🤝⚽`;
+
+  await supabase.from("payment_messages").insert({
+    session_id: pay.session_id,
+    participant_id: pay.user_id,
+    sender_id: participantUserId,
+    kind: "system",
+    body,
+  });
+}
 
 /**
  * Internal: AI vision analysis of an uploaded receipt.
