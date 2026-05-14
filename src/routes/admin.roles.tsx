@@ -141,6 +141,8 @@ function AdminRolesPage() {
           >
             <option value="admin">admin</option>
             <option value="super_admin">super_admin</option>
+            <option value="store_manager">store_manager</option>
+            <option value="moderator">moderator</option>
           </select>
           <Button
             disabled={!email || createMut.isPending || grantMut.isPending}
