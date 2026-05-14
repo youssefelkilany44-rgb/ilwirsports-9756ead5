@@ -43,7 +43,6 @@ import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
 import { Route as AdminRolesRouteImport } from './routes/admin.roles'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
-import { Route as AdminRealtimeDebugRouteImport } from './routes/admin.realtime-debug'
 import { Route as AdminQrRouteImport } from './routes/admin.qr'
 import { Route as AdminPermissionsTestRouteImport } from './routes/admin.permissions-test'
 import { Route as AdminPerfRouteImport } from './routes/admin.perf'
@@ -255,11 +254,6 @@ const AdminRolesRoute = AdminRolesRouteImport.update({
 const AdminReportsRoute = AdminReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminRealtimeDebugRoute = AdminRealtimeDebugRouteImport.update({
-  id: '/realtime-debug',
-  path: '/realtime-debug',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminQrRoute = AdminQrRouteImport.update({
@@ -519,7 +513,6 @@ export interface FileRoutesByFullPath {
   '/admin/perf': typeof AdminPerfRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/qr': typeof AdminQrRoute
-  '/admin/realtime-debug': typeof AdminRealtimeDebugRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/shipping': typeof AdminShippingRoute
@@ -596,7 +589,6 @@ export interface FileRoutesByTo {
   '/admin/perf': typeof AdminPerfRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/qr': typeof AdminQrRoute
-  '/admin/realtime-debug': typeof AdminRealtimeDebugRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/shipping': typeof AdminShippingRoute
@@ -676,7 +668,6 @@ export interface FileRoutesById {
   '/admin/perf': typeof AdminPerfRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/qr': typeof AdminQrRoute
-  '/admin/realtime-debug': typeof AdminRealtimeDebugRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/shipping': typeof AdminShippingRoute
@@ -758,7 +749,6 @@ export interface FileRouteTypes {
     | '/admin/perf'
     | '/admin/permissions-test'
     | '/admin/qr'
-    | '/admin/realtime-debug'
     | '/admin/reports'
     | '/admin/roles'
     | '/admin/shipping'
@@ -835,7 +825,6 @@ export interface FileRouteTypes {
     | '/admin/perf'
     | '/admin/permissions-test'
     | '/admin/qr'
-    | '/admin/realtime-debug'
     | '/admin/reports'
     | '/admin/roles'
     | '/admin/shipping'
@@ -914,7 +903,6 @@ export interface FileRouteTypes {
     | '/admin/perf'
     | '/admin/permissions-test'
     | '/admin/qr'
-    | '/admin/realtime-debug'
     | '/admin/reports'
     | '/admin/roles'
     | '/admin/shipping'
@@ -1234,13 +1222,6 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/admin/reports'
       preLoaderRoute: typeof AdminReportsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/realtime-debug': {
-      id: '/admin/realtime-debug'
-      path: '/realtime-debug'
-      fullPath: '/admin/realtime-debug'
-      preLoaderRoute: typeof AdminRealtimeDebugRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/qr': {
@@ -1626,7 +1607,6 @@ interface AdminRouteChildren {
   AdminPerfRoute: typeof AdminPerfRoute
   AdminPermissionsTestRoute: typeof AdminPermissionsTestRoute
   AdminQrRoute: typeof AdminQrRoute
-  AdminRealtimeDebugRoute: typeof AdminRealtimeDebugRoute
   AdminReportsRoute: typeof AdminReportsRoute
   AdminRolesRoute: typeof AdminRolesRoute
   AdminShippingRoute: typeof AdminShippingRoute
@@ -1650,7 +1630,6 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPerfRoute: AdminPerfRoute,
   AdminPermissionsTestRoute: AdminPermissionsTestRoute,
   AdminQrRoute: AdminQrRoute,
-  AdminRealtimeDebugRoute: AdminRealtimeDebugRoute,
   AdminReportsRoute: AdminReportsRoute,
   AdminRolesRoute: AdminRolesRoute,
   AdminShippingRoute: AdminShippingRoute,

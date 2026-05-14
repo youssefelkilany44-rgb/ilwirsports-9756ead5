@@ -16,7 +16,6 @@ import { isAuthError } from "@/lib/query-client";
 import { logQueryError } from "@/lib/query-logger";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
-import { DiscoveryFeed, DiscoveryEmptyHint } from "@/components/discovery/DiscoveryFeed";
 import {
   CheckCircle2,
   Trophy,
@@ -237,8 +236,25 @@ function HomePage() {
         ))}
       </section>
 
-      {/* Smart discovery rails — replaces the static "Sessions tonight" carousel */}
-      {sessions.length === 0 ? <DiscoveryEmptyHint /> : <DiscoveryFeed />}
+      {/* Nearby sessions */}
+      <SectionHeader eyebrow="Nearby" title="Sessions tonight" />
+      {sessions.length === 0 ? (
+        <div className="mx-5 rounded-3xl border border-border bg-card p-6 text-center">
+          <p className="text-sm text-mist">No upcoming sessions yet.</p>
+          <Link
+            to="/sessions/new"
+            className="mt-3 inline-flex rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+          >
+            Host a session
+          </Link>
+        </div>
+      ) : (
+        <div className="flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-5 pb-2">
+          {sessions.map((s: any) => (
+            <PremiumSessionCard key={s.id} s={s} variant="carousel" />
+          ))}
+        </div>
+      )}
 
       {/* Tournament highlight */}
       <Link

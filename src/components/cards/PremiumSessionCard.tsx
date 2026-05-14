@@ -54,7 +54,6 @@ import { formatDistance, useDistanceStore } from "@/lib/distance";
 import { useGeoStore } from "@/lib/geo";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
-import { subscribeSessionCapacity } from "@/lib/session-capacity-realtime";
 
 export type PremiumSession = {
   id: string;
@@ -264,28 +263,36 @@ export function PremiumSessionCard({
     // Always fetch a fresh count on mount/refresh — don't trust stale props.
     fetchCount();
 
-    const unsubscribe = subscribeSessionCapacity(s.id, {
-      onChange: () => {
-        if (!cancelled) fetchCount();
-      },
-      onStatus: (status, reason) => {
+    const ch = supabase
+      .channel(`sp:${s.id}:${refreshNonce}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "session_participants", filter: `session_id=eq.${s.id}` },
+        () => {
+          if (!cancelled) fetchCount();
+        },
+      )
+      .subscribe((status) => {
         if (cancelled) return;
-        if (status === "live") {
+        if (status === "SUBSCRIBED") {
           setSubStatus("live");
           setCapError(null);
           setRetryAttempt(0);
           setNextRetryAt(null);
           reportSub("live");
-        } else if (status === "error") {
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
           setSubStatus("error");
           setCapError("Live updates disconnected");
-          reportSub("error", reason ? { reason } : undefined);
+          reportSub("error", { reason: status });
         }
-      },
-    });
+      });
     return () => {
       cancelled = true;
-      unsubscribe();
+      supabase.removeChannel(ch);
     };
   }, [s.id, refreshNonce, fetchCount, reportSub, retryAttempt]);
 
@@ -316,21 +323,6 @@ export function PremiumSessionCard({
     const t = window.setInterval(() => forceTick((n) => n + 1), 1000);
     return () => window.clearInterval(t);
   }, [subStatus, nextRetryAt]);
-
-  // Polling fallback: while the realtime subscription is in an error state,
-  // poll the participant count on an interval so the capacity row keeps
-  // updating even without push events. Stops as soon as we recover to "live".
-  React.useEffect(() => {
-    if (subStatus !== "error") return;
-    track("session_card.capacity_polling_started", { session_id: s.id });
-    const interval = window.setInterval(() => {
-      fetchCount();
-    }, 10_000);
-    return () => {
-      window.clearInterval(interval);
-      track("session_card.capacity_polling_stopped", { session_id: s.id });
-    };
-  }, [subStatus, fetchCount, s.id]);
 
   const handleRefreshCapacity = React.useCallback(
     (e: React.MouseEvent) => {
