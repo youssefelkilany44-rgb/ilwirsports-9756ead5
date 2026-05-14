@@ -1,0 +1,340 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+async function assertAdmin(supabase: any, userId: string) {
+  const { data, error } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  const roles = (data ?? []).map((r: any) => r.role);
+  if (!roles.some((r: string) => r === "admin" || r === "super_admin" || r === "store_manager")) {
+    throw new Error("Admin access required");
+  }
+}
+
+// ============ STOREFRONT (admin sees drafts + published) ============
+
+export const getPreviewStorefront = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    const [products, collections, sections] = await Promise.all([
+      supabaseAdmin
+        .from("products")
+        .select(
+          "id, slug, title, description, price_cents, currency, status, is_active, product_images(url, position), product_variants(id, size, color, stock, price_cents)",
+        )
+        .neq("status", "archived")
+        .order("created_at", { ascending: false }),
+      supabaseAdmin
+        .from("store_collections")
+        .select("*")
+        .neq("status", "archived")
+        .order("sort", { ascending: true }),
+      supabaseAdmin
+        .from("store_homepage_sections")
+        .select("*")
+        .neq("status", "archived")
+        .order("sort", { ascending: true }),
+    ]);
+
+    if (products.error) throw new Error(products.error.message);
+    if (collections.error) throw new Error(collections.error.message);
+    if (sections.error) throw new Error(sections.error.message);
+
+    return {
+      products: products.data ?? [],
+      collections: collections.data ?? [],
+      sections: sections.data ?? [],
+    };
+  });
+
+export const getPreviewProduct = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { slug: string }) =>
+    z.object({ slug: z.string().min(1).max(120) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { data: product, error } = await supabaseAdmin
+      .from("products")
+      .select("*, product_images(*), product_variants(*)")
+      .eq("slug", data.slug)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!product) throw new Error("Product not found");
+    return product;
+  });
+
+// ============ SANDBOX CART ============
+
+async function ensurePreviewCart(userId: string) {
+  const { data: existing } = await supabaseAdmin
+    .from("preview_carts")
+    .select("id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (existing) return existing.id as string;
+  const { data: created, error } = await supabaseAdmin
+    .from("preview_carts")
+    .insert({ user_id: userId })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return created.id as string;
+}
+
+export const getPreviewCart = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const cartId = await ensurePreviewCart(userId);
+    const { data, error } = await supabaseAdmin
+      .from("preview_cart_items")
+      .select(
+        "id, quantity, variant_id, product_variants:variant_id(id, size, color, price_cents, stock, products:product_id(id, slug, title, price_cents, currency, product_images(url, position)))",
+      )
+      .eq("cart_id", cartId);
+    if (error) throw new Error(error.message);
+    const items = (data ?? []).map((it: any) => {
+      const variant = it.product_variants;
+      const product = variant?.products;
+      const unit = variant?.price_cents ?? product?.price_cents ?? 0;
+      return {
+        id: it.id,
+        quantity: it.quantity,
+        variant_id: it.variant_id,
+        unit_price_cents: unit,
+        line_cents: unit * it.quantity,
+        variant: { size: variant?.size, color: variant?.color, stock: variant?.stock },
+        product: {
+          id: product?.id,
+          slug: product?.slug,
+          title: product?.title,
+          currency: product?.currency ?? "MYR",
+          image_url:
+            (product?.product_images ?? []).sort((a: any, b: any) => a.position - b.position)[0]
+              ?.url ?? null,
+        },
+      };
+    });
+    const subtotal = items.reduce((s, it) => s + it.line_cents, 0);
+    return { cart_id: cartId, items, subtotal_cents: subtotal };
+  });
+
+export const addPreviewCartItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z
+      .object({ variant_id: z.string().uuid(), quantity: z.number().int().min(1).max(20).default(1) })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const cartId = await ensurePreviewCart(userId);
+    const { data: existing } = await supabaseAdmin
+      .from("preview_cart_items")
+      .select("id, quantity")
+      .eq("cart_id", cartId)
+      .eq("variant_id", data.variant_id)
+      .maybeSingle();
+    if (existing) {
+      const { error } = await supabaseAdmin
+        .from("preview_cart_items")
+        .update({ quantity: existing.quantity + data.quantity })
+        .eq("id", existing.id);
+      if (error) throw new Error(error.message);
+    } else {
+      const { error } = await supabaseAdmin
+        .from("preview_cart_items")
+        .insert({ cart_id: cartId, variant_id: data.variant_id, quantity: data.quantity });
+      if (error) throw new Error(error.message);
+    }
+    return { ok: true };
+  });
+
+export const updatePreviewCartItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z.object({ id: z.string().uuid(), quantity: z.number().int().min(0).max(20) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    if (data.quantity === 0) {
+      const { error } = await supabaseAdmin.from("preview_cart_items").delete().eq("id", data.id);
+      if (error) throw new Error(error.message);
+    } else {
+      const { error } = await supabaseAdmin
+        .from("preview_cart_items")
+        .update({ quantity: data.quantity })
+        .eq("id", data.id);
+      if (error) throw new Error(error.message);
+    }
+    return { ok: true };
+  });
+
+export const clearPreviewCart = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const cartId = await ensurePreviewCart(userId);
+    const { error } = await supabaseAdmin.from("preview_cart_items").delete().eq("cart_id", cartId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ============ SANDBOX CHECKOUT ============
+
+const shippingSchema = z.object({
+  shipping_name: z.string().min(1).max(120),
+  shipping_phone: z.string().min(3).max(40),
+  shipping_address: z.string().min(3).max(240),
+  shipping_city: z.string().min(1).max(120),
+  shipping_postcode: z.string().min(2).max(20),
+  shipping_country: z.string().min(2).max(40).default("MY"),
+  notes: z.string().max(500).optional(),
+});
+
+export const createPreviewCheckout = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    shippingSchema
+      .extend({
+        payment_method: z.enum(["hitpay_card", "hitpay_duitnow", "manual"]).default("hitpay_card"),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const cartId = await ensurePreviewCart(userId);
+
+    const { data: items, error: itemsErr } = await supabaseAdmin
+      .from("preview_cart_items")
+      .select(
+        "quantity, variant_id, product_variants:variant_id(price_cents, size, color, products:product_id(title, price_cents, currency))",
+      )
+      .eq("cart_id", cartId);
+    if (itemsErr) throw new Error(itemsErr.message);
+    if (!items || items.length === 0) throw new Error("Cart is empty");
+
+    const lineItems = items.map((it: any) => {
+      const variant = it.product_variants;
+      const product = variant?.products;
+      const unit = variant?.price_cents ?? product?.price_cents ?? 0;
+      const variantLabel = [variant?.size, variant?.color].filter(Boolean).join(" / ") || null;
+      return {
+        variant_id: it.variant_id,
+        quantity: it.quantity,
+        unit_price_cents: unit,
+        product_title: product?.title ?? "Item",
+        variant_label: variantLabel,
+      };
+    });
+
+    const subtotal = lineItems.reduce((s, it) => s + it.unit_price_cents * it.quantity, 0);
+    const shipping = subtotal >= 25000 ? 0 : 1500; // simple rule for sandbox
+    const total = subtotal + shipping;
+
+    const { data: order, error: orderErr } = await supabaseAdmin
+      .from("preview_orders")
+      .insert({
+        user_id: userId,
+        status: "pending",
+        subtotal_cents: subtotal,
+        shipping_cents: shipping,
+        total_cents: total,
+        currency: "MYR",
+        payment_method: data.payment_method,
+        shipping_name: data.shipping_name,
+        shipping_phone: data.shipping_phone,
+        shipping_address: data.shipping_address,
+        shipping_city: data.shipping_city,
+        shipping_postcode: data.shipping_postcode,
+        shipping_country: data.shipping_country,
+        notes: data.notes ?? null,
+      })
+      .select()
+      .single();
+    if (orderErr) throw new Error(orderErr.message);
+
+    const itemRows = lineItems.map((li) => ({ ...li, order_id: order.id }));
+    const { error: itemsInsErr } = await supabaseAdmin
+      .from("preview_order_items")
+      .insert(itemRows);
+    if (itemsInsErr) throw new Error(itemsInsErr.message);
+
+    // Clear sandbox cart
+    await supabaseAdmin.from("preview_cart_items").delete().eq("cart_id", cartId);
+
+    return { order_id: order.id, total_cents: total, currency: "MYR" };
+  });
+
+export const getPreviewOrder = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { data: order, error } = await supabaseAdmin
+      .from("preview_orders")
+      .select("*, preview_order_items(*)")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!order) throw new Error("Order not found");
+    return order;
+  });
+
+// ============ SIMULATED HITPAY TERMINAL ============
+
+export const simulatePreviewPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z
+      .object({
+        order_id: z.string().uuid(),
+        outcome: z.enum(["success", "failure"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    const { data: order, error: getErr } = await supabaseAdmin
+      .from("preview_orders")
+      .select("id, user_id, status")
+      .eq("id", data.order_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (getErr) throw new Error(getErr.message);
+    if (!order) throw new Error("Order not found");
+    if (order.status !== "pending") {
+      return { ok: true, status: order.status };
+    }
+
+    const newStatus = data.outcome === "success" ? "paid" : "failed";
+    const { error: updErr } = await supabaseAdmin
+      .from("preview_orders")
+      .update({
+        status: newStatus,
+        payment_outcome: data.outcome,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", order.id);
+    if (updErr) throw new Error(updErr.message);
+
+    return { ok: true, status: newStatus, simulated: true, provider: "hitpay" };
+  });
