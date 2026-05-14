@@ -1,11 +1,17 @@
 /**
- * Server-side profile attachment helper with a short TTL in-memory cache.
+ * Server-side profile attachment helper with a bounded TTL + LRU in-memory cache.
  *
  * Centralises profile lookups by user id so repeated requests within the
  * same session (e.g. payments console + host dashboard navigations) don't
  * re-fetch the same `profiles` rows. Also provides a stable sort that
  * prioritises users with complete profile data (display name + avatar)
  * for a better host experience.
+ *
+ * Safeguards:
+ *  - TTL_MS: stale entries are treated as misses and evicted on touch.
+ *  - MAX_ENTRIES: hard cap; the oldest (LRU) entry is evicted on insert.
+ *  - getProfileCacheStats(): lightweight counters for hits/misses/evictions
+ *    so we can log/observe cache behaviour under heavy use.
  *
  * Server-only — never import from client code.
  */
@@ -18,10 +24,48 @@ type Profile = {
 };
 
 const TTL_MS = 60_000; // 1 minute — long enough to dedupe page navigations
+const MAX_ENTRIES = 5_000; // hard cap to prevent unbounded growth
+// Map preserves insertion order → re-insert on access for LRU semantics.
 const cache = new Map<string, { p: Profile | null; at: number }>();
+
+const stats = {
+  hits: 0,
+  misses: 0,
+  evictionsTtl: 0,
+  evictionsLru: 0,
+  invalidations: 0,
+  flushes: 0,
+};
 
 function fresh(at: number) {
   return Date.now() - at < TTL_MS;
+}
+
+function touch(id: string, entry: { p: Profile | null; at: number }) {
+  // Move to most-recently-used position.
+  cache.delete(id);
+  cache.set(id, entry);
+}
+
+function setWithCap(id: string, p: Profile | null) {
+  if (cache.has(id)) cache.delete(id);
+  cache.set(id, { p, at: Date.now() });
+  while (cache.size > MAX_ENTRIES) {
+    const oldest = cache.keys().next().value as string | undefined;
+    if (!oldest) break;
+    cache.delete(oldest);
+    stats.evictionsLru++;
+  }
+}
+
+function logStatsThrottled() {
+  // Cheap observability hook — log at coarse intervals so heavy traffic
+  // doesn't flood server logs. ~every 500 lookups.
+  const total = stats.hits + stats.misses;
+  if (total > 0 && total % 500 === 0) {
+    // eslint-disable-next-line no-console
+    console.log("[profile-cache]", { size: cache.size, ...stats });
+  }
 }
 
 export async function fetchProfilesByIds(
@@ -37,8 +81,15 @@ export async function fetchProfilesByIds(
   for (const id of ids) {
     const hit = cache.get(id);
     if (hit && fresh(hit.at)) {
+      stats.hits++;
+      touch(id, hit);
       out.set(id, hit.p);
     } else {
+      if (hit) {
+        cache.delete(id);
+        stats.evictionsTtl++;
+      }
+      stats.misses++;
       missing.push(id);
     }
   }
@@ -54,11 +105,12 @@ export async function fetchProfilesByIds(
     );
     for (const id of missing) {
       const p = byId.get(id) ?? null;
-      cache.set(id, { p, at: Date.now() });
+      setWithCap(id, p);
       out.set(id, p);
     }
   }
 
+  logStatsThrottled();
   return out;
 }
 
@@ -94,6 +146,7 @@ export function invalidateProfileCache(
   for (const id of userIds) {
     if (typeof id === "string" && id && cache.delete(id)) removed++;
   }
+  stats.invalidations += removed;
   return removed;
 }
 
@@ -101,5 +154,22 @@ export function invalidateProfileCache(
 export function invalidateAllProfiles(): number {
   const n = cache.size;
   cache.clear();
+  stats.flushes++;
   return n;
+}
+
+/** Observability: snapshot of current cache stats + size + caps. */
+export function getProfileCacheStats() {
+  return { size: cache.size, maxEntries: MAX_ENTRIES, ttlMs: TTL_MS, ...stats };
+}
+
+/** Test-only: reset cache + stats so tests start from a clean slate. */
+export function __resetProfileCacheForTests() {
+  cache.clear();
+  stats.hits = 0;
+  stats.misses = 0;
+  stats.evictionsTtl = 0;
+  stats.evictionsLru = 0;
+  stats.invalidations = 0;
+  stats.flushes = 0;
 }
