@@ -872,6 +872,7 @@ export type Database = {
           receipt_ocr_status: string
           receipt_path: string | null
           receipt_url: string | null
+          reference_id: string | null
           refund_amount_cents: number | null
           refund_reason: string | null
           refunded_at: string | null
@@ -901,6 +902,7 @@ export type Database = {
           receipt_ocr_status?: string
           receipt_path?: string | null
           receipt_url?: string | null
+          reference_id?: string | null
           refund_amount_cents?: number | null
           refund_reason?: string | null
           refunded_at?: string | null
@@ -930,6 +932,7 @@ export type Database = {
           receipt_ocr_status?: string
           receipt_path?: string | null
           receipt_url?: string | null
+          reference_id?: string | null
           refund_amount_cents?: number | null
           refund_reason?: string | null
           refunded_at?: string | null
@@ -1840,22 +1843,31 @@ export type Database = {
       }
       session_participants: {
         Row: {
+          confirmed_at: string | null
           id: string
           joined_at: string
+          last_payment_id: string | null
+          reference_id: string | null
           session_id: string
           status: Database["public"]["Enums"]["participant_status"]
           user_id: string
         }
         Insert: {
+          confirmed_at?: string | null
           id?: string
           joined_at?: string
+          last_payment_id?: string | null
+          reference_id?: string | null
           session_id: string
           status?: Database["public"]["Enums"]["participant_status"]
           user_id: string
         }
         Update: {
+          confirmed_at?: string | null
           id?: string
           joined_at?: string
+          last_payment_id?: string | null
+          reference_id?: string | null
           session_id?: string
           status?: Database["public"]["Enums"]["participant_status"]
           user_id?: string
@@ -2859,6 +2871,10 @@ export type Database = {
           _type: string
           _user_id: string
         }
+        Returns: string
+      }
+      gen_participant_reference: {
+        Args: { _session_id: string }
         Returns: string
       }
       get_session_by_invite_token: {
