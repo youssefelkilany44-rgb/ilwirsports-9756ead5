@@ -481,6 +481,26 @@ export function PremiumSessionCard({
         }}
       />
 
+      {!isPast && !reduce && swipeProgress > 0 && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4"
+          style={{ opacity: swipeProgress }}
+        >
+          <span
+            className="grid h-10 w-10 place-items-center rounded-full"
+            style={{
+              background: "linear-gradient(135deg, var(--card-core), var(--card-glow))",
+              color: "oklch(0.14 0.02 160)",
+              transform: `scale(${0.8 + swipeProgress * 0.4})`,
+              boxShadow: `0 0 ${20 * swipeProgress}px color-mix(in oklab, var(--card-glow) 60%, transparent)`,
+            }}
+          >
+            <ArrowRight className="h-5 w-5" />
+          </span>
+        </div>
+      )}
+
       <div className="relative p-3.5">
         {/* Header row: medallion + title block + slots pill */}
         <div className="flex items-start gap-2.5">
