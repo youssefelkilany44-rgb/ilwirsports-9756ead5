@@ -19,6 +19,7 @@ import { useGeoStore } from "@/lib/geo";
 import { buildSmartSections } from "@/lib/smart-sections";
 import { SmartSection, useTickEveryMinute } from "@/components/home/SmartSection";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import {
   CheckCircle2,
