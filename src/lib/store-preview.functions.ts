@@ -15,13 +15,103 @@ async function assertAdmin(supabase: any, userId: string) {
   }
 }
 
-// ============ STOREFRONT (admin sees drafts + published) ============
+// ============ PREVIEW VERSION PREF ============
+
+async function getPinnedVersion(userId: string) {
+  const { data: pref } = await supabaseAdmin
+    .from("admin_preview_prefs")
+    .select("preview_version_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!pref?.preview_version_id) return null;
+  const { data: ver } = await supabaseAdmin
+    .from("store_versions")
+    .select("id, label, snapshot, created_at")
+    .eq("id", pref.preview_version_id)
+    .maybeSingle();
+  return ver ?? null;
+}
+
+export const getPreviewVersionPref = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const ver = await getPinnedVersion(userId);
+    return {
+      pinned: ver
+        ? { id: ver.id, label: ver.label, created_at: ver.created_at }
+        : null,
+    };
+  });
+
+export const setPreviewVersionPref = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z.object({ version_id: z.string().uuid().nullable() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { error } = await supabaseAdmin
+      .from("admin_preview_prefs")
+      .upsert({
+        user_id: userId,
+        preview_version_id: data.version_id,
+        updated_at: new Date().toISOString(),
+      });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ============ STOREFRONT (admin sees drafts + published, OR pinned snapshot) ============
 
 export const getPreviewStorefront = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
+
+    const ver = await getPinnedVersion(userId);
+    if (ver?.snapshot) {
+      const snap: any = ver.snapshot;
+      const imagesByProduct = new Map<string, any[]>();
+      for (const img of snap.images ?? []) {
+        const arr = imagesByProduct.get(img.product_id) ?? [];
+        arr.push({ url: img.url, position: img.position ?? 0 });
+        imagesByProduct.set(img.product_id, arr);
+      }
+      const variantsByProduct = new Map<string, any[]>();
+      for (const v of snap.variants ?? []) {
+        const arr = variantsByProduct.get(v.product_id) ?? [];
+        arr.push({
+          id: v.id,
+          size: v.size,
+          color: v.color,
+          stock: v.stock,
+          price_cents: v.price_cents,
+        });
+        variantsByProduct.set(v.product_id, arr);
+      }
+      const products = (snap.products ?? []).map((p: any) => ({
+        id: p.id,
+        slug: p.slug,
+        title: p.title,
+        description: p.description,
+        price_cents: p.price_cents,
+        currency: p.currency,
+        status: p.status,
+        is_active: p.is_active,
+        product_images: imagesByProduct.get(p.id) ?? [],
+        product_variants: variantsByProduct.get(p.id) ?? [],
+      }));
+      return {
+        products,
+        collections: snap.collections ?? [],
+        sections: snap.sections ?? [],
+        pinned_version: { id: ver.id, label: ver.label },
+      };
+    }
 
     const [products, collections, sections] = await Promise.all([
       supabaseAdmin
@@ -51,6 +141,7 @@ export const getPreviewStorefront = createServerFn({ method: "GET" })
       products: products.data ?? [],
       collections: collections.data ?? [],
       sections: sections.data ?? [],
+      pinned_version: null as any,
     };
   });
 
@@ -62,6 +153,19 @@ export const getPreviewProduct = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
+
+    const ver = await getPinnedVersion(userId);
+    if (ver?.snapshot) {
+      const snap: any = ver.snapshot;
+      const product = (snap.products ?? []).find((p: any) => p.slug === data.slug);
+      if (!product) throw new Error("Product not found in pinned version");
+      const product_images = (snap.images ?? []).filter((i: any) => i.product_id === product.id);
+      const product_variants = (snap.variants ?? []).filter(
+        (v: any) => v.product_id === product.id,
+      );
+      return { ...product, product_images, product_variants };
+    }
+
     const { data: product, error } = await supabaseAdmin
       .from("products")
       .select("*, product_images(*), product_variants(*)")
