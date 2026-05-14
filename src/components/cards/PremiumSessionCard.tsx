@@ -104,6 +104,22 @@ const TONE: Record<Tone, { core: string; glow: string; soft: string; ink: string
   lime:    { core: "oklch(0.80 0.18 130)", glow: "oklch(0.88 0.18 130)", soft: "oklch(0.85 0.18 130 / 0.18)", ink: "oklch(0.18 0.02 130)" },
 };
 
+// Sport-specific visual personality applied on top of the unified ILWIR
+// base style. Tweaks glow intensity, CTA pulse tempo and a subtle accent
+// flag (neon = futsal, bold = basketball, light = badminton, energetic =
+// football). All other sports fall back to the calm default.
+type Personality = {
+  glow: number; // multiplier for outer card glow
+  pulseDur: number; // CTA arrow halo duration (s)
+  accent?: "neon" | "bold" | "light" | "energetic";
+};
+const SPORT_PERSONALITY: Record<string, Personality> = {
+  Football:   { glow: 1.25, pulseDur: 1.4, accent: "energetic" },
+  Basketball: { glow: 1.45, pulseDur: 1.6, accent: "bold" },
+  Badminton:  { glow: 0.7,  pulseDur: 2.4, accent: "light" },
+  Futsal:     { glow: 1.6,  pulseDur: 1.15, accent: "neon" },
+};
+
 const SPORT_MOTION: Record<string, Variants> = {
   Football:        { idle: { rotate: 0 },  hover: { rotate: 360, transition: { duration: 1.4, ease: "easeInOut" } } },
   Futsal:          { idle: { rotate: 0 },  hover: { rotate: -360, transition: { duration: 1.2, ease: "easeInOut" } } },
@@ -161,6 +177,8 @@ export function PremiumSessionCard({
   const palette = TONE[tone];
   const emoji = meta?.emoji ?? "🏆";
   const sportVariants = SPORT_MOTION[sportName];
+  const persona: Personality = SPORT_PERSONALITY[sportName] ?? { glow: 1, pulseDur: 1.8 };
+  const [swipeProgress, setSwipeProgress] = React.useState(0);
 
   // Distance preferences + GPS area for the right-aligned distance pill.
   const distUnit = useDistanceStore((s) => s.unit);
@@ -415,10 +433,29 @@ export function PremiumSessionCard({
       animate="idle"
       whileTap={tap}
       transition={transitions.spring}
-      style={styleVars}
+      style={{
+        ...styleVars,
+        boxShadow: persona.glow > 1
+          ? `0 ${10 * persona.glow}px ${28 * persona.glow}px -18px color-mix(in oklab, var(--card-glow) ${Math.round(40 * persona.glow)}%, transparent)`
+          : undefined,
+      }}
       data-testid="premium-session-card"
+      data-sport-accent={persona.accent ?? "calm"}
+      drag={!isPast && !reduce ? "x" : false}
+      dragConstraints={{ left: 0, right: 0 }}
+      dragElastic={{ left: 0, right: 0.45, top: 0, bottom: 0 }}
+      dragSnapToOrigin
+      onDrag={(_, info) => {
+        if (info.offset.x > 0) setSwipeProgress(Math.min(1, info.offset.x / 100));
+      }}
+      onDragEnd={(_, info) => {
+        setSwipeProgress(0);
+        if (info.offset.x > 70 || info.velocity.x > 500) open();
+      }}
       className={cn(
-        "group relative block overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)]",
+        "group relative block overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-within:ring-2 focus-within:ring-[color:var(--card-glow)] focus-within:ring-offset-2 focus-within:ring-offset-background",
+        !isPast && !reduce && "touch-pan-y cursor-grab active:cursor-grabbing",
+        persona.accent === "neon" && "[--card-glow-boost:1.4]",
         variant === "carousel" && "min-w-[300px] snap-start",
         highlighted
           ? "ring-2 ring-[color:var(--card-glow)] [border-color:color-mix(in_oklab,var(--card-glow)_55%,transparent)]"
@@ -443,6 +480,26 @@ export function PremiumSessionCard({
           filter: "blur(20px)",
         }}
       />
+
+      {!isPast && !reduce && swipeProgress > 0 && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4"
+          style={{ opacity: swipeProgress }}
+        >
+          <span
+            className="grid h-10 w-10 place-items-center rounded-full"
+            style={{
+              background: "linear-gradient(135deg, var(--card-core), var(--card-glow))",
+              color: "oklch(0.14 0.02 160)",
+              transform: `scale(${0.8 + swipeProgress * 0.4})`,
+              boxShadow: `0 0 ${20 * swipeProgress}px color-mix(in oklab, var(--card-glow) 60%, transparent)`,
+            }}
+          >
+            <ArrowRight className="h-5 w-5" />
+          </span>
+        </div>
+      )}
 
       <div className="relative p-3.5">
         {/* Header row: medallion + title block + slots pill */}
@@ -660,9 +717,10 @@ export function PremiumSessionCard({
           {chipList.map((c) => (
             <span
               key={c.label}
+              title={c.label}
               data-testid={c.label && /^(\d+v\d+)$/i.test(c.label) ? "card-play-format" : undefined}
               className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]",
+                "inline-flex max-w-[160px] items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]",
                 c.tone === "skill" && "bg-gold/12 text-gold",
                 c.tone === "gender" && "bg-[var(--card-soft)] text-[color:var(--card-glow)]",
                 c.tone === "template" && "border border-border bg-[var(--surface-glass)] text-pearl/85",
@@ -670,9 +728,9 @@ export function PremiumSessionCard({
                 (!c.tone || c.tone === "muted") && "border border-border bg-[var(--surface-glass)] text-mist",
               )}
             >
-              {c.tone === "skill" && <Flame className="h-2.5 w-2.5" />}
-              {c.tone === "host" && <Crown className="h-2.5 w-2.5" />}
-              {c.label}
+              {c.tone === "skill" && <Flame className="h-2.5 w-2.5 shrink-0" />}
+              {c.tone === "host" && <Crown className="h-2.5 w-2.5 shrink-0" />}
+              <span className="truncate">{c.label}</span>
             </span>
           ))}
         </div>
@@ -846,8 +904,15 @@ export function PremiumSessionCard({
             whileHover={reduce ? undefined : { x: 2 }}
             whileTap={{ scale: 0.97 }}
             transition={transitions.spring}
-            aria-label={full ? "Join Waitlist" : isPrivateOrClub ? "Request to Join" : "Join Session"}
-            className="group/cta relative mt-3 flex w-full items-center justify-between gap-3 overflow-hidden rounded-2xl px-3 py-2 text-left"
+            aria-label={
+              full
+                ? `Join waitlist for ${s.title}`
+                : isPrivateOrClub
+                  ? `Request to join ${s.title}`
+                  : `View and join ${s.title}`
+            }
+            aria-describedby={`cta-hint-${s.id}`}
+            className="group/cta relative mt-3 flex w-full items-center justify-between gap-3 overflow-hidden rounded-2xl px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             style={{
               background:
                 "linear-gradient(90deg, color-mix(in oklab, var(--card-core) 12%, transparent) 0%, color-mix(in oklab, var(--card-glow) 6%, transparent) 100%)",
@@ -855,9 +920,12 @@ export function PremiumSessionCard({
                 "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 24%, transparent)",
             }}
           >
+            <span id={`cta-hint-${s.id}`} className="sr-only">
+              Tap or swipe right on the card to open this session.
+            </span>
             <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
               <span
-                className="absolute -inset-y-2 -left-1/3 w-1/3 -skew-x-12 opacity-0 transition-all duration-700 group-hover/cta:left-[110%] group-hover/cta:opacity-100"
+                className="absolute -inset-y-2 -left-1/3 w-1/3 -skew-x-12 opacity-0 transition-all duration-700 group-hover/cta:left-[110%] group-hover/cta:opacity-100 motion-reduce:hidden"
                 style={{
                   background:
                     "linear-gradient(90deg, transparent, color-mix(in oklab, var(--card-glow) 35%, transparent), transparent)",
@@ -889,12 +957,12 @@ export function PremiumSessionCard({
                   ? undefined
                   : {
                       boxShadow: [
-                        "0 0 0 0 color-mix(in oklab, var(--card-glow) 50%, transparent)",
+                        `0 0 0 0 color-mix(in oklab, var(--card-glow) ${Math.round(50 * persona.glow)}%, transparent)`,
                         "0 0 0 10px color-mix(in oklab, var(--card-glow) 0%, transparent)",
                       ],
                     }
               }
-              transition={{ duration: 1.8, repeat: Infinity, ease: "easeOut" }}
+              transition={{ duration: persona.pulseDur, repeat: Infinity, ease: "easeOut" }}
               className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full"
               style={{
                 background: full
@@ -903,7 +971,7 @@ export function PremiumSessionCard({
                 color: full ? "white" : "oklch(0.14 0.02 160)",
               }}
             >
-              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover/cta:translate-x-0.5" />
+              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover/cta:translate-x-0.5 motion-reduce:transition-none" />
             </motion.span>
           </motion.button>
         )}
