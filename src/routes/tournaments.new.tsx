@@ -1,4 +1,5 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2, Trophy } from "lucide-react";
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/tournaments/new")({
     if (!data.session) throw redirect({ to: "/login" });
   },
   head: () => ({ meta: [{ title: "Create Tournament — ILWIR" }] }),
-  component: NewTournament,
+  component: () => (<FeatureGate feature="tournaments"><NewTournament /></FeatureGate>),
 });
 
 function NewTournament() {
