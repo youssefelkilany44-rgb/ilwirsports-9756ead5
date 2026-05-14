@@ -717,7 +717,6 @@ export function PremiumSessionCard({
           {chipList.map((c) => (
             <span
               key={c.label}
-              title={c.label}
               data-testid={c.label && /^(\d+v\d+)$/i.test(c.label) ? "card-play-format" : undefined}
               className={cn(
                 "inline-flex max-w-[160px] items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]",
