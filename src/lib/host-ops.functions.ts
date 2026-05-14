@@ -5,6 +5,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  fetchProfilesByIds,
+  sortByProfileCompleteness,
+} from "@/lib/profile-cache.server";
 
 async function assertHost(supabase: any, userId: string, sessionId: string) {
   const { data, error } = await supabase
