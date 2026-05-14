@@ -365,24 +365,6 @@ export const retryScheduledPublishes = createServerFn({ method: "POST" })
 
 // ============ VERSION DIFF ============
 
-export const getVersionDiff = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) =>
-    z.object({
-      version_id: z.string().uuid(),
-      compare_to: z.string().uuid().nullable().optional(),
-    }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
-    const ids = [data.version_id, data.compare_to].filter(Boolean) as string[];
-    const { data: rows, error } = await supabaseAdmin
-      .from("store_versions")
-      .select("id, label, snapshot, created_at")
-      .in("id", ids);
-    if (error) throw new Error(error.message);
-export const getVersionDiff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
     z.object({
