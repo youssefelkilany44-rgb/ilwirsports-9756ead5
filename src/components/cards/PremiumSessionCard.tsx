@@ -104,6 +104,22 @@ const TONE: Record<Tone, { core: string; glow: string; soft: string; ink: string
   lime:    { core: "oklch(0.80 0.18 130)", glow: "oklch(0.88 0.18 130)", soft: "oklch(0.85 0.18 130 / 0.18)", ink: "oklch(0.18 0.02 130)" },
 };
 
+// Sport-specific visual personality applied on top of the unified ILWIR
+// base style. Tweaks glow intensity, CTA pulse tempo and a subtle accent
+// flag (neon = futsal, bold = basketball, light = badminton, energetic =
+// football). All other sports fall back to the calm default.
+type Personality = {
+  glow: number; // multiplier for outer card glow
+  pulseDur: number; // CTA arrow halo duration (s)
+  accent?: "neon" | "bold" | "light" | "energetic";
+};
+const SPORT_PERSONALITY: Record<string, Personality> = {
+  Football:   { glow: 1.25, pulseDur: 1.4, accent: "energetic" },
+  Basketball: { glow: 1.45, pulseDur: 1.6, accent: "bold" },
+  Badminton:  { glow: 0.7,  pulseDur: 2.4, accent: "light" },
+  Futsal:     { glow: 1.6,  pulseDur: 1.15, accent: "neon" },
+};
+
 const SPORT_MOTION: Record<string, Variants> = {
   Football:        { idle: { rotate: 0 },  hover: { rotate: 360, transition: { duration: 1.4, ease: "easeInOut" } } },
   Futsal:          { idle: { rotate: 0 },  hover: { rotate: -360, transition: { duration: 1.2, ease: "easeInOut" } } },
