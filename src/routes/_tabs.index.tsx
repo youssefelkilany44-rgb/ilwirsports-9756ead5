@@ -153,9 +153,41 @@ function HomeSkeleton() {
   );
 }
 
+// Kuala Lumpur city center — used as a graceful fallback so the smart feed
+// can still rank by distance even when the user denies geolocation or is
+// rendering server-side.
+const KL_FALLBACK = { lat: 3.139, lng: 101.6869 } as const;
+
 function HomePage() {
   const fetchFeed = useServerFn(getHomeFeed);
+  const fetchSmart = useServerFn(getSmartHome);
   const { isAuthenticated, loading: authLoading } = useAuth();
+  const { reduced } = useMotionPreference();
+
+  // Geolocation: ask once on mount, fall back to KL silently if denied.
+  const geo = useGeoStore();
+  useEffect(() => {
+    if (geo.status === "idle") geo.request();
+  }, [geo.status]);
+  const usingFallback = geo.status !== "granted" || geo.lat == null || geo.lng == null;
+  const lat = usingFallback ? KL_FALLBACK.lat : (geo.lat as number);
+  const lng = usingFallback ? KL_FALLBACK.lng : (geo.lng as number);
+  const tz = useMemo(
+    () =>
+      (typeof Intl !== "undefined" && Intl.DateTimeFormat().resolvedOptions().timeZone) ||
+      "Asia/Kuala_Lumpur",
+    [],
+  );
+
+  // Tick once a minute so countdown subtitles stay fresh.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (reduced) return;
+    const id = window.setInterval(() => setTick((n) => n + 1), 60_000);
+    return () => window.clearInterval(id);
+  }, [reduced]);
+  useTickEveryMinute(!reduced);
+
   const { data, isLoading } = useQuery({
     queryKey: ["home-feed"],
     // Only fire once the Supabase session has hydrated, otherwise the protected
@@ -178,6 +210,24 @@ function HomePage() {
     placeholderData: (prev) => prev,
   });
 
+  const { data: smart } = useQuery({
+    queryKey: ["smart-home", lat.toFixed(2), lng.toFixed(2)],
+    enabled: isAuthenticated,
+    queryFn: async () => {
+      try {
+        return await fetchSmart({ data: { lat, lng } });
+      } catch (err) {
+        if (isAuthError(err)) return null;
+        logQueryError(["smart-home"], err, { source: "smart-home.query" });
+        return null;
+      }
+    },
+    retry: (count, err) => !isAuthError(err) && count < 2,
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+    placeholderData: (prev) => prev,
+  });
+
   // While auth is still resolving OR the first fetch is in-flight, show the
   // skeleton — never the bare spinner — so the layout stays stable.
   if (authLoading || (isLoading && !data)) {
@@ -186,6 +236,19 @@ function HomePage() {
   if (!data) {
     return <HomeSkeleton />;
   }
+
+  // Tick reference so the inner closure recomputes subtitles on the minute.
+  void tick;
+
+  const smartSections = smart
+    ? buildSmartSections(smart.sessions ?? [], {
+        nowMs: Date.now(),
+        lat,
+        lng,
+        tz,
+        prefs: smart.prefs ?? { favoriteSportIds: [], favoriteSportSlugs: [] },
+      })
+    : [];
 
   const feed: HomeFeed = normalizeHomeFeed(data);
   const greetingName = feed.profile?.display_name?.split(" ")[0] ?? "akhi";
