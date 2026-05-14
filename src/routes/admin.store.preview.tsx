@@ -1,33 +1,102 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
-import { getPreviewCart } from "@/lib/store-preview.functions";
-import { Eye, ShoppingBag, ArrowLeft } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  getPreviewCart,
+  getPreviewVersionPref,
+  setPreviewVersionPref,
+} from "@/lib/store-preview.functions";
+import { getStagingState } from "@/lib/store-admin.functions";
+import { Eye, ShoppingBag, ArrowLeft, GitBranch, Pin, PinOff } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store/preview")({ component: PreviewShell });
 
 function PreviewShell() {
   const fetchCart = useServerFn(getPreviewCart);
-  const { data } = useQuery({
+  const fetchPref = useServerFn(getPreviewVersionPref);
+  const fetchState = useServerFn(getStagingState);
+  const setPref = useServerFn(setPreviewVersionPref);
+  const qc = useQueryClient();
+
+  const { data: cart } = useQuery({
     queryKey: ["preview-cart"],
     queryFn: () => fetchCart(),
     refetchOnWindowFocus: false,
   });
-  const itemCount = (data?.items ?? []).reduce((s: number, it: any) => s + it.quantity, 0);
+  const { data: pref } = useQuery({
+    queryKey: ["preview-version-pref"],
+    queryFn: () => fetchPref(),
+  });
+  const { data: state } = useQuery({
+    queryKey: ["staging-state"],
+    queryFn: () => fetchState(),
+  });
+
+  const pinMut = useMutation({
+    mutationFn: (version_id: string | null) => setPref({ data: { version_id } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["preview-version-pref"] });
+      qc.invalidateQueries({ queryKey: ["preview-storefront"] });
+      qc.invalidateQueries({ queryKey: ["preview-product"] });
+    },
+  });
+
+  const itemCount = (cart?.items ?? []).reduce((s: number, it: any) => s + it.quantity, 0);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const showBack = pathname !== "/admin/store/preview";
+  const versions = state?.versions ?? [];
+  const pinnedId = pref?.pinned?.id ?? "";
 
   return (
     <div className="relative min-h-[calc(100dvh-7rem)] bg-[radial-gradient(60rem_40rem_at_50%_-10%,rgba(16,185,129,0.08),transparent_60%)]">
-      {/* Sandbox banner */}
       <div className="sticky top-[6.75rem] z-10 border-b border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-amber-400/15 to-amber-500/10 px-4 py-2 backdrop-blur-md md:px-10">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-2.5 py-1 font-display font-semibold uppercase tracking-[0.18em] text-amber-100 ring-1 ring-amber-300/40">
             <Eye className="h-3 w-3" /> Sandbox
           </span>
-          <span className="text-amber-100/80">
-            You are inside the staging store. Carts, orders, and payments are simulated and never charge real cards.
-          </span>
+
+          {/* Version selector */}
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-900/40 bg-black/40 px-1 py-0.5 text-emerald-100">
+            <GitBranch className="ml-2 h-3.5 w-3.5 text-emerald-300" />
+            <select
+              value={pinnedId}
+              onChange={(e) => pinMut.mutate(e.target.value || null)}
+              disabled={pinMut.isPending}
+              className="bg-transparent py-1 pr-2 text-xs text-emerald-50 outline-none [&>option]:bg-[#02080a]"
+            >
+              <option value="">Live drafts (default)</option>
+              {versions.map((v: any) => (
+                <option key={v.id} value={v.id}>
+                  {v.label} · {new Date(v.created_at).toLocaleDateString()}
+                </option>
+              ))}
+            </select>
+            {pinnedId ? (
+              <button
+                onClick={() => pinMut.mutate(null)}
+                title="Unpin"
+                className="rounded-full p-1 text-emerald-200/70 hover:bg-emerald-500/10 hover:text-emerald-100"
+              >
+                <PinOff className="h-3 w-3" />
+              </button>
+            ) : (
+              <span className="px-1 text-emerald-200/40" title="No version pinned">
+                <Pin className="h-3 w-3" />
+              </span>
+            )}
+          </div>
+
+          {pref?.pinned && (
+            <span className="text-amber-100/80">
+              Sandbox is reading from <strong className="text-emerald-200">{pref.pinned.label}</strong> — switching does not redeploy live.
+            </span>
+          )}
+          {!pref?.pinned && (
+            <span className="text-amber-100/80">
+              Carts, orders, and payments are simulated. No real charges.
+            </span>
+          )}
+
           <Link
             to={"/admin/store/preview/cart" as any}
             className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"

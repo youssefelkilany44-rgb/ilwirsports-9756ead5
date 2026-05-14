@@ -259,3 +259,141 @@ export const getVersionDiff = createServerFn({ method: "POST" })
       base: base ? { ...base, summary: summarize(base.snapshot) } : null,
     };
   });
+
+// ============ STORE ANALYTICS (live + preview) ============
+
+export const getStoreAnalytics = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z
+      .object({
+        days: z.number().int().min(1).max(180).default(30),
+        version_id: z.string().uuid().nullable().optional(),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const since = new Date(Date.now() - data.days * 86400_000).toISOString();
+
+    // Funnel events tracked client-side via analytics_events
+    // Expected event names: store_view, product_view, cart_add, checkout_start,
+    // payment_success, payment_failure (props: { mode: 'live'|'preview', version_id?: string })
+    const eventNames = [
+      "store_view",
+      "product_view",
+      "cart_add",
+      "checkout_start",
+      "payment_success",
+      "payment_failure",
+    ];
+
+    let q = supabaseAdmin
+      .from("analytics_events")
+      .select("name, props, created_at")
+      .in("name", eventNames)
+      .gte("created_at", since);
+    const { data: events, error } = await q.limit(10000);
+    if (error) throw new Error(error.message);
+
+    const buckets: Record<string, { live: number; preview: number }> = {};
+    for (const n of eventNames) buckets[n] = { live: 0, preview: 0 };
+    const versionFunnel: Record<
+      string,
+      { label?: string; cart_add: number; checkout_start: number; payment_success: number; payment_failure: number }
+    > = {};
+
+    for (const ev of events ?? []) {
+      const props: any = ev.props ?? {};
+      const mode = props.mode === "preview" ? "preview" : "live";
+      buckets[ev.name][mode] += 1;
+      if (props.version_id) {
+        const k = props.version_id as string;
+        versionFunnel[k] ??= {
+          cart_add: 0,
+          checkout_start: 0,
+          payment_success: 0,
+          payment_failure: 0,
+        };
+        if (ev.name in versionFunnel[k]) {
+          (versionFunnel[k] as any)[ev.name] += 1;
+        }
+      }
+      // version_id filter
+      if (data.version_id && props.version_id !== data.version_id) continue;
+    }
+
+    // Live order outcomes
+    const [liveOrders, previewOrders, liveVersions] = await Promise.all([
+      supabaseAdmin
+        .from("orders")
+        .select("status, total_cents, created_at")
+        .gte("created_at", since),
+      supabaseAdmin
+        .from("preview_orders")
+        .select("status, total_cents, payment_outcome, created_at")
+        .gte("created_at", since),
+      supabaseAdmin
+        .from("store_versions")
+        .select("id, label, created_at")
+        .order("created_at", { ascending: false })
+        .limit(20),
+    ]);
+
+    const live = {
+      orders: liveOrders.data?.length ?? 0,
+      paid: (liveOrders.data ?? []).filter((o: any) => o.status === "paid").length,
+      revenue_cents: (liveOrders.data ?? [])
+        .filter((o: any) => o.status === "paid")
+        .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0),
+    };
+    const preview = {
+      orders: previewOrders.data?.length ?? 0,
+      paid: (previewOrders.data ?? []).filter((o: any) => o.status === "paid").length,
+      failed: (previewOrders.data ?? []).filter((o: any) => o.status === "failed").length,
+      revenue_cents: (previewOrders.data ?? [])
+        .filter((o: any) => o.status === "paid")
+        .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0),
+    };
+
+    // Annotate version funnel with labels
+    for (const v of liveVersions.data ?? []) {
+      if (versionFunnel[v.id]) versionFunnel[v.id].label = v.label;
+    }
+
+    const conv = (num: number, den: number) => (den > 0 ? Math.round((num / den) * 1000) / 10 : 0);
+
+    return {
+      days: data.days,
+      events: buckets,
+      funnel: {
+        live: {
+          views: buckets.store_view.live,
+          cart_add: buckets.cart_add.live,
+          checkout_start: buckets.checkout_start.live,
+          payment_success: buckets.payment_success.live,
+          payment_failure: buckets.payment_failure.live,
+          conversion_pct: conv(buckets.payment_success.live, buckets.store_view.live),
+          checkout_completion_pct: conv(buckets.payment_success.live, buckets.checkout_start.live),
+        },
+        preview: {
+          views: buckets.store_view.preview,
+          cart_add: buckets.cart_add.preview,
+          checkout_start: buckets.checkout_start.preview,
+          payment_success: buckets.payment_success.preview,
+          payment_failure: buckets.payment_failure.preview,
+          conversion_pct: conv(buckets.payment_success.preview, buckets.store_view.preview),
+          checkout_completion_pct: conv(
+            buckets.payment_success.preview,
+            buckets.checkout_start.preview,
+          ),
+        },
+      },
+      orders: { live, preview },
+      version_funnel: Object.entries(versionFunnel)
+        .map(([id, v]) => ({ id, ...v, conversion_pct: conv(v.payment_success, v.cart_add) }))
+        .sort((a, b) => b.payment_success - a.payment_success),
+      versions: liveVersions.data ?? [],
+    };
+  });

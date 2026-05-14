@@ -80,6 +80,32 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_preview_prefs: {
+        Row: {
+          preview_version_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          preview_version_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          preview_version_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_preview_prefs_preview_version_id_fkey"
+            columns: ["preview_version_id"]
+            isOneToOne: false
+            referencedRelation: "store_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_coach_snapshots: {
         Row: {
           generated_at: string
