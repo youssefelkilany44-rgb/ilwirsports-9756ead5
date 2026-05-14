@@ -588,6 +588,8 @@ function SessionsPage() {
         <h1 className="font-display text-3xl font-bold text-pearl">Sessions</h1>
         <p className="mt-1 text-sm text-mist">Find your game. Book a pitch. Bring barakah.</p>
 
+        <PersonalMotivation surface="sessions" className="mt-4" />
+
         {/* Premium glass search + map button */}
         <div className="mt-5 flex items-center gap-2.5">
           <div className="group relative flex flex-1 items-center gap-2.5 rounded-full bg-[var(--surface-glass)] px-4 py-3 backdrop-blur-xl hairline-soft transition-shadow duration-300 focus-within:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent),0_0_28px_-6px_color-mix(in_oklab,var(--emerald-glow)_45%,transparent)]">
