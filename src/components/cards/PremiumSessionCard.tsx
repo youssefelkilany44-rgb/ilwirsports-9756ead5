@@ -40,6 +40,7 @@ import {
   Wand2,
   Link2,
   Camera,
+  ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
@@ -49,7 +50,6 @@ import { formatDistance, useDistanceStore } from "@/lib/distance";
 import { useGeoStore } from "@/lib/geo";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
-import { useCardLabels, useCardIcon } from "@/lib/cardLabels";
 
 export type PremiumSession = {
   id: string;
