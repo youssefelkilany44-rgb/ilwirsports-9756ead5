@@ -717,9 +717,10 @@ export function PremiumSessionCard({
           {chipList.map((c) => (
             <span
               key={c.label}
+              title={c.label}
               data-testid={c.label && /^(\d+v\d+)$/i.test(c.label) ? "card-play-format" : undefined}
               className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]",
+                "inline-flex max-w-[160px] items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]",
                 c.tone === "skill" && "bg-gold/12 text-gold",
                 c.tone === "gender" && "bg-[var(--card-soft)] text-[color:var(--card-glow)]",
                 c.tone === "template" && "border border-border bg-[var(--surface-glass)] text-pearl/85",
@@ -727,9 +728,9 @@ export function PremiumSessionCard({
                 (!c.tone || c.tone === "muted") && "border border-border bg-[var(--surface-glass)] text-mist",
               )}
             >
-              {c.tone === "skill" && <Flame className="h-2.5 w-2.5" />}
-              {c.tone === "host" && <Crown className="h-2.5 w-2.5" />}
-              {c.label}
+              {c.tone === "skill" && <Flame className="h-2.5 w-2.5 shrink-0" />}
+              {c.tone === "host" && <Crown className="h-2.5 w-2.5 shrink-0" />}
+              <span className="truncate">{c.label}</span>
             </span>
           ))}
         </div>
