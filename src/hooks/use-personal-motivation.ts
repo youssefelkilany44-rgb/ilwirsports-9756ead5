@@ -19,6 +19,11 @@ export function usePersonalMotivation(surface: MotivationSurface) {
     enabled: !!user,
     staleTime: 30 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
+    // One safe silent retry on failure — the server already falls back to a
+    // hand-written line, so the user never sees an error state.
+    retry: 1,
+    retryDelay: 600,
+    refetchOnWindowFocus: false,
     queryFn: () => fn({ data: { surface } }),
   });
 }
