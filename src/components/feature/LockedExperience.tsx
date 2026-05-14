@@ -474,6 +474,130 @@ function TournamentsTeaserCards({ level }: { level: number }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// ETA breakdown — explains the prediction in plain numbers
+// ─────────────────────────────────────────────────────────────────────────────
+
+function EtaBreakdown({
+  etaDays,
+  lowDays,
+  highDays,
+  breakdown,
+  rewardLevel,
+}: {
+  etaDays: number;
+  lowDays: number | null;
+  highDays: number | null;
+  breakdown: {
+    recentXp: number;
+    recentDays: number;
+    perDay: number;
+    stddev: number;
+    xpToNextReward: number;
+  };
+  rewardLevel: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const range =
+    lowDays != null && highDays != null && highDays > lowDays
+      ? Math.max(1, Math.round((highDays - lowDays) / 2))
+      : null;
+  const trendIcon = breakdown.stddev > breakdown.perDay * 0.6 ? TrendingDown : TrendingUp;
+  const Trend = trendIcon;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, delay: 0.55 }}
+      className="mt-3 w-full max-w-sm overflow-hidden rounded-2xl border border-border/60 bg-card/40 backdrop-blur-xl"
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-pearl/90 transition-colors hover:text-pearl"
+        aria-expanded={open}
+      >
+        <span className="inline-flex items-center gap-2">
+          <Info className="h-3.5 w-3.5 text-[var(--gold-soft)]" />
+          How is ~{etaDays}d calculated?
+        </span>
+        <span className="text-[10px] font-medium text-mist/70">{open ? "Hide" : "Show"}</span>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="px-4 pb-4 text-left text-[11.5px] leading-relaxed text-mist/90"
+          >
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Stat label="Recent XP" value={`${breakdown.recentXp.toLocaleString()}`} sub={`last 14d`} />
+              <Stat label="Active days" value={`${breakdown.recentDays}`} sub="with XP" />
+              <Stat label="Pace" value={`${breakdown.perDay.toFixed(1)} XP/day`} sub="rolling avg" />
+              <Stat
+                label="Variability"
+                value={`±${breakdown.stddev.toFixed(1)} XP`}
+                sub="day-to-day"
+                Icon={Trend}
+              />
+              <Stat
+                label="XP to Lv " + rewardLevel as any}
+                value={`${breakdown.xpToNextReward.toLocaleString()}`}
+                sub="reward gap"
+              />
+              <Stat
+                label="Confidence"
+                value={range ? `±${range}d` : "—"}
+                sub={lowDays != null && highDays != null ? `${lowDays}–${highDays}d window` : "needs more data"}
+              />
+            </div>
+            <p className="mt-3 rounded-xl border border-border/40 bg-onyx/40 px-3 py-2 text-[10.5px] text-mist">
+              <span className="text-pearl/90">Formula:</span>{" "}
+              {breakdown.xpToNextReward.toLocaleString()} XP gap ÷ {breakdown.perDay.toFixed(1)} XP/day
+              {" = "}
+              <span className="font-semibold text-[var(--gold-soft)]">~{etaDays} days</span>
+              {range && (
+                <span className="text-mist/70">
+                  {" "}· range widens with day-to-day variability (±{range}d).
+                </span>
+              )}
+            </p>
+            <p className="mt-2 text-[10px] uppercase tracking-[0.18em] text-mist/60">
+              Earn more on consecutive days to tighten the window.
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  sub,
+  Icon,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  Icon?: typeof TrendingUp;
+}) {
+  return (
+    <div className="rounded-xl border border-border/40 bg-onyx/30 px-3 py-2">
+      <p className="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-mist/70">
+        {Icon ? <Icon className="h-3 w-3 text-[var(--gold-soft)]" /> : null}
+        {label}
+      </p>
+      <p className="mt-0.5 text-[12.5px] font-bold text-pearl">{value}</p>
+      {sub && <p className="text-[10px] text-mist/60">{sub}</p>}
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Back-to-tab control — restores the originating bottom tab
 // ─────────────────────────────────────────────────────────────────────────────
 
