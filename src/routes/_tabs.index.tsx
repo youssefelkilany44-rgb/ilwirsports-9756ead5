@@ -21,6 +21,7 @@ import {
   Loader2,
   ShoppingBag,
   AlertTriangle,
+  Users,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_tabs/")({
@@ -354,6 +355,34 @@ function HomePage() {
             })}
           </div>
         </>
+      )}
+
+      {/* Discover clubs — compact module */}
+      {clubs.length > 0 && (
+        <Link
+          to="/clubs"
+          className="mx-5 mt-6 block overflow-hidden rounded-3xl border border-emerald-core/30 bg-card shadow-emerald-soft"
+        >
+          <div className="flex items-center gap-3 p-4">
+            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-core/15">
+              <Users className="h-5 w-5 text-emerald-glow" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+                Discover
+              </p>
+              <p className="truncate font-display text-[15px] font-bold text-pearl">
+                {clubs.length} clubs near you
+              </p>
+              <p className="truncate text-[11px] text-mist">
+                {clubs.slice(0, 2).map((c: any) => c.name).join(" · ") || "Find your circle"}
+              </p>
+            </div>
+            <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow">
+              Explore
+            </span>
+          </div>
+        </Link>
       )}
 
       {/* Sponsors strip */}
