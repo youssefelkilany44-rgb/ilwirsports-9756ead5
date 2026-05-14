@@ -17,6 +17,7 @@ import {
   Undo2,
   CircleDot,
   X,
+  Sparkles,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
@@ -25,6 +26,7 @@ const TABS = [
   { to: "/admin/store/products", label: "Products", icon: ShoppingBag },
   { to: "/admin/store/collections", label: "Collections", icon: LayoutGrid },
   { to: "/admin/store/homepage", label: "Homepage", icon: Home },
+  { to: "/admin/store/preview", label: "Preview", icon: Sparkles },
   { to: "/admin/store/versions", label: "Versions", icon: History },
 ];
 
