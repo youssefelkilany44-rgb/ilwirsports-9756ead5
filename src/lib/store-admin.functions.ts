@@ -382,8 +382,48 @@ export const getVersionDiff = createServerFn({ method: "POST" })
       .select("id, label, snapshot, created_at")
       .in("id", ids);
     if (error) throw new Error(error.message);
-    const target = rows?.find((r: any) => r.id === data.version_id);
-    const base = data.compare_to ? rows?.find((r: any) => r.id === data.compare_to) : null;
+export const getVersionDiff = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z.object({
+      version_id: z.string().uuid(),
+      compare_to: z.string().uuid().nullable().optional(),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    // Resolve target
+    const { data: targetRow, error: e1 } = await supabaseAdmin
+      .from("store_versions")
+      .select("id, label, snapshot, created_at, notes")
+      .eq("id", data.version_id)
+      .maybeSingle();
+    if (e1) throw new Error(e1.message);
+
+    // Resolve compare_to: explicit, or auto = previous version by created_at
+    let baseId = data.compare_to ?? null;
+    if (!baseId && targetRow) {
+      const { data: prev } = await supabaseAdmin
+        .from("store_versions")
+        .select("id")
+        .lt("created_at", targetRow.created_at)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      baseId = prev?.id ?? null;
+    }
+    let baseRow: any = null;
+    if (baseId) {
+      const { data: br } = await supabaseAdmin
+        .from("store_versions")
+        .select("id, label, snapshot, created_at, notes")
+        .eq("id", baseId)
+        .maybeSingle();
+      baseRow = br;
+    }
+
     const summarize = (snap: any) => ({
       products: (snap?.products ?? []).length,
       variants: (snap?.variants ?? []).length,
@@ -393,9 +433,26 @@ export const getVersionDiff = createServerFn({ method: "POST" })
       xp_rules: (snap?.xp_rules ?? []).length,
       discounts: (snap?.discounts ?? []).length,
     });
+
+    // Field-level entity-id diff (added / removed) per collection
+    const idsOf = (arr: any[]) => new Set((arr ?? []).map((r: any) => r.id).filter(Boolean));
+    const sets = ["products", "variants", "images", "collections", "sections", "xp_rules", "discounts"] as const;
+    const changes: Record<string, { added: number; removed: number }> = {};
+    if (baseRow) {
+      for (const k of sets) {
+        const a = idsOf((targetRow?.snapshot as any)?.[k]);
+        const b = idsOf((baseRow?.snapshot as any)?.[k]);
+        let added = 0, removed = 0;
+        a.forEach((x) => { if (!b.has(x)) added++; });
+        b.forEach((x) => { if (!a.has(x)) removed++; });
+        changes[k] = { added, removed };
+      }
+    }
+
     return {
-      target: target ? { ...target, summary: summarize(target.snapshot) } : null,
-      base: base ? { ...base, summary: summarize(base.snapshot) } : null,
+      target: targetRow ? { ...targetRow, summary: summarize((targetRow as any).snapshot) } : null,
+      base: baseRow ? { ...baseRow, summary: summarize(baseRow.snapshot) } : null,
+      changes,
     };
   });
 
