@@ -280,7 +280,21 @@ function HomePage() {
 
       <PersonalMotivation surface="home" className="mx-5 mt-4" />
 
-      <LiveNearYou count={liveCount} liveSessionId={liveSessionId ?? undefined} />
+      <LiveNearYou count={smart?.liveCount ?? liveCount} liveSessionId={smart?.liveSessionId ?? liveSessionId ?? undefined} />
+
+      {usingFallback && geo.status !== "loading" && (
+        <button
+          onClick={() => geo.request()}
+          className="mx-5 mt-3 flex w-[calc(100%-2.5rem)] items-center justify-between gap-3 rounded-2xl border border-border bg-card/60 px-4 py-2.5 text-left transition hover:border-emerald-core/40"
+        >
+          <span className="text-[11px] text-mist">
+            Showing games near <span className="text-pearl">Kuala Lumpur</span>. Allow location for sessions around you.
+          </span>
+          <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow">
+            Use my location
+          </span>
+        </button>
+      )}
 
       {/* Quick stats */}
       <section className="mx-5 mt-5 grid grid-cols-3 gap-2.5">
