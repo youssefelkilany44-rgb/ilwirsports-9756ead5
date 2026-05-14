@@ -34,6 +34,13 @@ function money(c: number) {
 function AdminDashboard() {
   const fn = useServerFn(getAdminAnalytics);
   const { data, isLoading, error } = useQuery({ queryKey: ["admin-analytics"], queryFn: () => fn() });
+  const activityFn = useServerFn(getRecentActivity);
+  const { data: activity, isLoading: activityLoading } = useQuery({
+    queryKey: ["admin-activity"],
+    queryFn: () => activityFn(),
+    refetchInterval: 30_000,
+  });
+
 
   const cards = data
     ? [
