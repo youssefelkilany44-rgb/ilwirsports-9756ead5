@@ -25,6 +25,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const accent = accentForPath(path);
   const isAdmin = accent === "admin";
+  const flags = useFeatureFlags();
+
+  useEffect(() => {
+    const enabledMap = FEATURE_KEYS.reduce<Record<string, boolean>>((acc, k) => {
+      acc[k] = flags[k]?.enabled !== false;
+      return acc;
+    }, {});
+    rememberTab(path, enabledMap);
+  }, [path, flags]);
 
   return (
     <div
