@@ -433,10 +433,29 @@ export function PremiumSessionCard({
       animate="idle"
       whileTap={tap}
       transition={transitions.spring}
-      style={styleVars}
+      style={{
+        ...styleVars,
+        boxShadow: persona.glow > 1
+          ? `0 ${10 * persona.glow}px ${28 * persona.glow}px -18px color-mix(in oklab, var(--card-glow) ${Math.round(40 * persona.glow)}%, transparent)`
+          : undefined,
+      }}
       data-testid="premium-session-card"
+      data-sport-accent={persona.accent ?? "calm"}
+      drag={!isPast && !reduce ? "x" : false}
+      dragConstraints={{ left: 0, right: 0 }}
+      dragElastic={{ left: 0, right: 0.45, top: 0, bottom: 0 }}
+      dragSnapToOrigin
+      onDrag={(_, info) => {
+        if (info.offset.x > 0) setSwipeProgress(Math.min(1, info.offset.x / 100));
+      }}
+      onDragEnd={(_, info) => {
+        setSwipeProgress(0);
+        if (info.offset.x > 70 || info.velocity.x > 500) open();
+      }}
       className={cn(
-        "group relative block overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)]",
+        "group relative block overflow-hidden rounded-[var(--radius-card)] border bg-card shadow-depth-1 outline-none transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:shadow-depth-2 focus-within:ring-2 focus-within:ring-[color:var(--card-glow)] focus-within:ring-offset-2 focus-within:ring-offset-background",
+        !isPast && !reduce && "touch-pan-y cursor-grab active:cursor-grabbing",
+        persona.accent === "neon" && "[--card-glow-boost:1.4]",
         variant === "carousel" && "min-w-[300px] snap-start",
         highlighted
           ? "ring-2 ring-[color:var(--card-glow)] [border-color:color-mix(in_oklab,var(--card-glow)_55%,transparent)]"
