@@ -581,6 +581,19 @@ function DiscoveryFeed() {
   const friendsPerSession = (data as any).friendsPerSession ?? {};
   return (
     <>
+      <div className="mt-6 flex items-center justify-between px-5">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
+          For you · Live around you
+        </p>
+        <button
+          type="button"
+          onClick={() => setPrefsOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-glow transition-colors hover:border-emerald-core hover:bg-emerald-core/15"
+        >
+          <Sliders className="h-3.5 w-3.5" />
+          Tune feed
+        </button>
+      </div>
       {aiPicks.length > 0 && <AiRecommendedRail sessions={sessions} picks={aiPicks} />}
       {rails.map((r) => (
         <DiscoveryRail
@@ -590,6 +603,7 @@ function DiscoveryFeed() {
           joinedCounts={data.joinedCounts ?? {}}
         />
       ))}
+      <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} />
     </>
   );
 }
