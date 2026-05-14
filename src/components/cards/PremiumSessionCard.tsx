@@ -254,67 +254,50 @@ export function PremiumSessionCard({
     [s.id],
   );
 
+  // Always fetch a fresh count on mount/key change — don't trust stale props.
   React.useEffect(() => {
-    if (typeof window === "undefined") return;
-    let cancelled = false;
-    setSubStatus("joining");
-    reportSub("joining", { attempt: retryAttempt });
-
-    // Always fetch a fresh count on mount/refresh — don't trust stale props.
     fetchCount();
+  }, [fetchCount, refreshNonce]);
 
-    const ch = supabase
-      .channel(`sp:${s.id}:${refreshNonce}:${Math.random().toString(36).slice(2, 10)}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "session_participants", filter: `session_id=eq.${s.id}` },
-        () => {
-          if (!cancelled) fetchCount();
+  // Realtime subscription via reusable hook (unique channel per mount,
+  // exponential-backoff retry, structured logging, StrictMode-safe cleanup).
+  const realtime = useRealtimeChannel({
+    key: s.id,
+    namespace: "sp",
+    analyticsPrefix: "session_card.capacity_sub",
+    listeners: React.useMemo(
+      () => [
+        {
+          event: "*" as const,
+          table: "session_participants",
+          filter: `session_id=eq.${s.id}`,
+          callback: () => {
+            fetchCount();
+          },
         },
-      )
-      .subscribe((status) => {
-        if (cancelled) return;
-        if (status === "SUBSCRIBED") {
-          setSubStatus("live");
-          setCapError(null);
-          setRetryAttempt(0);
-          setNextRetryAt(null);
-          reportSub("live");
-        } else if (
-          status === "CHANNEL_ERROR" ||
-          status === "TIMED_OUT" ||
-          status === "CLOSED"
-        ) {
-          setSubStatus("error");
-          setCapError("Live updates disconnected");
-          reportSub("error", { reason: status });
-        }
-      });
-    return () => {
-      cancelled = true;
-      supabase.removeChannel(ch);
-    };
-  }, [s.id, refreshNonce, fetchCount, reportSub, retryAttempt]);
+      ],
+      [s.id, fetchCount],
+    ),
+  });
 
-  // Backoff retry: when the channel errors, schedule another reconnect
-  // attempt using `nextBackoffMs` and surface the wait time so the UI can
-  // show "retrying in Ns".
+  // Mirror hook state into the existing UI state shape so the rest of the
+  // component (badges, retry countdown) can stay unchanged.
   React.useEffect(() => {
-    if (subStatus !== "error") return;
-    const delay = nextBackoffMs(retryAttempt);
-    const target = Date.now() + delay;
-    setNextRetryAt(target);
-    track("session_card.capacity_retry_scheduled", {
-      session_id: s.id,
-      attempt: retryAttempt + 1,
-      delay_ms: delay,
-    });
-    const t = window.setTimeout(() => {
-      setRetryAttempt((n) => n + 1);
-      setRefreshNonce((n) => n + 1);
-    }, delay);
-    return () => window.clearTimeout(t);
-  }, [subStatus, retryAttempt, s.id]);
+    setSubStatus(realtime.status);
+    if (realtime.status === "live") {
+      setCapError(null);
+      setRetryAttempt(0);
+      setNextRetryAt(null);
+      reportSub("live");
+    } else if (realtime.status === "joining") {
+      reportSub("joining", { attempt: realtime.attempt });
+    } else if (realtime.status === "error") {
+      setCapError(realtime.error ?? "Live updates disconnected");
+      setRetryAttempt(realtime.attempt);
+      setNextRetryAt(realtime.nextRetryAt);
+      reportSub("error", { attempt: realtime.attempt });
+    }
+  }, [realtime.status, realtime.attempt, realtime.error, realtime.nextRetryAt, reportSub]);
 
   // Tick every second while waiting on a retry so the countdown updates.
   const [, forceTick] = React.useState(0);
