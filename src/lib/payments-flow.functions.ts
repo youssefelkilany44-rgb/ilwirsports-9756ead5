@@ -284,7 +284,7 @@ export const submitReceipt = createServerFn({ method: "POST" })
  * private payment thread between the participant and the host. Becomes the
  * official kickoff message for the thread.
  */
-async function postPaymentNotice(
+export async function postPaymentNotice(
   supabase: any,
   paymentId: string,
   participantUserId: string,
