@@ -27,9 +27,22 @@ const tabs: Tab[] = [
 
 const TAB_PATHS = tabs.map((t) => t.to);
 
+const FEATURE_FOR_TAB: Partial<Record<Tab["accent"], FeatureKey>> = {
+  home: "home",
+  sessions: "sessions",
+  chats: "chats",
+  clubs: "clubs",
+  store: "store",
+};
+
 export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  usePrefetchTabs(TAB_PATHS.filter((p) => p !== path));
+  const flags = useFeatureFlags();
+  const visibleTabs = tabs.filter((t) => {
+    const fk = FEATURE_FOR_TAB[t.accent];
+    return !fk || flags[fk]?.enabled;
+  });
+  usePrefetchTabs(visibleTabs.map((t) => t.to).filter((p) => p !== path));
 
   return (
     <nav
