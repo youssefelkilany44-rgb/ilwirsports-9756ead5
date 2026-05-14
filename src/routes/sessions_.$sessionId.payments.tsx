@@ -196,8 +196,13 @@ function PaymentsConsole() {
     if (!auditError) return;
     toast.error("Couldn't load audit log", {
       description: (auditError as any)?.message ?? "Try again in a moment.",
+      action: {
+        label: "Retry",
+        onClick: () => qc.invalidateQueries({ queryKey: auditQueryKey }),
+      },
     });
-  }, [auditError]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auditError, qc, sessionId]);
 
   useEffect(() => {
     const ch = supabase
