@@ -82,11 +82,18 @@ afterEach(() => {
 });
 
 const flush = async () => {
-  // Let queued microtasks (subscribe callback, fetchCount promise) settle.
   await act(async () => {
     await Promise.resolve();
     await Promise.resolve();
   });
+};
+
+// The capacity row splits taken/total across sibling spans, so match by
+// the stable aria-label on the top-right "X of Y joined" pill, which the
+// component re-renders from the same `taken` / `total` derived values.
+const expectCount = (taken: number, total: number) => {
+  const card = screen.getByTestId("premium-session-card");
+  expect(within(card).getByLabelText(`${taken} of ${total} joined`)).toBeTruthy();
 };
 
 describe("PremiumSessionCard › realtime capacity", () => {
@@ -94,48 +101,41 @@ describe("PremiumSessionCard › realtime capacity", () => {
     nextCount = 2;
     render(<PremiumSessionCard s={base} />);
     await flush();
-    const card = screen.getByTestId("premium-session-card");
-    expect(within(card).getByText(/2\s*\/\s*8 joined/)).toBeTruthy();
+    expectCount(2, 8);
 
-    // Simulate another participant joining: count jumps to 5.
+    // Simulate another participant joining.
     nextCount = 5;
     await act(async () => {
       pgChangeCb && pgChangeCb();
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(within(card).getByText(/5\s*\/\s*8 joined/)).toBeTruthy();
+    expectCount(5, 8);
 
-    // Simulate hitting capacity: 8/8, full state.
+    // Hit capacity → full state.
     nextCount = 8;
     await act(async () => {
       pgChangeCb && pgChangeCb();
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(within(card).getByText(/8\s*\/\s*8 joined/)).toBeTruthy();
-    // "Waitlist open" indicates `full` derived state.
-    expect(within(card).getByText(/Waitlist open/i)).toBeTruthy();
+    expectCount(8, 8);
+    expect(within(screen.getByTestId("premium-session-card")).getByText(/Waitlist open/i)).toBeTruthy();
   });
 
   it("recovers from CHANNEL_ERROR → SUBSCRIBED without getting stuck", async () => {
     nextCount = 3;
     render(<PremiumSessionCard s={base} />);
     await flush();
-    const card = screen.getByTestId("premium-session-card");
-    expect(within(card).getByText(/3\s*\/\s*8 joined/)).toBeTruthy();
+    expectCount(3, 8);
 
-    // Channel drops.
     await act(async () => {
       subscribeCb && subscribeCb("CHANNEL_ERROR");
       await Promise.resolve();
     });
-    // The capacity number itself must remain usable — not stuck on a stale
-    // skeleton or wiped to "—". We previously had a count, so the row keeps
-    // showing "3 / 8 joined" with an offline indicator.
-    expect(within(card).getByText(/3\s*\/\s*8 joined/)).toBeTruthy();
+    // Stale value remains visible (not wiped) so the row never goes blank.
+    expectCount(3, 8);
 
-    // Channel comes back, new event arrives with a new count.
     nextCount = 6;
     await act(async () => {
       subscribeCb && subscribeCb("SUBSCRIBED");
@@ -143,6 +143,6 @@ describe("PremiumSessionCard › realtime capacity", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(within(card).getByText(/6\s*\/\s*8 joined/)).toBeTruthy();
+    expectCount(6, 8);
   });
 });
