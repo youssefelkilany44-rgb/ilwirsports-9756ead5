@@ -1154,7 +1154,7 @@ export const createAdminInvite = createServerFn({ method: "POST" })
     z
       .object({
         email: z.string().email().max(200),
-        role: z.enum(["admin", "super_admin"]).optional(),
+        role: STAFF_ROLE_ENUM.optional(),
       })
       .parse(d),
   )
@@ -1237,7 +1237,7 @@ export const revokeAdminRole = createServerFn({ method: "POST" })
     z
       .object({
         user_id: z.string().uuid(),
-        role: z.enum(["admin", "super_admin"]),
+        role: STAFF_ROLE_ENUM,
       })
       .parse(d),
   )
@@ -1264,7 +1264,7 @@ export const grantAdminByEmail = createServerFn({ method: "POST" })
     z
       .object({
         email: z.string().email().max(200),
-        role: z.enum(["admin", "super_admin"]).optional(),
+        role: STAFF_ROLE_ENUM.optional(),
       })
       .parse(d),
   )
