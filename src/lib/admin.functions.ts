@@ -1082,6 +1082,17 @@ export const adjustVariantStock = createServerFn({ method: "POST" })
 // ============ ADMIN INVITES & ROLE MANAGEMENT ============
 
 const ADMIN_ROLES = ["admin", "super_admin"] as const;
+const ALL_STAFF_ROLES = ["admin", "super_admin", "store_manager", "moderator"] as const;
+const STAFF_ROLE_ENUM = z.enum(ALL_STAFF_ROLES);
+type StaffRole = z.infer<typeof STAFF_ROLE_ENUM>;
+
+async function assertCanGrantRole(supabase: any, userId: string, role: StaffRole) {
+  if (role === "super_admin") {
+    await assertSuperAdmin(supabase, userId);
+  } else {
+    await assertAdmin(supabase, userId);
+  }
+}
 
 function genToken() {
   // 32 hex chars
