@@ -70,7 +70,9 @@ import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions_.$s
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
+import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.versions'
 import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
+import { Route as AdminStoreHomepageRouteImport } from './routes/admin.store.homepage'
 import { Route as AdminStoreCollectionsRouteImport } from './routes/admin.store.collections'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
@@ -383,9 +385,19 @@ const ClubsClubIdRoomRoute = ClubsClubIdRoomRouteImport.update({
   path: '/clubs/$clubId/room',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminStoreVersionsRoute = AdminStoreVersionsRouteImport.update({
+  id: '/versions',
+  path: '/versions',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
 const AdminStoreProductsRoute = AdminStoreProductsRouteImport.update({
   id: '/products',
   path: '/products',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreHomepageRoute = AdminStoreHomepageRouteImport.update({
+  id: '/homepage',
+  path: '/homepage',
   getParentRoute: () => AdminStoreRoute,
 } as any)
 const AdminStoreCollectionsRoute = AdminStoreCollectionsRouteImport.update({
@@ -471,7 +483,9 @@ export interface FileRoutesByFullPath {
   '/tournaments/': typeof TournamentsIndexRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
+  '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
+  '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
@@ -538,7 +552,9 @@ export interface FileRoutesByTo {
   '/tournaments': typeof TournamentsIndexRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
+  '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
+  '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
@@ -608,7 +624,9 @@ export interface FileRoutesById {
   '/tournaments/': typeof TournamentsIndexRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
+  '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
+  '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
@@ -678,7 +696,9 @@ export interface FileRouteTypes {
     | '/tournaments/'
     | '/admin/invite/$token'
     | '/admin/store/collections'
+    | '/admin/store/homepage'
     | '/admin/store/products'
+    | '/admin/store/versions'
     | '/clubs/$clubId/room'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
@@ -745,7 +765,9 @@ export interface FileRouteTypes {
     | '/tournaments'
     | '/admin/invite/$token'
     | '/admin/store/collections'
+    | '/admin/store/homepage'
     | '/admin/store/products'
+    | '/admin/store/versions'
     | '/clubs/$clubId/room'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
@@ -814,7 +836,9 @@ export interface FileRouteTypes {
     | '/tournaments/'
     | '/admin/invite/$token'
     | '/admin/store/collections'
+    | '/admin/store/homepage'
     | '/admin/store/products'
+    | '/admin/store/versions'
     | '/clubs_/$clubId/room'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
@@ -1292,11 +1316,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClubsClubIdRoomRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/store/versions': {
+      id: '/admin/store/versions'
+      path: '/versions'
+      fullPath: '/admin/store/versions'
+      preLoaderRoute: typeof AdminStoreVersionsRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
     '/admin/store/products': {
       id: '/admin/store/products'
       path: '/products'
       fullPath: '/admin/store/products'
       preLoaderRoute: typeof AdminStoreProductsRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/homepage': {
+      id: '/admin/store/homepage'
+      path: '/homepage'
+      fullPath: '/admin/store/homepage'
+      preLoaderRoute: typeof AdminStoreHomepageRouteImport
       parentRoute: typeof AdminStoreRoute
     }
     '/admin/store/collections': {
@@ -1361,12 +1399,16 @@ const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
 
 interface AdminStoreRouteChildren {
   AdminStoreCollectionsRoute: typeof AdminStoreCollectionsRoute
+  AdminStoreHomepageRoute: typeof AdminStoreHomepageRoute
   AdminStoreProductsRoute: typeof AdminStoreProductsRoute
+  AdminStoreVersionsRoute: typeof AdminStoreVersionsRoute
 }
 
 const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreCollectionsRoute: AdminStoreCollectionsRoute,
+  AdminStoreHomepageRoute: AdminStoreHomepageRoute,
   AdminStoreProductsRoute: AdminStoreProductsRoute,
+  AdminStoreVersionsRoute: AdminStoreVersionsRoute,
 }
 
 const AdminStoreRouteWithChildren = AdminStoreRoute._addFileChildren(
@@ -1520,3 +1562,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
