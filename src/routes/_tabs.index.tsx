@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { LiveNearYou } from "@/components/LiveNearYou";
+import { LuxuryClubIcon } from "@/components/LuxuryClubIcon";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { getHomeFeed } from "@/lib/home.functions";
@@ -361,12 +362,10 @@ function HomePage() {
       {clubs.length > 0 && (
         <Link
           to="/clubs"
-          className="mx-5 mt-6 block overflow-hidden rounded-3xl border border-emerald-core/30 bg-card shadow-emerald-soft"
+          className="group mx-5 mt-6 block overflow-hidden rounded-3xl border border-emerald-core/30 bg-card shadow-emerald-soft transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-emerald-core/60 hover:shadow-emerald-glow"
         >
           <div className="flex items-center gap-3 p-4">
-            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-core/15">
-              <Users className="h-5 w-5 text-emerald-glow" />
-            </div>
+            <LuxuryClubIcon size={48} />
             <div className="min-w-0 flex-1">
               <p className="font-display text-[16px] font-extrabold tracking-tight text-pearl">
                 Explore Clubs
@@ -375,7 +374,7 @@ function HomePage() {
                 {clubs.slice(0, 3).map((c: any) => c.name).filter(Boolean).join(" · ") || "Find brotherhoods training near you"}
               </p>
             </div>
-            <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow">
+            <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow transition-colors group-hover:bg-emerald-core/20">
               Explore
             </span>
           </div>
