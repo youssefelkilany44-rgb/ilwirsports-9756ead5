@@ -11,10 +11,11 @@ export function HostingBadge({ className }: { className?: string }) {
     <span
       aria-label="You are hosting this session"
       className={cn(
-        "pointer-events-none inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em] backdrop-blur-md",
-        "border-[color:color-mix(in_oklab,var(--gold)_55%,transparent)]",
+        "pointer-events-none inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em]",
+        "border-[color:color-mix(in_oklab,var(--gold)_75%,transparent)]",
         "bg-transparent text-emerald-glow",
-        "shadow-[0_0_14px_-4px_var(--emerald-glow)]",
+        "[text-shadow:0_1px_2px_color-mix(in_oklab,var(--obsidian)_70%,transparent)]",
+        "shadow-[0_0_8px_-2px_color-mix(in_oklab,var(--emerald-glow)_60%,transparent)]",
         className,
       )}
     >
