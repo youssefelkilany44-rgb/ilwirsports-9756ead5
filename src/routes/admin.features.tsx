@@ -171,30 +171,45 @@ function AdminFeaturesPage() {
     else toast.success(enabled ? "All modules enabled" : "All modules disabled");
   }
 
+  const PAGE_SIZE = 20;
   const [history, setHistory] = useState<HistoryRow[]>([]);
+  const [historyHasMore, setHistoryHasMore] = useState(true);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  async function loadMoreHistory(reset = false) {
+    setHistoryLoading(true);
+    const offset = reset ? 0 : history.length;
+    const { data, error } = await supabase
+      .from("feature_flag_history")
+      .select("*")
+      .order("changed_at", { ascending: false })
+      .range(offset, offset + PAGE_SIZE - 1);
+    setHistoryLoading(false);
+    if (error) {
+      toast.error("Failed to load history");
+      return;
+    }
+    const rows = (data ?? []) as HistoryRow[];
+    setHistory((h) => (reset ? rows : [...h, ...rows]));
+    setHistoryHasMore(rows.length === PAGE_SIZE);
+  }
+
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      const { data } = await supabase
-        .from("feature_flag_history")
-        .select("*")
-        .order("changed_at", { ascending: false })
-        .limit(40);
-      if (alive && data) setHistory(data as HistoryRow[]);
-    })();
+    loadMoreHistory(true);
     const ch = supabase
       .channel("ffh_rt")
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "feature_flag_history" },
-        (payload: any) => setHistory((h) => [payload.new as HistoryRow, ...h].slice(0, 40)),
+        (payload: any) => setHistory((h) => [payload.new as HistoryRow, ...h]),
       )
       .subscribe();
     return () => {
-      alive = false;
       supabase.removeChannel(ch);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
 
   if (loading || !draft) {
     return (
