@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import type { FeatureFlag, FeatureKey } from "@/lib/feature-flags";
 import { generateLockedMotivation } from "@/lib/locked-motivation.functions";
+import { useEtaToastPrefs } from "@/lib/eta-toast-prefs";
+import { shouldFireToast } from "@/lib/eta-math";
 import { cn } from "@/lib/utils";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -118,7 +120,10 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
 
   // ── Significant ETA-shift toast ─────────────────────────────────────────
   // Compare to last seen ETA for this reward tier; fire a premium toast
-  // when the prediction moves by 2+ days due to fresh XP events.
+  // when the prediction moves enough — gated by the user's notification
+  // preferences (frequency / quiet hours) and reduced-motion setting.
+  const reducedMotion = !!useReducedMotion();
+  const prefs = useEtaToastPrefs();
   const toastedRef = useRef(false);
   useEffect(() => {
     if (!next || etaDays == null) return;
@@ -127,30 +132,38 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
       const raw = localStorage.getItem(key);
       const prev = raw ? JSON.parse(raw) as { eta: number; at: number } : null;
       const now = Date.now();
-      if (prev && Math.abs(prev.eta - etaDays) >= 2 && !toastedRef.current) {
-        toastedRef.current = true;
-        const faster = etaDays < prev.eta;
-        const delta = Math.abs(prev.eta - etaDays);
-        toast(
-          faster
-            ? `ETA accelerated · ${delta}d faster`
-            : `ETA slipped · ${delta}d further`,
-          {
-            description: faster
-              ? `Lv ${next.level} → ${next.percent}% off now ~${etaDays}d at your pace.`
-              : `Stay consistent — Lv ${next.level} now ~${etaDays}d away.`,
-            icon: faster ? "⚡" : "⏳",
-            className:
-              "border border-[var(--gold)]/40 bg-gradient-to-r from-[var(--emerald-deep)]/90 to-[var(--gold)]/15 text-pearl backdrop-blur-xl",
-            duration: 5500,
-          },
-        );
+      if (prev && !toastedRef.current) {
+        const delta = etaDays - prev.eta;
+        const fire = shouldFireToast({
+          deltaDays: delta,
+          prefs,
+          reducedMotion,
+        });
+        if (fire) {
+          toastedRef.current = true;
+          const faster = delta < 0;
+          const abs = Math.abs(delta);
+          toast(
+            faster
+              ? `ETA accelerated · ${abs}d faster`
+              : `ETA slipped · ${abs}d further`,
+            {
+              description: faster
+                ? `Lv ${next.level} → ${next.percent}% off now ~${etaDays}d at your pace.`
+                : `Stay consistent — Lv ${next.level} now ~${etaDays}d away.`,
+              icon: faster ? "⚡" : "⏳",
+              className:
+                "border border-[var(--gold)]/40 bg-gradient-to-r from-[var(--emerald-deep)]/90 to-[var(--gold)]/15 text-pearl backdrop-blur-xl",
+              duration: 5500,
+            },
+          );
+        }
       }
       localStorage.setItem(key, JSON.stringify({ eta: etaDays, at: now }));
     } catch {
       // ignore storage errors
     }
-  }, [next?.level, etaDays]);
+  }, [next?.level, etaDays, prefs, reducedMotion]);
 
   const headline = flag.title?.trim() || theme.defaultTitle;
   const subline = flag.message?.trim() || theme.defaultMessage;

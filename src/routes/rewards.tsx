@@ -10,6 +10,8 @@ import { getRewards, checkRewardExpiryAlerts } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 import { formatCountdown, computeCountdown } from "@/lib/countdown";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
+import { EtaAccuracyChart } from "@/components/rewards/EtaAccuracyChart";
+import { EtaToastSettings } from "@/components/rewards/EtaToastSettings";
 
 function useNowTick(intervalMs = 30_000): [number, () => void] {
   const [now, setNow] = useState(() => Date.now());
@@ -163,6 +165,9 @@ function RewardsPage() {
       </motion.div>
 
       <PersonalMotivation surface="rewards" className="mt-4" />
+
+      <EtaAccuracyChart />
+      <EtaToastSettings />
 
       {/* aria-live region announces newly-expired rewards to screen readers. */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
