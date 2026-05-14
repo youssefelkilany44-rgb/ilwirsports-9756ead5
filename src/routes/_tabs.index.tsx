@@ -455,3 +455,60 @@ function HomePage() {
     </div>
   );
 }
+
+function DiscoveryFeed() {
+  const fetchFeed = useServerFn(getDiscoveryFeed);
+  const { isAuthenticated } = useAuth();
+  const lat = useGeoStore((s) => s.lat);
+  const lng = useGeoStore((s) => s.lng);
+  const area = useGeoStore((s) => s.area);
+
+  const { data } = useQuery({
+    queryKey: ["discovery-feed", lat, lng, area],
+    enabled: isAuthenticated,
+    queryFn: async () => {
+      try {
+        return await fetchFeed({ data: { lat, lng, area } as any });
+      } catch (err) {
+        if (isAuthError(err)) return null;
+        logQueryError(["discovery-feed"], err, { source: "discovery-feed.query" });
+        return null;
+      }
+    },
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+    placeholderData: (prev) => prev,
+  });
+
+  if (!data) return null;
+  const sessions = (data.sessions ?? []) as DiscoverySession[];
+  if (sessions.length === 0) {
+    return (
+      <div className="mx-5 mt-6 rounded-3xl border border-border bg-card p-6 text-center">
+        <p className="text-sm text-mist">No upcoming sessions yet — be the first to host.</p>
+        <Link
+          to="/sessions/new"
+          className="mt-3 inline-flex rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+        >
+          Host a session
+        </Link>
+      </div>
+    );
+  }
+  const rails = buildRails(sessions, {
+    now: new Date(),
+    geo: data.geo ?? null,
+    area: data.area ?? null,
+    prefs: data.prefs ?? null,
+    joinedCounts: new Map(Object.entries(data.joinedCounts ?? {})),
+    friendsJoined: new Map(Object.entries(data.friendsJoined ?? {})),
+    viewVelocity: new Map(Object.entries(data.viewVelocity ?? {})),
+  });
+  return (
+    <>
+      {rails.map((r) => (
+        <DiscoveryRail key={r.id} rail={r} />
+      ))}
+    </>
+  );
+}
