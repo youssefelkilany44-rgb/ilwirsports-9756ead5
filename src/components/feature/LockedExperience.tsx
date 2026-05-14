@@ -1,0 +1,613 @@
+import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ShoppingBag,
+  Shield,
+  Trophy,
+  MessageCircle,
+  Home as HomeIcon,
+  Calendar,
+  Sparkles,
+  Lock,
+  ArrowLeft,
+  Zap,
+} from "lucide-react";
+import type { FeatureFlag, FeatureKey } from "@/lib/feature-flags";
+import { generateLockedMotivation } from "@/lib/locked-motivation.functions";
+import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Theme map per feature
+// ─────────────────────────────────────────────────────────────────────────────
+
+type Theme = {
+  Icon: typeof ShoppingBag;
+  eyebrow: string;
+  defaultTitle: string;
+  defaultMessage: string;
+  accent: "emerald" | "gold" | "duo";
+  scene: "store" | "clubs" | "tournaments" | "default";
+};
+
+const THEMES: Record<FeatureKey, Theme> = {
+  store: {
+    Icon: ShoppingBag,
+    eyebrow: "Store · Premium Drop Loading",
+    defaultTitle: "ILWIR Store Is Coming Soon",
+    defaultMessage:
+      "Keep earning XP through sessions, attendance, Barakah streaks, and community activity to unlock exclusive discounts, premium jerseys, rewards, and limited drops.",
+    accent: "duo",
+    scene: "store",
+  },
+  clubs: {
+    Icon: Shield,
+    eyebrow: "Brotherhood · Forming",
+    defaultTitle: "Brotherhood Clubs Are Preparing Something Bigger.",
+    defaultMessage:
+      "Squads, loyalty, ranks and rivalries. Your club chapter is being engraved.",
+    accent: "emerald",
+    scene: "clubs",
+  },
+  tournaments: {
+    Icon: Trophy,
+    eyebrow: "Arena · Drawing Brackets",
+    defaultTitle: "The Arena Opens Soon. Prepare Your Squad.",
+    defaultMessage:
+      "Cup nights, knockout rounds, championship glory. Your seed is being earned every session.",
+    accent: "gold",
+    scene: "tournaments",
+  },
+  chats: {
+    Icon: MessageCircle,
+    eyebrow: "Lines · Reopening",
+    defaultTitle: "Brotherhood Lines Reopen Soon",
+    defaultMessage: "Conversations of legends are being threaded back together.",
+    accent: "emerald",
+    scene: "default",
+  },
+  home: {
+    Icon: HomeIcon,
+    eyebrow: "Home · Polishing The Pitch",
+    defaultTitle: "The Home Of Brothers Returns Soon",
+    defaultMessage: "We're tuning the home you love. The whistle blows again shortly.",
+    accent: "duo",
+    scene: "default",
+  },
+  sessions: {
+    Icon: Calendar,
+    eyebrow: "Pitch · Warming Up",
+    defaultTitle: "Sessions Return Stronger",
+    defaultMessage: "Stay warm. Your next match is closer than you think.",
+    accent: "emerald",
+    scene: "default",
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Hook: user's XP for personalization
+// ─────────────────────────────────────────────────────────────────────────────
+
+function useUserXp() {
+  return useQuery({
+    queryKey: ["locked", "xp"],
+    queryFn: async (): Promise<number> => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) return 0;
+      const { data, error } = await supabase
+        .from("reward_points_ledger")
+        .select("delta")
+        .eq("user_id", u.user.id);
+      if (error || !data) return 0;
+      return data.reduce((acc: number, r: any) => acc + (r.delta ?? 0), 0);
+    },
+    staleTime: 60_000,
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Main
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function LockedExperience({ flag }: { flag: FeatureFlag }) {
+  const theme = THEMES[flag.key];
+  const { data: xp } = useUserXp();
+  const generate = useServerFn(generateLockedMotivation);
+
+  const { data: ai } = useQuery({
+    queryKey: ["locked", "motivation", flag.key, xp ?? null],
+    queryFn: () => generate({ data: { feature: flag.key, xp: xp ?? undefined } }),
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+
+  const headline = flag.title?.trim() || theme.defaultTitle;
+  const subline = flag.message?.trim() || theme.defaultMessage;
+
+  return (
+    <div className="relative isolate min-h-[calc(100dvh-var(--bottom-nav-h)-2rem)] overflow-hidden">
+      {/* Scene-specific cinematic backdrop */}
+      <SceneBackdrop scene={theme.scene} />
+
+      <div className="relative z-10 mx-auto flex max-w-md flex-col items-center px-6 pb-16 pt-10 text-center">
+        <Eyebrow theme={theme} />
+
+        <motion.h1
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: 0.1 }}
+          className="mt-5 font-display text-[2.1rem] font-black leading-[1.05] tracking-tight"
+        >
+          <MetallicText accent={theme.accent}>{headline}</MetallicText>
+        </motion.h1>
+
+        <motion.p
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: 0.25 }}
+          className="mt-4 max-w-sm text-[13.5px] leading-relaxed text-mist"
+        >
+          {subline}
+        </motion.p>
+
+        {/* AI motivational line */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: ai?.message ? 1 : 0 }}
+          transition={{ duration: 0.6, delay: 0.4 }}
+          className="mt-6 flex items-center gap-2 rounded-full border border-border/60 bg-card/50 px-4 py-2 text-[11px] font-medium text-pearl/90 backdrop-blur-xl"
+        >
+          <Sparkles className="h-3 w-3 text-[var(--gold)]" />
+          <span className="line-clamp-1">{ai?.message ?? "…"}</span>
+        </motion.div>
+
+        {/* XP progress (only when meaningful) */}
+        {flag.key === "store" && (
+          <XpProgress xp={xp ?? 0} />
+        )}
+
+        {/* Locked reward / teaser cards */}
+        {theme.scene === "store" && <StoreTeaserCards />}
+        {theme.scene === "clubs" && <ClubsTeaserCards />}
+        {theme.scene === "tournaments" && <TournamentsTeaserCards />}
+
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.55 }}
+          className="mt-8"
+        >
+          <Link
+            to="/"
+            className="group inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/60 px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-pearl backdrop-blur-xl transition-colors hover:bg-card"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
+            Back to Home
+          </Link>
+        </motion.div>
+
+        <div className="mt-6 inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-mist/60">
+          <span className="relative flex h-1.5 w-1.5">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--emerald-glow)] opacity-60" />
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--emerald-glow)]" />
+          </span>
+          Live ecosystem · we'll notify you the moment it opens
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Eyebrow chip
+// ─────────────────────────────────────────────────────────────────────────────
+
+function Eyebrow({ theme }: { theme: Theme }) {
+  const Icon = theme.Icon;
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.9 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+      className="relative"
+    >
+      <div className="grid h-20 w-20 place-items-center rounded-3xl border border-[var(--emerald-glow)]/30 bg-gradient-to-br from-[var(--emerald-deep)]/40 to-[var(--gold)]/10 shadow-[0_30px_80px_-20px_color-mix(in_oklab,var(--emerald-glow)_40%,transparent)] backdrop-blur-xl">
+        <motion.div
+          animate={{ rotate: [0, 4, -4, 0], scale: [1, 1.04, 1] }}
+          transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+        >
+          <Icon className="h-9 w-9 text-pearl" strokeWidth={1.6} />
+        </motion.div>
+        <Lock className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full border border-[var(--gold)]/40 bg-onyx p-1 text-[var(--gold)]" />
+      </div>
+      <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.32em] text-[var(--gold-soft)]/80">
+        {theme.eyebrow}
+      </p>
+    </motion.div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Metallic text
+// ─────────────────────────────────────────────────────────────────────────────
+
+function MetallicText({ children, accent }: { children: React.ReactNode; accent: Theme["accent"] }) {
+  const fill =
+    accent === "gold"
+      ? "linear-gradient(180deg, oklch(0.96 0.08 84) 0%, oklch(0.78 0.12 82) 55%, oklch(0.50 0.12 82) 100%)"
+      : accent === "emerald"
+        ? "linear-gradient(180deg, oklch(0.96 0.08 156) 0%, oklch(0.68 0.16 158) 55%, oklch(0.40 0.12 160) 100%)"
+        : "linear-gradient(180deg, oklch(0.96 0.08 90) 0%, oklch(0.78 0.12 100) 40%, oklch(0.55 0.14 158) 100%)";
+  return (
+    <span
+      style={{
+        backgroundImage: fill,
+        WebkitBackgroundClip: "text",
+        backgroundClip: "text",
+        color: "transparent",
+        filter: "drop-shadow(0 6px 24px rgba(0,0,0,0.45))",
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// XP progress
+// ─────────────────────────────────────────────────────────────────────────────
+
+function XpProgress({ xp }: { xp: number }) {
+  // Find next "milestone" for narrative — every 500 XP unlocks a "drop tier".
+  const tier = Math.floor(xp / 500);
+  const into = xp % 500;
+  const pct = Math.min(100, (into / 500) * 100);
+  const next = (tier + 1) * 500;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.45 }}
+      className="mt-7 w-full max-w-sm rounded-2xl border border-border/60 bg-card/40 p-4 backdrop-blur-xl"
+    >
+      <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.18em]">
+        <span className="text-mist/70">Drop Tier {tier + 1}</span>
+        <span className="text-[var(--gold-soft)]">
+          {xp.toLocaleString()} / {next.toLocaleString()} XP
+        </span>
+      </div>
+      <div className="relative mt-3 h-2 overflow-hidden rounded-full bg-pearl/5 ring-1 ring-inset ring-border/40">
+        <motion.div
+          initial={{ width: 0 }}
+          animate={{ width: `${pct}%` }}
+          transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1], delay: 0.6 }}
+          className="absolute inset-y-0 left-0 rounded-full"
+          style={{
+            background:
+              "linear-gradient(90deg, var(--emerald-deep), var(--emerald-glow) 60%, var(--gold-soft))",
+            boxShadow: "0 0 22px color-mix(in oklab, var(--emerald-glow) 60%, transparent)",
+          }}
+        />
+        {/* sheen */}
+        <motion.div
+          aria-hidden
+          className="absolute inset-y-0 w-1/3"
+          initial={{ x: "-100%" }}
+          animate={{ x: "300%" }}
+          transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut", delay: 1.5 }}
+          style={{
+            background:
+              "linear-gradient(90deg, transparent, color-mix(in oklab, var(--pearl) 60%, transparent), transparent)",
+          }}
+        />
+      </div>
+      <p className="mt-3 text-[11px] text-mist/80">
+        Earn {Math.max(0, next - xp).toLocaleString()} more XP to unlock the next premium drop tier.
+      </p>
+    </motion.div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Teaser cards
+// ─────────────────────────────────────────────────────────────────────────────
+
+function TeaserGrid({ items }: { items: { title: string; tag: string; Icon: typeof Trophy }[] }) {
+  return (
+    <div className="mt-7 grid w-full max-w-sm grid-cols-3 gap-2">
+      {items.map((it, i) => {
+        const Icon = it.Icon;
+        return (
+          <motion.div
+            key={it.title}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.55 + i * 0.08, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            whileHover={{ y: -4, scale: 1.02 }}
+            className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-border/60 bg-gradient-to-b from-card/70 to-card/30 p-3 backdrop-blur-xl"
+          >
+            <div className="absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+              style={{
+                background:
+                  "radial-gradient(60% 80% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 28%, transparent), transparent 70%)",
+              }}
+            />
+            <div className="relative flex h-full flex-col">
+              <div className="flex items-center justify-between">
+                <Icon className="h-4 w-4 text-pearl/90" />
+                <Lock className="h-3 w-3 text-mist/60" />
+              </div>
+              <div className="mt-auto">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[var(--gold-soft)]/80">
+                  {it.tag}
+                </p>
+                <p className="mt-0.5 line-clamp-2 text-[11px] font-bold text-pearl">{it.title}</p>
+              </div>
+            </div>
+          </motion.div>
+        );
+      })}
+    </div>
+  );
+}
+
+function StoreTeaserCards() {
+  return (
+    <TeaserGrid
+      items={[
+        { title: "Heritage Jersey", tag: "Drop 01", Icon: ShoppingBag },
+        { title: "Captain Armband", tag: "Locked", Icon: Trophy },
+        { title: "Limited Boots", tag: "XP Tier 3", Icon: Zap },
+      ]}
+    />
+  );
+}
+function ClubsTeaserCards() {
+  return (
+    <TeaserGrid
+      items={[
+        { title: "Found Your Squad", tag: "Brotherhood", Icon: Shield },
+        { title: "Loyalty Ranks", tag: "Tiered", Icon: Trophy },
+        { title: "Crest Builder", tag: "Soon", Icon: Sparkles },
+      ]}
+    />
+  );
+}
+function TournamentsTeaserCards() {
+  return (
+    <TeaserGrid
+      items={[
+        { title: "Cup Nights", tag: "Arena", Icon: Trophy },
+        { title: "Knockout Bracket", tag: "Drawn Soon", Icon: Zap },
+        { title: "Champion Crest", tag: "Locked", Icon: Shield },
+      ]}
+    />
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Scene backdrops — cinematic, theme-specific
+// ─────────────────────────────────────────────────────────────────────────────
+
+function SceneBackdrop({ scene }: { scene: Theme["scene"] }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-0 overflow-hidden">
+      {/* Base stadium glow */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(70vmin 50vmin at 50% -10%, color-mix(in oklab, var(--emerald-glow) 18%, transparent), transparent 65%), radial-gradient(60vmin 40vmin at 50% 110%, color-mix(in oklab, var(--gold) 12%, transparent), transparent 65%)",
+        }}
+      />
+      {/* Light rays / fog */}
+      <motion.div
+        className="absolute inset-0 opacity-40"
+        animate={{ opacity: [0.25, 0.5, 0.25] }}
+        transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
+        style={{
+          background:
+            "conic-gradient(from 200deg at 50% 0%, transparent 0deg, color-mix(in oklab, var(--emerald-glow) 12%, transparent) 30deg, transparent 60deg, color-mix(in oklab, var(--gold) 8%, transparent) 110deg, transparent 160deg)",
+          filter: "blur(40px)",
+        }}
+      />
+
+      <FloatingParticles />
+      {scene === "store" && <StoreFloaters />}
+      {scene === "clubs" && <ClubsFloaters />}
+      {scene === "tournaments" && <TournamentsFloaters />}
+
+      {/* Vignette */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_45%,color-mix(in_oklab,var(--onyx)_85%,transparent)_100%)]" />
+    </div>
+  );
+}
+
+function FloatingParticles() {
+  // XP / energy particles drifting upward.
+  const particles = Array.from({ length: 18 });
+  return (
+    <div className="absolute inset-0">
+      {particles.map((_, i) => {
+        const left = (i * 53) % 100;
+        const dur = 8 + ((i * 7) % 10);
+        const delay = (i * 0.4) % 6;
+        const size = 2 + ((i * 3) % 4);
+        const gold = i % 3 === 0;
+        return (
+          <motion.span
+            key={i}
+            className="absolute rounded-full"
+            style={{
+              left: `${left}%`,
+              bottom: "-10px",
+              width: size,
+              height: size,
+              background: gold
+                ? "color-mix(in oklab, var(--gold-soft) 80%, transparent)"
+                : "color-mix(in oklab, var(--emerald-glow) 80%, transparent)",
+              boxShadow: gold
+                ? "0 0 8px var(--gold)"
+                : "0 0 8px var(--emerald-glow)",
+            }}
+            animate={{
+              y: [-0, -700],
+              opacity: [0, 1, 0],
+              x: [0, (i % 2 === 0 ? 1 : -1) * 30, 0],
+            }}
+            transition={{ duration: dur, delay, repeat: Infinity, ease: "easeInOut" }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function FloatingGlyph({
+  delay,
+  duration,
+  startLeft,
+  startTop,
+  size,
+  rotate,
+  children,
+}: {
+  delay: number;
+  duration: number;
+  startLeft: string;
+  startTop: string;
+  size: number;
+  rotate: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <motion.div
+      className="absolute"
+      style={{ left: startLeft, top: startTop, width: size, height: size }}
+      initial={{ opacity: 0, rotate }}
+      animate={{
+        opacity: [0, 0.45, 0.6, 0.45, 0],
+        y: [0, -40, 10, -30, 0],
+        x: [0, 20, -10, 15, 0],
+        rotate: [rotate, rotate + 25, rotate - 15, rotate + 10, rotate],
+      }}
+      transition={{ duration, delay, repeat: Infinity, ease: "easeInOut" }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function StoreFloaters() {
+  // Floating premium product silhouettes: cart, jersey, ball
+  const Cart = () => (
+    <div className="grid h-full w-full place-items-center rounded-2xl border border-[var(--gold)]/20 bg-gradient-to-br from-[var(--gold)]/15 to-transparent backdrop-blur-md">
+      <ShoppingBag className="h-1/2 w-1/2 text-[var(--gold-soft)]" />
+    </div>
+  );
+  const Jersey = () => (
+    <div className="grid h-full w-full place-items-center rounded-2xl border border-[var(--emerald-glow)]/25 bg-gradient-to-br from-[var(--emerald-glow)]/15 to-transparent backdrop-blur-md">
+      <Shield className="h-1/2 w-1/2 text-[var(--emerald-glow)]" />
+    </div>
+  );
+  const Ball = () => (
+    <motion.div
+      className="grid h-full w-full place-items-center rounded-full border border-pearl/15 bg-gradient-to-br from-pearl/10 to-transparent backdrop-blur-md"
+      animate={{ rotate: 360 }}
+      transition={{ duration: 14, repeat: Infinity, ease: "linear" }}
+    >
+      <span className="font-display text-pearl/70" style={{ fontSize: "60%" }}>⚽</span>
+    </motion.div>
+  );
+  return (
+    <>
+      <FloatingGlyph delay={0} duration={14} startLeft="6%" startTop="14%" size={64} rotate={-8}>
+        <Cart />
+      </FloatingGlyph>
+      <FloatingGlyph delay={2} duration={18} startLeft="78%" startTop="22%" size={72} rotate={6}>
+        <Jersey />
+      </FloatingGlyph>
+      <FloatingGlyph delay={4} duration={16} startLeft="14%" startTop="68%" size={56} rotate={3}>
+        <Ball />
+      </FloatingGlyph>
+      <FloatingGlyph delay={1.5} duration={20} startLeft="68%" startTop="74%" size={60} rotate={-4}>
+        <Cart />
+      </FloatingGlyph>
+      <FloatingGlyph delay={3} duration={22} startLeft="44%" startTop="50%" size={80} rotate={10}>
+        <Jersey />
+      </FloatingGlyph>
+      {/* Lightning strikes */}
+      <Lightning />
+    </>
+  );
+}
+
+function ClubsFloaters() {
+  const Crest = () => (
+    <div className="grid h-full w-full place-items-center rounded-2xl border border-[var(--emerald-glow)]/30 bg-[var(--emerald-deep)]/30 backdrop-blur-md">
+      <Shield className="h-1/2 w-1/2 text-[var(--emerald-glow)]" />
+    </div>
+  );
+  return (
+    <>
+      <FloatingGlyph delay={0} duration={16} startLeft="10%" startTop="18%" size={70} rotate={-5}>
+        <Crest />
+      </FloatingGlyph>
+      <FloatingGlyph delay={2} duration={20} startLeft="74%" startTop="26%" size={64} rotate={6}>
+        <Crest />
+      </FloatingGlyph>
+      <FloatingGlyph delay={4} duration={18} startLeft="20%" startTop="70%" size={58} rotate={3}>
+        <Crest />
+      </FloatingGlyph>
+      <FloatingGlyph delay={1} duration={24} startLeft="60%" startTop="60%" size={84} rotate={-8}>
+        <Crest />
+      </FloatingGlyph>
+      <Lightning />
+    </>
+  );
+}
+
+function TournamentsFloaters() {
+  const Cup = () => (
+    <div className="grid h-full w-full place-items-center rounded-2xl border border-[var(--gold)]/30 bg-gradient-to-br from-[var(--gold)]/20 to-transparent backdrop-blur-md">
+      <Trophy className="h-1/2 w-1/2 text-[var(--gold-soft)]" />
+    </div>
+  );
+  return (
+    <>
+      <FloatingGlyph delay={0} duration={18} startLeft="8%" startTop="20%" size={72} rotate={-6}>
+        <Cup />
+      </FloatingGlyph>
+      <FloatingGlyph delay={3} duration={22} startLeft="72%" startTop="28%" size={64} rotate={6}>
+        <Cup />
+      </FloatingGlyph>
+      <FloatingGlyph delay={1.5} duration={20} startLeft="22%" startTop="72%" size={58} rotate={4}>
+        <Cup />
+      </FloatingGlyph>
+      <FloatingGlyph delay={5} duration={24} startLeft="62%" startTop="62%" size={82} rotate={-9}>
+        <Cup />
+      </FloatingGlyph>
+      <Lightning gold />
+    </>
+  );
+}
+
+function Lightning({ gold = false }: { gold?: boolean }) {
+  return (
+    <motion.div
+      className="absolute inset-x-0 top-0 h-1/2"
+      animate={{ opacity: [0, 0, 0.55, 0, 0, 0.4, 0] }}
+      transition={{ duration: 7, repeat: Infinity, times: [0, 0.4, 0.42, 0.45, 0.7, 0.72, 1] }}
+      style={{
+        background: gold
+          ? "linear-gradient(180deg, color-mix(in oklab, var(--gold-soft) 35%, transparent), transparent 70%)"
+          : "linear-gradient(180deg, color-mix(in oklab, var(--emerald-glow) 35%, transparent), transparent 70%)",
+        filter: "blur(2px)",
+      }}
+    />
+  );
+}
