@@ -1150,7 +1150,7 @@ export const listAdminInvites = createServerFn({ method: "GET" })
 
 export const createAdminInvite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { email: string; role?: "admin" | "super_admin" }) =>
+  .inputValidator((d: { email: string; role?: GrantableRole }) =>
     z
       .object({
         email: z.string().email().max(200),
@@ -1233,7 +1233,7 @@ export const acceptAdminInvite = createServerFn({ method: "POST" })
 
 export const revokeAdminRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { user_id: string; role: "admin" | "super_admin" }) =>
+  .inputValidator((d: { user_id: string; role: GrantableRole }) =>
     z
       .object({
         user_id: z.string().uuid(),
@@ -1260,7 +1260,7 @@ export const revokeAdminRole = createServerFn({ method: "POST" })
 
 export const grantAdminByEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { email: string; role?: "admin" | "super_admin" }) =>
+  .inputValidator((d: { email: string; role?: GrantableRole }) =>
     z
       .object({
         email: z.string().email().max(200),
