@@ -796,6 +796,17 @@ function VenueStep({
           })
         }
       />
+      <VenueLiveMapCard
+        venueName={form.venue_name}
+        venueCity={form.venue_city}
+        venueAddress={form.venue_address}
+        lat={form.lat}
+        lng={form.lng}
+        sportId={form.sport_id}
+        sportLabel={sportLabel}
+        userLat={geo?.lat ?? null}
+        userLng={geo?.lng ?? null}
+      />
       {form.venue_address && (
         <Field label="Address (edit if needed)">
           <input
