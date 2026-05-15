@@ -512,11 +512,39 @@ function ScannerPage() {
           )}
         </div>
 
+        {scanLocked && (
+          <div
+            className={`mt-4 flex items-start gap-2 rounded-2xl border p-3 text-[12px] ${
+              sessionState.status === "cancelled"
+                ? "border-destructive/40 bg-destructive/10 text-destructive"
+                : "border-destructive/40 bg-destructive/10 text-destructive"
+            }`}
+            role="alert"
+          >
+            {sessionState.status === "cancelled" ? (
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : (
+              <Clock className="mt-0.5 h-4 w-4 shrink-0" />
+            )}
+            <div>
+              <p className="font-bold uppercase tracking-[0.18em] text-[10px]">
+                {sessionState.status === "cancelled"
+                  ? "Session cancelled"
+                  : "Session ended"}
+              </p>
+              <p className="mt-0.5">
+                Attendance scanning is closed for this session.
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="mt-5 flex items-center justify-center gap-3">
           {!scanning ? (
             <button
               onClick={start}
-              className="flex items-center gap-2 rounded-full bg-gradient-emerald px-6 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft"
+              disabled={scanLocked}
+              className="flex items-center gap-2 rounded-full bg-gradient-emerald px-6 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Camera className="h-4 w-4" /> Start scanning
             </button>
@@ -531,7 +559,8 @@ function ScannerPage() {
           <button
             onClick={() => setManualOpen((v) => !v)}
             aria-pressed={manualOpen}
-            className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist"
+            disabled={scanLocked}
+            className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Keyboard className="h-4 w-4" />
             Manual
@@ -539,11 +568,36 @@ function ScannerPage() {
         </div>
 
         {error && (
-          <div className="mt-4 flex items-start gap-2 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-[12px] text-destructive">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>{error}</p>
+          <div
+            className={`mt-4 flex items-start gap-2 rounded-2xl border p-3 text-[12px] ${
+              error.reason === "permission_denied"
+                ? "border-destructive/40 bg-destructive/10 text-destructive"
+                : error.reason === "camera_unavailable"
+                  ? "border-border bg-card text-mist"
+                  : "border-destructive/40 bg-destructive/10 text-destructive"
+            }`}
+            role="alert"
+          >
+            {error.reason === "permission_denied" ? (
+              <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : error.reason === "camera_unavailable" ? (
+              <Camera className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : (
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            )}
+            <div>
+              <p className="font-bold uppercase tracking-[0.18em] text-[10px]">
+                {error.reason === "permission_denied"
+                  ? "Camera permission denied"
+                  : error.reason === "camera_unavailable"
+                    ? "Camera unavailable"
+                    : "Scanner error"}
+              </p>
+              <p className="mt-0.5">{error.copy}</p>
+            </div>
           </div>
         )}
+
 
         <AnimatePresence initial={false}>
           {manualOpen && (
