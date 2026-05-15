@@ -827,21 +827,11 @@ function OnboardingPage() {
                   busy={avatarBusy}
                   fallbackLetter={"A"}
                   sportTint={picked.sports[0] ?? null}
-                  onPick={async (file: File) => {
-                    setAvatarBusy(true);
-                    try {
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        setAvatarPreview(reader.result as string);
-                        setAvatarBusy(false);
-                      };
-                      reader.onerror = () => setAvatarBusy(false);
-                      reader.readAsDataURL(file);
-                      setAvatarFile(file);
-                      track("onboarding_avatar_selected", { size: file.size });
-                    } catch {
-                      setAvatarBusy(false);
-                    }
+                  onPick={(file: File) => {
+                    // Open the crop modal — we only commit preview + file
+                    // after the user confirms framing.
+                    setPendingCropFile(file);
+                    track("onboarding_avatar_selected", { size: file.size });
                   }}
                   onClear={() => {
                     setAvatarFile(null);
