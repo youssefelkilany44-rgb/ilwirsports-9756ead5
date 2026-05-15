@@ -665,11 +665,17 @@ function DiscoveryFeed() {
 
   // Pre-load prefs once auth is up so we can auto-open the sheet for new users
   // who haven't tuned their feed yet.
+  // Hydrate the prefs cache from the server on mount and keep prior cache as
+  // placeholder so the chip row stays stable across reloads while reconciling
+  // with optimistic writes from the Tune sheet.
   const { data: prefsData } = useQuery({
     queryKey: ["my-sport-prefs"],
     queryFn: () => fetchPrefs({ data: {} as any }),
     enabled: isAuthenticated,
     staleTime: 5 * 60_000,
+    gcTime: 30 * 60_000,
+    placeholderData: (prev) => prev,
+    refetchOnMount: "always",
   });
   useEffect(() => {
     if (!prefsData) return;
