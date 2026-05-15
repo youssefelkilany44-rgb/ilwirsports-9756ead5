@@ -159,13 +159,13 @@ export function DiscoveryPrefsSheet({
     },
   });
 
-  // ── Reset with optimistic clear + undo toast ──
-  const lastResetSnapshotRef = useRef<PrefsCache | undefined>(undefined);
-
+  // ── Reset with optimistic clear + undo toast (cross-mount safe) ──
   const restorePrefsFromSnapshot = async (snapshot: PrefsCache) => {
     if (!snapshot?.prefs) {
       qc.setQueryData(["my-sport-prefs"], snapshot);
       invalidateRails();
+      pendingResetSnapshot = null;
+      setUndoTick((t) => t + 1);
       return;
     }
     qc.setQueryData<PrefsCache>(["my-sport-prefs"], snapshot);
@@ -181,8 +181,25 @@ export function DiscoveryPrefsSheet({
       toast.success("Preferences restored");
     } catch (e: any) {
       toast.error(e?.message ?? "Couldn't restore preferences");
+    } finally {
+      pendingResetSnapshot = null;
+      setUndoTick((t) => t + 1);
     }
   };
+
+  // Tick used to re-render when module-scope snapshot expires/changes,
+  // so we can show/hide the inline undo banner inside the sheet.
+  const [undoTick, setUndoTick] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    if (!pendingResetSnapshot) return;
+    const ms = Math.max(0, pendingResetSnapshot.expiresAt - Date.now());
+    const t = setTimeout(() => {
+      pendingResetSnapshot = null;
+      setUndoTick((x) => x + 1);
+    }, ms);
+    return () => clearTimeout(t);
+  }, [open, undoTick]);
 
   const resetMutation = useMutation({
     mutationKey: ["my-sport-prefs", "reset"],
@@ -190,14 +207,13 @@ export function DiscoveryPrefsSheet({
     onMutate: async () => {
       await qc.cancelQueries({ queryKey: ["my-sport-prefs"] });
       const previous = qc.getQueryData<PrefsCache>(["my-sport-prefs"]);
-      lastResetSnapshotRef.current = previous;
       qc.setQueryData<PrefsCache>(["my-sport-prefs"], (old) => ({
         sports: old?.sports ?? sports,
         prefs: null,
       }));
       return { previous };
     },
-    onSuccess: () => {
+    onSuccess: (_d, _v, ctx) => {
       setFavorites([]);
       setSkill("any");
       setDistance(10);
@@ -205,9 +221,13 @@ export function DiscoveryPrefsSheet({
       setBarakah(false);
       invalidateRails();
       onOpenChange(false);
-      const snap = lastResetSnapshotRef.current;
+      const snap = ctx?.previous;
+      if (snap?.prefs) {
+        pendingResetSnapshot = { snap, expiresAt: Date.now() + RESET_UNDO_WINDOW_MS };
+        setUndoTick((t) => t + 1);
+      }
       toast.success("Preferences cleared — feed is fresh", {
-        duration: 8000,
+        duration: RESET_UNDO_WINDOW_MS,
         action: snap?.prefs
           ? { label: "Undo", onClick: () => void restorePrefsFromSnapshot(snap) }
           : undefined,
@@ -227,6 +247,19 @@ export function DiscoveryPrefsSheet({
   const busy = mutation.isPending || resetMutation.isPending;
   const saveError = mutation.error as Error | null;
   const resetError = resetMutation.error as Error | null;
+
+  // ── Auto-focus the inline save-error panel on failure ──
+  const saveErrorRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!saveError) return;
+    const el = saveErrorRef.current;
+    if (!el) return;
+    requestAnimationFrame(() => {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.focus({ preventScroll: true });
+    });
+  }, [saveError]);
+
 
   // Build a snapshot of the current form to detect "user edited after error".
   const formSig = JSON.stringify({ favorites, skill, distance, bands, barakah });
