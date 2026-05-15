@@ -16,7 +16,7 @@
  *  - Stats (sessions this month, popularity, top sport) come from a real
  *    server-fn count. If 0 / unknown → the chip is hidden, never faked.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
@@ -24,14 +24,26 @@ import {
   Activity,
   Car,
   Clock,
+  Crosshair,
+  Expand,
   Flame,
   MapPin,
+  Minimize2,
   Moon,
   Navigation,
   Sparkles,
   Sunrise,
   Users,
+  X,
 } from "lucide-react";
+
+function haptic(ms = 10) {
+  try {
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      navigator.vibrate(ms);
+    }
+  } catch {}
+}
 import type * as LeafletNS from "leaflet";
 import { haversine } from "@/lib/geo";
 import { formatDistance } from "@/lib/distance";
