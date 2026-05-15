@@ -3,20 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import { MapPin, Search, Globe2, Check } from "lucide-react";
-import { useAuth } from "@/lib/auth";
 import {
-  useRegion,
   flagEmoji,
   COUNTRY_NAMES,
-  COUNTRY_CURRENCY,
   type Region,
 } from "@/lib/location";
-import {
-  resolveLocationFn,
-  getMyRegionFn,
-  setRegionFn,
-  listCountriesFn,
-} from "@/lib/location.functions";
+import { listCountriesFn } from "@/lib/location.functions";
+import { useRegionContext } from "@/lib/region-context";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -32,42 +25,12 @@ function useReducedMotion() {
 }
 
 /**
- * Region chip for the home header.
- *
- * Resolves the user's region via the multi-layer chain
- * (user > saved > locale > timezone > IP > default) without ever asking
- * for GPS. Tap to open a country/city picker.
+ * Region chip for the home header. Reads from RegionProvider so the chip,
+ * the venue picker, and the home feed all share one resolved region.
  */
 export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
-  const { isAuthenticated } = useAuth();
   const reduced = useReducedMotion();
-
-  const resolveLocation = useServerFn(resolveLocationFn);
-  const getMyRegion = useServerFn(getMyRegionFn);
-  const persistRegion = useServerFn(setRegionFn);
-
-  // IP country (server-side) — best-effort, never blocking.
-  const { data: ipData } = useQuery({
-    queryKey: ["location", "ip"],
-    queryFn: () => resolveLocation({ data: undefined as any }),
-    staleTime: 60 * 60_000,
-    retry: false,
-  });
-
-  const { data: savedRegion } = useQuery({
-    queryKey: ["location", "me"],
-    enabled: isAuthenticated,
-    queryFn: () => getMyRegion({ data: undefined as any }),
-    staleTime: 60_000,
-    retry: false,
-  });
-
-  const { region, setRegion } = useRegion({
-    userPreferredCountry: savedRegion?.country ?? null,
-    userPreferredCity: savedRegion?.city ?? null,
-    ipCountry: ipData?.country ?? null,
-  });
-
+  const { region, setRegion } = useRegionContext();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -97,13 +60,6 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
         currentCountry={region.country}
         onSelect={(country, city) => {
           setRegion(country, city);
-          if (isAuthenticated) {
-            void persistRegion({
-              data: { country, city: city ?? null, currency: COUNTRY_CURRENCY[country] },
-            }).catch((e) => {
-              console.error("[setRegion]", e);
-            });
-          }
           toast.success(`Region set to ${COUNTRY_NAMES[country] ?? country}`, {
             description: city ?? undefined,
           });

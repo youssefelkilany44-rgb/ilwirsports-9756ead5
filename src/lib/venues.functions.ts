@@ -8,6 +8,8 @@ const SearchInput = z.object({
   q: z.string().max(120).optional().default(""),
   lat: z.number().nullish(),
   lng: z.number().nullish(),
+  country: z.string().regex(/^[A-Z]{2}$/).nullish(),
+  city: z.string().max(80).nullish(),
   limit: z.number().int().min(1).max(80).optional().default(40),
 });
 
@@ -54,29 +56,32 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
     const { supabase } = context as any;
 
     // Strict sport-aware filtering at DB layer when sportId provided.
+    const baseSelect = data.sportId
+      ? "id,name,slug,address,city,state,lat,lng,indoor,popularity_score,image_url,source,venue_sports!inner(sports!inner(slug))"
+      : "id,name,slug,address,city,state,lat,lng,indoor,popularity_score,image_url,source,venue_sports(sports(slug))";
+
     let query = supabase
       .from("venues")
-      .select(
-        "id,name,slug,address,city,state,lat,lng,indoor,popularity_score,image_url,source,venue_sports!inner(sports!inner(slug))",
-      )
+      .select(baseSelect)
       .eq("is_active", true);
 
-    if (data.sportId) {
-      query = query.eq("venue_sports.sport_id", data.sportId);
-    } else {
-      // Drop the !inner so venues without sport mappings still surface.
-      query = supabase
-        .from("venues")
-        .select(
-          "id,name,slug,address,city,state,lat,lng,indoor,popularity_score,image_url,source,venue_sports(sports(slug))",
-        )
-        .eq("is_active", true);
-    }
+    if (data.sportId) query = query.eq("venue_sports.sport_id", data.sportId);
+    // Region-scoped filtering: prefer venues in the user's country.
+    if (data.country) query = query.eq("country", data.country);
 
-    const { data: rows, error } = await query.limit(200);
+    let { data: rows, error } = await query.limit(200);
     if (error) {
       console.error("[searchVenuesFn] db error", error);
       return { venues: [] as VenueRow[] };
+    }
+
+    // Country fallback: if no venues exist in the user's country yet, drop
+    // the country filter so the picker is never empty.
+    if (data.country && (!rows || rows.length === 0)) {
+      let fb = supabase.from("venues").select(baseSelect).eq("is_active", true);
+      if (data.sportId) fb = fb.eq("venue_sports.sport_id", data.sportId);
+      const { data: fbRows } = await fb.limit(200);
+      rows = fbRows ?? [];
     }
 
     let mapped = (rows as RawVenue[]).map(mapVenue);
@@ -85,8 +90,17 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
       typeof data.lat === "number" && typeof data.lng === "number"
         ? { lat: data.lat, lng: data.lng }
         : null;
-    const ranked = rankVenues(mapped, geo).slice(0, data.limit);
-    return { venues: ranked };
+    let ranked = rankVenues(mapped, geo);
+    // City boost: when no GPS, push exact-city matches to the top.
+    if (!geo && data.city) {
+      const c = data.city.toLowerCase();
+      ranked = ranked.sort((a, b) => {
+        const ac = (a.city ?? "").toLowerCase() === c ? 1 : 0;
+        const bc = (b.city ?? "").toLowerCase() === c ? 1 : 0;
+        return bc - ac;
+      });
+    }
+    return { venues: ranked.slice(0, data.limit) };
   });
 
 const AddInput = z.object({

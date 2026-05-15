@@ -9,6 +9,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { TunedFiltersChips } from "@/components/home/TunedFiltersChips";
 import { LiveNearYou } from "@/components/LiveNearYou";
 import { RegionPicker } from "@/components/location/RegionPicker";
+import { LocationConfirmPrompt } from "@/components/location/LocationConfirmPrompt";
 import { LuxuryClubIcon } from "@/components/LuxuryClubIcon";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
@@ -419,6 +420,7 @@ function HomePage() {
         <span aria-hidden className="mt-3 block h-px w-16 rounded-full bg-gradient-emerald" />
       </section>
 
+      <LocationConfirmPrompt className="mx-5 mt-4" />
       <PersonalMotivation surface="home" className="mx-5 mt-4" />
 
       <LiveNearYou

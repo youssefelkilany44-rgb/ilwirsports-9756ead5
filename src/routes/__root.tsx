@@ -18,6 +18,7 @@ import { AnalyticsDebugOverlay } from "@/components/AnalyticsDebugOverlay";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { IntroSplash } from "@/components/intro/IntroSplash";
 import { FeatureFlagsProvider } from "@/lib/feature-flags";
+import { RegionProvider } from "@/lib/region-context";
 
 import appCss from "../styles.css?url";
 
@@ -199,6 +200,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <FeatureFlagsProvider>
+        <RegionProvider>
         <QueryErrorBoundary
           fallback={(reset, error) => {
             // Friendly "session expired" UI for any auth-related failure that
@@ -235,6 +237,7 @@ function RootComponent() {
         <Toaster theme="dark" position="top-center" richColors />
         <AnalyticsDebugOverlay />
         <IntroSplash />
+        </RegionProvider>
       </FeatureFlagsProvider>
     </QueryClientProvider>
   );
