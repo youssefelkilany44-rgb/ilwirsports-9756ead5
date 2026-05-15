@@ -417,7 +417,10 @@ function HomePage() {
 
       <PersonalMotivation surface="home" className="mx-5 mt-4" />
 
-      <LiveNearYou count={liveCount} liveSessionId={liveSessionId ?? undefined} />
+      <LiveNearYou
+        sessions={sessions as any}
+        liveSessionId={liveSessionId ?? undefined}
+      />
 
       {/* Quick stats */}
       <section className="mx-5 mt-5 grid grid-cols-3 gap-2.5">
