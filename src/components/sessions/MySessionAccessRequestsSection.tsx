@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Inbox, Clock, Check, X, Ban } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { listMyAccessRequests } from "@/lib/sessions.functions";
+import { AccessTimeline } from "@/components/sessions/AccessTimeline";
 
 type Row = {
   id: string;
