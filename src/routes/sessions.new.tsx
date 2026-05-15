@@ -1026,6 +1026,62 @@ function SettingsStep({
             </Pill>
           ))}
         </div>
+        <AnimatePresence initial={false}>
+          {form.fee_mode === "free" && (
+            <motion.div
+              key="free-access"
+              initial={{ opacity: 0, height: 0, y: -4 }}
+              animate={{ opacity: 1, height: "auto", y: 0 }}
+              exit={{ opacity: 0, height: 0, y: -4 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden"
+            >
+              <div className="mt-3 rounded-2xl border border-border/60 bg-card/40 p-3 backdrop-blur">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
+                    Free session type
+                  </span>
+                  <span className="text-[10px] text-mist/70">Choose how players join</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => update({ access: "open" })}
+                    aria-pressed={form.access === "open"}
+                    className={cn(
+                      "group relative h-11 rounded-full px-3 text-[12px] font-semibold transition-all",
+                      "border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60",
+                      form.access === "open"
+                        ? "border-emerald-core/60 bg-emerald-core/15 text-emerald-glow shadow-[0_0_24px_-6px_rgba(16,185,129,0.55)]"
+                        : "border-border/70 bg-card/50 text-pearl hover:border-emerald-core/40"
+                    )}
+                  >
+                    Open to everyone
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => update({ access: "private" })}
+                    aria-pressed={form.access === "private"}
+                    className={cn(
+                      "group relative h-11 rounded-full px-3 text-[12px] font-semibold transition-all",
+                      "border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/60",
+                      form.access === "private"
+                        ? "border-gold/60 bg-gold/15 text-gold shadow-[0_0_24px_-6px_rgba(212,175,55,0.6)]"
+                        : "border-border/70 bg-card/50 text-pearl hover:border-gold/40"
+                    )}
+                  >
+                    Request approval
+                  </button>
+                </div>
+                <p className="mt-2 text-[11px] leading-relaxed text-mist">
+                  {form.access === "open"
+                    ? "Anyone can join instantly. QR attendance and session chat unlock the moment they join."
+                    : "Host manually approves players before attendance access. QR + chat unlock after approval."}
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
         {form.fee_mode !== "free" && (
           <>
             <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
