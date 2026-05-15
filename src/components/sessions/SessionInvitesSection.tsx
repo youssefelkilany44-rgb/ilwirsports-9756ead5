@@ -126,38 +126,66 @@ function buildAiInviteText(
   const spots = cap != null && joined != null ? Math.max(0, cap - joined) : null;
 
   const tod = start ? timeOfDayVibe(start) : "night";
+  const level = (s.min_skill ?? "").toLowerCase();
+  const isPro = level.startsWith("adv") || level.startsWith("pro");
+  const isBeginner = level.startsWith("beg");
+  const fmt = (s.play_format ?? "").toUpperCase();
+  const free = (s.fee_cents ?? null) === 0;
+  const hostTag = s.host_name ? `@${s.host_name.split(/\s+/)[0]}` : "the host";
 
   const hooks: string[] = [];
-  if (tod === "late-night")
-    hooks.push(
-      `Late night ${sport} run live on ILWIR. Few spots left.`,
-      `Pull up tonight ${emoji} — under the lights, real energy.`,
-    );
-  if (tod === "morning")
-    hooks.push(
-      `Morning ${sport} reset ${emoji} — clean start, real run.`,
-      `Sunrise ${sport} session. Lock in before the city wakes.`,
-    );
-  if (tod === "afternoon")
-    hooks.push(
-      `Midday ${sport} run ${emoji} — strong vibe, easy energy.`,
-      `Afternoon ${sport} session nearby. Bring the squad.`,
-    );
-  if (tod === "golden-hour")
-    hooks.push(
-      `Golden hour ${sport} ${emoji} — perfect light, real game.`,
-      `Pull up for the evening ${sport} run. Solid energy expected.`,
-    );
-  if (tod === "night")
-    hooks.push(
-      `Tonight's ${sport} run on ILWIR ${emoji} — strong squad forming.`,
-      `Night ${sport} session live. Few slots left. Lock in.`,
-    );
 
-  if (spots != null && spots <= 3 && spots > 0)
-    hooks.push(`Only ${spots} spot${spots === 1 ? "" : "s"} left ${emoji} — move fast.`);
-  if (spots === 0)
-    hooks.push(`Waitlist forming for tonight's ${sport} run. Get on it.`);
+  // Time-of-day hooks
+  if (tod === "late-night") hooks.push(
+    `Late night ${sport} run live on ILWIR. Few spots left.`,
+    `Pull up tonight ${emoji} — under the lights, real energy.`,
+  );
+  if (tod === "morning") hooks.push(
+    `Morning ${sport} reset ${emoji} — clean start, real run.`,
+    `Sunrise ${sport} session. Lock in before the city wakes.`,
+  );
+  if (tod === "afternoon") hooks.push(
+    `Midday ${sport} run ${emoji} — strong vibe, easy energy.`,
+    `Afternoon ${sport} session nearby. Bring the squad.`,
+  );
+  if (tod === "golden-hour") hooks.push(
+    `Golden hour ${sport} ${emoji} — perfect light, real game.`,
+    `Pull up for the evening ${sport} run. Solid energy expected.`,
+  );
+  if (tod === "night") hooks.push(
+    `Tonight's ${sport} run on ILWIR ${emoji} — strong squad forming.`,
+    `Night ${sport} session live. Few slots left. Lock in.`,
+  );
+
+  // Level-driven energy
+  if (isPro) hooks.push(
+    `Advanced ${sport} only ${emoji} — bring your sharpest game.`,
+    `Pro pace ${fmt || sport}. No ego, just workrate.`,
+  );
+  if (isBeginner) hooks.push(
+    `Beginner-friendly ${sport} ${emoji} — clean vibe, real welcome.`,
+    `New to ${sport}? Pull up. Real coaching, zero pressure.`,
+  );
+
+  // Host signal
+  if (s.host_name) hooks.push(
+    `${hostTag} is hosting tonight's ${sport} run ${emoji}. Lock in.`,
+    `Curated by ${hostTag} — premium ${sport} circle, limited slots.`,
+  );
+
+  // Format-driven
+  if (fmt) hooks.push(
+    `${fmt} ${sport} on ILWIR ${emoji}. Balanced sides, real tempo.`,
+    `${fmt} format · floodlights · brotherhood energy.`,
+  );
+
+  // Price signal
+  if (free) hooks.push(`Free ${sport} run ${emoji} — bring presence, not cash.`);
+
+  // Spot urgency (most important — push to front)
+  if (spots != null && spots === 1) hooks.unshift(`Final spot for tonight's ${sport} run ${emoji} — move now.`);
+  else if (spots != null && spots <= 3 && spots > 0) hooks.unshift(`Only ${spots} spots left ${emoji} — move fast.`);
+  else if (spots === 0) hooks.unshift(`Waitlist forming for tonight's ${sport} run. Get on it.`);
 
   const hook = pick(hooks, seed);
 
@@ -166,9 +194,11 @@ function buildAiInviteText(
     `${emoji} You're invited to ${title} on ILWIR.\n` +
     `\n📍 ${venue}` +
     `\n🕒 ${when}` +
+    (fmt ? `\n⚡ ${fmt} format` : "") +
+    (isPro ? `\n🔥 Advanced / Pro pace` : isBeginner ? `\n🌱 Beginner-friendly` : "") +
     (spots != null && spots > 0 && spots <= 5
-      ? `\n🔥 Only ${spots} spot${spots === 1 ? "" : "s"} remaining.`
-      : `\n🔥 Limited spots — move fast.`) +
+      ? `\n🎯 Only ${spots} spot${spots === 1 ? "" : "s"} remaining.`
+      : `\n🎯 Limited spots — move fast.`) +
     (s.host_name ? `\n👤 Hosted by ${s.host_name}` : "") +
     `\n\n${hook}\n\nJoin now:\n${url}`;
   return { caption, full };
