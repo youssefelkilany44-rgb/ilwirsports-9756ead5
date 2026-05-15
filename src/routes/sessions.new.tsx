@@ -816,8 +816,10 @@ function VenueStep({
         lng={form.lng}
         sportId={form.sport_id}
         sportLabel={sportLabel}
+        sportEmoji={sportEmoji}
         userLat={geo?.lat ?? null}
         userLng={geo?.lng ?? null}
+        barakahMode={barakah}
       />
       {form.venue_address && (
         <Field label="Address (edit if needed)">
