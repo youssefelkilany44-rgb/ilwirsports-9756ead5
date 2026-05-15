@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ChevronRight, MapPin, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useRegionContext } from "@/lib/region-context";
 import { VenuePickerSheet, type SelectedVenue } from "./VenuePickerSheet";
 
 export type SportVenuePickerValue = {
