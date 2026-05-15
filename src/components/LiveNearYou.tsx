@@ -115,7 +115,7 @@ export function pickHeadline(f: Facts, city: string): string {
   return `${city} is quiet right now`;
 }
 
-function pickInsight(f: Facts, city: string): string {
+export function pickInsight(f: Facts, city: string): string {
   if (f.almostFull >= 3) return `${f.almostFull} sessions are filling up — momentum is building.`;
   if (f.tonight > 0 && f.topSport)
     return `Evening ${f.topSport.toLowerCase()} sessions are trending nearby.`;
