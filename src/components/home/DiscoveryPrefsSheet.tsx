@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Sheet,
   SheetContent,
@@ -21,7 +21,19 @@ import {
   SKILL_LEVELS,
   type TimeBand,
 } from "@/lib/sport-prefs.functions";
-import { Loader2, Check, Sparkles, Moon, Sunrise, Sun, Sunset, AlertCircle, RotateCcw } from "lucide-react";
+import {
+  Loader2,
+  Check,
+  Sparkles,
+  Moon,
+  Sunrise,
+  Sun,
+  Sunset,
+  AlertCircle,
+  RotateCcw,
+  ShieldAlert,
+  Undo2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +44,8 @@ const BAND_META: Record<TimeBand, { label: string; hint: string; icon: typeof Su
   late_night: { label: "Late Night", hint: "10 PM+", icon: Moon },
 };
 
+type PrefsCache = Awaited<ReturnType<typeof getMySportPrefs>>;
+
 export function DiscoveryPrefsSheet({
   open,
   onOpenChange,
@@ -41,6 +55,7 @@ export function DiscoveryPrefsSheet({
 }) {
   const fetchPrefs = useServerFn(getMySportPrefs);
   const savePrefs = useServerFn(upsertMySportPrefs);
+  const resetPrefs = useServerFn(resetMySportPrefs);
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({
@@ -55,6 +70,7 @@ export function DiscoveryPrefsSheet({
   const [distance, setDistance] = useState<number>(10);
   const [bands, setBands] = useState<string[]>(["evening"]);
   const [barakah, setBarakah] = useState<boolean>(false);
+  const [confirmingReset, setConfirmingReset] = useState(false);
 
   // Hydrate local state when sheet opens with fresh data.
   useEffect(() => {
@@ -69,6 +85,11 @@ export function DiscoveryPrefsSheet({
     }
   }, [data]);
 
+  // Reset the confirmation step whenever the sheet is reopened.
+  useEffect(() => {
+    if (!open) setConfirmingReset(false);
+  }, [open]);
+
   const sports = data?.sports ?? [];
   const favSet = useMemo(() => new Set(favorites), [favorites]);
 
@@ -79,20 +100,18 @@ export function DiscoveryPrefsSheet({
     setBands((prev) => (prev.includes(b) ? prev.filter((x) => x !== b) : [...prev, b]));
   };
 
-  const resetPrefs = useServerFn(resetMySportPrefs);
   const canSave = favorites.length > 0;
 
-  const invalidateAll = () => {
-    qc.invalidateQueries({ queryKey: ["my-sport-prefs"] });
+  const invalidateRails = () => {
     qc.invalidateQueries({ queryKey: ["discovery-feed"] });
     qc.invalidateQueries({ queryKey: ["discovery-ai"] });
   };
 
+  // ── Save with optimistic prefs cache update ──
   const mutation = useMutation({
     mutationKey: ["my-sport-prefs", "save"],
-    mutationFn: () => {
-      const id = toast.loading("Updating your feed…");
-      return savePrefs({
+    mutationFn: () =>
+      savePrefs({
         data: {
           favorite_sport_ids: favorites,
           skill_level: skill,
@@ -100,21 +119,76 @@ export function DiscoveryPrefsSheet({
           preferred_time_bands: bands.length ? bands : ["evening"],
           barakah_mode: barakah,
         } as any,
-      }).finally(() => toast.dismiss(id));
+      }),
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: ["my-sport-prefs"] });
+      const previous = qc.getQueryData<PrefsCache>(["my-sport-prefs"]);
+      const optimisticPrefs = {
+        favorite_sport_ids: favorites,
+        skill_level: skill,
+        preferred_distance_km: distance,
+        preferred_time_bands: bands.length ? bands : ["evening"],
+        barakah_mode: barakah,
+      };
+      qc.setQueryData<PrefsCache>(["my-sport-prefs"], (old) => ({
+        sports: old?.sports ?? sports,
+        prefs: optimisticPrefs,
+      }));
+      return { previous };
     },
     onSuccess: () => {
       toast.success("Feed tuned to your style");
-      invalidateAll();
+      invalidateRails();
       onOpenChange(false);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't save your prefs"),
+    onError: (_e, _v, ctx) => {
+      // Roll back the optimistic prefs write so chips/rails revert.
+      if (ctx?.previous !== undefined) {
+        qc.setQueryData(["my-sport-prefs"], ctx.previous);
+      }
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["my-sport-prefs"] });
+    },
   });
+
+  // ── Reset with optimistic clear + undo toast ──
+  const lastResetSnapshotRef = useRef<PrefsCache | undefined>(undefined);
+
+  const restorePrefsFromSnapshot = async (snapshot: PrefsCache) => {
+    if (!snapshot?.prefs) {
+      qc.setQueryData(["my-sport-prefs"], snapshot);
+      invalidateRails();
+      return;
+    }
+    qc.setQueryData<PrefsCache>(["my-sport-prefs"], snapshot);
+    try {
+      await savePrefs({ data: snapshot.prefs as any });
+      const p = snapshot.prefs;
+      setFavorites(p.favorite_sport_ids ?? []);
+      setSkill(p.skill_level ?? "any");
+      setDistance(p.preferred_distance_km ?? 10);
+      setBands(p.preferred_time_bands?.length ? p.preferred_time_bands : ["evening"]);
+      setBarakah(!!p.barakah_mode);
+      invalidateRails();
+      toast.success("Preferences restored");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Couldn't restore preferences");
+    }
+  };
 
   const resetMutation = useMutation({
     mutationKey: ["my-sport-prefs", "reset"],
-    mutationFn: () => {
-      const id = toast.loading("Re-personalizing your feed…");
-      return resetPrefs({ data: {} as any }).finally(() => toast.dismiss(id));
+    mutationFn: () => resetPrefs({ data: {} as any }),
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: ["my-sport-prefs"] });
+      const previous = qc.getQueryData<PrefsCache>(["my-sport-prefs"]);
+      lastResetSnapshotRef.current = previous;
+      qc.setQueryData<PrefsCache>(["my-sport-prefs"], (old) => ({
+        sports: old?.sports ?? sports,
+        prefs: null,
+      }));
+      return { previous };
     },
     onSuccess: () => {
       setFavorites([]);
@@ -122,13 +196,51 @@ export function DiscoveryPrefsSheet({
       setDistance(10);
       setBands(["evening"]);
       setBarakah(false);
-      toast.success("Preferences cleared — feed is fresh");
-      invalidateAll();
+      invalidateRails();
       onOpenChange(false);
+      const snap = lastResetSnapshotRef.current;
+      toast.success("Preferences cleared — feed is fresh", {
+        duration: 8000,
+        action: snap?.prefs
+          ? { label: "Undo", onClick: () => void restorePrefsFromSnapshot(snap) }
+          : undefined,
+      });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't reset your prefs"),
+    onError: (_e, _v, ctx) => {
+      if (ctx?.previous !== undefined) {
+        qc.setQueryData(["my-sport-prefs"], ctx.previous);
+      }
+      setConfirmingReset(false);
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["my-sport-prefs"] });
+    },
   });
+
   const busy = mutation.isPending || resetMutation.isPending;
+  const saveError = mutation.error as Error | null;
+  const resetError = resetMutation.error as Error | null;
+
+  // Build a snapshot of the current form to detect "user edited after error".
+  const formSig = JSON.stringify({ favorites, skill, distance, bands, barakah });
+  const errorFormSigRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (mutation.isError) {
+      errorFormSigRef.current = formSig;
+    }
+    // When user changes any field after a failed save, clear the error so the
+    // Save button becomes usable again.
+    if (
+      mutation.isError &&
+      errorFormSigRef.current !== null &&
+      errorFormSigRef.current !== formSig
+    ) {
+      mutation.reset();
+      errorFormSigRef.current = null;
+    }
+  }, [formSig, mutation]);
+
+  const saveBlockedByError = mutation.isError;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -293,6 +405,119 @@ export function DiscoveryPrefsSheet({
               </div>
             )}
 
+            {/* Inline save error */}
+            <AnimatePresence>
+              {saveError && (
+                <motion.div
+                  key="save-error"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  role="alert"
+                  className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 text-[11px] text-red-200"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">Couldn't save your preferences</p>
+                      <p className="mt-0.5 break-words font-mono text-[10.5px] text-red-100/90">
+                        {saveError.message || "Unknown error"}
+                      </p>
+                      <div className="mt-2 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            mutation.reset();
+                            mutation.mutate();
+                          }}
+                          className="rounded-full border border-red-300/40 bg-red-500/20 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-red-50"
+                        >
+                          Retry
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => mutation.reset()}
+                          className="rounded-full border border-red-300/30 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-red-100/80"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                      <p className="mt-2 text-[10px] text-red-100/70">
+                        Save is locked until you fix the issue or change a setting.
+                      </p>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Inline reset error */}
+            <AnimatePresence>
+              {resetError && !resetMutation.isPending && (
+                <motion.div
+                  key="reset-error"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  role="alert"
+                  className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 text-[11px] text-red-200"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">Couldn't reset preferences</p>
+                      <p className="mt-0.5 break-words font-mono text-[10.5px] text-red-100/90">
+                        {resetError.message || "Unknown error"}
+                      </p>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Reset confirmation panel */}
+            <AnimatePresence>
+              {confirmingReset && (
+                <motion.div
+                  key="reset-confirm"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-[12px] text-amber-100"
+                >
+                  <div className="flex items-start gap-2">
+                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-amber-50">Clear all your tuned filters?</p>
+                      <p className="mt-0.5 text-[11px] text-amber-100/80">
+                        Your feed will go back to the default mix. You'll get an Undo toast for
+                        a few seconds afterwards.
+                      </p>
+                      <div className="mt-2 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmingReset(false);
+                            resetMutation.mutate();
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-amber-500/25 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-50"
+                        >
+                          <RotateCcw className="h-3 w-3" /> Confirm reset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmingReset(false)}
+                          className="rounded-full border border-amber-300/30 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-100/80"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             <div className="sticky bottom-0 -mx-6 flex flex-col gap-2 border-t border-border bg-card/95 px-6 py-3 backdrop-blur">
               <div className="flex gap-2">
                 <Button
@@ -306,10 +531,19 @@ export function DiscoveryPrefsSheet({
                 <Button
                   className="flex-1 bg-gradient-emerald text-primary-foreground"
                   onClick={() => mutation.mutate()}
-                  disabled={busy || !canSave}
+                  disabled={busy || !canSave || saveBlockedByError}
+                  title={
+                    saveBlockedByError
+                      ? "Resolve the error above or change a setting to re-enable"
+                      : undefined
+                  }
                 >
                   {mutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : saveBlockedByError ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <AlertCircle className="h-4 w-4" /> Resolve error to save
+                    </span>
                   ) : (
                     "Save preferences"
                   )}
@@ -318,16 +552,18 @@ export function DiscoveryPrefsSheet({
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => resetMutation.mutate()}
+                onClick={() => setConfirmingReset((v) => !v)}
                 disabled={busy}
                 className="self-center text-[11px] text-mist hover:text-pearl"
               >
                 {resetMutation.isPending ? (
                   <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                ) : confirmingReset ? (
+                  <Undo2 className="mr-1 h-3 w-3" />
                 ) : (
                   <RotateCcw className="mr-1 h-3 w-3" />
                 )}
-                Reset to defaults
+                {confirmingReset ? "Hide reset confirmation" : "Reset to defaults"}
               </Button>
             </div>
           </div>
