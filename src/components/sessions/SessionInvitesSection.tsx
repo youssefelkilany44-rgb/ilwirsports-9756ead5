@@ -654,11 +654,102 @@ export function SessionInvitesSection({
 
       {/* Analytics strip */}
       {stats.total > 0 && (
-        <div className="mb-3 grid grid-cols-4 gap-1.5">
+        <div className="mb-3 grid grid-cols-5 gap-1.5">
           <Stat label="Active" value={stats.active} tone="emerald" pulse={stats.active > 0} />
+          <Stat label="Used" value={stats.used} tone="gold" />
           <Stat label="Joins" value={stats.joins} tone="gold" />
           <Stat label="Expired" value={stats.expired} tone="mist" />
           <Stat label="Revoked" value={stats.revoked} tone="rose" />
+        </div>
+      )}
+
+      {/* Filters + search + sort + export */}
+      {stats.total > 0 && (
+        <div className="mb-3 space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { k: "all", label: "All", n: stats.total },
+                { k: "active", label: "Active", n: stats.active },
+                { k: "used", label: "Used", n: stats.used },
+                { k: "expired", label: "Expired", n: stats.expired },
+                { k: "revoked", label: "Revoked", n: stats.revoked },
+              ] as Array<{ k: FilterKey; label: string; n: number }>
+            ).map((f) => {
+              const active = filter === f.k;
+              return (
+                <button
+                  key={f.k}
+                  type="button"
+                  onClick={() => setFilter(f.k)}
+                  aria-pressed={active}
+                  className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.15em] transition-colors ${
+                    active
+                      ? "border-emerald-core/60 bg-emerald-core/15 text-emerald-glow"
+                      : "border-border text-mist hover:text-pearl"
+                  }`}
+                >
+                  {f.label}
+                  <span className="ml-1 opacity-70">{f.n}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <label className="flex flex-1 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1.5">
+              <Search className="h-3 w-3 text-mist" aria-hidden="true" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search token, invitee, or host"
+                aria-label="Search invites"
+                className="flex-1 bg-transparent text-[11px] text-pearl placeholder:text-mist focus:outline-none"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                  className="text-mist hover:text-pearl"
+                >
+                  <XIcon className="h-3 w-3" />
+                </button>
+              )}
+            </label>
+            <label className="flex items-center gap-1 rounded-full border border-border bg-card px-2 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-mist">
+              <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+              <span className="sr-only">Sort invites</span>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortKey)}
+                aria-label="Sort invites"
+                className="bg-transparent text-pearl focus:outline-none"
+              >
+                <option value="created_desc">Newest</option>
+                <option value="created_asc">Oldest</option>
+                <option value="last_used_desc">Recently used</option>
+                <option value="expires_asc">Expiring soon</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              aria-label="Export invites as CSV"
+              title="Export CSV"
+              className="grid h-8 w-8 place-items-center rounded-full border border-border text-mist hover:text-emerald-glow"
+            >
+              <Download className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              aria-label="Export invites as PDF"
+              title="Export PDF"
+              className="grid h-8 w-8 place-items-center rounded-full border border-border text-mist hover:text-emerald-glow"
+            >
+              <FileText className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -677,10 +768,26 @@ export function SessionInvitesSection({
             the caption and copy a shareable invite.
           </p>
         </div>
+      ) : visible.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border bg-card/40 p-5 text-center">
+          <p className="text-[12px] font-semibold text-pearl">
+            No invites match your filters
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setFilter("all");
+              setSearch("");
+            }}
+            className="mt-2 rounded-full border border-emerald-core/40 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:bg-emerald-core/10"
+          >
+            Reset filters
+          </button>
+        </div>
       ) : (
         <ul className="space-y-2.5">
           <AnimatePresence initial={false}>
-            {list.map((inv: any) => {
+            {visible.map((inv: any) => {
               const state = evaluateInviteState(inv);
               const isLink = !!inv.token;
               const profile = inv.profiles;
