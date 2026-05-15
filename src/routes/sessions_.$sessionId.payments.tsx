@@ -149,17 +149,23 @@ function PaymentsConsole() {
   async function moderateUser(
     user_id: string,
     action: "block" | "remove" | "reinstate",
-    reason?: string,
+    reason: string,
+    notes?: string,
   ) {
+    const key = `${user_id}:${action}`;
+    setPendingAction(key);
+    const fullReason = notes && notes.trim() ? `${reason}\n\n${notes.trim()}` : reason;
     const prev = qc.getQueryData<any[]>(queryKey);
     const newMod = action === "reinstate" ? "active" : action === "block" ? "blocked" : "removed";
     qc.setQueryData<any[]>(queryKey, (rs) =>
       (rs ?? []).map((r) =>
-        r.user_id === user_id ? { ...r, moderation_status: newMod } : r,
+        r.user_id === user_id
+          ? { ...r, moderation_status: newMod, moderation_reason: fullReason, moderated_at: new Date().toISOString() }
+          : r,
       ),
     );
     try {
-      await moderate({ data: { session_id: sessionId, user_id, action, reason } });
+      await moderate({ data: { session_id: sessionId, user_id, action, reason: fullReason } });
       const label =
         action === "block" ? "Blocked from session" : action === "remove" ? "Access removed" : "Access restored";
       toast.success(label, {
@@ -169,13 +175,24 @@ function PaymentsConsole() {
             : "QR invalidated, chat access revoked, participant notified.",
       });
       qc.invalidateQueries({ queryKey });
+      qc.invalidateQueries({ queryKey: auditQueryKey });
     } catch (e: any) {
       qc.setQueryData(queryKey, prev);
-      toast.error("Moderation failed", { description: e?.message });
+      toast.error("Moderation failed", {
+        description: e?.message ?? "The server rejected the action.",
+        action: {
+          label: "Retry",
+          onClick: () => moderateUser(user_id, action, reason, notes),
+        },
+      });
+    } finally {
+      setPendingAction((k) => (k === key ? null : k));
     }
   }
 
   async function revokeQrFor(user_id: string) {
+    const key = `${user_id}:revokeQr`;
+    setPendingAction(key);
     try {
       const res: any = await revokeQr({ data: { session_id: sessionId, user_id } });
       toast.success("QR revoked", {
@@ -183,11 +200,18 @@ function PaymentsConsole() {
       });
       qc.invalidateQueries({ queryKey });
     } catch (e: any) {
-      toast.error("Could not revoke QR", { description: e?.message });
+      toast.error("Could not revoke QR", {
+        description: e?.message ?? "The server rejected the action.",
+        action: { label: "Retry", onClick: () => revokeQrFor(user_id) },
+      });
+    } finally {
+      setPendingAction((k) => (k === key ? null : k));
     }
   }
 
   async function confirmVenueFor(user_id: string) {
+    const key = `${user_id}:confirmVenue`;
+    setPendingAction(key);
     try {
       await confirmVenue({ data: { session_id: sessionId, user_id } });
       toast.success("Venue payment confirmed", {
@@ -195,7 +219,12 @@ function PaymentsConsole() {
       });
       qc.invalidateQueries({ queryKey });
     } catch (e: any) {
-      toast.error("Could not confirm payment", { description: e?.message });
+      toast.error("Could not confirm payment", {
+        description: e?.message ?? "The server rejected the action.",
+        action: { label: "Retry", onClick: () => confirmVenueFor(user_id) },
+      });
+    } finally {
+      setPendingAction((k) => (k === key ? null : k));
     }
   }
 
