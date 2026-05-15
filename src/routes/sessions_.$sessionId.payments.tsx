@@ -1012,6 +1012,49 @@ function PaymentRow({
           <MessageCircle className="h-3.5 w-3.5" /> Chat
         </button>
       </div>
+
+      <div className="mt-2 flex flex-wrap gap-2 border-t border-border/40 pt-2.5">
+        <p className="w-full text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">
+          Moderation
+        </p>
+        {isVenue && row.status === "pending" && (
+          <button
+            onClick={onConfirmVenue}
+            className="flex items-center justify-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow transition hover:bg-emerald-core/25"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" /> Confirm venue
+          </button>
+        )}
+        {moderation === "active" ? (
+          <>
+            <button
+              onClick={onRevokeQr}
+              className="flex items-center justify-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/20"
+            >
+              <QrCode className="h-3.5 w-3.5" /> Revoke QR
+            </button>
+            <button
+              onClick={onRemove}
+              className="flex items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-mist transition hover:text-pearl"
+            >
+              <UserX className="h-3.5 w-3.5" /> Remove
+            </button>
+            <button
+              onClick={onBlock}
+              className="flex items-center justify-center gap-1.5 rounded-full border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-destructive transition hover:bg-destructive/20"
+            >
+              <Ban className="h-3.5 w-3.5" /> Block
+            </button>
+          </>
+        ) : (
+          <button
+            onClick={onReinstate}
+            className="flex items-center justify-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow transition hover:bg-emerald-core/25"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" /> Reinstate access
+          </button>
+        )}
+      </div>
     </div>
   );
 }
