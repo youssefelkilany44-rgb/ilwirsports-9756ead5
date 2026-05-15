@@ -23,6 +23,8 @@ const channels: FakeChannel[] = [];
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
+  Link: ({ children, ...rest }: any) =>
+    React.createElement("a", rest, children),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
