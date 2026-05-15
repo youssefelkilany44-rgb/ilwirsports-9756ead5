@@ -245,6 +245,7 @@ export function VenueLiveMapCard({
       marker.getElement()!.setAttribute("aria-label", `Open details for ${venueName ?? "venue"}`);
       marker.getElement()!.setAttribute("role", "button");
     }
+  }, [hasVenue, lat, lng, sportEmoji, venueName]);
 
   // User position marker + ambient route line
   useEffect(() => {
