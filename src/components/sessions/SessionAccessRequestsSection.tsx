@@ -47,7 +47,7 @@ export function SessionAccessRequestsSection({
   const decideFn = useServerFn(decideSessionAccessRequest);
   const statsFn = useServerFn(getSessionAccessStats);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const seenPendingIdsRef = useRef<Set<string> | null>(null);
+  // (realtime INSERT handler below toasts on new pending requests)
 
   const { data, isLoading } = useQuery({
     queryKey: ["session-access-requests", sessionId],
