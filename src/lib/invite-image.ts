@@ -38,7 +38,41 @@ export type InviteImageInput = {
   badges?: string[]; // optional explicit override
   pillarLine?: string | null; // override ILWIR pillar line
   sponsorLabel?: string | null; // default "LITTLE EGYPT SHOP"
+  startAt?: string | null; // ISO — drives live countdown + motion intensity
 };
+
+/* ───────── sport vibe routing ───────── */
+
+export type SportVibe =
+  | "football-stadium"
+  | "futsal-indoor"
+  | "badminton-speed"
+  | "basketball-urban"
+  | "padel-club"
+  | "tennis-club"
+  | "running-trail"
+  | "cricket-pitch"
+  | "volley-beach"
+  | "generic-luxury";
+
+function sportVibe(sport?: string | null, playFormat?: string | null): SportVibe {
+  const s = (sport ?? "").toLowerCase();
+  const f = (playFormat ?? "").toLowerCase();
+  if (s.includes("futsal")) return "futsal-indoor";
+  if (s.includes("foot") || s.includes("soccer")) {
+    // 5v5/7v7 lean indoor neon; 9v9/11v11 = stadium
+    if (/^(5v5|7v7|4v4|6v6)/.test(f)) return "futsal-indoor";
+    return "football-stadium";
+  }
+  if (s.includes("bad")) return "badminton-speed";
+  if (s.includes("basket")) return "basketball-urban";
+  if (s.includes("pad")) return "padel-club";
+  if (s.includes("tennis")) return "tennis-club";
+  if (s.includes("run") || s.includes("track") || s.includes("hike")) return "running-trail";
+  if (s.includes("cricket")) return "cricket-pitch";
+  if (s.includes("volley")) return "volley-beach";
+  return "generic-luxury";
+}
 
 /* ───────── canvas helpers ───────── */
 
@@ -102,35 +136,70 @@ const PILLAR_LINES = [
 ];
 
 function deriveBadges(i: InviteImageInput): string[] {
-  if (i.badges && i.badges.length) return i.badges.slice(0, 8);
+  if (i.badges && i.badges.length) return i.badges.slice(0, 10);
   const out: string[] = [];
+  // Fee
   if (i.isFree === true) out.push("FREE");
   else if (i.isFree === false || i.feeLabel) out.push("PAID");
+  // Access
   if (i.visibility === "private") out.push("PRIVATE");
   else if (i.visibility === "club" || i.clubOnly) out.push("CLUB ONLY");
   else out.push("OPEN");
-  if (i.level) out.push(i.level.toUpperCase());
+  // Skill
+  if (i.level) {
+    const lv = i.level.toLowerCase();
+    if (lv.startsWith("beg")) out.push("BEGINNER");
+    else if (lv.startsWith("int")) out.push("INTERMEDIATE");
+    else if (lv.startsWith("adv")) out.push("ADVANCED");
+    else if (lv.startsWith("pro")) out.push("PRO");
+    else out.push(i.level.toUpperCase());
+  }
+  // Gender
   if (i.gender === "male") out.push("MEN ONLY");
   else if (i.gender === "female") out.push("WOMEN ONLY");
   else if (i.gender) out.push("MIXED");
-  if (i.sessionType) out.push(i.sessionType.toUpperCase());
+  // Vibe
+  if (i.sessionType) {
+    const st = i.sessionType.toLowerCase();
+    if (st.includes("casual")) out.push("CASUAL");
+    else if (st.includes("comp") || st.includes("pro")) out.push("PRO");
+    else if (st.includes("train")) out.push("TRAINING");
+    else out.push(i.sessionType.toUpperCase());
+  }
+  // Roles
   if (i.hostPlaying) out.push("HOST PLAYING");
   if (i.photographer) out.push("PHOTOGRAPHER");
+  // Format
   if (i.playFormat) out.push(i.playFormat.toUpperCase());
-  return out.slice(0, 8);
+  // Urgency from spots
+  if (i.spotsLeft === 0) out.push("WAITLIST");
+  else if (i.spotsLeft != null && i.spotsLeft <= 2) out.push("LAST SPOTS");
+  return out.slice(0, 10);
 }
 
 function badgeTone(label: string): "emerald" | "gold" | "rose" | "pearl" {
   const u = label.toUpperCase();
-  if (/(PRO|ADVANCED|HOT|FIRE|11V11|HOST|PHOTOG)/.test(u)) return "gold";
+  if (/(PRO|ADVANCED|HOT|FIRE|11V11|HOST|PHOTOG|LAST SPOTS|WAITLIST)/.test(u)) return "gold";
   if (/(PRIVATE|WOMEN|MEN ONLY|CLUB)/.test(u)) return "rose";
-  if (/(FREE|OPEN|MIXED|CASUAL|BEGINNER)/.test(u)) return "emerald";
+  if (/(FREE|OPEN|MIXED|CASUAL|BEGINNER|TRAINING)/.test(u)) return "emerald";
   return "pearl";
+}
+
+function formatCountdown(ms: number): { label: string; live: boolean } {
+  if (ms <= 0) return { label: "LIVE NOW", live: true };
+  const s = Math.floor(ms / 1000);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = s % 60;
+  if (d > 0) return { label: `${d}D ${h}H ${m}M`, live: false };
+  if (h > 0) return { label: `${h}H ${m}M ${ss.toString().padStart(2, "0")}S`, live: false };
+  return { label: `${m.toString().padStart(2, "0")}:${ss.toString().padStart(2, "0")}`, live: false };
 }
 
 /* ───────── visual ornaments ───────── */
 
-function paintBackground(ctx: CanvasRenderingContext2D, W: number, H: number) {
+function paintBaseAtmosphere(ctx: CanvasRenderingContext2D, W: number, H: number) {
   // Deep emerald-onyx gradient base
   const base = ctx.createLinearGradient(0, 0, W, H);
   base.addColorStop(0, "#02160f");
@@ -139,7 +208,7 @@ function paintBackground(ctx: CanvasRenderingContext2D, W: number, H: number) {
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, W, H);
 
-  // Emerald bloom top-left
+  // Emerald + gold blooms
   const g1 = ctx.createRadialGradient(180, 220, 60, 180, 220, 1200);
   g1.addColorStop(0, "rgba(16,185,129,0.55)");
   g1.addColorStop(0.4, "rgba(16,185,129,0.18)");
@@ -147,47 +216,240 @@ function paintBackground(ctx: CanvasRenderingContext2D, W: number, H: number) {
   ctx.fillStyle = g1;
   ctx.fillRect(0, 0, W, H);
 
-  // Gold bloom bottom-right
   const g2 = ctx.createRadialGradient(W - 120, H - 280, 60, W - 120, H - 280, 1300);
   g2.addColorStop(0, "rgba(212,175,55,0.45)");
   g2.addColorStop(0.45, "rgba(212,175,55,0.12)");
   g2.addColorStop(1, "rgba(212,175,55,0)");
   ctx.fillStyle = g2;
   ctx.fillRect(0, 0, W, H);
+}
 
-  // Stadium light bars (diagonal)
+function paintStadiumBeams(ctx: CanvasRenderingContext2D, W: number, H: number) {
   ctx.save();
   ctx.translate(W / 2, H / 2);
   ctx.rotate(-Math.PI / 6);
   const beam = ctx.createLinearGradient(-W, 0, W, 0);
   beam.addColorStop(0, "rgba(125,231,163,0)");
-  beam.addColorStop(0.5, "rgba(125,231,163,0.10)");
+  beam.addColorStop(0.5, "rgba(125,231,163,0.14)");
   beam.addColorStop(1, "rgba(125,231,163,0)");
   ctx.fillStyle = beam;
-  for (let i = -3; i <= 3; i++) {
-    ctx.fillRect(-W, i * 260, W * 2, 80);
+  for (let i = -3; i <= 3; i++) ctx.fillRect(-W, i * 260, W * 2, 80);
+  ctx.restore();
+}
+
+function paintCourtGrid(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  color = "rgba(125,231,163,0.05)",
+  step = 60,
+) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += step) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let y = 0; y < H; y += step) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+}
+
+function paintIndoorNeonCourt(ctx: CanvasRenderingContext2D, W: number, H: number) {
+  // Bold neon court markings — center circle + halfway line
+  ctx.save();
+  ctx.strokeStyle = "rgba(125,231,163,0.18)";
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(W / 2, H / 2, 280, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+  // Penalty arcs
+  ctx.beginPath(); ctx.arc(W / 2, 240, 140, 0, Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W / 2, H - 240, 140, Math.PI, 0); ctx.stroke();
+  ctx.restore();
+  paintCourtGrid(ctx, W, H, "rgba(125,231,163,0.06)", 80);
+}
+
+function paintRadarRings(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
+  ctx.save();
+  for (let r = 80; r < 900; r += 90) {
+    ctx.strokeStyle = `rgba(125,231,163,${0.18 - r * 0.00015})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  }
+  // Sweep wedge
+  const grad = ctx.createRadialGradient(cx, cy, 20, cx, cy, 900);
+  grad.addColorStop(0, "rgba(125,231,163,0.30)");
+  grad.addColorStop(1, "rgba(125,231,163,0)");
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, 900, -Math.PI / 2.6, -Math.PI / 5); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function paintFloatingFootballs(ctx: CanvasRenderingContext2D, W: number, H: number, seed: number) {
+  ctx.save();
+  ctx.font = "72px 'Apple Color Emoji','Segoe UI Emoji', sans-serif";
+  ctx.globalAlpha = 0.18;
+  for (let i = 0; i < 7; i++) {
+    const x = ((i * 271 + seed) % (W - 120)) + 40;
+    const y = ((i * 433 + seed * 7) % (H - 200)) + 100;
+    ctx.fillText("⚽", x, y);
   }
   ctx.restore();
+}
 
-  // Subtle court grid
-  ctx.strokeStyle = "rgba(125,231,163,0.05)";
+function paintSpeedTrails(ctx: CanvasRenderingContext2D, W: number, H: number) {
+  // Badminton: long arc trails
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  for (let i = 0; i < 8; i++) {
+    const x0 = (i * 213) % W;
+    const y0 = (i * 311) % H;
+    const x1 = x0 + 360 + (i * 41) % 200;
+    const y1 = y0 - 220 - (i * 17) % 140;
+    const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+    grad.addColorStop(0, "rgba(125,231,163,0)");
+    grad.addColorStop(0.6, "rgba(244,208,99,0.6)");
+    grad.addColorStop(1, "rgba(125,231,163,0)");
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo((x0 + x1) / 2, y0 - 320, x1, y1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function paintHalftone(ctx: CanvasRenderingContext2D, W: number, H: number, step = 24) {
+  ctx.save();
+  ctx.fillStyle = "rgba(244,208,99,0.20)";
+  for (let y = 0; y < H; y += step) {
+    for (let x = 0; x < W; x += step) {
+      const d = Math.hypot(x - W / 2, y - H / 2);
+      const r = Math.max(0.4, 2.6 - d / 600);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function paintTacticalPattern(ctx: CanvasRenderingContext2D, W: number, H: number) {
+  // X's and O's chalk lines
+  ctx.save();
+  ctx.strokeStyle = "rgba(244,208,99,0.18)";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 18; i++) {
+    const x = (i * 197) % W;
+    const y = (i * 313) % H;
+    ctx.beginPath();
+    if (i % 2 === 0) {
+      ctx.arc(x, y, 14, 0, Math.PI * 2);
+    } else {
+      ctx.moveTo(x - 12, y - 12); ctx.lineTo(x + 12, y + 12);
+      ctx.moveTo(x + 12, y - 12); ctx.lineTo(x - 12, y + 12);
+    }
+    ctx.stroke();
+  }
+  // dashed routes
+  ctx.setLineDash([12, 12]);
+  ctx.strokeStyle = "rgba(125,231,163,0.20)";
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.moveTo(80, 400 + i * 220);
+    ctx.bezierCurveTo(360, 200 + i * 220, 700, 600 + i * 220, W - 80, 380 + i * 220);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function paintGlassClubPattern(ctx: CanvasRenderingContext2D, W: number, H: number) {
+  ctx.save();
+  ctx.strokeStyle = "rgba(125,231,163,0.10)";
   ctx.lineWidth = 1;
-  for (let x = 0; x < W; x += 60) {
+  for (let x = -H; x < W; x += 90) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
-    ctx.lineTo(x, H);
+    ctx.lineTo(x + H, H);
     ctx.stroke();
   }
-  for (let y = 0; y < H; y += 60) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(W, y);
-    ctx.stroke();
+  ctx.restore();
+}
+
+function paintScanLines(ctx: CanvasRenderingContext2D, W: number, H: number, intensity = 0.06) {
+  ctx.save();
+  ctx.globalAlpha = intensity;
+  ctx.fillStyle = "#7ce7a3";
+  for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1);
+  ctx.restore();
+}
+
+function paintSportMotif(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  vibe: SportVibe,
+  seed: number,
+) {
+  switch (vibe) {
+    case "football-stadium":
+      paintStadiumBeams(ctx, W, H);
+      paintRadarRings(ctx, W / 2, H / 2);
+      paintFloatingFootballs(ctx, W, H, seed);
+      paintTacticalPattern(ctx, W, H);
+      paintCourtGrid(ctx, W, H);
+      break;
+    case "futsal-indoor":
+      paintIndoorNeonCourt(ctx, W, H);
+      paintScanLines(ctx, W, H, 0.09);
+      paintFloatingFootballs(ctx, W, H, seed);
+      break;
+    case "badminton-speed":
+      paintSpeedTrails(ctx, W, H);
+      paintCourtGrid(ctx, W, H, "rgba(244,208,99,0.05)", 50);
+      paintScanLines(ctx, W, H, 0.05);
+      break;
+    case "basketball-urban":
+      paintHalftone(ctx, W, H);
+      paintStadiumBeams(ctx, W, H);
+      paintCourtGrid(ctx, W, H, "rgba(244,208,99,0.06)", 70);
+      break;
+    case "padel-club":
+    case "tennis-club":
+      paintGlassClubPattern(ctx, W, H);
+      paintCourtGrid(ctx, W, H, "rgba(125,231,163,0.06)", 90);
+      paintRadarRings(ctx, W / 2, H * 0.35);
+      break;
+    case "running-trail":
+      paintStadiumBeams(ctx, W, H);
+      paintRadarRings(ctx, W * 0.2, H * 0.7);
+      paintCourtGrid(ctx, W, H);
+      break;
+    case "cricket-pitch":
+      paintTacticalPattern(ctx, W, H);
+      paintCourtGrid(ctx, W, H);
+      break;
+    case "volley-beach":
+      paintSpeedTrails(ctx, W, H);
+      paintHalftone(ctx, W, H, 30);
+      break;
+    default:
+      paintStadiumBeams(ctx, W, H);
+      paintCourtGrid(ctx, W, H);
   }
+}
+
+function paintBackground(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  vibe: SportVibe,
+  seed: number,
+) {
+  paintBaseAtmosphere(ctx, W, H);
+  paintSportMotif(ctx, W, H, vibe, seed);
 
   // Giant blurred "ILWIR" metallic watermark
   ctx.save();
-  ctx.globalAlpha = 0.10;
+  ctx.globalAlpha = 0.1;
   const wm = ctx.createLinearGradient(0, 400, 0, 1500);
   wm.addColorStop(0, "#d4af37");
   wm.addColorStop(0.5, "#7ce7a3");
@@ -211,31 +473,7 @@ function paintBackground(ctx: CanvasRenderingContext2D, W: number, H: number) {
   ctx.textBaseline = "top";
   ctx.translate(W - 38, 240);
   ctx.rotate(Math.PI / 2);
-  ctx.fillText(
-    "IMAN  ·  LEADERSHIP  ·  WORKRATE  ·  IKHLAS  ·  RESPECT",
-    0,
-    0,
-  );
-  ctx.restore();
-
-  // Floating gold streaks
-  ctx.save();
-  ctx.globalAlpha = 0.4;
-  for (let i = 0; i < 14; i++) {
-    const x = (i * 137) % W;
-    const y = (i * 211) % H;
-    const len = 80 + ((i * 53) % 140);
-    const grad = ctx.createLinearGradient(x, y, x + len, y - len);
-    grad.addColorStop(0, "rgba(212,175,55,0)");
-    grad.addColorStop(0.5, "rgba(244,208,99,0.55)");
-    grad.addColorStop(1, "rgba(212,175,55,0)");
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + len, y - len);
-    ctx.stroke();
-  }
+  ctx.fillText("IMAN  ·  LEADERSHIP  ·  WORKRATE  ·  IKHLAS  ·  RESPECT", 0, 0);
   ctx.restore();
 
   // Particle dust
@@ -249,13 +487,6 @@ function paintBackground(ctx: CanvasRenderingContext2D, W: number, H: number) {
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.restore();
-
-  // Scan lines
-  ctx.save();
-  ctx.globalAlpha = 0.06;
-  ctx.fillStyle = "#7ce7a3";
-  for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1);
   ctx.restore();
 
   // Vignette
@@ -422,7 +653,11 @@ export async function generateInviteImage(
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
 
-  paintBackground(ctx, W, H);
+  const seed = Math.abs(
+    (input.url + (input.title ?? "")).split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7),
+  );
+  const vibe = sportVibe(input.sport, input.playFormat);
+  paintBackground(ctx, W, H, vibe, seed);
 
   /* ── Top header strip ── */
   ctx.textBaseline = "top";
@@ -444,13 +679,28 @@ export async function generateInviteImage(
   ctx.fillStyle = "#f4f1e6";
   ctx.fillText(brandLabel, 134, 119);
 
-  // LIVE INVITE chip (right)
-  const liveLabel = "LIVE INVITE";
+  // Countdown chip (right) — live indicator if started, otherwise STARTS IN
+  const startMs = input.startAt ? Date.parse(input.startAt) : NaN;
+  const cd = Number.isFinite(startMs)
+    ? formatCountdown(startMs - Date.now())
+    : { label: "LIVE INVITE", live: true };
+  const cdPrefix = cd.live ? "● " : "STARTS IN ";
+  const cdLabel = cd.live ? cd.label : cdPrefix + cd.label;
   ctx.font = "900 22px Inter, system-ui, sans-serif";
-  const lw = ctx.measureText(liveLabel).width + 60;
-  drawGlassPanel(ctx, W - 80 - lw, 96, lw, 70, 36, "gold");
-  ctx.fillStyle = "#f4d063";
-  ctx.fillText(liveLabel, W - 80 - lw + 30, 121);
+  const lw = ctx.measureText(cdLabel).width + 60;
+  drawGlassPanel(ctx, W - 80 - lw, 96, lw, 70, 36, cd.live ? "emerald" : "gold");
+  // pulsing dot
+  if (cd.live) {
+    ctx.fillStyle = "rgba(125,231,163,0.30)";
+    ctx.beginPath(); ctx.arc(W - 80 - lw + 28, 131, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#7ce7a3";
+    ctx.beginPath(); ctx.arc(W - 80 - lw + 28, 131, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#7ce7a3";
+    ctx.fillText(cd.label, W - 80 - lw + 48, 121);
+  } else {
+    ctx.fillStyle = "#f4d063";
+    ctx.fillText(cdLabel, W - 80 - lw + 30, 121);
+  }
 
   /* ── Hero sport + title ── */
   // Sport overline
@@ -611,27 +861,31 @@ export async function generateInviteImage(
   const ctaH = qrTileH;
   drawGlassPanel(ctx, ctaX, qrY, ctaW, ctaH, 28, "emerald");
 
-  // Animated pulse ring (static visual)
+  // Concentric glowing pulse rings around CTA hotspot
+  const pulseX = ctaX + 50;
+  const pulseY = qrY + 56;
   ctx.save();
-  ctx.strokeStyle = "rgba(125,231,163,0.6)";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(ctaX + 50, qrY + 56, 22, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(125,231,163,0.25)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(ctaX + 50, qrY + 56, 36, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.shadowColor = "rgba(125,231,163,0.9)";
+  ctx.shadowBlur = 30;
+  const ringRadii = [22, 38, 56, 78];
+  ringRadii.forEach((r, idx) => {
+    ctx.strokeStyle = `rgba(125,231,163,${0.7 - idx * 0.16})`;
+    ctx.lineWidth = idx === 0 ? 3 : 2;
+    ctx.beginPath();
+    ctx.arc(pulseX, pulseY, r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  ctx.shadowBlur = 0;
+  // core dot
   ctx.fillStyle = "#7ce7a3";
-  ctx.beginPath();
-  ctx.arc(ctaX + 50, qrY + 56, 10, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.arc(pulseX, pulseY, 11, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 
+  // CTA label adapts to countdown
+  const ctaTopLabel = cd.live ? "LIVE NOW" : `STARTS IN ${cd.label}`;
   ctx.fillStyle = "#7ce7a3";
-  ctx.font = "900 24px Inter, system-ui, sans-serif";
-  ctx.fillText("LIVE NOW", ctaX + 84, qrY + 44);
+  ctx.font = "900 22px Inter, system-ui, sans-serif";
+  ctx.fillText(ctaTopLabel, ctaX + 100, qrY + 46);
 
   ctx.fillStyle = "#ffffff";
   ctx.font = "900 56px Inter, system-ui, sans-serif";
@@ -713,6 +967,8 @@ function cacheKey(input: InviteImageInput) {
     (input.badges ?? []).join("|"),
     input.pillarLine ?? "",
     input.sponsorLabel ?? "",
+    // Bucket countdown by minute so cached image refreshes naturally
+    input.startAt ? Math.floor(Date.now() / 60000) + "|" + input.startAt : "",
   ]);
 }
 
