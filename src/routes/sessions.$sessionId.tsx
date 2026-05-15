@@ -49,6 +49,7 @@ import {
 import { SessionInvitesSection } from "@/components/sessions/SessionInvitesSection";
 import { SessionAccessRequestsSection } from "@/components/sessions/SessionAccessRequestsSection";
 import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionAccessRequestsSection";
+import { AccessTimeline } from "@/components/sessions/AccessTimeline";
 import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
 
 import { CinematicPaymentStage } from "@/components/sessions/CinematicPaymentStage";
