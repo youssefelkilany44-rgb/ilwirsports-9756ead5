@@ -391,12 +391,12 @@ export function SessionInvitesSection({
           url,
           hashStr(fresh.token ?? fresh.id),
         );
-        try {
-          await navigator.clipboard.writeText(full);
-          toast.success("Fresh invite copied");
-        } catch {
-          toast.success("Invite refreshed");
-        }
+        const ok = await copyTextWithFallback(full);
+        toast.success(ok ? "Fresh invite copied" : "Invite refreshed", {
+          description: ok
+            ? "New deep link is on your clipboard."
+            : "Tap Copy on the new link if your browser blocked clipboard access.",
+        });
         flashPulse(fresh.id);
       } else {
         toast.success("Invite refreshed");
