@@ -472,6 +472,10 @@ function DiscoveryFeed() {
   const lng = useGeoStore((s) => s.lng);
   const area = useGeoStore((s) => s.area);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const savingPrefsCount =
+    useIsMutating({ mutationKey: ["my-sport-prefs", "save"] }) +
+    useIsMutating({ mutationKey: ["my-sport-prefs", "reset"] });
+  const savingPrefs = savingPrefsCount > 0;
 
   // Pre-load prefs once auth is up so we can auto-open the sheet for new users
   // who haven't tuned their feed yet.
