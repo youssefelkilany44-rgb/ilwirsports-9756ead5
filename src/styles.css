@@ -184,6 +184,68 @@
   --background: oklch(0.13 0.015 160);
 }
 
+/* ============================================================
+ * DAY MODE — high-contrast white background theme.
+ * Toggled via the `.light` class on <html> (see lib/theme-prefs.ts).
+ * Keeps emerald + gold brand accents; flips surfaces / text / borders
+ * so the whole app reads on a true white canvas.
+ * ============================================================ */
+.light {
+  /* Surfaces */
+  --onyx: oklch(1 0 0);                 /* page background */
+  --obsidian: oklch(0.985 0.002 90);    /* cards */
+  --graphite: oklch(0.96 0.003 90);     /* muted surfaces */
+
+  /* Text */
+  --pearl: oklch(0.18 0.01 250);        /* primary text */
+  --mist: oklch(0.46 0.01 250);         /* secondary text */
+
+  /* Semantic mapping */
+  --background: var(--onyx);
+  --foreground: var(--pearl);
+  --card: var(--obsidian);
+  --card-foreground: var(--pearl);
+  --popover: var(--obsidian);
+  --popover-foreground: var(--pearl);
+  --primary: var(--emerald-core);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: var(--graphite);
+  --secondary-foreground: var(--pearl);
+  --muted: var(--graphite);
+  --muted-foreground: var(--mist);
+  --accent: var(--gold);
+  --accent-foreground: oklch(0.18 0.01 250);
+  --destructive: oklch(0.55 0.22 27);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0 0 0 / 10%);
+  --input: oklch(0 0 0 / 14%);
+  --ring: var(--emerald-core);
+
+  /* Surfaces (semantic layers) */
+  --surface-1: var(--onyx);
+  --surface-2: var(--obsidian);
+  --surface-3: var(--graphite);
+  --surface-glass: oklch(0 0 0 / 0.04);
+  --surface-elevated: oklch(0.99 0 0);
+
+  /* Hairlines */
+  --hairline: oklch(0 0 0 / 0.08);
+  --hairline-strong: oklch(0 0 0 / 0.16);
+
+  /* Depth shadows tuned for light backgrounds */
+  --shadow-1: 0 1px 0 oklch(0 0 0 / 0.04) inset, 0 8px 22px -14px oklch(0 0 0 / 0.18);
+  --shadow-2: 0 1px 0 oklch(0 0 0 / 0.05) inset, 0 18px 40px -20px oklch(0 0 0 / 0.22);
+  --shadow-3: 0 1px 0 oklch(0 0 0 / 0.06) inset, 0 30px 60px -24px oklch(0 0 0 / 0.26);
+  --shadow-4: 0 1px 0 oklch(0 0 0 / 0.08) inset, 0 50px 90px -30px oklch(0 0 0 / 0.32);
+  --shadow-elegant: 0 20px 50px -20px oklch(0 0 0 / 0.18), 0 0 0 1px oklch(0 0 0 / 0.05);
+
+  --action-bar-shadow: 0 -8px 24px -16px oklch(0 0 0 / 0.18),
+    0 -1px 0 0 color-mix(in oklab, var(--border) 60%, transparent);
+
+  color-scheme: light;
+}
+
+
 @layer base {
   * { border-color: var(--color-border); }
 
