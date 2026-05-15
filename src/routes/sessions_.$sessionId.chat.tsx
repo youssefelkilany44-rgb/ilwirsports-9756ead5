@@ -704,11 +704,8 @@ function ChatPage() {
   }
 
   async function softDelete(id: string) {
-    await supabase
-      .from("session_chat_messages")
-      .update({ deleted_at: new Date().toISOString(), body: null, media_url: null })
-      .eq("id", id)
-      .eq("user_id", meId!);
+    const { error } = await supabase.rpc("host_delete_message", { _message_id: id });
+    if (error) toast.error(error.message);
   }
 
   const isLive = sessionMeta.status === "live";
