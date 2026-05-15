@@ -1,8 +1,11 @@
+import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bell, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
