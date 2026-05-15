@@ -157,7 +157,7 @@ export function VenueLiveMapCard({
           zoomControl: false,
           attributionControl: false,
           dragging: true,
-          scrollWheelZoom: false, // avoid hijacking vertical page scroll
+          scrollWheelZoom: true,
           doubleClickZoom: true,
           boxZoom: false,
           touchZoom: true,
