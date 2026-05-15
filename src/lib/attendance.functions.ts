@@ -455,3 +455,283 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
       participant: part,
     };
   });
+
+/**
+ * Logs a client-side scan event (permission denied, camera unavailable, decode
+ * timeout, etc.) into scan_audit_log. The server fn enforces host ownership
+ * via the RLS policy on the table.
+ */
+export const logScanAttempt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: {
+    session_id: string;
+    reason: string;
+    source?: string;
+    message?: string;
+    payload_excerpt?: string;
+  }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        reason: z.string().min(1).max(64),
+        source: z.enum(["camera", "manual", "bulk"]).optional(),
+        message: z.string().max(500).optional(),
+        payload_excerpt: z.string().max(120).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await writeAudit(supabase, {
+      session_id: data.session_id,
+      scanner_id: userId,
+      reason: data.reason,
+      source: data.source ?? "camera",
+      payload_excerpt: data.payload_excerpt ?? null,
+      message: data.message ?? null,
+    });
+    return { ok: true };
+  });
+
+/**
+ * Bulk check-in. Hosts can paste many QR payloads or UUIDs at once. Each
+ * payload runs through the same engine as the single-scan endpoint and gets
+ * its own audit row + per-item result.
+ */
+export const scanAttendanceBulk = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; payloads: string[] }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        payloads: z
+          .array(z.string().min(8).max(500))
+          .min(1)
+          .max(200),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const seen = new Set<string>();
+    const items: Array<{
+      payload: string;
+      reason: string;
+      ok: boolean;
+      already: boolean;
+      name: string | null;
+      message: string | null;
+    }> = [];
+
+    for (const raw of data.payloads) {
+      const payload = raw.trim();
+      if (!payload || seen.has(payload)) continue;
+      seen.add(payload);
+      const result = await runScan(supabase, userId, data.session_id, payload);
+      await writeAudit(supabase, {
+        session_id: data.session_id,
+        scanner_id: userId,
+        reason: result.reason,
+        source: "bulk",
+        participant_id: result.participant_id ?? null,
+        payload_excerpt: payload,
+        message: result.message ?? null,
+      });
+      items.push({
+        payload,
+        reason: result.reason,
+        ok: !!result.ok,
+        already: !!result.already,
+        name:
+          result.participant?.profiles?.display_name ??
+          result.participant?.profiles?.username ??
+          null,
+        message: result.message ?? null,
+      });
+    }
+
+    const ok = items.filter((i) => i.ok && !i.already).length;
+    const already = items.filter((i) => i.already).length;
+    const failed = items.filter((i) => !i.ok).length;
+    return { items, ok, already, failed };
+  });
+
+/**
+ * Host-only attendance list for the session detail page.
+ */
+export const listAttendance = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id, capacity")
+      .eq("id", data.session_id)
+      .single();
+    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+
+    const { data: parts } = await supabase
+      .from("session_participants")
+      .select("id, user_id, status, attended_at, reference_id, joined_at")
+      .eq("session_id", data.session_id);
+
+    const list = parts ?? [];
+    const ids = Array.from(
+      new Set(list.map((p: any) => p.user_id).filter(Boolean)),
+    );
+    const profileMap = ids.length
+      ? await fetchProfilesByIds(supabase, ids)
+      : new Map<string, any>();
+
+    const hydrated = list.map((p: any) => ({
+      ...p,
+      profiles: profileMap.get(p.user_id) ?? null,
+    }));
+    const attended = hydrated
+      .filter((p: any) => p.status === "attended")
+      .sort(
+        (a: any, b: any) =>
+          new Date(b.attended_at ?? 0).getTime() -
+          new Date(a.attended_at ?? 0).getTime(),
+      );
+    const rosterCount = hydrated.filter(
+      (p: any) => p.status === "joined" || p.status === "attended",
+    ).length;
+    return {
+      attended,
+      attended_count: attended.length,
+      roster_count: rosterCount,
+      capacity: sess.capacity ?? null,
+    };
+  });
+
+/**
+ * Host-only CSV export of attendance.
+ */
+export const exportAttendanceCsv = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id, title, start_at")
+      .eq("id", data.session_id)
+      .single();
+    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+
+    const { data: parts } = await supabase
+      .from("session_participants")
+      .select("user_id, status, attended_at, reference_id, joined_at")
+      .eq("session_id", data.session_id)
+      .eq("status", "attended");
+
+    const list = parts ?? [];
+    const ids = Array.from(
+      new Set(list.map((p: any) => p.user_id).filter(Boolean)),
+    );
+    const profileMap = ids.length
+      ? await fetchProfilesByIds(supabase, ids)
+      : new Map<string, any>();
+
+    const esc = (v: any) => {
+      if (v === null || v === undefined) return "";
+      const s = String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const header = [
+      "reference_id",
+      "display_name",
+      "username",
+      "user_id",
+      "attended_at_iso",
+      "joined_at_iso",
+      "status",
+    ];
+    const rows = list
+      .sort(
+        (a: any, b: any) =>
+          new Date(b.attended_at ?? 0).getTime() -
+          new Date(a.attended_at ?? 0).getTime(),
+      )
+      .map((p: any) => {
+        const prof = profileMap.get(p.user_id) ?? {};
+        return [
+          p.reference_id ?? "",
+          prof.display_name ?? "",
+          prof.username ?? "",
+          p.user_id ?? "",
+          p.attended_at ?? "",
+          p.joined_at ?? "",
+          p.status ?? "",
+        ]
+          .map(esc)
+          .join(",");
+      });
+    const csv = [header.join(","), ...rows].join("\n");
+
+    const safeTitle = (sess.title ?? "session")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)+/g, "")
+      .slice(0, 40);
+    const stamp = new Date().toISOString().slice(0, 10);
+    return {
+      csv,
+      filename: `attendance-${safeTitle}-${stamp}.csv`,
+      count: list.length,
+    };
+  });
+
+/**
+ * Host/staff scan audit feed for the session detail page.
+ */
+export const listScanAudit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; limit?: number }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        limit: z.number().int().min(1).max(200).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const limit = data.limit ?? 50;
+    const { data: rows, error } = await supabase
+      .from("scan_audit_log")
+      .select(
+        "id, created_at, reason, source, participant_id, scanner_id, payload_excerpt, message",
+      )
+      .eq("session_id", data.session_id)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error) throw new Error(error.message);
+
+    const ids = Array.from(
+      new Set(
+        (rows ?? [])
+          .flatMap((r: any) => [r.scanner_id, r.participant_id])
+          .filter(Boolean),
+      ),
+    );
+    // participant_id is session_participants.id, not user_id — skip name
+    // hydration for those; just hydrate scanner_id.
+    const scannerIds = Array.from(
+      new Set((rows ?? []).map((r: any) => r.scanner_id).filter(Boolean)),
+    );
+    const profileMap = scannerIds.length
+      ? await fetchProfilesByIds(supabase, scannerIds)
+      : new Map<string, any>();
+    const items = (rows ?? []).map((r: any) => ({
+      ...r,
+      scanner: profileMap.get(r.scanner_id) ?? null,
+    }));
+    return { items, total: items.length, hydrated_ids: ids.length };
+  });
