@@ -325,7 +325,11 @@ function SessionsMapPage() {
         </div>
 
         {/* Time chips */}
-        <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div
+          role="group"
+          aria-label="Filter by time"
+          className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {(
             [
               { v: "today", label: "Active today" },
@@ -339,33 +343,57 @@ function SessionsMapPage() {
               active={when === t.v}
               onClick={() => { haptic(6); setWhen(when === t.v ? "any" : (t.v as WhenFilter)); }}
               label={t.label}
+              ariaLabel={`Filter sessions by ${t.label.toLowerCase()}${when === t.v ? ", currently selected" : ""}`}
             />
           ))}
         </div>
 
         {/* Radius chips */}
-        <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div
+          role="group"
+          aria-label="Filter by radius"
+          className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {RADIUS_OPTIONS.map((r) => (
             <Chip
               key={r}
               active={radiusKm === r}
               onClick={() => { haptic(6); setRadiusKm(r); }}
               label={`${r} km`}
+              ariaLabel={`Search within ${r} kilometers${radiusKm === r ? ", currently selected" : ""}`}
             />
           ))}
         </div>
 
         {/* Sport chips */}
-        <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div
+          role="group"
+          aria-label="Filter by sport"
+          className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {sports?.slice(0, 8).map((s: any) => (
             <Chip
               key={s.id}
               active={sportId === s.id}
               onClick={() => { haptic(6); setSportId(sportId === s.id ? null : s.id); }}
               label={s.name}
+              ariaLabel={`Filter by ${s.name}${sportId === s.id ? ", currently selected" : ""}`}
             />
           ))}
         </div>
+
+        {/* Cached location pill — offers an explicit refresh that prompts only when the user wants it. */}
+        {usingCachedLocation && !geoBlocked && (
+          <button
+            type="button"
+            onClick={() => { haptic(8); geo.request(); }}
+            className="pointer-events-auto inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--surface-glass)] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-xl hairline-soft hover:text-pearl"
+            aria-label="Refresh to use my current location"
+          >
+            <MapPin className="h-3 w-3" aria-hidden="true" />
+            Using last known · refresh
+          </button>
+        )}
 
         {/* Geolocation denied/unavailable banner with manual fallback */}
         {geoBlocked && !geoReady && (
