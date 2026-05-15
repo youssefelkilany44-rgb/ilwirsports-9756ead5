@@ -352,7 +352,7 @@ async function fetchChats(): Promise<ChatRow[]> {
 const GRACE_MS = 3 * 60 * 60 * 1000;
 
 function classifyLifecycle(s: any, partStatus: string): NonNullable<ChatRow["lifecycle"]> {
-  if (partStatus === "blocked" || partStatus === "removed") return "blocked";
+  if (partStatus === "kicked") return "blocked";
   if (s.status === "cancelled" || s.chat_status === "cancelled") return "cancelled";
   if (s.chat_status === "locked") return "locked";
   if (s.chat_status === "ended") return "ended";
