@@ -1042,8 +1042,14 @@ function cacheKey(input: InviteImageInput) {
     (input.badges ?? []).join("|"),
     input.pillarLine ?? "",
     input.sponsorLabel ?? "",
-    // Bucket countdown by minute so cached image refreshes naturally
-    input.startAt ? Math.floor(Date.now() / 60000) + "|" + input.startAt : "",
+    // Cache invalidation:
+    //  1) Normalized startAt ISO → if startAt changes at all (reschedule,
+    //     fix typo, missing→set), the key changes immediately. Invalid
+    //     values collapse to "" so they share a key with the fallback chip.
+    //  2) Minute bucket → refreshes ticking countdown over time.
+    //  Both factors are independent so neither alone causes false hits.
+    parseStartAt(input.startAt)?.iso ?? "",
+    input.startAt ? Math.floor(Date.now() / 60_000) : 0,
   ]);
 }
 
