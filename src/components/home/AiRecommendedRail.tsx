@@ -1,8 +1,9 @@
-import { Sparkles } from "lucide-react";
+import { Sparkles, MapPin, Clock, CalendarDays } from "lucide-react";
 import type { DiscoverySession } from "@/lib/discovery";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
+import { factBadges, type SessionFacts } from "@/lib/recommendation-text";
 
-export type AiPick = { sessionId: string; reason: string };
+export type AiPick = { sessionId: string; reason: string; facts?: SessionFacts };
 
 export function AiRecommendedRail({
   sessions,
@@ -13,8 +14,11 @@ export function AiRecommendedRail({
 }) {
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const items = picks
-    .map((p) => ({ session: byId.get(p.sessionId), reason: p.reason }))
-    .filter((x): x is { session: DiscoverySession; reason: string } => Boolean(x.session));
+    .map((p) => ({ session: byId.get(p.sessionId), reason: p.reason, facts: p.facts }))
+    .filter(
+      (x): x is { session: DiscoverySession; reason: string; facts: SessionFacts | undefined } =>
+        Boolean(x.session),
+    );
 
   if (items.length === 0) return null;
 
@@ -36,15 +40,47 @@ export function AiRecommendedRail({
       </header>
 
       <div className="flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-5 pb-2">
-        {items.map(({ session, reason }) => (
-          <div key={`ai-${session.id}`} className="flex w-[260px] shrink-0 flex-col gap-2 snap-start">
-            <PremiumSessionCard s={session as any} variant="carousel" />
-            <p className="rounded-2xl border border-emerald-core/30 bg-emerald-core/10 px-3 py-2 text-[11px] leading-snug text-emerald-glow">
-              <Sparkles className="mr-1 inline h-3 w-3" />
-              {reason}
-            </p>
-          </div>
-        ))}
+        {items.map(({ session, reason, facts }) => {
+          const badges = facts ? factBadges(facts) : null;
+          return (
+            <div
+              key={`ai-${session.id}`}
+              className="flex w-[260px] shrink-0 flex-col gap-2 snap-start"
+              data-testid="ai-pick-card"
+              data-session-id={session.id}
+            >
+              <PremiumSessionCard s={session as any} variant="carousel" />
+              {badges && (
+                <div
+                  className="flex flex-wrap gap-1.5"
+                  data-testid="ai-pick-badges"
+                  data-day={badges.day}
+                  data-time-band={badges.timeBand}
+                  data-distance={badges.distance ?? ""}
+                >
+                  <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[10px] font-semibold text-pearl">
+                    <CalendarDays className="h-3 w-3" /> {badges.day}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[10px] font-semibold text-pearl">
+                    <Clock className="h-3 w-3" /> {badges.timeBand}
+                  </span>
+                  {badges.distance && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[10px] font-semibold text-pearl">
+                      <MapPin className="h-3 w-3" /> {badges.distance}
+                    </span>
+                  )}
+                </div>
+              )}
+              <p
+                className="rounded-2xl border border-emerald-core/30 bg-emerald-core/10 px-3 py-2 text-[11px] leading-snug text-emerald-glow"
+                data-testid="ai-pick-reason"
+              >
+                <Sparkles className="mr-1 inline h-3 w-3" />
+                {reason}
+              </p>
+            </div>
+          );
+        })}
       </div>
     </section>
   );

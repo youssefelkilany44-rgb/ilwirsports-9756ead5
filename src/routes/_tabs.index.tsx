@@ -29,9 +29,12 @@ import { buildRails, type DiscoverySession } from "@/lib/discovery";
 import {
   filterSessionsByPrefs,
   getSessionFacts,
-  isReasonConsistent,
+  validateReason,
   deterministicReason,
+  factBadges,
+  type SessionFacts,
 } from "@/lib/recommendation-text";
+import { track } from "@/lib/analytics";
 import { useGeoStore } from "@/lib/geo";
 import {
   CheckCircle2,
@@ -841,13 +844,23 @@ function DiscoveryFeed() {
     .map((p) => {
       const f = factsById.get(p.sessionId);
       if (!f) return null;
-      const reason =
-        p.reason && isReasonConsistent(p.reason, f)
-          ? p.reason
-          : deterministicReason(f);
-      return { sessionId: p.sessionId, reason };
+      const validation: ReturnType<typeof validateReason> = p.reason
+        ? validateReason(p.reason, f)
+        : { ok: false, rule: "empty" };
+      let reason = p.reason;
+      if (!validation.ok) {
+        reason = deterministicReason(f);
+        track("ai_caption_rejected", {
+          session_id: p.sessionId,
+          rule: validation.rule,
+          detail: (validation as { detail?: string }).detail ?? null,
+          original: (p.reason ?? "").slice(0, 200),
+          replacement: reason,
+        });
+      }
+      return { sessionId: p.sessionId, reason, facts: f };
     })
-    .filter((p): p is { sessionId: string; reason: string } => Boolean(p));
+    .filter((p): p is { sessionId: string; reason: string; facts: SessionFacts } => Boolean(p));
   const friendsPerSession = (data as any).friendsPerSession ?? {};
   return (
     <>

@@ -109,20 +109,36 @@ export function getSessionFacts(
   };
 }
 
+export type ReasonRejectRule =
+  | "empty"
+  | "weekday_mismatch"
+  | "time_band_mismatch"
+  | "tonight_not_today"
+  | "tonight_not_evening"
+  | "today_mismatch"
+  | "tomorrow_mismatch"
+  | "nearby_out_of_radius"
+  | "friend_count_inflated";
+
+export type ReasonValidation =
+  | { ok: true }
+  | { ok: false; rule: ReasonRejectRule; detail?: string };
+
 /**
- * Validate an AI-written one-liner against the real session facts.
- * Returns true only if the text doesn't contradict any concrete claim.
+ * Validate an AI-written one-liner against real session facts. Returns
+ * { ok: true } when the text is safe to display, otherwise the specific
+ * rule that failed (used for telemetry on rejected captions).
  */
-export function isReasonConsistent(reason: string, f: SessionFacts): boolean {
-  if (!reason) return false;
+export function validateReason(reason: string, f: SessionFacts): ReasonValidation {
+  if (!reason) return { ok: false, rule: "empty" };
   const lower = reason.toLowerCase();
 
-  // Weekday claims must match the actual weekday.
   for (const wd of WEEKDAYS) {
-    if (lower.includes(wd.toLowerCase()) && wd !== f.weekday) return false;
+    if (lower.includes(wd.toLowerCase()) && wd !== f.weekday) {
+      return { ok: false, rule: "weekday_mismatch", detail: `${wd} vs ${f.weekday}` };
+    }
   }
 
-  // Time-band claims must match the real band.
   const bandWords: Record<TimeBand, string[]> = {
     morning: ["morning"],
     afternoon: ["afternoon"],
@@ -131,34 +147,63 @@ export function isReasonConsistent(reason: string, f: SessionFacts): boolean {
   };
   for (const band of Object.keys(bandWords) as TimeBand[]) {
     for (const w of bandWords[band]) {
-      if (lower.includes(w) && band !== f.timeBand) return false;
+      if (lower.includes(w) && band !== f.timeBand) {
+        return { ok: false, rule: "time_band_mismatch", detail: `${band} vs ${f.timeBand}` };
+      }
     }
   }
 
-  // "Tonight" only valid if today AND evening/late_night.
   if (lower.includes("tonight")) {
-    if (!f.isToday) return false;
-    if (f.timeBand !== "evening" && f.timeBand !== "late_night") return false;
+    if (!f.isToday) return { ok: false, rule: "tonight_not_today" };
+    if (f.timeBand !== "evening" && f.timeBand !== "late_night") {
+      return { ok: false, rule: "tonight_not_evening", detail: f.timeBand };
+    }
   }
 
-  // "Today" only valid if today.
-  if (/\btoday\b/.test(lower) && !f.isToday) return false;
-  // "Tomorrow" only valid if tomorrow.
-  if (/\btomorrow\b/.test(lower) && !f.isTomorrow) return false;
+  if (/\btoday\b/.test(lower) && !f.isToday) return { ok: false, rule: "today_mismatch" };
+  if (/\btomorrow\b/.test(lower) && !f.isTomorrow) return { ok: false, rule: "tomorrow_mismatch" };
 
-  // "Nearby" / "near you" only valid inside the radius.
   if ((lower.includes("nearby") || lower.includes("near you")) && f.distanceBucket === "far") {
-    return false;
+    return { ok: false, rule: "nearby_out_of_radius" };
   }
 
-  // Friend-count claims must not exceed reality.
   const friendMatch = lower.match(/(\d+)\s+(?:friend|teammate|regular)/);
   if (friendMatch) {
     const n = parseInt(friendMatch[1], 10);
-    if (n > f.friendsJoined) return false;
+    if (n > f.friendsJoined) {
+      return { ok: false, rule: "friend_count_inflated", detail: `${n}>${f.friendsJoined}` };
+    }
   }
 
-  return true;
+  return { ok: true };
+}
+
+/** Boolean wrapper kept for existing call sites. */
+export function isReasonConsistent(reason: string, f: SessionFacts): boolean {
+  return validateReason(reason, f).ok;
+}
+
+/**
+ * Deterministic chip labels derived from the same SessionFacts that drive
+ * filtering and validation. UI must render these (not its own derived
+ * labels) on AI-recommended cards so badges can never drift from the
+ * filtered dataset.
+ */
+export function factBadges(f: SessionFacts): {
+  day: string;
+  timeBand: string;
+  distance: string | null;
+} {
+  const day = f.isToday ? "Today" : f.isTomorrow ? "Tomorrow" : f.weekday;
+  const distance =
+    f.distanceBucket === "close"
+      ? "Close"
+      : f.distanceBucket === "nearby"
+        ? "Nearby"
+        : f.distanceKm != null
+          ? "Far"
+          : null;
+  return { day, timeBand: timeBandLabel(f.timeBand), distance };
 }
 
 /**
