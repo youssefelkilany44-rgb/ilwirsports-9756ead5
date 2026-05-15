@@ -38,7 +38,41 @@ export type InviteImageInput = {
   badges?: string[]; // optional explicit override
   pillarLine?: string | null; // override ILWIR pillar line
   sponsorLabel?: string | null; // default "LITTLE EGYPT SHOP"
+  startAt?: string | null; // ISO — drives live countdown + motion intensity
 };
+
+/* ───────── sport vibe routing ───────── */
+
+export type SportVibe =
+  | "football-stadium"
+  | "futsal-indoor"
+  | "badminton-speed"
+  | "basketball-urban"
+  | "padel-club"
+  | "tennis-club"
+  | "running-trail"
+  | "cricket-pitch"
+  | "volley-beach"
+  | "generic-luxury";
+
+function sportVibe(sport?: string | null, playFormat?: string | null): SportVibe {
+  const s = (sport ?? "").toLowerCase();
+  const f = (playFormat ?? "").toLowerCase();
+  if (s.includes("futsal")) return "futsal-indoor";
+  if (s.includes("foot") || s.includes("soccer")) {
+    // 5v5/7v7 lean indoor neon; 9v9/11v11 = stadium
+    if (/^(5v5|7v7|4v4|6v6)/.test(f)) return "futsal-indoor";
+    return "football-stadium";
+  }
+  if (s.includes("bad")) return "badminton-speed";
+  if (s.includes("basket")) return "basketball-urban";
+  if (s.includes("pad")) return "padel-club";
+  if (s.includes("tennis")) return "tennis-club";
+  if (s.includes("run") || s.includes("track") || s.includes("hike")) return "running-trail";
+  if (s.includes("cricket")) return "cricket-pitch";
+  if (s.includes("volley")) return "volley-beach";
+  return "generic-luxury";
+}
 
 /* ───────── canvas helpers ───────── */
 
