@@ -1011,14 +1011,26 @@ function SelectedSessionSheet({
 
   const aiLine = useMemo(() => (facts ? deterministicReason(facts) : null), [facts]);
 
+  // Live participation: realtime joined count + the caller's own status,
+  // so the capacity row and the primary CTA always reflect the latest
+  // state without a manual refresh.
+  const part = useSessionParticipation({
+    sessionId: session?.id ?? null,
+    hostId: session?.host_id ?? null,
+    joinedSeed: session ? Number(session.joined_count ?? 0) : null,
+    capacitySeed: session ? Number(session.capacity ?? 0) : null,
+  });
+
   if (!session) return null;
 
-  const cap = Number(session.capacity ?? 0);
-  const joined = Number(session.joined_count ?? 0);
+  const cap = part.total || Number(session.capacity ?? 0);
+  const joined = part.joined;
   const remaining = cap > 0 ? Math.max(0, cap - joined) : null;
   const lastSpots = remaining != null && remaining > 0 && remaining <= 2;
   const almostFull = cap > 0 && joined / cap >= 0.7 && !lastSpots;
-  const isMine = currentUserId && session.host_id === currentUserId;
+  const isMine = part.isHost;
+  const alreadyJoined = part.myStatus === "joined" || part.myStatus === "attended";
+  const onWaitlist = part.myStatus === "waitlist";
   const startDate = (() => {
     try {
       return new Date(session.start_at);
@@ -1032,6 +1044,18 @@ function SelectedSessionSheet({
   const timeLabel = startDate
     ? startDate.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
     : "";
+
+  const primaryLabel = isMine
+    ? "Manage session"
+    : alreadyJoined
+      ? "View your spot"
+      : onWaitlist
+        ? "View waitlist status"
+        : remaining === 0
+          ? "Join waitlist"
+          : "Join now";
+  const primaryHash = isMine || alreadyJoined || onWaitlist ? undefined : "join";
+  const primaryAria = `${primaryLabel} for ${session.title}`;
 
   return (
     <AnimatePresence>
