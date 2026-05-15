@@ -15,6 +15,7 @@ import { listMyAccessRequests } from "@/lib/sessions.functions";
 export function TopBar() {
   const { barakah, toggleBarakah } = useApp();
   const { user } = useAuth();
+  const qc = useQueryClient();
   const listFn = useServerFn(listMyAccessRequests);
   const { data: notifData } = useQuery({
     queryKey: ["my-access-requests"],
