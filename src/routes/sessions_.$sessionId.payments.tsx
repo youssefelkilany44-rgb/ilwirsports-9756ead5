@@ -812,6 +812,7 @@ function PaymentRow({
   onReinstate,
   onRevokeQr,
   onConfirmVenue,
+  pendingAction,
 }: {
   row: any;
   fee?: number;
@@ -830,6 +831,7 @@ function PaymentRow({
   onReinstate: () => void;
   onRevokeQr: () => void;
   onConfirmVenue: () => void;
+  pendingAction: string | null;
 }) {
   const profile = row.profiles ?? null;
   const displayName =
