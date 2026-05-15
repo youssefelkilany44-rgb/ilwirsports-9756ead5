@@ -583,7 +583,7 @@ export const listAttendance = createServerFn({ method: "POST" })
       new Set(list.map((p: any) => p.user_id).filter(Boolean)),
     );
     const profileMap = ids.length
-      ? await fetchProfilesByIds(supabase, ids)
+      ? await fetchProfilesByIds(supabase, ids as string[])
       : new Map<string, any>();
 
     const hydrated = list.map((p: any) => ({
@@ -636,7 +636,7 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
       new Set(list.map((p: any) => p.user_id).filter(Boolean)),
     );
     const profileMap = ids.length
-      ? await fetchProfilesByIds(supabase, ids)
+      ? await fetchProfilesByIds(supabase, ids as string[])
       : new Map<string, any>();
 
     const esc = (v: any) => {
@@ -727,7 +727,7 @@ export const listScanAudit = createServerFn({ method: "POST" })
       new Set((rows ?? []).map((r: any) => r.scanner_id).filter(Boolean)),
     );
     const profileMap = scannerIds.length
-      ? await fetchProfilesByIds(supabase, scannerIds)
+      ? await fetchProfilesByIds(supabase, scannerIds as string[])
       : new Map<string, any>();
     const items = (rows ?? []).map((r: any) => ({
       ...r,
