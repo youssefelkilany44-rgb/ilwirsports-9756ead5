@@ -40,7 +40,7 @@ function useReducedMotion() {
  */
 export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
   const { isAuthenticated } = useAuth();
-  const reduced = useMotionPreference() === "reduced";
+  const reduced = useReducedMotion();
 
   const resolveLocation = useServerFn(resolveLocationFn);
   const getMyRegion = useServerFn(getMyRegionFn);
@@ -146,7 +146,7 @@ function RegionPickerSheet({
     staleTime: 24 * 60 * 60_000,
   });
   const [q, setQ] = useState("");
-  const reduced = useMotionPreference() === "reduced";
+  const reduced = useReducedMotion();
 
   const list = (data?.countries ?? []).filter((c) =>
     q ? c.name.toLowerCase().includes(q.toLowerCase()) || c.country.toLowerCase().includes(q.toLowerCase()) : true,
