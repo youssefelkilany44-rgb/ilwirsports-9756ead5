@@ -689,7 +689,7 @@ function OnboardingPage() {
                   busy={avatarBusy}
                   fallbackLetter={"A"}
                   sportTint={picked.sports[0] ?? null}
-                  onPick={async (file) => {
+                  onPick={async (file: File) => {
                     setAvatarBusy(true);
                     try {
                       const reader = new FileReader();
