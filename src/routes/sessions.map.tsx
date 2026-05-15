@@ -1,4 +1,4 @@
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -6,25 +6,43 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
   ChevronRight,
+  Crown,
   Loader2,
   MapPin,
   MapPinOff,
+  Radar,
   Search,
   Users2,
   X as XIcon,
 } from "lucide-react";
+import { z } from "zod";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { useGeoStore } from "@/lib/geo";
+import { useAuth } from "@/lib/auth";
 import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { transitions, dur, ease } from "@/lib/motion";
+import { haptic } from "@/lib/haptics";
 import {
   attachResizeListeners,
   createInvalidator,
   installModalLock,
 } from "@/lib/leaflet-resize";
+
+const RADIUS_OPTIONS = [5, 15, 25, 50, 100] as const;
+type RadiusKm = (typeof RADIUS_OPTIONS)[number];
+type WhenFilter = "any" | "today" | "tomorrow" | "week" | "weekend";
+type DiscoveryMode = "discover" | "hosting";
+
+const mapSearchSchema = z.object({
+  mode: z.enum(["discover", "hosting"]).optional(),
+  focus: z.string().optional(),
+  radius: z.coerce.number().optional(),
+  when: z.enum(["any", "today", "tomorrow", "week", "weekend"]).optional(),
+  sport: z.string().optional(),
+});
 
 /**
  * Fullscreen premium session discovery map. Opens from the Sessions page
@@ -36,12 +54,13 @@ import {
  * location fallback when geolocation is denied or unavailable.
  */
 export const Route = createFileRoute("/sessions/map")({
+  validateSearch: (s) => mapSearchSchema.parse(s),
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getSession();
     if (!data.session) throw redirect({ to: "/login" });
   },
-  head: () => ({ meta: [{ title: "Map — ILWIR Sessions" }] }),
+  head: () => ({ meta: [{ title: "Discovery Map — ILWIR Sessions" }] }),
   component: SessionsMapPage,
 });
 
@@ -51,16 +70,25 @@ type Marker = {
   lng: number;
   title: string;
   featured?: boolean;
+  /** Activity tone — drives glow color: green=open, gold=filling, red=last spots, blue=mine */
+  tone?: "open" | "filling" | "last" | "mine";
 };
 
 function SessionsMapPage() {
   const navigate = useNavigate();
   const geo = useGeoStore();
+  const { user } = useAuth();
+  const search = useSearch({ from: "/sessions/map" });
   const [query, setQuery] = useState("");
-  const [sportId, setSportId] = useState<string | null>(null);
-  const [when, setWhen] = useState<"any" | "today">("any");
+  const [sportId, setSportId] = useState<string | null>(search.sport ?? null);
+  const [when, setWhen] = useState<WhenFilter>(search.when ?? "any");
+  const [radiusKm, setRadiusKm] = useState<RadiusKm>(
+    (RADIUS_OPTIONS.find((r) => r === search.radius) ?? 25) as RadiusKm,
+  );
+  const [mode, setMode] = useState<DiscoveryMode>(search.mode ?? "discover");
   const [selected, setSelected] = useState<any | null>(null);
   const [sheetSnap, setSheetSnap] = useState<"peek" | "mid" | "full">("mid");
+  const focusedOnceRef = useRef(false);
 
   useEffect(() => {
     if (geo.status === "idle") geo.request();
@@ -82,6 +110,10 @@ function SessionsMapPage() {
     }),
   });
 
+  // Map UI 'weekend' to backend 'week' (filtered to Fri/Sat/Sun client-side).
+  const backendWhen: "any" | "today" | "tomorrow" | "week" =
+    when === "weekend" ? "week" : when;
+
   const fetchNearby = useServerFn(listNearbySessions);
   const {
     data,
@@ -92,7 +124,7 @@ function SessionsMapPage() {
   } = useInfiniteQuery({
     queryKey: [
       "nearby-sessions-map",
-      { sportId, when, query, lat: geo.lat, lng: geo.lng },
+      { sportId, when, query, radiusKm, lat: geo.lat, lng: geo.lng },
     ],
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) =>
@@ -100,10 +132,10 @@ function SessionsMapPage() {
         data: {
           lat: geo.lat,
           lng: geo.lng,
-          radius_km: 25,
+          radius_km: radiusKm,
           sport_id: sportId,
           fee: "any",
-          when,
+          when: backendWhen,
           query: query || null,
           limit: 30,
           cursor: pageParam,
@@ -115,10 +147,38 @@ function SessionsMapPage() {
     staleTime: 30_000,
   });
 
-  const sessions = useMemo<any[]>(
+  const rawSessions = useMemo<any[]>(
     () => (data?.pages ?? []).flatMap((p: any) => p?.items ?? []),
     [data],
   );
+
+  const sessions = useMemo<any[]>(() => {
+    let list = rawSessions;
+    // Hosting mode: only sessions where the current user is host.
+    if (mode === "hosting" && user?.id) {
+      list = list.filter((s: any) => s.host_id === user.id);
+    }
+    // Weekend = Fri/Sat/Sun within the week window.
+    if (when === "weekend") {
+      list = list.filter((s: any) => {
+        const d = new Date(s.start_at).getDay();
+        return d === 5 || d === 6 || d === 0;
+      });
+    }
+    return list;
+  }, [rawSessions, mode, user?.id, when]);
+
+  const toneFor = (s: any): Marker["tone"] => {
+    if (mode === "hosting" || (user?.id && s.host_id === user.id)) return "mine";
+    const cap = Number(s.capacity ?? 0);
+    const joined = Number(s.joined_count ?? 0);
+    if (cap > 0) {
+      const remaining = cap - joined;
+      if (remaining > 0 && remaining <= 2) return "last";
+      if (joined / cap >= 0.7) return "filling";
+    }
+    return "open";
+  };
 
   const markers = useMemo<Marker[]>(
     () =>
@@ -130,21 +190,42 @@ function SessionsMapPage() {
           lng: s.lng,
           title: s.title,
           featured: !!s.featured,
+          tone: toneFor(s),
         })),
-    [sessions],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sessions, mode, user?.id],
   );
 
-  const center = useMemo(
-    () => ({ lat: geo.lat ?? 1.3521, lng: geo.lng ?? 103.8198 }),
-    [geo.lat, geo.lng],
-  );
+  // Auto-focus a session passed via ?focus=:id once results arrive.
+  useEffect(() => {
+    if (focusedOnceRef.current || !search.focus || sessions.length === 0) return;
+    const hit = sessions.find((s: any) => s.id === search.focus);
+    if (hit) {
+      setSelected(hit);
+      setSheetSnap("peek");
+      focusedOnceRef.current = true;
+    }
+  }, [search.focus, sessions]);
+
+  const center = useMemo(() => {
+    if (selected?.lat != null && selected?.lng != null) {
+      return { lat: selected.lat, lng: selected.lng };
+    }
+    return { lat: geo.lat ?? 1.3521, lng: geo.lng ?? 103.8198 };
+  }, [geo.lat, geo.lng, selected?.lat, selected?.lng]);
 
   const filtersActive =
-    query.trim().length > 0 || sportId !== null || when !== "any";
+    query.trim().length > 0 ||
+    sportId !== null ||
+    when !== "any" ||
+    radiusKm !== 25 ||
+    mode !== "discover";
   const resetFilters = () => {
     setQuery("");
     setSportId(null);
     setWhen("any");
+    setRadiusKm(25);
+    setMode("discover");
   };
 
   return (
@@ -199,17 +280,60 @@ function SessionsMapPage() {
           </div>
         </div>
 
-        <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <Chip
-            active={when === "today"}
-            onClick={() => setWhen(when === "today" ? "any" : "today")}
-            label="Active today"
+        {/* Mode toggle: Discover / Hosting */}
+        <div className="pointer-events-auto inline-flex w-fit gap-1 rounded-full bg-[var(--surface-glass)] p-1 backdrop-blur-xl hairline-soft">
+          <ModeTab
+            active={mode === "discover"}
+            onClick={() => { haptic(8); setMode("discover"); }}
+            icon={<Radar className="h-3 w-3" />}
+            label="Discover"
           />
-          {sports?.slice(0, 5).map((s: any) => (
+          <ModeTab
+            active={mode === "hosting"}
+            onClick={() => { haptic(8); setMode("hosting"); }}
+            icon={<Crown className="h-3 w-3" />}
+            label="Hosting"
+          />
+        </div>
+
+        {/* Time chips */}
+        <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {(
+            [
+              { v: "today", label: "Active today" },
+              { v: "tomorrow", label: "Tomorrow" },
+              { v: "week", label: "This week" },
+              { v: "weekend", label: "Weekend" },
+            ] as const
+          ).map((t) => (
+            <Chip
+              key={t.v}
+              active={when === t.v}
+              onClick={() => { haptic(6); setWhen(when === t.v ? "any" : (t.v as WhenFilter)); }}
+              label={t.label}
+            />
+          ))}
+        </div>
+
+        {/* Radius chips */}
+        <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {RADIUS_OPTIONS.map((r) => (
+            <Chip
+              key={r}
+              active={radiusKm === r}
+              onClick={() => { haptic(6); setRadiusKm(r); }}
+              label={`${r} km`}
+            />
+          ))}
+        </div>
+
+        {/* Sport chips */}
+        <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {sports?.slice(0, 8).map((s: any) => (
             <Chip
               key={s.id}
               active={sportId === s.id}
-              onClick={() => setSportId(sportId === s.id ? null : s.id)}
+              onClick={() => { haptic(6); setSportId(sportId === s.id ? null : s.id); }}
               label={s.name}
             />
           ))}
@@ -317,6 +441,35 @@ function Chip({
           : "bg-[var(--surface-glass)] text-mist hairline-soft hover:text-pearl",
       )}
     >
+      {label}
+    </button>
+  );
+}
+
+function ModeTab({
+  active,
+  onClick,
+  icon,
+  label,
+}: {
+  active?: boolean;
+  onClick?: () => void;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={!!active}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] transition active:scale-[0.96]",
+        active
+          ? "bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] text-onyx glow-emerald-sm"
+          : "text-mist hover:text-pearl",
+      )}
+    >
+      {icon}
       {label}
     </button>
   );
@@ -481,14 +634,20 @@ function DarkLeafletMap({
       }
       if (layerRef.current) layerRef.current.clearLayers();
       layerRef.current = L.layerGroup().addTo(mapRef.current);
+      // Tone palette: open=emerald, filling=gold, last=rose, mine=cyan.
+      const TONE: Record<string, { fill: string; ring: string }> = {
+        open: { fill: "oklch(0.78 0.16 156)", ring: "oklch(0.95 0.04 156)" },
+        filling: { fill: "oklch(0.82 0.15 86)", ring: "oklch(0.95 0.06 86)" },
+        last: { fill: "oklch(0.70 0.18 18)", ring: "oklch(0.95 0.04 18)" },
+        mine: { fill: "oklch(0.74 0.13 220)", ring: "oklch(0.95 0.04 220)" },
+      };
       markers.forEach((m) => {
-        const fill = m.featured ? "oklch(0.82 0.15 86)" : "oklch(0.78 0.16 156)";
-        const ring = m.featured ? "oklch(0.95 0.06 86)" : "oklch(0.95 0.04 156)";
+        const tone = TONE[m.tone ?? "open"] ?? TONE.open;
         const mk = L.circleMarker([m.lat, m.lng], {
-          radius: m.featured ? 11 : 9,
-          color: ring,
+          radius: m.featured ? 12 : 10,
+          color: tone.ring,
           weight: 2.5,
-          fillColor: fill,
+          fillColor: tone.fill,
           fillOpacity: 0.92,
         });
         mk.on("click", () => onSelect(m.id));
@@ -736,11 +895,15 @@ function EmptyMapState({
   if (filtersActive) {
     return (
       <div className="grid place-items-center px-4 py-12 text-center">
+        <span
+          aria-hidden
+          className="mb-3 h-10 w-10 rounded-full bg-emerald-core/10 ring-1 ring-emerald-glow/30 [animation:pulse_2.4s_ease-in-out_infinite]"
+        />
         <p className="font-display text-base font-semibold text-pearl">
-          No sessions match these filters
+          Your radar is narrow right now.
         </p>
         <p className="mt-1 max-w-xs text-[12px] text-mist">
-          Try clearing the search or chip filters to see more nearby games.
+          Try 25 km, a different sport, or clear your time filters to widen the search.
         </p>
         <button
           type="button"
@@ -754,11 +917,16 @@ function EmptyMapState({
   }
   return (
     <div className="grid place-items-center px-4 py-12 text-center">
+      <span
+        aria-hidden
+        className="mb-3 h-10 w-10 rounded-full bg-emerald-core/10 ring-1 ring-emerald-glow/30 [animation:pulse_2.4s_ease-in-out_infinite]"
+      />
       <p className="font-display text-base font-semibold text-pearl">
-        No nearby sessions tonight.
+        Your city is quiet right now.
       </p>
       <p className="mt-1 max-w-xs text-[12px] text-mist">
-        Start one and bring athletes together.
+        New sessions usually appear in the evening. Expand your range or host one
+        to get the night started.
       </p>
       <Link
         to="/sessions/new"

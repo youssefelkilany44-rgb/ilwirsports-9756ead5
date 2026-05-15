@@ -73,7 +73,16 @@ export function SessionCard({ s, compact = false }: { s: Session; compact?: bool
             />
           </div>
           <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.2em] text-mist">
-            <span>{s.distanceKm} km away</span>
+            <Link
+              to="/sessions/map"
+              search={{ focus: s.id }}
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center gap-1 rounded-full px-1 py-0.5 text-mist transition hover:text-emerald-glow"
+              aria-label={`Show ${s.title} on the discovery map`}
+            >
+              <MapPin className="h-3 w-3" />
+              {s.distanceKm} km away
+            </Link>
             <span className="font-semibold text-emerald-glow">Quick join →</span>
           </div>
         </div>
