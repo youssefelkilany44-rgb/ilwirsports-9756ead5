@@ -235,8 +235,16 @@ export function VenueLiveMapCard({
       iconSize: [48, 48],
       iconAnchor: [24, 24],
     });
-    L.marker([lat!, lng!], { icon, interactive: false }).addTo(venueLayerRef.current);
-  }, [hasVenue, lat, lng, sportEmoji]);
+    const marker = L.marker([lat!, lng!], { icon, interactive: true, keyboard: true, riseOnHover: true })
+      .addTo(venueLayerRef.current)
+      .on("click", () => {
+        haptic(12);
+        setSheetOpen(true);
+      });
+    if (marker.getElement()) {
+      marker.getElement()!.setAttribute("aria-label", `Open details for ${venueName ?? "venue"}`);
+      marker.getElement()!.setAttribute("role", "button");
+    }
 
   // User position marker + ambient route line
   useEffect(() => {
