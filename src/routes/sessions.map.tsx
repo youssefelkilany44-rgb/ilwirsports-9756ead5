@@ -5,16 +5,25 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
+  CalendarDays,
   ChevronRight,
+  Clock,
   Crown,
+  Flame,
   Loader2,
   MapPin,
   MapPinOff,
   Radar,
   Search,
+  ShieldCheck,
+  Sparkles,
   Users2,
   X as XIcon,
 } from "lucide-react";
+import {
+  deterministicReason,
+  getSessionFacts,
+} from "@/lib/recommendation-text";
 import { z } from "zod";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
