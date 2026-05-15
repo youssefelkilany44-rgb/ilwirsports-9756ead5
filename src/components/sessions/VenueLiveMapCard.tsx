@@ -16,7 +16,7 @@
  *  - Stats (sessions this month, popularity, top sport) come from a real
  *    server-fn count. If 0 / unknown → the chip is hidden, never faked.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
@@ -24,14 +24,26 @@ import {
   Activity,
   Car,
   Clock,
+  Crosshair,
+  Expand,
   Flame,
   MapPin,
+  Minimize2,
   Moon,
   Navigation,
   Sparkles,
   Sunrise,
   Users,
+  X,
 } from "lucide-react";
+
+function haptic(ms = 10) {
+  try {
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      navigator.vibrate(ms);
+    }
+  } catch {}
+}
 import type * as LeafletNS from "leaflet";
 import { haversine } from "@/lib/geo";
 import { formatDistance } from "@/lib/distance";
@@ -78,6 +90,23 @@ export function VenueLiveMapCard({
   const LRef = useRef<typeof LeafletNS | null>(null);
 
   const hasVenue = lat != null && lng != null;
+  const [expanded, setExpanded] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  const recenter = useCallback(() => {
+    const map = mapRef.current;
+    if (!map || !hasVenue) return;
+    haptic(8);
+    if (userLat != null && userLng != null && LRef.current) {
+      const bounds = LRef.current.latLngBounds([
+        [userLat, userLng],
+        [lat!, lng!],
+      ]);
+      map.flyToBounds(bounds, { padding: [60, 60], maxZoom: 15, duration: 0.9 });
+    } else {
+      map.flyTo([lat!, lng!], 15, { animate: true, duration: 0.9 });
+    }
+  }, [hasVenue, lat, lng, userLat, userLng]);
 
   // ── Distance + ETA ───────────────────────────────────────────────
   const distanceKm = useMemo(() => {
@@ -128,7 +157,7 @@ export function VenueLiveMapCard({
           zoomControl: false,
           attributionControl: false,
           dragging: true,
-          scrollWheelZoom: false, // avoid hijacking vertical page scroll
+          scrollWheelZoom: true,
           doubleClickZoom: true,
           boxZoom: false,
           touchZoom: true,
@@ -206,8 +235,17 @@ export function VenueLiveMapCard({
       iconSize: [48, 48],
       iconAnchor: [24, 24],
     });
-    L.marker([lat!, lng!], { icon, interactive: false }).addTo(venueLayerRef.current);
-  }, [hasVenue, lat, lng, sportEmoji]);
+    const marker = L.marker([lat!, lng!], { icon, interactive: true, keyboard: true, riseOnHover: true })
+      .addTo(venueLayerRef.current)
+      .on("click", () => {
+        haptic(12);
+        setSheetOpen(true);
+      });
+    if (marker.getElement()) {
+      marker.getElement()!.setAttribute("aria-label", `Open details for ${venueName ?? "venue"}`);
+      marker.getElement()!.setAttribute("role", "button");
+    }
+  }, [hasVenue, lat, lng, sportEmoji, venueName]);
 
   // User position marker + ambient route line
   useEffect(() => {
@@ -351,11 +389,13 @@ export function VenueLiveMapCard({
         className="relative overflow-hidden rounded-3xl border border-emerald-core/30 bg-card shadow-[0_30px_60px_-30px_oklch(0.78_0.16_156/0.45)]"
       >
         {/* the map */}
-        <div
+        <motion.div
           ref={wrapRef}
           aria-label={`Map showing ${venueName ?? "selected venue"}`}
           role="img"
-          className="relative h-[280px] w-full"
+          animate={{ height: expanded ? 460 : 280 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="relative w-full"
           style={{ perspective: "1200px" }}
         />
 
@@ -364,6 +404,33 @@ export function VenueLiveMapCard({
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-card/95" />
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,oklch(0.18_0.02_240/0.55)_100%)]" />
           <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-card/70 to-transparent" />
+          {/* drifting light reflection */}
+          <div className="absolute inset-0 ilwir-scan opacity-40 mix-blend-screen" />
+        </div>
+
+        {/* right-side floating controls */}
+        <div className="absolute right-3 top-14 z-[400] flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={recenter}
+            aria-label="Recenter map"
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-xl transition active:scale-90 hover:border-emerald-core/50 hover:text-emerald-glow"
+          >
+            <Crosshair className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              haptic(8);
+              setExpanded((v) => !v);
+              // give CSS transition a tick, then invalidate so tiles fill
+              setTimeout(() => mapRef.current?.invalidateSize(), 480);
+            }}
+            aria-label={expanded ? "Shrink map" : "Expand map"}
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-xl transition active:scale-90 hover:border-emerald-core/50 hover:text-emerald-glow"
+          >
+            {expanded ? <Minimize2 className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
+          </button>
         </div>
 
         {/* top-right pill: distance / ETA */}
@@ -518,6 +585,112 @@ export function VenueLiveMapCard({
         </div>
       </motion.div>
 
+      {/* tappable venue intelligence sheet */}
+      <AnimatePresence>
+        {sheetOpen && (
+          <motion.div
+            key="ilwir-sheet"
+            className="fixed inset-0 z-[1000] flex items-end justify-center sm:items-center"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSheetOpen(false)}
+          >
+            <div className="absolute inset-0 bg-black/65 backdrop-blur-md" />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${venueName ?? "Venue"} details`}
+              onClick={(e) => e.stopPropagation()}
+              initial={{ y: 60, opacity: 0, scale: 0.98 }}
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              exit={{ y: 80, opacity: 0 }}
+              transition={{ type: "spring", damping: 26, stiffness: 280 }}
+              className="relative z-[1] w-full max-w-md overflow-hidden rounded-t-3xl border border-emerald-core/30 bg-card p-5 shadow-[0_-30px_80px_-20px_oklch(0.78_0.16_156/0.5)] sm:rounded-3xl"
+            >
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15 sm:hidden" />
+              <button
+                type="button"
+                onClick={() => setSheetOpen(false)}
+                aria-label="Close venue details"
+                className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-black/40 text-mist hover:text-pearl"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
+              <div className="flex items-start gap-3">
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/30 to-emerald-core/5 text-emerald-glow shadow-emerald-soft">
+                  <span className="text-lg">{sportEmoji || "📍"}</span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-base font-semibold text-pearl">{venueName || "Selected venue"}</p>
+                  <p className="truncate text-xs text-mist">{venueCity || venueAddress || "Live venue"}</p>
+                  {distanceKm != null && (
+                    <p className="mt-1 text-[11px] text-mist">
+                      {formatDistance(distanceKm)} away · ~{etaMin} min by car
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <SheetStat
+                  label="Active players"
+                  value={stats.data?.activePlayersNearby}
+                />
+                <SheetStat
+                  label="Sessions this month"
+                  value={stats.data?.sessionsThisMonth}
+                />
+                <SheetStat
+                  label="Upcoming"
+                  value={stats.data?.upcomingSessions}
+                />
+                <SheetStat
+                  label="Peak time"
+                  value={stats.data?.peakHourLabel}
+                />
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {stats.data?.popularity && (
+                  <Chip
+                    icon={<Flame className="h-3 w-3" />}
+                    label={
+                      stats.data.popularity === "trending"
+                        ? "Most active venue this week"
+                        : stats.data.popularity === "active"
+                          ? "Popular evening spot"
+                          : "Calmer venue"
+                    }
+                  />
+                )}
+                {barakahMode && stats.data?.prayerFriendly && (
+                  <Chip icon={<Moon className="h-3 w-3" />} label="Prayer-break friendly" tone="amber" />
+                )}
+                {barakahMode && amenities.data?.nearestMosqueMeters != null && (
+                  <Chip
+                    icon={<Moon className="h-3 w-3" />}
+                    label={`Mosque ${amenities.data.nearestMosqueMeters}m`}
+                    tone="amber"
+                  />
+                )}
+                {amenities.data?.parkingNearby && (
+                  <Chip icon={<Car className="h-3 w-3" />} label="Parking nearby" />
+                )}
+              </div>
+
+              {contextLine && (
+                <p className="mt-4 flex items-start gap-1.5 rounded-xl border border-emerald-core/20 bg-emerald-core/5 p-3 text-[12px] leading-relaxed text-pearl">
+                  <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow" aria-hidden="true" />
+                  <span className="italic">{contextLine}</span>
+                </p>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* scoped marker / route styles */}
       <style>{`
         .ilwir-marker { position: relative; width: 48px; height: 48px; display:grid; place-items:center; }
@@ -580,7 +753,30 @@ export function VenueLiveMapCard({
           50% { opacity: 0.85; transform: scale(1.04); }
         }
         .animate-ilwir-breathe { animation: ilwir-breathe 5s ease-in-out infinite; }
+        .ilwir-scan {
+          background: linear-gradient(115deg, transparent 30%, oklch(0.78 0.16 156 / 0.06) 45%, oklch(0.85 0.12 90 / 0.05) 55%, transparent 70%);
+          background-size: 220% 220%;
+          animation: ilwir-scan-move 9s ease-in-out infinite;
+        }
+        @keyframes ilwir-scan-move {
+          0% { background-position: 0% 0%; }
+          50% { background-position: 100% 100%; }
+          100% { background-position: 0% 0%; }
+        }
+        .leaflet-container { background: oklch(0.14 0.015 240) !important; }
+        .leaflet-marker-icon { transition: transform 180ms ease; }
+        .leaflet-marker-icon:hover { transform: translate(-50%, -50%) scale(1.08); }
       `}</style>
+    </div>
+  );
+}
+
+function SheetStat({ label, value }: { label: string; value: number | string | null | undefined }) {
+  const display = value == null || value === 0 || value === "" ? "—" : String(value);
+  return (
+    <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+      <p className="text-[10px] uppercase tracking-wider text-mist">{label}</p>
+      <p className="mt-1 text-lg font-semibold text-pearl">{display}</p>
     </div>
   );
 }
