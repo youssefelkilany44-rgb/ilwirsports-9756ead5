@@ -39,6 +39,7 @@ import {
   createInvalidator,
   installModalLock,
 } from "@/lib/leaflet-resize";
+import { useSessionParticipation } from "@/hooks/use-session-participation";
 
 const RADIUS_OPTIONS = [5, 15, 25, 50, 100] as const;
 type RadiusKm = (typeof RADIUS_OPTIONS)[number];
@@ -97,14 +98,23 @@ function SessionsMapPage() {
   const [mode, setMode] = useState<DiscoveryMode>(search.mode ?? "discover");
   const [selected, setSelected] = useState<any | null>(null);
   const [sheetSnap, setSheetSnap] = useState<"peek" | "mid" | "full">("mid");
-  const focusedOnceRef = useRef(false);
+  const focusedForIdRef = useRef<string | null>(null);
 
+  // Geolocation fallback flow:
+  // 1) hydrate last-known location from localStorage so the map renders
+  //    immediately without a permission prompt or empty state;
+  // 2) only call `request()` when the user explicitly asks (button) or we
+  //    have no cached fix at all and the browser can prompt silently after
+  //    a short delay.
   useEffect(() => {
-    if (geo.status === "idle") geo.request();
+    if (geo.lat != null && geo.lng != null) return;
+    const hydrated = geo.hydrateFromCache();
+    if (!hydrated && geo.status === "idle") geo.request();
   }, [geo]);
 
   const geoBlocked = geo.status === "denied" || geo.status === "unavailable";
   const geoReady = geo.lat != null && geo.lng != null;
+  const usingCachedLocation = geoReady && geo.fromCache;
 
   const { data: sports } = useQuery({
     queryKey: ["sports"],
@@ -208,13 +218,21 @@ function SessionsMapPage() {
   );
 
   // Auto-focus a session passed via ?focus=:id once results arrive.
+  // Re-runs whenever the focus param changes (e.g. user navigates back from
+  // /sessions/$sessionId with a different focus), centering the map and
+  // opening the sheet for the right session every time.
   useEffect(() => {
-    if (focusedOnceRef.current || !search.focus || sessions.length === 0) return;
+    if (!search.focus) {
+      focusedForIdRef.current = null;
+      return;
+    }
+    if (focusedForIdRef.current === search.focus) return;
+    if (sessions.length === 0) return;
     const hit = sessions.find((s: any) => s.id === search.focus);
     if (hit) {
       setSelected(hit);
       setSheetSnap("peek");
-      focusedOnceRef.current = true;
+      focusedForIdRef.current = search.focus;
     }
   }, [search.focus, sessions]);
 
@@ -308,7 +326,11 @@ function SessionsMapPage() {
         </div>
 
         {/* Time chips */}
-        <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div
+          role="group"
+          aria-label="Filter by time"
+          className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {(
             [
               { v: "today", label: "Active today" },
@@ -322,33 +344,57 @@ function SessionsMapPage() {
               active={when === t.v}
               onClick={() => { haptic(6); setWhen(when === t.v ? "any" : (t.v as WhenFilter)); }}
               label={t.label}
+              ariaLabel={`Filter sessions by ${t.label.toLowerCase()}${when === t.v ? ", currently selected" : ""}`}
             />
           ))}
         </div>
 
         {/* Radius chips */}
-        <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div
+          role="group"
+          aria-label="Filter by radius"
+          className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {RADIUS_OPTIONS.map((r) => (
             <Chip
               key={r}
               active={radiusKm === r}
               onClick={() => { haptic(6); setRadiusKm(r); }}
               label={`${r} km`}
+              ariaLabel={`Search within ${r} kilometers${radiusKm === r ? ", currently selected" : ""}`}
             />
           ))}
         </div>
 
         {/* Sport chips */}
-        <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div
+          role="group"
+          aria-label="Filter by sport"
+          className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {sports?.slice(0, 8).map((s: any) => (
             <Chip
               key={s.id}
               active={sportId === s.id}
               onClick={() => { haptic(6); setSportId(sportId === s.id ? null : s.id); }}
               label={s.name}
+              ariaLabel={`Filter by ${s.name}${sportId === s.id ? ", currently selected" : ""}`}
             />
           ))}
         </div>
+
+        {/* Cached location pill — offers an explicit refresh that prompts only when the user wants it. */}
+        {usingCachedLocation && !geoBlocked && (
+          <button
+            type="button"
+            onClick={() => { haptic(8); geo.request(); }}
+            className="pointer-events-auto inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--surface-glass)] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-xl hairline-soft hover:text-pearl"
+            aria-label="Refresh to use my current location"
+          >
+            <MapPin className="h-3 w-3" aria-hidden="true" />
+            Using last known · refresh
+          </button>
+        )}
 
         {/* Geolocation denied/unavailable banner with manual fallback */}
         {geoBlocked && !geoReady && (
@@ -394,17 +440,20 @@ function Chip({
   active,
   onClick,
   label,
+  ariaLabel,
 }: {
   active?: boolean;
   onClick?: () => void;
   label: string;
+  ariaLabel?: string;
 }) {
   return (
     <button
       onClick={onClick}
       aria-pressed={!!active}
+      aria-label={ariaLabel ?? label}
       className={cn(
-        "shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] backdrop-blur-xl transition active:scale-[0.96]",
+        "shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] backdrop-blur-xl transition active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx",
         active
           ? "bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] text-onyx glow-emerald-sm"
           : "bg-[var(--surface-glass)] text-mist hairline-soft hover:text-pearl",
@@ -963,14 +1012,26 @@ function SelectedSessionSheet({
 
   const aiLine = useMemo(() => (facts ? deterministicReason(facts) : null), [facts]);
 
+  // Live participation: realtime joined count + the caller's own status,
+  // so the capacity row and the primary CTA always reflect the latest
+  // state without a manual refresh.
+  const part = useSessionParticipation({
+    sessionId: session?.id ?? null,
+    hostId: session?.host_id ?? null,
+    joinedSeed: session ? Number(session.joined_count ?? 0) : null,
+    capacitySeed: session ? Number(session.capacity ?? 0) : null,
+  });
+
   if (!session) return null;
 
-  const cap = Number(session.capacity ?? 0);
-  const joined = Number(session.joined_count ?? 0);
+  const cap = part.total || Number(session.capacity ?? 0);
+  const joined = part.joined;
   const remaining = cap > 0 ? Math.max(0, cap - joined) : null;
   const lastSpots = remaining != null && remaining > 0 && remaining <= 2;
   const almostFull = cap > 0 && joined / cap >= 0.7 && !lastSpots;
-  const isMine = currentUserId && session.host_id === currentUserId;
+  const isMine = part.isHost;
+  const alreadyJoined = part.myStatus === "joined" || part.myStatus === "attended";
+  const onWaitlist = part.myStatus === "waitlist";
   const startDate = (() => {
     try {
       return new Date(session.start_at);
@@ -984,6 +1045,18 @@ function SelectedSessionSheet({
   const timeLabel = startDate
     ? startDate.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
     : "";
+
+  const primaryLabel = isMine
+    ? "Manage session"
+    : alreadyJoined
+      ? "View your spot"
+      : onWaitlist
+        ? "View waitlist status"
+        : remaining === 0
+          ? "Join waitlist"
+          : "Join now";
+  const primaryHash = isMine || alreadyJoined || onWaitlist ? undefined : "join";
+  const primaryAria = `${primaryLabel} for ${session.title}`;
 
   return (
     <AnimatePresence>
@@ -1027,7 +1100,17 @@ function SelectedSessionSheet({
                 </span>
                 {isMine && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-300">
-                    <Crown className="h-3 w-3" /> Hosting
+                    <Crown className="h-3 w-3" aria-hidden="true" /> Hosting
+                  </span>
+                )}
+                {alreadyJoined && !isMine && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-core/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
+                    <ShieldCheck className="h-3 w-3" aria-hidden="true" /> You're in
+                  </span>
+                )}
+                {onWaitlist && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">
+                    On waitlist
                   </span>
                 )}
                 {lastSpots && (
@@ -1114,23 +1197,22 @@ function SelectedSessionSheet({
                   to="/sessions/$sessionId"
                   params={{ sessionId: session.id }}
                   onClick={() => haptic(8)}
-                  className="flex-1 rounded-full bg-card/70 px-4 py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-mist hairline-soft transition hover:text-pearl"
+                  aria-label={`Quick open ${session.title} details`}
+                  className="flex-1 rounded-full bg-card/70 px-4 py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-mist hairline-soft transition hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx"
                 >
                   Quick Open
                 </Link>
                 <Link
                   to="/sessions/$sessionId"
                   params={{ sessionId: session.id }}
-                  hash={isMine ? undefined : "join"}
+                  hash={primaryHash}
                   onClick={() => haptic(12)}
-                  className="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm"
+                  aria-label={primaryAria}
+                  aria-busy={!part.loaded}
+                  className="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx"
                 >
-                  {isMine
-                    ? "Manage session"
-                    : remaining === 0
-                      ? "Join waitlist"
-                      : "Join now"}
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  {primaryLabel}
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
             </div>
