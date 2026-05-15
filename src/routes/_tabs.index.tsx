@@ -26,6 +26,12 @@ import { getDiscoveryFeed } from "@/lib/discovery.functions";
 import { getAiRecommendations } from "@/lib/ai-recommendations.functions";
 import { getMySportPrefs } from "@/lib/sport-prefs.functions";
 import { buildRails, type DiscoverySession } from "@/lib/discovery";
+import {
+  filterSessionsByPrefs,
+  getSessionFacts,
+  isReasonConsistent,
+  deterministicReason,
+} from "@/lib/recommendation-text";
 import { haversine } from "@/lib/geo";
 import { useGeoStore } from "@/lib/geo";
 import {
