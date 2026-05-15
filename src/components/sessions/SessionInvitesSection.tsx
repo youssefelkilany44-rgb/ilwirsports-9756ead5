@@ -298,6 +298,8 @@ export function SessionInvitesSection({
     fullText: string;
     inviteId: string;
     sessionId: string;
+    copyVariant: AiInviteVariant;
+    copyVariantIndex: number;
   } | null>(null);
 
   function isDesktopUA() {
