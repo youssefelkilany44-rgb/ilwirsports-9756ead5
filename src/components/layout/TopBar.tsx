@@ -73,7 +73,7 @@ export function TopBar() {
                 label: "View requests",
                 onClick: () => {
                   if (typeof window !== "undefined") {
-                    window.location.assign("/notifications");
+                    window.location.assign("/notifications#accessRequests");
                   }
                 },
               },

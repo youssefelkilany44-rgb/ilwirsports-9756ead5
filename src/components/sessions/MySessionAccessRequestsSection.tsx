@@ -109,7 +109,7 @@ export function MySessionAccessRequestsSection({
                 label: "View requests",
                 onClick: () => {
                   if (typeof window !== "undefined") {
-                    window.location.assign("/notifications");
+                    window.location.assign("/notifications#accessRequests");
                   }
                 },
               },
@@ -121,7 +121,7 @@ export function MySessionAccessRequestsSection({
                 label: "View requests",
                 onClick: () => {
                   if (typeof window !== "undefined") {
-                    window.location.assign("/notifications");
+                    window.location.assign("/notifications#accessRequests");
                   }
                 },
               },
@@ -139,10 +139,29 @@ export function MySessionAccessRequestsSection({
     };
   }, [user?.id, qc]);
 
+  const sectionRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      window.location.hash === "#accessRequests" &&
+      sectionRef.current
+    ) {
+      setTimeout(() => {
+        sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 120);
+    }
+  }, []);
+
   if (rows.length === 0) return null;
 
   return (
-    <section className="mt-6 px-5" data-testid="my-access-requests-section">
+    <section
+      ref={sectionRef}
+      id="accessRequests"
+      className="mt-6 px-5"
+      data-testid="my-access-requests-section"
+    >
       <div className="mb-3 flex items-center gap-2">
         <Inbox className="h-3.5 w-3.5 text-emerald-glow" />
         <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
