@@ -147,8 +147,9 @@ function ProfilePage() {
               </div>
             </div>
             <Link
-              to="/profile"
-              className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist hover:text-pearl"
+              to="/settings"
+              aria-label="Open settings"
+              className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-emerald-core/40 hover:text-pearl"
             >
               <Settings className="h-4 w-4" />
             </Link>

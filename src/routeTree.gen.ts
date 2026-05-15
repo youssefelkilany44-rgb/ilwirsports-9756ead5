@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as RewardsRouteImport } from './routes/rewards'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -92,6 +93,11 @@ import { Route as AdminStorePreviewOrderIdRouteImport } from './routes/admin.sto
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RewardsRoute = RewardsRouteImport.update({
@@ -506,6 +512,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
+  '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
   '/chats': typeof TabsChatsRoute
   '/clubs': typeof TabsClubsRoute
@@ -584,6 +591,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
+  '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
   '/chats': typeof TabsChatsRoute
   '/clubs': typeof TabsClubsRoute
@@ -665,6 +673,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
+  '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
   '/_tabs/chats': typeof TabsChatsRoute
   '/_tabs/clubs': typeof TabsClubsRoute
@@ -748,6 +757,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/reset-password'
     | '/rewards'
+    | '/settings'
     | '/terms'
     | '/chats'
     | '/clubs'
@@ -826,6 +836,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/reset-password'
     | '/rewards'
+    | '/settings'
     | '/terms'
     | '/chats'
     | '/clubs'
@@ -906,6 +917,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/reset-password'
     | '/rewards'
+    | '/settings'
     | '/terms'
     | '/_tabs/chats'
     | '/_tabs/clubs'
@@ -988,6 +1000,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RewardsRoute: typeof RewardsRouteWithChildren
+  SettingsRoute: typeof SettingsRoute
   TermsRoute: typeof TermsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   ClubsClubIdRoute: typeof ClubsClubIdRoute
@@ -1017,6 +1030,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/rewards': {
@@ -1759,6 +1779,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RewardsRoute: RewardsRouteWithChildren,
+  SettingsRoute: SettingsRoute,
   TermsRoute: TermsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   ClubsClubIdRoute: ClubsClubIdRoute,
