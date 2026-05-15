@@ -1891,3 +1891,196 @@ function FinaleCTA({
     </motion.button>
   );
 }
+
+/* ============================================================
+ * Step 3 — Sport-aware positions block.
+ * Renders a card per selected sport with that sport's positions
+ * + an AI-derived archetype label once a position is chosen.
+ * ============================================================ */
+function Step3PositionsBlock({
+  pickedSports,
+  pickedSkill,
+  pickedPosition,
+  pickedPositionSport,
+  onSelect,
+}: {
+  pickedSports: string[];
+  pickedSkill: string;
+  pickedPosition: string;
+  pickedPositionSport: string;
+  onSelect: (sport: string, code: string) => void;
+}) {
+  const sports = pickedSports.length > 0 ? pickedSports : ["Football"];
+  const archetype =
+    pickedPosition && pickedPositionSport
+      ? deriveArchetype(pickedPositionSport, pickedSkill, pickedPosition)
+      : null;
+
+  return (
+    <Step
+      title="Play style + positions"
+      sub="Where do you play best in each sport?"
+    >
+      <AnimatePresence>
+        {archetype && (
+          <motion.div
+            key={archetype}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="mb-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/5 px-3 py-1.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-gradient-gold"
+          >
+            <Sparkles className="h-3 w-3 text-gold" />
+            {archetype}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="space-y-5">
+        {sports.map((sport) => {
+          const positions = sportPositions[sport] ?? sportPositions.Football;
+          return (
+            <div key={sport}>
+              <div className="mb-2 flex items-center gap-2">
+                <span className="font-display text-xs font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                  {sport}
+                </span>
+                <span className="h-px flex-1 bg-gradient-to-r from-emerald-core/40 to-transparent" />
+              </div>
+              <div
+                role="radiogroup"
+                aria-label={`Select your preferred ${sport} position`}
+                className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
+              >
+                {positions.map((p, i) => (
+                  <PositionCard
+                    key={p.code}
+                    meta={p}
+                    selected={
+                      pickedPosition === p.code && pickedPositionSport === sport
+                    }
+                    onSelect={() => onSelect(sport, p.code)}
+                    index={i}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Step>
+  );
+}
+
+/* ============================================================
+ * Avatar upload card with luxury ring + AI-style letter fallback.
+ * ============================================================ */
+function AvatarUploadCard({
+  preview,
+  busy,
+  fallbackLetter,
+  sportTint,
+  onPick,
+  onClear,
+}: {
+  preview: string | null;
+  busy: boolean;
+  fallbackLetter: string;
+  sportTint: string | null;
+  onPick: (file: File) => void;
+  onClear: () => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const tint = sportsList.find((s) => s.name === sportTint);
+  const ringFrom = tint?.from ?? "#10b981";
+  const ringTo = tint?.to ?? "#fbbf24";
+
+  return (
+    <div className="relative flex flex-col items-center gap-3 rounded-2xl border border-border bg-card/60 p-5">
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) onPick(f);
+          e.currentTarget.value = "";
+        }}
+      />
+      <div className="relative">
+        {/* breathing ring */}
+        <motion.span
+          aria-hidden
+          className="absolute -inset-1.5 rounded-full"
+          style={{
+            background: `conic-gradient(from 0deg, ${ringFrom}, ${ringTo}, ${ringFrom})`,
+          }}
+          animate={{ rotate: 360 }}
+          transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
+        />
+        <motion.span
+          aria-hidden
+          className="absolute -inset-3 rounded-full blur-xl opacity-60"
+          style={{
+            background: `radial-gradient(closest-side, ${ringFrom}66, transparent 70%)`,
+          }}
+          animate={{ opacity: [0.4, 0.7, 0.4] }}
+          transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
+        />
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          className="relative grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-obsidian text-pearl"
+          aria-label="Upload profile photo"
+        >
+          {preview ? (
+            <img
+              src={preview}
+              alt=""
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <span
+              className="grid h-full w-full place-items-center font-display text-4xl font-black text-pearl"
+              style={{
+                backgroundImage: `linear-gradient(135deg, ${ringFrom}, ${ringTo})`,
+                textShadow: "0 2px 8px rgba(0,0,0,0.4)",
+              }}
+            >
+              {fallbackLetter}
+            </span>
+          )}
+          {busy && (
+            <span className="absolute inset-0 grid place-items-center bg-black/40">
+              <Loader2 className="h-5 w-5 animate-spin text-pearl" />
+            </span>
+          )}
+        </button>
+        {preview && (
+          <button
+            type="button"
+            onClick={onClear}
+            className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl"
+            aria-label="Remove photo"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/5 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-glow"
+      >
+        <Camera className="h-3 w-3" />
+        {preview ? "Change photo" : "Add photo"}
+      </button>
+      <p className="text-center text-[11px] text-mist">
+        {preview
+          ? "Looking sharp. Tap to swap."
+          : "Optional. We'll glow up a letter avatar if you skip."}
+      </p>
+    </div>
+  );
+}
