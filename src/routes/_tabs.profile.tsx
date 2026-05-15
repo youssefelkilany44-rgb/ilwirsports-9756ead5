@@ -744,6 +744,8 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
   const [expiryDays, setExpiryDays] = useState<number>(profile?.expiry_alert_days ?? 7);
   const [expiryAlertsEnabled, setExpiryAlertsEnabled] = useState<boolean>(profile?.reward_expiry_alerts_enabled ?? true);
   const [expiryChannel, setExpiryChannel] = useState<"in_app" | "email" | "push">(profile?.expiry_alert_channel ?? "in_app");
+  const [prayerOn, setPrayerOn] = useState<boolean>(profile?.prayer_reminders_enabled ?? true);
+  const [checkinOn, setCheckinOn] = useState<boolean>(profile?.checkin_reminders_enabled ?? true);
 
   useEffect(() => {
     if (!profile) return;
@@ -754,6 +756,8 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
     setExpiryDays(profile.expiry_alert_days ?? 7);
     setExpiryAlertsEnabled(profile.reward_expiry_alerts_enabled ?? true);
     setExpiryChannel(profile.expiry_alert_channel ?? "in_app");
+    setPrayerOn(profile.prayer_reminders_enabled ?? true);
+    setCheckinOn(profile.checkin_reminders_enabled ?? true);
   }, [profile, browserTz]);
 
   const save = useMutation({
@@ -762,6 +766,8 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
       reminder_frequency: frequency, expiry_alert_days: expiryDays,
       reward_expiry_alerts_enabled: expiryAlertsEnabled,
       expiry_alert_channel: expiryChannel,
+      prayer_reminders_enabled: prayerOn,
+      checkin_reminders_enabled: checkinOn,
     } }),
     onSuccess: (r: any) => {
       if (r?.ok === false) toast.error(r.error ?? "Could not save");
