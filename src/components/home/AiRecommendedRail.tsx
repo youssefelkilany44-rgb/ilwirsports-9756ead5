@@ -39,7 +39,7 @@ export function AiRecommendedRail({
         </span>
       </header>
 
-      <div className="flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-5 pb-2">
+      <div className="flex snap-x snap-proximity items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-2 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map(({ session, reason, facts }) => {
           const badges = facts ? factBadges(facts) : null;
           return (
