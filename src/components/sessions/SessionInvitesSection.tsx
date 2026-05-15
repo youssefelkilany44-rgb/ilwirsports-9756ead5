@@ -231,7 +231,8 @@ export function SessionInvitesSection({
     inviteId: string,
     method: string,
     hadImage: boolean,
-    stage: "opened" | "completed",
+    stage: "opened" | "completed" | "closed" | "cancelled",
+    extra?: Record<string, unknown>,
   ) {
     try {
       const { data: u } = await supabase.auth.getUser();
@@ -246,6 +247,7 @@ export function SessionInvitesSection({
           had_image: hadImage,
           stage,
           desktop: isDesktopUA(),
+          ...(extra ?? {}),
         },
       });
     } catch {
