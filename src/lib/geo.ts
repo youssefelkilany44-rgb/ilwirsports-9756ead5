@@ -135,10 +135,22 @@ export const useGeoStore = create<GeoState>((set, get) => ({
   lat: null,
   lng: null,
   status: "idle",
+  fromCache: false,
   area: null,
   areaStatus: "idle",
+  hydrateFromCache: () => {
+    const cached = readLastKnown();
+    if (!cached) return false;
+    // Don't override a fresh fix.
+    const cur = get();
+    if (cur.lat != null && cur.lng != null && !cur.fromCache) return true;
+    set({ lat: cached.lat, lng: cached.lng, fromCache: true, status: cur.status });
+    get().loadArea();
+    return true;
+  },
   set: (lat, lng) => {
-    set({ lat, lng, status: "granted" });
+    set({ lat, lng, status: "granted", fromCache: false });
+    writeLastKnown(lat, lng);
     get().loadArea();
   },
   request: () => {
@@ -153,7 +165,9 @@ export const useGeoStore = create<GeoState>((set, get) => ({
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
           status: "granted",
+          fromCache: false,
         });
+        writeLastKnown(pos.coords.latitude, pos.coords.longitude);
         get().loadArea();
       },
       () => set({ status: "denied" }),
