@@ -585,6 +585,112 @@ export function VenueLiveMapCard({
         </div>
       </motion.div>
 
+      {/* tappable venue intelligence sheet */}
+      <AnimatePresence>
+        {sheetOpen && (
+          <motion.div
+            key="ilwir-sheet"
+            className="fixed inset-0 z-[1000] flex items-end justify-center sm:items-center"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSheetOpen(false)}
+          >
+            <div className="absolute inset-0 bg-black/65 backdrop-blur-md" />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${venueName ?? "Venue"} details`}
+              onClick={(e) => e.stopPropagation()}
+              initial={{ y: 60, opacity: 0, scale: 0.98 }}
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              exit={{ y: 80, opacity: 0 }}
+              transition={{ type: "spring", damping: 26, stiffness: 280 }}
+              className="relative z-[1] w-full max-w-md overflow-hidden rounded-t-3xl border border-emerald-core/30 bg-card p-5 shadow-[0_-30px_80px_-20px_oklch(0.78_0.16_156/0.5)] sm:rounded-3xl"
+            >
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15 sm:hidden" />
+              <button
+                type="button"
+                onClick={() => setSheetOpen(false)}
+                aria-label="Close venue details"
+                className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-black/40 text-mist hover:text-pearl"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
+              <div className="flex items-start gap-3">
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/30 to-emerald-core/5 text-emerald-glow shadow-emerald-soft">
+                  <span className="text-lg">{sportEmoji || "📍"}</span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-base font-semibold text-pearl">{venueName || "Selected venue"}</p>
+                  <p className="truncate text-xs text-mist">{venueCity || venueAddress || "Live venue"}</p>
+                  {distanceKm != null && (
+                    <p className="mt-1 text-[11px] text-mist">
+                      {formatDistance(distanceKm)} away · ~{etaMin} min by car
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <SheetStat
+                  label="Active players"
+                  value={stats.data?.activePlayersNearby}
+                />
+                <SheetStat
+                  label="Sessions this month"
+                  value={stats.data?.sessionsThisMonth}
+                />
+                <SheetStat
+                  label="Upcoming"
+                  value={stats.data?.upcomingSessions}
+                />
+                <SheetStat
+                  label="Peak time"
+                  value={stats.data?.peakHourLabel}
+                />
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {stats.data?.popularity && (
+                  <Chip
+                    icon={<Flame className="h-3 w-3" />}
+                    label={
+                      stats.data.popularity === "trending"
+                        ? "Most active venue this week"
+                        : stats.data.popularity === "active"
+                          ? "Popular evening spot"
+                          : "Calmer venue"
+                    }
+                  />
+                )}
+                {barakahMode && stats.data?.prayerFriendly && (
+                  <Chip icon={<Moon className="h-3 w-3" />} label="Prayer-break friendly" tone="amber" />
+                )}
+                {barakahMode && amenities.data?.nearestMosqueMeters != null && (
+                  <Chip
+                    icon={<Moon className="h-3 w-3" />}
+                    label={`Mosque ${amenities.data.nearestMosqueMeters}m`}
+                    tone="amber"
+                  />
+                )}
+                {amenities.data?.parkingNearby && (
+                  <Chip icon={<Car className="h-3 w-3" />} label="Parking nearby" />
+                )}
+              </div>
+
+              {contextLine && (
+                <p className="mt-4 flex items-start gap-1.5 rounded-xl border border-emerald-core/20 bg-emerald-core/5 p-3 text-[12px] leading-relaxed text-pearl">
+                  <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow" aria-hidden="true" />
+                  <span className="italic">{contextLine}</span>
+                </p>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* scoped marker / route styles */}
       <style>{`
         .ilwir-marker { position: relative; width: 48px; height: 48px; display:grid; place-items:center; }
