@@ -1006,3 +1006,67 @@ export const listMyAccessRequests = createServerFn({ method: "POST" })
     }
   });
 
+
+/**
+ * Resolve the current viewer's access state for a session so the join UI can
+ * render an honest CTA (Join / Invite required / Request access) without
+ * waiting for the join RPC to fail. The `join_session` RPC remains the
+ * authoritative gate — this is a display helper.
+ */
+export const getMySessionAccessState = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess, error } = await supabase
+      .from("sessions")
+      .select("id, host_id, club_id, visibility, access")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!sess) {
+      return {
+        hasInvite: false,
+        isClubMember: false,
+        isHost: false,
+        visibility: null as string | null,
+        clubId: null as string | null,
+        access: null as string | null,
+      };
+    }
+
+    let hasInvite = false;
+    try {
+      const { data: hi } = await supabase.rpc("has_session_invite", {
+        _session_id: data.session_id,
+        _user_id: userId,
+      });
+      hasInvite = !!hi;
+    } catch {
+      hasInvite = false;
+    }
+
+    let isClubMember = false;
+    if (sess.club_id) {
+      try {
+        const { data: ic } = await supabase.rpc("is_club_member", {
+          _club_id: sess.club_id,
+          _user_id: userId,
+        });
+        isClubMember = !!ic;
+      } catch {
+        isClubMember = false;
+      }
+    }
+
+    return {
+      hasInvite,
+      isClubMember,
+      isHost: sess.host_id === userId,
+      visibility: sess.visibility ?? null,
+      clubId: sess.club_id ?? null,
+      access: (sess as any).access ?? null,
+    };
+  });
