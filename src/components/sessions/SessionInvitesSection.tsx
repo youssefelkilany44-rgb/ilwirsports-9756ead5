@@ -388,22 +388,13 @@ export function SessionInvitesSection({
 
   function openSharePreview(inv: any) {
     const url = inviteUrl(inv.token);
-    const { caption, full } = buildAiInviteText(
+    const { caption, full, variant, variantIndex } = buildAiInviteText(
       session ?? {},
       url,
       hashStr(inv.token ?? inv.id),
     );
     const s = session ?? {};
-    const start = s.start_at ? new Date(s.start_at) : null;
-    const when = start
-      ? start.toLocaleString(undefined, {
-          weekday: "short",
-          month: "short",
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-        })
-      : null;
+    const when = formatWhenLocal(s.start_at);
     const cap = s.capacity ?? null;
     const joined = s.joined_count ?? null;
     const spotsLeft =
@@ -438,19 +429,24 @@ export function SessionInvitesSection({
       startAt: s.start_at ?? null,
     };
     flashPulse(inv.id);
-    void trackShareEvent(inv.id, "preview", false, "opened");
+    void trackShareEvent(inv.id, "preview", false, "opened", {
+      copy_variant: variant,
+      copy_variant_index: variantIndex,
+    });
     setPreviewState({
       input,
       caption: full,
       fullText: full,
       inviteId: inv.id,
       sessionId,
+      copyVariant: variant,
+      copyVariantIndex: variantIndex,
     });
   }
 
   async function confirmShare(blob: Blob | null, captionOverride: string) {
     if (!previewState) return;
-    const { input, inviteId } = previewState;
+    const { input, inviteId, copyVariant, copyVariantIndex } = previewState;
     const finalText = captionOverride || previewState.fullText;
     const captionEdited = finalText !== previewState.fullText;
     setPreviewState(null);
@@ -458,6 +454,8 @@ export function SessionInvitesSection({
     void trackShareEvent(inviteId, result.method, result.hadImage, "completed", {
       caption_edited: captionEdited,
       shared_without_image: !blob,
+      copy_variant: copyVariant,
+      copy_variant_index: copyVariantIndex,
     });
     if (result.method === "desktop-web-fallback") {
       toast.success("WhatsApp Web opened — attach the saved invite image");
