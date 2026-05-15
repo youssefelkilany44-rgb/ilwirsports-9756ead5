@@ -28,7 +28,9 @@ import { evaluateInviteState } from "@/lib/session-access";
 import { shareInviteToWhatsApp, type InviteImageInput } from "@/lib/invite-image";
 import { InviteQrTile } from "@/components/sessions/InviteQrTile";
 import { InviteSharePreviewModal } from "@/components/sessions/InviteSharePreviewModal";
+import { InviteActivityFeed } from "@/components/sessions/InviteActivityFeed";
 import { supabase } from "@/integrations/supabase/client";
+import { copyTextWithFallback } from "@/lib/clipboard";
 
 type SessionMini = {
   title?: string | null;
