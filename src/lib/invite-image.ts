@@ -628,22 +628,74 @@ function drawBadgeRow(
   x: number,
   y: number,
   maxWidth: number,
+  maxLines: number = 2,
 ) {
   const gap = 10;
   const lineH = 56;
-  let cx = x;
-  let cy = y;
-  for (const b of badges) {
-    ctx.font = "800 22px Inter, system-ui, sans-serif";
-    const w = ctx.measureText(b).width + 40;
-    if (cx + w > x + maxWidth) {
-      cx = x;
-      cy += lineH;
+  const font = "800 22px Inter, system-ui, sans-serif";
+  ctx.font = font;
+
+  // Measure all candidates first so we can decide what fits within maxLines.
+  type Item = { label: string; w: number };
+  const measured: Item[] = badges.map((b) => ({
+    label: b,
+    w: ctx.measureText(b).width + 40,
+  }));
+
+  // Greedy pack into lines; anything that overflows the last line collapses
+  // into a single "+N" chip on the trailing edge, then ellipsis-trim any
+  // individual badge that is wider than maxWidth.
+  const lines: Item[][] = [[]];
+  let lineW = 0;
+  let dropped = 0;
+  for (let i = 0; i < measured.length; i++) {
+    let item = measured[i];
+    if (item.w > maxWidth) {
+      // Ellipsis-trim oversize single badge so it still fits on one line.
+      let label = item.label;
+      while (label.length > 1 && ctx.measureText(label + "…").width + 40 > maxWidth) {
+        label = label.slice(0, -1);
+      }
+      item = { label: label + "…", w: ctx.measureText(label + "…").width + 40 };
     }
-    drawBadge(ctx, cx, cy, b, badgeTone(b));
-    cx += w + gap;
+    const next = lineW + (lineW > 0 ? gap : 0) + item.w;
+    if (next > maxWidth) {
+      if (lines.length >= maxLines) {
+        dropped = measured.length - i;
+        break;
+      }
+      lines.push([item]);
+      lineW = item.w;
+    } else {
+      lines[lines.length - 1].push(item);
+      lineW = next;
+    }
   }
-  return cy + lineH;
+
+  if (dropped > 0) {
+    const more = `+${dropped}`;
+    const moreW = ctx.measureText(more).width + 40;
+    const last = lines[lines.length - 1];
+    // Make space for the overflow chip on the last line.
+    let used = last.reduce((a, it) => a + it.w, 0) + gap * Math.max(0, last.length - 1);
+    while (last.length > 0 && used + gap + moreW > maxWidth) {
+      const popped = last.pop()!;
+      used -= popped.w + gap;
+      dropped++;
+    }
+    last.push({ label: `+${dropped}`, w: ctx.measureText(`+${dropped}`).width + 40 });
+  }
+
+  let cy = y;
+  for (const ln of lines) {
+    let cx = x;
+    for (const it of ln) {
+      drawBadge(ctx, cx, cy, it.label, badgeTone(it.label));
+      cx += it.w + gap;
+    }
+    cy += lineH;
+  }
+  return cy;
 }
 
 async function renderQrToCanvas(text: string, size: number): Promise<HTMLCanvasElement> {
