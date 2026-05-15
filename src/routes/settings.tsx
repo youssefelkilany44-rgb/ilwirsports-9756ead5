@@ -70,6 +70,9 @@ function SettingsPage() {
           </p>
         </section>
 
+        {/* Appearance / day mode */}
+        <ThemeSettings />
+
         {/* Motion preference */}
         <MotionPreferenceSettings />
 
