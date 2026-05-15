@@ -659,32 +659,27 @@ function OnboardingPage() {
             )}
 
             {step === 3 && (
-              <Step title="Preferred position" sub="Where do you play best?">
-                <div
-                  role="radiogroup"
-                  aria-label="Select your preferred position"
-                  className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
-                >
-                  {positionMeta.map((p, i) => (
-                    <PositionCard
-                      key={p.code}
-                      meta={p}
-                      selected={picked.position === p.code}
-                      onSelect={() => {
-                        const wasSelected = picked.position === p.code;
-                        setPicked({ ...picked, position: wasSelected ? "" : p.code });
-                        track(
-                          wasSelected
-                            ? "onboarding_position_deselected"
-                            : "onboarding_position_selected",
-                          { position: p.code },
-                        );
-                      }}
-                      index={i}
-                    />
-                  ))}
-                </div>
-              </Step>
+              <Step3PositionsBlock
+                pickedSports={picked.sports}
+                pickedSkill={picked.skill}
+                pickedPosition={picked.position}
+                pickedPositionSport={picked.positionSport}
+                onSelect={(sport, code) => {
+                  const wasSelected =
+                    picked.position === code && picked.positionSport === sport;
+                  setPicked({
+                    ...picked,
+                    position: wasSelected ? "" : code,
+                    positionSport: wasSelected ? "" : sport,
+                  });
+                  track(
+                    wasSelected
+                      ? "onboarding_position_deselected"
+                      : "onboarding_position_selected",
+                    { position: code, sport },
+                  );
+                }}
+              />
             )}
 
             {step === 4 && (
