@@ -280,17 +280,60 @@ function SessionsMapPage() {
           </div>
         </div>
 
-        <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <Chip
-            active={when === "today"}
-            onClick={() => setWhen(when === "today" ? "any" : "today")}
-            label="Active today"
+        {/* Mode toggle: Discover / Hosting */}
+        <div className="pointer-events-auto inline-flex w-fit gap-1 rounded-full bg-[var(--surface-glass)] p-1 backdrop-blur-xl hairline-soft">
+          <ModeTab
+            active={mode === "discover"}
+            onClick={() => { haptic(8); setMode("discover"); }}
+            icon={<Radar className="h-3 w-3" />}
+            label="Discover"
           />
-          {sports?.slice(0, 5).map((s: any) => (
+          <ModeTab
+            active={mode === "hosting"}
+            onClick={() => { haptic(8); setMode("hosting"); }}
+            icon={<Crown className="h-3 w-3" />}
+            label="Hosting"
+          />
+        </div>
+
+        {/* Time chips */}
+        <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {(
+            [
+              { v: "today", label: "Active today" },
+              { v: "tomorrow", label: "Tomorrow" },
+              { v: "week", label: "This week" },
+              { v: "weekend", label: "Weekend" },
+            ] as const
+          ).map((t) => (
+            <Chip
+              key={t.v}
+              active={when === t.v}
+              onClick={() => { haptic(6); setWhen(when === t.v ? "any" : (t.v as WhenFilter)); }}
+              label={t.label}
+            />
+          ))}
+        </div>
+
+        {/* Radius chips */}
+        <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {RADIUS_OPTIONS.map((r) => (
+            <Chip
+              key={r}
+              active={radiusKm === r}
+              onClick={() => { haptic(6); setRadiusKm(r); }}
+              label={`${r} km`}
+            />
+          ))}
+        </div>
+
+        {/* Sport chips */}
+        <div className="pointer-events-auto flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {sports?.slice(0, 8).map((s: any) => (
             <Chip
               key={s.id}
               active={sportId === s.id}
-              onClick={() => setSportId(sportId === s.id ? null : s.id)}
+              onClick={() => { haptic(6); setSportId(sportId === s.id ? null : s.id); }}
               label={s.name}
             />
           ))}
