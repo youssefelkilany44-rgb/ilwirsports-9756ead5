@@ -511,13 +511,25 @@ export function VenueLiveMapCard({
 
       {/* scoped marker / route styles */}
       <style>{`
-        .ilwir-marker { position: relative; width: 44px; height: 44px; display:grid; place-items:center; }
+        .ilwir-marker { position: relative; width: 48px; height: 48px; display:grid; place-items:center; }
         .ilwir-marker__core {
-          position: absolute; width: 14px; height: 14px; border-radius: 9999px;
-          background: radial-gradient(circle at 30% 30%, oklch(0.95 0.05 156), oklch(0.78 0.16 156));
-          box-shadow: 0 0 16px 4px oklch(0.78 0.16 156 / 0.7), 0 0 2px 1px #fff inset;
+          position: absolute; width: 26px; height: 26px; border-radius: 9999px;
+          background: radial-gradient(circle at 30% 30%, oklch(0.95 0.05 156), oklch(0.62 0.16 156));
+          box-shadow: 0 0 18px 4px oklch(0.78 0.16 156 / 0.7), 0 0 0 2px oklch(0.18 0.02 240 / 0.85), 0 0 2px 1px #fff inset;
+          display: grid; place-items: center;
           z-index: 3;
         }
+        .ilwir-marker__glyph {
+          font-size: 14px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5));
+        }
+        .ilwir-mosque-pin {
+          width: 28px; height: 28px; border-radius: 9999px;
+          background: radial-gradient(circle at 30% 30%, oklch(0.95 0.08 90), oklch(0.72 0.16 80));
+          border: 2px solid oklch(0.18 0.02 240 / 0.9);
+          box-shadow: 0 0 14px 3px oklch(0.78 0.14 80 / 0.55);
+          display: grid; place-items: center; color: #1a1208; font-weight: 700;
+        }
+        .ilwir-mosque-pin span { font-size: 14px; line-height: 1; }
         .ilwir-marker__ring {
           position: absolute; width: 26px; height: 26px; border-radius: 9999px;
           border: 1.5px solid oklch(0.85 0.16 156 / 0.7);
