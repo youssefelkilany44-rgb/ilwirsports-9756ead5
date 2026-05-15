@@ -765,6 +765,50 @@ export const listSessionAccessRequests = createServerFn({ method: "GET" })
     return rows ?? [];
   });
 
+/** Conversion metrics for a Request Approval session. Host-only. */
+export const getSessionAccessStats = createServerFn({ method: "POST" })
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const empty = {
+      total: 0,
+      pending: 0,
+      approved: 0,
+      rejected: 0,
+      cancelled: 0,
+      approved_rate: 0,
+      drop_off_rate: 0,
+    };
+    const auth = await getCallerSupabase("getSessionAccessStats", { session_id: data.session_id });
+    if ("error" in auth) return empty;
+    const { supabase, userId } = auth;
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (!sess || sess.host_id !== userId) return empty;
+    const { data: rows, error } = await supabase
+      .from("session_access_requests")
+      .select("status")
+      .eq("session_id", data.session_id);
+    if (error) return empty;
+    const counts = { pending: 0, approved: 0, rejected: 0, cancelled: 0 };
+    for (const r of rows ?? []) {
+      const k = (r as any).status as keyof typeof counts;
+      if (k in counts) counts[k] += 1;
+    }
+    const total = counts.pending + counts.approved + counts.rejected + counts.cancelled;
+    const decided = counts.approved + counts.rejected;
+    return {
+      total,
+      ...counts,
+      approved_rate: decided > 0 ? counts.approved / decided : 0,
+      drop_off_rate: total > 0 ? counts.cancelled / total : 0,
+    };
+  });
+
 export const decideSessionAccessRequest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { request_id: string; decision: "approved" | "rejected" }) =>

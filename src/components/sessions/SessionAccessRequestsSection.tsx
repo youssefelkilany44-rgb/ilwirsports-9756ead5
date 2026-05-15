@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { Check, X, Loader2, ShieldQuestion, Clock } from "lucide-react";
+import { Check, X, Loader2, ShieldQuestion, Clock, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   decideSessionAccessRequest,
   listSessionAccessRequests,
+  getSessionAccessStats,
 } from "@/lib/sessions.functions";
 
 type Req = {
@@ -44,7 +45,9 @@ export function SessionAccessRequestsSection({
   const qc = useQueryClient();
   const listFn = useServerFn(listSessionAccessRequests);
   const decideFn = useServerFn(decideSessionAccessRequest);
+  const statsFn = useServerFn(getSessionAccessStats);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // (realtime INSERT handler below toasts on new pending requests)
 
   const { data, isLoading } = useQuery({
     queryKey: ["session-access-requests", sessionId],
@@ -58,11 +61,34 @@ export function SessionAccessRequestsSection({
     },
   });
 
+  const { data: stats } = useQuery({
+    queryKey: ["session-access-stats", sessionId],
+    queryFn: () => statsFn({ data: { session_id: sessionId } }),
+    staleTime: 15_000,
+  });
+
   // Realtime: new pending requests, approvals, cancellations all surface
-  // instantly without a manual refresh.
+  // instantly without a manual refresh. Show a toast when a brand-new
+  // pending request lands so the host doesn't miss it.
   useEffect(() => {
     const ch = supabase
       .channel(`access-requests:${sessionId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "session_access_requests",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload: any) => {
+          if (payload?.new?.status === "pending") {
+            toast("New access request", {
+              description: "A player asked to join — review below.",
+            });
+          }
+        },
+      )
       .on(
         "postgres_changes",
         {
@@ -74,6 +100,9 @@ export function SessionAccessRequestsSection({
         () => {
           qc.invalidateQueries({
             queryKey: ["session-access-requests", sessionId],
+          });
+          qc.invalidateQueries({
+            queryKey: ["session-access-stats", sessionId],
           });
         },
       )
@@ -109,6 +138,26 @@ export function SessionAccessRequestsSection({
           Access requests {pending.length > 0 && `(${pending.length})`}
         </h3>
       </div>
+      {stats && stats.total > 0 && (
+        <div
+          data-testid="access-stats"
+          className="mb-3 grid grid-cols-4 gap-2 rounded-2xl border border-border bg-card px-3 py-2.5"
+        >
+          <Stat label="Requests" value={stats.total} />
+          <Stat label="Pending" value={stats.pending} accent="gold" />
+          <Stat
+            label="Approved"
+            value={`${Math.round((stats.approved_rate ?? 0) * 100)}%`}
+            accent="emerald"
+            icon={<TrendingUp className="h-2.5 w-2.5" />}
+          />
+          <Stat
+            label="Drop-off"
+            value={`${Math.round((stats.drop_off_rate ?? 0) * 100)}%`}
+            accent={stats.drop_off_rate > 0.3 ? "danger" : "mist"}
+          />
+        </div>
+      )}
       {isLoading ? (
         <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-mist">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading…
@@ -224,5 +273,37 @@ export function SessionAccessRequestsSection({
         </ul>
       )}
     </section>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  accent = "mist",
+  icon,
+}: {
+  label: string;
+  value: number | string;
+  accent?: "mist" | "emerald" | "gold" | "danger";
+  icon?: React.ReactNode;
+}) {
+  const tone =
+    accent === "emerald"
+      ? "text-emerald-glow"
+      : accent === "gold"
+        ? "text-gold"
+        : accent === "danger"
+          ? "text-destructive"
+          : "text-pearl";
+  return (
+    <div className="flex flex-col items-center justify-center text-center">
+      <span className={`flex items-center gap-1 text-sm font-bold ${tone}`}>
+        {icon}
+        {value}
+      </span>
+      <span className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-mist">
+        {label}
+      </span>
+    </div>
   );
 }

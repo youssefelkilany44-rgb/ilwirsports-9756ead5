@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Inbox, Clock, Check, X, Ban } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { listMyAccessRequests } from "@/lib/sessions.functions";
+import { AccessTimeline } from "@/components/sessions/AccessTimeline";
 
 type Row = {
   id: string;
@@ -112,6 +113,7 @@ export function MySessionAccessRequestsSection({
                       <span>· decided {formatRelative(r.decided_at)}</span>
                     )}
                   </div>
+                  <AccessTimeline status={r.status as any} className="mt-2" />
                   {r.message && (
                     <p className="mt-1.5 truncate rounded-lg bg-background/60 px-2 py-1 text-[11px] italic text-pearl/90">
                       “{r.message}”
