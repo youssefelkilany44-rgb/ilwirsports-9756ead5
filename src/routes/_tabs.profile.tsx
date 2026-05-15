@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { getIdentity, getAiIdentityPlan, getPlanCompletions, togglePlanItem, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { cn } from "@/lib/utils";
+import { PlayerCard } from "@/components/profile/PlayerCard";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined:   { label: "Joined a session", icon: Calendar, tone: "emerald" },
