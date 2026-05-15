@@ -781,26 +781,34 @@ function DiscoveryFeed() {
       ? "No sessions match your tuned filters yet."
       : "No upcoming sessions yet — be the first to host.";
     return (
-      <div className="mx-5 mt-6 rounded-3xl border border-border bg-card p-6 text-center">
-        <p className="text-sm text-mist">{noResultsCopy}</p>
-        <div className="mt-3 flex flex-wrap justify-center gap-2">
-          {sessionsRaw.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setPrefsOpen(true)}
-              className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+      <>
+        <TunedFiltersChips
+          prefs={prefsData?.prefs ?? null}
+          sports={prefsData?.sports ?? []}
+          onTune={() => setPrefsOpen(true)}
+        />
+        <div className="mx-5 mt-6 rounded-3xl border border-border bg-card p-6 text-center">
+          <p className="text-sm text-mist">{noResultsCopy}</p>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {sessionsRaw.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPrefsOpen(true)}
+                className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+              >
+                Adjust filters
+              </button>
+            )}
+            <Link
+              to="/sessions/new"
+              className="rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
             >
-              Adjust filters
-            </button>
-          )}
-          <Link
-            to="/sessions/new"
-            className="rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
-          >
-            Host a session
-          </Link>
+              Host a session
+            </Link>
+          </div>
         </div>
-      </div>
+        <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} />
+      </>
     );
   }
   const rails = buildRails(sessions, {
