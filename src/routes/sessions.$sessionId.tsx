@@ -951,7 +951,7 @@ function SessionDetailPageInner() {
               <Trash2 className="h-3.5 w-3.5" /> Cancel
             </PremiumButton>
             <Link to="/sessions/$sessionId/qr" params={{ sessionId }} className="flex-1">
-              <PremiumButton variant="primary" size="md" className="w-full uppercase tracking-[0.22em]">Show QR</PremiumButton>
+              <PremiumButton variant="primary" size="md" className="w-full uppercase tracking-[0.22em]">SCAN QR</PremiumButton>
             </Link>
           </>
         ) : myPart ? (
