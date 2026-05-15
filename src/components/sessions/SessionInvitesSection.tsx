@@ -53,6 +53,18 @@ type SessionMini = {
   capacity?: number | null;
   joined_count?: number | null;
   host_name?: string | null;
+  // extended optional fields for premium invite rendering
+  city?: string | null;
+  min_skill?: string | null;
+  visibility?: string | null;
+  session_type?: string | null;
+  play_format?: string | null;
+  gender?: string | null;
+  fee_cents?: number | null;
+  currency?: string | null;
+  include_host?: boolean | null;
+  photographer?: boolean | null;
+  club_id?: string | null;
 };
 
 /* ───────────────────────── AI invitation copywriter ───────────────────────── */
@@ -330,6 +342,12 @@ export function SessionInvitesSection({
     const joined = s.joined_count ?? null;
     const spotsLeft =
       cap != null && joined != null ? Math.max(0, cap - joined) : null;
+    const feeCents = s.fee_cents ?? null;
+    const currency = s.currency ?? "RM";
+    const feeLabel =
+      feeCents != null && feeCents > 0
+        ? `${currency} ${(feeCents / 100).toFixed(2).replace(/\.00$/, "")}`
+        : null;
     const input: InviteImageInput = {
       title: s.title ?? `${s.sport ?? "Session"} on ILWIR`,
       sport: s.sport ?? null,
@@ -340,6 +358,17 @@ export function SessionInvitesSection({
       emoji: sportEmoji(s.sport),
       url,
       caption,
+      city: s.city ?? null,
+      level: s.min_skill ?? null,
+      visibility: s.visibility ?? null,
+      sessionType: s.session_type ?? null,
+      playFormat: s.play_format ?? null,
+      gender: s.gender ?? null,
+      isFree: feeCents != null ? feeCents === 0 : null,
+      feeLabel,
+      hostPlaying: s.include_host ?? null,
+      photographer: s.photographer ?? null,
+      clubOnly: s.club_id != null && s.visibility === "club",
     };
     flashPulse(inv.id);
     void trackShareEvent(inv.id, "preview", false, "opened");
