@@ -1,7 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Inbox, Clock, Check, X, Ban } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
 import { listMyAccessRequests } from "@/lib/sessions.functions";
 import { AccessTimeline } from "@/components/sessions/AccessTimeline";
 
@@ -53,6 +57,8 @@ export function MySessionAccessRequestsSection({
   currentSessionId?: string;
 }) {
   const listFn = useServerFn(listMyAccessRequests);
+  const qc = useQueryClient();
+  const { user } = useAuth();
   const { data } = useQuery({
     queryKey: ["my-access-requests"],
     queryFn: async () => {
@@ -65,6 +71,58 @@ export function MySessionAccessRequestsSection({
     },
   });
   const rows = (Array.isArray(data) ? data : []) as Row[];
+
+  // Realtime: when the host approves or rejects one of *my* requests, surface
+  // a toast + refresh the list so my status updates instantly without a manual
+  // refresh. Filtered server-side to my user_id to keep the channel cheap.
+  const lastSeenRef = useRef<Map<string, string>>(new Map());
+  useEffect(() => {
+    if (!user?.id) return;
+    const ch = supabase
+      .channel(`my-access-requests:${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "session_access_requests",
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload: any) => {
+          const next = payload?.new;
+          if (!next?.id) return;
+          const prevSeen = lastSeenRef.current.get(next.id);
+          if (prevSeen === next.status) return;
+          lastSeenRef.current.set(next.id, next.status);
+          if (next.status === "approved") {
+            toast.success("Access approved", {
+              description: "Tap to open the session.",
+              action: {
+                label: "Open",
+                onClick: () => {
+                  if (typeof window !== "undefined") {
+                    window.location.assign(`/sessions/${next.session_id}`);
+                  }
+                },
+              },
+            });
+          } else if (next.status === "rejected") {
+            toast.error("Access declined", {
+              description: "The host declined your request.",
+            });
+          }
+          qc.invalidateQueries({ queryKey: ["my-access-requests"] });
+          qc.invalidateQueries({
+            queryKey: ["my-access-request", next.session_id, user.id],
+          });
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [user?.id, qc]);
+
   if (rows.length === 0) return null;
 
   return (

@@ -1,8 +1,11 @@
+import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bell, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
@@ -12,6 +15,7 @@ import { listMyAccessRequests } from "@/lib/sessions.functions";
 export function TopBar() {
   const { barakah, toggleBarakah } = useApp();
   const { user } = useAuth();
+  const qc = useQueryClient();
   const listFn = useServerFn(listMyAccessRequests);
   const { data: notifData } = useQuery({
     queryKey: ["my-access-requests"],
@@ -32,6 +36,56 @@ export function TopBar() {
       ).length
     : 0;
   const hasUnread = unreadCount > 0;
+
+  // Realtime: toast the player when the host approves/declines any of their
+  // access requests, regardless of which page they're on. Filtered by user_id
+  // so the channel stays cheap and we never leak other users' updates.
+  const seenRef = useRef<Map<string, string>>(new Map());
+  useEffect(() => {
+    if (!user?.id) return;
+    const ch = supabase
+      .channel(`tb-access:${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "session_access_requests",
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload: any) => {
+          const next = payload?.new;
+          if (!next?.id) return;
+          if (seenRef.current.get(next.id) === next.status) return;
+          seenRef.current.set(next.id, next.status);
+          if (next.status === "approved") {
+            toast.success("Access approved", {
+              description: "Tap to open the session.",
+              action: {
+                label: "Open",
+                onClick: () => {
+                  if (typeof window !== "undefined") {
+                    window.location.assign(`/sessions/${next.session_id}`);
+                  }
+                },
+              },
+            });
+          } else if (next.status === "rejected") {
+            toast.error("Access declined", {
+              description: "The host declined your request.",
+            });
+          }
+          qc.invalidateQueries({ queryKey: ["my-access-requests"] });
+          qc.invalidateQueries({
+            queryKey: ["my-access-request", next.session_id, user.id],
+          });
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [user?.id, qc]);
 
   return (
     <header className="sticky top-0 z-40 flex items-center justify-between border-b border-border/60 bg-background/70 px-5 py-3 backdrop-blur-2xl">
