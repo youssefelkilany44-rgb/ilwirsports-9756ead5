@@ -207,8 +207,17 @@ function OnboardingPage() {
     sports: string[];
     skill: typeof skills[number] | "";
     position: string;
+    positionSport: string;
     size: string;
-  }>({ sports: [], skill: "", position: "", size: "" });
+  }>({ sports: [], skill: "", position: "", positionSport: "", size: "" });
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  // Rotating welcome tagline (Step 0) — picked once per session for stability.
+  const welcomeTagline = useMemo(
+    () => welcomeTaglines[Math.floor(Math.random() * welcomeTaglines.length)],
+    [],
+  );
 
   // Per-sport dedupe so rapid double-taps don't double-fire the same event.
   const sportEventGuard = useRef<Map<string, number>>(new Map());
