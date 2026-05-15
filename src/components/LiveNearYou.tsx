@@ -272,7 +272,7 @@ export function LiveNearYou({
     <Link
       {...(linkProps as any)}
       aria-label={`Discovery: ${headline}. ${insight}`}
-      className="group relative mx-5 mt-5 block overflow-hidden rounded-[28px] border border-border bg-gradient-onyx p-5 shadow-elegant transition hover:border-emerald-core/50"
+      className="group relative mx-5 mt-5 block min-h-[260px] overflow-hidden rounded-[28px] border border-border bg-gradient-onyx p-5 shadow-elegant transition hover:border-emerald-core/50"
     >
       {/* Breathing emerald glow ring */}
       {!reduced && (
