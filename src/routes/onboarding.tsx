@@ -2096,11 +2096,48 @@ function Step3PositionsBlock({
         )}
       </AnimatePresence>
 
+      {/* Smart sport chips — reflect Step 2 sport selections; tapping a chip
+          scrolls to that sport's position block so multi-sport users move fast. */}
+      {pickedSports.length > 0 && (
+        <div className="-mx-1 mb-4 flex flex-wrap gap-1.5 px-1">
+          {pickedSports.map((s) => {
+            const meta = sportsList.find((x) => x.name === s);
+            const active = pickedPositionSport === s;
+            return (
+              <button
+                key={s}
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById(`pos-block-${s}`);
+                  el?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] transition",
+                  active
+                    ? "border-transparent text-pearl"
+                    : "border-border bg-card/60 text-mist hover:border-emerald-core/40",
+                )}
+                style={
+                  active && meta
+                    ? {
+                        backgroundImage: `linear-gradient(135deg, ${meta.from}33, ${meta.to}55)`,
+                        boxShadow: `0 0 0 1px ${meta.from}66, 0 6px 16px -8px ${meta.to}99`,
+                      }
+                    : undefined
+                }
+              >
+                {meta?.emoji ?? "✦"} {s}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className="space-y-5">
         {sports.map((sport) => {
           const positions = sportPositions[sport] ?? sportPositions.Football;
           return (
-            <div key={sport}>
+            <div key={sport} id={`pos-block-${sport}`}>
               <div className="mb-2 flex items-center gap-2">
                 <span className="font-display text-xs font-bold uppercase tracking-[0.22em] text-emerald-glow">
                   {sport}
