@@ -30,6 +30,7 @@ export function SportVenuePicker({
 }) {
   const [open, setOpen] = useState(false);
   const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
+  const { region } = useRegionContext();
   const hasVenue = !!(value.lat != null && value.lng != null);
 
   // Try to grab geolocation lazily so distance ranking works.
