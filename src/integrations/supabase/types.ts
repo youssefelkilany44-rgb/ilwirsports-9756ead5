@@ -2335,6 +2335,10 @@ export type Database = {
           id: string
           joined_at: string
           last_payment_id: string | null
+          moderated_at: string | null
+          moderated_by: string | null
+          moderation_reason: string | null
+          moderation_status: string
           reference_id: string | null
           session_id: string
           status: Database["public"]["Enums"]["participant_status"]
@@ -2345,6 +2349,10 @@ export type Database = {
           id?: string
           joined_at?: string
           last_payment_id?: string | null
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_reason?: string | null
+          moderation_status?: string
           reference_id?: string | null
           session_id: string
           status?: Database["public"]["Enums"]["participant_status"]
@@ -2355,6 +2363,10 @@ export type Database = {
           id?: string
           joined_at?: string
           last_payment_id?: string | null
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_reason?: string | null
+          moderation_status?: string
           reference_id?: string | null
           session_id?: string
           status?: Database["public"]["Enums"]["participant_status"]
@@ -3763,6 +3775,23 @@ export type Database = {
       has_session_invite: {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
+      }
+      host_confirm_venue_payment: {
+        Args: { _session_id: string; _user_id: string }
+        Returns: Json
+      }
+      host_moderate_participant: {
+        Args: {
+          _action: string
+          _reason?: string
+          _session_id: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      host_revoke_qr: {
+        Args: { _session_id: string; _user_id: string }
+        Returns: Json
       }
       is_club_admin: {
         Args: { _club_id: string; _user_id: string }
