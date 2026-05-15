@@ -817,6 +817,19 @@ function PaymentRow({
               {name}
             </p>
             <StatusBadge status={row.status} />
+            {isModerated && (
+              <span
+                className={`flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] ${
+                  moderation === "blocked"
+                    ? "border-destructive/60 bg-destructive/15 text-destructive"
+                    : "border-border bg-background text-mist"
+                }`}
+                title={row.moderation_reason ?? undefined}
+              >
+                {moderation === "blocked" ? <Ban className="h-2.5 w-2.5" /> : <UserX className="h-2.5 w-2.5" />}
+                {moderation === "blocked" ? "Blocked" : "Removed"}
+              </span>
+            )}
             {suspicious && (
               <span className="flex items-center gap-1 rounded-full border border-destructive/50 bg-destructive/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-destructive">
                 <ShieldAlert className="h-2.5 w-2.5" /> Sus
