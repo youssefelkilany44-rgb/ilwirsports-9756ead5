@@ -97,8 +97,12 @@ function PaymentsConsole() {
   const listAudit = useServerFn(listPaymentAuditLogs);
   const analyze = useServerFn(analyzeReceipt);
   const markReviewed = useServerFn(markPaymentReviewed);
+  const moderate = useServerFn(moderateParticipant);
+  const revokeQr = useServerFn(revokeParticipantQr);
+  const confirmVenue = useServerFn(confirmVenuePayment);
   const qc = useQueryClient();
   const [analyzing, setAnalyzing] = useState<string | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState<any | null>(null);
 
   async function reanalyze(id: string) {
     if (analyzing === id) return;
@@ -132,6 +136,59 @@ function PaymentsConsole() {
     } catch (e: any) {
       qc.setQueryData(queryKey, prev);
       toast.error("Could not mark reviewed", { description: e?.message });
+    }
+  }
+
+  async function moderateUser(
+    user_id: string,
+    action: "block" | "remove" | "reinstate",
+    reason?: string,
+  ) {
+    const prev = qc.getQueryData<any[]>(queryKey);
+    const newMod = action === "reinstate" ? "active" : action === "block" ? "blocked" : "removed";
+    qc.setQueryData<any[]>(queryKey, (rs) =>
+      (rs ?? []).map((r) =>
+        r.user_id === user_id ? { ...r, moderation_status: newMod } : r,
+      ),
+    );
+    try {
+      await moderate({ data: { session_id: sessionId, user_id, action, reason } });
+      const label =
+        action === "block" ? "Blocked from session" : action === "remove" ? "Access removed" : "Access restored";
+      toast.success(label, {
+        description:
+          action === "reinstate"
+            ? "Participant can now access chat and QR again."
+            : "QR invalidated, chat access revoked, participant notified.",
+      });
+      qc.invalidateQueries({ queryKey });
+    } catch (e: any) {
+      qc.setQueryData(queryKey, prev);
+      toast.error("Moderation failed", { description: e?.message });
+    }
+  }
+
+  async function revokeQrFor(user_id: string) {
+    try {
+      const res: any = await revokeQr({ data: { session_id: sessionId, user_id } });
+      toast.success("QR revoked", {
+        description: `${res?.invalidated ?? 0} active code(s) invalidated.`,
+      });
+      qc.invalidateQueries({ queryKey });
+    } catch (e: any) {
+      toast.error("Could not revoke QR", { description: e?.message });
+    }
+  }
+
+  async function confirmVenueFor(user_id: string) {
+    try {
+      await confirmVenue({ data: { session_id: sessionId, user_id } });
+      toast.success("Venue payment confirmed", {
+        description: "QR Attendance Pass unlocked for this participant.",
+      });
+      qc.invalidateQueries({ queryKey });
+    } catch (e: any) {
+      toast.error("Could not confirm payment", { description: e?.message });
     }
   }
 
