@@ -138,6 +138,26 @@ export function SessionAccessRequestsSection({
           Access requests {pending.length > 0 && `(${pending.length})`}
         </h3>
       </div>
+      {stats && stats.total > 0 && (
+        <div
+          data-testid="access-stats"
+          className="mb-3 grid grid-cols-4 gap-2 rounded-2xl border border-border bg-card px-3 py-2.5"
+        >
+          <Stat label="Requests" value={stats.total} />
+          <Stat label="Pending" value={stats.pending} accent="gold" />
+          <Stat
+            label="Approved"
+            value={`${Math.round((stats.approved_rate ?? 0) * 100)}%`}
+            accent="emerald"
+            icon={<TrendingUp className="h-2.5 w-2.5" />}
+          />
+          <Stat
+            label="Drop-off"
+            value={`${Math.round((stats.drop_off_rate ?? 0) * 100)}%`}
+            accent={stats.drop_off_rate > 0.3 ? "danger" : "mist"}
+          />
+        </div>
+      )}
       {isLoading ? (
         <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-mist">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading…
