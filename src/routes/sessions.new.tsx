@@ -1,5 +1,6 @@
 import { createFileRoute, redirect, useNavigate, useRouter, Link } from "@tanstack/react-router";
 import { ALLOWED_SPORTS, SPORT_META, getSportMeta } from "@/lib/allowed-sports";
+import { useApp } from "@/lib/store";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -746,6 +747,8 @@ function VenueStep({
   const sportRow = sports.find((s) => s.id === form.sport_id) ?? null;
   const sportSlug = (sportRow?.slug ?? sportRow?.name?.toLowerCase().replace(/[^a-z0-9]+/g, "-")) ?? null;
   const sportLabel = sportRow?.name ?? form.sport_name ?? null;
+  const sportEmoji = getSportMeta(sportLabel)?.emoji ?? null;
+  const barakah = useApp((s) => s.barakah);
   const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
   useEffect(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation || geo) return;
@@ -813,8 +816,10 @@ function VenueStep({
         lng={form.lng}
         sportId={form.sport_id}
         sportLabel={sportLabel}
+        sportEmoji={sportEmoji}
         userLat={geo?.lat ?? null}
         userLng={geo?.lng ?? null}
+        barakahMode={barakah}
       />
       {form.venue_address && (
         <Field label="Address (edit if needed)">

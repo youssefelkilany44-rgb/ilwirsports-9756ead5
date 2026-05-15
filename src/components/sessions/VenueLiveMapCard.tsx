@@ -22,17 +22,21 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Activity,
+  Car,
   Clock,
   Flame,
   MapPin,
+  Moon,
   Navigation,
   Sparkles,
+  Sunrise,
   Users,
 } from "lucide-react";
 import type * as LeafletNS from "leaflet";
 import { haversine } from "@/lib/geo";
 import { formatDistance } from "@/lib/distance";
 import { getVenueLiveStatsFn } from "@/lib/venue-stats.functions";
+import { getVenueAmenitiesFn } from "@/lib/venue-amenities.functions";
 import { attachResizeListeners, createInvalidator } from "@/lib/leaflet-resize";
 
 type Props = {
@@ -43,8 +47,12 @@ type Props = {
   lng: number | null;
   sportId: string | null;
   sportLabel?: string | null;
+  /** Emoji glyph for the selected sport — rendered inside the venue marker. */
+  sportEmoji?: string | null;
   userLat?: number | null;
   userLng?: number | null;
+  /** When true, fetch + show mosque + prayer-friendly chips. */
+  barakahMode?: boolean;
 };
 
 const AVG_URBAN_KMH = 32; // honest, deterministic ETA basis
@@ -57,13 +65,16 @@ export function VenueLiveMapCard({
   lng,
   sportId,
   sportLabel,
+  sportEmoji,
   userLat,
   userLng,
+  barakahMode = false,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletNS.Map | null>(null);
   const venueLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
   const userLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
+  const mosqueLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
   const LRef = useRef<typeof LeafletNS | null>(null);
 
   const hasVenue = lat != null && lng != null;
@@ -87,6 +98,15 @@ export function VenueLiveMapCard({
     queryFn: () =>
       fetchStats({ data: { lat: lat!, lng: lng!, sportId: sportId ?? null } }),
     staleTime: 60_000,
+  });
+
+  // ── Amenities (real OSM, only fetched in Barakah mode) ───────────
+  const fetchAmenities = useServerFn(getVenueAmenitiesFn);
+  const amenities = useQuery({
+    queryKey: ["venue-amenities", lat, lng, barakahMode],
+    enabled: hasVenue && barakahMode,
+    queryFn: () => fetchAmenities({ data: { lat: lat!, lng: lng! } }),
+    staleTime: 24 * 60 * 60_000,
   });
 
   // ── Map lifecycle ────────────────────────────────────────────────
@@ -164,20 +184,21 @@ export function VenueLiveMapCard({
       className: "ilwir-venue-ring-pulse",
     }).addTo(venueLayerRef.current);
 
-    // Marker dot (HTML so we can use Tailwind/oklch glow)
+    // Marker dot — embeds the sport emoji so the pin reflects the sport.
+    const safeEmoji = (sportEmoji ?? "").replace(/[<>&"']/g, "");
     const icon = L.divIcon({
       html: `
         <div class="ilwir-marker">
-          <span class="ilwir-marker__core"></span>
+          <span class="ilwir-marker__core">${safeEmoji ? `<span class="ilwir-marker__glyph">${safeEmoji}</span>` : ""}</span>
           <span class="ilwir-marker__ring"></span>
           <span class="ilwir-marker__ring ilwir-marker__ring--lg"></span>
         </div>`,
       className: "",
-      iconSize: [44, 44],
-      iconAnchor: [22, 22],
+      iconSize: [48, 48],
+      iconAnchor: [24, 24],
     });
     L.marker([lat!, lng!], { icon, interactive: false }).addTo(venueLayerRef.current);
-  }, [hasVenue, lat, lng]);
+  }, [hasVenue, lat, lng, sportEmoji]);
 
   // User position marker + ambient route line
   useEffect(() => {
@@ -225,6 +246,32 @@ export function VenueLiveMapCard({
       easeLinearity: 0.25,
     });
   }, [hasVenue, lat, lng, userLat, userLng]);
+
+  // Mosque marker — only when Barakah is on AND OSM actually returned one.
+  useEffect(() => {
+    const map = mapRef.current;
+    const L = LRef.current;
+    if (!map || !L) return;
+    if (mosqueLayerRef.current) {
+      mosqueLayerRef.current.remove();
+      mosqueLayerRef.current = null;
+    }
+    if (!barakahMode) return;
+    const mLat = amenities.data?.nearestMosqueLat;
+    const mLng = amenities.data?.nearestMosqueLng;
+    if (mLat == null || mLng == null) return;
+
+    mosqueLayerRef.current = L.layerGroup().addTo(map);
+    const mosqueIcon = L.divIcon({
+      html: `<div class="ilwir-mosque-pin"><span>☾</span></div>`,
+      className: "",
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    });
+    L.marker([mLat, mLng], { icon: mosqueIcon, interactive: false }).addTo(
+      mosqueLayerRef.current,
+    );
+  }, [barakahMode, amenities.data?.nearestMosqueLat, amenities.data?.nearestMosqueLng]);
 
   // Final teardown
   useEffect(() => {
@@ -381,6 +428,24 @@ export function VenueLiveMapCard({
                 <div className="h-6 w-40 animate-pulse rounded-full bg-white/5" />
               ) : (
                 <>
+                  {stats.data && stats.data.activePlayersNearby > 0 && (
+                    <Chip
+                      icon={<Users className="h-3 w-3" />}
+                      label={`${stats.data.activePlayersNearby} active player${stats.data.activePlayersNearby === 1 ? "" : "s"}`}
+                    />
+                  )}
+                  {stats.data?.popularity && (
+                    <Chip
+                      icon={<Activity className="h-3 w-3" />}
+                      label={
+                        stats.data.popularity === "trending"
+                          ? "High activity"
+                          : stats.data.popularity === "active"
+                            ? "Popular"
+                            : "Quiet"
+                      }
+                    />
+                  )}
                   {stats.data && stats.data.sessionsThisMonth > 0 && (
                     <Chip
                       icon={<Activity className="h-3 w-3" />}
@@ -391,6 +456,37 @@ export function VenueLiveMapCard({
                     <Chip
                       icon={<Users className="h-3 w-3" />}
                       label={`${stats.data.upcomingSessions} upcoming`}
+                    />
+                  )}
+                  {stats.data?.peakHourLabel && (
+                    <Chip
+                      icon={<Sunrise className="h-3 w-3" />}
+                      label={`Peak: ${stats.data.peakHourLabel}`}
+                    />
+                  )}
+                  {barakahMode && stats.data?.prayerFriendly === true && (
+                    <Chip
+                      icon={<Moon className="h-3 w-3" />}
+                      label="Prayer-break friendly"
+                      tone="amber"
+                    />
+                  )}
+                  {barakahMode &&
+                    amenities.data?.nearestMosqueMeters != null && (
+                      <Chip
+                        icon={<Moon className="h-3 w-3" />}
+                        label={`Mosque ${formatDistance(amenities.data.nearestMosqueMeters / 1000) ?? `${amenities.data.nearestMosqueMeters}m`} away`}
+                        tone="amber"
+                      />
+                    )}
+                  {amenities.data?.parkingNearby === true && (
+                    <Chip
+                      icon={<Car className="h-3 w-3" />}
+                      label={
+                        amenities.data.parkingMeters != null
+                          ? `Parking nearby · ${amenities.data.parkingMeters}m`
+                          : "Parking nearby"
+                      }
                     />
                   )}
                   {stats.data?.topSportName && !sportId && (
@@ -415,13 +511,25 @@ export function VenueLiveMapCard({
 
       {/* scoped marker / route styles */}
       <style>{`
-        .ilwir-marker { position: relative; width: 44px; height: 44px; display:grid; place-items:center; }
+        .ilwir-marker { position: relative; width: 48px; height: 48px; display:grid; place-items:center; }
         .ilwir-marker__core {
-          position: absolute; width: 14px; height: 14px; border-radius: 9999px;
-          background: radial-gradient(circle at 30% 30%, oklch(0.95 0.05 156), oklch(0.78 0.16 156));
-          box-shadow: 0 0 16px 4px oklch(0.78 0.16 156 / 0.7), 0 0 2px 1px #fff inset;
+          position: absolute; width: 26px; height: 26px; border-radius: 9999px;
+          background: radial-gradient(circle at 30% 30%, oklch(0.95 0.05 156), oklch(0.62 0.16 156));
+          box-shadow: 0 0 18px 4px oklch(0.78 0.16 156 / 0.7), 0 0 0 2px oklch(0.18 0.02 240 / 0.85), 0 0 2px 1px #fff inset;
+          display: grid; place-items: center;
           z-index: 3;
         }
+        .ilwir-marker__glyph {
+          font-size: 14px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5));
+        }
+        .ilwir-mosque-pin {
+          width: 28px; height: 28px; border-radius: 9999px;
+          background: radial-gradient(circle at 30% 30%, oklch(0.95 0.08 90), oklch(0.72 0.16 80));
+          border: 2px solid oklch(0.18 0.02 240 / 0.9);
+          box-shadow: 0 0 14px 3px oklch(0.78 0.14 80 / 0.55);
+          display: grid; place-items: center; color: #1a1208; font-weight: 700;
+        }
+        .ilwir-mosque-pin span { font-size: 14px; line-height: 1; }
         .ilwir-marker__ring {
           position: absolute; width: 26px; height: 26px; border-radius: 9999px;
           border: 1.5px solid oklch(0.85 0.16 156 / 0.7);
@@ -468,9 +576,23 @@ export function VenueLiveMapCard({
   );
 }
 
-function Chip({ icon, label }: { icon: React.ReactNode; label: string }) {
+function Chip({
+  icon,
+  label,
+  tone = "emerald",
+}: {
+  icon: React.ReactNode;
+  label: string;
+  tone?: "emerald" | "amber";
+}) {
+  const cls =
+    tone === "amber"
+      ? "border-amber-300/40 bg-amber-300/10 text-amber-100"
+      : "border-emerald-core/30 bg-emerald-core/10 text-emerald-glow";
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-glow">
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${cls}`}
+    >
       {icon}
       {label}
     </span>
