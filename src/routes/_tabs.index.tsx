@@ -921,6 +921,8 @@ function DiscoveryFeed() {
         prefs={prefsData?.prefs ?? null}
         sports={prefsData?.sports ?? []}
         onTune={() => setPrefsOpen(true)}
+        onEditField={openSheetForField}
+        onClear={openSheetForReset}
       />
       <div className="relative">
         {savingPrefs && (
