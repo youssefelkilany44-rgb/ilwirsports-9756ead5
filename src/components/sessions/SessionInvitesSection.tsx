@@ -244,10 +244,44 @@ export function SessionInvitesSection({
 
   async function shareWhatsApp(inv: any) {
     const url = inviteUrl(inv.token);
-    const { full } = buildAiInviteText(session ?? {}, url, hashStr(inv.token ?? inv.id));
-    const wa = `https://wa.me/?text=${encodeURIComponent(full)}`;
-    window.open(wa, "_blank", "noopener,noreferrer");
+    const { caption, full } = buildAiInviteText(
+      session ?? {},
+      url,
+      hashStr(inv.token ?? inv.id),
+    );
+    const s = session ?? {};
+    const start = s.start_at ? new Date(s.start_at) : null;
+    const when = start
+      ? start.toLocaleString(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })
+      : null;
+    const cap = s.capacity ?? null;
+    const joined = s.joined_count ?? null;
+    const spotsLeft =
+      cap != null && joined != null ? Math.max(0, cap - joined) : null;
     flashPulse(inv.id);
+    const result = await shareInviteToWhatsApp(
+      {
+        title: s.title ?? `${s.sport ?? "Session"} on ILWIR`,
+        sport: s.sport ?? null,
+        venue: s.venue_name ?? s.venue_address ?? null,
+        when,
+        host: s.host_name ?? null,
+        spotsLeft,
+        emoji: sportEmoji(s.sport),
+        url,
+        caption,
+      },
+      full,
+    );
+    if (result === "fallback") {
+      toast.success("Invite image downloaded — attach it in WhatsApp");
+    }
   }
 
   async function revoke(id: string) {
