@@ -413,11 +413,34 @@ function OnboardingPage() {
       return;
     }
 
+    // Optional avatar upload to public "avatars" bucket under the user's
+    // own folder. Best-effort: a failure here does not block onboarding.
+    let avatarUrl: string | null = null;
+    if (avatarFile) {
+      try {
+        const ext = (avatarFile.name.split(".").pop() || "jpg").toLowerCase();
+        const path = `${userId}/avatar-${Date.now()}.${ext}`;
+        const { error: upErr } = await supabase.storage
+          .from("avatars")
+          .upload(path, avatarFile, { upsert: true, contentType: avatarFile.type });
+        if (!upErr) {
+          const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
+          avatarUrl = pub.publicUrl;
+          track("onboarding_avatar_uploaded", { size: avatarFile.size });
+        }
+      } catch {
+        // swallow — keep onboarding flowing
+      }
+    }
+
     // Ensure the public profile row exists before touching the private one
     // (profiles_private.id has a FK to profiles.id).
     const { error: pErr } = await supabase
       .from("profiles")
-      .upsert({ id: userId, onboarded: true }, { onConflict: "id" });
+      .upsert(
+        { id: userId, onboarded: true, ...(avatarUrl ? { avatar_url: avatarUrl } : {}) },
+        { onConflict: "id" },
+      );
     if (pErr) {
       completing.current = false;
       setBusy(false);
