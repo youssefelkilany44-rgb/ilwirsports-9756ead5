@@ -13,6 +13,103 @@ import { toast } from "sonner";
 import { track, trackOnce } from "@/lib/analytics";
 import { haptic } from "@/lib/haptics";
 import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
+import { AvatarCropModal } from "@/components/onboarding/AvatarCropModal";
+
+/* ============================================================
+ * Resume persistence: serialize {step, picked, avatarPreview}
+ * to localStorage so leaving + returning restores the same step
+ * with restored state. Cleared on successful completion.
+ * ============================================================ */
+const RESUME_KEY = "ilwir.onboarding.state.v2";
+type ResumeState = {
+  step: number;
+  picked: {
+    sports: string[];
+    skill: string;
+    position: string;
+    positionSport: string;
+    size: string;
+  };
+  avatarPreview: string | null;
+};
+function loadResumeState(): ResumeState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(RESUME_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ResumeState>;
+    if (typeof parsed.step !== "number") return null;
+    const p = parsed.picked ?? ({} as ResumeState["picked"]);
+    return {
+      step: Math.max(0, Math.min(4, parsed.step)),
+      picked: {
+        sports: Array.isArray(p.sports) ? p.sports.filter((x) => typeof x === "string") : [],
+        skill: typeof p.skill === "string" ? p.skill : "",
+        position: typeof p.position === "string" ? p.position : "",
+        positionSport: typeof p.positionSport === "string" ? p.positionSport : "",
+        size: typeof p.size === "string" ? p.size : "",
+      },
+      avatarPreview: typeof parsed.avatarPreview === "string" ? parsed.avatarPreview : null,
+    };
+  } catch {
+    return null;
+  }
+}
+function clearResumeState() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(RESUME_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+async function dataUrlToFile(dataUrl: string, name = "avatar.jpg"): Promise<File | null> {
+  try {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    return new File([blob], name, { type: blob.type || "image/jpeg" });
+  } catch {
+    return null;
+  }
+}
+
+/* ============================================================
+ * Skill-aware insight selector — extends the static per-sport
+ * pool with variants by chosen skill tier. Hot-path: zero cost,
+ * runs locally; the AI Gateway is reserved for the player-card
+ * archetype copy at the end of onboarding.
+ * ============================================================ */
+function getSportInsight(sport: string, skill: string): string | undefined {
+  const tieredInsights: Record<string, Partial<Record<string, string>>> = {
+    Football: {
+      beginner: "Beginner pickup runs every weekend.",
+      intermediate: "Active evening 7-a-side leagues.",
+      advanced: "Competitive 11v11 nights near you.",
+      pro: "Elite trial sessions trending up.",
+    },
+    Futsal: {
+      beginner: "Indoor learner courts after Isha.",
+      intermediate: "Fastest growing indoor scene.",
+      advanced: "High-tempo PRO nights weekly.",
+      pro: "Tournament-grade futsal circuits live.",
+    },
+    Basketball: {
+      beginner: "Casual hoops sessions every weekend.",
+      intermediate: "Active urban courts in your city.",
+      advanced: "Competitive 5v5 runs after Maghrib.",
+      pro: "Elite scrimmages trending nearby.",
+    },
+    Padel: {
+      beginner: "Beginner-friendly clubs opening up.",
+      intermediate: "Premium clubs trending up.",
+      advanced: "Competitive doubles every weekend.",
+      pro: "PRO-tier tournaments in your region.",
+    },
+  };
+  const tier = tieredInsights[sport]?.[skill];
+  if (tier) return tier;
+  return sportInsights[sport];
+}
 
 export const Route = createFileRoute("/onboarding")({
   beforeLoad: async () => {
