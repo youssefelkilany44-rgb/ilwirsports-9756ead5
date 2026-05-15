@@ -2110,6 +2110,50 @@ export type Database = {
         }
         Relationships: []
       }
+      scan_audit_log: {
+        Row: {
+          created_at: string
+          id: string
+          message: string | null
+          participant_id: string | null
+          payload_excerpt: string | null
+          reason: string
+          scanner_id: string | null
+          session_id: string
+          source: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          message?: string | null
+          participant_id?: string | null
+          payload_excerpt?: string | null
+          reason: string
+          scanner_id?: string | null
+          session_id: string
+          source?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string | null
+          participant_id?: string | null
+          payload_excerpt?: string | null
+          reason?: string
+          scanner_id?: string | null
+          session_id?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scan_audit_log_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_access_requests: {
         Row: {
           created_at: string
@@ -2340,6 +2384,7 @@ export type Database = {
       }
       session_participants: {
         Row: {
+          attended_at: string | null
           confirmed_at: string | null
           id: string
           joined_at: string
@@ -2354,6 +2399,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          attended_at?: string | null
           confirmed_at?: string | null
           id?: string
           joined_at?: string
@@ -2368,6 +2414,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          attended_at?: string | null
           confirmed_at?: string | null
           id?: string
           joined_at?: string
