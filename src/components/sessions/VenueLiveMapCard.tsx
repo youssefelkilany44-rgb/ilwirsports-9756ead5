@@ -65,8 +65,10 @@ export function VenueLiveMapCard({
   lng,
   sportId,
   sportLabel,
+  sportEmoji,
   userLat,
   userLng,
+  barakahMode = false,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletNS.Map | null>(null);
