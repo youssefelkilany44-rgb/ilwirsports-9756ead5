@@ -10,6 +10,184 @@ async function attachProfile(supabase: any, part: any) {
 }
 
 /**
+ * Best-effort write to scan_audit_log. Never throws — audit failures must not
+ * abort a real scan. RLS INSERT policy restricts to session hosts/staff.
+ */
+async function writeAudit(
+  supabase: any,
+  row: {
+    session_id: string;
+    scanner_id: string;
+    reason: string;
+    source?: string;
+    participant_id?: string | null;
+    payload_excerpt?: string | null;
+    message?: string | null;
+  },
+) {
+  try {
+    await supabase.from("scan_audit_log").insert({
+      session_id: row.session_id,
+      scanner_id: row.scanner_id,
+      reason: row.reason,
+      source: row.source ?? "camera",
+      participant_id: row.participant_id ?? null,
+      payload_excerpt: row.payload_excerpt?.slice(0, 80) ?? null,
+      message: row.message ?? null,
+    });
+  } catch {
+    /* swallow */
+  }
+}
+
+type ScanRunResult = {
+  ok: boolean;
+  already?: boolean;
+  reason:
+    | "ok"
+    | "already"
+    | "invalid_qr"
+    | "wrong_session"
+    | "not_host"
+    | "session_cancelled"
+    | "session_ended"
+    | "not_found"
+    | "not_unlocked"
+    | "unknown";
+  message?: string;
+  participant?: any;
+  participant_id?: string | null;
+};
+
+/**
+ * Pure scan engine — returns a typed result instead of throwing. Used by both
+ * the single-scan and bulk endpoints so behaviour stays in lock-step.
+ */
+async function runScan(
+  supabase: any,
+  userId: string,
+  sessionId: string,
+  payload: string,
+): Promise<ScanRunResult> {
+  const m = payload.match(
+    /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})(?:\?[^\s]*)?/i,
+  );
+  let scannedSessionId: string;
+  let participantId: string;
+  if (m) {
+    scannedSessionId = m[1];
+    participantId = m[2];
+  } else if (/^[0-9a-f-]{36}$/i.test(payload)) {
+    scannedSessionId = sessionId;
+    participantId = payload;
+  } else {
+    return { ok: false, reason: "invalid_qr", message: "Invalid QR code" };
+  }
+  if (scannedSessionId !== sessionId) {
+    return {
+      ok: false,
+      reason: "wrong_session",
+      message: "This QR is for a different session",
+      participant_id: participantId,
+    };
+  }
+
+  const { data: sess } = await supabase
+    .from("sessions")
+    .select("host_id, title, start_at, end_at, status")
+    .eq("id", sessionId)
+    .single();
+  if (!sess || sess.host_id !== userId) {
+    return {
+      ok: false,
+      reason: "not_host",
+      message: "Not the host",
+      participant_id: participantId,
+    };
+  }
+  if (sess.status === "cancelled") {
+    return {
+      ok: false,
+      reason: "session_cancelled",
+      message: "Session cancelled",
+      participant_id: participantId,
+    };
+  }
+  if (
+    sess.status === "completed" ||
+    (sess.end_at && new Date(sess.end_at).getTime() < Date.now())
+  ) {
+    return {
+      ok: false,
+      reason: "session_ended",
+      message: "Session ended",
+      participant_id: participantId,
+    };
+  }
+
+  const { data: rawPart } = await supabase
+    .from("session_participants")
+    .select("id, user_id, status, attended_at, reference_id")
+    .eq("id", participantId)
+    .eq("session_id", sessionId)
+    .maybeSingle();
+  if (!rawPart) {
+    return {
+      ok: false,
+      reason: "not_found",
+      message: "Participant not found in this session",
+      participant_id: participantId,
+    };
+  }
+  const part = await attachProfile(supabase, rawPart);
+  if (part.status === "attended") {
+    return {
+      ok: true,
+      already: true,
+      reason: "already",
+      participant: part,
+      participant_id: participantId,
+    };
+  }
+
+  const { data: unlocked } = await supabase.rpc("is_session_unlocked", {
+    _session_id: sessionId,
+    _user_id: part.user_id,
+  });
+  if (!unlocked) {
+    return {
+      ok: false,
+      reason: "not_unlocked",
+      message: "Participant is not unlocked for this session yet",
+      participant: part,
+      participant_id: participantId,
+    };
+  }
+
+  const { error } = await supabase
+    .from("session_participants")
+    .update({ status: "attended", attended_at: new Date().toISOString() })
+    .eq("id", participantId);
+  if (error) {
+    return {
+      ok: false,
+      reason: "unknown",
+      message: error.message,
+      participant: part,
+      participant_id: participantId,
+    };
+  }
+
+  return {
+    ok: true,
+    already: false,
+    reason: "ok",
+    participant: part,
+    participant_id: participantId,
+  };
+}
+
+/**
  * Returns the QR payload + unlock state for the current user on a session.
  * The QR payload is just `{participantId}` — host scanner verifies session ownership.
  */
@@ -114,87 +292,42 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
 
 /**
  * Host scans a QR payload, verifies session ownership, marks the participant
- * as attended. Returns participant info for celebration.
+ * as attended. Returns participant info for celebration. Every outcome is
+ * recorded in scan_audit_log for hosts and admins to inspect later.
  */
 export const scanAttendance = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { session_id: string; payload: string }) =>
+  .inputValidator((d: { session_id: string; payload: string; source?: string }) =>
     z
       .object({
         session_id: z.string().uuid(),
         payload: z.string().min(8).max(500),
+        source: z.enum(["camera", "manual", "bulk"]).optional(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    // Parse `ilwir://attend/{sessionId}/{participantId}` or just participantId
-    const m = data.payload.match(
-      /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})(?:\?[^\s]*)?/i,
-    );
-    let scannedSessionId: string;
-    let participantId: string;
-    if (m) {
-      scannedSessionId = m[1];
-      participantId = m[2];
-    } else if (/^[0-9a-f-]{36}$/i.test(data.payload)) {
-      scannedSessionId = data.session_id;
-      participantId = data.payload;
-    } else {
-      throw new Error("Invalid QR code");
-    }
-    if (scannedSessionId !== data.session_id) {
-      throw new Error("This QR is for a different session");
-    }
-
-    // Verify host + session lifecycle. Cancelled/completed sessions or sessions
-    // whose end_at has elapsed must never accept new attendance scans.
-    const { data: sess } = await supabase
-      .from("sessions")
-      .select("host_id, title, start_at, end_at, status")
-      .eq("id", data.session_id)
-      .single();
-    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
-    if (sess.status === "cancelled") throw new Error("Session cancelled");
-    if (
-      sess.status === "completed" ||
-      (sess.end_at && new Date(sess.end_at).getTime() < Date.now())
-    ) {
-      throw new Error("Session ended");
-    }
-
-    // Find participant — profile is hydrated separately via the cache helper
-    // so we don't depend on a PostgREST FK relationship.
-    const { data: rawPart } = await supabase
-      .from("session_participants")
-      .select("id, user_id, status")
-      .eq("id", participantId)
-      .eq("session_id", data.session_id)
-      .maybeSingle();
-    if (!rawPart) throw new Error("Participant not found in this session");
-    const part = await attachProfile(supabase, rawPart);
-    if (part.status === "attended") {
-      return { ok: true, already: true, participant: part };
-    }
-
-    // Unified guardrail — same predicate that gates session chat. Catches
-    // waitlist, pending payments, and "no payment row" in one place so QR
-    // scanning and chat posting can never disagree.
-    const { data: unlocked } = await supabase.rpc("is_session_unlocked", {
-      _session_id: data.session_id,
-      _user_id: part.user_id,
+    const result = await runScan(supabase, userId, data.session_id, data.payload);
+    await writeAudit(supabase, {
+      session_id: data.session_id,
+      scanner_id: userId,
+      reason: result.reason,
+      source: data.source ?? "camera",
+      participant_id: result.participant_id ?? null,
+      payload_excerpt: data.payload,
+      message: result.message ?? null,
     });
-    if (!unlocked) {
-      throw new Error("Participant is not unlocked for this session yet");
+    if (!result.ok) {
+      // Preserve the existing throwing contract so the scanner UI can keep
+      // its classifyError mapping.
+      throw new Error(result.message ?? "Scan failed");
     }
-
-    const { error } = await supabase
-      .from("session_participants")
-      .update({ status: "attended" })
-      .eq("id", participantId);
-    if (error) throw new Error(error.message);
-
-    return { ok: true, already: false, participant: part };
+    return {
+      ok: true,
+      already: !!result.already,
+      participant: result.participant,
+    };
   });
 
 /**
@@ -321,4 +454,284 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
       format,
       participant: part,
     };
+  });
+
+/**
+ * Logs a client-side scan event (permission denied, camera unavailable, decode
+ * timeout, etc.) into scan_audit_log. The server fn enforces host ownership
+ * via the RLS policy on the table.
+ */
+export const logScanAttempt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: {
+    session_id: string;
+    reason: string;
+    source?: string;
+    message?: string;
+    payload_excerpt?: string;
+  }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        reason: z.string().min(1).max(64),
+        source: z.enum(["camera", "manual", "bulk"]).optional(),
+        message: z.string().max(500).optional(),
+        payload_excerpt: z.string().max(120).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await writeAudit(supabase, {
+      session_id: data.session_id,
+      scanner_id: userId,
+      reason: data.reason,
+      source: data.source ?? "camera",
+      payload_excerpt: data.payload_excerpt ?? null,
+      message: data.message ?? null,
+    });
+    return { ok: true };
+  });
+
+/**
+ * Bulk check-in. Hosts can paste many QR payloads or UUIDs at once. Each
+ * payload runs through the same engine as the single-scan endpoint and gets
+ * its own audit row + per-item result.
+ */
+export const scanAttendanceBulk = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; payloads: string[] }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        payloads: z
+          .array(z.string().min(8).max(500))
+          .min(1)
+          .max(200),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const seen = new Set<string>();
+    const items: Array<{
+      payload: string;
+      reason: string;
+      ok: boolean;
+      already: boolean;
+      name: string | null;
+      message: string | null;
+    }> = [];
+
+    for (const raw of data.payloads) {
+      const payload = raw.trim();
+      if (!payload || seen.has(payload)) continue;
+      seen.add(payload);
+      const result = await runScan(supabase, userId, data.session_id, payload);
+      await writeAudit(supabase, {
+        session_id: data.session_id,
+        scanner_id: userId,
+        reason: result.reason,
+        source: "bulk",
+        participant_id: result.participant_id ?? null,
+        payload_excerpt: payload,
+        message: result.message ?? null,
+      });
+      items.push({
+        payload,
+        reason: result.reason,
+        ok: !!result.ok,
+        already: !!result.already,
+        name:
+          result.participant?.profiles?.display_name ??
+          result.participant?.profiles?.username ??
+          null,
+        message: result.message ?? null,
+      });
+    }
+
+    const ok = items.filter((i) => i.ok && !i.already).length;
+    const already = items.filter((i) => i.already).length;
+    const failed = items.filter((i) => !i.ok).length;
+    return { items, ok, already, failed };
+  });
+
+/**
+ * Host-only attendance list for the session detail page.
+ */
+export const listAttendance = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id, capacity")
+      .eq("id", data.session_id)
+      .single();
+    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+
+    const { data: parts } = await supabase
+      .from("session_participants")
+      .select("id, user_id, status, attended_at, reference_id, joined_at")
+      .eq("session_id", data.session_id);
+
+    const list = parts ?? [];
+    const ids = Array.from(
+      new Set(list.map((p: any) => p.user_id).filter(Boolean)),
+    );
+    const profileMap = ids.length
+      ? await fetchProfilesByIds(supabase, ids as string[])
+      : new Map<string, any>();
+
+    const hydrated = list.map((p: any) => ({
+      ...p,
+      profiles: profileMap.get(p.user_id) ?? null,
+    }));
+    const attended = hydrated
+      .filter((p: any) => p.status === "attended")
+      .sort(
+        (a: any, b: any) =>
+          new Date(b.attended_at ?? 0).getTime() -
+          new Date(a.attended_at ?? 0).getTime(),
+      );
+    const rosterCount = hydrated.filter(
+      (p: any) => p.status === "joined" || p.status === "attended",
+    ).length;
+    return {
+      attended,
+      attended_count: attended.length,
+      roster_count: rosterCount,
+      capacity: sess.capacity ?? null,
+    };
+  });
+
+/**
+ * Host-only CSV export of attendance.
+ */
+export const exportAttendanceCsv = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id, title, start_at")
+      .eq("id", data.session_id)
+      .single();
+    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+
+    const { data: parts } = await supabase
+      .from("session_participants")
+      .select("user_id, status, attended_at, reference_id, joined_at")
+      .eq("session_id", data.session_id)
+      .eq("status", "attended");
+
+    const list = parts ?? [];
+    const ids = Array.from(
+      new Set(list.map((p: any) => p.user_id).filter(Boolean)),
+    );
+    const profileMap = ids.length
+      ? await fetchProfilesByIds(supabase, ids as string[])
+      : new Map<string, any>();
+
+    const esc = (v: any) => {
+      if (v === null || v === undefined) return "";
+      const s = String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const header = [
+      "reference_id",
+      "display_name",
+      "username",
+      "user_id",
+      "attended_at_iso",
+      "joined_at_iso",
+      "status",
+    ];
+    const rows = list
+      .sort(
+        (a: any, b: any) =>
+          new Date(b.attended_at ?? 0).getTime() -
+          new Date(a.attended_at ?? 0).getTime(),
+      )
+      .map((p: any) => {
+        const prof = profileMap.get(p.user_id) ?? {};
+        return [
+          p.reference_id ?? "",
+          prof.display_name ?? "",
+          prof.username ?? "",
+          p.user_id ?? "",
+          p.attended_at ?? "",
+          p.joined_at ?? "",
+          p.status ?? "",
+        ]
+          .map(esc)
+          .join(",");
+      });
+    const csv = [header.join(","), ...rows].join("\n");
+
+    const safeTitle = (sess.title ?? "session")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)+/g, "")
+      .slice(0, 40);
+    const stamp = new Date().toISOString().slice(0, 10);
+    return {
+      csv,
+      filename: `attendance-${safeTitle}-${stamp}.csv`,
+      count: list.length,
+    };
+  });
+
+/**
+ * Host/staff scan audit feed for the session detail page.
+ */
+export const listScanAudit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; limit?: number }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        limit: z.number().int().min(1).max(200).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const limit = data.limit ?? 50;
+    const { data: rows, error } = await supabase
+      .from("scan_audit_log")
+      .select(
+        "id, created_at, reason, source, participant_id, scanner_id, payload_excerpt, message",
+      )
+      .eq("session_id", data.session_id)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error) throw new Error(error.message);
+
+    const ids = Array.from(
+      new Set(
+        (rows ?? [])
+          .flatMap((r: any) => [r.scanner_id, r.participant_id])
+          .filter(Boolean),
+      ),
+    );
+    // participant_id is session_participants.id, not user_id — skip name
+    // hydration for those; just hydrate scanner_id.
+    const scannerIds = Array.from(
+      new Set((rows ?? []).map((r: any) => r.scanner_id).filter(Boolean)),
+    );
+    const profileMap = scannerIds.length
+      ? await fetchProfilesByIds(supabase, scannerIds as string[])
+      : new Map<string, any>();
+    const items = (rows ?? []).map((r: any) => ({
+      ...r,
+      scanner: profileMap.get(r.scanner_id) ?? null,
+    }));
+    return { items, total: items.length, hydrated_ids: ids.length };
   });
