@@ -445,16 +445,49 @@ export function DiscoveryPrefsSheet({
               </div>
             )}
 
+            {/* Inline Undo banner — visible if user reopens sheet during the
+                undo window after a reset. */}
+            <AnimatePresence>
+              {pendingResetSnapshot && open && (
+                <motion.div
+                  key="undo-banner"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  className="flex items-start gap-2 rounded-2xl border border-emerald-core/40 bg-emerald-core/10 p-3 text-[11px] text-emerald-glow"
+                >
+                  <Undo2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-pearl">You just reset your tuned filters</p>
+                    <p className="mt-0.5 text-mist">Restore your previous setup before the window expires.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const s = pendingResetSnapshot?.snap;
+                      if (s) void restorePrefsFromSnapshot(s);
+                    }}
+                    className="rounded-full border border-emerald-core/50 bg-emerald-core/20 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow"
+                  >
+                    Undo
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             {/* Inline save error */}
             <AnimatePresence>
               {saveError && (
                 <motion.div
                   key="save-error"
+                  ref={saveErrorRef as any}
+                  tabIndex={-1}
                   initial={{ opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   role="alert"
-                  className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 text-[11px] text-red-200"
+                  aria-live="assertive"
+                  className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 text-[11px] text-red-200 outline-none ring-2 ring-red-500/30"
                 >
                   <div className="flex items-start gap-2">
                     <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
