@@ -1,0 +1,145 @@
+/**
+ * Regression test — PremiumSessionCard realtime channel hygiene.
+ *
+ * Mounts multiple cards for the same session id, then unmounts them and
+ * swaps session ids, asserting:
+ *  1. Each card creates its own uniquely-named channel (no collision).
+ *  2. Every created channel is `removeChannel`d on unmount.
+ *  3. Changing the session id tears down the old channel and creates a new one.
+ *  4. No throws or unhandled rejections during the lifecycle.
+ */
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, cleanup, act } from "@testing-library/react";
+import React from "react";
+
+type FakeChannel = {
+  name: string;
+  removed: boolean;
+  on: (...a: any[]) => FakeChannel;
+  subscribe: (cb: (status: string) => void) => FakeChannel;
+};
+
+const channels: FakeChannel[] = [];
+
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
+  Link: ({ children, ...rest }: any) =>
+    React.createElement("a", rest, children),
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    channel: (name: string) => {
+      const ch: FakeChannel = {
+        name,
+        removed: false,
+        on(..._args: any[]) {
+          return ch;
+        },
+        subscribe(cb: (status: string) => void) {
+          queueMicrotask(() => cb("SUBSCRIBED"));
+          return ch;
+        },
+      };
+      channels.push(ch);
+      return ch as any;
+    },
+    removeChannel: (ch: FakeChannel) => {
+      ch.removed = true;
+    },
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          eq: async () => ({ count: 1, error: null }),
+        }),
+      }),
+    }),
+  },
+}));
+vi.mock("framer-motion", () => {
+  const passthrough = (tag: string) =>
+    React.forwardRef<HTMLElement, any>(
+      ({ children, whileHover, whileTap, animate, initial, exit, transition, variants, ...rest }, ref) =>
+        React.createElement(tag, { ref, ...rest }, children),
+    );
+  const motion = new Proxy({}, { get: (_t, k: string) => passthrough(k) });
+  return {
+    motion,
+    AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+    useReducedMotion: () => true,
+  };
+});
+
+import { PremiumSessionCard, type PremiumSession } from "@/components/cards/PremiumSessionCard";
+
+const makeSession = (id: string): PremiumSession => ({
+  id,
+  title: `Session ${id}`,
+  start_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+  capacity: 8,
+  joined_count: 2,
+  fee_cents: 0,
+  currency: "MYR",
+  visibility: "public",
+  sports: { name: "Padel", slug: "padel" },
+});
+
+const flush = async () => {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+};
+
+afterEach(() => {
+  cleanup();
+  channels.length = 0;
+});
+
+describe("PremiumSessionCard › realtime channel hygiene", () => {
+  it("mounts multiple cards for the same session without channel collisions or throws", async () => {
+    const s = makeSession("s-multi");
+    const { unmount } = render(
+      <>
+        <PremiumSessionCard s={s} />
+        <PremiumSessionCard s={s} />
+        <PremiumSessionCard s={s} />
+      </>,
+    );
+    await flush();
+
+    // Three distinct channels for the same session id.
+    const sChans = channels.filter((c) => c.name.startsWith("sp:s-multi:"));
+    expect(sChans.length).toBe(3);
+    const unique = new Set(sChans.map((c) => c.name));
+    expect(unique.size).toBe(3);
+
+    unmount();
+    await flush();
+
+    // Every channel cleaned up.
+    for (const c of sChans) expect(c.removed).toBe(true);
+  });
+
+  it("tears down the previous channel when the session id changes", async () => {
+    const Wrapper = ({ id }: { id: string }) => <PremiumSessionCard s={makeSession(id)} />;
+    const { rerender, unmount } = render(<Wrapper id="s-a" />);
+    await flush();
+
+    const firstA = channels.find((c) => c.name.startsWith("sp:s-a:"));
+    expect(firstA).toBeTruthy();
+    expect(firstA!.removed).toBe(false);
+
+    rerender(<Wrapper id="s-b" />);
+    await flush();
+
+    // Old channel is removed, new one created for the new session id.
+    expect(firstA!.removed).toBe(true);
+    const firstB = channels.find((c) => c.name.startsWith("sp:s-b:"));
+    expect(firstB).toBeTruthy();
+    expect(firstB!.removed).toBe(false);
+
+    unmount();
+    await flush();
+    expect(firstB!.removed).toBe(true);
+  });
+});
