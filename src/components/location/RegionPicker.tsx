@@ -44,6 +44,7 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
 
   const resolveLocation = useServerFn(resolveLocationFn);
   const getMyRegion = useServerFn(getMyRegionFn);
+  const persistRegion = useServerFn(setRegionFn);
 
   // IP country (server-side) — best-effort, never blocking.
   const { data: ipData } = useQuery({
