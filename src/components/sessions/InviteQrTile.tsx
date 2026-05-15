@@ -34,9 +34,18 @@ export function InviteQrTile({ url, state, size = 132, label }: Props) {
     }).catch(() => {});
   }, [url, size, inactive]);
 
+  const tooltip = inactive
+    ? state === "expired"
+      ? "This QR is expired. The server will reject any scan — request a fresh link from the host."
+      : "This QR has been revoked. The server will reject any scan — request a fresh link from the host."
+    : "Scan to join. The server re-checks validity at redemption time.";
+
   return (
-    <div className="relative">
+    <div className="relative" title={tooltip}>
       <div
+        data-testid="invite-qr-frame"
+        data-state={state}
+        data-inactive={inactive ? "true" : "false"}
         className={`relative grid place-items-center rounded-2xl border p-2.5 transition-all ${
           inactive
             ? "border-mist/20 bg-mist/5"
@@ -47,19 +56,27 @@ export function InviteQrTile({ url, state, size = 132, label }: Props) {
           ref={canvasRef}
           width={size}
           height={size}
+          data-testid="invite-qr-canvas"
           className={`rounded-lg transition-all ${
             inactive ? "opacity-40 blur-[1.5px] grayscale" : ""
           }`}
           aria-label={label ?? "Invite QR code"}
+          aria-disabled={inactive}
+          role="img"
         />
         {inactive && (
           <div
-            aria-hidden
+            data-testid="invite-qr-inactive-overlay"
+            role="status"
+            aria-live="polite"
             className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center rounded-2xl bg-background/70 backdrop-blur-[1px]"
           >
             <Lock className="h-4 w-4 text-rose-300" />
             <span className="mt-1 text-[8.5px] font-black uppercase tracking-[0.28em] text-rose-300">
               {state === "expired" ? "Expired" : "Revoked"}
+            </span>
+            <span className="sr-only">
+              This invite QR is {state}. The server will refuse to redeem it.
             </span>
           </div>
         )}
@@ -76,6 +93,11 @@ export function InviteQrTile({ url, state, size = 132, label }: Props) {
           }`}
         >
           {label}
+        </p>
+      )}
+      {inactive && (
+        <p className="mt-1 text-center text-[9px] leading-tight text-mist/70">
+          Disabled — server enforces validity at redeem time
         </p>
       )}
     </div>

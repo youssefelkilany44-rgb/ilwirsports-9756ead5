@@ -566,12 +566,18 @@ export const listSessionInvites = createServerFn({ method: "POST" })
     const { supabase } = context as any;
     const { data: rows, error } = await supabase
       .from("session_invites")
-      .select("id, token, invited_user_id, expires_at, revoked_at, used_count, created_at")
+      .select(
+        "id, token, invited_user_id, expires_at, revoked_at, revoked_by, last_used_at, used_count, created_at, created_by",
+      )
       .eq("session_id", data.session_id)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     const userIds = Array.from(
-      new Set((rows ?? []).map((r: any) => r.invited_user_id).filter(Boolean)),
+      new Set(
+        (rows ?? []).flatMap((r: any) =>
+          [r.invited_user_id, r.created_by, r.revoked_by].filter(Boolean),
+        ),
+      ),
     );
     let profilesById: Record<string, any> = {};
     if (userIds.length) {
@@ -584,6 +590,8 @@ export const listSessionInvites = createServerFn({ method: "POST" })
     return (rows ?? []).map((r: any) => ({
       ...r,
       profiles: r.invited_user_id ? profilesById[r.invited_user_id] ?? null : null,
+      creator: r.created_by ? profilesById[r.created_by] ?? null : null,
+      revoker: r.revoked_by ? profilesById[r.revoked_by] ?? null : null,
     }));
   });
 
@@ -592,8 +600,6 @@ export const revokeSessionInvite = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    // Defense-in-depth: enforce host even if a caller bypasses the UI.
-    // Look up the invite's session and verify the caller is its host.
     const { data: inv, error: lookupErr } = await supabase
       .from("session_invites")
       .select("session_id, sessions:session_id(host_id)")
@@ -607,7 +613,7 @@ export const revokeSessionInvite = createServerFn({ method: "POST" })
     }
     const { error } = await supabase
       .from("session_invites")
-      .update({ revoked_at: new Date().toISOString() })
+      .update({ revoked_at: new Date().toISOString(), revoked_by: userId })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };

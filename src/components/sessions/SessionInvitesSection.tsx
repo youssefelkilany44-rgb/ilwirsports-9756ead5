@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
@@ -28,7 +28,9 @@ import { evaluateInviteState } from "@/lib/session-access";
 import { shareInviteToWhatsApp, type InviteImageInput } from "@/lib/invite-image";
 import { InviteQrTile } from "@/components/sessions/InviteQrTile";
 import { InviteSharePreviewModal } from "@/components/sessions/InviteSharePreviewModal";
+import { InviteActivityFeed } from "@/components/sessions/InviteActivityFeed";
 import { supabase } from "@/integrations/supabase/client";
+import { copyTextWithFallback } from "@/lib/clipboard";
 
 type SessionMini = {
   title?: string | null;
@@ -256,11 +258,15 @@ export function SessionInvitesSection({
       });
       const url = inviteUrl(inv.token);
       const { full } = buildAiInviteText(session ?? {}, url, hashStr(inv.token ?? inv.id));
-      try {
-        await navigator.clipboard.writeText(full);
-        toast.success("Invite copied — ready to share");
-      } catch {
-        toast.success("Invite created");
+      const ok = await copyTextWithFallback(full);
+      if (ok) {
+        toast.success("Invite copied — ready to share", {
+          description: "AI caption + deep link are on your clipboard.",
+        });
+      } else {
+        toast.success("Invite created", {
+          description: "Tap Copy to retry copying the invitation text.",
+        });
       }
       flashPulse(inv.id);
       refetch();
@@ -274,12 +280,17 @@ export function SessionInvitesSection({
   async function copyRich(inv: any) {
     const url = inviteUrl(inv.token);
     const { full } = buildAiInviteText(session ?? {}, url, hashStr(inv.token ?? inv.id));
-    try {
-      await navigator.clipboard.writeText(full);
-      toast.success("Invitation copied");
+    const ok = await copyTextWithFallback(full);
+    if (ok) {
+      toast.success("Invitation copied", {
+        description: "AI caption + deep link copied to clipboard.",
+      });
       flashPulse(inv.id);
-    } catch {
-      toast.error("Could not copy");
+    } else {
+      toast.error("Clipboard blocked — long-press the link to copy manually", {
+        description: full.split("\n").slice(-1)[0],
+        duration: 8000,
+      });
     }
   }
 
@@ -346,8 +357,14 @@ export function SessionInvitesSection({
     setActionBusy(id);
     try {
       await revokeFn({ data: { id } });
-      toast.success("Invite revoked");
+      toast.success("Invite revoked", {
+        description: "QR is now disabled and the server will refuse it.",
+      });
       qc.invalidateQueries({ queryKey: ["session-invites", sessionId] });
+      // Real-time: refresh viewers' access state + participant gates.
+      qc.invalidateQueries({ queryKey: ["session-access-state", sessionId] });
+      qc.invalidateQueries({ queryKey: ["session-access-requests", sessionId] });
+      qc.invalidateQueries({ queryKey: ["session", sessionId] });
     } catch (e: any) {
       toast.error(e.message);
     } finally {
@@ -374,23 +391,65 @@ export function SessionInvitesSection({
           url,
           hashStr(fresh.token ?? fresh.id),
         );
-        try {
-          await navigator.clipboard.writeText(full);
-          toast.success("Fresh invite copied");
-        } catch {
-          toast.success("Invite refreshed");
-        }
+        const ok = await copyTextWithFallback(full);
+        toast.success(ok ? "Fresh invite copied" : "Invite refreshed", {
+          description: ok
+            ? "New deep link is on your clipboard."
+            : "Tap Copy on the new link if your browser blocked clipboard access.",
+        });
         flashPulse(fresh.id);
       } else {
         toast.success("Invite refreshed");
       }
       refetch();
+      qc.invalidateQueries({ queryKey: ["session-access-state", sessionId] });
     } catch (e: any) {
       toast.error(e.message);
     } finally {
       setActionBusy(null);
     }
   }
+
+  /* ───── Real-time refresh ─────
+   * 1. Subscribe to session_invites changes (revoke/refresh from another tab
+   *    or the host's other device) and invalidate viewer access + list.
+   * 2. Tick-based: when an active invite passes its expires_at, invalidate
+   *    list + access state so the Join CTA updates without a reload.
+   */
+  useEffect(() => {
+    if (!isHost) return;
+    const ch = supabase
+      .channel(`session_invites:${sessionId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "session_invites", filter: `session_id=eq.${sessionId}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ["session-invites", sessionId] });
+          qc.invalidateQueries({ queryKey: ["session-access-state", sessionId] });
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [isHost, sessionId, qc]);
+
+  const lastExpiredRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const justExpired: string[] = [];
+    for (const i of (invites as any[]) ?? []) {
+      if (!i.expires_at || i.revoked_at) continue;
+      const ms = new Date(i.expires_at).getTime() - now;
+      if (ms <= 0 && !lastExpiredRef.current.has(i.id)) {
+        lastExpiredRef.current.add(i.id);
+        justExpired.push(i.id);
+      }
+    }
+    if (justExpired.length) {
+      qc.invalidateQueries({ queryKey: ["session-access-state", sessionId] });
+      qc.invalidateQueries({ queryKey: ["session-invites", sessionId] });
+    }
+  }, [now, invites, qc, sessionId]);
 
   /* ───── Analytics summary ───── */
   const list = invites as any[];
@@ -583,6 +642,8 @@ export function SessionInvitesSection({
                       />
                     )}
                   </div>
+
+                  <InviteActivityFeed invite={inv} now={now} />
 
                   {/* Action row */}
                   {isActive && isLink && (

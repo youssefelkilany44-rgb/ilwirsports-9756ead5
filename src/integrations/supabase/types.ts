@@ -2321,7 +2321,9 @@ export type Database = {
           expires_at: string | null
           id: string
           invited_user_id: string | null
+          last_used_at: string | null
           revoked_at: string | null
+          revoked_by: string | null
           session_id: string
           token: string | null
           used_count: number
@@ -2332,7 +2334,9 @@ export type Database = {
           expires_at?: string | null
           id?: string
           invited_user_id?: string | null
+          last_used_at?: string | null
           revoked_at?: string | null
+          revoked_by?: string | null
           session_id: string
           token?: string | null
           used_count?: number
@@ -2343,7 +2347,9 @@ export type Database = {
           expires_at?: string | null
           id?: string
           invited_user_id?: string | null
+          last_used_at?: string | null
           revoked_at?: string | null
+          revoked_by?: string | null
           session_id?: string
           token?: string | null
           used_count?: number
