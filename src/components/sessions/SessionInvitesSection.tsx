@@ -656,6 +656,17 @@ export function SessionInvitesSection({
         </ul>
       )}
     </section>
+    {previewState && (
+      <InviteSharePreviewModal
+        open
+        onClose={() => setPreviewState(null)}
+        onConfirm={confirmShare}
+        input={previewState.input}
+        caption={previewState.caption}
+        desktop={isDesktopUA()}
+      />
+    )}
+    </>
   );
 }
 
