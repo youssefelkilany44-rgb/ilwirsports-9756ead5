@@ -731,6 +731,11 @@ function PaymentRow({
   onMarkReviewed,
   analyzing,
   onOpenThread,
+  onBlock,
+  onRemove,
+  onReinstate,
+  onRevokeQr,
+  onConfirmVenue,
 }: {
   row: any;
   fee?: number;
@@ -744,6 +749,11 @@ function PaymentRow({
   onMarkReviewed: () => void;
   analyzing: boolean;
   onOpenThread: () => void;
+  onBlock: () => void;
+  onRemove: () => void;
+  onReinstate: () => void;
+  onRevokeQr: () => void;
+  onConfirmVenue: () => void;
 }) {
   const profile = row.profiles ?? null;
   const displayName =
@@ -755,6 +765,10 @@ function PaymentRow({
   const initial = (displayName || "?")[0]?.toUpperCase() || "?";
   const profileMissing = !profile;
   const isUpload = row.method === "upload";
+  const isVenue = row.method === "venue";
+  const moderation: "active" | "blocked" | "removed" =
+    (row.moderation_status as any) ?? "active";
+  const isModerated = moderation !== "active";
   const suspicious = isSuspicious(row, fee, hashCounts);
   const amount = row.amount_cents != null ? (row.amount_cents / 100).toFixed(2) : null;
   const isPending = row.status === "pending" || row.status === "reupload_requested";
