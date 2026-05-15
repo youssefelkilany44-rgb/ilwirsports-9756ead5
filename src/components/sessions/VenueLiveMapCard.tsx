@@ -100,6 +100,15 @@ export function VenueLiveMapCard({
     staleTime: 60_000,
   });
 
+  // ── Amenities (real OSM, only fetched in Barakah mode) ───────────
+  const fetchAmenities = useServerFn(getVenueAmenitiesFn);
+  const amenities = useQuery({
+    queryKey: ["venue-amenities", lat, lng, barakahMode],
+    enabled: hasVenue && barakahMode,
+    queryFn: () => fetchAmenities({ data: { lat: lat!, lng: lng! } }),
+    staleTime: 24 * 60 * 60_000,
+  });
+
   // ── Map lifecycle ────────────────────────────────────────────────
   useEffect(() => {
     if (typeof window === "undefined" || !wrapRef.current || !hasVenue) return;
