@@ -99,24 +99,24 @@ function HomeFallback({ error, reset }: { error: Error; reset: () => void }) {
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[85vh] w-[calc(100vw-2rem)] max-w-lg flex-col overflow-hidden p-0">
+          <DialogHeader className="shrink-0 border-b border-border px-5 py-3">
             <DialogTitle>Error details</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3 text-[12px]">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 text-[12px]">
             <div>
               <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Message</p>
               <p className="mt-1 break-words font-mono text-pearl">{error.message}</p>
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Stack trace</p>
-              <pre className="mt-1 max-h-64 overflow-auto rounded-md border border-border bg-graphite/60 p-2 font-mono text-[10px] text-mist">
+              <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-border bg-graphite/60 p-2 font-mono text-[10px] text-mist">
                 {error.stack ?? "no stack available"}
               </pre>
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Report context</p>
-              <pre className="mt-1 max-h-32 overflow-auto rounded-md border border-border bg-graphite/60 p-2 font-mono text-[10px] text-mist">
+              <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-border bg-graphite/60 p-2 font-mono text-[10px] text-mist">
                 {JSON.stringify({ source: "home-feed", ...ctx }, null, 2)}
               </pre>
             </div>
