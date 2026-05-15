@@ -53,12 +53,18 @@ function sanitize(input: unknown) {
     : [];
   const bandsSafe = bands.length ? bands : ["evening"];
   const barakah = !!x.barakah_mode;
+  const energyRaw = typeof x.session_energy === "string" ? x.session_energy : "balanced";
+  const energy = ["casual", "balanced", "competitive"].includes(energyRaw) ? energyRaw : "balanced";
+  const posRaw = typeof x.preferred_position === "string" ? x.preferred_position : null;
+  const position = posRaw && /^[A-Za-z]{1,8}$/.test(posRaw) ? posRaw : null;
   return {
     favorite_sport_ids: fav,
     skill_level: skillSafe,
     preferred_distance_km: distance,
     preferred_time_bands: bandsSafe,
     barakah_mode: barakah,
+    session_energy: energy,
+    preferred_position: position,
   };
 }
 

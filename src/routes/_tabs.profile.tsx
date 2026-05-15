@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { getIdentity, getAiIdentityPlan, getPlanCompletions, togglePlanItem, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { cn } from "@/lib/utils";
+import { PlayerCard } from "@/components/profile/PlayerCard";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined:   { label: "Joined a session", icon: Calendar, tone: "emerald" },
@@ -205,7 +206,19 @@ function ProfilePage() {
         </motion.div>
       </section>
 
-      {/* ============ Stat strip ============ */}
+      {/* ============ Luxury Player Card (AI insights) ============ */}
+      <PlayerCard
+        name={profile?.display_name ?? profile?.username ?? "ILWIR Athlete"}
+        avatarUrl={profile?.avatar_url}
+        initial={initial}
+        level={id?.level ?? 1}
+        sport={(data as any)?.topSport ?? null}
+        position={(data as any)?.position ?? null}
+        attendancePct={id?.consistency ?? 0}
+        energy={(data as any)?.energy ?? null}
+      />
+
+
       <section className="mx-5 mt-4 grid grid-cols-4 gap-2">
         {[
           { l: "Sessions", v: stats?.sessions ?? 0, tone: "emerald" as const, Icon: Calendar },
