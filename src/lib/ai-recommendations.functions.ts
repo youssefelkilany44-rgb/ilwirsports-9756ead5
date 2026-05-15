@@ -27,6 +27,13 @@ const CandidateSchema = z.object({
   min_skill: z.string().nullable().optional(),
   fee_cents: z.number().nullable().optional(),
   friends_joined: z.number().nullable().optional(),
+  // Deterministic facts forwarded from the client so the model can't
+  // hallucinate weekday / time band / distance copy.
+  weekday: z.string().nullable().optional(),
+  time_band: z.string().nullable().optional(),
+  is_today: z.boolean().nullable().optional(),
+  is_tomorrow: z.boolean().nullable().optional(),
+  distance_bucket: z.string().nullable().optional(),
 });
 
 const InputSchema = z.object({
@@ -87,15 +94,20 @@ export const getAiRecommendations = createServerFn({ method: "POST" })
       .map((s: any) => ({ title: s.title, sport: s.sports?.name }));
     const prefs = prefsRes.data ?? null;
 
-    const systemPrompt = `You are the personalization engine for a sports community app.
-Rank upcoming sessions by how well they match this player. Favor:
-- sports they actually play (history + favorites)
-- start times near their usual play windows
-- nearby venues (low distance_km)
-- sessions where friends have joined
-- sessions filling up (urgency) but not full
-- skill match
-Return EXACTLY 5 picks unless fewer candidates exist. The "reason" must be a single short, exciting sentence (max 90 chars), human-toned, no emojis, that explains the pick.`;
+    const systemPrompt = `You are the personalization caption writer for a sports community app.
+
+CRITICAL RULES — backend data is the ONLY source of truth:
+- NEVER invent or rephrase the weekday. If you mention a day, use the candidate's "weekday" field exactly.
+- NEVER invent the time band. Only use "morning", "afternoon", "evening", or "late night" if it matches "time_band".
+- NEVER say "today" unless is_today=true. NEVER say "tonight" unless is_today=true AND time_band is "evening" or "late_night". NEVER say "tomorrow" unless is_tomorrow=true.
+- NEVER say "nearby" or "near you" unless distance_bucket is "close" or "nearby".
+- NEVER claim a friend/teammate count higher than friends_joined.
+- NEVER invent venue, sport, or capacity numbers.
+- If you can't write a caption that obeys these rules, set "reason" to an empty string for that pick.
+
+Rank candidates by fit (favorite sport, time band match, low distance, friends_joined, urgency from spots_left, skill match). Return up to 5 picks.
+
+The "reason" must be one short, human-toned sentence (max 90 chars), no emojis. Prefer phrasing that surfaces the matched signal: "Your usual <sport> session", "<N> teammates joined", "Only <N> spots left", "Matches your <weekday> <time_band> window".`;
 
     const userPayload = {
       now_iso: new Date().toISOString(),

@@ -26,7 +26,12 @@ import { getDiscoveryFeed } from "@/lib/discovery.functions";
 import { getAiRecommendations } from "@/lib/ai-recommendations.functions";
 import { getMySportPrefs } from "@/lib/sport-prefs.functions";
 import { buildRails, type DiscoverySession } from "@/lib/discovery";
-import { haversine } from "@/lib/geo";
+import {
+  filterSessionsByPrefs,
+  getSessionFacts,
+  isReasonConsistent,
+  deterministicReason,
+} from "@/lib/recommendation-text";
 import { useGeoStore } from "@/lib/geo";
 import {
   CheckCircle2,
@@ -706,30 +711,50 @@ function DiscoveryFeed() {
     placeholderData: (prev) => prev,
   });
 
-  const sessions = ((data?.sessions ?? []) as DiscoverySession[]);
+  const sessionsRaw = ((data?.sessions ?? []) as DiscoverySession[]);
   const geo = data?.geo ?? null;
-  const joinedCounts = data?.joinedCounts ?? {};
-  const friendsJoined = data?.friendsJoined ?? {};
+  const joinedCounts = (data?.joinedCounts ?? {}) as Record<string, number>;
+  const friendsJoined = (data?.friendsJoined ?? {}) as Record<string, number>;
+  const effectivePrefs = prefsData?.prefs ?? data?.prefs ?? null;
+  const radiusKm = Number(effectivePrefs?.preferred_distance_km ?? 0) || 0;
 
-  // Build compact candidate payload for AI (top 30 nearest/soonest).
+  // STEP 1 — deterministic backend filter. Distance / sport / skill / time
+  // band / capacity are enforced here; AI never overrides them.
+  const sessions = filterSessionsByPrefs(sessionsRaw, {
+    prefs: effectivePrefs,
+    geo,
+    joinedCounts,
+  });
+
+  // STEP 2 — build the AI candidate payload from the FILTERED list, with
+  // deterministic facts attached so the model can't hallucinate weekday,
+  // time band, distance, or "today" claims.
+  const now = new Date();
   const candidates = sessions.slice(0, 30).map((s) => {
-    const joined = (joinedCounts as any)[s.id] ?? 0;
-    const distance =
-      geo && s.lat != null && s.lng != null
-        ? Number(haversine(geo.lat, geo.lng, s.lat, s.lng).toFixed(1))
-        : null;
+    const f = getSessionFacts(s, {
+      now,
+      geo,
+      radiusKm: radiusKm || 25,
+      joined: joinedCounts[s.id] ?? 0,
+      friendsJoined: friendsJoined[s.id] ?? 0,
+    });
     return {
       id: s.id,
       title: s.title ?? null,
-      sport: s.sports?.name ?? null,
+      sport: f.sport,
       start_at: s.start_at,
-      venue: s.venue_name ?? null,
-      distance_km: distance,
-      spots_left: s.capacity ? Math.max(0, s.capacity - joined) : null,
+      venue: f.venue,
+      distance_km: f.distanceKm,
+      spots_left: f.spotsLeft,
       capacity: s.capacity ?? null,
       min_skill: s.min_skill ?? null,
       fee_cents: s.fee_cents ?? null,
-      friends_joined: (friendsJoined as any)[s.id] ?? 0,
+      friends_joined: f.friendsJoined,
+      weekday: f.weekday,
+      time_band: f.timeBand,
+      is_today: f.isToday,
+      is_tomorrow: f.isTomorrow,
+      distance_bucket: f.distanceBucket,
     };
   });
 
@@ -752,29 +777,69 @@ function DiscoveryFeed() {
 
   if (!data) return null;
   if (sessions.length === 0) {
+    const noResultsCopy = sessionsRaw.length > 0
+      ? "No sessions match your tuned filters yet."
+      : "No upcoming sessions yet — be the first to host.";
     return (
       <div className="mx-5 mt-6 rounded-3xl border border-border bg-card p-6 text-center">
-        <p className="text-sm text-mist">No upcoming sessions yet — be the first to host.</p>
-        <Link
-          to="/sessions/new"
-          className="mt-3 inline-flex rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
-        >
-          Host a session
-        </Link>
+        <p className="text-sm text-mist">{noResultsCopy}</p>
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
+          {sessionsRaw.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setPrefsOpen(true)}
+              className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+            >
+              Adjust filters
+            </button>
+          )}
+          <Link
+            to="/sessions/new"
+            className="rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+          >
+            Host a session
+          </Link>
+        </div>
       </div>
     );
   }
   const rails = buildRails(sessions, {
-    now: new Date(),
+    now,
     geo: data.geo ?? null,
     area: data.area ?? null,
-    prefs: data.prefs ?? null,
-    joinedCounts: new Map(Object.entries(data.joinedCounts ?? {})),
-    friendsJoined: new Map(Object.entries(data.friendsJoined ?? {})),
+    prefs: effectivePrefs,
+    joinedCounts: new Map(Object.entries(joinedCounts)),
+    friendsJoined: new Map(Object.entries(friendsJoined)),
     viewVelocity: new Map(Object.entries(data.viewVelocity ?? {})),
     prayerStreak: (data as any).prayerStreak ?? 0,
   });
-  const aiPicks = aiData?.recommendations ?? [];
+
+  // STEP 3 — validate AI captions against the real session facts. Anything
+  // that contradicts weekday / time / today / nearby / friend count is
+  // replaced with a deterministic caption built from backend truth.
+  const factsById = new Map(
+    sessions.map((s) => [
+      s.id,
+      getSessionFacts(s, {
+        now,
+        geo,
+        radiusKm: radiusKm || 25,
+        joined: joinedCounts[s.id] ?? 0,
+        friendsJoined: friendsJoined[s.id] ?? 0,
+      }),
+    ]),
+  );
+  const aiPicks = (aiData?.recommendations ?? [])
+    .map((p) => {
+      const f = factsById.get(p.sessionId);
+      if (!f) return null;
+      const reason =
+        p.reason && isReasonConsistent(p.reason, f)
+          ? p.reason
+          : deterministicReason(f);
+      return { sessionId: p.sessionId, reason };
+    })
+    .filter((p): p is { sessionId: string; reason: string } => Boolean(p));
   const friendsPerSession = (data as any).friendsPerSession ?? {};
   return (
     <>
