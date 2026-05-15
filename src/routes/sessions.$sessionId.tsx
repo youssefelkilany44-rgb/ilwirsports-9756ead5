@@ -58,7 +58,6 @@ import { CinematicPaymentStage } from "@/components/sessions/CinematicPaymentSta
 import { AwaitingApprovalCard } from "@/components/sessions/AwaitingApprovalCard";
 import { ApprovalCelebration } from "@/components/sessions/ApprovalCelebration";
 import { getMyPayment } from "@/lib/payments-flow.functions";
-import { getMySessionAccessState } from "@/lib/sessions.functions";
 import { JoinConfirmationScene } from "@/components/sessions/JoinConfirmationScene";
 import { useSessionMotivations } from "@/hooks/use-session-motivations";
 import { track } from "@/lib/analytics";
