@@ -13,6 +13,103 @@ import { toast } from "sonner";
 import { track, trackOnce } from "@/lib/analytics";
 import { haptic } from "@/lib/haptics";
 import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
+import { AvatarCropModal } from "@/components/onboarding/AvatarCropModal";
+
+/* ============================================================
+ * Resume persistence: serialize {step, picked, avatarPreview}
+ * to localStorage so leaving + returning restores the same step
+ * with restored state. Cleared on successful completion.
+ * ============================================================ */
+const RESUME_KEY = "ilwir.onboarding.state.v2";
+type ResumeState = {
+  step: number;
+  picked: {
+    sports: string[];
+    skill: string;
+    position: string;
+    positionSport: string;
+    size: string;
+  };
+  avatarPreview: string | null;
+};
+function loadResumeState(): ResumeState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(RESUME_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ResumeState>;
+    if (typeof parsed.step !== "number") return null;
+    const p = parsed.picked ?? ({} as ResumeState["picked"]);
+    return {
+      step: Math.max(0, Math.min(4, parsed.step)),
+      picked: {
+        sports: Array.isArray(p.sports) ? p.sports.filter((x) => typeof x === "string") : [],
+        skill: typeof p.skill === "string" ? p.skill : "",
+        position: typeof p.position === "string" ? p.position : "",
+        positionSport: typeof p.positionSport === "string" ? p.positionSport : "",
+        size: typeof p.size === "string" ? p.size : "",
+      },
+      avatarPreview: typeof parsed.avatarPreview === "string" ? parsed.avatarPreview : null,
+    };
+  } catch {
+    return null;
+  }
+}
+function clearResumeState() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(RESUME_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+async function dataUrlToFile(dataUrl: string, name = "avatar.jpg"): Promise<File | null> {
+  try {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    return new File([blob], name, { type: blob.type || "image/jpeg" });
+  } catch {
+    return null;
+  }
+}
+
+/* ============================================================
+ * Skill-aware insight selector — extends the static per-sport
+ * pool with variants by chosen skill tier. Hot-path: zero cost,
+ * runs locally; the AI Gateway is reserved for the player-card
+ * archetype copy at the end of onboarding.
+ * ============================================================ */
+function getSportInsight(sport: string, skill: string): string | undefined {
+  const tieredInsights: Record<string, Partial<Record<string, string>>> = {
+    Football: {
+      beginner: "Beginner pickup runs every weekend.",
+      intermediate: "Active evening 7-a-side leagues.",
+      advanced: "Competitive 11v11 nights near you.",
+      pro: "Elite trial sessions trending up.",
+    },
+    Futsal: {
+      beginner: "Indoor learner courts after Isha.",
+      intermediate: "Fastest growing indoor scene.",
+      advanced: "High-tempo PRO nights weekly.",
+      pro: "Tournament-grade futsal circuits live.",
+    },
+    Basketball: {
+      beginner: "Casual hoops sessions every weekend.",
+      intermediate: "Active urban courts in your city.",
+      advanced: "Competitive 5v5 runs after Maghrib.",
+      pro: "Elite scrimmages trending nearby.",
+    },
+    Padel: {
+      beginner: "Beginner-friendly clubs opening up.",
+      intermediate: "Premium clubs trending up.",
+      advanced: "Competitive doubles every weekend.",
+      pro: "PRO-tier tournaments in your region.",
+    },
+  };
+  const tier = tieredInsights[sport]?.[skill];
+  if (tier) return tier;
+  return sportInsights[sport];
+}
 
 export const Route = createFileRoute("/onboarding")({
   beforeLoad: async () => {
@@ -201,7 +298,12 @@ function deriveArchetype(sport: string, skill: string, position: string): string
 
 function OnboardingPage() {
   const navigate = useNavigate();
-  const [step, setStep] = useState(0);
+  // Hydrate from localStorage on first render so coming back lands the user
+  // on the same step with their selections + avatar preview intact.
+  const resumed = useRef<ResumeState | null>(
+    typeof window !== "undefined" ? loadResumeState() : null,
+  );
+  const [step, setStep] = useState<number>(resumed.current?.step ?? 0);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<{
     sports: string[];
@@ -209,15 +311,49 @@ function OnboardingPage() {
     position: string;
     positionSport: string;
     size: string;
-  }>({ sports: [], skill: "", position: "", positionSport: "", size: "" });
+  }>(
+    (resumed.current?.picked as {
+      sports: string[];
+      skill: typeof skills[number] | "";
+      position: string;
+      positionSport: string;
+      size: string;
+    }) ?? { sports: [], skill: "", position: "", positionSport: "", size: "" },
+  );
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(
+    resumed.current?.avatarPreview ?? null,
+  );
   const [avatarBusy, setAvatarBusy] = useState(false);
+  // Pending file awaiting crop (Step 4).
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   // Rotating welcome tagline (Step 0) — picked once per session for stability.
   const welcomeTagline = useMemo(
     () => welcomeTaglines[Math.floor(Math.random() * welcomeTaglines.length)],
     [],
   );
+
+  // Resume persistence — write whenever core state changes.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const payload: ResumeState = { step, picked, avatarPreview };
+      window.localStorage.setItem(RESUME_KEY, JSON.stringify(payload));
+    } catch {
+      /* ignore quota / privacy mode */
+    }
+  }, [step, picked, avatarPreview]);
+
+  // If we restored an avatar preview from a previous session, rebuild a File
+  // from the data URL so the upload at finish() still has bytes to send.
+  useEffect(() => {
+    if (avatarPreview && !avatarFile) {
+      dataUrlToFile(avatarPreview).then((f) => {
+        if (f) setAvatarFile(f);
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Per-sport dedupe so rapid double-taps don't double-fire the same event.
   const sportEventGuard = useRef<Map<string, number>>(new Map());
@@ -408,6 +544,7 @@ function OnboardingPage() {
         ...completedProps,
         already_onboarded: true,
       });
+      clearResumeState();
       setBusy(false);
       navigate({ to: "/" });
       return;
@@ -485,6 +622,7 @@ function OnboardingPage() {
     // Drop server-side profile cache so payments/participant lists pick up
     // the freshly-onboarded display name and avatar without TTL delay.
     notifyProfileUpdated({ data: {} }).catch(() => {});
+    clearResumeState();
     toast.success("Bismillah — welcome to ILWIR.");
     navigate({ to: "/" });
   };
@@ -622,7 +760,7 @@ function OnboardingPage() {
                       selected={picked.sports.includes(s.name)}
                       onToggle={() => toggleSport(s.name)}
                       index={i}
-                      insight={sportInsights[s.name]}
+                      insight={getSportInsight(s.name, picked.skill)}
                     />
                   ))}
                 </div>
@@ -689,21 +827,11 @@ function OnboardingPage() {
                   busy={avatarBusy}
                   fallbackLetter={"A"}
                   sportTint={picked.sports[0] ?? null}
-                  onPick={async (file: File) => {
-                    setAvatarBusy(true);
-                    try {
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        setAvatarPreview(reader.result as string);
-                        setAvatarBusy(false);
-                      };
-                      reader.onerror = () => setAvatarBusy(false);
-                      reader.readAsDataURL(file);
-                      setAvatarFile(file);
-                      track("onboarding_avatar_selected", { size: file.size });
-                    } catch {
-                      setAvatarBusy(false);
-                    }
+                  onPick={(file: File) => {
+                    // Open the crop modal — we only commit preview + file
+                    // after the user confirms framing.
+                    setPendingCropFile(file);
+                    track("onboarding_avatar_selected", { size: file.size });
                   }}
                   onClear={() => {
                     setAvatarFile(null);
@@ -772,6 +900,21 @@ function OnboardingPage() {
           )}
         </div>
       </main>
+
+      {/* Avatar crop modal — square frame, zoom + drag, 512×512 JPEG output. */}
+      <AvatarCropModal
+        file={pendingCropFile}
+        ringFrom={sportsList.find((s) => s.name === picked.sports[0])?.from ?? "#10b981"}
+        ringTo={sportsList.find((s) => s.name === picked.sports[0])?.to ?? "#fbbf24"}
+        onCancel={() => setPendingCropFile(null)}
+        onConfirm={(blob, dataUrl) => {
+          const cropped = new File([blob], "avatar-cropped.jpg", { type: "image/jpeg" });
+          setAvatarFile(cropped);
+          setAvatarPreview(dataUrl);
+          setPendingCropFile(null);
+          track("onboarding_avatar_cropped", { size: cropped.size });
+        }}
+      />
     </div>
   );
 }
@@ -952,6 +1095,23 @@ function SportTile({
         <span className="mt-0.5 block text-[11px] leading-snug text-mist">
           {sport.desc}
         </span>
+        {/* Hybrid AI insight — appears once selected; tier-aware via getSportInsight. */}
+        <AnimatePresence>
+          {selected && insight && (
+            <motion.span
+              key={insight}
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3 }}
+              className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-gold/30 bg-gold/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-gradient-gold"
+              style={{ textShadow: `0 0 12px ${sport.from}55` }}
+            >
+              <span aria-hidden>✦</span>
+              {insight}
+            </motion.span>
+          )}
+        </AnimatePresence>
       </span>
     </motion.button>
   );
@@ -1936,11 +2096,48 @@ function Step3PositionsBlock({
         )}
       </AnimatePresence>
 
+      {/* Smart sport chips — reflect Step 2 sport selections; tapping a chip
+          scrolls to that sport's position block so multi-sport users move fast. */}
+      {pickedSports.length > 0 && (
+        <div className="-mx-1 mb-4 flex flex-wrap gap-1.5 px-1">
+          {pickedSports.map((s) => {
+            const meta = sportsList.find((x) => x.name === s);
+            const active = pickedPositionSport === s;
+            return (
+              <button
+                key={s}
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById(`pos-block-${s}`);
+                  el?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] transition",
+                  active
+                    ? "border-transparent text-pearl"
+                    : "border-border bg-card/60 text-mist hover:border-emerald-core/40",
+                )}
+                style={
+                  active && meta
+                    ? {
+                        backgroundImage: `linear-gradient(135deg, ${meta.from}33, ${meta.to}55)`,
+                        boxShadow: `0 0 0 1px ${meta.from}66, 0 6px 16px -8px ${meta.to}99`,
+                      }
+                    : undefined
+                }
+              >
+                {meta?.emoji ?? "✦"} {s}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className="space-y-5">
         {sports.map((sport) => {
           const positions = sportPositions[sport] ?? sportPositions.Football;
           return (
-            <div key={sport}>
+            <div key={sport} id={`pos-block-${sport}`}>
               <div className="mb-2 flex items-center gap-2">
                 <span className="font-display text-xs font-bold uppercase tracking-[0.22em] text-emerald-glow">
                   {sport}
