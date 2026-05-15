@@ -27,7 +27,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { createSession } from "@/lib/sessions.functions";
 import { decodeQrFromFile, isAllowedImage } from "@/lib/payment-image-utils";
 import { ShieldCheck } from "lucide-react";
-import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
+import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
+import { isVenueCompatibleWithSport } from "@/lib/venues-utils";
 import { CompletionScene, PremiumButton, PremiumCard } from "@/components/ui/ilwir";
 import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import { cn } from "@/lib/utils";
@@ -99,8 +100,11 @@ const DEFAULT_FORM = {
   sport_name: null as string | null,
   start_at: "",
   end_at: "",
+  venue_id: null as string | null,
   venue_name: "",
   venue_address: "",
+  venue_city: null as string | null,
+  venue_sport_slugs: [] as string[],
   lat: null as number | null,
   lng: null as number | null,
   capacity: 12,
@@ -190,7 +194,7 @@ function NewSessionPage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("sports")
-        .select("id,name")
+        .select("id,name,slug")
         .in("name", ALLOWED_SPORTS as unknown as string[])
         .order("name");
       return data ?? [];
@@ -541,7 +545,7 @@ function NewSessionPage() {
             {step === 0 && (
               <BasicsStep form={form} update={update} sports={sports ?? []} sportMeta={sportMeta} />
             )}
-            {step === 1 && <VenueStep form={form} update={update} />}
+            {step === 1 && <VenueStep form={form} update={update} sports={sports ?? []} />}
             {step === 2 && <SettingsStep form={form} update={update} sportMeta={sportMeta} />}
             {step === 3 && (
               <ReviewStep
@@ -729,36 +733,77 @@ function BasicsStep({
 }
 
 /* ───────────────────────── Step 2 — Venue ───────────────────────── */
-function VenueStep({ form, update }: { form: any; update: (p: any) => void }) {
+function VenueStep({
+  form,
+  update,
+  sports,
+}: {
+  form: any;
+  update: (p: any) => void;
+  sports: { id: string; name: string; slug?: string | null }[];
+}) {
+  const sportRow = sports.find((s) => s.id === form.sport_id) ?? null;
+  const sportSlug = (sportRow?.slug ?? sportRow?.name?.toLowerCase().replace(/[^a-z0-9]+/g, "-")) ?? null;
+  const sportLabel = sportRow?.name ?? form.sport_name ?? null;
+
+  // Clear venue if it's not compatible with newly chosen sport.
+  useEffect(() => {
+    if (!form.venue_id || !sportSlug) return;
+    const compatible = isVenueCompatibleWithSport(
+      { sport_slugs: form.venue_sport_slugs ?? [] },
+      sportSlug,
+    );
+    if (!compatible) {
+      update({
+        venue_id: null,
+        venue_name: "",
+        venue_address: "",
+        venue_city: null,
+        venue_sport_slugs: [],
+        lat: null,
+        lng: null,
+      });
+      toast.message(`Venue cleared — pick a ${sportLabel ?? "compatible"} venue`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sportSlug]);
+
   return (
     <div className="space-y-4">
-      <Field label="Venue name" hint="What players will see on the card">
-        <input
-          value={form.venue_name}
-          onChange={(e) => update({ venue_name: e.target.value })}
-          placeholder="Padang Astaka"
-          className="premium-input"
-        />
-      </Field>
-      <VenueMapPicker
-        value={{ lat: form.lat, lng: form.lng, address: form.venue_address }}
+      <SportVenuePicker
+        sportId={form.sport_id}
+        sportSlug={sportSlug}
+        sportLabel={sportLabel}
+        value={{
+          venue_id: form.venue_id,
+          venue_name: form.venue_name,
+          venue_address: form.venue_address,
+          venue_city: form.venue_city,
+          venue_sport_slugs: form.venue_sport_slugs,
+          lat: form.lat,
+          lng: form.lng,
+        }}
         onChange={(v) =>
           update({
+            venue_id: v.venue_id,
+            venue_name: v.venue_name,
+            venue_address: v.venue_address,
+            venue_city: v.venue_city ?? null,
+            venue_sport_slugs: v.venue_sport_slugs ?? [],
             lat: v.lat,
             lng: v.lng,
-            venue_address: v.address ?? form.venue_address,
-            venue_name: form.venue_name || (v.address ?? "").split(",")[0] || form.venue_name,
           })
         }
       />
-      <Field label="Address">
-        <input
-          value={form.venue_address}
-          onChange={(e) => update({ venue_address: e.target.value })}
-          placeholder="Search above or tap on the map"
-          className="premium-input"
-        />
-      </Field>
+      {form.venue_address && (
+        <Field label="Address (edit if needed)">
+          <input
+            value={form.venue_address}
+            onChange={(e) => update({ venue_address: e.target.value })}
+            className="premium-input"
+          />
+        </Field>
+      )}
     </div>
   );
 }

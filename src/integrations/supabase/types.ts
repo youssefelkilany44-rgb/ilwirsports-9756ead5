@@ -3374,6 +3374,102 @@ export type Database = {
         }
         Relationships: []
       }
+      venue_sports: {
+        Row: {
+          id: string
+          sport_id: string
+          venue_id: string
+        }
+        Insert: {
+          id?: string
+          sport_id: string
+          venue_id: string
+        }
+        Update: {
+          id?: string
+          sport_id?: string
+          venue_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_sports_sport_id_fkey"
+            columns: ["sport_id"]
+            isOneToOne: false
+            referencedRelation: "sports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_sports_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      venues: {
+        Row: {
+          address: string | null
+          city: string | null
+          country: string
+          created_at: string
+          created_by: string | null
+          id: string
+          image_url: string | null
+          indoor: boolean
+          is_active: boolean
+          lat: number | null
+          lng: number | null
+          maps_link: string | null
+          name: string
+          popularity_score: number
+          slug: string
+          source: Database["public"]["Enums"]["venue_source"]
+          state: string | null
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          city?: string | null
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          image_url?: string | null
+          indoor?: boolean
+          is_active?: boolean
+          lat?: number | null
+          lng?: number | null
+          maps_link?: string | null
+          name: string
+          popularity_score?: number
+          slug: string
+          source?: Database["public"]["Enums"]["venue_source"]
+          state?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          image_url?: string | null
+          indoor?: boolean
+          is_active?: boolean
+          lat?: number | null
+          lng?: number | null
+          maps_link?: string | null
+          name?: string
+          popularity_score?: number
+          slug?: string
+          source?: Database["public"]["Enums"]["venue_source"]
+          state?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       verification_events: {
         Row: {
           created_at: string
@@ -3766,6 +3862,7 @@ export type Database = {
         | "rich_text"
       tournament_format: "single_elim" | "round_robin"
       tournament_status: "draft" | "open" | "live" | "completed"
+      venue_source: "seed" | "host"
       xp_category:
         | "barakah"
         | "brotherhood"
@@ -3985,6 +4082,7 @@ export const Constants = {
       ],
       tournament_format: ["single_elim", "round_robin"],
       tournament_status: ["draft", "open", "live", "completed"],
+      venue_source: ["seed", "host"],
       xp_category: [
         "barakah",
         "brotherhood",
