@@ -175,6 +175,34 @@ function reasonStyle(reason: ScanReason) {
         accent: "text-gold",
         chipBg: "bg-gold/15",
       };
+    case "session_cancelled":
+      return {
+        icon: ShieldAlert,
+        ring: "border-destructive/40",
+        accent: "text-destructive",
+        chipBg: "bg-destructive/15",
+      };
+    case "session_ended":
+      return {
+        icon: Clock,
+        ring: "border-destructive/40",
+        accent: "text-destructive",
+        chipBg: "bg-destructive/15",
+      };
+    case "permission_denied":
+      return {
+        icon: Lock,
+        ring: "border-destructive/40",
+        accent: "text-destructive",
+        chipBg: "bg-destructive/15",
+      };
+    case "camera_unavailable":
+      return {
+        icon: Camera,
+        ring: "border-border",
+        accent: "text-mist",
+        chipBg: "bg-card",
+      };
     default:
       return {
         icon: AlertCircle,
