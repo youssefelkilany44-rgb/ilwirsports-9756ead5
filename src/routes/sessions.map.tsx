@@ -34,6 +34,11 @@ import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { transitions, dur, ease } from "@/lib/motion";
 import { haptic } from "@/lib/haptics";
+import {
+  attachResizeListeners,
+  createInvalidator,
+  installModalLock,
+} from "@/lib/leaflet-resize";
 import { useSessionParticipation } from "@/hooks/use-session-participation";
 
 const RADIUS_OPTIONS = [5, 15, 25, 50, 100] as const;
