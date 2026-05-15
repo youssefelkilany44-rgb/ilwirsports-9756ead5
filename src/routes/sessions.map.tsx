@@ -5,16 +5,25 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
+  CalendarDays,
   ChevronRight,
+  Clock,
   Crown,
+  Flame,
   Loader2,
   MapPin,
   MapPinOff,
   Radar,
   Search,
+  ShieldCheck,
+  Sparkles,
   Users2,
   X as XIcon,
 } from "lucide-react";
+import {
+  deterministicReason,
+  getSessionFacts,
+} from "@/lib/recommendation-text";
 import { z } from "zod";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
@@ -347,58 +356,14 @@ function SessionsMapPage() {
         )}
       </div>
 
-      {/* Floating mini card on pin tap — entire card taps through to detail */}
-      <AnimatePresence>
-        {selected && (
-          <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.97 }}
-            transition={transitions.springSoft}
-            className="absolute left-1/2 top-1/2 z-20 w-[280px] -translate-x-1/2 -translate-y-[140%]"
-          >
-            <div className="relative rounded-2xl bg-[var(--surface-glass)] p-4 backdrop-blur-2xl hairline-soft shadow-[0_24px_60px_-20px_rgba(0,0,0,0.7)]">
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="absolute right-2 top-2 z-10 grid h-7 w-7 place-items-center rounded-full text-mist hover:text-pearl"
-                aria-label="Close"
-              >
-                <XIcon className="h-3.5 w-3.5" />
-              </button>
-              <Link
-                to="/sessions/$sessionId"
-                params={{ sessionId: selected.id }}
-                aria-label={`Open ${selected.title}`}
-                className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow rounded-xl"
-              >
-                <p className="pr-6 font-display text-base font-semibold text-pearl">
-                  {selected.title}
-                </p>
-                <p className="mt-0.5 text-[11px] uppercase tracking-[0.16em] text-emerald-glow">
-                  {selected.sports?.name ?? selected.sport_name ?? "Session"}
-                </p>
-                <div className="mt-3 flex items-center gap-3 text-[11px] text-mist">
-                  <span className="inline-flex items-center gap-1">
-                    <Users2 className="h-3 w-3" />
-                    {selected.joined_count ?? 0}/{selected.capacity ?? "—"}
-                  </span>
-                  {selected.distance_km != null && (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3 w-3" />
-                      {selected.distance_km.toFixed(1)} km
-                    </span>
-                  )}
-                  <span>{formatTime(selected.start_at)}</span>
-                </div>
-                <span className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm">
-                  View session <ChevronRight className="h-3 w-3" />
-                </span>
-              </Link>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Premium preview sheet for tapped marker */}
+      <SelectedSessionSheet
+        session={selected}
+        geo={geo.lat != null && geo.lng != null ? { lat: geo.lat, lng: geo.lng } : null}
+        radiusKm={radiusKm}
+        currentUserId={user?.id ?? null}
+        onClose={() => setSelected(null)}
+      />
 
       {/* Bottom sheet — synced with map filters, infinite scroll, polished states */}
       <BottomSheet
@@ -934,6 +899,235 @@ function EmptyMapState({
       >
         Host a session
       </Link>
+    </div>
+  );
+}
+
+/**
+ * Premium preview sheet shown when a marker is tapped. Displays only
+ * verified server fields (sport, real start_at, distance from real geo,
+ * joined/capacity, host) plus a deterministic AI recommendation line so
+ * we never hallucinate weekday or time-of-day. Quick Open routes to the
+ * full session detail; users can also share/dismiss the sheet.
+ */
+function SelectedSessionSheet({
+  session,
+  geo,
+  radiusKm,
+  currentUserId,
+  onClose,
+}: {
+  session: any | null;
+  geo: { lat: number; lng: number } | null;
+  radiusKm: number;
+  currentUserId: string | null;
+  onClose: () => void;
+}) {
+  const facts = useMemo(() => {
+    if (!session) return null;
+    try {
+      return getSessionFacts(session as any, {
+        geo,
+        radiusKm,
+        joined: Number(session.joined_count ?? 0),
+        friendsJoined: 0,
+      });
+    } catch {
+      return null;
+    }
+  }, [session, geo, radiusKm]);
+
+  const aiLine = useMemo(() => (facts ? deterministicReason(facts) : null), [facts]);
+
+  if (!session) return null;
+
+  const cap = Number(session.capacity ?? 0);
+  const joined = Number(session.joined_count ?? 0);
+  const remaining = cap > 0 ? Math.max(0, cap - joined) : null;
+  const lastSpots = remaining != null && remaining > 0 && remaining <= 2;
+  const almostFull = cap > 0 && joined / cap >= 0.7 && !lastSpots;
+  const isMine = currentUserId && session.host_id === currentUserId;
+  const startDate = (() => {
+    try {
+      return new Date(session.start_at);
+    } catch {
+      return null;
+    }
+  })();
+  const dateLabel = startDate
+    ? startDate.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })
+    : "";
+  const timeLabel = startDate
+    ? startDate.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    : "";
+
+  return (
+    <AnimatePresence>
+      {session && (
+        <>
+          <motion.button
+            type="button"
+            aria-label="Close session preview"
+            onClick={onClose}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 z-[18] bg-onyx/40 backdrop-blur-[2px]"
+          />
+          <motion.div
+            role="dialog"
+            aria-label={`${session.title} preview`}
+            initial={{ y: 60, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 40, opacity: 0 }}
+            transition={transitions.springSoft}
+            className="absolute inset-x-3 bottom-3 z-[19] overflow-hidden rounded-3xl bg-[var(--surface-glass)] backdrop-blur-2xl hairline-soft shadow-[0_28px_70px_-22px_rgba(0,0,0,0.75)]"
+          >
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-emerald-glow/60 to-transparent"
+            />
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="absolute right-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full bg-card/70 text-mist hairline-soft hover:text-pearl"
+            >
+              <XIcon className="h-3.5 w-3.5" />
+            </button>
+
+            <div className="space-y-3 p-4 pt-5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-full bg-emerald-core/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
+                  {session.sports?.name ?? "Session"}
+                </span>
+                {isMine && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-300">
+                    <Crown className="h-3 w-3" /> Hosting
+                  </span>
+                )}
+                {lastSpots && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-rose-300">
+                    <Flame className="h-3 w-3" /> {remaining} left
+                  </span>
+                )}
+                {almostFull && (
+                  <span className="rounded-full bg-gold/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-gold">
+                    Almost full
+                  </span>
+                )}
+                {session.min_skill && session.min_skill !== "any" && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-card/70 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-mist hairline-soft">
+                    <ShieldCheck className="h-3 w-3" /> {session.min_skill}
+                  </span>
+                )}
+              </div>
+
+              <h2 className="pr-8 font-display text-lg font-bold leading-tight text-pearl">
+                {session.title}
+              </h2>
+
+              {session.venue_name && (
+                <p className="flex items-start gap-1.5 text-[12px] text-mist">
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow" />
+                  <span className="line-clamp-2">
+                    {session.venue_name}
+                    {session.venue_address ? ` · ${session.venue_address}` : ""}
+                  </span>
+                </p>
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                <SheetMeta icon={<CalendarDays className="h-3.5 w-3.5" />} label={dateLabel || "—"} />
+                <SheetMeta icon={<Clock className="h-3.5 w-3.5" />} label={timeLabel || "—"} />
+                <SheetMeta
+                  icon={<Users2 className="h-3.5 w-3.5" />}
+                  label={`${joined}/${cap || "—"} joined`}
+                  hint={remaining != null ? `${remaining} spot${remaining === 1 ? "" : "s"} left` : undefined}
+                />
+                <SheetMeta
+                  icon={<MapPin className="h-3.5 w-3.5" />}
+                  label={
+                    session.distance_km != null
+                      ? `${Number(session.distance_km).toFixed(1)} km away`
+                      : "Distance unknown"
+                  }
+                />
+              </div>
+
+              {(session.host_name || session.host_avatar_url) && (
+                <div className="flex items-center gap-2.5 rounded-2xl bg-card/50 p-2.5 hairline-soft">
+                  {session.host_avatar_url ? (
+                    <img
+                      src={session.host_avatar_url}
+                      alt=""
+                      className="h-8 w-8 rounded-full object-cover ring-1 ring-emerald-glow/40"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <span className="grid h-8 w-8 place-items-center rounded-full bg-emerald-core/15 text-[11px] font-bold text-emerald-glow">
+                      {(session.host_name ?? "H").slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Hosted by</p>
+                    <p className="truncate text-[13px] font-semibold text-pearl">
+                      {session.host_name ?? "Host"}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {aiLine && (
+                <p className="flex items-start gap-1.5 rounded-2xl bg-gradient-to-r from-emerald-core/10 to-gold/5 p-2.5 text-[12px] text-pearl/90 hairline-soft">
+                  <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" />
+                  <span>{aiLine}</span>
+                </p>
+              )}
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex-1 rounded-full bg-card/70 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist hairline-soft transition hover:text-pearl"
+                >
+                  Dismiss
+                </button>
+                <Link
+                  to="/sessions/$sessionId"
+                  params={{ sessionId: session.id }}
+                  onClick={() => haptic(12)}
+                  className="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm"
+                >
+                  Quick Open <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function SheetMeta({
+  icon,
+  label,
+  hint,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  hint?: string;
+}) {
+  return (
+    <div className="flex items-start gap-2 rounded-2xl bg-card/50 p-2.5 hairline-soft">
+      <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <p className="truncate text-[12px] font-semibold text-pearl">{label}</p>
+        {hint && <p className="truncate text-[10px] uppercase tracking-[0.18em] text-mist">{hint}</p>}
+      </div>
     </div>
   );
 }
