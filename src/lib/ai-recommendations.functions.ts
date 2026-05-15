@@ -27,6 +27,13 @@ const CandidateSchema = z.object({
   min_skill: z.string().nullable().optional(),
   fee_cents: z.number().nullable().optional(),
   friends_joined: z.number().nullable().optional(),
+  // Deterministic facts forwarded from the client so the model can't
+  // hallucinate weekday / time band / distance copy.
+  weekday: z.string().nullable().optional(),
+  time_band: z.string().nullable().optional(),
+  is_today: z.boolean().nullable().optional(),
+  is_tomorrow: z.boolean().nullable().optional(),
+  distance_bucket: z.string().nullable().optional(),
 });
 
 const InputSchema = z.object({
