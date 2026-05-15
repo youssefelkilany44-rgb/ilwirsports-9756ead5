@@ -18,6 +18,7 @@ import { AnalyticsDebugOverlay } from "@/components/AnalyticsDebugOverlay";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { IntroSplash } from "@/components/intro/IntroSplash";
 import { FeatureFlagsProvider } from "@/lib/feature-flags";
+import { RegionProvider } from "@/lib/region-context";
 
 import appCss from "../styles.css?url";
 
