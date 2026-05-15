@@ -134,8 +134,53 @@ export function MySessionAccessRequestsSection({
         },
       )
       .subscribe();
+
+    // Also listen for moderation flips on session_participants. The host's
+    // Block / Remove action flips moderation_status, which immediately revokes
+    // QR + chat. Surface a toast so the player knows their access changed
+    // without waiting for them to re-open the app.
+    const modCh = supabase
+      .channel(`my-moderation:${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "session_participants",
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload: any) => {
+          const next = payload?.new;
+          const prev = payload?.old;
+          if (!next?.session_id) return;
+          if (prev?.moderation_status === next.moderation_status) return;
+          if (next.moderation_status === "blocked") {
+            toast.error("Access revoked", {
+              description: "The host has blocked you from this session.",
+            });
+          } else if (next.moderation_status === "removed") {
+            toast("Removed from session", {
+              description: "You can request access again if you'd like.",
+            });
+          } else if (
+            next.moderation_status === "active" &&
+            (prev?.moderation_status === "blocked" || prev?.moderation_status === "removed")
+          ) {
+            toast.success("Access restored", {
+              description: "Your QR pass and chat are active again.",
+            });
+          }
+          qc.invalidateQueries({ queryKey: ["my-access-requests"] });
+          qc.invalidateQueries({
+            queryKey: ["session-unlocked", next.session_id, user.id],
+          });
+        },
+      )
+      .subscribe();
+
     return () => {
       supabase.removeChannel(ch);
+      supabase.removeChannel(modCh);
     };
   }, [user?.id, qc]);
 
