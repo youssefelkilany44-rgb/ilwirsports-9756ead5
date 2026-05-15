@@ -11,6 +11,7 @@ import {
   Calendar,
   Users,
   QrCode,
+  ScanLine,
   Loader2,
   Trash2,
   MessageCircle,
