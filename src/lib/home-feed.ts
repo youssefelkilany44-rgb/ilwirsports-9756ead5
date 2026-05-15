@@ -16,6 +16,8 @@ export type HomeFeedSession = {
 
 export type HomeFeed = {
   sessions: HomeFeedSession[];
+  joinedCounts: Record<string, number>;
+  preferredDistanceKm: number | null;
   liveCount: number;
   liveSessionId: string | null;
   clubs: any[];
@@ -29,6 +31,8 @@ export type HomeFeed = {
 
 const EMPTY: HomeFeed = {
   sessions: [],
+  joinedCounts: {},
+  preferredDistanceKm: null,
   liveCount: 0,
   liveSessionId: null,
   clubs: [],
@@ -63,8 +67,19 @@ export function normalizeHomeFeed(raw: unknown): HomeFeed {
       ? (ft as HomeFeed["featuredTournament"])
       : null;
 
+  const rawJoined = (r.joinedCounts && typeof r.joinedCounts === "object" ? r.joinedCounts : {}) as Record<string, unknown>;
+  const joinedCounts: Record<string, number> = {};
+  for (const [k, v] of Object.entries(rawJoined)) {
+    if (typeof v === "number" && Number.isFinite(v) && v >= 0) joinedCounts[k] = Math.floor(v);
+  }
+
   return {
     sessions,
+    joinedCounts,
+    preferredDistanceKm:
+      typeof r.preferredDistanceKm === "number" && Number.isFinite(r.preferredDistanceKm)
+        ? r.preferredDistanceKm
+        : null,
     liveCount: num(r.liveCount),
     liveSessionId: typeof r.liveSessionId === "string" ? r.liveSessionId : null,
     clubs: arr(r.clubs).filter((c) => c && (c as any).id),

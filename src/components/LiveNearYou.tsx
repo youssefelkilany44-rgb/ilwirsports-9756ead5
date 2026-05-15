@@ -33,6 +33,8 @@ type Props = {
   liveSessionId?: string;
   /** User's preferred radius in km — used for "within Nkm" copy. */
   preferredDistanceKm?: number;
+  /** Render a static, layout-stable skeleton while data is loading. */
+  loading?: boolean;
 };
 
 const HOUR = 3600 * 1000;
@@ -48,7 +50,7 @@ type Facts = {
   radiusKm: number;
 };
 
-function computeFacts(
+export function computeFacts(
   sessions: DiscoverySession[],
   joined: Record<string, number>,
   geo: { lat: number; lng: number } | null,
@@ -98,7 +100,7 @@ function computeFacts(
   return { thisWeek, nearby, tonight, almostFull, topSport, topSportCount, radiusKm };
 }
 
-function pickHeadline(f: Facts, city: string): string {
+export function pickHeadline(f: Facts, city: string): string {
   if (f.nearby > 0) {
     return f.topSport
       ? `${f.nearby} ${f.topSport.toLowerCase()} ${f.nearby === 1 ? "session" : "sessions"} within ${f.radiusKm}km`
@@ -113,7 +115,7 @@ function pickHeadline(f: Facts, city: string): string {
   return `${city} is quiet right now`;
 }
 
-function pickInsight(f: Facts, city: string): string {
+export function pickInsight(f: Facts, city: string): string {
   if (f.almostFull >= 3) return `${f.almostFull} sessions are filling up — momentum is building.`;
   if (f.tonight > 0 && f.topSport)
     return `Evening ${f.topSport.toLowerCase()} sessions are trending nearby.`;
@@ -150,6 +152,7 @@ export function LiveNearYou({
   city,
   liveSessionId,
   preferredDistanceKm,
+  loading = false,
 }: Props) {
   const { reduced } = useMotionPreference();
   const lat = useGeoStore((s) => s.lat);
@@ -159,6 +162,37 @@ export function LiveNearYou({
   const geo = lat != null && lng != null ? { lat, lng } : null;
   const cityLabel = city ?? area ?? "your area";
   const radiusKm = preferredDistanceKm ?? 8;
+
+  if (loading) {
+    return (
+      <div
+        aria-busy="true"
+        aria-live="polite"
+        className="relative mx-5 mt-5 block min-h-[260px] overflow-hidden rounded-[28px] border border-border bg-gradient-onyx p-5 shadow-elegant"
+      >
+        <div className="flex items-center gap-3">
+          <div className="h-11 w-11 animate-pulse rounded-2xl bg-emerald-core/15" />
+          <div className="flex-1 space-y-2">
+            <div className="h-2 w-24 animate-pulse rounded bg-pearl/10" />
+            <div className="h-3 w-3/4 animate-pulse rounded bg-pearl/15" />
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="h-[58px] animate-pulse rounded-2xl border border-border/60 bg-onyx/40"
+            />
+          ))}
+        </div>
+        <div className="mt-3 h-3 w-2/3 animate-pulse rounded bg-pearl/10" />
+        <div className="mt-3 flex gap-1.5">
+          <div className="h-4 w-20 animate-pulse rounded-full bg-pearl/10" />
+          <div className="h-4 w-24 animate-pulse rounded-full bg-pearl/10" />
+        </div>
+      </div>
+    );
+  }
 
   const facts = React.useMemo(
     () => computeFacts(sessions, joinedCounts, geo, radiusKm, new Date()),
@@ -238,7 +272,7 @@ export function LiveNearYou({
     <Link
       {...(linkProps as any)}
       aria-label={`Discovery: ${headline}. ${insight}`}
-      className="group relative mx-5 mt-5 block overflow-hidden rounded-[28px] border border-border bg-gradient-onyx p-5 shadow-elegant transition hover:border-emerald-core/50"
+      className="group relative mx-5 mt-5 block min-h-[260px] overflow-hidden rounded-[28px] border border-border bg-gradient-onyx p-5 shadow-elegant transition hover:border-emerald-core/50"
     >
       {/* Breathing emerald glow ring */}
       {!reduced && (
@@ -318,7 +352,9 @@ export function LiveNearYou({
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
               <span className="relative inline-flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-glow opacity-75 animate-ping" />
+                {!reduced && (
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-glow opacity-75 animate-ping" />
+                )}
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-glow" />
               </span>
               Live near you
@@ -330,27 +366,49 @@ export function LiveNearYou({
         </div>
       </div>
 
-      {/* Stat row — replaces Quick Join */}
-      <div className="relative mt-4 grid grid-cols-3 gap-2">
-        <Stat
-          icon={<MapPin className="h-3 w-3" />}
-          label={`Within ${radiusKm}km`}
-          value={nearbyN}
-          tone="emerald"
-        />
-        <Stat
-          icon={<Users className="h-3 w-3" />}
-          label="Tonight"
-          value={tonightN}
-          tone="gold"
-        />
-        <Stat
-          icon={<Sparkles className="h-3 w-3" />}
-          label="This week"
-          value={weekN}
-          tone="emerald"
-        />
-      </div>
+      {/* Stat row — or quiet-state hosting prompts when nothing is happening */}
+      {facts.thisWeek === 0 ? (
+        <div className="relative mt-4 space-y-2">
+          <p className="font-display text-[14px] font-semibold text-pearl">
+            Your area is quiet right now.
+          </p>
+          <ul className="space-y-1.5 text-[12px] text-mist">
+            <li className="flex items-start gap-2">
+              <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
+              Try expanding your radius beyond {radiusKm}km to find more sessions.
+            </li>
+            <li className="flex items-start gap-2">
+              <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-gold" />
+              Be the first to host a session — your community is waiting.
+            </li>
+            <li className="flex items-start gap-2">
+              <Users className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
+              Players within 50km are still active this week.
+            </li>
+          </ul>
+        </div>
+      ) : (
+        <div className="relative mt-4 grid grid-cols-3 gap-2">
+          <Stat
+            icon={<MapPin className="h-3 w-3" />}
+            label={`Within ${radiusKm}km`}
+            value={nearbyN}
+            tone="emerald"
+          />
+          <Stat
+            icon={<Users className="h-3 w-3" />}
+            label="Tonight"
+            value={tonightN}
+            tone="gold"
+          />
+          <Stat
+            icon={<Sparkles className="h-3 w-3" />}
+            label="This week"
+            value={weekN}
+            tone="emerald"
+          />
+        </div>
+      )}
 
       {/* Insight + chips */}
       <p className="relative mt-3 text-[12px] leading-snug text-mist">{insight}</p>
