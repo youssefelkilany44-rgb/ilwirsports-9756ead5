@@ -446,6 +446,35 @@ function Chip({
   );
 }
 
+function ModeTab({
+  active,
+  onClick,
+  icon,
+  label,
+}: {
+  active?: boolean;
+  onClick?: () => void;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={!!active}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] transition active:scale-[0.96]",
+        active
+          ? "bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] text-onyx glow-emerald-sm"
+          : "text-mist hover:text-pearl",
+      )}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
 function formatTime(iso?: string | null) {
   if (!iso) return "";
   try {
