@@ -69,10 +69,26 @@ export function TopBar() {
                   }
                 },
               },
+              cancel: {
+                label: "View requests",
+                onClick: () => {
+                  if (typeof window !== "undefined") {
+                    window.location.assign("/notifications");
+                  }
+                },
+              },
             });
           } else if (next.status === "rejected") {
             toast.error("Access declined", {
               description: "The host declined your request.",
+              action: {
+                label: "View requests",
+                onClick: () => {
+                  if (typeof window !== "undefined") {
+                    window.location.assign("/notifications");
+                  }
+                },
+              },
             });
           }
           qc.invalidateQueries({ queryKey: ["my-access-requests"] });
