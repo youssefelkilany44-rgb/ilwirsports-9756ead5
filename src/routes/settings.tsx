@@ -20,9 +20,12 @@ function SettingsPage() {
   const { user } = useAuth();
 
   const signOut = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) return toast.error(error.message);
-    toast.success("Signed out");
+    try {
+      await supabase.auth.signOut();
+      toast.success("Signed out");
+    } catch {
+      // Expired/missing session – proceed to /login silently.
+    }
     navigate({ to: "/login" });
   };
 

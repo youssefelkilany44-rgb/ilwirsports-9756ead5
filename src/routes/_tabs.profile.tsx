@@ -63,8 +63,11 @@ function ProfilePage() {
   });
 
   const signOut = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) return toast.error(error.message);
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Expired/missing session – treat as already signed out.
+    }
     navigate({ to: "/login" });
   };
 
@@ -744,6 +747,8 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
   const [expiryDays, setExpiryDays] = useState<number>(profile?.expiry_alert_days ?? 7);
   const [expiryAlertsEnabled, setExpiryAlertsEnabled] = useState<boolean>(profile?.reward_expiry_alerts_enabled ?? true);
   const [expiryChannel, setExpiryChannel] = useState<"in_app" | "email" | "push">(profile?.expiry_alert_channel ?? "in_app");
+  const [prayerOn, setPrayerOn] = useState<boolean>(profile?.prayer_reminders_enabled ?? true);
+  const [checkinOn, setCheckinOn] = useState<boolean>(profile?.checkin_reminders_enabled ?? true);
 
   useEffect(() => {
     if (!profile) return;
@@ -754,6 +759,8 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
     setExpiryDays(profile.expiry_alert_days ?? 7);
     setExpiryAlertsEnabled(profile.reward_expiry_alerts_enabled ?? true);
     setExpiryChannel(profile.expiry_alert_channel ?? "in_app");
+    setPrayerOn(profile.prayer_reminders_enabled ?? true);
+    setCheckinOn(profile.checkin_reminders_enabled ?? true);
   }, [profile, browserTz]);
 
   const save = useMutation({
@@ -762,6 +769,8 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
       reminder_frequency: frequency, expiry_alert_days: expiryDays,
       reward_expiry_alerts_enabled: expiryAlertsEnabled,
       expiry_alert_channel: expiryChannel,
+      prayer_reminders_enabled: prayerOn,
+      checkin_reminders_enabled: checkinOn,
     } }),
     onSuccess: (r: any) => {
       if (r?.ok === false) toast.error(r.error ?? "Could not save");
@@ -979,6 +988,55 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
               </select>
             </label>
           </div>
+        </div>
+
+        {/* Per-channel reminder toggles */}
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {[
+            { key: "prayer", label: "Prayer (Salah) reminders", sub: "Gentle nudge at your reminder time.", value: prayerOn, set: setPrayerOn, Icon: Sparkles, tone: "emerald" as const },
+            { key: "checkin", label: "Session check-in reminders", sub: "Nudge before sessions you joined.", value: checkinOn, set: setCheckinOn, Icon: Calendar, tone: "gold" as const },
+          ].map((row) => (
+            <div
+              key={row.key}
+              className={cn(
+                "flex items-center gap-3 rounded-2xl border bg-background/40 px-3 py-3",
+                row.value
+                  ? row.tone === "gold" ? "border-gold/40" : "border-emerald-glow/40"
+                  : "border-border",
+              )}
+            >
+              <div className={cn(
+                "grid h-9 w-9 shrink-0 place-items-center rounded-xl",
+                row.tone === "gold" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
+              )}>
+                <row.Icon className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-display text-sm font-semibold text-pearl">{row.label}</p>
+                <p className="truncate text-[11px] text-mist">{row.sub}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => row.set((v) => !v)}
+                disabled={!enabled}
+                className={cn(
+                  "relative h-6 w-11 shrink-0 rounded-full border transition disabled:opacity-50",
+                  row.value
+                    ? row.tone === "gold"
+                      ? "border-gold/60 bg-gold/30"
+                      : "border-emerald-glow bg-emerald-core/40"
+                    : "border-border bg-background/60",
+                )}
+                aria-pressed={row.value}
+                aria-label={`Toggle ${row.label}`}
+              >
+                <span className={cn(
+                  "absolute top-0.5 h-4 w-4 rounded-full bg-pearl transition-all",
+                  row.value ? "left-6" : "left-0.5",
+                )} />
+              </button>
+            </div>
+          ))}
         </div>
 
         {nextReminder ? (
