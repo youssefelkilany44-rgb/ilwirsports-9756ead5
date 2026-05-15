@@ -104,17 +104,17 @@ function ChatsPage() {
         </div>
 
         {tab === "chats" && (
-          <div className="mt-4 flex items-center gap-5 text-sm">
-            {(["all", "unread", "read", "groups"] as Filter[]).map((f) => {
+          <div className="mt-4 flex items-center gap-2 overflow-x-auto pb-1 text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {(["all", "active", "hosting", "upcoming", "ended", "cancelled", "blocked", "history"] as Filter[]).map((f) => {
               const active = filter === f;
               return (
                 <button
                   key={f}
                   onClick={() => setFilter(f)}
                   className={cn(
-                    "capitalize transition-colors",
+                    "shrink-0 capitalize transition-colors rounded-full px-3 py-1",
                     active
-                      ? "rounded-full bg-white/[0.06] px-3 py-1 text-pearl font-semibold"
+                      ? "bg-white/[0.08] text-pearl font-semibold"
                       : "text-mist",
                   )}
                 >
