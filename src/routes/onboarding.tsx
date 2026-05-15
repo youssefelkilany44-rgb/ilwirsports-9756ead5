@@ -87,6 +87,118 @@ const code: { l: string; d: string; glyph: string }[] = [
   { l: "Respect", d: "Respect everyone.", glyph: "✦" },
 ];
 
+/* ============================================================
+ * Hybrid AI copy — static curated pools (hot path, instant).
+ * The Gateway is reserved for high-leverage moments only.
+ * ============================================================ */
+
+/** Rotating premium tagline shown on Step 0 (sport-agnostic, pre-selection). */
+const welcomeTaglines = [
+  "Your sports identity starts here.",
+  "Lead with workrate. Play with ikhlas.",
+  "Built for the modern Muslim athlete.",
+  "Where elite energy meets discipline.",
+  "Enter the ILWIR sports ecosystem.",
+];
+
+/** Per-sport micro-insight shown under a selected SportTile. */
+const sportInsights: Record<string, string> = {
+  Football:   "Strong evening community near you.",
+  Futsal:     "Fastest growing indoor scene.",
+  Basketball: "Active urban courts in your city.",
+  Badminton:  "Most active after Maghrib.",
+  Padel:      "Premium clubs trending up.",
+  Tennis:     "Weekend doubles popular nearby.",
+  Volleyball: "Beach + indoor crews active.",
+  Netball:    "Sisters' nights running weekly.",
+  Pickleball: "Newest scene — early adopters welcome.",
+};
+
+/** Sport-specific position presets — only shown for selected sports. */
+const sportPositions: Record<string, PositionMeta[]> = {
+  Football: [
+    { code: "GK", label: "Goalkeeper", desc: "Last line. Calm hands.",  from: "#fbbf24", to: "#b45309", emoji: "🧤" },
+    { code: "DF", label: "Defender",   desc: "Wall it. Win it back.",   from: "#38bdf8", to: "#0369a1", emoji: "🛡️" },
+    { code: "MF", label: "Midfielder", desc: "Engine. Tempo. Vision.",  from: "#34d399", to: "#047857", emoji: "🎯" },
+    { code: "FW", label: "Forward",    desc: "Find the net. End it.",   from: "#fb7185", to: "#9f1239", emoji: "⚡" },
+    { code: "Any", label: "Anywhere",  desc: "Wherever needed.",        from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Futsal: [
+    { code: "GK",  label: "Goalkeeper", desc: "Sweeper-keeper.",        from: "#fbbf24", to: "#b45309", emoji: "🧤" },
+    { code: "FX",  label: "Fixo",       desc: "Defensive anchor.",      from: "#38bdf8", to: "#0369a1", emoji: "🛡️" },
+    { code: "AL",  label: "Ala",        desc: "Wing engine.",           from: "#34d399", to: "#047857", emoji: "🎯" },
+    { code: "PV",  label: "Pivot",      desc: "Front man. Finish.",     from: "#fb7185", to: "#9f1239", emoji: "⚡" },
+    { code: "Any", label: "Anywhere",   desc: "Wherever needed.",       from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Basketball: [
+    { code: "G",   label: "Guard",   desc: "Run the floor.",            from: "#38bdf8", to: "#0369a1", emoji: "🎯" },
+    { code: "F",   label: "Forward", desc: "Versatile scorer.",         from: "#34d399", to: "#047857", emoji: "⚡" },
+    { code: "C",   label: "Center",  desc: "Paint protector.",          from: "#fb7185", to: "#9f1239", emoji: "🛡️" },
+    { code: "Any", label: "Anywhere",desc: "Positionless hooper.",      from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Volleyball: [
+    { code: "S",   label: "Setter",   desc: "Tempo controller.",        from: "#34d399", to: "#047857", emoji: "🎯" },
+    { code: "L",   label: "Libero",   desc: "Defensive specialist.",    from: "#38bdf8", to: "#0369a1", emoji: "🛡️" },
+    { code: "MB",  label: "Middle",   desc: "Block + quick attack.",    from: "#fbbf24", to: "#b45309", emoji: "⚡" },
+    { code: "OH",  label: "Outside",  desc: "Power hitter.",            from: "#fb7185", to: "#9f1239", emoji: "🔥" },
+    { code: "Any", label: "Anywhere", desc: "Floor general.",           from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Padel: [
+    { code: "L",   label: "Left side", desc: "Forehand glass king.",    from: "#34d399", to: "#047857", emoji: "🎯" },
+    { code: "R",   label: "Right side",desc: "Smash finisher.",         from: "#fb7185", to: "#9f1239", emoji: "⚡" },
+    { code: "Any", label: "Both",      desc: "Switch as needed.",       from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Tennis: [
+    { code: "BL",  label: "Baseliner", desc: "Grind from the back.",    from: "#38bdf8", to: "#0369a1", emoji: "🎯" },
+    { code: "SV",  label: "Serve-volley", desc: "Net attacker.",        from: "#fb7185", to: "#9f1239", emoji: "⚡" },
+    { code: "Any", label: "All-court",  desc: "Adapt every point.",     from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Badminton: [
+    { code: "SG",  label: "Singles",  desc: "Court coverage king.",     from: "#38bdf8", to: "#0369a1", emoji: "🎯" },
+    { code: "DB",  label: "Doubles",  desc: "Net + smash specialist.",  from: "#fb7185", to: "#9f1239", emoji: "⚡" },
+    { code: "Any", label: "Both",     desc: "Versatile shuttler.",      from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Pickleball: [
+    { code: "L",   label: "Left side",  desc: "Anchor the kitchen.",    from: "#34d399", to: "#047857", emoji: "🎯" },
+    { code: "R",   label: "Right side", desc: "Forehand finisher.",     from: "#fb7185", to: "#9f1239", emoji: "⚡" },
+    { code: "Any", label: "Both",       desc: "Stack & switch.",        from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Netball: [
+    { code: "GS",  label: "Goal Shoot", desc: "Convert in the D.",      from: "#fb7185", to: "#9f1239", emoji: "🎯" },
+    { code: "GA",  label: "Goal Attack",desc: "Feeder + finisher.",     from: "#fbbf24", to: "#b45309", emoji: "⚡" },
+    { code: "C",   label: "Centre",     desc: "Engine room.",           from: "#34d399", to: "#047857", emoji: "🔥" },
+    { code: "WD",  label: "Wing Def",   desc: "Lock down attackers.",   from: "#38bdf8", to: "#0369a1", emoji: "🛡️" },
+    { code: "Any", label: "Anywhere",   desc: "Versatile court.",       from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+};
+
+/** Static archetype derivation — sport + skill + position. */
+function deriveArchetype(sport: string, skill: string, position: string): string {
+  const key = `${sport}:${position}`;
+  const map: Record<string, string> = {
+    "Football:GK": "Silent Wall",
+    "Football:DF": "Defensive Anchor",
+    "Football:MF": "Creative Playmaker",
+    "Football:FW": "Silent Finisher",
+    "Basketball:G": "Floor General",
+    "Basketball:F": "Two-Way Wing",
+    "Basketball:C": "Paint Enforcer",
+    "Futsal:PV": "Fast Break Specialist",
+    "Volleyball:S": "Tempo Architect",
+    "Volleyball:OH": "Power Hitter",
+    "Padel:L": "Glass Tactician",
+    "Padel:R": "Smash Closer",
+    "Tennis:BL": "Baseline Grinder",
+    "Badminton:SG": "Court Sweeper",
+  };
+  const archetype = map[key];
+  if (archetype) return archetype;
+  if (skill === "pro" || skill === "advanced") return "Elite Operator";
+  if (skill === "intermediate") return "Rising Workhorse";
+  return "Discipline First";
+}
+
+
 function OnboardingPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
