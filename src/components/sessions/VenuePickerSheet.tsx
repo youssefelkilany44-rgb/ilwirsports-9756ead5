@@ -95,7 +95,7 @@ export function VenuePickerSheet({
   const addHost = useServerFn(addHostVenueFn);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["venues", sportId, debouncedQ, geo?.lat ?? null, geo?.lng ?? null],
+    queryKey: ["venues", sportId, debouncedQ, geo?.lat ?? null, geo?.lng ?? null, country ?? null, city ?? null],
     queryFn: () =>
       search({
         data: {
@@ -103,6 +103,8 @@ export function VenuePickerSheet({
           q: debouncedQ,
           lat: geo?.lat ?? null,
           lng: geo?.lng ?? null,
+          country: country ?? null,
+          city: city ?? null,
           limit: 40,
         },
       }),
