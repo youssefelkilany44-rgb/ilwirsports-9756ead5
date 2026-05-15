@@ -352,7 +352,9 @@ export function LiveNearYou({
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
               <span className="relative inline-flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-glow opacity-75 animate-ping" />
+                {!reduced && (
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-glow opacity-75 animate-ping" />
+                )}
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-glow" />
               </span>
               Live near you
