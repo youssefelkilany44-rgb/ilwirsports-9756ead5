@@ -8,6 +8,7 @@ import { Copy, ExternalLink } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { TunedFiltersChips } from "@/components/home/TunedFiltersChips";
 import { LiveNearYou } from "@/components/LiveNearYou";
+import { RegionPicker } from "@/components/location/RegionPicker";
 import { LuxuryClubIcon } from "@/components/LuxuryClubIcon";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
@@ -404,9 +405,12 @@ function HomePage() {
               "radial-gradient(60% 70% at 30% 0%, oklch(0.68 0.16 158 / 0.22), transparent 70%), radial-gradient(40% 60% at 90% 10%, oklch(0.78 0.12 82 / 0.14), transparent 70%)",
           }}
         />
-        <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
-          As-salāmu ʿalaykum, {greetingName}
-        </p>
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
+            As-salāmu ʿalaykum, {greetingName}
+          </p>
+          <RegionPicker />
+        </div>
         <h1 className="mt-1 font-display text-[28px] font-bold leading-[1.05] text-pearl">
           Lead with <span className="text-gradient-emerald">workrate</span>.
           <br />

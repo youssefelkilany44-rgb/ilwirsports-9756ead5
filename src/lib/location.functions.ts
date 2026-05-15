@@ -1,0 +1,106 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { getRequest } from "@tanstack/react-start/server";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+/**
+ * Resolve country from the incoming request headers.
+ * Cloudflare Workers inject `cf-ipcountry`; some hosts use `x-vercel-ip-country`.
+ * Returns null when no header is present (local dev).
+ */
+export const resolveLocationFn = createServerFn({ method: "GET" }).handler(async () => {
+  try {
+    const req = getRequest();
+    const headers = req?.headers;
+    if (!headers) return { country: null as string | null, source: "ip" as const };
+    const cc =
+      headers.get("cf-ipcountry") ||
+      headers.get("x-vercel-ip-country") ||
+      headers.get("x-country") ||
+      null;
+    if (!cc || cc === "XX" || cc === "T1") {
+      return { country: null as string | null, source: "ip" as const };
+    }
+    return { country: cc.toUpperCase(), source: "ip" as const };
+  } catch {
+    return { country: null as string | null, source: "ip" as const };
+  }
+});
+
+const SetRegionInput = z.object({
+  country: z.string().regex(/^[A-Z]{2}$/),
+  city: z.string().min(1).max(80).nullable().optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+});
+
+export const setRegionFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => SetRegionInput.parse(d))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    const { error } = await supabase
+      .from("profiles_private")
+      .update({
+        preferred_country: data.country,
+        preferred_city: data.city ?? null,
+        preferred_currency: data.currency ?? null,
+        location_source: "user",
+      })
+      .eq("id", userId);
+    if (error) {
+      console.error("[setRegionFn]", error);
+      throw new Error("Could not save region.");
+    }
+    return { ok: true };
+  });
+
+export const getMyRegionFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const { data } = await supabase
+      .from("profiles_private")
+      .select("preferred_country,preferred_city,preferred_currency,location_source")
+      .eq("id", userId)
+      .maybeSingle();
+    return {
+      country: (data?.preferred_country as string | null) ?? null,
+      city: (data?.preferred_city as string | null) ?? null,
+      currency: (data?.preferred_currency as string | null) ?? null,
+      source: (data?.location_source as string | null) ?? null,
+    };
+  });
+
+const CountryProfileInput = z.object({
+  country: z.string().regex(/^[A-Z]{2}$/),
+});
+
+export const getCountryProfileFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => CountryProfileInput.parse(d))
+  .handler(async ({ data }) => {
+    // Use the publishable client — country_sports has a public read policy.
+    const { createClient } = await import("@supabase/supabase-js");
+    const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+    const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    if (!url || !key) return null;
+    const sb = createClient(url, key);
+    const { data: row } = await sb
+      .from("country_sports")
+      .select("country,name,top_sports,currency,default_city")
+      .eq("country", data.country)
+      .maybeSingle();
+    return row;
+  });
+
+export const listCountriesFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { createClient } = await import("@supabase/supabase-js");
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return { countries: [] as Array<{ country: string; name: string; currency: string; default_city: string | null }> };
+  const sb = createClient(url, key);
+  const { data } = await sb
+    .from("country_sports")
+    .select("country,name,currency,default_city")
+    .order("name");
+  return { countries: (data ?? []) as Array<{ country: string; name: string; currency: string; default_city: string | null }> };
+});

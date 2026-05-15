@@ -517,6 +517,33 @@ export type Database = {
           },
         ]
       }
+      country_sports: {
+        Row: {
+          country: string
+          currency: string
+          default_city: string | null
+          name: string
+          top_sports: string[]
+          updated_at: string
+        }
+        Insert: {
+          country: string
+          currency?: string
+          default_city?: string | null
+          name: string
+          top_sports?: string[]
+          updated_at?: string
+        }
+        Update: {
+          country?: string
+          currency?: string
+          default_city?: string | null
+          name?: string
+          top_sports?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       discount_codes: {
         Row: {
           code: string
@@ -1841,8 +1868,12 @@ export type Database = {
           jersey_size: string | null
           last_reminder_week: string | null
           location: string | null
+          location_source: string | null
           phone: string | null
           prayer_streak_optin: boolean
+          preferred_city: string | null
+          preferred_country: string | null
+          preferred_currency: string | null
           privacy_accepted_at: string | null
           reminder_frequency: string
           reminder_time: string
@@ -1859,8 +1890,12 @@ export type Database = {
           jersey_size?: string | null
           last_reminder_week?: string | null
           location?: string | null
+          location_source?: string | null
           phone?: string | null
           prayer_streak_optin?: boolean
+          preferred_city?: string | null
+          preferred_country?: string | null
+          preferred_currency?: string | null
           privacy_accepted_at?: string | null
           reminder_frequency?: string
           reminder_time?: string
@@ -1877,8 +1912,12 @@ export type Database = {
           jersey_size?: string | null
           last_reminder_week?: string | null
           location?: string | null
+          location_source?: string | null
           phone?: string | null
           prayer_streak_optin?: boolean
+          preferred_city?: string | null
+          preferred_country?: string | null
+          preferred_currency?: string | null
           privacy_accepted_at?: string | null
           reminder_frequency?: string
           reminder_time?: string
