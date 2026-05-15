@@ -373,6 +373,8 @@ function SessionsMapPage() {
         onSnapChange={setSheetSnap}
         sessions={sessions}
         isLoading={isLoading}
+        isError={isError}
+        onRetry={() => refetch()}
         isFetchingNextPage={isFetchingNextPage}
         hasNextPage={!!hasNextPage}
         onLoadMore={() => fetchNextPage()}
