@@ -63,8 +63,11 @@ function ProfilePage() {
   });
 
   const signOut = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) return toast.error(error.message);
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Expired/missing session – treat as already signed out.
+    }
     navigate({ to: "/login" });
   };
 
