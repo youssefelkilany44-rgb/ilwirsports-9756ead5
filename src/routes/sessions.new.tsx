@@ -28,6 +28,7 @@ import { createSession } from "@/lib/sessions.functions";
 import { decodeQrFromFile, isAllowedImage } from "@/lib/payment-image-utils";
 import { ShieldCheck } from "lucide-react";
 import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
+import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
 import { isVenueCompatibleWithSport } from "@/lib/venues-utils";
 import { CompletionScene, PremiumButton, PremiumCard } from "@/components/ui/ilwir";
 import { StickyActionBar } from "@/components/layout/StickyActionBar";
@@ -745,6 +746,15 @@ function VenueStep({
   const sportRow = sports.find((s) => s.id === form.sport_id) ?? null;
   const sportSlug = (sportRow?.slug ?? sportRow?.name?.toLowerCase().replace(/[^a-z0-9]+/g, "-")) ?? null;
   const sportLabel = sportRow?.name ?? form.sport_name ?? null;
+  const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation || geo) return;
+    navigator.geolocation.getCurrentPosition(
+      (p) => setGeo({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => {},
+      { maximumAge: 5 * 60 * 1000, timeout: 4000 },
+    );
+  }, [geo]);
 
   // Clear venue if it's not compatible with newly chosen sport.
   useEffect(() => {
@@ -794,6 +804,17 @@ function VenueStep({
             lng: v.lng,
           })
         }
+      />
+      <VenueLiveMapCard
+        venueName={form.venue_name}
+        venueCity={form.venue_city}
+        venueAddress={form.venue_address}
+        lat={form.lat}
+        lng={form.lng}
+        sportId={form.sport_id}
+        sportLabel={sportLabel}
+        userLat={geo?.lat ?? null}
+        userLng={geo?.lng ?? null}
       />
       {form.venue_address && (
         <Field label="Address (edit if needed)">

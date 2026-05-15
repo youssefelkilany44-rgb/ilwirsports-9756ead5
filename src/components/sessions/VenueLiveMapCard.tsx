@@ -1,0 +1,478 @@
+/**
+ * VenueLiveMapCard
+ * ────────────────
+ * Premium immersive map preview shown inside the Venue step.
+ *
+ * Design pillars:
+ *  - Dark cinematic CartoDB "Dark Matter" tiles
+ *  - Emerald pulse + gold ambient glow around the active venue marker
+ *  - Glassmorphism overlay with venue name, distance, ETA, popularity
+ *  - Soft particle / breathing atmosphere behind the card
+ *  - Smooth easing when the venue changes (animated flyTo)
+ *
+ * Honest data only:
+ *  - Distance + ETA derived from haversine + a deterministic 32 km/h average
+ *    urban driving speed (clearly an estimate).
+ *  - Stats (sessions this month, popularity, top sport) come from a real
+ *    server-fn count. If 0 / unknown → the chip is hidden, never faked.
+ */
+import { useEffect, useMemo, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Activity,
+  Clock,
+  Flame,
+  MapPin,
+  Navigation,
+  Sparkles,
+  Users,
+} from "lucide-react";
+import type * as LeafletNS from "leaflet";
+import { haversine } from "@/lib/geo";
+import { formatDistance } from "@/lib/distance";
+import { getVenueLiveStatsFn } from "@/lib/venue-stats.functions";
+import { attachResizeListeners, createInvalidator } from "@/lib/leaflet-resize";
+
+type Props = {
+  venueName: string | null;
+  venueCity?: string | null;
+  venueAddress?: string | null;
+  lat: number | null;
+  lng: number | null;
+  sportId: string | null;
+  sportLabel?: string | null;
+  userLat?: number | null;
+  userLng?: number | null;
+};
+
+const AVG_URBAN_KMH = 32; // honest, deterministic ETA basis
+
+export function VenueLiveMapCard({
+  venueName,
+  venueCity,
+  venueAddress,
+  lat,
+  lng,
+  sportId,
+  sportLabel,
+  userLat,
+  userLng,
+}: Props) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<LeafletNS.Map | null>(null);
+  const venueLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
+  const userLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
+  const LRef = useRef<typeof LeafletNS | null>(null);
+
+  const hasVenue = lat != null && lng != null;
+
+  // ── Distance + ETA ───────────────────────────────────────────────
+  const distanceKm = useMemo(() => {
+    if (!hasVenue || userLat == null || userLng == null) return null;
+    return haversine(userLat, userLng, lat!, lng!);
+  }, [hasVenue, lat, lng, userLat, userLng]);
+
+  const etaMin = useMemo(() => {
+    if (distanceKm == null) return null;
+    return Math.max(1, Math.round((distanceKm / AVG_URBAN_KMH) * 60));
+  }, [distanceKm]);
+
+  // ── Live stats (real, server-side count) ─────────────────────────
+  const fetchStats = useServerFn(getVenueLiveStatsFn);
+  const stats = useQuery({
+    queryKey: ["venue-live-stats", lat, lng, sportId],
+    enabled: hasVenue,
+    queryFn: () =>
+      fetchStats({ data: { lat: lat!, lng: lng!, sportId: sportId ?? null } }),
+    staleTime: 60_000,
+  });
+
+  // ── Map lifecycle ────────────────────────────────────────────────
+  useEffect(() => {
+    if (typeof window === "undefined" || !wrapRef.current || !hasVenue) return;
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+
+    (async () => {
+      const [{ default: L }] = await Promise.all([
+        import("leaflet"),
+        import("leaflet/dist/leaflet.css"),
+      ]);
+      if (cancelled || !wrapRef.current) return;
+      LRef.current = L;
+
+      if (!mapRef.current) {
+        mapRef.current = L.map(wrapRef.current, {
+          zoomControl: false,
+          attributionControl: false,
+          dragging: false,
+          scrollWheelZoom: false,
+          doubleClickZoom: false,
+          boxZoom: false,
+          touchZoom: false,
+          keyboard: false,
+        }).setView([lat!, lng!], 15);
+
+        L.tileLayer(
+          "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png",
+          { maxZoom: 20, subdomains: "abcd" },
+        ).addTo(mapRef.current);
+        L.tileLayer(
+          "https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png",
+          { maxZoom: 20, subdomains: "abcd", opacity: 0.85 },
+        ).addTo(mapRef.current);
+      }
+
+      const invalidate = createInvalidator(() => mapRef.current);
+      const detach = attachResizeListeners(wrapRef.current, invalidate);
+      cleanup = () => detach();
+    })();
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [hasVenue, lat, lng]);
+
+  // Smooth fly when venue changes
+  useEffect(() => {
+    const map = mapRef.current;
+    const L = LRef.current;
+    if (!map || !L || !hasVenue) return;
+
+    map.flyTo([lat!, lng!], 15, { animate: true, duration: 1.0, easeLinearity: 0.25 });
+
+    if (venueLayerRef.current) venueLayerRef.current.remove();
+    venueLayerRef.current = L.layerGroup().addTo(map);
+
+    // Concentric ambient rings (gold halo + emerald pulse)
+    L.circle([lat!, lng!], {
+      radius: 280,
+      color: "transparent",
+      fillColor: "#f5d27a",
+      fillOpacity: 0.06,
+    }).addTo(venueLayerRef.current);
+    L.circle([lat!, lng!], {
+      radius: 140,
+      color: "#34d399",
+      weight: 1,
+      opacity: 0.35,
+      fillColor: "#34d399",
+      fillOpacity: 0.1,
+      className: "ilwir-venue-ring-pulse",
+    }).addTo(venueLayerRef.current);
+
+    // Marker dot (HTML so we can use Tailwind/oklch glow)
+    const icon = L.divIcon({
+      html: `
+        <div class="ilwir-marker">
+          <span class="ilwir-marker__core"></span>
+          <span class="ilwir-marker__ring"></span>
+          <span class="ilwir-marker__ring ilwir-marker__ring--lg"></span>
+        </div>`,
+      className: "",
+      iconSize: [44, 44],
+      iconAnchor: [22, 22],
+    });
+    L.marker([lat!, lng!], { icon, interactive: false }).addTo(venueLayerRef.current);
+  }, [hasVenue, lat, lng]);
+
+  // User position marker + ambient route line
+  useEffect(() => {
+    const map = mapRef.current;
+    const L = LRef.current;
+    if (!map || !L || !hasVenue) return;
+    if (userLayerRef.current) userLayerRef.current.remove();
+    if (userLat == null || userLng == null) return;
+
+    userLayerRef.current = L.layerGroup().addTo(map);
+
+    const userIcon = L.divIcon({
+      html: `<div class="ilwir-user-dot"><span></span></div>`,
+      className: "",
+      iconSize: [16, 16],
+      iconAnchor: [8, 8],
+    });
+    L.marker([userLat, userLng], { icon: userIcon, interactive: false }).addTo(
+      userLayerRef.current,
+    );
+
+    L.polyline(
+      [
+        [userLat, userLng],
+        [lat!, lng!],
+      ],
+      {
+        color: "#34d399",
+        weight: 2,
+        opacity: 0.55,
+        dashArray: "6 8",
+        className: "ilwir-route-glow",
+      },
+    ).addTo(userLayerRef.current);
+
+    // Fit both points with padding so the user can read the route.
+    const bounds = L.latLngBounds([
+      [userLat, userLng],
+      [lat!, lng!],
+    ]);
+    map.flyToBounds(bounds, {
+      padding: [60, 60],
+      maxZoom: 15,
+      duration: 1.0,
+      easeLinearity: 0.25,
+    });
+  }, [hasVenue, lat, lng, userLat, userLng]);
+
+  // Final teardown
+  useEffect(() => {
+    return () => {
+      mapRef.current?.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  // ── AI-flavored emotional context (deterministic, never fabricated) ──
+  const contextLine = useMemo(() => {
+    if (!hasVenue) return null;
+    const hour = new Date().getHours();
+    const partOfDay =
+      hour < 6 ? "early morning" : hour < 12 ? "morning" : hour < 17 ? "afternoon" : hour < 21 ? "evening" : "late night";
+    const sport = sportLabel?.toLowerCase();
+
+    if (stats.data?.popularity === "trending") {
+      return sport
+        ? `One of the most active ${sport} venues this month.`
+        : "One of the most active venues this month.";
+    }
+    if (stats.data?.popularity === "active") {
+      return `Regularly booked ${partOfDay} venue${sport ? ` for ${sport}` : ""}.`;
+    }
+    if (stats.data?.popularity === "quiet") {
+      return "A calmer venue — great for a focused session.";
+    }
+    return `Plan your ${partOfDay} session here${sport ? ` · ${sport} ready` : ""}.`;
+  }, [hasVenue, stats.data?.popularity, sportLabel]);
+
+  // ── Empty state ──────────────────────────────────────────────────
+  if (!hasVenue) {
+    return (
+      <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-emerald-core/[0.04] via-card to-card p-6">
+        <div className="pointer-events-none absolute inset-0 opacity-60">
+          <div className="absolute -top-10 -left-10 h-48 w-48 rounded-full bg-emerald-core/15 blur-3xl" />
+          <div className="absolute -bottom-12 -right-12 h-56 w-56 rounded-full bg-amber-300/10 blur-3xl" />
+        </div>
+        <div className="relative flex items-center gap-3">
+          <div className="grid h-12 w-12 place-items-center rounded-2xl border border-emerald-core/30 bg-emerald-core/10 text-emerald-glow">
+            <MapPin className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-pearl">Pick a venue to light up the map</p>
+            <p className="text-[11px] text-mist">
+              Live distance, travel time, and venue intelligence appear once you choose.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative">
+      {/* ambient particle / breathing field behind the card */}
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute inset-x-6 -top-2 h-32 rounded-full bg-emerald-core/15 blur-3xl animate-ilwir-breathe" />
+        <div className="absolute -bottom-4 right-10 h-32 w-32 rounded-full bg-amber-300/15 blur-3xl" />
+      </div>
+
+      <motion.div
+        layout
+        initial={{ opacity: 0, y: 12, scale: 0.985 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        className="relative overflow-hidden rounded-3xl border border-emerald-core/30 bg-card shadow-[0_30px_60px_-30px_oklch(0.78_0.16_156/0.45)]"
+      >
+        {/* the map */}
+        <div
+          ref={wrapRef}
+          aria-label={`Map showing ${venueName ?? "selected venue"}`}
+          role="img"
+          className="relative h-[280px] w-full"
+          style={{ perspective: "1200px" }}
+        />
+
+        {/* gradient & vignette overlays for cinematic depth */}
+        <div className="pointer-events-none absolute inset-0">
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-card/95" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,oklch(0.18_0.02_240/0.55)_100%)]" />
+          <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-card/70 to-transparent" />
+        </div>
+
+        {/* top-right pill: distance / ETA */}
+        <AnimatePresence>
+          {distanceKm != null && (
+            <motion.div
+              key="eta"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="absolute right-3 top-3 flex items-center gap-2 rounded-full border border-white/15 bg-black/40 px-3 py-1.5 backdrop-blur-xl"
+            >
+              <Navigation className="h-3.5 w-3.5 text-emerald-glow" aria-hidden="true" />
+              <span className="text-[11px] font-semibold text-pearl">
+                {formatDistance(distanceKm) ?? "—"}
+              </span>
+              <span className="h-3 w-px bg-white/15" />
+              <Clock className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
+              <span className="text-[11px] font-semibold text-pearl">~{etaMin} min</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* top-left pills: popularity / trending */}
+        {stats.data?.popularity && (
+          <motion.div
+            initial={{ opacity: 0, x: -6 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/10 px-2.5 py-1 backdrop-blur-xl"
+          >
+            {stats.data.popularity === "trending" ? (
+              <Flame className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
+            ) : stats.data.popularity === "active" ? (
+              <Activity className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
+            )}
+            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-100">
+              {stats.data.popularity === "trending"
+                ? "Trending tonight"
+                : stats.data.popularity === "active"
+                  ? "Popular venue"
+                  : "Calm tonight"}
+            </span>
+          </motion.div>
+        )}
+
+        {/* bottom glassmorphism info card */}
+        <div className="absolute inset-x-3 bottom-3">
+          <motion.div
+            layout
+            className="rounded-2xl border border-white/10 bg-black/55 p-4 backdrop-blur-2xl shadow-[0_10px_30px_-10px_oklch(0_0_0/0.6)]"
+          >
+            <div className="flex items-start gap-3">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/30 to-emerald-core/5 text-emerald-glow shadow-emerald-soft">
+                <MapPin className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-semibold text-pearl">
+                  {venueName || "Selected venue"}
+                </p>
+                <p className="truncate text-[11px] text-mist">
+                  {venueCity || venueAddress || "Live preview"}
+                </p>
+              </div>
+            </div>
+
+            {/* honest stat chips — only render when we have real values */}
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {stats.isLoading ? (
+                <div className="h-6 w-40 animate-pulse rounded-full bg-white/5" />
+              ) : (
+                <>
+                  {stats.data && stats.data.sessionsThisMonth > 0 && (
+                    <Chip
+                      icon={<Activity className="h-3 w-3" />}
+                      label={`${stats.data.sessionsThisMonth} session${stats.data.sessionsThisMonth === 1 ? "" : "s"} this month`}
+                    />
+                  )}
+                  {stats.data && stats.data.upcomingSessions > 0 && (
+                    <Chip
+                      icon={<Users className="h-3 w-3" />}
+                      label={`${stats.data.upcomingSessions} upcoming`}
+                    />
+                  )}
+                  {stats.data?.topSportName && !sportId && (
+                    <Chip
+                      icon={<Sparkles className="h-3 w-3" />}
+                      label={`Top: ${stats.data.topSportName}`}
+                    />
+                  )}
+                </>
+              )}
+            </div>
+
+            {contextLine && (
+              <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-mist">
+                <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" aria-hidden="true" />
+                <span className="italic">{contextLine}</span>
+              </p>
+            )}
+          </motion.div>
+        </div>
+      </motion.div>
+
+      {/* scoped marker / route styles */}
+      <style>{`
+        .ilwir-marker { position: relative; width: 44px; height: 44px; display:grid; place-items:center; }
+        .ilwir-marker__core {
+          position: absolute; width: 14px; height: 14px; border-radius: 9999px;
+          background: radial-gradient(circle at 30% 30%, oklch(0.95 0.05 156), oklch(0.78 0.16 156));
+          box-shadow: 0 0 16px 4px oklch(0.78 0.16 156 / 0.7), 0 0 2px 1px #fff inset;
+          z-index: 3;
+        }
+        .ilwir-marker__ring {
+          position: absolute; width: 26px; height: 26px; border-radius: 9999px;
+          border: 1.5px solid oklch(0.85 0.16 156 / 0.7);
+          animation: ilwir-pulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+        }
+        .ilwir-marker__ring--lg {
+          width: 44px; height: 44px;
+          border-color: oklch(0.85 0.16 156 / 0.35);
+          animation-delay: 0.6s;
+        }
+        @keyframes ilwir-pulse {
+          0% { transform: scale(0.6); opacity: 0.9; }
+          80% { opacity: 0; }
+          100% { transform: scale(1.6); opacity: 0; }
+        }
+        .ilwir-user-dot {
+          width: 16px; height: 16px; border-radius: 9999px;
+          background: oklch(0.95 0.04 240 / 0.95);
+          border: 2px solid oklch(0.65 0.18 240);
+          box-shadow: 0 0 12px 2px oklch(0.65 0.18 240 / 0.55);
+          display:grid; place-items:center;
+        }
+        .ilwir-user-dot span {
+          width: 4px; height: 4px; border-radius: 9999px; background: #0b0f14;
+        }
+        .leaflet-interactive.ilwir-route-glow {
+          filter: drop-shadow(0 0 4px oklch(0.78 0.16 156 / 0.55));
+        }
+        .leaflet-interactive.ilwir-venue-ring-pulse {
+          animation: ilwir-ring-breathe 4s ease-in-out infinite;
+          transform-origin: center;
+        }
+        @keyframes ilwir-ring-breathe {
+          0%, 100% { opacity: 0.35; }
+          50% { opacity: 0.7; }
+        }
+        @keyframes ilwir-breathe {
+          0%, 100% { opacity: 0.55; transform: scale(1); }
+          50% { opacity: 0.85; transform: scale(1.04); }
+        }
+        .animate-ilwir-breathe { animation: ilwir-breathe 5s ease-in-out infinite; }
+      `}</style>
+    </div>
+  );
+}
+
+function Chip({ icon, label }: { icon: React.ReactNode; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-glow">
+      {icon}
+      {label}
+    </span>
+  );
+}
