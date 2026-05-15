@@ -14,6 +14,10 @@ import {
   Users,
   Crown,
   Sparkles,
+  ShieldAlert,
+  Unlock,
+  Pin,
+  MoreVertical,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,7 +50,7 @@ export const Route = createFileRoute("/sessions_/$sessionId/chat")({
  * many milliseconds so players can wrap up. After the grace expires the
  * chat shows a read-only "closed" screen instead.
  */
-const CHAT_GRACE_MS = 24 * 60 * 60 * 1000;
+const CHAT_GRACE_MS = 3 * 60 * 60 * 1000;
 
 function formatGraceCountdown(ms: number): string {
   if (ms <= 0) return "any moment";
