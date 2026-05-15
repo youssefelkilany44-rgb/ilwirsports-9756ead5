@@ -127,13 +127,22 @@ export function VenueLiveMapCard({
         mapRef.current = L.map(wrapRef.current, {
           zoomControl: false,
           attributionControl: false,
-          dragging: false,
-          scrollWheelZoom: false,
-          doubleClickZoom: false,
+          dragging: true,
+          scrollWheelZoom: false, // avoid hijacking vertical page scroll
+          doubleClickZoom: true,
           boxZoom: false,
-          touchZoom: false,
-          keyboard: false,
+          touchZoom: true,
+          keyboard: true,
+          inertia: true,
+          inertiaDeceleration: 2200,
+          worldCopyJump: true,
+          zoomSnap: 0.25,
+          wheelPxPerZoomLevel: 80,
         }).setView([lat!, lng!], 15);
+
+        // Two-finger pan on mobile keeps single-finger gestures available
+        // for vertical page scroll, but we still allow drag for desktop.
+        L.control.zoom({ position: "bottomright" }).addTo(mapRef.current);
 
         L.tileLayer(
           "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png",
