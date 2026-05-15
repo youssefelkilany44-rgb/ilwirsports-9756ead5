@@ -844,7 +844,9 @@ function DiscoveryFeed() {
     .map((p) => {
       const f = factsById.get(p.sessionId);
       if (!f) return null;
-      const validation = p.reason ? validateReason(p.reason, f) : ({ ok: false, rule: "empty" } as const);
+      const validation: ReturnType<typeof validateReason> = p.reason
+        ? validateReason(p.reason, f)
+        : { ok: false, rule: "empty" };
       let reason = p.reason;
       if (!validation.ok) {
         reason = deterministicReason(f);
