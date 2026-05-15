@@ -1698,3 +1698,202 @@ function PaymentThreadSheet({
     </div>
   );
 }
+
+const MOD_REASONS: Record<"block" | "remove" | "reinstate", string[]> = {
+  block: [
+    "Repeated payment fraud",
+    "Disruptive behaviour",
+    "Banned for safety",
+    "Violated session rules",
+  ],
+  remove: [
+    "No-show",
+    "Spot needed for waitlist",
+    "Player requested withdrawal",
+    "Duplicate sign-up",
+  ],
+  reinstate: [
+    "Issue resolved",
+    "Mistaken action",
+    "Payment now confirmed",
+    "Player apologised",
+  ],
+};
+
+function ModerationConfirmDialog({
+  kind,
+  name,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  kind: "block" | "remove" | "reinstate" | "revokeQr" | "confirmVenue";
+  name: string;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: (reason?: string, notes?: string) => Promise<void>;
+}) {
+  const requiresReason = kind === "block" || kind === "remove" || kind === "reinstate";
+  const [picked, setPicked] = useState<string | null>(null);
+  const [custom, setCustom] = useState("");
+  const [notes, setNotes] = useState("");
+
+  const reason = (picked ?? custom).trim();
+  const valid = !requiresReason || reason.length >= 3;
+
+  const meta: Record<string, { eyebrow: string; title: string; body: string; cta: string; tone: "destructive" | "gold" | "emerald" }> = {
+    block: {
+      eyebrow: "Block participant",
+      title: `Block ${name}?`,
+      body: "Their QR pass is invalidated, chat access is revoked, and the latest payment is rejected. They will be notified.",
+      cta: "Confirm block",
+      tone: "destructive",
+    },
+    remove: {
+      eyebrow: "Remove access",
+      title: `Remove ${name}?`,
+      body: "Their access is revoked but they can re-request to join later. They will be notified.",
+      cta: "Confirm remove",
+      tone: "destructive",
+    },
+    reinstate: {
+      eyebrow: "Reinstate access",
+      title: `Reinstate ${name}?`,
+      body: "Their QR pass and chat access are restored immediately. They will be notified.",
+      cta: "Confirm reinstate",
+      tone: "emerald",
+    },
+    revokeQr: {
+      eyebrow: "Revoke QR",
+      title: `Revoke QR for ${name}?`,
+      body: "Active QR codes for this participant are invalidated immediately. They can refresh to issue a new one if still active.",
+      cta: "Revoke QR",
+      tone: "gold",
+    },
+    confirmVenue: {
+      eyebrow: "Confirm venue payment",
+      title: `Confirm payment from ${name}?`,
+      body: "Their pay-at-venue claim is approved and the QR Attendance Pass unlocks. They will be notified.",
+      cta: "Confirm payment",
+      tone: "emerald",
+    },
+  };
+  const m = meta[kind];
+
+  const ctaCls =
+    m.tone === "destructive"
+      ? "bg-destructive/90 text-pearl shadow-[0_8px_30px_-12px_rgba(239,68,68,0.6)]"
+      : m.tone === "gold"
+        ? "bg-gold text-onyx shadow-[0_8px_30px_-12px_rgba(212,175,55,0.6)]"
+        : "bg-gradient-emerald text-onyx shadow-emerald-soft";
+
+  async function go() {
+    if (!valid || busy) return;
+    if (requiresReason) {
+      await onConfirm(reason, notes.trim() || undefined);
+    } else {
+      await onConfirm();
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal
+      className="fixed inset-0 z-[125] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
+      onClick={busy ? undefined : onCancel}
+    >
+      <motion.div
+        initial={{ y: 40, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-t-3xl border-t border-border bg-card p-5 sm:rounded-3xl sm:border"
+      >
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div>
+            <p className={`text-[10px] font-bold uppercase tracking-[0.3em] ${m.tone === "destructive" ? "text-destructive" : m.tone === "gold" ? "text-gold" : "text-emerald-glow"}`}>
+              {m.eyebrow}
+            </p>
+            <h3 className="mt-0.5 font-display text-lg font-bold text-pearl">{m.title}</h3>
+          </div>
+          <button
+            onClick={onCancel}
+            disabled={busy}
+            className="grid h-8 w-8 place-items-center rounded-full bg-background text-mist disabled:opacity-50"
+            aria-label="Cancel"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="mb-4 text-[12px] leading-relaxed text-mist">{m.body}</p>
+
+        {requiresReason && (
+          <>
+            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-mist/80">
+              Moderation reason <span className="text-destructive">*</span>
+            </p>
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {MOD_REASONS[kind as "block" | "remove" | "reinstate"].map((r) => (
+                <button
+                  key={r}
+                  onClick={() => { setPicked(r); setCustom(""); }}
+                  disabled={busy}
+                  className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
+                    picked === r
+                      ? m.tone === "destructive"
+                        ? "border-destructive bg-destructive/15 text-destructive"
+                        : m.tone === "gold"
+                          ? "border-gold bg-gold/15 text-gold"
+                          : "border-emerald-core bg-emerald-core/15 text-emerald-glow"
+                      : "border-border bg-background text-mist hover:text-pearl"
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={custom}
+              onChange={(e) => { setCustom(e.target.value); setPicked(null); }}
+              placeholder="Or write a custom reason…"
+              maxLength={200}
+              rows={2}
+              disabled={busy}
+              className="w-full resize-none rounded-2xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-pearl/40 focus:outline-none"
+            />
+            <p className="mb-1.5 mt-3 text-[10px] font-bold uppercase tracking-[0.28em] text-mist/80">
+              Notes <span className="text-mist/50 normal-case tracking-normal font-normal">(optional)</span>
+            </p>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Internal context — shared with the participant in the notification."
+              maxLength={400}
+              rows={2}
+              disabled={busy}
+              className="w-full resize-none rounded-2xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-pearl/40 focus:outline-none"
+            />
+          </>
+        )}
+
+        <div className="mt-4 flex gap-2">
+          <button
+            onClick={onCancel}
+            disabled={busy}
+            className="flex-1 rounded-full border border-border bg-background py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={go}
+            disabled={!valid || busy}
+            className={`flex flex-1 items-center justify-center gap-2 rounded-full py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] transition ${ctaCls} disabled:opacity-50`}
+          >
+            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {m.cta}
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
