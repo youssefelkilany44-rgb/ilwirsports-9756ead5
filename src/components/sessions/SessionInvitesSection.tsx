@@ -280,12 +280,17 @@ export function SessionInvitesSection({
   async function copyRich(inv: any) {
     const url = inviteUrl(inv.token);
     const { full } = buildAiInviteText(session ?? {}, url, hashStr(inv.token ?? inv.id));
-    try {
-      await navigator.clipboard.writeText(full);
-      toast.success("Invitation copied");
+    const ok = await copyTextWithFallback(full);
+    if (ok) {
+      toast.success("Invitation copied", {
+        description: "AI caption + deep link copied to clipboard.",
+      });
       flashPulse(inv.id);
-    } catch {
-      toast.error("Could not copy");
+    } else {
+      toast.error("Clipboard blocked — long-press the link to copy manually", {
+        description: full.split("\n").slice(-1)[0],
+        duration: 8000,
+      });
     }
   }
 
