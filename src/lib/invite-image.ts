@@ -136,30 +136,65 @@ const PILLAR_LINES = [
 ];
 
 function deriveBadges(i: InviteImageInput): string[] {
-  if (i.badges && i.badges.length) return i.badges.slice(0, 8);
+  if (i.badges && i.badges.length) return i.badges.slice(0, 10);
   const out: string[] = [];
+  // Fee
   if (i.isFree === true) out.push("FREE");
   else if (i.isFree === false || i.feeLabel) out.push("PAID");
+  // Access
   if (i.visibility === "private") out.push("PRIVATE");
   else if (i.visibility === "club" || i.clubOnly) out.push("CLUB ONLY");
   else out.push("OPEN");
-  if (i.level) out.push(i.level.toUpperCase());
+  // Skill
+  if (i.level) {
+    const lv = i.level.toLowerCase();
+    if (lv.startsWith("beg")) out.push("BEGINNER");
+    else if (lv.startsWith("int")) out.push("INTERMEDIATE");
+    else if (lv.startsWith("adv")) out.push("ADVANCED");
+    else if (lv.startsWith("pro")) out.push("PRO");
+    else out.push(i.level.toUpperCase());
+  }
+  // Gender
   if (i.gender === "male") out.push("MEN ONLY");
   else if (i.gender === "female") out.push("WOMEN ONLY");
   else if (i.gender) out.push("MIXED");
-  if (i.sessionType) out.push(i.sessionType.toUpperCase());
+  // Vibe
+  if (i.sessionType) {
+    const st = i.sessionType.toLowerCase();
+    if (st.includes("casual")) out.push("CASUAL");
+    else if (st.includes("comp") || st.includes("pro")) out.push("PRO");
+    else if (st.includes("train")) out.push("TRAINING");
+    else out.push(i.sessionType.toUpperCase());
+  }
+  // Roles
   if (i.hostPlaying) out.push("HOST PLAYING");
   if (i.photographer) out.push("PHOTOGRAPHER");
+  // Format
   if (i.playFormat) out.push(i.playFormat.toUpperCase());
-  return out.slice(0, 8);
+  // Urgency from spots
+  if (i.spotsLeft === 0) out.push("WAITLIST");
+  else if (i.spotsLeft != null && i.spotsLeft <= 2) out.push("LAST SPOTS");
+  return out.slice(0, 10);
 }
 
 function badgeTone(label: string): "emerald" | "gold" | "rose" | "pearl" {
   const u = label.toUpperCase();
-  if (/(PRO|ADVANCED|HOT|FIRE|11V11|HOST|PHOTOG)/.test(u)) return "gold";
+  if (/(PRO|ADVANCED|HOT|FIRE|11V11|HOST|PHOTOG|LAST SPOTS|WAITLIST)/.test(u)) return "gold";
   if (/(PRIVATE|WOMEN|MEN ONLY|CLUB)/.test(u)) return "rose";
-  if (/(FREE|OPEN|MIXED|CASUAL|BEGINNER)/.test(u)) return "emerald";
+  if (/(FREE|OPEN|MIXED|CASUAL|BEGINNER|TRAINING)/.test(u)) return "emerald";
   return "pearl";
+}
+
+function formatCountdown(ms: number): { label: string; live: boolean } {
+  if (ms <= 0) return { label: "LIVE NOW", live: true };
+  const s = Math.floor(ms / 1000);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = s % 60;
+  if (d > 0) return { label: `${d}D ${h}H ${m}M`, live: false };
+  if (h > 0) return { label: `${h}H ${m}M ${ss.toString().padStart(2, "0")}S`, live: false };
+  return { label: `${m.toString().padStart(2, "0")}:${ss.toString().padStart(2, "0")}`, live: false };
 }
 
 /* ───────── visual ornaments ───────── */
