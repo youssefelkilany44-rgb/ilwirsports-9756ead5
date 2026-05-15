@@ -51,12 +51,20 @@ type PrefsCache = Awaited<ReturnType<typeof getMySportPrefs>>;
 let pendingResetSnapshot: { snap: PrefsCache; expiresAt: number } | null = null;
 const RESET_UNDO_WINDOW_MS = 8000;
 
+export type PrefsField = "sports" | "skill" | "distance" | "bands" | "barakah";
+
 export function DiscoveryPrefsSheet({
   open,
   onOpenChange,
+  focusField,
+  initialReset,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  /** Scroll/focus this section when the sheet opens. */
+  focusField?: PrefsField | null;
+  /** When true, auto-show the reset confirmation panel on open. */
+  initialReset?: boolean;
 }) {
   const fetchPrefs = useServerFn(getMySportPrefs);
   const savePrefs = useServerFn(upsertMySportPrefs);
@@ -95,7 +103,25 @@ export function DiscoveryPrefsSheet({
   // Reset the confirmation step whenever the sheet is reopened.
   useEffect(() => {
     if (!open) setConfirmingReset(false);
-  }, [open]);
+    else if (initialReset) setConfirmingReset(true);
+  }, [open, initialReset]);
+
+  // Scroll the requested field into view once the sheet's content has rendered.
+  useEffect(() => {
+    if (!open || !focusField) return;
+    const id = window.requestAnimationFrame(() => {
+      const el = document.getElementById(`prefs-field-${focusField}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.classList.add("ring-2", "ring-emerald-core/60", "rounded-2xl");
+        window.setTimeout(() => {
+          el.classList.remove("ring-2", "ring-emerald-core/60", "rounded-2xl");
+        }, 1600);
+      }
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [open, focusField, isLoading]);
+
 
   const sports = data?.sports ?? [];
   const favSet = useMemo(() => new Set(favorites), [favorites]);
