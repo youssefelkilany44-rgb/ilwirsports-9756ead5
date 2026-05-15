@@ -746,6 +746,8 @@ function VenueStep({
   const sportRow = sports.find((s) => s.id === form.sport_id) ?? null;
   const sportSlug = (sportRow?.slug ?? sportRow?.name?.toLowerCase().replace(/[^a-z0-9]+/g, "-")) ?? null;
   const sportLabel = sportRow?.name ?? form.sport_name ?? null;
+  const sportEmoji = getSportMeta(sportLabel)?.emoji ?? null;
+  const barakah = useApp((s) => s.barakah);
   const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
   useEffect(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation || geo) return;
