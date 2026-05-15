@@ -44,9 +44,15 @@ function ChatsPage() {
 
   const filtered = useMemo(() => {
     let r = rows;
-    if (filter === "unread") r = r.filter((x) => (x.unread ?? 0) > 0);
-    else if (filter === "read") r = r.filter((x) => !(x.unread ?? 0));
-    else if (filter === "groups") r = r.filter((x) => x.isGroup);
+    const lc = (x: ChatRow) => x.lifecycle ?? "active";
+    if (filter === "active") r = r.filter((x) => lc(x) === "active");
+    else if (filter === "hosting") r = r.filter((x) => x.isHost);
+    else if (filter === "upcoming") r = r.filter((x) => lc(x) === "upcoming");
+    else if (filter === "ended") r = r.filter((x) => lc(x) === "ended" || lc(x) === "locked");
+    else if (filter === "cancelled") r = r.filter((x) => lc(x) === "cancelled");
+    else if (filter === "blocked") r = r.filter((x) => lc(x) === "blocked");
+    else if (filter === "history") r = r.filter((x) => ["ended", "cancelled", "locked"].includes(lc(x)));
+    else r = r.filter((x) => !["ended", "cancelled", "locked"].includes(lc(x)));
     if (q.trim()) {
       const n = q.toLowerCase();
       r = r.filter((x) => x.title.toLowerCase().includes(n) || x.preview.toLowerCase().includes(n));
