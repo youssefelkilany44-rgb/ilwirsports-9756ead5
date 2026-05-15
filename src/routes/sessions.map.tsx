@@ -1100,7 +1100,17 @@ function SelectedSessionSheet({
                 </span>
                 {isMine && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-300">
-                    <Crown className="h-3 w-3" /> Hosting
+                    <Crown className="h-3 w-3" aria-hidden="true" /> Hosting
+                  </span>
+                )}
+                {alreadyJoined && !isMine && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-core/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
+                    <ShieldCheck className="h-3 w-3" aria-hidden="true" /> You're in
+                  </span>
+                )}
+                {onWaitlist && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">
+                    On waitlist
                   </span>
                 )}
                 {lastSpots && (
