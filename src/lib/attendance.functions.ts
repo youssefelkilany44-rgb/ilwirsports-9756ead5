@@ -10,6 +10,184 @@ async function attachProfile(supabase: any, part: any) {
 }
 
 /**
+ * Best-effort write to scan_audit_log. Never throws — audit failures must not
+ * abort a real scan. RLS INSERT policy restricts to session hosts/staff.
+ */
+async function writeAudit(
+  supabase: any,
+  row: {
+    session_id: string;
+    scanner_id: string;
+    reason: string;
+    source?: string;
+    participant_id?: string | null;
+    payload_excerpt?: string | null;
+    message?: string | null;
+  },
+) {
+  try {
+    await supabase.from("scan_audit_log").insert({
+      session_id: row.session_id,
+      scanner_id: row.scanner_id,
+      reason: row.reason,
+      source: row.source ?? "camera",
+      participant_id: row.participant_id ?? null,
+      payload_excerpt: row.payload_excerpt?.slice(0, 80) ?? null,
+      message: row.message ?? null,
+    });
+  } catch {
+    /* swallow */
+  }
+}
+
+type ScanRunResult = {
+  ok: boolean;
+  already?: boolean;
+  reason:
+    | "ok"
+    | "already"
+    | "invalid_qr"
+    | "wrong_session"
+    | "not_host"
+    | "session_cancelled"
+    | "session_ended"
+    | "not_found"
+    | "not_unlocked"
+    | "unknown";
+  message?: string;
+  participant?: any;
+  participant_id?: string | null;
+};
+
+/**
+ * Pure scan engine — returns a typed result instead of throwing. Used by both
+ * the single-scan and bulk endpoints so behaviour stays in lock-step.
+ */
+async function runScan(
+  supabase: any,
+  userId: string,
+  sessionId: string,
+  payload: string,
+): Promise<ScanRunResult> {
+  const m = payload.match(
+    /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})(?:\?[^\s]*)?/i,
+  );
+  let scannedSessionId: string;
+  let participantId: string;
+  if (m) {
+    scannedSessionId = m[1];
+    participantId = m[2];
+  } else if (/^[0-9a-f-]{36}$/i.test(payload)) {
+    scannedSessionId = sessionId;
+    participantId = payload;
+  } else {
+    return { ok: false, reason: "invalid_qr", message: "Invalid QR code" };
+  }
+  if (scannedSessionId !== sessionId) {
+    return {
+      ok: false,
+      reason: "wrong_session",
+      message: "This QR is for a different session",
+      participant_id: participantId,
+    };
+  }
+
+  const { data: sess } = await supabase
+    .from("sessions")
+    .select("host_id, title, start_at, end_at, status")
+    .eq("id", sessionId)
+    .single();
+  if (!sess || sess.host_id !== userId) {
+    return {
+      ok: false,
+      reason: "not_host",
+      message: "Not the host",
+      participant_id: participantId,
+    };
+  }
+  if (sess.status === "cancelled") {
+    return {
+      ok: false,
+      reason: "session_cancelled",
+      message: "Session cancelled",
+      participant_id: participantId,
+    };
+  }
+  if (
+    sess.status === "completed" ||
+    (sess.end_at && new Date(sess.end_at).getTime() < Date.now())
+  ) {
+    return {
+      ok: false,
+      reason: "session_ended",
+      message: "Session ended",
+      participant_id: participantId,
+    };
+  }
+
+  const { data: rawPart } = await supabase
+    .from("session_participants")
+    .select("id, user_id, status, attended_at, reference_id")
+    .eq("id", participantId)
+    .eq("session_id", sessionId)
+    .maybeSingle();
+  if (!rawPart) {
+    return {
+      ok: false,
+      reason: "not_found",
+      message: "Participant not found in this session",
+      participant_id: participantId,
+    };
+  }
+  const part = await attachProfile(supabase, rawPart);
+  if (part.status === "attended") {
+    return {
+      ok: true,
+      already: true,
+      reason: "already",
+      participant: part,
+      participant_id: participantId,
+    };
+  }
+
+  const { data: unlocked } = await supabase.rpc("is_session_unlocked", {
+    _session_id: sessionId,
+    _user_id: part.user_id,
+  });
+  if (!unlocked) {
+    return {
+      ok: false,
+      reason: "not_unlocked",
+      message: "Participant is not unlocked for this session yet",
+      participant: part,
+      participant_id: participantId,
+    };
+  }
+
+  const { error } = await supabase
+    .from("session_participants")
+    .update({ status: "attended", attended_at: new Date().toISOString() })
+    .eq("id", participantId);
+  if (error) {
+    return {
+      ok: false,
+      reason: "unknown",
+      message: error.message,
+      participant: part,
+      participant_id: participantId,
+    };
+  }
+
+  return {
+    ok: true,
+    already: false,
+    reason: "ok",
+    participant: part,
+    participant_id: participantId,
+  };
+}
+
+/**
  * Returns the QR payload + unlock state for the current user on a session.
  * The QR payload is just `{participantId}` — host scanner verifies session ownership.
  */
