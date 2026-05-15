@@ -664,7 +664,7 @@ function OnboardingPage() {
                 pickedSkill={picked.skill}
                 pickedPosition={picked.position}
                 pickedPositionSport={picked.positionSport}
-                onSelect={(sport, code) => {
+                onSelect={(sport: string, code: string) => {
                   const wasSelected =
                     picked.position === code && picked.positionSport === sport;
                   setPicked({
