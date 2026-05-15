@@ -32,7 +32,6 @@ import {
   isReasonConsistent,
   deterministicReason,
 } from "@/lib/recommendation-text";
-import { haversine } from "@/lib/geo";
 import { useGeoStore } from "@/lib/geo";
 import {
   CheckCircle2,
