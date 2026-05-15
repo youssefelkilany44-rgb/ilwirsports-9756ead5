@@ -826,6 +826,8 @@ function DiscoveryFeed() {
           prefs={prefsData?.prefs ?? null}
           sports={prefsData?.sports ?? []}
           onTune={() => setPrefsOpen(true)}
+          onEditField={openSheetForField}
+          onClear={openSheetForReset}
         />
         <div className="mx-5 mt-6 rounded-3xl border border-border bg-card p-6 text-center">
           <p className="text-sm text-mist">{noResultsCopy}</p>
