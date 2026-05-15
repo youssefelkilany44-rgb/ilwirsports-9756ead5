@@ -103,6 +103,13 @@ function PaymentsConsole() {
   const qc = useQueryClient();
   const [analyzing, setAnalyzing] = useState<string | null>(null);
   const [receiptOpen, setReceiptOpen] = useState<any | null>(null);
+  // Per-user moderation/venue/QR action in flight (keyed by user_id+kind).
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
+  type ConfirmKind = "block" | "remove" | "reinstate" | "revokeQr" | "confirmVenue";
+  const [confirm, setConfirm] = useState<
+    | { kind: ConfirmKind; user_id: string; name: string }
+    | null
+  >(null);
 
   async function reanalyze(id: string) {
     if (analyzing === id) return;
