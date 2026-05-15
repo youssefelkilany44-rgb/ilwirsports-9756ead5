@@ -50,7 +50,7 @@ type Facts = {
   radiusKm: number;
 };
 
-function computeFacts(
+export function computeFacts(
   sessions: DiscoverySession[],
   joined: Record<string, number>,
   geo: { lat: number; lng: number } | null,
