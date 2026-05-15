@@ -36,6 +36,7 @@ import { CapacityBar } from "@/components/sessions/CapacityBar";
 import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingModal";
 import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
+import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
 import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
@@ -724,10 +725,20 @@ function SessionDetailPageInner() {
 
       {s.lat != null && s.lng != null && (
         <section className="mt-4 px-5">
-          <SessionMapView
-            center={{ lat: s.lat, lng: s.lng }}
-            markers={[{ id: s.id, lat: s.lat, lng: s.lng, title: s.title }]}
-            height={220}
+          <PremiumSessionMap
+            sessionId={s.id}
+            lat={s.lat}
+            lng={s.lng}
+            title={s.title}
+            venueName={s.venue_name}
+            venueAddress={s.venue_address}
+            sport={s.sports?.name ?? null}
+            startAt={s.start_at}
+            playFormat={s.play_format}
+            joinedCount={joinedCount}
+            capacity={s.capacity}
+            isHost={isHost}
+            height={320}
           />
         </section>
       )}
