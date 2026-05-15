@@ -184,20 +184,21 @@ export function VenueLiveMapCard({
       className: "ilwir-venue-ring-pulse",
     }).addTo(venueLayerRef.current);
 
-    // Marker dot (HTML so we can use Tailwind/oklch glow)
+    // Marker dot — embeds the sport emoji so the pin reflects the sport.
+    const safeEmoji = (sportEmoji ?? "").replace(/[<>&"']/g, "");
     const icon = L.divIcon({
       html: `
         <div class="ilwir-marker">
-          <span class="ilwir-marker__core"></span>
+          <span class="ilwir-marker__core">${safeEmoji ? `<span class="ilwir-marker__glyph">${safeEmoji}</span>` : ""}</span>
           <span class="ilwir-marker__ring"></span>
           <span class="ilwir-marker__ring ilwir-marker__ring--lg"></span>
         </div>`,
       className: "",
-      iconSize: [44, 44],
-      iconAnchor: [22, 22],
+      iconSize: [48, 48],
+      iconAnchor: [24, 24],
     });
     L.marker([lat!, lng!], { icon, interactive: false }).addTo(venueLayerRef.current);
-  }, [hasVenue, lat, lng]);
+  }, [hasVenue, lat, lng, sportEmoji]);
 
   // User position marker + ambient route line
   useEffect(() => {
