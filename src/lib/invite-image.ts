@@ -679,13 +679,28 @@ export async function generateInviteImage(
   ctx.fillStyle = "#f4f1e6";
   ctx.fillText(brandLabel, 134, 119);
 
-  // LIVE INVITE chip (right)
-  const liveLabel = "LIVE INVITE";
+  // Countdown chip (right) — live indicator if started, otherwise STARTS IN
+  const startMs = input.startAt ? Date.parse(input.startAt) : NaN;
+  const cd = Number.isFinite(startMs)
+    ? formatCountdown(startMs - Date.now())
+    : { label: "LIVE INVITE", live: true };
+  const cdPrefix = cd.live ? "● " : "STARTS IN ";
+  const cdLabel = cd.live ? cd.label : cdPrefix + cd.label;
   ctx.font = "900 22px Inter, system-ui, sans-serif";
-  const lw = ctx.measureText(liveLabel).width + 60;
-  drawGlassPanel(ctx, W - 80 - lw, 96, lw, 70, 36, "gold");
-  ctx.fillStyle = "#f4d063";
-  ctx.fillText(liveLabel, W - 80 - lw + 30, 121);
+  const lw = ctx.measureText(cdLabel).width + 60;
+  drawGlassPanel(ctx, W - 80 - lw, 96, lw, 70, 36, cd.live ? "emerald" : "gold");
+  // pulsing dot
+  if (cd.live) {
+    ctx.fillStyle = "rgba(125,231,163,0.30)";
+    ctx.beginPath(); ctx.arc(W - 80 - lw + 28, 131, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#7ce7a3";
+    ctx.beginPath(); ctx.arc(W - 80 - lw + 28, 131, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#7ce7a3";
+    ctx.fillText(cd.label, W - 80 - lw + 48, 121);
+  } else {
+    ctx.fillStyle = "#f4d063";
+    ctx.fillText(cdLabel, W - 80 - lw + 30, 121);
+  }
 
   /* ── Hero sport + title ── */
   // Sport overline
