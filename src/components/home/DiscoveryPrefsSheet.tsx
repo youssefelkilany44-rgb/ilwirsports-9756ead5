@@ -170,7 +170,22 @@ export function DiscoveryPrefsSheet({
       return { previous };
     },
     onSuccess: () => {
-      toast.success("Feed tuned to your style");
+      toast.success("Feed tuned to your style", {
+        description: "Filters applied — view your tuned chips on Home.",
+        action: {
+          label: "View filters",
+          onClick: () => {
+            const el = document.getElementById("tuned-filters-chips");
+            if (el) {
+              el.scrollIntoView({ behavior: "smooth", block: "center" });
+              el.classList.add("ring-2", "ring-emerald-core/60", "rounded-2xl");
+              window.setTimeout(() => {
+                el.classList.remove("ring-2", "ring-emerald-core/60", "rounded-2xl");
+              }, 1600);
+            }
+          },
+        },
+      });
       invalidateRails();
       onOpenChange(false);
     },
