@@ -752,10 +752,12 @@ export async function generateInviteImage(
   ctx.fillStyle = "#f4f1e6";
   ctx.fillText(brandLabel, 134, 119);
 
-  // Countdown chip (right) — live indicator if started, otherwise STARTS IN
-  const startMs = input.startAt ? Date.parse(input.startAt) : NaN;
-  const cd = Number.isFinite(startMs)
-    ? formatCountdown(startMs - Date.now())
+  // Countdown chip (right) — live indicator if started, otherwise STARTS IN.
+  // Uses parseStartAt for tz-agnostic validation; falls back gracefully if
+  // startAt is missing or malformed so the image always renders.
+  const parsed = parseStartAt(input.startAt);
+  const cd = parsed
+    ? formatCountdown(parsed.ms - Date.now())
     : { label: "LIVE INVITE", live: true };
   const cdPrefix = cd.live ? "● " : "STARTS IN ";
   const cdLabel = cd.live ? cd.label : cdPrefix + cd.label;
