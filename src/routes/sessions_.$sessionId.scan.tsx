@@ -40,6 +40,10 @@ type ScanReason =
   | "not_host"
   | "not_found"
   | "not_unlocked"
+  | "session_cancelled"
+  | "session_ended"
+  | "permission_denied"
+  | "camera_unavailable"
   | "unknown";
 
 type ScanEntry = {
@@ -52,6 +56,16 @@ type ScanEntry = {
 
 function classifyError(msg: string): { reason: ScanReason; copy: string } {
   const m = (msg || "").toLowerCase();
+  if (m.includes("session cancelled"))
+    return {
+      reason: "session_cancelled",
+      copy: "Session is cancelled — scanning disabled.",
+    };
+  if (m.includes("session ended"))
+    return {
+      reason: "session_ended",
+      copy: "Session has ended — scanning closed.",
+    };
   if (m.includes("invalid qr"))
     return { reason: "invalid_qr", copy: "QR not recognised — try again." };
   if (m.includes("different session"))
@@ -72,6 +86,42 @@ function classifyError(msg: string): { reason: ScanReason; copy: string } {
       copy: "Player still pending payment or waitlist approval.",
     };
   return { reason: "unknown", copy: msg || "Scan failed" };
+}
+
+function classifyCameraError(err: any): {
+  reason: ScanReason;
+  copy: string;
+} {
+  const name = err?.name ?? "";
+  const msg = String(err?.message ?? "").toLowerCase();
+  if (
+    name === "NotAllowedError" ||
+    name === "PermissionDeniedError" ||
+    msg.includes("permission") ||
+    msg.includes("denied")
+  ) {
+    return {
+      reason: "permission_denied",
+      copy: "Camera permission denied. Enable camera access in your browser settings, or use manual entry below.",
+    };
+  }
+  if (
+    name === "NotFoundError" ||
+    name === "DevicesNotFoundError" ||
+    msg.includes("no camera") ||
+    msg.includes("not found")
+  ) {
+    return {
+      reason: "camera_unavailable",
+      copy: "No camera found on this device. Use manual entry below.",
+    };
+  }
+  return {
+    reason: "camera_unavailable",
+    copy:
+      err?.message ??
+      "Could not start camera. Use manual entry below to mark attendance.",
+  };
 }
 
 function reasonStyle(reason: ScanReason) {
