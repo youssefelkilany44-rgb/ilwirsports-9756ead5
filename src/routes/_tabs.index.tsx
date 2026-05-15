@@ -853,7 +853,7 @@ function DiscoveryFeed() {
         track("ai_caption_rejected", {
           session_id: p.sessionId,
           rule: validation.rule,
-          detail: validation.detail ?? null,
+          detail: (validation as { detail?: string }).detail ?? null,
           original: (p.reason ?? "").slice(0, 200),
           replacement: reason,
         });
