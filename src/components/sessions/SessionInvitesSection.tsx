@@ -643,6 +643,8 @@ export function SessionInvitesSection({
                     )}
                   </div>
 
+                  <InviteActivityFeed invite={inv} now={now} />
+
                   {/* Action row */}
                   {isActive && isLink && (
                     <div className="relative mt-3 flex items-center gap-1.5">
