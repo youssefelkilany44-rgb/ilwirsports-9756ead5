@@ -544,6 +544,7 @@ function OnboardingPage() {
         ...completedProps,
         already_onboarded: true,
       });
+      clearResumeState();
       setBusy(false);
       navigate({ to: "/" });
       return;
