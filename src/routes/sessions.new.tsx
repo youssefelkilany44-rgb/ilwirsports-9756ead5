@@ -746,6 +746,15 @@ function VenueStep({
   const sportRow = sports.find((s) => s.id === form.sport_id) ?? null;
   const sportSlug = (sportRow?.slug ?? sportRow?.name?.toLowerCase().replace(/[^a-z0-9]+/g, "-")) ?? null;
   const sportLabel = sportRow?.name ?? form.sport_name ?? null;
+  const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation || geo) return;
+    navigator.geolocation.getCurrentPosition(
+      (p) => setGeo({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => {},
+      { maximumAge: 5 * 60 * 1000, timeout: 4000 },
+    );
+  }, [geo]);
 
   // Clear venue if it's not compatible with newly chosen sport.
   useEffect(() => {
