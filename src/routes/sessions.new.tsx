@@ -28,6 +28,7 @@ import { createSession } from "@/lib/sessions.functions";
 import { decodeQrFromFile, isAllowedImage } from "@/lib/payment-image-utils";
 import { ShieldCheck } from "lucide-react";
 import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
+import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
 import { isVenueCompatibleWithSport } from "@/lib/venues-utils";
 import { CompletionScene, PremiumButton, PremiumCard } from "@/components/ui/ilwir";
 import { StickyActionBar } from "@/components/layout/StickyActionBar";
