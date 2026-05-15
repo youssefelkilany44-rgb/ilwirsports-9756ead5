@@ -31,7 +31,7 @@ const baseFacts = (over: Partial<SessionFacts> = {}): SessionFacts => ({
 const mkSession = (over: Partial<DiscoverySession>): DiscoverySession =>
   ({
     id: over.id ?? Math.random().toString(36).slice(2),
-    start_at: over.start_at ?? new Date("2026-05-15T20:00:00+08:00").toISOString(),
+    start_at: over.start_at ?? new Date("2026-05-15T20:00:00").toISOString(),
     capacity: over.capacity ?? 10,
     status: over.status ?? "scheduled",
     ...over,
@@ -149,11 +149,11 @@ describe("filterSessionsByPrefs", () => {
   it("filters by time band", () => {
     const morning = mkSession({
       id: "m",
-      start_at: new Date("2026-05-15T07:00:00+08:00").toISOString(),
+      start_at: new Date("2026-05-15T07:00:00").toISOString(),
     });
     const evening = mkSession({
       id: "e",
-      start_at: new Date("2026-05-15T19:00:00+08:00").toISOString(),
+      start_at: new Date("2026-05-15T19:00:00").toISOString(),
     });
     const out = filterSessionsByPrefs([morning, evening], {
       prefs: { preferred_time_bands: ["evening"] },
@@ -198,7 +198,7 @@ describe("recommendation pipeline regression", () => {
       sport_id: "foot",
       lat: 3.14,
       lng: 101.69,
-      start_at: new Date("2026-05-15T19:30:00+08:00").toISOString(),
+      start_at: new Date("2026-05-15T19:30:00").toISOString(),
       capacity: 10,
     }),
     mkSession({
@@ -206,7 +206,7 @@ describe("recommendation pipeline regression", () => {
       sport_id: "foot",
       lat: 4.5,
       lng: 101.69,
-      start_at: new Date("2026-05-15T19:30:00+08:00").toISOString(),
+      start_at: new Date("2026-05-15T19:30:00").toISOString(),
       capacity: 10,
     }),
     mkSession({
@@ -214,7 +214,7 @@ describe("recommendation pipeline regression", () => {
       sport_id: "foot",
       lat: 3.14,
       lng: 101.69,
-      start_at: new Date("2026-05-16T07:30:00+08:00").toISOString(),
+      start_at: new Date("2026-05-16T07:30:00").toISOString(),
       capacity: 10,
     }),
     mkSession({
@@ -222,7 +222,7 @@ describe("recommendation pipeline regression", () => {
       sport_id: "foot",
       lat: 3.14,
       lng: 101.69,
-      start_at: new Date("2026-05-15T19:30:00+08:00").toISOString(),
+      start_at: new Date("2026-05-15T19:30:00").toISOString(),
       capacity: 10,
       status: "cancelled",
     }),
