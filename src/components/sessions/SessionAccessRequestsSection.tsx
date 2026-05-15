@@ -45,7 +45,9 @@ export function SessionAccessRequestsSection({
   const qc = useQueryClient();
   const listFn = useServerFn(listSessionAccessRequests);
   const decideFn = useServerFn(decideSessionAccessRequest);
+  const statsFn = useServerFn(getSessionAccessStats);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const seenPendingIdsRef = useRef<Set<string> | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["session-access-requests", sessionId],
@@ -59,11 +61,34 @@ export function SessionAccessRequestsSection({
     },
   });
 
+  const { data: stats } = useQuery({
+    queryKey: ["session-access-stats", sessionId],
+    queryFn: () => statsFn({ data: { session_id: sessionId } }),
+    staleTime: 15_000,
+  });
+
   // Realtime: new pending requests, approvals, cancellations all surface
-  // instantly without a manual refresh.
+  // instantly without a manual refresh. Show a toast when a brand-new
+  // pending request lands so the host doesn't miss it.
   useEffect(() => {
     const ch = supabase
       .channel(`access-requests:${sessionId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "session_access_requests",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload: any) => {
+          if (payload?.new?.status === "pending") {
+            toast("New access request", {
+              description: "A player asked to join — review below.",
+            });
+          }
+        },
+      )
       .on(
         "postgres_changes",
         {
@@ -75,6 +100,9 @@ export function SessionAccessRequestsSection({
         () => {
           qc.invalidateQueries({
             queryKey: ["session-access-requests", sessionId],
+          });
+          qc.invalidateQueries({
+            queryKey: ["session-access-stats", sessionId],
           });
         },
       )
