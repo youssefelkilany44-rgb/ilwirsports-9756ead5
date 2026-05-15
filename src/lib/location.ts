@@ -237,7 +237,9 @@ export function resolveRegion(opts: ResolveOptions = {}): Region {
   // 2. Last-selected region from cache.
   const cached = readCache();
   if (cached && (cached.source === "saved" || cached.source === "user")) {
-    return { ...cached, source: "saved" };
+    // Re-tag as "saved" so confidence reflects "remembered choice", not the
+    // original "user just picked it" high-confidence signal.
+    return buildRegion(cached.country, "saved", cached.city);
   }
 
   // 3. Locale.
