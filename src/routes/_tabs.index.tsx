@@ -420,6 +420,7 @@ function HomePage() {
         <span aria-hidden className="mt-3 block h-px w-16 rounded-full bg-gradient-emerald" />
       </section>
 
+      <LocationConfirmPrompt className="mx-5 mt-4" />
       <PersonalMotivation surface="home" className="mx-5 mt-4" />
 
       <LiveNearYou
