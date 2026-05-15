@@ -8,6 +8,7 @@ import { Copy, ExternalLink } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { TunedFiltersChips } from "@/components/home/TunedFiltersChips";
 import { LiveNearYou } from "@/components/LiveNearYou";
+import { RegionPicker } from "@/components/location/RegionPicker";
 import { LuxuryClubIcon } from "@/components/LuxuryClubIcon";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
