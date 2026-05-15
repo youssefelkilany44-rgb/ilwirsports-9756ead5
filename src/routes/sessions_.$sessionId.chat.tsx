@@ -109,7 +109,13 @@ function ChatPage() {
     host_id: string | null;
     participants: number;
     isHost: boolean;
-  }>({ start_at: null, end_at: null, venue_name: null, status: null, host_id: null, participants: 0, isHost: false });
+    chat_status: string;
+    chat_read_only: boolean;
+    chat_locked_at: string | null;
+    chat_archived_at: string | null;
+    chat_ended_summary: { messages?: number; players?: number; peak_hour?: string; closing_line?: string } | null;
+    chat_unlocked_until: string | null;
+  }>({ start_at: null, end_at: null, venue_name: null, status: null, host_id: null, participants: 0, isHost: false, chat_status: "active", chat_read_only: false, chat_locked_at: null, chat_archived_at: null, chat_ended_summary: null, chat_unlocked_until: null });
   const [participantList, setParticipantList] = useState<
     Array<{ user_id: string; display_name: string | null; avatar_url: string | null; isHost: boolean }>
   >([]);
@@ -154,7 +160,7 @@ function ChatPage() {
 
       const { data: s } = await supabase
         .from("sessions")
-        .select("id, title, host_id, start_at, end_at, venue_name, status")
+        .select("id, title, host_id, start_at, end_at, venue_name, status, chat_status, chat_read_only, chat_locked_at, chat_archived_at, chat_ended_summary, chat_unlocked_until")
         .eq("id", sessionId)
         .maybeSingle();
       if (!active) return;
@@ -220,6 +226,12 @@ function ChatPage() {
         host_id: s.host_id ?? null,
         participants: partIds.length,
         isHost: uid === s.host_id,
+        chat_status: (s as any).chat_status ?? "active",
+        chat_read_only: !!(s as any).chat_read_only,
+        chat_locked_at: (s as any).chat_locked_at ?? null,
+        chat_archived_at: (s as any).chat_archived_at ?? null,
+        chat_ended_summary: (s as any).chat_ended_summary ?? null,
+        chat_unlocked_until: (s as any).chat_unlocked_until ?? null,
       });
 
       let canAccess = uid === s.host_id;
