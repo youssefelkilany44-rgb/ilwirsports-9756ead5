@@ -1862,6 +1862,7 @@ export type Database = {
       }
       profiles_private: {
         Row: {
+          checkin_reminders_enabled: boolean
           expiry_alert_channel: string
           expiry_alert_days: number
           id: string
@@ -1870,6 +1871,7 @@ export type Database = {
           location: string | null
           location_source: string | null
           phone: string | null
+          prayer_reminders_enabled: boolean
           prayer_streak_optin: boolean
           preferred_city: string | null
           preferred_country: string | null
@@ -1884,6 +1886,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          checkin_reminders_enabled?: boolean
           expiry_alert_channel?: string
           expiry_alert_days?: number
           id: string
@@ -1892,6 +1895,7 @@ export type Database = {
           location?: string | null
           location_source?: string | null
           phone?: string | null
+          prayer_reminders_enabled?: boolean
           prayer_streak_optin?: boolean
           preferred_city?: string | null
           preferred_country?: string | null
@@ -1906,6 +1910,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          checkin_reminders_enabled?: boolean
           expiry_alert_channel?: string
           expiry_alert_days?: number
           id?: string
@@ -1914,6 +1919,7 @@ export type Database = {
           location?: string | null
           location_source?: string | null
           phone?: string | null
+          prayer_reminders_enabled?: boolean
           prayer_streak_optin?: boolean
           preferred_city?: string | null
           preferred_country?: string | null
