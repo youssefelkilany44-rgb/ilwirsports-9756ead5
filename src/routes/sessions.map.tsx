@@ -1197,23 +1197,22 @@ function SelectedSessionSheet({
                   to="/sessions/$sessionId"
                   params={{ sessionId: session.id }}
                   onClick={() => haptic(8)}
-                  className="flex-1 rounded-full bg-card/70 px-4 py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-mist hairline-soft transition hover:text-pearl"
+                  aria-label={`Quick open ${session.title} details`}
+                  className="flex-1 rounded-full bg-card/70 px-4 py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-mist hairline-soft transition hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx"
                 >
                   Quick Open
                 </Link>
                 <Link
                   to="/sessions/$sessionId"
                   params={{ sessionId: session.id }}
-                  hash={isMine ? undefined : "join"}
+                  hash={primaryHash}
                   onClick={() => haptic(12)}
-                  className="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm"
+                  aria-label={primaryAria}
+                  aria-busy={!part.loaded}
+                  className="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx"
                 >
-                  {isMine
-                    ? "Manage session"
-                    : remaining === 0
-                      ? "Join waitlist"
-                      : "Join now"}
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  {primaryLabel}
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
             </div>
