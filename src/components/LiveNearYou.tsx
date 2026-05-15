@@ -100,7 +100,7 @@ export function computeFacts(
   return { thisWeek, nearby, tonight, almostFull, topSport, topSportCount, radiusKm };
 }
 
-function pickHeadline(f: Facts, city: string): string {
+export function pickHeadline(f: Facts, city: string): string {
   if (f.nearby > 0) {
     return f.topSport
       ? `${f.nearby} ${f.topSport.toLowerCase()} ${f.nearby === 1 ? "session" : "sessions"} within ${f.radiusKm}km`
