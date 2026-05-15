@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { MotionPreferenceSettings } from "@/components/settings/MotionPreferenceSettings";
+import { ThemeSettings } from "@/components/settings/ThemeSettings";
 
 export const Route = createFileRoute("/settings")({
   beforeLoad: async () => {
@@ -68,6 +69,9 @@ function SettingsPage() {
             Signed in as <span className="text-pearl">{user?.email ?? "—"}</span>
           </p>
         </section>
+
+        {/* Appearance / day mode */}
+        <ThemeSettings />
 
         {/* Motion preference */}
         <MotionPreferenceSettings />

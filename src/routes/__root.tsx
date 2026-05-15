@@ -19,6 +19,7 @@ import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { IntroSplash } from "@/components/intro/IntroSplash";
 import { FeatureFlagsProvider } from "@/lib/feature-flags";
 import { RegionProvider } from "@/lib/region-context";
+import { useThemePrefsStore, applyThemeMode } from "@/lib/theme-prefs";
 
 import appCss from "../styles.css?url";
 
@@ -143,6 +144,12 @@ function RootComponent() {
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   useTabSwitchTti();
+
+  // Apply persisted theme preference (day/night) to <html> on mount and
+  // whenever it changes. SSR renders night by default; the .light class is
+  // added on the client after hydration if the user picked day mode.
+  const themeMode = useThemePrefsStore((s) => s.mode);
+  useEffect(() => { applyThemeMode(themeMode); }, [themeMode]);
 
   // Soft auth-lapse handler. When a query observes 401/403 we previously
   // hard-reloaded to /login, which destroyed all client state (modals,
