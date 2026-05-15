@@ -584,9 +584,6 @@ function DiscoveryFeed() {
   });
   const aiPicks = aiData?.recommendations ?? [];
   const friendsPerSession = (data as any).friendsPerSession ?? {};
-  const savingPrefs =
-    useIsMutating({ mutationKey: ["my-sport-prefs", "save"] }) +
-    useIsMutating({ mutationKey: ["my-sport-prefs", "reset"] }) > 0;
   return (
     <>
       <div className="mt-6 flex items-center justify-between px-5">
