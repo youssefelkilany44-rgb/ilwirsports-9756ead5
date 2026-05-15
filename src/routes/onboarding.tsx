@@ -622,6 +622,7 @@ function OnboardingPage() {
                       selected={picked.sports.includes(s.name)}
                       onToggle={() => toggleSport(s.name)}
                       index={i}
+                      insight={sportInsights[s.name]}
                     />
                   ))}
                 </div>
