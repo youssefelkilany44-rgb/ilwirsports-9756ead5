@@ -469,16 +469,147 @@ export function SessionInvitesSection({
     let active = 0,
       revoked = 0,
       expired = 0,
+      used = 0,
       joins = 0;
     for (const i of list) {
       const st = evaluateInviteState(i);
       if (st === "active") active++;
       else if (st === "revoked") revoked++;
       else if (st === "expired") expired++;
+      if ((i.used_count ?? 0) > 0) used++;
       joins += i.used_count ?? 0;
     }
-    return { active, revoked, expired, joins, total: list.length };
+    return { active, revoked, expired, used, joins, total: list.length };
   }, [list]);
+
+  /* ───── Filters / search / sort ───── */
+  type FilterKey = "all" | InviteStatus;
+  type SortKey = "created_desc" | "created_asc" | "last_used_desc" | "expires_asc";
+  const [filter, setFilter] = useState<FilterKey>("all");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<SortKey>("created_desc");
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const filtered = list.filter((i: any) => {
+      const status = inviteStatusFor(i, now);
+      if (filter === "active" && status !== "active") return false;
+      if (filter === "expired" && status !== "expired") return false;
+      if (filter === "revoked" && status !== "revoked") return false;
+      if (filter === "used" && (i.used_count ?? 0) <= 0) return false;
+      if (!q) return true;
+      const hay = [
+        i.token,
+        i.id,
+        i.profiles?.display_name,
+        i.profiles?.username,
+        i.creator?.display_name,
+        i.creator?.username,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+    const ts = (v: any) => (v ? new Date(v).getTime() : 0);
+    const sorted = [...filtered].sort((a, b) => {
+      switch (sort) {
+        case "created_asc":
+          return ts(a.created_at) - ts(b.created_at);
+        case "last_used_desc":
+          return ts(b.last_used_at) - ts(a.last_used_at);
+        case "expires_asc": {
+          const av = ts(a.expires_at) || Number.POSITIVE_INFINITY;
+          const bv = ts(b.expires_at) || Number.POSITIVE_INFINITY;
+          return av - bv;
+        }
+        case "created_desc":
+        default:
+          return ts(b.created_at) - ts(a.created_at);
+      }
+    });
+    return sorted;
+  }, [list, filter, search, sort, now]);
+
+  /* ───── Redemption notifications ─────
+   * Watch for `last_used_at` advances or `used_count` increments on our
+   * own invites and surface an in-app toast. Realtime subscription above
+   * keeps the list fresh; this hook just compares snapshots so the host
+   * gets an immediate "someone just joined via your invite" ping.
+   */
+  const usageSnapshotRef = useRef<Map<string, { count: number; lastUsedAt: string | null }>>(
+    new Map(),
+  );
+  const usageReadyRef = useRef(false);
+  useEffect(() => {
+    const next = new Map<string, { count: number; lastUsedAt: string | null }>();
+    for (const i of list) {
+      next.set(i.id, {
+        count: i.used_count ?? 0,
+        lastUsedAt: i.last_used_at ?? null,
+      });
+    }
+    if (!usageReadyRef.current) {
+      usageSnapshotRef.current = next;
+      usageReadyRef.current = list.length > 0 || isLoading === false;
+      return;
+    }
+    for (const [id, cur] of next) {
+      const prev = usageSnapshotRef.current.get(id);
+      if (!prev) continue;
+      const grew = cur.count > prev.count;
+      const usedAdvanced =
+        !!cur.lastUsedAt && cur.lastUsedAt !== prev.lastUsedAt;
+      if (grew || usedAdvanced) {
+        const inv = list.find((x: any) => x.id === id);
+        const label = inv?.token
+          ? `Link · ${String(inv.token).slice(0, 10)}…`
+          : inv?.profiles?.display_name ??
+            inv?.profiles?.username ??
+            "Your invite";
+        toast.success(`${label} was just redeemed`, {
+          description:
+            cur.count > prev.count
+              ? `Total redemptions: ${cur.count}`
+              : "Last used moments ago",
+        });
+        // Best-effort in-app notification record (RLS: user inserts own).
+        void (async () => {
+          try {
+            const { data: u } = await supabase.auth.getUser();
+            if (!u?.user?.id) return;
+            await supabase.from("analytics_events").insert({
+              name: "invite_redeemed_observed",
+              user_id: u.user.id,
+              path:
+                typeof window !== "undefined" ? window.location.pathname : null,
+              props: {
+                session_id: sessionId,
+                invite_id: id,
+                used_count: cur.count,
+                last_used_at: cur.lastUsedAt,
+              },
+            });
+          } catch {
+            /* analytics is best-effort */
+          }
+        })();
+      }
+    }
+    usageSnapshotRef.current = next;
+  }, [list, sessionId, isLoading]);
+
+  function handleExportCsv() {
+    const csv = buildInvitesCsv(list, { sessionTitle: session?.title ?? null });
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    downloadCsv(`ilwir-invites-${sessionId.slice(0, 8)}-${stamp}.csv`, csv);
+    toast.success("CSV downloaded");
+  }
+
+  function handleExportPdf() {
+    openInvitesPdf(list, { sessionTitle: session?.title ?? null });
+  }
+
 
   if (!isHost) {
     return (
