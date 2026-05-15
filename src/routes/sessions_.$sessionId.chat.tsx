@@ -1169,7 +1169,7 @@ function ChatPage() {
                                 />
                               </div>
                             )}
-                            {mine && !deleted && !readOnly && (
+                            {(mine || sessionMeta.isHost) && !deleted && !readOnly && (
                               <button
                                 type="button"
                                 onClick={() => softDelete(m.id)}
