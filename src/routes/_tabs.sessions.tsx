@@ -703,7 +703,11 @@ function SessionsPage() {
             })}
           </div>
         </LayoutGroup>
+
+        <SessionBadgeLegend className="mt-4" />
       </section>
+
+      <SessionBadgeOnboardingModal />
 
       {/* Screen-reader announcement of result counts and loading state */}
       <p className="sr-only" role="status" aria-live="polite">
