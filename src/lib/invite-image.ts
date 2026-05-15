@@ -197,6 +197,27 @@ function formatCountdown(ms: number): { label: string; live: boolean } {
   return { label: `${m.toString().padStart(2, "0")}:${ss.toString().padStart(2, "0")}`, live: false };
 }
 
+/**
+ * Parse + validate an ISO startAt string. Always treated as a UTC instant
+ * regardless of viewer's local timezone — timezone-agnostic math, like the
+ * rewards countdown invariant (see src/test/countdown.test.ts).
+ *
+ * Returns null for missing, malformed, or absurd values (>10y past/future)
+ * so callers can fall back to a generic "LIVE INVITE" chip and still render
+ * a usable image.
+ */
+export function parseStartAt(value: string | null | undefined): {
+  ms: number;
+  iso: string;
+} | null {
+  if (!value || typeof value !== "string") return null;
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) return null;
+  const drift = Math.abs(ms - Date.now());
+  if (drift > 10 * 365 * 86400_000) return null; // sanity cap
+  return { ms, iso: new Date(ms).toISOString() };
+}
+
 /* ───────── visual ornaments ───────── */
 
 function paintBaseAtmosphere(ctx: CanvasRenderingContext2D, W: number, H: number) {
