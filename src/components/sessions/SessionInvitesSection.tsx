@@ -423,6 +423,7 @@ export function SessionInvitesSection({
   }
 
   return (
+    <>
     <section className="mt-6 px-5">
       {/* Header */}
       <div className="mb-3 flex items-center justify-between">
