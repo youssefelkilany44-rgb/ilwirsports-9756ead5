@@ -217,13 +217,21 @@ function SessionsMapPage() {
   );
 
   // Auto-focus a session passed via ?focus=:id once results arrive.
+  // Re-runs whenever the focus param changes (e.g. user navigates back from
+  // /sessions/$sessionId with a different focus), centering the map and
+  // opening the sheet for the right session every time.
   useEffect(() => {
-    if (focusedOnceRef.current || !search.focus || sessions.length === 0) return;
+    if (!search.focus) {
+      focusedForIdRef.current = null;
+      return;
+    }
+    if (focusedForIdRef.current === search.focus) return;
+    if (sessions.length === 0) return;
     const hit = sessions.find((s: any) => s.id === search.focus);
     if (hit) {
       setSelected(hit);
       setSheetSnap("peek");
-      focusedOnceRef.current = true;
+      focusedForIdRef.current = search.focus;
     }
   }, [search.focus, sessions]);
 
