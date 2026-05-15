@@ -797,15 +797,35 @@ function DiscoveryFeed() {
         sports={prefsData?.sports ?? []}
         onTune={() => setPrefsOpen(true)}
       />
-      {aiPicks.length > 0 && <AiRecommendedRail sessions={sessions} picks={aiPicks} />}
-      {rails.map((r) => (
-        <DiscoveryRail
-          key={r.id}
-          rail={r}
-          friendsPerSession={friendsPerSession}
-          joinedCounts={data.joinedCounts ?? {}}
-        />
-      ))}
+      <div className="relative">
+        {savingPrefs && (
+          <div
+            aria-live="polite"
+            className="pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-full border border-emerald-core/40 bg-graphite/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-glow shadow-emerald-soft backdrop-blur"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Loader2 className="h-3 w-3 animate-spin" /> Updating rails…
+            </span>
+          </div>
+        )}
+        <div
+          className={
+            "transition-opacity duration-300 " +
+            (savingPrefs ? "pointer-events-none opacity-60" : "opacity-100")
+          }
+          aria-busy={savingPrefs || undefined}
+        >
+          {aiPicks.length > 0 && <AiRecommendedRail sessions={sessions} picks={aiPicks} />}
+          {rails.map((r) => (
+            <DiscoveryRail
+              key={r.id}
+              rail={r}
+              friendsPerSession={friendsPerSession}
+              joinedCounts={data.joinedCounts ?? {}}
+            />
+          ))}
+        </div>
+      </div>
       <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} />
     </>
   );
