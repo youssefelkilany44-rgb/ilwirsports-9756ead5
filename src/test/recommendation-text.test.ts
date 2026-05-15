@@ -238,7 +238,8 @@ describe("recommendation pipeline regression", () => {
     { sessionId: "blocked-cancelled", reason: "Tonight evening" },
   ];
 
-  function runPipeline(prefs: Parameters<typeof filterSessionsByPrefs>[0]["prefs"]) {
+  type Prefs = Parameters<typeof filterSessionsByPrefs>[1]["prefs"];
+  function runPipeline(prefs: Prefs) {
     const filtered = filterSessionsByPrefs(sessions, {
       prefs,
       geo: KL,
