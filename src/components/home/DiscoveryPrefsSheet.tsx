@@ -46,6 +46,11 @@ const BAND_META: Record<TimeBand, { label: string; hint: string; icon: typeof Su
 
 type PrefsCache = Awaited<ReturnType<typeof getMySportPrefs>>;
 
+// Module-scope snapshot so the Undo flow survives the sheet being closed and
+// reopened within the undo window (the Sheet content may unmount on close).
+let pendingResetSnapshot: { snap: PrefsCache; expiresAt: number } | null = null;
+const RESET_UNDO_WINDOW_MS = 8000;
+
 export function DiscoveryPrefsSheet({
   open,
   onOpenChange,
