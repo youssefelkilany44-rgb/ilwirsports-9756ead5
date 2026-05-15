@@ -25,6 +25,7 @@ import {
   revokeSessionInvite,
 } from "@/lib/sessions.functions";
 import { evaluateInviteState } from "@/lib/session-access";
+import { shareInviteToWhatsApp } from "@/lib/invite-image";
 
 type SessionMini = {
   title?: string | null;
