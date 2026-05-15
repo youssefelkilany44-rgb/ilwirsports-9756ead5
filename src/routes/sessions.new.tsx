@@ -545,7 +545,7 @@ function NewSessionPage() {
             {step === 0 && (
               <BasicsStep form={form} update={update} sports={sports ?? []} sportMeta={sportMeta} />
             )}
-            {step === 1 && <VenueStep form={form} update={update} />}
+            {step === 1 && <VenueStep form={form} update={update} sports={sports ?? []} />}
             {step === 2 && <SettingsStep form={form} update={update} sportMeta={sportMeta} />}
             {step === 3 && (
               <ReviewStep
