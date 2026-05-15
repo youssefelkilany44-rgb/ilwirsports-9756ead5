@@ -683,7 +683,39 @@ function OnboardingPage() {
             )}
 
             {step === 4 && (
-              <Step title="Jersey size" sub="So your club drop fits right.">
+              <Step title="Your identity" sub="Add a photo and pick your kit size. Done.">
+                <AvatarUploadCard
+                  preview={avatarPreview}
+                  busy={avatarBusy}
+                  fallbackLetter={"A"}
+                  sportTint={picked.sports[0] ?? null}
+                  onPick={async (file) => {
+                    setAvatarBusy(true);
+                    try {
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        setAvatarPreview(reader.result as string);
+                        setAvatarBusy(false);
+                      };
+                      reader.onerror = () => setAvatarBusy(false);
+                      reader.readAsDataURL(file);
+                      setAvatarFile(file);
+                      track("onboarding_avatar_selected", { size: file.size });
+                    } catch {
+                      setAvatarBusy(false);
+                    }
+                  }}
+                  onClear={() => {
+                    setAvatarFile(null);
+                    setAvatarPreview(null);
+                    track("onboarding_avatar_cleared", {});
+                  }}
+                />
+                <div className="mt-6 mb-2 flex items-center gap-3">
+                  <span className="h-px flex-1 bg-gradient-to-r from-transparent to-border" />
+                  <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-emerald-glow">Jersey size</span>
+                  <span className="h-px flex-1 bg-gradient-to-l from-transparent to-border" />
+                </div>
                 <div
                   role="radiogroup"
                   aria-label="Select your jersey size"
