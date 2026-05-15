@@ -900,6 +900,21 @@ function OnboardingPage() {
           )}
         </div>
       </main>
+
+      {/* Avatar crop modal — square frame, zoom + drag, 512×512 JPEG output. */}
+      <AvatarCropModal
+        file={pendingCropFile}
+        ringFrom={sportsList.find((s) => s.name === picked.sports[0])?.from ?? "#10b981"}
+        ringTo={sportsList.find((s) => s.name === picked.sports[0])?.to ?? "#fbbf24"}
+        onCancel={() => setPendingCropFile(null)}
+        onConfirm={(blob, dataUrl) => {
+          const cropped = new File([blob], "avatar-cropped.jpg", { type: "image/jpeg" });
+          setAvatarFile(cropped);
+          setAvatarPreview(dataUrl);
+          setPendingCropFile(null);
+          track("onboarding_avatar_cropped", { size: cropped.size });
+        }}
+      />
     </div>
   );
 }
