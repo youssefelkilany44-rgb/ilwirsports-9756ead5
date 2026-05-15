@@ -979,53 +979,61 @@ function SessionDetailPageInner() {
                     </a>
                   </>
                 ) : needsApproval ? (
-                  myReqStatus === "pending" ? (
-                    <>
-                      <PremiumButton
-                        variant="ghost"
-                        size="md"
-                        onClick={doCancelRequest}
-                        loading={acting}
-                        disabled={acting}
-                        className="w-full uppercase tracking-[0.22em]"
-                      >
-                        Withdraw request
-                      </PremiumButton>
-                      <span className="text-center text-[11px] text-mist">
-                        Waiting for the host to approve your request…
-                      </span>
-                    </>
-                  ) : myReqStatus === "rejected" ? (
-                    <>
-                      <PremiumButton
-                        variant="ghost"
-                        size="md"
-                        disabled
-                        className="w-full uppercase tracking-[0.22em]"
-                      >
-                        Request declined
-                      </PremiumButton>
-                      <span className="text-center text-[11px] text-mist">
-                        The host declined your access request.
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <PremiumButton
-                        variant="primary"
-                        size="md"
-                        onClick={doRequestAccess}
-                        loading={acting}
-                        disabled={acting || s.status === "cancelled"}
-                        className="w-full uppercase tracking-[0.22em]"
-                      >
-                        Request access
-                      </PremiumButton>
-                      <span className="text-center text-[11px] text-mist">
-                        Private session — the host approves each player.
-                      </span>
-                    </>
-                  )
+                  <>
+                    <AccessTimeline
+                      status={(myReqStatus ?? "none") as any}
+                      className="mb-1 self-center"
+                    />
+                    {myReqStatus === "pending" ? (
+                      <>
+                        <PremiumButton
+                          variant="ghost"
+                          size="md"
+                          onClick={doCancelRequest}
+                          loading={acting}
+                          disabled={acting}
+                          className="w-full uppercase tracking-[0.22em]"
+                        >
+                          Withdraw request
+                        </PremiumButton>
+                        <span className="text-center text-[11px] text-mist">
+                          Waiting for the host to approve your request…
+                        </span>
+                      </>
+                    ) : myReqStatus === "rejected" ? (
+                      <>
+                        <PremiumButton
+                          variant="ghost"
+                          size="md"
+                          disabled
+                          className="w-full uppercase tracking-[0.22em]"
+                        >
+                          Request declined
+                        </PremiumButton>
+                        <span className="text-center text-[11px] text-mist">
+                          The host declined your access request.
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <PremiumButton
+                          variant="primary"
+                          size="md"
+                          onClick={doRequestAccess}
+                          loading={acting}
+                          disabled={acting || s.status === "cancelled"}
+                          className="w-full uppercase tracking-[0.22em]"
+                        >
+                          {myReqStatus === "cancelled"
+                            ? "Request again"
+                            : "Request access"}
+                        </PremiumButton>
+                        <span className="text-center text-[11px] text-mist">
+                          Private session — the host approves each player.
+                        </span>
+                      </>
+                    )}
+                  </>
                 ) : (
                   <>
                     <PremiumButton
