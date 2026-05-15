@@ -428,6 +428,24 @@ export function VenueLiveMapCard({
                 <div className="h-6 w-40 animate-pulse rounded-full bg-white/5" />
               ) : (
                 <>
+                  {stats.data && stats.data.activePlayersNearby > 0 && (
+                    <Chip
+                      icon={<Users className="h-3 w-3" />}
+                      label={`${stats.data.activePlayersNearby} active player${stats.data.activePlayersNearby === 1 ? "" : "s"}`}
+                    />
+                  )}
+                  {stats.data?.popularity && (
+                    <Chip
+                      icon={<Activity className="h-3 w-3" />}
+                      label={
+                        stats.data.popularity === "trending"
+                          ? "High activity"
+                          : stats.data.popularity === "active"
+                            ? "Popular"
+                            : "Quiet"
+                      }
+                    />
+                  )}
                   {stats.data && stats.data.sessionsThisMonth > 0 && (
                     <Chip
                       icon={<Activity className="h-3 w-3" />}
@@ -438,6 +456,37 @@ export function VenueLiveMapCard({
                     <Chip
                       icon={<Users className="h-3 w-3" />}
                       label={`${stats.data.upcomingSessions} upcoming`}
+                    />
+                  )}
+                  {stats.data?.peakHourLabel && (
+                    <Chip
+                      icon={<Sunrise className="h-3 w-3" />}
+                      label={`Peak: ${stats.data.peakHourLabel}`}
+                    />
+                  )}
+                  {barakahMode && stats.data?.prayerFriendly === true && (
+                    <Chip
+                      icon={<Moon className="h-3 w-3" />}
+                      label="Prayer-break friendly"
+                      tone="amber"
+                    />
+                  )}
+                  {barakahMode &&
+                    amenities.data?.nearestMosqueMeters != null && (
+                      <Chip
+                        icon={<Moon className="h-3 w-3" />}
+                        label={`Mosque ${formatDistance(amenities.data.nearestMosqueMeters / 1000) ?? `${amenities.data.nearestMosqueMeters}m`} away`}
+                        tone="amber"
+                      />
+                    )}
+                  {amenities.data?.parkingNearby === true && (
+                    <Chip
+                      icon={<Car className="h-3 w-3" />}
+                      label={
+                        amenities.data.parkingMeters != null
+                          ? `Parking nearby · ${amenities.data.parkingMeters}m`
+                          : "Parking nearby"
+                      }
                     />
                   )}
                   {stats.data?.topSportName && !sportId && (
