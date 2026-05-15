@@ -110,6 +110,10 @@ function SessionsMapPage() {
     }),
   });
 
+  // Map UI 'weekend' to backend 'week' (filtered to Fri/Sat/Sun client-side).
+  const backendWhen: "any" | "today" | "tomorrow" | "week" =
+    when === "weekend" ? "week" : when;
+
   const fetchNearby = useServerFn(listNearbySessions);
   const {
     data,
@@ -120,7 +124,7 @@ function SessionsMapPage() {
   } = useInfiniteQuery({
     queryKey: [
       "nearby-sessions-map",
-      { sportId, when, query, lat: geo.lat, lng: geo.lng },
+      { sportId, when, query, radiusKm, lat: geo.lat, lng: geo.lng },
     ],
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) =>
@@ -128,10 +132,10 @@ function SessionsMapPage() {
         data: {
           lat: geo.lat,
           lng: geo.lng,
-          radius_km: 25,
+          radius_km: radiusKm,
           sport_id: sportId,
           fee: "any",
-          when,
+          when: backendWhen,
           query: query || null,
           limit: 30,
           cursor: pageParam,
@@ -143,10 +147,38 @@ function SessionsMapPage() {
     staleTime: 30_000,
   });
 
-  const sessions = useMemo<any[]>(
+  const rawSessions = useMemo<any[]>(
     () => (data?.pages ?? []).flatMap((p: any) => p?.items ?? []),
     [data],
   );
+
+  const sessions = useMemo<any[]>(() => {
+    let list = rawSessions;
+    // Hosting mode: only sessions where the current user is host.
+    if (mode === "hosting" && user?.id) {
+      list = list.filter((s: any) => s.host_id === user.id);
+    }
+    // Weekend = Fri/Sat/Sun within the week window.
+    if (when === "weekend") {
+      list = list.filter((s: any) => {
+        const d = new Date(s.start_at).getDay();
+        return d === 5 || d === 6 || d === 0;
+      });
+    }
+    return list;
+  }, [rawSessions, mode, user?.id, when]);
+
+  const toneFor = (s: any): Marker["tone"] => {
+    if (mode === "hosting" || (user?.id && s.host_id === user.id)) return "mine";
+    const cap = Number(s.capacity ?? 0);
+    const joined = Number(s.joined_count ?? 0);
+    if (cap > 0) {
+      const remaining = cap - joined;
+      if (remaining > 0 && remaining <= 2) return "last";
+      if (joined / cap >= 0.7) return "filling";
+    }
+    return "open";
+  };
 
   const markers = useMemo<Marker[]>(
     () =>
@@ -158,21 +190,42 @@ function SessionsMapPage() {
           lng: s.lng,
           title: s.title,
           featured: !!s.featured,
+          tone: toneFor(s),
         })),
-    [sessions],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sessions, mode, user?.id],
   );
 
-  const center = useMemo(
-    () => ({ lat: geo.lat ?? 1.3521, lng: geo.lng ?? 103.8198 }),
-    [geo.lat, geo.lng],
-  );
+  // Auto-focus a session passed via ?focus=:id once results arrive.
+  useEffect(() => {
+    if (focusedOnceRef.current || !search.focus || sessions.length === 0) return;
+    const hit = sessions.find((s: any) => s.id === search.focus);
+    if (hit) {
+      setSelected(hit);
+      setSheetSnap("peek");
+      focusedOnceRef.current = true;
+    }
+  }, [search.focus, sessions]);
+
+  const center = useMemo(() => {
+    if (selected?.lat != null && selected?.lng != null) {
+      return { lat: selected.lat, lng: selected.lng };
+    }
+    return { lat: geo.lat ?? 1.3521, lng: geo.lng ?? 103.8198 };
+  }, [geo.lat, geo.lng, selected?.lat, selected?.lng]);
 
   const filtersActive =
-    query.trim().length > 0 || sportId !== null || when !== "any";
+    query.trim().length > 0 ||
+    sportId !== null ||
+    when !== "any" ||
+    radiusKm !== 25 ||
+    mode !== "discover";
   const resetFilters = () => {
     setQuery("");
     setSportId(null);
     setWhen("any");
+    setRadiusKm(25);
+    setMode("discover");
   };
 
   return (
