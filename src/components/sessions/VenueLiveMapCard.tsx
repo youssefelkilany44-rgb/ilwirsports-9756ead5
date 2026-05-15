@@ -247,6 +247,32 @@ export function VenueLiveMapCard({
     });
   }, [hasVenue, lat, lng, userLat, userLng]);
 
+  // Mosque marker — only when Barakah is on AND OSM actually returned one.
+  useEffect(() => {
+    const map = mapRef.current;
+    const L = LRef.current;
+    if (!map || !L) return;
+    if (mosqueLayerRef.current) {
+      mosqueLayerRef.current.remove();
+      mosqueLayerRef.current = null;
+    }
+    if (!barakahMode) return;
+    const mLat = amenities.data?.nearestMosqueLat;
+    const mLng = amenities.data?.nearestMosqueLng;
+    if (mLat == null || mLng == null) return;
+
+    mosqueLayerRef.current = L.layerGroup().addTo(map);
+    const mosqueIcon = L.divIcon({
+      html: `<div class="ilwir-mosque-pin"><span>☾</span></div>`,
+      className: "",
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    });
+    L.marker([mLat, mLng], { icon: mosqueIcon, interactive: false }).addTo(
+      mosqueLayerRef.current,
+    );
+  }, [barakahMode, amenities.data?.nearestMosqueLat, amenities.data?.nearestMosqueLng]);
+
   // Final teardown
   useEffect(() => {
     return () => {
