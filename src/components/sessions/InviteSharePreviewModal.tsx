@@ -1,0 +1,160 @@
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Loader2, Share2, X, Download, Copy, Check } from "lucide-react";
+import {
+  getCachedInviteImage,
+  type InviteImageInput,
+} from "@/lib/invite-image";
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: (blob: Blob) => void;
+  input: InviteImageInput;
+  caption: string;
+  desktop?: boolean;
+};
+
+export function InviteSharePreviewModal({
+  open,
+  onClose,
+  onConfirm,
+  input,
+  caption,
+  desktop,
+}: Props) {
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setLoading(true);
+    getCachedInviteImage(input)
+      .then((res) => {
+        if (cancelled) return;
+        setBlob(res.blob);
+        setPreviewUrl(res.objectUrl);
+      })
+      .catch(() => {})
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [open, input]);
+
+  async function copyCaption() {
+    try {
+      await navigator.clipboard.writeText(caption);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1400);
+    } catch {}
+  }
+
+  function downloadImage() {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ilwir-invite.jpg";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="fixed inset-0 z-[120] flex items-end justify-center bg-black/70 backdrop-blur-md sm:items-center"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ y: 40, opacity: 0, scale: 0.98 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: 40, opacity: 0, scale: 0.98 }}
+            transition={{ type: "spring", damping: 24, stiffness: 260 }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-sm overflow-hidden rounded-t-3xl border border-emerald-core/30 bg-gradient-to-b from-card to-background p-4 shadow-[0_0_60px_-10px_rgba(16,185,129,0.45)] sm:rounded-3xl"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+                  Preview Invite
+                </p>
+                <p className="text-[11px] text-mist">
+                  Confirm before sharing on WhatsApp
+                </p>
+              </div>
+              <button
+                onClick={onClose}
+                aria-label="Close"
+                className="grid h-8 w-8 place-items-center rounded-full border border-border text-mist hover:text-pearl"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="relative mx-auto aspect-[9/16] w-full max-w-[260px] overflow-hidden rounded-2xl border border-emerald-core/30 bg-black">
+              {loading || !previewUrl ? (
+                <div className="absolute inset-0 grid place-items-center text-emerald-glow">
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                </div>
+              ) : (
+                <img
+                  src={previewUrl}
+                  alt="Invite preview"
+                  className="h-full w-full object-cover"
+                />
+              )}
+            </div>
+
+            <div className="mt-3 max-h-24 overflow-y-auto rounded-xl border border-border/70 bg-black/30 p-2.5 text-[11px] leading-snug text-pearl/90 whitespace-pre-wrap">
+              {caption}
+            </div>
+
+            {desktop && (
+              <p className="mt-2 text-center text-[10px] uppercase tracking-[0.22em] text-gold">
+                Desktop: WhatsApp Web opens with caption — attach the downloaded image
+              </p>
+            )}
+
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                onClick={copyCaption}
+                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-border text-[11px] font-bold uppercase tracking-[0.18em] text-pearl hover:border-emerald-core/40 hover:text-emerald-glow"
+              >
+                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? "Copied" : "Caption"}
+              </button>
+              <button
+                onClick={downloadImage}
+                disabled={!blob}
+                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-gold/40 text-[11px] font-bold uppercase tracking-[0.18em] text-gold hover:bg-gold/10 disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Save
+              </button>
+            </div>
+
+            <motion.button
+              whileTap={{ scale: 0.96 }}
+              disabled={!blob}
+              onClick={() => blob && onConfirm(blob)}
+              className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#25D366]/60 bg-gradient-to-r from-[#25D366]/25 to-emerald-core/20 text-[12px] font-black uppercase tracking-[0.22em] text-[#7CE7A3] shadow-[0_0_24px_-6px_rgba(37,211,102,0.7)] disabled:opacity-50"
+            >
+              <Share2 className="h-4 w-4" />
+              Share on WhatsApp
+            </motion.button>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
