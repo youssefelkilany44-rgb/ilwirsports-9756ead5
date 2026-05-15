@@ -515,6 +515,15 @@ export function SessionInvitesSection({
                         )}
                       </div>
                     </div>
+
+                    {isLink && inv.token && (
+                      <InviteQrTile
+                        url={inviteUrl(inv.token)}
+                        state={state as "active" | "expired" | "revoked"}
+                        size={104}
+                        label={isActive ? "Scan to join" : "Inactive"}
+                      />
+                    )}
                   </div>
 
                   {/* Action row */}
