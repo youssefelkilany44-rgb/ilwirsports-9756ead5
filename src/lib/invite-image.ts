@@ -967,6 +967,8 @@ function cacheKey(input: InviteImageInput) {
     (input.badges ?? []).join("|"),
     input.pillarLine ?? "",
     input.sponsorLabel ?? "",
+    // Bucket countdown by minute so cached image refreshes naturally
+    input.startAt ? Math.floor(Date.now() / 60000) + "|" + input.startAt : "",
   ]);
 }
 
