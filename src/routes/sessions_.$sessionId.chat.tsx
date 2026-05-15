@@ -994,21 +994,69 @@ function ChatPage() {
         </div>
       ) : (
         <>
-          {readOnly && chatCloseAtMs != null && (
+          {readOnly && (
             <div
               role="status"
               aria-live="polite"
-              className="mx-4 mt-3 flex flex-col gap-0.5 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 text-center"
+              className="mx-4 mt-3 flex flex-col gap-1 rounded-2xl border border-[var(--emerald-core)]/20 bg-gradient-to-br from-[var(--emerald-core)]/[0.06] to-white/[0.02] px-3 py-2.5 text-center shadow-[0_0_30px_-15px_rgba(16,185,129,0.4)]"
             >
-              <span className="inline-flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl">
-                <Lock className="h-3 w-3 text-mist" />
+              <span className="inline-flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl">
+                <Lock className="h-3 w-3 text-[var(--emerald-glow)]" />
                 {closingReason === "cancelled"
-                  ? "Read-only — session cancelled"
-                  : "Read-only — session ended"}
+                  ? "Session cancelled • Chat closed"
+                  : closingReason === "locked"
+                    ? "Chat locked by host"
+                    : "Session ended • Chat archived for squad history"}
               </span>
-              <span className="text-[11px] text-mist">
-                Chat closed at {formatCloseAt(chatCloseAtMs)}. Transcript stays for the squad.
-              </span>
+              {chatCloseAtMs != null && closingReason !== "locked" && (
+                <span className="text-[11px] text-mist">
+                  Closed at {formatCloseAt(chatCloseAtMs)}
+                </span>
+              )}
+              {sessionMeta.chat_ended_summary && (
+                <div className="mt-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] text-mist">
+                  <Sparkles className="mr-1 inline h-3 w-3 text-[var(--gold)]" />
+                  {sessionMeta.chat_ended_summary.players ?? 0} players •{" "}
+                  {sessionMeta.chat_ended_summary.messages ?? 0} messages
+                  {sessionMeta.chat_ended_summary.peak_hour ? (
+                    <> • peak {sessionMeta.chat_ended_summary.peak_hour}</>
+                  ) : null}
+                  {sessionMeta.chat_ended_summary.closing_line && (
+                    <p className="mt-1 italic text-pearl/80">
+                      {sessionMeta.chat_ended_summary.closing_line}
+                    </p>
+                  )}
+                </div>
+              )}
+              {sessionMeta.isHost && (closingReason === "locked" || closingReason === "ended") && (
+                <button
+                  type="button"
+                  onClick={hostUnlock}
+                  className="mx-auto mt-1 inline-flex items-center gap-1.5 rounded-full border border-[var(--emerald-core)]/40 bg-[var(--emerald-core)]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--emerald-glow)] transition hover:bg-[var(--emerald-core)]/20"
+                >
+                  <Unlock className="h-3 w-3" /> Reopen for 1h
+                </button>
+              )}
+            </div>
+          )}
+          {sessionMeta.isHost && !readOnly && (
+            <div className="mx-4 mt-3 flex items-center justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={hostLock}
+                className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition hover:text-pearl"
+                aria-label="Lock chat now"
+              >
+                <Lock className="h-3 w-3" /> Lock
+              </button>
+              <button
+                type="button"
+                onClick={hostEnd}
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--gold)]/30 bg-[var(--gold)]/[0.08] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--gold)] transition hover:bg-[var(--gold)]/[0.14]"
+                aria-label="End chat"
+              >
+                <ShieldAlert className="h-3 w-3" /> End chat
+              </button>
             </div>
           )}
           {inGrace && chatCloseAtMs != null && (
