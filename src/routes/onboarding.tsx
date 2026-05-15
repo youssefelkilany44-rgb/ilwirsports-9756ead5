@@ -1,8 +1,8 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ArrowRight, Check, Loader2,
+  ArrowRight, Check, Loader2, Camera, Sparkles, X,
   Trophy, Goal, CircleDot, Target, Dribbble, Hand,
   Volleyball,
   type LucideIcon,
@@ -87,6 +87,118 @@ const code: { l: string; d: string; glyph: string }[] = [
   { l: "Respect", d: "Respect everyone.", glyph: "✦" },
 ];
 
+/* ============================================================
+ * Hybrid AI copy — static curated pools (hot path, instant).
+ * The Gateway is reserved for high-leverage moments only.
+ * ============================================================ */
+
+/** Rotating premium tagline shown on Step 0 (sport-agnostic, pre-selection). */
+const welcomeTaglines = [
+  "Your sports identity starts here.",
+  "Lead with workrate. Play with ikhlas.",
+  "Built for the modern Muslim athlete.",
+  "Where elite energy meets discipline.",
+  "Enter the ILWIR sports ecosystem.",
+];
+
+/** Per-sport micro-insight shown under a selected SportTile. */
+const sportInsights: Record<string, string> = {
+  Football:   "Strong evening community near you.",
+  Futsal:     "Fastest growing indoor scene.",
+  Basketball: "Active urban courts in your city.",
+  Badminton:  "Most active after Maghrib.",
+  Padel:      "Premium clubs trending up.",
+  Tennis:     "Weekend doubles popular nearby.",
+  Volleyball: "Beach + indoor crews active.",
+  Netball:    "Sisters' nights running weekly.",
+  Pickleball: "Newest scene — early adopters welcome.",
+};
+
+/** Sport-specific position presets — only shown for selected sports. */
+const sportPositions: Record<string, PositionMeta[]> = {
+  Football: [
+    { code: "GK", label: "Goalkeeper", desc: "Last line. Calm hands.",  from: "#fbbf24", to: "#b45309", emoji: "🧤" },
+    { code: "DF", label: "Defender",   desc: "Wall it. Win it back.",   from: "#38bdf8", to: "#0369a1", emoji: "🛡️" },
+    { code: "MF", label: "Midfielder", desc: "Engine. Tempo. Vision.",  from: "#34d399", to: "#047857", emoji: "🎯" },
+    { code: "FW", label: "Forward",    desc: "Find the net. End it.",   from: "#fb7185", to: "#9f1239", emoji: "⚡" },
+    { code: "Any", label: "Anywhere",  desc: "Wherever needed.",        from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Futsal: [
+    { code: "GK",  label: "Goalkeeper", desc: "Sweeper-keeper.",        from: "#fbbf24", to: "#b45309", emoji: "🧤" },
+    { code: "FX",  label: "Fixo",       desc: "Defensive anchor.",      from: "#38bdf8", to: "#0369a1", emoji: "🛡️" },
+    { code: "AL",  label: "Ala",        desc: "Wing engine.",           from: "#34d399", to: "#047857", emoji: "🎯" },
+    { code: "PV",  label: "Pivot",      desc: "Front man. Finish.",     from: "#fb7185", to: "#9f1239", emoji: "⚡" },
+    { code: "Any", label: "Anywhere",   desc: "Wherever needed.",       from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Basketball: [
+    { code: "G",   label: "Guard",   desc: "Run the floor.",            from: "#38bdf8", to: "#0369a1", emoji: "🎯" },
+    { code: "F",   label: "Forward", desc: "Versatile scorer.",         from: "#34d399", to: "#047857", emoji: "⚡" },
+    { code: "C",   label: "Center",  desc: "Paint protector.",          from: "#fb7185", to: "#9f1239", emoji: "🛡️" },
+    { code: "Any", label: "Anywhere",desc: "Positionless hooper.",      from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Volleyball: [
+    { code: "S",   label: "Setter",   desc: "Tempo controller.",        from: "#34d399", to: "#047857", emoji: "🎯" },
+    { code: "L",   label: "Libero",   desc: "Defensive specialist.",    from: "#38bdf8", to: "#0369a1", emoji: "🛡️" },
+    { code: "MB",  label: "Middle",   desc: "Block + quick attack.",    from: "#fbbf24", to: "#b45309", emoji: "⚡" },
+    { code: "OH",  label: "Outside",  desc: "Power hitter.",            from: "#fb7185", to: "#9f1239", emoji: "🔥" },
+    { code: "Any", label: "Anywhere", desc: "Floor general.",           from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Padel: [
+    { code: "L",   label: "Left side", desc: "Forehand glass king.",    from: "#34d399", to: "#047857", emoji: "🎯" },
+    { code: "R",   label: "Right side",desc: "Smash finisher.",         from: "#fb7185", to: "#9f1239", emoji: "⚡" },
+    { code: "Any", label: "Both",      desc: "Switch as needed.",       from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Tennis: [
+    { code: "BL",  label: "Baseliner", desc: "Grind from the back.",    from: "#38bdf8", to: "#0369a1", emoji: "🎯" },
+    { code: "SV",  label: "Serve-volley", desc: "Net attacker.",        from: "#fb7185", to: "#9f1239", emoji: "⚡" },
+    { code: "Any", label: "All-court",  desc: "Adapt every point.",     from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Badminton: [
+    { code: "SG",  label: "Singles",  desc: "Court coverage king.",     from: "#38bdf8", to: "#0369a1", emoji: "🎯" },
+    { code: "DB",  label: "Doubles",  desc: "Net + smash specialist.",  from: "#fb7185", to: "#9f1239", emoji: "⚡" },
+    { code: "Any", label: "Both",     desc: "Versatile shuttler.",      from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Pickleball: [
+    { code: "L",   label: "Left side",  desc: "Anchor the kitchen.",    from: "#34d399", to: "#047857", emoji: "🎯" },
+    { code: "R",   label: "Right side", desc: "Forehand finisher.",     from: "#fb7185", to: "#9f1239", emoji: "⚡" },
+    { code: "Any", label: "Both",       desc: "Stack & switch.",        from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+  Netball: [
+    { code: "GS",  label: "Goal Shoot", desc: "Convert in the D.",      from: "#fb7185", to: "#9f1239", emoji: "🎯" },
+    { code: "GA",  label: "Goal Attack",desc: "Feeder + finisher.",     from: "#fbbf24", to: "#b45309", emoji: "⚡" },
+    { code: "C",   label: "Centre",     desc: "Engine room.",           from: "#34d399", to: "#047857", emoji: "🔥" },
+    { code: "WD",  label: "Wing Def",   desc: "Lock down attackers.",   from: "#38bdf8", to: "#0369a1", emoji: "🛡️" },
+    { code: "Any", label: "Anywhere",   desc: "Versatile court.",       from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  ],
+};
+
+/** Static archetype derivation — sport + skill + position. */
+function deriveArchetype(sport: string, skill: string, position: string): string {
+  const key = `${sport}:${position}`;
+  const map: Record<string, string> = {
+    "Football:GK": "Silent Wall",
+    "Football:DF": "Defensive Anchor",
+    "Football:MF": "Creative Playmaker",
+    "Football:FW": "Silent Finisher",
+    "Basketball:G": "Floor General",
+    "Basketball:F": "Two-Way Wing",
+    "Basketball:C": "Paint Enforcer",
+    "Futsal:PV": "Fast Break Specialist",
+    "Volleyball:S": "Tempo Architect",
+    "Volleyball:OH": "Power Hitter",
+    "Padel:L": "Glass Tactician",
+    "Padel:R": "Smash Closer",
+    "Tennis:BL": "Baseline Grinder",
+    "Badminton:SG": "Court Sweeper",
+  };
+  const archetype = map[key];
+  if (archetype) return archetype;
+  if (skill === "pro" || skill === "advanced") return "Elite Operator";
+  if (skill === "intermediate") return "Rising Workhorse";
+  return "Discipline First";
+}
+
+
 function OnboardingPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
@@ -95,8 +207,17 @@ function OnboardingPage() {
     sports: string[];
     skill: typeof skills[number] | "";
     position: string;
+    positionSport: string;
     size: string;
-  }>({ sports: [], skill: "", position: "", size: "" });
+  }>({ sports: [], skill: "", position: "", positionSport: "", size: "" });
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  // Rotating welcome tagline (Step 0) — picked once per session for stability.
+  const welcomeTagline = useMemo(
+    () => welcomeTaglines[Math.floor(Math.random() * welcomeTaglines.length)],
+    [],
+  );
 
   // Per-sport dedupe so rapid double-taps don't double-fire the same event.
   const sportEventGuard = useRef<Map<string, number>>(new Map());
@@ -292,11 +413,34 @@ function OnboardingPage() {
       return;
     }
 
+    // Optional avatar upload to public "avatars" bucket under the user's
+    // own folder. Best-effort: a failure here does not block onboarding.
+    let avatarUrl: string | null = null;
+    if (avatarFile) {
+      try {
+        const ext = (avatarFile.name.split(".").pop() || "jpg").toLowerCase();
+        const path = `${userId}/avatar-${Date.now()}.${ext}`;
+        const { error: upErr } = await supabase.storage
+          .from("avatars")
+          .upload(path, avatarFile, { upsert: true, contentType: avatarFile.type });
+        if (!upErr) {
+          const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
+          avatarUrl = pub.publicUrl;
+          track("onboarding_avatar_uploaded", { size: avatarFile.size });
+        }
+      } catch {
+        // swallow — keep onboarding flowing
+      }
+    }
+
     // Ensure the public profile row exists before touching the private one
     // (profiles_private.id has a FK to profiles.id).
     const { error: pErr } = await supabase
       .from("profiles")
-      .upsert({ id: userId, onboarded: true }, { onConflict: "id" });
+      .upsert(
+        { id: userId, onboarded: true, ...(avatarUrl ? { avatar_url: avatarUrl } : {}) },
+        { onConflict: "id" },
+      );
     if (pErr) {
       completing.current = false;
       setBusy(false);
@@ -397,9 +541,19 @@ function OnboardingPage() {
                   No Ego.<br />Just <span className="text-gradient-emerald">ILWIR</span>.
                 </motion.h1>
                 <motion.p
+                  key={welcomeTagline}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.12 }}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/5 px-3 py-1 font-display text-[11px] font-semibold uppercase tracking-[0.18em] text-gradient-gold"
+                >
+                  <Sparkles className="h-3 w-3 text-gold" />
+                  {welcomeTagline}
+                </motion.p>
+                <motion.p
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  transition={{ duration: 0.5, delay: 0.15 }}
+                  transition={{ duration: 0.5, delay: 0.2 }}
                   className="mt-3 text-sm leading-relaxed text-mist"
                 >
                   The first premium Islamic sports super-app. Sessions, clubs, tournaments, deen — one ecosystem for the Muslim athlete.
@@ -468,6 +622,7 @@ function OnboardingPage() {
                       selected={picked.sports.includes(s.name)}
                       onToggle={() => toggleSport(s.name)}
                       index={i}
+                      insight={sportInsights[s.name]}
                     />
                   ))}
                 </div>
@@ -504,36 +659,63 @@ function OnboardingPage() {
             )}
 
             {step === 3 && (
-              <Step title="Preferred position" sub="Where do you play best?">
-                <div
-                  role="radiogroup"
-                  aria-label="Select your preferred position"
-                  className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
-                >
-                  {positionMeta.map((p, i) => (
-                    <PositionCard
-                      key={p.code}
-                      meta={p}
-                      selected={picked.position === p.code}
-                      onSelect={() => {
-                        const wasSelected = picked.position === p.code;
-                        setPicked({ ...picked, position: wasSelected ? "" : p.code });
-                        track(
-                          wasSelected
-                            ? "onboarding_position_deselected"
-                            : "onboarding_position_selected",
-                          { position: p.code },
-                        );
-                      }}
-                      index={i}
-                    />
-                  ))}
-                </div>
-              </Step>
+              <Step3PositionsBlock
+                pickedSports={picked.sports}
+                pickedSkill={picked.skill}
+                pickedPosition={picked.position}
+                pickedPositionSport={picked.positionSport}
+                onSelect={(sport: string, code: string) => {
+                  const wasSelected =
+                    picked.position === code && picked.positionSport === sport;
+                  setPicked({
+                    ...picked,
+                    position: wasSelected ? "" : code,
+                    positionSport: wasSelected ? "" : sport,
+                  });
+                  track(
+                    wasSelected
+                      ? "onboarding_position_deselected"
+                      : "onboarding_position_selected",
+                    { position: code, sport },
+                  );
+                }}
+              />
             )}
 
             {step === 4 && (
-              <Step title="Jersey size" sub="So your club drop fits right.">
+              <Step title="Your identity" sub="Add a photo and pick your kit size. Done.">
+                <AvatarUploadCard
+                  preview={avatarPreview}
+                  busy={avatarBusy}
+                  fallbackLetter={"A"}
+                  sportTint={picked.sports[0] ?? null}
+                  onPick={async (file: File) => {
+                    setAvatarBusy(true);
+                    try {
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        setAvatarPreview(reader.result as string);
+                        setAvatarBusy(false);
+                      };
+                      reader.onerror = () => setAvatarBusy(false);
+                      reader.readAsDataURL(file);
+                      setAvatarFile(file);
+                      track("onboarding_avatar_selected", { size: file.size });
+                    } catch {
+                      setAvatarBusy(false);
+                    }
+                  }}
+                  onClear={() => {
+                    setAvatarFile(null);
+                    setAvatarPreview(null);
+                    track("onboarding_avatar_cleared", {});
+                  }}
+                />
+                <div className="mt-6 mb-2 flex items-center gap-3">
+                  <span className="h-px flex-1 bg-gradient-to-r from-transparent to-border" />
+                  <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-emerald-glow">Jersey size</span>
+                  <span className="h-px flex-1 bg-gradient-to-l from-transparent to-border" />
+                </div>
                 <div
                   role="radiogroup"
                   aria-label="Select your jersey size"
@@ -613,11 +795,13 @@ function SportTile({
   selected,
   onToggle,
   index,
+  insight,
 }: {
   sport: SportMeta;
   selected: boolean;
   onToggle: () => void;
   index: number;
+  insight?: string;
 }) {
   const Icon = sport.icon;
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
@@ -1705,5 +1889,198 @@ function FinaleCTA({
         )}
       </AnimatePresence>
     </motion.button>
+  );
+}
+
+/* ============================================================
+ * Step 3 — Sport-aware positions block.
+ * Renders a card per selected sport with that sport's positions
+ * + an AI-derived archetype label once a position is chosen.
+ * ============================================================ */
+function Step3PositionsBlock({
+  pickedSports,
+  pickedSkill,
+  pickedPosition,
+  pickedPositionSport,
+  onSelect,
+}: {
+  pickedSports: string[];
+  pickedSkill: string;
+  pickedPosition: string;
+  pickedPositionSport: string;
+  onSelect: (sport: string, code: string) => void;
+}) {
+  const sports = pickedSports.length > 0 ? pickedSports : ["Football"];
+  const archetype =
+    pickedPosition && pickedPositionSport
+      ? deriveArchetype(pickedPositionSport, pickedSkill, pickedPosition)
+      : null;
+
+  return (
+    <Step
+      title="Play style + positions"
+      sub="Where do you play best in each sport?"
+    >
+      <AnimatePresence>
+        {archetype && (
+          <motion.div
+            key={archetype}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="mb-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/5 px-3 py-1.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-gradient-gold"
+          >
+            <Sparkles className="h-3 w-3 text-gold" />
+            {archetype}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="space-y-5">
+        {sports.map((sport) => {
+          const positions = sportPositions[sport] ?? sportPositions.Football;
+          return (
+            <div key={sport}>
+              <div className="mb-2 flex items-center gap-2">
+                <span className="font-display text-xs font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                  {sport}
+                </span>
+                <span className="h-px flex-1 bg-gradient-to-r from-emerald-core/40 to-transparent" />
+              </div>
+              <div
+                role="radiogroup"
+                aria-label={`Select your preferred ${sport} position`}
+                className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
+              >
+                {positions.map((p, i) => (
+                  <PositionCard
+                    key={p.code}
+                    meta={p}
+                    selected={
+                      pickedPosition === p.code && pickedPositionSport === sport
+                    }
+                    onSelect={() => onSelect(sport, p.code)}
+                    index={i}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Step>
+  );
+}
+
+/* ============================================================
+ * Avatar upload card with luxury ring + AI-style letter fallback.
+ * ============================================================ */
+function AvatarUploadCard({
+  preview,
+  busy,
+  fallbackLetter,
+  sportTint,
+  onPick,
+  onClear,
+}: {
+  preview: string | null;
+  busy: boolean;
+  fallbackLetter: string;
+  sportTint: string | null;
+  onPick: (file: File) => void;
+  onClear: () => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const tint = sportsList.find((s) => s.name === sportTint);
+  const ringFrom = tint?.from ?? "#10b981";
+  const ringTo = tint?.to ?? "#fbbf24";
+
+  return (
+    <div className="relative flex flex-col items-center gap-3 rounded-2xl border border-border bg-card/60 p-5">
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) onPick(f);
+          e.currentTarget.value = "";
+        }}
+      />
+      <div className="relative">
+        {/* breathing ring */}
+        <motion.span
+          aria-hidden
+          className="absolute -inset-1.5 rounded-full"
+          style={{
+            background: `conic-gradient(from 0deg, ${ringFrom}, ${ringTo}, ${ringFrom})`,
+          }}
+          animate={{ rotate: 360 }}
+          transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
+        />
+        <motion.span
+          aria-hidden
+          className="absolute -inset-3 rounded-full blur-xl opacity-60"
+          style={{
+            background: `radial-gradient(closest-side, ${ringFrom}66, transparent 70%)`,
+          }}
+          animate={{ opacity: [0.4, 0.7, 0.4] }}
+          transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
+        />
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          className="relative grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-obsidian text-pearl"
+          aria-label="Upload profile photo"
+        >
+          {preview ? (
+            <img
+              src={preview}
+              alt=""
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <span
+              className="grid h-full w-full place-items-center font-display text-4xl font-black text-pearl"
+              style={{
+                backgroundImage: `linear-gradient(135deg, ${ringFrom}, ${ringTo})`,
+                textShadow: "0 2px 8px rgba(0,0,0,0.4)",
+              }}
+            >
+              {fallbackLetter}
+            </span>
+          )}
+          {busy && (
+            <span className="absolute inset-0 grid place-items-center bg-black/40">
+              <Loader2 className="h-5 w-5 animate-spin text-pearl" />
+            </span>
+          )}
+        </button>
+        {preview && (
+          <button
+            type="button"
+            onClick={onClear}
+            className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl"
+            aria-label="Remove photo"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/5 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-glow"
+      >
+        <Camera className="h-3 w-3" />
+        {preview ? "Change photo" : "Add photo"}
+      </button>
+      <p className="text-center text-[11px] text-mist">
+        {preview
+          ? "Looking sharp. Tap to swap."
+          : "Optional. We'll glow up a letter avatar if you skip."}
+      </p>
+    </div>
   );
 }
