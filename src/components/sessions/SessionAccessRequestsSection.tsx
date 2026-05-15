@@ -133,7 +133,16 @@ export function SessionAccessRequestsSection({
     setBusyId(id);
     try {
       await decideFn({ data: { request_id: id, decision } });
-      toast.success(decision === "approved" ? "Approved" : "Rejected");
+      toast.success(decision === "approved" ? "Approved" : "Declined", {
+        action: {
+          label: "View requests",
+          onClick: () => {
+            if (typeof window !== "undefined") {
+              window.location.assign("/notifications#accessRequests");
+            }
+          },
+        },
+      });
       qc.invalidateQueries({ queryKey: ["session-access-requests", sessionId] });
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
     } catch (e: any) {
@@ -158,7 +167,17 @@ export function SessionAccessRequestsSection({
       toast.success(
         decision === "approved"
           ? `Approved ${res?.count ?? pending.length} player${(res?.count ?? pending.length) === 1 ? "" : "s"}`
-          : `Rejected ${res?.count ?? pending.length} request${(res?.count ?? pending.length) === 1 ? "" : "s"}`,
+          : `Declined ${res?.count ?? pending.length} request${(res?.count ?? pending.length) === 1 ? "" : "s"}`,
+        {
+          action: {
+            label: "View requests",
+            onClick: () => {
+              if (typeof window !== "undefined") {
+                window.location.assign("/notifications#accessRequests");
+              }
+            },
+          },
+        },
       );
       qc.invalidateQueries({ queryKey: ["session-access-requests", sessionId] });
       qc.invalidateQueries({ queryKey: ["session-access-stats", sessionId] });
