@@ -1,0 +1,601 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  CheckCircle2,
+  Flame,
+  Loader2,
+  MapPin,
+  Plus,
+  Search,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { searchVenuesFn, addHostVenueFn } from "@/lib/venues.functions";
+import {
+  filterVenuesForSport,
+  formatDistance,
+  getRecentsForSport,
+  loadRecentVenues,
+  pushRecentVenue,
+  rankVenues,
+  type RecentVenue,
+  type VenueRow,
+} from "@/lib/venues-utils";
+import { toast } from "sonner";
+
+export type SelectedVenue = {
+  id: string | null; // null when manually entered without server insert
+  name: string;
+  address: string | null;
+  city: string | null;
+  lat: number;
+  lng: number;
+  sport_slugs: string[];
+};
+
+export function VenuePickerSheet({
+  open,
+  onOpenChange,
+  sportId,
+  sportSlug,
+  sportLabel,
+  geo,
+  selectedId,
+  onSelect,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  sportId: string | null;
+  sportSlug: string | null;
+  sportLabel: string | null;
+  geo: { lat: number; lng: number } | null;
+  selectedId: string | null;
+  onSelect: (v: SelectedVenue) => void;
+}) {
+  const motionMode = useMotionPreference();
+  const reduced = motionMode.reduced;
+  const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
+  const [recents, setRecents] = useState<RecentVenue[]>([]);
+  const [showManual, setShowManual] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) setRecents(loadRecentVenues());
+  }, [open]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQ(q), 180);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  // Reset query when sport changes so list refreshes meaningfully.
+  useEffect(() => {
+    setQ("");
+    setDebouncedQ("");
+  }, [sportId]);
+
+  useEffect(() => {
+    if (open) {
+      const t = setTimeout(() => inputRef.current?.focus(), 250);
+      return () => clearTimeout(t);
+    }
+  }, [open]);
+
+  const search = useServerFn(searchVenuesFn);
+  const addHost = useServerFn(addHostVenueFn);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["venues", sportId, debouncedQ, geo?.lat ?? null, geo?.lng ?? null],
+    queryFn: () =>
+      search({
+        data: {
+          sportId: sportId ?? null,
+          q: debouncedQ,
+          lat: geo?.lat ?? null,
+          lng: geo?.lng ?? null,
+          limit: 40,
+        },
+      }),
+    enabled: open,
+    staleTime: 30 * 1000,
+  });
+
+  const venues: VenueRow[] = data?.venues ?? [];
+  const recentsForSport = useMemo(
+    () => getRecentsForSport(recents, sportSlug).slice(0, 5),
+    [recents, sportSlug],
+  );
+  const popular = useMemo(
+    () =>
+      rankVenues(filterVenuesForSport(venues, sportSlug), geo)
+        .filter((v) => !recentsForSport.find((r) => r.id === v.id))
+        .slice(0, 4),
+    [venues, sportSlug, geo, recentsForSport],
+  );
+  const all = useMemo(
+    () =>
+      rankVenues(filterVenuesForSport(venues, sportSlug), geo).filter(
+        (v) => !popular.find((p) => p.id === v.id) && !recentsForSport.find((r) => r.id === v.id),
+      ),
+    [venues, sportSlug, geo, popular, recentsForSport],
+  );
+
+  function commit(v: SelectedVenue) {
+    onSelect(v);
+    if (v.id) {
+      const next = pushRecentVenue({
+        id: v.id,
+        name: v.name,
+        city: v.city,
+        address: v.address,
+        lat: v.lat,
+        lng: v.lng,
+        sport_slugs: v.sport_slugs,
+        saved_at: Date.now(),
+      });
+      setRecents(next);
+    }
+    onOpenChange(false);
+  }
+
+  function pickRow(v: VenueRow) {
+    if (v.lat == null || v.lng == null) {
+      toast.error("This venue is missing coordinates.");
+      return;
+    }
+    commit({
+      id: v.id,
+      name: v.name,
+      address: v.address,
+      city: v.city,
+      lat: v.lat,
+      lng: v.lng,
+      sport_slugs: v.sport_slugs,
+    });
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="bottom"
+        className={cn(
+          "p-0 border-emerald-core/30 bg-gradient-onyx",
+          "rounded-t-[28px] max-h-[88vh] overflow-hidden flex flex-col",
+        )}
+      >
+        {/* Header */}
+        <div className="relative px-5 pt-5 pb-3 border-b border-white/5">
+          <div className="flex items-center gap-3">
+            <motion.div
+              initial={false}
+              animate={reduced ? undefined : { boxShadow: ["0 0 0 0 rgba(16,185,129,0.0)", "0 0 0 8px rgba(16,185,129,0.10)", "0 0 0 0 rgba(16,185,129,0.0)"] }}
+              transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+              className="h-10 w-10 rounded-2xl bg-emerald-core/15 grid place-items-center"
+            >
+              <MapPin className="h-5 w-5 text-emerald-core" />
+            </motion.div>
+            <div className="flex-1 min-w-0">
+              <h2 className="text-base font-semibold text-foreground truncate">
+                {sportLabel ? `Pick a ${sportLabel} venue` : "Pick a venue"}
+              </h2>
+              <p className="text-xs text-muted-foreground truncate">
+                {sportLabel
+                  ? `Showing only venues that host ${sportLabel.toLowerCase()}.`
+                  : "Tap to choose your spot."}
+              </p>
+            </div>
+            <button
+              onClick={() => onOpenChange(false)}
+              className="h-9 w-9 grid place-items-center rounded-full hover:bg-white/5"
+              aria-label="Close"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <label className="mt-4 flex items-center gap-2 rounded-2xl border border-white/10 bg-black/40 px-3 h-11 focus-within:border-emerald-core/60 focus-within:shadow-[0_0_0_3px_rgba(16,185,129,0.18)] transition">
+            <Search className="h-4 w-4 text-muted-foreground shrink-0" />
+            <input
+              ref={inputRef}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search venue, city, or area"
+              className="bg-transparent outline-none text-sm flex-1 text-foreground placeholder:text-muted-foreground"
+            />
+            {q && (
+              <button onClick={() => setQ("")} aria-label="Clear" className="text-muted-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </label>
+        </div>
+
+        {/* List */}
+        <div className="flex-1 overflow-y-auto px-3 pb-6">
+          {!sportId && (
+            <EmptyState
+              icon={<Sparkles className="h-5 w-5 text-amber-300" />}
+              title="Pick a sport first"
+              hint="ILWIR will instantly show only venues that host your sport."
+            />
+          )}
+
+          {sportId && isLoading && <Skeletons />}
+
+          {sportId && !isLoading && (
+            <>
+              {recentsForSport.length > 0 && (
+                <Section title="Recent">
+                  {recentsForSport.map((r) => (
+                    <RecentRow
+                      key={r.id}
+                      v={r}
+                      selected={selectedId === r.id}
+                      onClick={() =>
+                        r.lat != null && r.lng != null
+                          ? commit({
+                              id: r.id,
+                              name: r.name,
+                              city: r.city,
+                              address: r.address,
+                              lat: r.lat,
+                              lng: r.lng,
+                              sport_slugs: r.sport_slugs,
+                            })
+                          : toast.error("Missing coordinates")
+                      }
+                    />
+                  ))}
+                </Section>
+              )}
+
+              {popular.length > 0 && (
+                <Section title={geo ? "Popular nearby" : "Popular venues"} accent>
+                  {popular.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
+              {all.length > 0 && (
+                <Section title="All venues">
+                  {all.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
+              {recentsForSport.length === 0 && popular.length === 0 && all.length === 0 && (
+                <EmptyState
+                  icon={<MapPin className="h-5 w-5 text-emerald-core" />}
+                  title="No venues match that yet"
+                  hint="Try a different city, or add the venue manually below."
+                />
+              )}
+            </>
+          )}
+
+          {/* Manual entry */}
+          <div className="mt-4 mx-2">
+            {!showManual ? (
+              <button
+                onClick={() => setShowManual(true)}
+                className="w-full rounded-2xl border border-dashed border-emerald-core/40 bg-emerald-core/5 px-4 py-3 text-sm text-emerald-core hover:bg-emerald-core/10 transition flex items-center justify-center gap-2"
+              >
+                <Plus className="h-4 w-4" />
+                Not finding your venue? Add manually
+              </button>
+            ) : (
+              <ManualForm
+                sportId={sportId}
+                sportSlug={sportSlug}
+                onCancel={() => setShowManual(false)}
+                onCreated={(row) => {
+                  setShowManual(false);
+                  if (row.lat != null && row.lng != null) {
+                    commit({
+                      id: row.id,
+                      name: row.name,
+                      address: row.address,
+                      city: row.city,
+                      lat: row.lat,
+                      lng: row.lng,
+                      sport_slugs: row.sport_slugs,
+                    });
+                  }
+                }}
+                addHost={addHost}
+              />
+            )}
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/* ───── Subcomponents ───── */
+
+function Section({ title, children, accent }: { title: string; children: React.ReactNode; accent?: boolean }) {
+  return (
+    <div className="mt-4">
+      <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
+        {accent && <Flame className="h-3 w-3 text-amber-300" />}
+        {title}
+      </div>
+      <div className="space-y-1.5">{children}</div>
+    </div>
+  );
+}
+
+function VenueRowItem({
+  v,
+  selected,
+  onClick,
+}: {
+  v: VenueRow;
+  selected?: boolean;
+  onClick: () => void;
+}) {
+  const dist = formatDistance(v.distance_km ?? null);
+  return (
+    <motion.button
+      whileTap={{ scale: 0.98 }}
+      onClick={onClick}
+      className={cn(
+        "w-full text-left flex items-center gap-3 rounded-2xl px-3 py-3 transition",
+        "bg-white/[0.02] hover:bg-white/[0.05] border border-white/5",
+        selected && "border-emerald-core/60 bg-emerald-core/10 glow-emerald-sm",
+      )}
+    >
+      <div
+        className={cn(
+          "h-10 w-10 rounded-xl grid place-items-center shrink-0",
+          v.indoor ? "bg-amber-300/10 text-amber-300" : "bg-emerald-core/10 text-emerald-core",
+        )}
+      >
+        <MapPin className="h-5 w-5" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-medium text-foreground truncate flex items-center gap-2">
+          {v.name}
+          {selected && <CheckCircle2 className="h-4 w-4 text-emerald-core shrink-0" />}
+        </div>
+        <div className="text-[12px] text-muted-foreground truncate">
+          {[v.city, v.state].filter(Boolean).join(" · ") || v.address || "—"}
+        </div>
+        <div className="mt-1 flex flex-wrap gap-1">
+          {v.sport_slugs.slice(0, 3).map((s) => (
+            <span
+              key={s}
+              className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/5 text-muted-foreground"
+            >
+              {s.replace("-", " ")}
+            </span>
+          ))}
+          {v.popularity_score >= 80 && (
+            <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-amber-300/10 text-amber-300">
+              Trending
+            </span>
+          )}
+        </div>
+      </div>
+      {dist && <div className="text-[11px] text-muted-foreground shrink-0">{dist}</div>}
+    </motion.button>
+  );
+}
+
+function RecentRow({
+  v,
+  selected,
+  onClick,
+}: {
+  v: RecentVenue;
+  selected?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <motion.button
+      whileTap={{ scale: 0.98 }}
+      onClick={onClick}
+      className={cn(
+        "w-full text-left flex items-center gap-3 rounded-2xl px-3 py-3 transition",
+        "bg-white/[0.02] hover:bg-white/[0.05] border border-white/5",
+        selected && "border-emerald-core/60 bg-emerald-core/10 glow-emerald-sm",
+      )}
+    >
+      <div className="h-10 w-10 rounded-xl grid place-items-center shrink-0 bg-emerald-core/10 text-emerald-core">
+        <MapPin className="h-5 w-5" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-medium text-foreground truncate">{v.name}</div>
+        <div className="text-[12px] text-muted-foreground truncate">
+          {v.city || v.address || "Recent"}
+        </div>
+      </div>
+      <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/5 text-muted-foreground">
+        Recent
+      </span>
+    </motion.button>
+  );
+}
+
+function Skeletons() {
+  return (
+    <div className="mt-4 space-y-1.5 px-1">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div
+          key={i}
+          className="h-[68px] rounded-2xl bg-white/[0.03] border border-white/5 animate-pulse"
+        />
+      ))}
+    </div>
+  );
+}
+
+function EmptyState({
+  icon,
+  title,
+  hint,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  hint: string;
+}) {
+  return (
+    <div className="mt-10 mx-3 rounded-2xl border border-dashed border-white/10 px-5 py-8 text-center">
+      <div className="mx-auto h-10 w-10 rounded-2xl bg-white/5 grid place-items-center">{icon}</div>
+      <div className="mt-3 text-sm font-medium text-foreground">{title}</div>
+      <div className="mt-1 text-xs text-muted-foreground max-w-[28ch] mx-auto">{hint}</div>
+    </div>
+  );
+}
+
+function ManualForm({
+  sportId,
+  sportSlug,
+  onCancel,
+  onCreated,
+  addHost,
+}: {
+  sportId: string | null;
+  sportSlug: string | null;
+  onCancel: () => void;
+  onCreated: (row: VenueRow) => void;
+  addHost: ReturnType<typeof useServerFn<typeof addHostVenueFn>>;
+}) {
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
+  const [maps, setMaps] = useState("");
+  const [city, setCity] = useState("");
+  const [lat, setLat] = useState<string>("");
+  const [lng, setLng] = useState<string>("");
+  const [saving, setSaving] = useState(false);
+
+  // Auto-extract lat/lng from a Google Maps URL when user pastes one.
+  useEffect(() => {
+    if (!maps) return;
+    const m = maps.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || maps.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+    if (m) {
+      setLat(m[1]);
+      setLng(m[2]);
+    }
+  }, [maps]);
+
+  async function save() {
+    if (!sportId) return toast.error("Pick a sport first");
+    if (name.trim().length < 2) return toast.error("Venue name is too short");
+    const latN = Number(lat);
+    const lngN = Number(lng);
+    if (!Number.isFinite(latN) || !Number.isFinite(lngN))
+      return toast.error("Paste a Google Maps link, or fill latitude and longitude");
+    setSaving(true);
+    try {
+      const res = await addHost({
+        data: {
+          name: name.trim(),
+          address: address || null,
+          city: city || null,
+          lat: latN,
+          lng: lngN,
+          maps_link: maps || null,
+          sportId,
+        },
+      });
+      toast.success("Venue saved");
+      const row: VenueRow = {
+        ...(res.venue as any),
+        sport_slugs: sportSlug ? [sportSlug] : (res.venue as any).sport_slugs ?? [],
+      };
+      onCreated(row);
+    } catch (e: any) {
+      toast.error(e?.message || "Could not save venue");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <AnimatePresence>
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-2xl border border-emerald-core/30 bg-emerald-core/5 p-3 space-y-2"
+      >
+        <div className="text-xs text-emerald-core uppercase tracking-wider">Add manually</div>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Venue name"
+          className="premium-input w-full"
+        />
+        <input
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          placeholder="City (e.g. Puchong)"
+          className="premium-input w-full"
+        />
+        <input
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="Address"
+          className="premium-input w-full"
+        />
+        <input
+          value={maps}
+          onChange={(e) => setMaps(e.target.value)}
+          placeholder="Paste Google Maps link (auto-fills coordinates)"
+          className="premium-input w-full"
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            value={lat}
+            onChange={(e) => setLat(e.target.value)}
+            placeholder="Latitude"
+            inputMode="decimal"
+            className="premium-input"
+          />
+          <input
+            value={lng}
+            onChange={(e) => setLng(e.target.value)}
+            placeholder="Longitude"
+            inputMode="decimal"
+            className="premium-input"
+          />
+        </div>
+        <div className="flex gap-2 pt-1">
+          <button
+            onClick={onCancel}
+            className="flex-1 h-10 rounded-xl border border-white/10 text-sm hover:bg-white/5"
+          >
+            Cancel
+          </button>
+          <button
+            disabled={saving}
+            onClick={save}
+            className="flex-[2] h-10 rounded-xl bg-emerald-core/90 hover:bg-emerald-core text-sm font-medium text-black flex items-center justify-center gap-2 disabled:opacity-60"
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+            Save venue
+          </button>
+        </div>
+      </motion.div>
+    </AnimatePresence>
+  );
+}
