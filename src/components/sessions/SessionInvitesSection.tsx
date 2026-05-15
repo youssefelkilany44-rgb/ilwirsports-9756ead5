@@ -26,6 +26,7 @@ import {
 } from "@/lib/sessions.functions";
 import { evaluateInviteState } from "@/lib/session-access";
 import { shareInviteToWhatsApp } from "@/lib/invite-image";
+import { InviteQrTile } from "@/components/sessions/InviteQrTile";
 
 type SessionMini = {
   title?: string | null;
@@ -514,6 +515,15 @@ export function SessionInvitesSection({
                         )}
                       </div>
                     </div>
+
+                    {isLink && inv.token && (
+                      <InviteQrTile
+                        url={inviteUrl(inv.token)}
+                        state={state as "active" | "expired" | "revoked"}
+                        size={104}
+                        label={isActive ? "Scan to join" : "Inactive"}
+                      />
+                    )}
                   </div>
 
                   {/* Action row */}

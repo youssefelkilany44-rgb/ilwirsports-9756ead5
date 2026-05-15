@@ -26,6 +26,7 @@ import {
   cancelSession,
   cancelSessionAccessRequest,
   getMySessionAccessRequest,
+  getMySessionAccessState,
   getSessionDetail,
   joinSession,
   leaveSession,
@@ -289,6 +290,18 @@ function SessionDetailPageInner() {
     queryFn: () => fetchMyPayment({ data: { session_id: sessionId } }),
     enabled: !!me?.id && !!s && !isHost && !!myPart && myPart.status !== "waitlist" && (s?.fee_cents ?? 0) > 0,
     refetchOnWindowFocus: true,
+  });
+
+  // ───── Viewer's access state for the join CTA (invite-only / club-only /
+  // private squad gating). Honest "Invite required" / "Join" rendering
+  // without waiting for the server RPC to reject the click.
+  const fetchAccessState = useServerFn(getMySessionAccessState);
+  const { data: accessState } = useQuery({
+    queryKey: ["session-access-state", sessionId, me?.id],
+    queryFn: () => fetchAccessState({ data: { session_id: sessionId } }),
+    enabled: !!me?.id && !!s && !isHost && !myPart,
+    refetchOnWindowFocus: false,
+    retry: false,
   });
 
   // Queue position: count of pending payments in this session submitted
@@ -991,12 +1004,8 @@ function SessionDetailPageInner() {
               hostId: s.host_id,
               clubId: s.club_id,
               userId: me?.id ?? null,
-              // The detail endpoint doesn't expose membership/invite state to
-              // non-participants, so we let the server make the final call —
-              // but we still surface a clear "invite required" hint up front
-              // for any non-public session the user isn't already part of.
-              isClubMember: false,
-              hasInvite: false,
+              isClubMember: accessState?.isClubMember ?? false,
+              hasInvite: accessState?.hasInvite ?? false,
             });
             const blocked =
               !access.allowed && access.reason === "invite_required";
