@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQuery, useIsMutating } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Copy, ExternalLink } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { TunedFiltersChips } from "@/components/home/TunedFiltersChips";
 import { LiveNearYou } from "@/components/LiveNearYou";
@@ -48,20 +50,127 @@ export const Route = createFileRoute("/_tabs/")({
 
 function HomeRoute() {
   return (
-    <ReportingErrorBoundary source="home-feed" fallback={({ error, reset }) => <HomeFallback error={error} reset={reset} />}>
+    <ReportingErrorBoundary
+      source="home-feed"
+      fallback={({ error, reset, componentStack }) => (
+        <HomeFallback error={error} reset={reset} componentStack={componentStack} />
+      )}
+    >
       <HomePage />
     </ReportingErrorBoundary>
   );
 }
 
-function HomeFallback({ error, reset }: { error: Error; reset: () => void }) {
+// React minified errors carry the original message in the URL hash as
+// `?args[]=...`. Decoding it lets us show the real text even in prod builds.
+function decodeMinifiedReactError(message: string): {
+  code: string | null;
+  decodedMessage: string | null;
+  docsUrl: string | null;
+} {
+  const codeMatch = message.match(/Minified React error #(\d+)/);
+  if (!codeMatch) return { code: null, decodedMessage: null, docsUrl: null };
+  const code = codeMatch[1];
+  const argMatches = [...message.matchAll(/[?&]args\[\]=([^&\s]+)/g)];
+  const args = argMatches.map((m) => decodeURIComponent(m[1]));
+  const docsUrl =
+    `https://react.dev/errors/${code}` +
+    (args.length ? `?${args.map((a) => `args[]=${encodeURIComponent(a)}`).join("&")}` : "");
+  // Known #310 phrasing — surface a friendlier description regardless of args.
+  const decodedMessage =
+    code === "310"
+      ? "Rendered more hooks than during the previous render. A component called a hook conditionally or after an early return."
+      : args.length
+        ? `React error #${code}: ${args.join(" / ")}`
+        : `React error #${code}`;
+  return { code, decodedMessage, docsUrl };
+}
+
+function HomeFallback({
+  error,
+  reset,
+  componentStack,
+}: {
+  error: Error;
+  reset: () => void;
+  componentStack: string | null;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const messageSectionRef = useRef<HTMLDivElement | null>(null);
+  const dialogScrollRef = useRef<HTMLDivElement | null>(null);
+  const isDev = import.meta.env.DEV;
+  const reactInfo = decodeMinifiedReactError(error.message);
   const ctx = {
     route: typeof window !== "undefined" ? window.location.pathname : "/",
     userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "n/a",
     timestamp: new Date().toISOString(),
+    reactErrorCode: reactInfo.code,
+    decodedReactMessage: reactInfo.decodedMessage,
+    componentName: extractComponentName(componentStack),
+    hookStack: extractHookStack(componentStack),
+    keyState: {
+      route: typeof window !== "undefined" ? window.location.pathname : "/",
+      online: typeof navigator !== "undefined" ? navigator.onLine : null,
+      devMode: isDev,
+    },
   };
+
+  // Toast on first mount so the user can quickly jump to the dialog and
+  // screenshot the full details. Single shot per mount.
+  const toastedRef = useRef(false);
+  useEffect(() => {
+    if (toastedRef.current) return;
+    toastedRef.current = true;
+    if (reactInfo.code) {
+      toast.error(`React error #${reactInfo.code}`, {
+        description: "Open Error details to see the full message and copy it for screenshots.",
+        action: { label: "Open details", onClick: () => setOpen(true) },
+        duration: 10_000,
+      });
+    }
+  }, [reactInfo.code]);
+
+  // When the dialog opens after an error, scroll to the message section so
+  // the most important info is in frame for screenshots.
+  useEffect(() => {
+    if (!open) return;
+    const id = window.requestAnimationFrame(() => {
+      if (dialogScrollRef.current) dialogScrollRef.current.scrollTop = 0;
+      messageSectionRef.current?.scrollIntoView({ block: "start", behavior: "auto" });
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [open]);
+
+  const reportPayload = {
+    source: "home-feed",
+    message: error.message,
+    decodedMessage: reactInfo.decodedMessage,
+    docsUrl: reactInfo.docsUrl,
+    stack: error.stack ?? null,
+    componentStack,
+    ...ctx,
+  };
+
+  const handleCopy = async () => {
+    const text = [
+      `# Error: ${error.message}`,
+      reactInfo.decodedMessage ? `\nDecoded: ${reactInfo.decodedMessage}` : "",
+      reactInfo.docsUrl ? `Docs: ${reactInfo.docsUrl}` : "",
+      `\n## Stack trace\n${error.stack ?? "(no stack)"}`,
+      `\n## Component stack\n${componentStack ?? "(none)"}`,
+      `\n## Report context\n${JSON.stringify(reportPayload, null, 2)}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Error details copied to clipboard");
+    } catch {
+      toast.error("Couldn't copy — select the text manually");
+    }
+  };
+
   return (
     <>
       <div className="mx-5 my-12 rounded-3xl border border-border bg-card p-6 text-center shadow-elegant">
@@ -71,7 +180,7 @@ function HomeFallback({ error, reset }: { error: Error; reset: () => void }) {
         <h2 className="mt-3 font-display text-lg font-bold text-pearl">We hit a snag loading your feed</h2>
         <p className="mt-1 text-[12px] text-mist">The error has been reported. You can retry below.</p>
         <pre className="mt-3 max-h-24 overflow-auto rounded-xl border border-border bg-graphite/60 p-2 text-left text-[10px] text-mist">
-          {error.message}
+          {reactInfo.decodedMessage ?? error.message}
         </pre>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <button
@@ -101,12 +210,42 @@ function HomeFallback({ error, reset }: { error: Error; reset: () => void }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[85vh] w-[calc(100vw-2rem)] max-w-lg flex-col overflow-hidden p-0">
           <DialogHeader className="shrink-0 border-b border-border px-5 py-3">
-            <DialogTitle>Error details</DialogTitle>
+            <div className="flex items-center justify-between gap-3">
+              <DialogTitle>Error details</DialogTitle>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-glow hover:bg-emerald-core/15"
+              >
+                <Copy className="h-3 w-3" /> Copy
+              </button>
+            </div>
           </DialogHeader>
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 text-[12px]">
-            <div>
+          <div ref={dialogScrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 text-[12px]">
+            <div ref={messageSectionRef}>
               <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Message</p>
               <p className="mt-1 break-words font-mono text-pearl">{error.message}</p>
+              {reactInfo.decodedMessage && (
+                <div className="mt-2 rounded-md border border-emerald-core/30 bg-emerald-core/10 p-2 text-[11px] text-emerald-glow">
+                  <p className="font-semibold">Decoded (React #{reactInfo.code})</p>
+                  <p className="mt-0.5 break-words text-pearl/90">{reactInfo.decodedMessage}</p>
+                  {reactInfo.docsUrl && (
+                    <a
+                      href={reactInfo.docsUrl}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-semibold underline-offset-2 hover:underline"
+                    >
+                      Open full message <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+              )}
+              {isDev && (
+                <p className="mt-2 text-[10px] text-mist">
+                  Dev build · open the browser console for the non-minified error and React warnings.
+                </p>
+              )}
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Stack trace</p>
@@ -114,20 +253,67 @@ function HomeFallback({ error, reset }: { error: Error; reset: () => void }) {
                 {error.stack ?? "no stack available"}
               </pre>
             </div>
+            {componentStack && (
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Component stack</p>
+                <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-border bg-graphite/60 p-2 font-mono text-[10px] text-mist">
+                  {componentStack.trim()}
+                </pre>
+                {ctx.componentName && (
+                  <p className="mt-1 text-[10px] text-mist">
+                    Likely culprit: <span className="font-mono text-pearl">{ctx.componentName}</span>
+                  </p>
+                )}
+              </div>
+            )}
             <div>
               <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Report context</p>
               <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-border bg-graphite/60 p-2 font-mono text-[10px] text-mist">
-                {JSON.stringify({ source: "home-feed", ...ctx }, null, 2)}
+                {JSON.stringify(reportPayload, null, 2)}
               </pre>
             </div>
             <p className="text-[10px] text-mist">
-              This information has been reported automatically. You can copy it for support.
+              This information has been reported automatically. Use Copy to grab it for support.
             </p>
           </div>
         </DialogContent>
       </Dialog>
     </>
   );
+}
+
+// Pull the first user-land component name out of a React component stack
+// (skips anonymous + framework frames like Suspense/ErrorBoundary).
+function extractComponentName(componentStack: string | null): string | null {
+  if (!componentStack) return null;
+  const lines = componentStack.split("\n").map((l) => l.trim()).filter(Boolean);
+  for (const line of lines) {
+    const match = line.match(/^(?:in\s+)?([A-Z][A-Za-z0-9_]+)/);
+    if (!match) continue;
+    const name = match[1];
+    if (
+      name === "ReportingErrorBoundary" ||
+      name === "ErrorBoundary" ||
+      name === "Suspense" ||
+      name === "Fragment" ||
+      name === "Outlet"
+    ) {
+      continue;
+    }
+    return name;
+  }
+  return null;
+}
+
+// Compact summary of the component stack restricted to the top-most user
+// frames — handy in the report context for #310 hook-order debugging.
+function extractHookStack(componentStack: string | null): string[] {
+  if (!componentStack) return [];
+  return componentStack
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 6);
 }
 
 
