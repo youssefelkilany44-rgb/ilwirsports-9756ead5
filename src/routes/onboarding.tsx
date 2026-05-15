@@ -541,9 +541,19 @@ function OnboardingPage() {
                   No Ego.<br />Just <span className="text-gradient-emerald">ILWIR</span>.
                 </motion.h1>
                 <motion.p
+                  key={welcomeTagline}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.12 }}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/5 px-3 py-1 font-display text-[11px] font-semibold uppercase tracking-[0.18em] text-gradient-gold"
+                >
+                  <Sparkles className="h-3 w-3 text-gold" />
+                  {welcomeTagline}
+                </motion.p>
+                <motion.p
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  transition={{ duration: 0.5, delay: 0.15 }}
+                  transition={{ duration: 0.5, delay: 0.2 }}
                   className="mt-3 text-sm leading-relaxed text-mist"
                 >
                   The first premium Islamic sports super-app. Sessions, clubs, tournaments, deen — one ecosystem for the Muslim athlete.
