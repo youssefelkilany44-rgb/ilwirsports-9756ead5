@@ -53,6 +53,18 @@ type SessionMini = {
   capacity?: number | null;
   joined_count?: number | null;
   host_name?: string | null;
+  // extended optional fields for premium invite rendering
+  city?: string | null;
+  min_skill?: string | null;
+  visibility?: string | null;
+  session_type?: string | null;
+  play_format?: string | null;
+  gender?: string | null;
+  fee_cents?: number | null;
+  currency?: string | null;
+  include_host?: boolean | null;
+  photographer?: boolean | null;
+  club_id?: string | null;
 };
 
 /* ───────────────────────── AI invitation copywriter ───────────────────────── */
