@@ -1,7 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Inbox, Clock, Check, X, Ban } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
 import { listMyAccessRequests } from "@/lib/sessions.functions";
 import { AccessTimeline } from "@/components/sessions/AccessTimeline";
 
