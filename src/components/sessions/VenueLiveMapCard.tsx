@@ -389,11 +389,13 @@ export function VenueLiveMapCard({
         className="relative overflow-hidden rounded-3xl border border-emerald-core/30 bg-card shadow-[0_30px_60px_-30px_oklch(0.78_0.16_156/0.45)]"
       >
         {/* the map */}
-        <div
+        <motion.div
           ref={wrapRef}
           aria-label={`Map showing ${venueName ?? "selected venue"}`}
           role="img"
-          className="relative h-[280px] w-full"
+          animate={{ height: expanded ? 460 : 280 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="relative w-full"
           style={{ perspective: "1200px" }}
         />
 
@@ -402,6 +404,33 @@ export function VenueLiveMapCard({
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-card/95" />
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,oklch(0.18_0.02_240/0.55)_100%)]" />
           <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-card/70 to-transparent" />
+          {/* drifting light reflection */}
+          <div className="absolute inset-0 ilwir-scan opacity-40 mix-blend-screen" />
+        </div>
+
+        {/* right-side floating controls */}
+        <div className="absolute right-3 top-14 z-[400] flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={recenter}
+            aria-label="Recenter map"
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-xl transition active:scale-90 hover:border-emerald-core/50 hover:text-emerald-glow"
+          >
+            <Crosshair className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              haptic(8);
+              setExpanded((v) => !v);
+              // give CSS transition a tick, then invalidate so tiles fill
+              setTimeout(() => mapRef.current?.invalidateSize(), 480);
+            }}
+            aria-label={expanded ? "Shrink map" : "Expand map"}
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-xl transition active:scale-90 hover:border-emerald-core/50 hover:text-emerald-glow"
+          >
+            {expanded ? <Minimize2 className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
+          </button>
         </div>
 
         {/* top-right pill: distance / ETA */}
