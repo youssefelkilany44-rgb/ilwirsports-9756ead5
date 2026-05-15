@@ -237,6 +237,7 @@ function RootComponent() {
         <Toaster theme="dark" position="top-center" richColors />
         <AnalyticsDebugOverlay />
         <IntroSplash />
+        </RegionProvider>
       </FeatureFlagsProvider>
     </QueryClientProvider>
   );
