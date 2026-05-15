@@ -656,6 +656,8 @@ function BottomSheet({
   onSnapChange,
   sessions,
   isLoading,
+  isError,
+  onRetry,
   isFetchingNextPage,
   hasNextPage,
   onLoadMore,
@@ -669,6 +671,8 @@ function BottomSheet({
   onSnapChange: (s: "peek" | "mid" | "full") => void;
   sessions: any[];
   isLoading: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
   isFetchingNextPage: boolean;
   hasNextPage: boolean;
   onLoadMore: () => void;
