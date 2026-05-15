@@ -147,13 +147,21 @@ export const scanAttendance = createServerFn({ method: "POST" })
       throw new Error("This QR is for a different session");
     }
 
-    // Verify host
+    // Verify host + session lifecycle. Cancelled/completed sessions or sessions
+    // whose end_at has elapsed must never accept new attendance scans.
     const { data: sess } = await supabase
       .from("sessions")
-      .select("host_id, title, start_at, end_at")
+      .select("host_id, title, start_at, end_at, status")
       .eq("id", data.session_id)
       .single();
     if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+    if (sess.status === "cancelled") throw new Error("Session cancelled");
+    if (
+      sess.status === "completed" ||
+      (sess.end_at && new Date(sess.end_at).getTime() < Date.now())
+    ) {
+      throw new Error("Session ended");
+    }
 
     // Find participant — profile is hydrated separately via the cache helper
     // so we don't depend on a PostgREST FK relationship.
