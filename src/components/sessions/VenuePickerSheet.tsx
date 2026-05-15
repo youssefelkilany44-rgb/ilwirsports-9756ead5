@@ -45,6 +45,8 @@ export function VenuePickerSheet({
   sportSlug,
   sportLabel,
   geo,
+  country,
+  city,
   selectedId,
   onSelect,
 }: {
@@ -54,6 +56,8 @@ export function VenuePickerSheet({
   sportSlug: string | null;
   sportLabel: string | null;
   geo: { lat: number; lng: number } | null;
+  country?: string | null;
+  city?: string | null;
   selectedId: string | null;
   onSelect: (v: SelectedVenue) => void;
 }) {
