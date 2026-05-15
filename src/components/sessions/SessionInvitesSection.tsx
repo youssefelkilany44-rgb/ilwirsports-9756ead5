@@ -283,7 +283,7 @@ export function SessionInvitesSection({
     }
   }
 
-  async function shareWhatsApp(inv: any) {
+  function openSharePreview(inv: any) {
     const url = inviteUrl(inv.token);
     const { caption, full } = buildAiInviteText(
       session ?? {},
@@ -305,23 +305,40 @@ export function SessionInvitesSection({
     const joined = s.joined_count ?? null;
     const spotsLeft =
       cap != null && joined != null ? Math.max(0, cap - joined) : null;
+    const input: InviteImageInput = {
+      title: s.title ?? `${s.sport ?? "Session"} on ILWIR`,
+      sport: s.sport ?? null,
+      venue: s.venue_name ?? s.venue_address ?? null,
+      when,
+      host: s.host_name ?? null,
+      spotsLeft,
+      emoji: sportEmoji(s.sport),
+      url,
+      caption,
+    };
     flashPulse(inv.id);
-    const result = await shareInviteToWhatsApp(
-      {
-        title: s.title ?? `${s.sport ?? "Session"} on ILWIR`,
-        sport: s.sport ?? null,
-        venue: s.venue_name ?? s.venue_address ?? null,
-        when,
-        host: s.host_name ?? null,
-        spotsLeft,
-        emoji: sportEmoji(s.sport),
-        url,
-        caption,
-      },
-      full,
-    );
-    if (result === "fallback") {
+    void trackShareEvent(inv.id, "preview", false, "opened");
+    setPreviewState({
+      input,
+      caption: full,
+      fullText: full,
+      inviteId: inv.id,
+      sessionId,
+    });
+  }
+
+  async function confirmShare(blob: Blob) {
+    if (!previewState) return;
+    const { input, fullText, inviteId } = previewState;
+    setPreviewState(null);
+    const result = await shareInviteToWhatsApp(input, fullText, blob);
+    void trackShareEvent(inviteId, result.method, result.hadImage, "completed");
+    if (result.method === "desktop-web-fallback") {
+      toast.success("WhatsApp Web opened — attach the saved invite image");
+    } else if (result.method === "mobile-download-fallback") {
       toast.success("Invite image downloaded — attach it in WhatsApp");
+    } else if (result.method === "web-share-image") {
+      toast.success("Shared with image");
     }
   }
 
