@@ -227,38 +227,138 @@ export async function generateInviteImage(
   });
 }
 
+/* ───────── Cache for generated invite images ───────── */
+
+type CachedInvite = { blob: Blob; objectUrl: string };
+const inviteImageCache = new Map<string, CachedInvite>();
+const MAX_CACHE = 24;
+
+function cacheKey(input: InviteImageInput) {
+  return JSON.stringify([
+    input.url,
+    input.title,
+    input.sport ?? "",
+    input.venue ?? "",
+    input.when ?? "",
+    input.host ?? "",
+    input.spotsLeft ?? -1,
+    input.emoji ?? "",
+    input.caption ?? "",
+  ]);
+}
+
+export async function getCachedInviteImage(
+  input: InviteImageInput,
+): Promise<CachedInvite> {
+  const key = cacheKey(input);
+  const hit = inviteImageCache.get(key);
+  if (hit) return hit;
+  const blob = await generateInviteImage(input);
+  const objectUrl = URL.createObjectURL(blob);
+  const entry: CachedInvite = { blob, objectUrl };
+  inviteImageCache.set(key, entry);
+  // Evict oldest if exceeding cap
+  if (inviteImageCache.size > MAX_CACHE) {
+    const firstKey = inviteImageCache.keys().next().value;
+    if (firstKey) {
+      const evicted = inviteImageCache.get(firstKey);
+      if (evicted) URL.revokeObjectURL(evicted.objectUrl);
+      inviteImageCache.delete(firstKey);
+    }
+  }
+  return entry;
+}
+
+export function clearInviteImageCache() {
+  for (const v of inviteImageCache.values()) URL.revokeObjectURL(v.objectUrl);
+  inviteImageCache.clear();
+}
+
+/* ───────── WhatsApp share ───────── */
+
+export type ShareMethod =
+  | "web-share-image"
+  | "web-share-text"
+  | "desktop-web-fallback"
+  | "mobile-download-fallback";
+
+export type ShareResult = {
+  method: ShareMethod;
+  hadImage: boolean;
+};
+
+function isDesktop() {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  return !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+}
+
 /**
- * Share to WhatsApp with image when supported (mobile Web Share API),
- * otherwise download the image and open wa.me with prefilled text.
+ * Share to WhatsApp.
+ *  - Mobile + Web Share API w/ files → native share sheet with image.
+ *  - Desktop → open WhatsApp Web (web.whatsapp.com/send) with caption and
+ *    trigger a download so the user can attach the image manually.
+ *  - Otherwise → mobile fallback: download image and open wa.me.
  */
 export async function shareInviteToWhatsApp(
   input: InviteImageInput,
   fullText: string,
-): Promise<"shared" | "fallback"> {
+  preloaded?: Blob | null,
+): Promise<ShareResult> {
+  let blob: Blob | null = null;
   try {
-    const blob = await generateInviteImage(input);
-    const file = new File([blob], "ilwir-invite.jpg", { type: "image/jpeg" });
-    const nav = navigator as Navigator & {
-      canShare?: (d: { files?: File[] }) => boolean;
-      share?: (d: { files?: File[]; text?: string; title?: string }) => Promise<void>;
-    };
-    if (nav.canShare?.({ files: [file] }) && nav.share) {
-      await nav.share({ files: [file], text: fullText, title: input.title });
-      return "shared";
-    }
-    // Fallback: trigger download so user can attach manually, then open WhatsApp
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "ilwir-invite.jpg";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    blob = preloaded ?? (await getCachedInviteImage(input)).blob;
   } catch {
-    // ignore image errors and still open WhatsApp text share
+    blob = null;
   }
-  const wa = `https://wa.me/?text=${encodeURIComponent(fullText)}`;
+
+  const nav = navigator as Navigator & {
+    canShare?: (d: { files?: File[] }) => boolean;
+    share?: (d: { files?: File[]; text?: string; title?: string }) => Promise<void>;
+  };
+
+  // 1) Native Web Share API with image (mobile mostly)
+  if (blob && !isDesktop()) {
+    const file = new File([blob], "ilwir-invite.jpg", { type: "image/jpeg" });
+    if (nav.canShare?.({ files: [file] }) && nav.share) {
+      try {
+        await nav.share({ files: [file], text: fullText, title: input.title });
+        return { method: "web-share-image", hadImage: true };
+      } catch {
+        // user cancelled or failed → continue to fallbacks
+      }
+    }
+  }
+
+  // 2) Trigger image download (so user can attach in WhatsApp)
+  let downloaded = false;
+  if (blob) {
+    try {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ilwir-invite.jpg";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      downloaded = true;
+    } catch {
+      // ignore
+    }
+  }
+
+  // 3) Open the right WhatsApp surface
+  const encoded = encodeURIComponent(fullText);
+  if (isDesktop()) {
+    const wa = `https://web.whatsapp.com/send?text=${encoded}`;
+    window.open(wa, "_blank", "noopener,noreferrer");
+    return { method: "desktop-web-fallback", hadImage: downloaded };
+  }
+  const wa = `https://wa.me/?text=${encoded}`;
   window.open(wa, "_blank", "noopener,noreferrer");
-  return "fallback";
+  return {
+    method: downloaded ? "mobile-download-fallback" : "web-share-text",
+    hadImage: downloaded,
+  };
 }

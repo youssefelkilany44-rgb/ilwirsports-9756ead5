@@ -25,8 +25,10 @@ import {
   revokeSessionInvite,
 } from "@/lib/sessions.functions";
 import { evaluateInviteState } from "@/lib/session-access";
-import { shareInviteToWhatsApp } from "@/lib/invite-image";
+import { shareInviteToWhatsApp, type InviteImageInput } from "@/lib/invite-image";
 import { InviteQrTile } from "@/components/sessions/InviteQrTile";
+import { InviteSharePreviewModal } from "@/components/sessions/InviteSharePreviewModal";
+import { supabase } from "@/integrations/supabase/client";
 
 type SessionMini = {
   title?: string | null;
@@ -198,6 +200,44 @@ export function SessionInvitesSection({
 
   const [pulseId, setPulseId] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [previewState, setPreviewState] = useState<{
+    input: InviteImageInput;
+    caption: string;
+    fullText: string;
+    inviteId: string;
+    sessionId: string;
+  } | null>(null);
+
+  function isDesktopUA() {
+    if (typeof navigator === "undefined") return false;
+    return !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+  }
+
+  async function trackShareEvent(
+    inviteId: string,
+    method: string,
+    hadImage: boolean,
+    stage: "opened" | "completed",
+  ) {
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      await supabase.from("analytics_events").insert({
+        name: "invite_share",
+        user_id: u?.user?.id ?? null,
+        path: typeof window !== "undefined" ? window.location.pathname : null,
+        props: {
+          session_id: sessionId,
+          invite_id: inviteId,
+          method,
+          had_image: hadImage,
+          stage,
+          desktop: isDesktopUA(),
+        },
+      });
+    } catch {
+      // analytics is best-effort
+    }
+  }
 
   function inviteUrl(token?: string | null) {
     return token ? `${linkOrigin}/sessions/${sessionId}?invite=${token}` : "";
@@ -243,7 +283,7 @@ export function SessionInvitesSection({
     }
   }
 
-  async function shareWhatsApp(inv: any) {
+  function openSharePreview(inv: any) {
     const url = inviteUrl(inv.token);
     const { caption, full } = buildAiInviteText(
       session ?? {},
@@ -265,23 +305,40 @@ export function SessionInvitesSection({
     const joined = s.joined_count ?? null;
     const spotsLeft =
       cap != null && joined != null ? Math.max(0, cap - joined) : null;
+    const input: InviteImageInput = {
+      title: s.title ?? `${s.sport ?? "Session"} on ILWIR`,
+      sport: s.sport ?? null,
+      venue: s.venue_name ?? s.venue_address ?? null,
+      when,
+      host: s.host_name ?? null,
+      spotsLeft,
+      emoji: sportEmoji(s.sport),
+      url,
+      caption,
+    };
     flashPulse(inv.id);
-    const result = await shareInviteToWhatsApp(
-      {
-        title: s.title ?? `${s.sport ?? "Session"} on ILWIR`,
-        sport: s.sport ?? null,
-        venue: s.venue_name ?? s.venue_address ?? null,
-        when,
-        host: s.host_name ?? null,
-        spotsLeft,
-        emoji: sportEmoji(s.sport),
-        url,
-        caption,
-      },
-      full,
-    );
-    if (result === "fallback") {
+    void trackShareEvent(inv.id, "preview", false, "opened");
+    setPreviewState({
+      input,
+      caption: full,
+      fullText: full,
+      inviteId: inv.id,
+      sessionId,
+    });
+  }
+
+  async function confirmShare(blob: Blob) {
+    if (!previewState) return;
+    const { input, fullText, inviteId } = previewState;
+    setPreviewState(null);
+    const result = await shareInviteToWhatsApp(input, fullText, blob);
+    void trackShareEvent(inviteId, result.method, result.hadImage, "completed");
+    if (result.method === "desktop-web-fallback") {
+      toast.success("WhatsApp Web opened — attach the saved invite image");
+    } else if (result.method === "mobile-download-fallback") {
       toast.success("Invite image downloaded — attach it in WhatsApp");
+    } else if (result.method === "web-share-image") {
+      toast.success("Shared with image");
     }
   }
 
@@ -366,6 +423,7 @@ export function SessionInvitesSection({
   }
 
   return (
+    <>
     <section className="mt-6 px-5">
       {/* Header */}
       <div className="mb-3 flex items-center justify-between">
@@ -536,7 +594,7 @@ export function SessionInvitesSection({
                         icon={pulseId === inv.id ? Check : Copy}
                       />
                       <ActionBtn
-                        onClick={() => shareWhatsApp(inv)}
+                        onClick={() => openSharePreview(inv)}
                         label="WhatsApp"
                         tone="whatsapp"
                         icon={Share2}
@@ -599,6 +657,17 @@ export function SessionInvitesSection({
         </ul>
       )}
     </section>
+    {previewState && (
+      <InviteSharePreviewModal
+        open
+        onClose={() => setPreviewState(null)}
+        onConfirm={confirmShare}
+        input={previewState.input}
+        caption={previewState.caption}
+        desktop={isDesktopUA()}
+      />
+    )}
+    </>
   );
 }
 
