@@ -11,6 +11,7 @@ import {
   Calendar,
   Users,
   QrCode,
+  ScanLine,
   Loader2,
   Trash2,
   MessageCircle,
@@ -597,12 +598,12 @@ function SessionDetailPageInner() {
               <ShieldCheck className="h-4 w-4" />
             </button>
             <Link
-              to="/sessions/$sessionId/qr"
+              to="/sessions_/$sessionId/scan"
               params={{ sessionId }}
               className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-emerald-glow"
-              aria-label="Show QR"
+              aria-label="Open attendance scanner"
             >
-              <QrCode className="h-4 w-4" />
+              <ScanLine className="h-4 w-4" />
             </Link>
           </>
         )}
