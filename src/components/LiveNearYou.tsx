@@ -366,27 +366,49 @@ export function LiveNearYou({
         </div>
       </div>
 
-      {/* Stat row — replaces Quick Join */}
-      <div className="relative mt-4 grid grid-cols-3 gap-2">
-        <Stat
-          icon={<MapPin className="h-3 w-3" />}
-          label={`Within ${radiusKm}km`}
-          value={nearbyN}
-          tone="emerald"
-        />
-        <Stat
-          icon={<Users className="h-3 w-3" />}
-          label="Tonight"
-          value={tonightN}
-          tone="gold"
-        />
-        <Stat
-          icon={<Sparkles className="h-3 w-3" />}
-          label="This week"
-          value={weekN}
-          tone="emerald"
-        />
-      </div>
+      {/* Stat row — or quiet-state hosting prompts when nothing is happening */}
+      {facts.thisWeek === 0 ? (
+        <div className="relative mt-4 space-y-2">
+          <p className="font-display text-[14px] font-semibold text-pearl">
+            Your area is quiet right now.
+          </p>
+          <ul className="space-y-1.5 text-[12px] text-mist">
+            <li className="flex items-start gap-2">
+              <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
+              Try expanding your radius beyond {radiusKm}km to find more sessions.
+            </li>
+            <li className="flex items-start gap-2">
+              <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-gold" />
+              Be the first to host a session — your community is waiting.
+            </li>
+            <li className="flex items-start gap-2">
+              <Users className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
+              Players within 50km are still active this week.
+            </li>
+          </ul>
+        </div>
+      ) : (
+        <div className="relative mt-4 grid grid-cols-3 gap-2">
+          <Stat
+            icon={<MapPin className="h-3 w-3" />}
+            label={`Within ${radiusKm}km`}
+            value={nearbyN}
+            tone="emerald"
+          />
+          <Stat
+            icon={<Users className="h-3 w-3" />}
+            label="Tonight"
+            value={tonightN}
+            tone="gold"
+          />
+          <Stat
+            icon={<Sparkles className="h-3 w-3" />}
+            label="This week"
+            value={weekN}
+            tone="emerald"
+          />
+        </div>
+      )}
 
       {/* Insight + chips */}
       <p className="relative mt-3 text-[12px] leading-snug text-mist">{insight}</p>
