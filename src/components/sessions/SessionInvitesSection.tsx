@@ -399,6 +399,7 @@ export function SessionInvitesSection({
       hostPlaying: s.include_host ?? null,
       photographer: s.photographer ?? null,
       clubOnly: s.club_id != null && s.visibility === "club",
+      startAt: s.start_at ?? null,
     };
     flashPulse(inv.id);
     void trackShareEvent(inv.id, "preview", false, "opened");
