@@ -33,6 +33,8 @@ type Props = {
   liveSessionId?: string;
   /** User's preferred radius in km — used for "within Nkm" copy. */
   preferredDistanceKm?: number;
+  /** Render a static, layout-stable skeleton while data is loading. */
+  loading?: boolean;
 };
 
 const HOUR = 3600 * 1000;
