@@ -4,12 +4,42 @@ type GeoState = {
   lat: number | null;
   lng: number | null;
   status: "idle" | "loading" | "granted" | "denied" | "unavailable";
+  /** True when lat/lng came from a persisted last-known location (not a fresh fix). */
+  fromCache: boolean;
   area: string | null;
   areaStatus: "idle" | "loading" | "ready" | "error";
+  /** Hydrate from persisted last-known location without prompting. */
+  hydrateFromCache: () => boolean;
   request: () => void;
   set: (lat: number, lng: number) => void;
   loadArea: () => Promise<void>;
 };
+
+const LAST_LOC_KEY = "ilwir.geo.lastKnown.v1";
+const LAST_LOC_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7d
+
+function readLastKnown(): { lat: number; lng: number } | null {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(LAST_LOC_KEY);
+    if (!raw) return null;
+    const j = JSON.parse(raw) as { lat: number; lng: number; ts: number };
+    if (!j || typeof j.lat !== "number" || typeof j.lng !== "number") return null;
+    if (Date.now() - (j.ts ?? 0) > LAST_LOC_TTL_MS) return null;
+    return { lat: j.lat, lng: j.lng };
+  } catch {
+    return null;
+  }
+}
+
+function writeLastKnown(lat: number, lng: number) {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(LAST_LOC_KEY, JSON.stringify({ lat, lng, ts: Date.now() }));
+  } catch {
+    /* quota — ignore */
+  }
+}
 
 /**
  * Reverse-geocode cache + throttle.
