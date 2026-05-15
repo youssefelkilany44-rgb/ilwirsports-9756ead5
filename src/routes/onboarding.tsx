@@ -322,6 +322,19 @@ function OnboardingPage() {
         positions: picked.position ? [picked.position] : [],
       }));
       await supabase.from("user_sports").upsert(rows, { onConflict: "user_id,sport_id" });
+      // Mirror key answers into user_sport_prefs so recommendations + Player Card pick them up immediately.
+      const skillForPrefs =
+        picked.skill === "pro" ? "advanced" : (picked.skill || "any");
+      await supabase.from("user_sport_prefs").upsert(
+        {
+          user_id: userId,
+          favorite_sport_ids: sports.map((s) => s.id),
+          skill_level: skillForPrefs,
+          preferred_position: picked.position || null,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" },
+      );
     }
     setBusy(false);
     trackOnce(`onboarding_completed:${userId}`, "onboarding_completed", completedProps);
