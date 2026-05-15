@@ -344,6 +344,8 @@ function PaymentsConsole() {
         return r.moderation_status === "blocked" || r.moderation_status === "removed";
       if (filter === "suspicious") return isSuspicious(r, fee, hashCounts);
       if (filter === "needs_review") return r.manual_review_status === "needs_review";
+      if (filter === "venue") return r.method === "venue";
+      if (filter === "uploads") return r.method === "upload";
       return true;
     });
   }, [rows, filter, fee, hashCounts]);
