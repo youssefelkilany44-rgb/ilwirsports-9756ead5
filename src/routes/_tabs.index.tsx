@@ -665,7 +665,44 @@ function DiscoveryFeed() {
   const lat = useGeoStore((s) => s.lat);
   const lng = useGeoStore((s) => s.lng);
   const area = useGeoStore((s) => s.area);
-  const [prefsOpen, setPrefsOpen] = useState(false);
+  const TUNE_OPEN_KEY = "ilwir.tuneSheet.open";
+  const [prefsOpen, setPrefsOpenRaw] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return sessionStorage.getItem(TUNE_OPEN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [focusField, setFocusField] = useState<
+    import("@/components/home/DiscoveryPrefsSheet").PrefsField | null
+  >(null);
+  const [initialReset, setInitialReset] = useState(false);
+  const setPrefsOpen = (v: boolean) => {
+    setPrefsOpenRaw(v);
+    if (typeof window !== "undefined") {
+      try {
+        if (v) sessionStorage.setItem(TUNE_OPEN_KEY, "1");
+        else sessionStorage.removeItem(TUNE_OPEN_KEY);
+      } catch {}
+    }
+    if (!v) {
+      setFocusField(null);
+      setInitialReset(false);
+    }
+  };
+  const openSheetForField = (
+    f: import("@/components/home/DiscoveryPrefsSheet").PrefsField,
+  ) => {
+    setFocusField(f);
+    setInitialReset(false);
+    setPrefsOpen(true);
+  };
+  const openSheetForReset = () => {
+    setFocusField(null);
+    setInitialReset(true);
+    setPrefsOpen(true);
+  };
   const savingPrefsCount =
     useIsMutating({ mutationKey: ["my-sport-prefs", "save"] }) +
     useIsMutating({ mutationKey: ["my-sport-prefs", "reset"] });
@@ -789,6 +826,8 @@ function DiscoveryFeed() {
           prefs={prefsData?.prefs ?? null}
           sports={prefsData?.sports ?? []}
           onTune={() => setPrefsOpen(true)}
+          onEditField={openSheetForField}
+          onClear={openSheetForReset}
         />
         <div className="mx-5 mt-6 rounded-3xl border border-border bg-card p-6 text-center">
           <p className="text-sm text-mist">{noResultsCopy}</p>
@@ -810,7 +849,7 @@ function DiscoveryFeed() {
             </Link>
           </div>
         </div>
-        <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} />
+        <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} focusField={focusField} initialReset={initialReset} />
       </>
     );
   }
@@ -882,6 +921,8 @@ function DiscoveryFeed() {
         prefs={prefsData?.prefs ?? null}
         sports={prefsData?.sports ?? []}
         onTune={() => setPrefsOpen(true)}
+        onEditField={openSheetForField}
+        onClear={openSheetForReset}
       />
       <div className="relative">
         {savingPrefs && (
@@ -912,7 +953,7 @@ function DiscoveryFeed() {
           ))}
         </div>
       </div>
-      <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} />
+      <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} focusField={focusField} initialReset={initialReset} />
     </>
   );
 }

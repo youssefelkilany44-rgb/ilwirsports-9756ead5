@@ -51,12 +51,20 @@ type PrefsCache = Awaited<ReturnType<typeof getMySportPrefs>>;
 let pendingResetSnapshot: { snap: PrefsCache; expiresAt: number } | null = null;
 const RESET_UNDO_WINDOW_MS = 8000;
 
+export type PrefsField = "sports" | "skill" | "distance" | "bands" | "barakah";
+
 export function DiscoveryPrefsSheet({
   open,
   onOpenChange,
+  focusField,
+  initialReset,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  /** Scroll/focus this section when the sheet opens. */
+  focusField?: PrefsField | null;
+  /** When true, auto-show the reset confirmation panel on open. */
+  initialReset?: boolean;
 }) {
   const fetchPrefs = useServerFn(getMySportPrefs);
   const savePrefs = useServerFn(upsertMySportPrefs);
@@ -95,7 +103,25 @@ export function DiscoveryPrefsSheet({
   // Reset the confirmation step whenever the sheet is reopened.
   useEffect(() => {
     if (!open) setConfirmingReset(false);
-  }, [open]);
+    else if (initialReset) setConfirmingReset(true);
+  }, [open, initialReset]);
+
+  // Scroll the requested field into view once the sheet's content has rendered.
+  useEffect(() => {
+    if (!open || !focusField) return;
+    const id = window.requestAnimationFrame(() => {
+      const el = document.getElementById(`prefs-field-${focusField}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.classList.add("ring-2", "ring-emerald-core/60", "rounded-2xl");
+        window.setTimeout(() => {
+          el.classList.remove("ring-2", "ring-emerald-core/60", "rounded-2xl");
+        }, 1600);
+      }
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [open, focusField, isLoading]);
+
 
   const sports = data?.sports ?? [];
   const favSet = useMemo(() => new Set(favorites), [favorites]);
@@ -144,7 +170,22 @@ export function DiscoveryPrefsSheet({
       return { previous };
     },
     onSuccess: () => {
-      toast.success("Feed tuned to your style");
+      toast.success("Feed tuned to your style", {
+        description: "Filters applied — view your tuned chips on Home.",
+        action: {
+          label: "View filters",
+          onClick: () => {
+            const el = document.getElementById("tuned-filters-chips");
+            if (el) {
+              el.scrollIntoView({ behavior: "smooth", block: "center" });
+              el.classList.add("ring-2", "ring-emerald-core/60", "rounded-2xl");
+              window.setTimeout(() => {
+                el.classList.remove("ring-2", "ring-emerald-core/60", "rounded-2xl");
+              }, 1600);
+            }
+          },
+        },
+      });
       invalidateRails();
       onOpenChange(false);
     },
@@ -305,7 +346,7 @@ export function DiscoveryPrefsSheet({
         ) : (
           <div className="mt-4 space-y-6 pb-6">
             {/* Favorite sports */}
-            <section>
+            <section id="prefs-field-sports">
               <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
                 Favorite sports
               </Label>
@@ -337,7 +378,7 @@ export function DiscoveryPrefsSheet({
             </section>
 
             {/* Skill level */}
-            <section>
+            <section id="prefs-field-skill">
               <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
                 Skill level
               </Label>
@@ -364,7 +405,7 @@ export function DiscoveryPrefsSheet({
             </section>
 
             {/* Distance */}
-            <section>
+            <section id="prefs-field-distance">
               <div className="flex items-baseline justify-between">
                 <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
                   Preferred distance
@@ -385,7 +426,7 @@ export function DiscoveryPrefsSheet({
             </section>
 
             {/* Time bands */}
-            <section>
+            <section id="prefs-field-bands">
               <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
                 When you usually play
               </Label>
@@ -425,7 +466,7 @@ export function DiscoveryPrefsSheet({
             </section>
 
             {/* Barakah mode */}
-            <section className="flex items-center justify-between rounded-2xl border border-gold/30 bg-gold/5 p-4">
+            <section id="prefs-field-barakah" className="flex items-center justify-between rounded-2xl border border-gold/30 bg-gold/5 p-4">
               <div className="min-w-0 pr-3">
                 <p className="font-display text-sm font-bold text-pearl">Barakah mode</p>
                 <p className="mt-0.5 text-[11px] text-mist">
