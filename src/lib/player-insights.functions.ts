@@ -157,7 +157,7 @@ Rules: archetype must feel collectible (examples: "The Silent Finisher", "Midnig
               icon: ["calendar", "map", "bolt", "trophy", "shield"].includes(x?.icon) ? x.icon : "bolt",
               text: String(x?.text ?? "").slice(0, 120),
             }))
-            .filter((x) => x.text)
+            .filter((x: Insight) => x.text)
         : [];
       if (!insights.length) return fallback(baseCtx);
       return {
