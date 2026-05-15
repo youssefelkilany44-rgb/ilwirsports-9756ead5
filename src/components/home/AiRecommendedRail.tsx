@@ -15,8 +15,9 @@ export function AiRecommendedRail({
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const items = picks
     .map((p) => ({ session: byId.get(p.sessionId), reason: p.reason, facts: p.facts }))
-    .filter((x): x is { session: DiscoverySession; reason: string; facts?: SessionFacts } =>
-      Boolean(x.session),
+    .filter(
+      (x): x is { session: DiscoverySession; reason: string; facts: SessionFacts | undefined } =>
+        Boolean(x.session),
     );
 
   if (items.length === 0) return null;
