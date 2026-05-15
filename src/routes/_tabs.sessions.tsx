@@ -615,7 +615,13 @@ function SessionsPage() {
           </div>
           <Link
             to="/sessions/map"
-            aria-label="Open session map"
+            search={{
+              mode: isMineTab ? "hosting" : "discover",
+              sport: sportId ?? undefined,
+              when: when === "today" || when === "tomorrow" || when === "week" ? when : undefined,
+              radius: radiusKm,
+            } as any}
+            aria-label={isMineTab ? "Open Discovery Map (hosting mode)" : "Open Discovery Map"}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl/85 backdrop-blur-xl hairline-soft transition active:scale-[0.94] hover:text-emerald-glow hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
           >
             <MapPinned className="h-[18px] w-[18px]" />
