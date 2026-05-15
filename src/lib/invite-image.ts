@@ -618,7 +618,11 @@ export async function generateInviteImage(
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
 
-  paintBackground(ctx, W, H);
+  const seed = Math.abs(
+    (input.url + (input.title ?? "")).split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7),
+  );
+  const vibe = sportVibe(input.sport, input.playFormat);
+  paintBackground(ctx, W, H, vibe, seed);
 
   /* ── Top header strip ── */
   ctx.textBaseline = "top";
