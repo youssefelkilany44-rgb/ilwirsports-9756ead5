@@ -12,7 +12,7 @@ import {
 import type { DiscoverySession } from "@/lib/discovery";
 
 const KL = { lat: 3.139, lng: 101.6869 };
-const NOW = new Date("2026-05-15T19:00:00+08:00"); // Friday evening KL
+const NOW = new Date("2026-05-15T19:00:00"); // Friday 7pm local
 
 const baseFacts = (over: Partial<SessionFacts> = {}): SessionFacts => ({
   weekday: "Friday",
