@@ -26,6 +26,7 @@ import {
 } from "@/lib/sessions.functions";
 import { evaluateInviteState } from "@/lib/session-access";
 import { shareInviteToWhatsApp } from "@/lib/invite-image";
+import { InviteQrTile } from "@/components/sessions/InviteQrTile";
 
 type SessionMini = {
   title?: string | null;
