@@ -54,12 +54,13 @@ const mapSearchSchema = z.object({
  * location fallback when geolocation is denied or unavailable.
  */
 export const Route = createFileRoute("/sessions/map")({
+  validateSearch: (s) => mapSearchSchema.parse(s),
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getSession();
     if (!data.session) throw redirect({ to: "/login" });
   },
-  head: () => ({ meta: [{ title: "Map — ILWIR Sessions" }] }),
+  head: () => ({ meta: [{ title: "Discovery Map — ILWIR Sessions" }] }),
   component: SessionsMapPage,
 });
 
@@ -69,16 +70,25 @@ type Marker = {
   lng: number;
   title: string;
   featured?: boolean;
+  /** Activity tone — drives glow color: green=open, gold=filling, red=last spots, blue=mine */
+  tone?: "open" | "filling" | "last" | "mine";
 };
 
 function SessionsMapPage() {
   const navigate = useNavigate();
   const geo = useGeoStore();
+  const { user } = useAuth();
+  const search = useSearch({ from: "/sessions/map" });
   const [query, setQuery] = useState("");
-  const [sportId, setSportId] = useState<string | null>(null);
-  const [when, setWhen] = useState<"any" | "today">("any");
+  const [sportId, setSportId] = useState<string | null>(search.sport ?? null);
+  const [when, setWhen] = useState<WhenFilter>(search.when ?? "any");
+  const [radiusKm, setRadiusKm] = useState<RadiusKm>(
+    (RADIUS_OPTIONS.find((r) => r === search.radius) ?? 25) as RadiusKm,
+  );
+  const [mode, setMode] = useState<DiscoveryMode>(search.mode ?? "discover");
   const [selected, setSelected] = useState<any | null>(null);
   const [sheetSnap, setSheetSnap] = useState<"peek" | "mid" | "full">("mid");
+  const focusedOnceRef = useRef(false);
 
   useEffect(() => {
     if (geo.status === "idle") geo.request();
