@@ -20,6 +20,10 @@ import {
   RefreshCcw,
   ZoomIn,
   ZoomOut,
+  Ban,
+  UserX,
+  QrCode,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
@@ -35,7 +39,11 @@ import {
   listSessionPayments,
   sendPaymentMessage,
   markPaymentReviewed,
+  moderateParticipant,
+  revokeParticipantQr,
+  confirmVenuePayment,
 } from "@/lib/payments-flow.functions";
+import { ReceiptModal, getAiBadge, aiBadgeTone } from "@/components/sessions/ReceiptModal";
 
 export const Route = createFileRoute("/sessions_/$sessionId/payments")({
   beforeLoad: async () => {
@@ -48,7 +56,16 @@ export const Route = createFileRoute("/sessions_/$sessionId/payments")({
 });
 
 type Decision = "approved" | "rejected" | "reupload_requested";
-type FilterTab = "all" | "pending" | "approved" | "rejected" | "suspicious" | "needs_review";
+type FilterTab =
+  | "all"
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "blocked"
+  | "suspicious"
+  | "needs_review"
+  | "venue"
+  | "uploads";
 
 const REJECT_REASONS = [
   "Amount mismatch",
