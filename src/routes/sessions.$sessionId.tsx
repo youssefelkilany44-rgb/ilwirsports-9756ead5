@@ -234,6 +234,18 @@ function SessionDetailPageInner() {
           qc.invalidateQueries({ queryKey: ["attendance-pass", sessionId] });
         },
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "session_access_requests", filter: `session_id=eq.${sessionId}` },
+        (payload: any) => {
+          const row = payload.new ?? payload.old;
+          if (row?.user_id === me.id || isHost) {
+            qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me.id] });
+            qc.invalidateQueries({ queryKey: ["my-access-requests"] });
+            qc.invalidateQueries({ queryKey: ["session-access-requests", sessionId] });
+          }
+        },
+      )
       .subscribe();
     return () => {
       supabase.removeChannel(ch);
