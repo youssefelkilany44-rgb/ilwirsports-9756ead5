@@ -298,20 +298,22 @@ async function fetchChats(): Promise<ChatRow[]> {
   const uid = u.user?.id;
   if (!uid) return [];
 
+  const sessionCols =
+    "id, title, start_at, end_at, venue_name, host_id, status, chat_status, chat_read_only, chat_locked_at";
+
   const [hosted, joined, clubs] = await Promise.all([
     supabase
       .from("sessions")
-      .select("id, title, start_at, venue_name, host_id, status")
+      .select(sessionCols)
       .eq("host_id", uid)
-      .in("status", ["scheduled", "live"])
-      .order("start_at", { ascending: true })
-      .limit(20),
+      .order("start_at", { ascending: false })
+      .limit(40),
     supabase
       .from("session_participants")
-      .select("session_id, sessions!inner(id, title, start_at, venue_name, host_id, status)")
+      .select(`session_id, status, sessions!inner(${sessionCols})`)
       .eq("user_id", uid)
-      .eq("status", "joined")
-      .limit(40),
+      .in("status", ["joined", "removed", "blocked"])
+      .limit(60),
     supabase
       .from("club_members")
       .select("club_id, clubs!inner(id, name, slug, logo_url, member_count, tags)")
@@ -320,11 +322,13 @@ async function fetchChats(): Promise<ChatRow[]> {
   ]);
 
   const sessionMap = new Map<string, ChatRow>();
-  (hosted.data ?? []).forEach((s: any) => sessionMap.set(s.id, sessionRow(s, true)));
+  (hosted.data ?? []).forEach((s: any) =>
+    sessionMap.set(s.id, sessionRow(s, true, "joined")),
+  );
   (joined.data ?? []).forEach((row: any) => {
     const s = row.sessions;
     if (!s || sessionMap.has(s.id)) return;
-    sessionMap.set(s.id, sessionRow(s, false));
+    sessionMap.set(s.id, sessionRow(s, false, row.status));
   });
 
   const clubRows: ChatRow[] = (clubs.data ?? []).map((row: any) => {
@@ -338,25 +342,69 @@ async function fetchChats(): Promise<ChatRow[]> {
       avatar: c.logo_url,
       badge: "club",
       isGroup: true,
+      lifecycle: "active",
     };
   });
 
   return [...Array.from(sessionMap.values()), ...clubRows];
 }
 
-function sessionRow(s: any, isHost: boolean): ChatRow {
+const GRACE_MS = 3 * 60 * 60 * 1000;
+
+function classifyLifecycle(s: any, partStatus: string): NonNullable<ChatRow["lifecycle"]> {
+  if (partStatus === "blocked" || partStatus === "removed") return "blocked";
+  if (s.status === "cancelled" || s.chat_status === "cancelled") return "cancelled";
+  if (s.chat_status === "locked") return "locked";
+  if (s.chat_status === "ended") return "ended";
+  const start = s.start_at ? new Date(s.start_at).getTime() : null;
+  const end = s.end_at
+    ? new Date(s.end_at).getTime()
+    : start
+      ? start + 2 * 60 * 60 * 1000
+      : null;
+  if (end && end + GRACE_MS < Date.now()) return "locked";
+  if (s.status === "live") return "active";
+  if (start && start > Date.now()) return "upcoming";
+  return "active";
+}
+
+function sessionRow(s: any, isHost: boolean, partStatus: string): ChatRow {
   const start = s.start_at ? new Date(s.start_at) : null;
-  const live = s.status === "live";
+  const lifecycle = classifyLifecycle(s, partStatus);
+  const live = lifecycle === "active" && s.status === "live";
+  const readOnly =
+    Boolean(s.chat_read_only) ||
+    lifecycle === "ended" ||
+    lifecycle === "locked" ||
+    lifecycle === "cancelled" ||
+    lifecycle === "blocked";
+  const preview =
+    lifecycle === "cancelled"
+      ? "Session cancelled"
+      : lifecycle === "blocked"
+        ? "You no longer have access"
+        : lifecycle === "ended"
+          ? "Chat archived"
+          : lifecycle === "locked"
+            ? "Chat locked"
+            : live
+              ? "Live now"
+              : isHost
+                ? "You're hosting"
+                : "Pre-match huddle";
   return {
     id: `session-${s.id}`,
     kind: "session",
     refId: s.id,
     title: s.title ?? "Session",
-    preview: live ? "Live now" : isHost ? "You're hosting" : "Pre-match huddle",
+    preview,
     badge: "session",
     isGroup: true,
+    isHost,
     ts: start ? formatRelative(start) : null,
     unread: live ? 3 : 0,
+    lifecycle,
+    readOnly,
   };
 }
 
