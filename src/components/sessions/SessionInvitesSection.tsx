@@ -200,6 +200,44 @@ export function SessionInvitesSection({
 
   const [pulseId, setPulseId] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [previewState, setPreviewState] = useState<{
+    input: InviteImageInput;
+    caption: string;
+    fullText: string;
+    inviteId: string;
+    sessionId: string;
+  } | null>(null);
+
+  function isDesktopUA() {
+    if (typeof navigator === "undefined") return false;
+    return !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+  }
+
+  async function trackShareEvent(
+    inviteId: string,
+    method: string,
+    hadImage: boolean,
+    stage: "opened" | "completed",
+  ) {
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      await supabase.from("analytics_events").insert({
+        name: "invite_share",
+        user_id: u?.user?.id ?? null,
+        path: typeof window !== "undefined" ? window.location.pathname : null,
+        props: {
+          session_id: sessionId,
+          invite_id: inviteId,
+          method,
+          had_image: hadImage,
+          stage,
+          desktop: isDesktopUA(),
+        },
+      });
+    } catch {
+      // analytics is best-effort
+    }
+  }
 
   function inviteUrl(token?: string | null) {
     return token ? `${linkOrigin}/sessions/${sessionId}?invite=${token}` : "";
