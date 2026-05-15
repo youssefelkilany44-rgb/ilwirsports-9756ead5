@@ -1,42 +1,277 @@
+import * as React from "react";
 import { Link } from "@tanstack/react-router";
-import { Radar, MapPin } from "lucide-react";
-import { motion } from "framer-motion";
+import { Radar, MapPin, Flame, Users, Sparkles, TrendingUp } from "lucide-react";
+import { motion, useMotionValue, useTransform, animate } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { useGeoStore } from "@/lib/geo";
+import { haversine } from "@/lib/geo";
+import type { DiscoverySession } from "@/lib/discovery";
+import { fillPct } from "@/lib/discovery";
 
 /**
- * "LIVE NEAR YOU" — emerald breathing animation, pulsing dot, light sweep,
- * floating sport particles overlay (Turn 3), matte black surface.
+ * "LIVE NEAR YOU" — premium discovery surface.
  *
- * Tapping opens the top live session's detail page when provided; otherwise
- * falls back to the sessions list filtered to live.
+ * Replaces the old static "N sessions starting soon" badge with dynamic local
+ * activity intelligence derived strictly from real backend session data:
+ *  - thisWeek count, nearby count, tonight count, almost-full count
+ *  - top trending sport in the upcoming window
+ *  - personalized one-line insight
+ *
+ * No "Quick Join" CTA. Background uses oversized blurred typography
+ * (PLAY / LIVE / ACTIVE / NEARBY / THIS WEEK) with parallax drift, breathing
+ * emerald glow rings, floating particles and animated stat chips.
  */
-export function LiveNearYou({
-  count = 4,
-  city = "Kuala Lumpur",
-  liveSessionId,
-}: {
-  count?: number;
+
+type Props = {
+  /** Upcoming sessions (next 7 days), already filtered to non-cancelled. */
+  sessions?: DiscoverySession[];
+  /** Map of sessionId -> joined count, for almost-full computation. */
+  joinedCounts?: Record<string, number>;
+  /** City label, falls back to geo store area, then "your area". */
   city?: string;
+  /** Optional id of the closest live session for deep-link. */
   liveSessionId?: string;
-}) {
+  /** User's preferred radius in km — used for "within Nkm" copy. */
+  preferredDistanceKm?: number;
+};
+
+const HOUR = 3600 * 1000;
+const DAY = 24 * HOUR;
+
+type Facts = {
+  thisWeek: number;
+  nearby: number;
+  tonight: number;
+  almostFull: number;
+  topSport: string | null;
+  topSportCount: number;
+  radiusKm: number;
+};
+
+function computeFacts(
+  sessions: DiscoverySession[],
+  joined: Record<string, number>,
+  geo: { lat: number; lng: number } | null,
+  radiusKm: number,
+  now: Date,
+): Facts {
+  const weekEnd = now.getTime() + 7 * DAY;
+  const todayEnd = new Date(now);
+  todayEnd.setHours(23, 59, 59, 999);
+  const sportCount = new Map<string, number>();
+  let thisWeek = 0;
+  let nearby = 0;
+  let tonight = 0;
+  let almostFull = 0;
+
+  for (const s of sessions) {
+    const t = new Date(s.start_at).getTime();
+    if (t < now.getTime() || t > weekEnd) continue;
+    thisWeek += 1;
+
+    const sport = s.sports?.name?.trim();
+    if (sport) sportCount.set(sport, (sportCount.get(sport) ?? 0) + 1);
+
+    if (geo && s.lat != null && s.lng != null) {
+      const d = haversine(geo.lat, geo.lng, s.lat, s.lng);
+      if (d <= radiusKm) nearby += 1;
+    }
+
+    if (t <= todayEnd.getTime()) {
+      const hr = new Date(s.start_at).getHours();
+      if (hr >= 18 && hr <= 23) tonight += 1;
+    }
+
+    const j = joined[s.id] ?? 0;
+    if (fillPct(s, j) >= 70) almostFull += 1;
+  }
+
+  let topSport: string | null = null;
+  let topSportCount = 0;
+  for (const [name, n] of sportCount.entries()) {
+    if (n > topSportCount) {
+      topSport = name;
+      topSportCount = n;
+    }
+  }
+
+  return { thisWeek, nearby, tonight, almostFull, topSport, topSportCount, radiusKm };
+}
+
+function pickHeadline(f: Facts, city: string): string {
+  if (f.nearby > 0) {
+    return f.topSport
+      ? `${f.nearby} ${f.topSport.toLowerCase()} ${f.nearby === 1 ? "session" : "sessions"} within ${f.radiusKm}km`
+      : `${f.nearby} ${f.nearby === 1 ? "session" : "sessions"} within ${f.radiusKm}km`;
+  }
+  if (f.tonight > 0) {
+    return `${f.tonight} evening ${f.tonight === 1 ? "session" : "sessions"} near you tonight`;
+  }
+  if (f.thisWeek > 0) {
+    return `${f.thisWeek} ${f.thisWeek === 1 ? "session" : "sessions"} this week near you`;
+  }
+  return `${city} is quiet right now`;
+}
+
+function pickInsight(f: Facts, city: string): string {
+  if (f.almostFull >= 3) return `${f.almostFull} sessions are filling up — momentum is building.`;
+  if (f.tonight > 0 && f.topSport)
+    return `Evening ${f.topSport.toLowerCase()} sessions are trending nearby.`;
+  if (f.topSport && f.topSportCount >= 3)
+    return `${f.topSport} is most active around ${city} this week.`;
+  if (f.nearby > 0) return `Players near ${city} are joining more sessions this week.`;
+  if (f.thisWeek > 0) return `Expand your radius to discover more sessions nearby.`;
+  return `Be the first to host nearby — your community is waiting.`;
+}
+
+/** Smoothly counts up to a target integer. */
+function useCountUp(target: number, reduced: boolean) {
+  const mv = useMotionValue(0);
+  const [val, setVal] = React.useState(0);
+  React.useEffect(() => {
+    if (reduced) {
+      setVal(target);
+      mv.set(target);
+      return;
+    }
+    const controls = animate(mv, target, {
+      duration: 0.9,
+      ease: [0.22, 1, 0.36, 1],
+      onUpdate: (v) => setVal(Math.round(v)),
+    });
+    return () => controls.stop();
+  }, [target, reduced, mv]);
+  return val;
+}
+
+export function LiveNearYou({
+  sessions = [],
+  joinedCounts = {},
+  city,
+  liveSessionId,
+  preferredDistanceKm,
+}: Props) {
   const { reduced } = useMotionPreference();
+  const lat = useGeoStore((s) => s.lat);
+  const lng = useGeoStore((s) => s.lng);
+  const area = useGeoStore((s) => s.area);
+
+  const geo = lat != null && lng != null ? { lat, lng } : null;
+  const cityLabel = city ?? area ?? "your area";
+  const radiusKm = preferredDistanceKm ?? 8;
+
+  const facts = React.useMemo(
+    () => computeFacts(sessions, joinedCounts, geo, radiusKm, new Date()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sessions, joinedCounts, lat, lng, radiusKm],
+  );
+
+  const headline = pickHeadline(facts, cityLabel);
+  const insight = pickInsight(facts, cityLabel);
+
+  // Animated stat counters
+  const nearbyN = useCountUp(facts.nearby, reduced);
+  const weekN = useCountUp(facts.thisWeek, reduced);
+  const tonightN = useCountUp(facts.tonight, reduced);
+
+  // Parallax for background typography
+  const drift = useMotionValue(0);
+  React.useEffect(() => {
+    if (reduced) return;
+    const c = animate(drift, 1, {
+      duration: 18,
+      ease: "linear",
+      repeat: Infinity,
+      repeatType: "reverse",
+    });
+    return () => c.stop();
+  }, [reduced, drift]);
+  const xA = useTransform(drift, [0, 1], [-20, 20]);
+  const xB = useTransform(drift, [0, 1], [10, -14]);
+  const xC = useTransform(drift, [0, 1], [-8, 14]);
+
   const linkProps = liveSessionId
     ? ({ to: "/sessions", search: { highlight: liveSessionId } } as const)
-    : ({ to: "/sessions", search: { filter: "live" } } as const);
+    : ({ to: "/sessions" } as const);
 
-  // Deterministic particle positions (no SSR/CSR mismatch).
-  const particles = Array.from({ length: 8 }).map((_, i) => ({
-    left: `${(i * 13 + 7) % 95}%`,
-    delay: (i * 0.4) % 3,
-    duration: 4 + (i % 4),
-    size: 4 + (i % 3),
+  // Deterministic particle positions (no SSR mismatch).
+  const particles = Array.from({ length: 10 }).map((_, i) => ({
+    left: `${(i * 11 + 5) % 95}%`,
+    delay: (i * 0.35) % 3,
+    duration: 5 + (i % 4),
+    size: 3 + (i % 3),
   }));
+
+  const bgWords = [
+    { text: "PLAY", x: xA, top: "8%", left: "-4%", size: "text-[120px]" },
+    { text: "LIVE", x: xB, top: "38%", right: "-6%", size: "text-[96px]" },
+    { text: "ACTIVE", x: xC, top: "62%", left: "-8%", size: "text-[84px]" },
+  ];
+
+  const chips: { icon: React.ReactNode; label: string; tone: "emerald" | "gold" | "rose" }[] = [];
+  if (facts.almostFull > 0)
+    chips.push({
+      icon: <Flame className="h-3 w-3" />,
+      label: `${facts.almostFull} filling up`,
+      tone: "rose",
+    });
+  if (facts.topSport && facts.topSportCount >= 2)
+    chips.push({
+      icon: <TrendingUp className="h-3 w-3" />,
+      label: `${facts.topSport} trending`,
+      tone: "gold",
+    });
+  if (facts.nearby > 0)
+    chips.push({
+      icon: <MapPin className="h-3 w-3" />,
+      label: `Popular within ${radiusKm}km`,
+      tone: "emerald",
+    });
+  if (chips.length === 0)
+    chips.push({
+      icon: <Sparkles className="h-3 w-3" />,
+      label: "Be the first to host",
+      tone: "gold",
+    });
 
   return (
     <Link
       {...(linkProps as any)}
-      className="sweep animate-fade-in group relative mx-5 mt-5 block overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant transition hover:border-emerald-core/40"
+      aria-label={`Discovery: ${headline}. ${insight}`}
+      className="group relative mx-5 mt-5 block overflow-hidden rounded-[28px] border border-border bg-gradient-onyx p-5 shadow-elegant transition hover:border-emerald-core/50"
     >
+      {/* Breathing emerald glow ring */}
+      {!reduced && (
+        <motion.div
+          aria-hidden
+          className="pointer-events-none absolute -inset-px rounded-[28px]"
+          style={{
+            background:
+              "radial-gradient(60% 80% at 20% 10%, oklch(0.68 0.16 158 / 0.18), transparent 65%), radial-gradient(40% 60% at 90% 90%, oklch(0.78 0.12 82 / 0.10), transparent 70%)",
+          }}
+          animate={{ opacity: [0.7, 1, 0.7] }}
+          transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
+        />
+      )}
+
+      {/* Oversized blurred typography — parallax */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        {bgWords.map((w, i) => (
+          <motion.span
+            key={i}
+            style={{
+              x: reduced ? 0 : (w.x as any),
+              top: w.top,
+              left: w.left as any,
+              right: w.right as any,
+            }}
+            className={`absolute font-display ${w.size} font-black uppercase leading-none tracking-tighter text-pearl/[0.035] blur-[2px] select-none`}
+          >
+            {w.text}
+          </motion.span>
+        ))}
+      </div>
+
       {/* Floating particles */}
       {!reduced && (
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -46,7 +281,7 @@ export function LiveNearYou({
               className="absolute bottom-0 rounded-full bg-emerald-glow/30 blur-[1px]"
               style={{ left: p.left, width: p.size, height: p.size }}
               initial={{ y: 0, opacity: 0 }}
-              animate={{ y: -120, opacity: [0, 0.8, 0] }}
+              animate={{ y: -140, opacity: [0, 0.8, 0] }}
               transition={{
                 duration: p.duration,
                 delay: p.delay,
@@ -58,31 +293,122 @@ export function LiveNearYou({
         </div>
       )}
 
-      <div className="relative flex items-center justify-between">
+      {/* Header row */}
+      <div className="relative flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="relative grid h-10 w-10 place-items-center rounded-2xl bg-emerald-core/10">
+          <div className="relative grid h-11 w-11 place-items-center rounded-2xl bg-emerald-core/10">
             <Radar className="h-5 w-5 text-emerald-glow" />
-            <span className="pulse-ring absolute inset-2 rounded-full" />
+            {!reduced && (
+              <>
+                <motion.span
+                  aria-hidden
+                  className="absolute inset-0 rounded-2xl border border-emerald-glow/40"
+                  animate={{ scale: [1, 1.35, 1.6], opacity: [0.6, 0.15, 0] }}
+                  transition={{ duration: 2.2, repeat: Infinity, ease: "easeOut" }}
+                />
+                <motion.span
+                  aria-hidden
+                  className="absolute inset-0 rounded-2xl border border-emerald-glow/30"
+                  animate={{ scale: [1, 1.35, 1.6], opacity: [0.5, 0.1, 0] }}
+                  transition={{ duration: 2.2, repeat: Infinity, ease: "easeOut", delay: 1.1 }}
+                />
+              </>
+            )}
           </div>
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+              <span className="relative inline-flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-glow opacity-75 animate-ping" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-glow" />
+              </span>
               Live near you
             </p>
-            <p className="font-display text-lg font-bold leading-tight text-pearl">
-              {count} sessions starting soon
+            <p className="mt-0.5 font-display text-[17px] font-bold leading-tight text-pearl">
+              {headline}
             </p>
           </div>
         </div>
       </div>
 
-      <div className="relative mt-4 flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-[11px] text-mist">
-          <MapPin className="h-3 w-3" /> {city} · within 8 km
+      {/* Stat row — replaces Quick Join */}
+      <div className="relative mt-4 grid grid-cols-3 gap-2">
+        <Stat
+          icon={<MapPin className="h-3 w-3" />}
+          label={`Within ${radiusKm}km`}
+          value={nearbyN}
+          tone="emerald"
+        />
+        <Stat
+          icon={<Users className="h-3 w-3" />}
+          label="Tonight"
+          value={tonightN}
+          tone="gold"
+        />
+        <Stat
+          icon={<Sparkles className="h-3 w-3" />}
+          label="This week"
+          value={weekN}
+          tone="emerald"
+        />
+      </div>
+
+      {/* Insight + chips */}
+      <p className="relative mt-3 text-[12px] leading-snug text-mist">{insight}</p>
+
+      <div className="relative mt-3 flex flex-wrap items-center gap-1.5">
+        <span className="flex items-center gap-1 text-[10px] uppercase tracking-[0.18em] text-mist">
+          <MapPin className="h-3 w-3" /> {cityLabel}
         </span>
-        <span className="rounded-full bg-pearl px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-onyx transition group-hover:bg-emerald-glow">
-          Quick join
-        </span>
+        {chips.map((c, i) => (
+          <motion.span
+            key={i}
+            initial={reduced ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 + i * 0.06, duration: 0.4 }}
+            className={
+              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] " +
+              (c.tone === "rose"
+                ? "border-rose-400/40 bg-rose-500/10 text-rose-200"
+                : c.tone === "gold"
+                  ? "border-gold/40 bg-gold/10 text-gold"
+                  : "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow")
+            }
+          >
+            {c.icon}
+            {c.label}
+          </motion.span>
+        ))}
       </div>
     </Link>
+  );
+}
+
+function Stat({
+  icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: number;
+  tone: "emerald" | "gold";
+}) {
+  const toneCls =
+    tone === "gold"
+      ? "border-gold/30 text-gold"
+      : "border-emerald-core/30 text-emerald-glow";
+  return (
+    <div
+      className={
+        "rounded-2xl border bg-onyx/40 px-2.5 py-2 backdrop-blur-md " + toneCls
+      }
+    >
+      <p className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-mist">
+        {icon}
+        {label}
+      </p>
+      <p className="mt-0.5 font-display text-[18px] font-bold leading-none">{value}</p>
+    </div>
   );
 }
