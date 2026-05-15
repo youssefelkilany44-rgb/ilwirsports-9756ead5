@@ -312,7 +312,7 @@ async function fetchChats(): Promise<ChatRow[]> {
       .from("session_participants")
       .select(`session_id, status, sessions!inner(${sessionCols})`)
       .eq("user_id", uid)
-      .in("status", ["joined", "removed", "blocked"])
+      .in("status", ["joined", "kicked"])
       .limit(60),
     supabase
       .from("club_members")
