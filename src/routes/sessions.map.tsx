@@ -1,4 +1,4 @@
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -6,25 +6,43 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
   ChevronRight,
+  Crown,
   Loader2,
   MapPin,
   MapPinOff,
+  Radar,
   Search,
   Users2,
   X as XIcon,
 } from "lucide-react";
+import { z } from "zod";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { useGeoStore } from "@/lib/geo";
+import { useAuth } from "@/lib/auth";
 import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { transitions, dur, ease } from "@/lib/motion";
+import { haptic } from "@/lib/haptics";
 import {
   attachResizeListeners,
   createInvalidator,
   installModalLock,
 } from "@/lib/leaflet-resize";
+
+const RADIUS_OPTIONS = [5, 15, 25, 50, 100] as const;
+type RadiusKm = (typeof RADIUS_OPTIONS)[number];
+type WhenFilter = "any" | "today" | "tomorrow" | "week" | "weekend";
+type DiscoveryMode = "discover" | "hosting";
+
+const mapSearchSchema = z.object({
+  mode: z.enum(["discover", "hosting"]).optional(),
+  focus: z.string().optional(),
+  radius: z.coerce.number().optional(),
+  when: z.enum(["any", "today", "tomorrow", "week", "weekend"]).optional(),
+  sport: z.string().optional(),
+});
 
 /**
  * Fullscreen premium session discovery map. Opens from the Sessions page
