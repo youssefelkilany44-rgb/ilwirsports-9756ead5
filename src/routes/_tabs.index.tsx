@@ -29,9 +29,12 @@ import { buildRails, type DiscoverySession } from "@/lib/discovery";
 import {
   filterSessionsByPrefs,
   getSessionFacts,
-  isReasonConsistent,
+  validateReason,
   deterministicReason,
+  factBadges,
+  type SessionFacts,
 } from "@/lib/recommendation-text";
+import { track } from "@/lib/analytics";
 import { useGeoStore } from "@/lib/geo";
 import {
   CheckCircle2,
