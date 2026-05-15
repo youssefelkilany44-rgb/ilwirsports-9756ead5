@@ -861,27 +861,31 @@ export async function generateInviteImage(
   const ctaH = qrTileH;
   drawGlassPanel(ctx, ctaX, qrY, ctaW, ctaH, 28, "emerald");
 
-  // Animated pulse ring (static visual)
+  // Concentric glowing pulse rings around CTA hotspot
+  const pulseX = ctaX + 50;
+  const pulseY = qrY + 56;
   ctx.save();
-  ctx.strokeStyle = "rgba(125,231,163,0.6)";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(ctaX + 50, qrY + 56, 22, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(125,231,163,0.25)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(ctaX + 50, qrY + 56, 36, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.shadowColor = "rgba(125,231,163,0.9)";
+  ctx.shadowBlur = 30;
+  const ringRadii = [22, 38, 56, 78];
+  ringRadii.forEach((r, idx) => {
+    ctx.strokeStyle = `rgba(125,231,163,${0.7 - idx * 0.16})`;
+    ctx.lineWidth = idx === 0 ? 3 : 2;
+    ctx.beginPath();
+    ctx.arc(pulseX, pulseY, r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  ctx.shadowBlur = 0;
+  // core dot
   ctx.fillStyle = "#7ce7a3";
-  ctx.beginPath();
-  ctx.arc(ctaX + 50, qrY + 56, 10, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.arc(pulseX, pulseY, 11, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 
+  // CTA label adapts to countdown
+  const ctaTopLabel = cd.live ? "LIVE NOW" : `STARTS IN ${cd.label}`;
   ctx.fillStyle = "#7ce7a3";
-  ctx.font = "900 24px Inter, system-ui, sans-serif";
-  ctx.fillText("LIVE NOW", ctaX + 84, qrY + 44);
+  ctx.font = "900 22px Inter, system-ui, sans-serif";
+  ctx.fillText(ctaTopLabel, ctaX + 100, qrY + 46);
 
   ctx.fillStyle = "#ffffff";
   ctx.font = "900 56px Inter, system-ui, sans-serif";
