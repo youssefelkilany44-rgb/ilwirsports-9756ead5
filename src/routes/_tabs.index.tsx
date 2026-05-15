@@ -849,7 +849,7 @@ function DiscoveryFeed() {
             </Link>
           </div>
         </div>
-        <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} />
+        <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} focusField={focusField} initialReset={initialReset} />
       </>
     );
   }
@@ -953,7 +953,7 @@ function DiscoveryFeed() {
           ))}
         </div>
       </div>
-      <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} />
+      <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} focusField={focusField} initialReset={initialReset} />
     </>
   );
 }
