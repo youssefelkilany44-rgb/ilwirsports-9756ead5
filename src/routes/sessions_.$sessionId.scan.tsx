@@ -218,7 +218,10 @@ function ScannerPage() {
   const containerId = "ilwir-scanner";
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{
+    reason: ScanReason;
+    copy: string;
+  } | null>(null);
   const [history, setHistory] = useState<ScanEntry[]>([]);
   const [celebrate, setCelebrate] = useState<{ name: string } | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
@@ -227,12 +230,51 @@ function ScannerPage() {
     state: "idle" | "loading" | "ready";
     result?: any;
   }>({ state: "idle" });
+  const [sessionState, setSessionState] = useState<{
+    status: "active" | "cancelled" | "ended" | "loading";
+    title?: string;
+  }>({ status: "loading" });
   const lookupReq = useRef(0);
   const lastPayload = useRef<{ payload: string; at: number } | null>(null);
   const idCounter = useRef(0);
 
   const scan = useServerFn(scanAttendance);
   const lookup = useServerFn(lookupParticipantForScan);
+
+  // Load session lifecycle so we can block scanning on cancelled/ended sessions.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("sessions")
+        .select("status, end_at, title")
+        .eq("id", sessionId)
+        .maybeSingle();
+      if (cancelled) return;
+      if (!data) {
+        setSessionState({ status: "ended" });
+        return;
+      }
+      const ended =
+        data.status === "completed" ||
+        (data.end_at && new Date(data.end_at).getTime() < Date.now());
+      setSessionState({
+        status:
+          data.status === "cancelled"
+            ? "cancelled"
+            : ended
+              ? "ended"
+              : "active",
+        title: data.title ?? undefined,
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
+
+  const scanLocked =
+    sessionState.status === "cancelled" || sessionState.status === "ended";
 
   function pushEntry(entry: Omit<ScanEntry, "id" | "at">) {
     idCounter.current += 1;
@@ -250,11 +292,31 @@ function ScannerPage() {
     )
       return;
     lastPayload.current = { payload, at: now };
+    if (scanLocked) {
+      const copy =
+        sessionState.status === "cancelled"
+          ? "Session is cancelled — scanning disabled."
+          : "Session has ended — scanning closed.";
+      pushEntry({
+        reason:
+          sessionState.status === "cancelled"
+            ? "session_cancelled"
+            : "session_ended",
+        name: copy,
+      });
+      toast.error(copy);
+      return;
+    }
     try {
       const r: any = await scan({ data: { session_id: sessionId, payload } });
       const name = r.participant?.profiles?.display_name ?? "Player";
       pushEntry({ reason: r.already ? "already" : "ok", name });
-      if (!r.already) setCelebrate({ name });
+      if (!r.already) {
+        setCelebrate({ name });
+        toast.success(`${name} checked in`);
+      } else {
+        toast(`${name} already checked in`);
+      }
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate?.(r.already ? 30 : 60);
       }
@@ -262,11 +324,30 @@ function ScannerPage() {
       const { reason, copy } = classifyError(e?.message ?? "");
       pushEntry({ reason, name: copy, message: e?.message });
       toast.error(copy);
+      // If server reports lifecycle change mid-scan, reflect it in UI state.
+      if (reason === "session_cancelled")
+        setSessionState((s) => ({ ...s, status: "cancelled" }));
+      if (reason === "session_ended")
+        setSessionState((s) => ({ ...s, status: "ended" }));
     }
   }
 
   async function start() {
     setError(null);
+    if (scanLocked) {
+      const copy =
+        sessionState.status === "cancelled"
+          ? "Session is cancelled — scanning disabled."
+          : "Session has ended — scanning closed.";
+      setError({
+        reason:
+          sessionState.status === "cancelled"
+            ? "session_cancelled"
+            : "session_ended",
+        copy,
+      });
+      return;
+    }
     try {
       const inst = new Html5Qrcode(containerId);
       scannerRef.current = inst;
@@ -280,13 +361,12 @@ function ScannerPage() {
       );
       setScanning(true);
     } catch (e: any) {
-      setError(
-        e?.message ??
-          "Could not start camera. Use manual entry below to mark attendance.",
-      );
+      const classified = classifyCameraError(e);
+      setError(classified);
       setManualOpen(true);
     }
   }
+
 
   async function stop() {
     try {
