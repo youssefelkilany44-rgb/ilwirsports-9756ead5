@@ -178,9 +178,53 @@ export function MySessionAccessRequestsSection({
       )
       .subscribe();
 
+    // Listen for venue payment confirmations: when a host approves my
+    // pay-at-venue payment, surface a celebratory toast so I see chat + QR
+    // unlock without needing to refresh.
+    const payCh = supabase
+      .channel(`my-payments:${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "participant_payments",
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload: any) => {
+          const next = payload?.new;
+          const prev = payload?.old;
+          if (!next?.session_id) return;
+          if (prev?.status === next.status) return;
+          if (next.status === "approved" && next.method === "venue") {
+            toast.success("Venue payment confirmed", {
+              description: "Your QR Attendance Pass is unlocked.",
+              action: {
+                label: "Open",
+                onClick: () => {
+                  if (typeof window !== "undefined") {
+                    window.location.assign(`/sessions/${next.session_id}`);
+                  }
+                },
+              },
+            });
+          } else if (next.status === "rejected" && prev?.status !== "rejected") {
+            toast.error("Payment not accepted", {
+              description: next.rejection_reason ?? "Contact the host for details.",
+            });
+          }
+          qc.invalidateQueries({ queryKey: ["my-access-requests"] });
+          qc.invalidateQueries({
+            queryKey: ["session-unlocked", next.session_id, user.id],
+          });
+        },
+      )
+      .subscribe();
+
     return () => {
       supabase.removeChannel(ch);
       supabase.removeChannel(modCh);
+      supabase.removeChannel(payCh);
     };
   }, [user?.id, qc]);
 
