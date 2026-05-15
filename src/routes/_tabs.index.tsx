@@ -419,6 +419,14 @@ function HomePage() {
           Play with <span className="text-gradient-gold">ikhlas</span>.
         </h1>
         <span aria-hidden className="mt-3 block h-px w-16 rounded-full bg-gradient-emerald" />
+        <Link
+          to="/sessions/map"
+          aria-label="Open Discovery Map"
+          className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--surface-glass)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl backdrop-blur-xl hairline-soft transition hover:text-emerald-glow hover:shadow-[0_0_24px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)] active:scale-[0.97]"
+        >
+          <Radar className="h-3.5 w-3.5 text-emerald-glow" />
+          Open Discovery Map
+        </Link>
       </section>
 
       <LocationConfirmPrompt className="mx-5 mt-4" />
