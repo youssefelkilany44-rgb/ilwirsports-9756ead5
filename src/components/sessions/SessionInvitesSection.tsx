@@ -1,7 +1,23 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, Trash2, Loader2, Plus, RefreshCw, Link2, User, Lock } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Copy,
+  Trash2,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Link2,
+  User,
+  Lock,
+  Check,
+  Share2,
+  QrCode,
+  Sparkles,
+  Activity,
+  Clock,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   createSessionInvite,
@@ -10,28 +26,162 @@ import {
 } from "@/lib/sessions.functions";
 import { evaluateInviteState } from "@/lib/session-access";
 
-/**
- * Host-only invite manager surfaced inline on the session detail page.
- * Lists invited users (with avatar/name) and active link tokens, and lets
- * the host revoke or resend (re-issue) any invite. Mirrors the SQL gate so
- * the surfaced state is honest about expiry/revocation.
- */
+type SessionMini = {
+  title?: string | null;
+  sport?: string | null;
+  start_at?: string | null;
+  venue_name?: string | null;
+  venue_address?: string | null;
+  capacity?: number | null;
+  joined_count?: number | null;
+  host_name?: string | null;
+};
+
+/* ───────────────────────── AI invitation copywriter ───────────────────────── */
+
+function pick<T>(arr: T[], seed: number) {
+  return arr[seed % arr.length];
+}
+function hashStr(s: string) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function sportEmoji(sport?: string | null) {
+  const s = (sport ?? "").toLowerCase();
+  if (s.includes("futsal") || s.includes("foot") || s.includes("soccer")) return "⚽";
+  if (s.includes("bad")) return "🏸";
+  if (s.includes("basket")) return "🏀";
+  if (s.includes("tennis")) return "🎾";
+  if (s.includes("pickle")) return "🥒";
+  if (s.includes("volley")) return "🏐";
+  if (s.includes("run") || s.includes("track")) return "🏃";
+  if (s.includes("cricket")) return "🏏";
+  if (s.includes("pad")) return "🎾";
+  return "🔥";
+}
+
+function timeOfDayVibe(d: Date) {
+  const h = d.getHours();
+  if (h < 6) return "late-night";
+  if (h < 11) return "morning";
+  if (h < 16) return "afternoon";
+  if (h < 19) return "golden-hour";
+  return "night";
+}
+
+function buildAiInviteText(
+  s: SessionMini,
+  url: string,
+  seed: number,
+): { caption: string; full: string } {
+  const sport = s.sport ?? "session";
+  const emoji = sportEmoji(sport);
+  const title = s.title ?? `${sport} session`;
+  const venue = s.venue_name ?? s.venue_address ?? "Venue TBD";
+  const start = s.start_at ? new Date(s.start_at) : null;
+  const when = start
+    ? start.toLocaleString(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : "Soon";
+
+  const cap = s.capacity ?? null;
+  const joined = s.joined_count ?? null;
+  const spots = cap != null && joined != null ? Math.max(0, cap - joined) : null;
+
+  const tod = start ? timeOfDayVibe(start) : "night";
+
+  const hooks: string[] = [];
+  if (tod === "late-night")
+    hooks.push(
+      `Late night ${sport} run live on ILWIR. Few spots left.`,
+      `Pull up tonight ${emoji} — under the lights, real energy.`,
+    );
+  if (tod === "morning")
+    hooks.push(
+      `Morning ${sport} reset ${emoji} — clean start, real run.`,
+      `Sunrise ${sport} session. Lock in before the city wakes.`,
+    );
+  if (tod === "afternoon")
+    hooks.push(
+      `Midday ${sport} run ${emoji} — strong vibe, easy energy.`,
+      `Afternoon ${sport} session nearby. Bring the squad.`,
+    );
+  if (tod === "golden-hour")
+    hooks.push(
+      `Golden hour ${sport} ${emoji} — perfect light, real game.`,
+      `Pull up for the evening ${sport} run. Solid energy expected.`,
+    );
+  if (tod === "night")
+    hooks.push(
+      `Tonight's ${sport} run on ILWIR ${emoji} — strong squad forming.`,
+      `Night ${sport} session live. Few slots left. Lock in.`,
+    );
+
+  if (spots != null && spots <= 3 && spots > 0)
+    hooks.push(`Only ${spots} spot${spots === 1 ? "" : "s"} left ${emoji} — move fast.`);
+  if (spots === 0)
+    hooks.push(`Waitlist forming for tonight's ${sport} run. Get on it.`);
+
+  const hook = pick(hooks, seed);
+
+  const caption = hook;
+  const full =
+    `${emoji} You're invited to ${title} on ILWIR.\n` +
+    `\n📍 ${venue}` +
+    `\n🕒 ${when}` +
+    (spots != null && spots > 0 && spots <= 5
+      ? `\n🔥 Only ${spots} spot${spots === 1 ? "" : "s"} remaining.`
+      : `\n🔥 Limited spots — move fast.`) +
+    (s.host_name ? `\n👤 Hosted by ${s.host_name}` : "") +
+    `\n\n${hook}\n\nJoin now:\n${url}`;
+  return { caption, full };
+}
+
+/* ───────────────────────── Countdown helpers ───────────────────────── */
+
+function useNow(intervalMs = 1000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return now;
+}
+
+function formatCountdown(ms: number) {
+  if (ms <= 0) return "expired";
+  const s = Math.floor(ms / 1000);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+}
+
+/* ───────────────────────── Component ───────────────────────── */
+
 export function SessionInvitesSection({
   sessionId,
   isHost = true,
+  session,
 }: {
   sessionId: string;
-  /**
-   * Defense-in-depth gate. Even though the route only mounts this section
-   * for hosts, the component itself refuses to load or render invite data
-   * when called with `isHost={false}` and surfaces an access-denied UI.
-   */
   isHost?: boolean;
+  session?: SessionMini;
 }) {
   const qc = useQueryClient();
   const listFn = useServerFn(listSessionInvites);
   const createFn = useServerFn(createSessionInvite);
   const revokeFn = useServerFn(revokeSessionInvite);
+  const now = useNow(30_000);
 
   const { data: invites = [], isLoading, refetch } = useQuery({
     queryKey: ["session-invites", sessionId],
@@ -44,50 +194,76 @@ export function SessionInvitesSection({
     [],
   );
 
+  const [pulseId, setPulseId] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
+
+  function inviteUrl(token?: string | null) {
+    return token ? `${linkOrigin}/sessions/${sessionId}?invite=${token}` : "";
+  }
+
+  function flashPulse(id: string) {
+    setPulseId(id);
+    setTimeout(() => setPulseId((p) => (p === id ? null : p)), 900);
+  }
+
   async function newLink() {
+    setActionBusy("new");
     try {
       const inv: any = await createFn({
         data: { session_id: sessionId, mode: "link", expires_in_days: 14 },
       });
-      const url = `${linkOrigin}/sessions/${sessionId}?invite=${inv.token}`;
+      const url = inviteUrl(inv.token);
+      const { full } = buildAiInviteText(session ?? {}, url, hashStr(inv.token ?? inv.id));
       try {
-        await navigator.clipboard.writeText(url);
-        toast.success("Invite link copied");
+        await navigator.clipboard.writeText(full);
+        toast.success("Invite copied — ready to share");
       } catch {
-        toast.success("Invite link created");
+        toast.success("Invite created");
       }
+      flashPulse(inv.id);
       refetch();
     } catch (e: any) {
       toast.error(e.message);
+    } finally {
+      setActionBusy(null);
     }
   }
 
-  async function copyLink(token: string) {
-    const url = `${linkOrigin}/sessions/${sessionId}?invite=${token}`;
+  async function copyRich(inv: any) {
+    const url = inviteUrl(inv.token);
+    const { full } = buildAiInviteText(session ?? {}, url, hashStr(inv.token ?? inv.id));
     try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Link copied");
+      await navigator.clipboard.writeText(full);
+      toast.success("Invitation copied");
+      flashPulse(inv.id);
     } catch {
       toast.error("Could not copy");
     }
   }
 
+  async function shareWhatsApp(inv: any) {
+    const url = inviteUrl(inv.token);
+    const { full } = buildAiInviteText(session ?? {}, url, hashStr(inv.token ?? inv.id));
+    const wa = `https://wa.me/?text=${encodeURIComponent(full)}`;
+    window.open(wa, "_blank", "noopener,noreferrer");
+    flashPulse(inv.id);
+  }
+
   async function revoke(id: string) {
+    setActionBusy(id);
     try {
       await revokeFn({ data: { id } });
       toast.success("Invite revoked");
       qc.invalidateQueries({ queryKey: ["session-invites", sessionId] });
     } catch (e: any) {
       toast.error(e.message);
+    } finally {
+      setActionBusy(null);
     }
   }
 
-  /**
-   * "Resend" = revoke the previous invite and issue a fresh one of the same
-   * shape, copying the new link to the clipboard. Keeps the trail of who was
-   * invited while invalidating the previous token.
-   */
-  async function resend(inv: any) {
+  async function refresh(inv: any) {
+    setActionBusy(inv.id);
     try {
       await revokeFn({ data: { id: inv.id } });
       const fresh: any = await createFn({
@@ -99,21 +275,46 @@ export function SessionInvitesSection({
         },
       });
       if (fresh?.token) {
-        const url = `${linkOrigin}/sessions/${sessionId}?invite=${fresh.token}`;
+        const url = inviteUrl(fresh.token);
+        const { full } = buildAiInviteText(
+          session ?? {},
+          url,
+          hashStr(fresh.token ?? fresh.id),
+        );
         try {
-          await navigator.clipboard.writeText(url);
-          toast.success("New link copied");
+          await navigator.clipboard.writeText(full);
+          toast.success("Fresh invite copied");
         } catch {
-          toast.success("Invite re-issued");
+          toast.success("Invite refreshed");
         }
+        flashPulse(fresh.id);
       } else {
-        toast.success("Invite re-issued");
+        toast.success("Invite refreshed");
       }
       refetch();
     } catch (e: any) {
       toast.error(e.message);
+    } finally {
+      setActionBusy(null);
     }
   }
+
+  /* ───── Analytics summary ───── */
+  const list = invites as any[];
+  const stats = useMemo(() => {
+    let active = 0,
+      revoked = 0,
+      expired = 0,
+      joins = 0;
+    for (const i of list) {
+      const st = evaluateInviteState(i);
+      if (st === "active") active++;
+      else if (st === "revoked") revoked++;
+      else if (st === "expired") expired++;
+      joins += i.used_count ?? 0;
+    }
+    return { active, revoked, expired, joins, total: list.length };
+  }, [list]);
 
   if (!isHost) {
     return (
@@ -130,109 +331,341 @@ export function SessionInvitesSection({
 
   return (
     <section className="mt-6 px-5">
+      {/* Header */}
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-          Invites ({(invites as any[]).length})
-        </h3>
-        <button
+        <div className="flex items-center gap-2">
+          <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+            Invite Vault
+          </h3>
+          <span className="rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
+            {stats.total}
+          </span>
+        </div>
+        <motion.button
+          whileTap={{ scale: 0.94 }}
           onClick={newLink}
-          className="flex items-center gap-1 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 text-[11px] font-semibold text-emerald-glow hover:border-emerald-core/70"
+          disabled={actionBusy === "new"}
+          className="group relative flex items-center gap-1.5 overflow-hidden rounded-full border border-emerald-core/50 bg-gradient-to-r from-emerald-core/20 via-emerald-core/10 to-gold/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow shadow-[0_0_18px_-4px_rgba(16,185,129,0.55)] transition-all hover:shadow-[0_0_24px_-2px_rgba(16,185,129,0.8)]"
         >
-          <Plus className="h-3 w-3" /> New link
-        </button>
+          {actionBusy === "new" ? (
+            <Loader2 className="h-3 w-3 animate-spin" />
+          ) : (
+            <Sparkles className="h-3 w-3" />
+          )}
+          New Link
+        </motion.button>
       </div>
+
+      {/* Analytics strip */}
+      {stats.total > 0 && (
+        <div className="mb-3 grid grid-cols-4 gap-1.5">
+          <Stat label="Active" value={stats.active} tone="emerald" pulse={stats.active > 0} />
+          <Stat label="Joins" value={stats.joins} tone="gold" />
+          <Stat label="Expired" value={stats.expired} tone="mist" />
+          <Stat label="Revoked" value={stats.revoked} tone="rose" />
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex items-center justify-center py-4 text-mist">
           <Loader2 className="h-4 w-4 animate-spin" />
         </div>
-      ) : (invites as any[]).length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-border p-4 text-center text-[11px] text-mist">
-          No invites yet. Create a link to share privately.
-        </p>
+      ) : list.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-emerald-core/30 bg-gradient-to-br from-emerald-core/5 to-gold/5 p-5 text-center">
+          <Sparkles className="mx-auto mb-2 h-5 w-5 text-emerald-glow" />
+          <p className="text-[12px] font-semibold text-pearl">
+            No invites yet
+          </p>
+          <p className="mt-1 text-[10px] text-mist">
+            Tap <span className="text-emerald-glow">New Link</span> — we'll auto-write
+            the caption and copy a shareable invite.
+          </p>
+        </div>
       ) : (
-        <ul className="space-y-2">
-          {(invites as any[]).map((inv: any) => {
-            const state = evaluateInviteState(inv);
-            const isLink = !!inv.token;
-            const profile = inv.profiles;
-            const stateClass =
-              state === "active"
-                ? "text-emerald-glow"
-                : state === "expired"
-                  ? "text-gold"
-                  : "text-rose-300";
-            return (
-              <li
-                key={inv.id}
-                className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-card px-3 py-2.5"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                  <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
-                    {isLink ? (
-                      <Link2 className="h-3.5 w-3.5" />
-                    ) : profile?.avatar_url ? (
-                      <img
-                        src={profile.avatar_url}
-                        alt={profile?.display_name ?? "Invited user"}
-                        className="h-8 w-8 rounded-full object-cover"
+        <ul className="space-y-2.5">
+          <AnimatePresence initial={false}>
+            {list.map((inv: any) => {
+              const state = evaluateInviteState(inv);
+              const isLink = !!inv.token;
+              const profile = inv.profiles;
+              const expMs = inv.expires_at
+                ? new Date(inv.expires_at).getTime() - now
+                : null;
+              const expiringSoon = expMs != null && expMs > 0 && expMs < 86_400_000;
+              const isActive = state === "active";
+
+              return (
+                <motion.li
+                  key={inv.id}
+                  layout
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  className={`relative overflow-hidden rounded-2xl border bg-gradient-to-br p-3 transition-all ${
+                    isActive
+                      ? "border-emerald-core/40 from-emerald-core/8 via-card to-card shadow-[0_0_22px_-12px_rgba(16,185,129,0.6)]"
+                      : state === "expired"
+                        ? "border-gold/30 from-gold/5 to-card"
+                        : "border-rose-400/30 from-rose-400/5 to-card opacity-70"
+                  }`}
+                >
+                  {/* Pulse ring on active */}
+                  {isActive && (
+                    <motion.div
+                      aria-hidden
+                      className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-emerald-core/20 blur-2xl"
+                      animate={{ opacity: [0.35, 0.7, 0.35], scale: [1, 1.15, 1] }}
+                      transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
+                    />
+                  )}
+                  {/* Success flash */}
+                  <AnimatePresence>
+                    {pulseId === inv.id && (
+                      <motion.div
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0 rounded-2xl ring-2 ring-emerald-glow/60"
+                        initial={{ opacity: 0.9, scale: 0.98 }}
+                        animate={{ opacity: 0, scale: 1.04 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.7 }}
                       />
-                    ) : (
-                      <User className="h-3.5 w-3.5" />
                     )}
+                  </AnimatePresence>
+
+                  <div className="relative flex items-start gap-2.5">
+                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-core/25 to-gold/15 text-emerald-glow ring-1 ring-emerald-core/30">
+                      {isLink ? (
+                        <Link2 className="h-4 w-4" />
+                      ) : profile?.avatar_url ? (
+                        <img
+                          src={profile.avatar_url}
+                          alt={profile?.display_name ?? "Invited user"}
+                          className="h-9 w-9 rounded-xl object-cover"
+                        />
+                      ) : (
+                        <User className="h-4 w-4" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-[12.5px] font-bold text-pearl">
+                          {isLink
+                            ? `Link · ${String(inv.token).slice(0, 10)}…`
+                            : profile?.display_name ??
+                              profile?.username ??
+                              "Invited player"}
+                        </p>
+                        <StateBadge state={state} expiringSoon={expiringSoon} />
+                      </div>
+
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] uppercase tracking-[0.14em] text-mist">
+                        <span className="inline-flex items-center gap-1">
+                          <Activity className="h-2.5 w-2.5" />
+                          {inv.used_count ?? 0} join{(inv.used_count ?? 0) === 1 ? "" : "s"}
+                        </span>
+                        {expMs != null && (
+                          <span
+                            className={`inline-flex items-center gap-1 ${
+                              expiringSoon ? "text-gold" : ""
+                            }`}
+                          >
+                            <Clock className="h-2.5 w-2.5" />
+                            {expMs > 0 ? formatCountdown(expMs) : "expired"}
+                          </span>
+                        )}
+                        {!inv.expires_at && isActive && (
+                          <span className="text-emerald-glow/80">No expiry</span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-semibold text-pearl">
-                      {isLink
-                        ? `Link · ${String(inv.token).slice(0, 8)}…`
-                        : (profile?.display_name ?? profile?.username ?? "Invited user")}
-                    </p>
-                    <p
-                      className={`text-[10px] uppercase tracking-[0.18em] ${stateClass}`}
-                    >
-                      {state === "active"
-                        ? `Used ${inv.used_count ?? 0}× · ${
-                            inv.expires_at
-                              ? `expires ${new Date(inv.expires_at).toLocaleDateString()}`
-                              : "no expiry"
-                          }`
-                        : state}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1">
-                  {isLink && state === "active" && (
-                    <button
-                      onClick={() => copyLink(inv.token)}
-                      className="grid h-8 w-8 place-items-center rounded-full border border-border text-mist hover:text-pearl"
-                      aria-label="Copy link"
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                    </button>
+
+                  {/* Action row */}
+                  {isActive && isLink && (
+                    <div className="relative mt-3 flex items-center gap-1.5">
+                      <ActionBtn
+                        onClick={() => copyRich(inv)}
+                        label="Copy"
+                        tone="pearl"
+                        icon={pulseId === inv.id ? Check : Copy}
+                      />
+                      <ActionBtn
+                        onClick={() => shareWhatsApp(inv)}
+                        label="WhatsApp"
+                        tone="whatsapp"
+                        icon={Share2}
+                      />
+                      <ActionBtn
+                        onClick={() => refresh(inv)}
+                        label="Refresh"
+                        tone="gold"
+                        icon={RefreshCw}
+                        busy={actionBusy === inv.id}
+                      />
+                      <ActionBtn
+                        onClick={() => {
+                          const url = inviteUrl(inv.token);
+                          window.open(
+                            `/sessions/${sessionId}/qr?invite=${encodeURIComponent(
+                              inv.token,
+                            )}&u=${encodeURIComponent(url)}`,
+                            "_blank",
+                          );
+                        }}
+                        label="QR"
+                        tone="pearl"
+                        icon={QrCode}
+                      />
+                      <button
+                        onClick={() => revoke(inv.id)}
+                        aria-label="Revoke invite"
+                        disabled={actionBusy === inv.id}
+                        className="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-full border border-rose-400/40 text-rose-300 transition-colors hover:bg-rose-400/10 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   )}
-                  <button
-                    onClick={() => resend(inv)}
-                    className="grid h-8 w-8 place-items-center rounded-full border border-border text-mist hover:text-emerald-glow"
-                    aria-label="Resend invite"
-                    title="Resend (issue new token)"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  </button>
-                  {state !== "revoked" && (
-                    <button
-                      onClick={() => revoke(inv.id)}
-                      className="grid h-8 w-8 place-items-center rounded-full border border-rose-400/40 text-rose-300 hover:bg-rose-400/10"
-                      aria-label="Revoke invite"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+
+                  {!isActive && (
+                    <div className="relative mt-3 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-mist">
+                        {state === "revoked" ? "Link invalidated" : "Invite expired"}
+                      </span>
+                      <button
+                        onClick={() => refresh(inv)}
+                        disabled={actionBusy === inv.id}
+                        className="flex items-center gap-1 rounded-full border border-emerald-core/40 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:bg-emerald-core/10 disabled:opacity-50"
+                      >
+                        {actionBusy === inv.id ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-3 w-3" />
+                        )}
+                        Re-issue
+                      </button>
+                    </div>
                   )}
-                </div>
-              </li>
-            );
-          })}
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
         </ul>
       )}
     </section>
+  );
+}
+
+/* ───────────────────────── Sub-components ───────────────────────── */
+
+function Stat({
+  label,
+  value,
+  tone,
+  pulse,
+}: {
+  label: string;
+  value: number;
+  tone: "emerald" | "gold" | "mist" | "rose";
+  pulse?: boolean;
+}) {
+  const color =
+    tone === "emerald"
+      ? "text-emerald-glow border-emerald-core/30 bg-emerald-core/5"
+      : tone === "gold"
+        ? "text-gold border-gold/30 bg-gold/5"
+        : tone === "rose"
+          ? "text-rose-300 border-rose-400/30 bg-rose-400/5"
+          : "text-mist border-border bg-card";
+  return (
+    <div
+      className={`relative overflow-hidden rounded-xl border px-2 py-1.5 text-center ${color}`}
+    >
+      {pulse && (
+        <motion.div
+          aria-hidden
+          className="absolute inset-0 bg-emerald-core/10"
+          animate={{ opacity: [0.15, 0.4, 0.15] }}
+          transition={{ duration: 2.6, repeat: Infinity }}
+        />
+      )}
+      <p className="relative text-[14px] font-black leading-none">{value}</p>
+      <p className="relative mt-0.5 text-[8.5px] font-bold uppercase tracking-[0.2em] opacity-80">
+        {label}
+      </p>
+    </div>
+  );
+}
+
+function StateBadge({
+  state,
+  expiringSoon,
+}: {
+  state: string;
+  expiringSoon?: boolean;
+}) {
+  if (state === "active") {
+    return (
+      <span
+        className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-[0.18em] ${
+          expiringSoon
+            ? "bg-gold/15 text-gold"
+            : "bg-emerald-core/15 text-emerald-glow"
+        }`}
+      >
+        <span
+          className={`h-1.5 w-1.5 rounded-full ${
+            expiringSoon ? "bg-gold animate-pulse" : "bg-emerald-glow animate-pulse"
+          }`}
+        />
+        {expiringSoon ? "Ending soon" : "Live"}
+      </span>
+    );
+  }
+  if (state === "expired")
+    return (
+      <span className="rounded-full bg-gold/15 px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-[0.18em] text-gold">
+        Expired
+      </span>
+    );
+  return (
+    <span className="rounded-full bg-rose-400/15 px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-[0.18em] text-rose-300">
+      Revoked
+    </span>
+  );
+}
+
+function ActionBtn({
+  onClick,
+  label,
+  icon: Icon,
+  tone,
+  busy,
+}: {
+  onClick: () => void;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  tone: "pearl" | "whatsapp" | "gold";
+  busy?: boolean;
+}) {
+  const base =
+    "group flex flex-1 items-center justify-center gap-1 rounded-full border px-2 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] transition-all active:scale-95";
+  const cls =
+    tone === "whatsapp"
+      ? "border-[#25D366]/50 bg-[#25D366]/10 text-[#7CE7A3] hover:bg-[#25D366]/20 hover:shadow-[0_0_16px_-4px_rgba(37,211,102,0.7)]"
+      : tone === "gold"
+        ? "border-gold/40 text-gold hover:bg-gold/10 hover:shadow-[0_0_14px_-4px_rgba(212,175,55,0.7)]"
+        : "border-border text-pearl hover:border-emerald-core/40 hover:text-emerald-glow";
+  return (
+    <motion.button
+      whileTap={{ scale: 0.94 }}
+      onClick={onClick}
+      disabled={busy}
+      className={`${base} ${cls} disabled:opacity-50`}
+    >
+      {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Icon className="h-3 w-3" />}
+      <span className="hidden xs:inline sm:inline">{label}</span>
+    </motion.button>
   );
 }

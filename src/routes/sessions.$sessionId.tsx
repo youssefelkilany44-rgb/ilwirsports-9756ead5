@@ -878,7 +878,21 @@ function SessionDetailPageInner() {
         </section>
       )}
 
-      {isHost && <SessionInvitesSection sessionId={sessionId} />}
+      {isHost && (
+        <SessionInvitesSection
+          sessionId={sessionId}
+          session={{
+            title: s.title,
+            sport: s.sports?.name ?? null,
+            start_at: s.start_at,
+            venue_name: s.venue_name,
+            venue_address: s.venue_address,
+            capacity: s.capacity ?? null,
+            joined_count: (s as any).joined_count ?? null,
+            host_name: (s as any).host?.display_name ?? null,
+          }}
+        />
+      )}
       {isHost && (s as any).access === "private" && (
         <SessionAccessRequestsSection sessionId={sessionId} />
       )}
