@@ -69,10 +69,19 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
     // Region-scoped filtering: prefer venues in the user's country.
     if (data.country) query = query.eq("country", data.country);
 
-    const { data: rows, error } = await query.limit(200);
+    let { data: rows, error } = await query.limit(200);
     if (error) {
       console.error("[searchVenuesFn] db error", error);
       return { venues: [] as VenueRow[] };
+    }
+
+    // Country fallback: if no venues exist in the user's country yet, drop
+    // the country filter so the picker is never empty.
+    if (data.country && (!rows || rows.length === 0)) {
+      let fb = supabase.from("venues").select(baseSelect).eq("is_active", true);
+      if (data.sportId) fb = fb.eq("venue_sports.sport_id", data.sportId);
+      const { data: fbRows } = await fb.limit(200);
+      rows = fbRows ?? [];
     }
 
     let mapped = (rows as RawVenue[]).map(mapVenue);
