@@ -72,16 +72,32 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
     let { data: rows, error } = await query.limit(200);
     if (error) {
       console.error("[searchVenuesFn] db error", error);
-      return { venues: [] as VenueRow[] };
+      return {
+        venues: [] as VenueRow[],
+        meta: {
+          regionFallback: false,
+          requestedCountry: data.country ?? null,
+          requestedCity: data.city ?? null,
+          sportId: data.sportId ?? null,
+          primaryCount: 0,
+          fallbackCount: 0,
+        },
+      };
     }
+
+    const primaryCount = rows?.length ?? 0;
+    let regionFallback = false;
+    let fallbackCount = 0;
 
     // Country fallback: if no venues exist in the user's country yet, drop
     // the country filter so the picker is never empty.
-    if (data.country && (!rows || rows.length === 0)) {
+    if (data.country && primaryCount === 0) {
       let fb = supabase.from("venues").select(baseSelect).eq("is_active", true);
       if (data.sportId) fb = fb.eq("venue_sports.sport_id", data.sportId);
       const { data: fbRows } = await fb.limit(200);
       rows = fbRows ?? [];
+      regionFallback = true;
+      fallbackCount = rows.length;
     }
 
     let mapped = (rows as RawVenue[]).map(mapVenue);
@@ -100,7 +116,17 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
         return bc - ac;
       });
     }
-    return { venues: ranked.slice(0, data.limit) };
+    return {
+      venues: ranked.slice(0, data.limit),
+      meta: {
+        regionFallback,
+        requestedCountry: data.country ?? null,
+        requestedCity: data.city ?? null,
+        sportId: data.sportId ?? null,
+        primaryCount,
+        fallbackCount,
+      },
+    };
   });
 
 const AddInput = z.object({
