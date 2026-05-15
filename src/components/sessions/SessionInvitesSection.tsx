@@ -987,7 +987,7 @@ export function SessionInvitesSection({
     {previewState && (
       <InviteSharePreviewModal
         open
-        onClose={() => setPreviewState(null)}
+        onClose={handlePreviewClose}
         onConfirm={confirmShare}
         input={previewState.input}
         caption={previewState.caption}
