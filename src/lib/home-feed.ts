@@ -16,6 +16,8 @@ export type HomeFeedSession = {
 
 export type HomeFeed = {
   sessions: HomeFeedSession[];
+  joinedCounts: Record<string, number>;
+  preferredDistanceKm: number | null;
   liveCount: number;
   liveSessionId: string | null;
   clubs: any[];
@@ -29,6 +31,8 @@ export type HomeFeed = {
 
 const EMPTY: HomeFeed = {
   sessions: [],
+  joinedCounts: {},
+  preferredDistanceKm: null,
   liveCount: 0,
   liveSessionId: null,
   clubs: [],
