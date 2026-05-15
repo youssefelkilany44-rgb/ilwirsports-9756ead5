@@ -1004,12 +1004,8 @@ function SessionDetailPageInner() {
               hostId: s.host_id,
               clubId: s.club_id,
               userId: me?.id ?? null,
-              // The detail endpoint doesn't expose membership/invite state to
-              // non-participants, so we let the server make the final call —
-              // but we still surface a clear "invite required" hint up front
-              // for any non-public session the user isn't already part of.
-              isClubMember: false,
-              hasInvite: false,
+              isClubMember: accessState?.isClubMember ?? false,
+              hasInvite: accessState?.hasInvite ?? false,
             });
             const blocked =
               !access.allowed && access.reason === "invite_required";
