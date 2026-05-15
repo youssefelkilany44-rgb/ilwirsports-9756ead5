@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Search, UserPlus2, Mail, MessageCircle } from "lucide-react";
+import { Search, UserPlus2, Mail, MessageCircle, Lock, Ban, CalendarClock, Radio } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
