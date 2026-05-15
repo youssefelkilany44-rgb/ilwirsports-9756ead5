@@ -81,6 +81,7 @@ import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$tok
 import { Route as AdminStorePreviewIndexRouteImport } from './routes/admin.store.preview.index'
 import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
+import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
@@ -449,6 +450,12 @@ const ApiPublicWebhooksHitpayRoute = ApiPublicWebhooksHitpayRouteImport.update({
   path: '/api/public/webhooks/hitpay',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksLockStaleChatsRoute =
+  ApiPublicHooksLockStaleChatsRouteImport.update({
+    id: '/api/public/hooks/lock-stale-chats',
+    path: '/api/public/hooks/lock-stale-chats',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminStorePreviewCheckoutRoute =
   AdminStorePreviewCheckoutRouteImport.update({
     id: '/checkout',
@@ -550,6 +557,7 @@ export interface FileRoutesByFullPath {
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
@@ -626,6 +634,7 @@ export interface FileRoutesByTo {
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview': typeof AdminStorePreviewIndexRoute
@@ -706,6 +715,7 @@ export interface FileRoutesById {
   '/sessions_/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
@@ -786,6 +796,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/scan'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/lock-stale-chats'
     | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview/'
@@ -862,6 +873,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/scan'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/lock-stale-chats'
     | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview'
@@ -941,6 +953,7 @@ export interface FileRouteTypes {
     | '/sessions_/$sessionId/scan'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/lock-stale-chats'
     | '/api/public/webhooks/hitpay'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview/'
@@ -980,6 +993,7 @@ export interface RootRouteChildren {
   SessionsSessionIdInfoRoute: typeof SessionsSessionIdInfoRoute
   SessionsSessionIdPaymentsRoute: typeof SessionsSessionIdPaymentsRoute
   SessionsSessionIdScanRoute: typeof SessionsSessionIdScanRoute
+  ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
   ApiPublicOgSessionSessionIdRoute: typeof ApiPublicOgSessionSessionIdRoute
 }
@@ -1490,6 +1504,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksHitpayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/lock-stale-chats': {
+      id: '/api/public/hooks/lock-stale-chats'
+      path: '/api/public/hooks/lock-stale-chats'
+      fullPath: '/api/public/hooks/lock-stale-chats'
+      preLoaderRoute: typeof ApiPublicHooksLockStaleChatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/store/preview/checkout': {
       id: '/admin/store/preview/checkout'
       path: '/checkout'
@@ -1734,6 +1755,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsSessionIdInfoRoute: SessionsSessionIdInfoRoute,
   SessionsSessionIdPaymentsRoute: SessionsSessionIdPaymentsRoute,
   SessionsSessionIdScanRoute: SessionsSessionIdScanRoute,
+  ApiPublicHooksLockStaleChatsRoute: ApiPublicHooksLockStaleChatsRoute,
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
   ApiPublicOgSessionSessionIdRoute: ApiPublicOgSessionSessionIdRoute,
 }
