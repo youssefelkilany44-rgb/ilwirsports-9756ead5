@@ -420,8 +420,7 @@ function HomePage() {
       <LiveNearYou
         sessions={sessions as any}
         joinedCounts={joinedCounts}
-        preferredDistanceKm={radiusKm || undefined}
-        loading={isFetching && !data}
+        preferredDistanceKm={preferredDistanceKm ?? undefined}
         liveSessionId={liveSessionId ?? undefined}
       />
 
