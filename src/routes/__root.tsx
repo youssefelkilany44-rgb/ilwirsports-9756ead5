@@ -200,6 +200,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <FeatureFlagsProvider>
+        <RegionProvider>
         <QueryErrorBoundary
           fallback={(reset, error) => {
             // Friendly "session expired" UI for any auth-related failure that
