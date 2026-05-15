@@ -26,6 +26,7 @@ import {
   cancelSession,
   cancelSessionAccessRequest,
   getMySessionAccessRequest,
+  getMySessionAccessState,
   getSessionDetail,
   joinSession,
   leaveSession,
