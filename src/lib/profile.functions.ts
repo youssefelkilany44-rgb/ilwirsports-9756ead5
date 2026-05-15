@@ -295,6 +295,8 @@ export const updateReminderSettings = createServerFn({ method: "POST" })
     expiry_alert_days: z.number().int().min(1).max(60).default(7),
     reward_expiry_alerts_enabled: z.boolean().default(true),
     expiry_alert_channel: z.enum(["in_app", "email", "push"]).default("in_app"),
+    prayer_reminders_enabled: z.boolean().default(true),
+    checkin_reminders_enabled: z.boolean().default(true),
   }))
   .middleware([requireSupabaseAuth])
   .handler(async ({ data, context }) => {
@@ -310,6 +312,8 @@ export const updateReminderSettings = createServerFn({ method: "POST" })
         expiry_alert_days: data.expiry_alert_days,
         reward_expiry_alerts_enabled: data.reward_expiry_alerts_enabled,
         expiry_alert_channel: data.expiry_alert_channel,
+        prayer_reminders_enabled: data.prayer_reminders_enabled,
+        checkin_reminders_enabled: data.checkin_reminders_enabled,
       }, { onConflict: "id" });
     if (error) return { ok: false, error: error.message };
     return { ok: true, error: null };
