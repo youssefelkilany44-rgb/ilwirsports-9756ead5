@@ -665,11 +665,17 @@ function DiscoveryFeed() {
 
   // Pre-load prefs once auth is up so we can auto-open the sheet for new users
   // who haven't tuned their feed yet.
+  // Hydrate the prefs cache from the server on mount and keep prior cache as
+  // placeholder so the chip row stays stable across reloads while reconciling
+  // with optimistic writes from the Tune sheet.
   const { data: prefsData } = useQuery({
     queryKey: ["my-sport-prefs"],
     queryFn: () => fetchPrefs({ data: {} as any }),
     enabled: isAuthenticated,
     staleTime: 5 * 60_000,
+    gcTime: 30 * 60_000,
+    placeholderData: (prev) => prev,
+    refetchOnMount: "always",
   });
   useEffect(() => {
     if (!prefsData) return;
@@ -791,15 +797,35 @@ function DiscoveryFeed() {
         sports={prefsData?.sports ?? []}
         onTune={() => setPrefsOpen(true)}
       />
-      {aiPicks.length > 0 && <AiRecommendedRail sessions={sessions} picks={aiPicks} />}
-      {rails.map((r) => (
-        <DiscoveryRail
-          key={r.id}
-          rail={r}
-          friendsPerSession={friendsPerSession}
-          joinedCounts={data.joinedCounts ?? {}}
-        />
-      ))}
+      <div className="relative">
+        {savingPrefs && (
+          <div
+            aria-live="polite"
+            className="pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-full border border-emerald-core/40 bg-graphite/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-glow shadow-emerald-soft backdrop-blur"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Loader2 className="h-3 w-3 animate-spin" /> Updating rails…
+            </span>
+          </div>
+        )}
+        <div
+          className={
+            "transition-opacity duration-300 " +
+            (savingPrefs ? "pointer-events-none opacity-60" : "opacity-100")
+          }
+          aria-busy={savingPrefs || undefined}
+        >
+          {aiPicks.length > 0 && <AiRecommendedRail sessions={sessions} picks={aiPicks} />}
+          {rails.map((r) => (
+            <DiscoveryRail
+              key={r.id}
+              rail={r}
+              friendsPerSession={friendsPerSession}
+              joinedCounts={data.joinedCounts ?? {}}
+            />
+          ))}
+        </div>
+      </div>
       <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} />
     </>
   );

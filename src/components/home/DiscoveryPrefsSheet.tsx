@@ -46,6 +46,11 @@ const BAND_META: Record<TimeBand, { label: string; hint: string; icon: typeof Su
 
 type PrefsCache = Awaited<ReturnType<typeof getMySportPrefs>>;
 
+// Module-scope snapshot so the Undo flow survives the sheet being closed and
+// reopened within the undo window (the Sheet content may unmount on close).
+let pendingResetSnapshot: { snap: PrefsCache; expiresAt: number } | null = null;
+const RESET_UNDO_WINDOW_MS = 8000;
+
 export function DiscoveryPrefsSheet({
   open,
   onOpenChange,
@@ -63,6 +68,8 @@ export function DiscoveryPrefsSheet({
     queryFn: () => fetchPrefs({ data: {} as any }),
     enabled: open,
     staleTime: 60_000,
+    gcTime: 30 * 60_000,
+    placeholderData: (prev) => prev,
   });
 
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -152,13 +159,13 @@ export function DiscoveryPrefsSheet({
     },
   });
 
-  // ── Reset with optimistic clear + undo toast ──
-  const lastResetSnapshotRef = useRef<PrefsCache | undefined>(undefined);
-
+  // ── Reset with optimistic clear + undo toast (cross-mount safe) ──
   const restorePrefsFromSnapshot = async (snapshot: PrefsCache) => {
     if (!snapshot?.prefs) {
       qc.setQueryData(["my-sport-prefs"], snapshot);
       invalidateRails();
+      pendingResetSnapshot = null;
+      setUndoTick((t) => t + 1);
       return;
     }
     qc.setQueryData<PrefsCache>(["my-sport-prefs"], snapshot);
@@ -174,8 +181,25 @@ export function DiscoveryPrefsSheet({
       toast.success("Preferences restored");
     } catch (e: any) {
       toast.error(e?.message ?? "Couldn't restore preferences");
+    } finally {
+      pendingResetSnapshot = null;
+      setUndoTick((t) => t + 1);
     }
   };
+
+  // Tick used to re-render when module-scope snapshot expires/changes,
+  // so we can show/hide the inline undo banner inside the sheet.
+  const [undoTick, setUndoTick] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    if (!pendingResetSnapshot) return;
+    const ms = Math.max(0, pendingResetSnapshot.expiresAt - Date.now());
+    const t = setTimeout(() => {
+      pendingResetSnapshot = null;
+      setUndoTick((x) => x + 1);
+    }, ms);
+    return () => clearTimeout(t);
+  }, [open, undoTick]);
 
   const resetMutation = useMutation({
     mutationKey: ["my-sport-prefs", "reset"],
@@ -183,14 +207,13 @@ export function DiscoveryPrefsSheet({
     onMutate: async () => {
       await qc.cancelQueries({ queryKey: ["my-sport-prefs"] });
       const previous = qc.getQueryData<PrefsCache>(["my-sport-prefs"]);
-      lastResetSnapshotRef.current = previous;
       qc.setQueryData<PrefsCache>(["my-sport-prefs"], (old) => ({
         sports: old?.sports ?? sports,
         prefs: null,
       }));
       return { previous };
     },
-    onSuccess: () => {
+    onSuccess: (_d, _v, ctx) => {
       setFavorites([]);
       setSkill("any");
       setDistance(10);
@@ -198,9 +221,13 @@ export function DiscoveryPrefsSheet({
       setBarakah(false);
       invalidateRails();
       onOpenChange(false);
-      const snap = lastResetSnapshotRef.current;
+      const snap = ctx?.previous;
+      if (snap?.prefs) {
+        pendingResetSnapshot = { snap, expiresAt: Date.now() + RESET_UNDO_WINDOW_MS };
+        setUndoTick((t) => t + 1);
+      }
       toast.success("Preferences cleared — feed is fresh", {
-        duration: 8000,
+        duration: RESET_UNDO_WINDOW_MS,
         action: snap?.prefs
           ? { label: "Undo", onClick: () => void restorePrefsFromSnapshot(snap) }
           : undefined,
@@ -220,6 +247,19 @@ export function DiscoveryPrefsSheet({
   const busy = mutation.isPending || resetMutation.isPending;
   const saveError = mutation.error as Error | null;
   const resetError = resetMutation.error as Error | null;
+
+  // ── Auto-focus the inline save-error panel on failure ──
+  const saveErrorRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!saveError) return;
+    const el = saveErrorRef.current;
+    if (!el) return;
+    requestAnimationFrame(() => {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.focus({ preventScroll: true });
+    });
+  }, [saveError]);
+
 
   // Build a snapshot of the current form to detect "user edited after error".
   const formSig = JSON.stringify({ favorites, skill, distance, bands, barakah });
@@ -405,16 +445,49 @@ export function DiscoveryPrefsSheet({
               </div>
             )}
 
+            {/* Inline Undo banner — visible if user reopens sheet during the
+                undo window after a reset. */}
+            <AnimatePresence>
+              {pendingResetSnapshot && open && (
+                <motion.div
+                  key="undo-banner"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  className="flex items-start gap-2 rounded-2xl border border-emerald-core/40 bg-emerald-core/10 p-3 text-[11px] text-emerald-glow"
+                >
+                  <Undo2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-pearl">You just reset your tuned filters</p>
+                    <p className="mt-0.5 text-mist">Restore your previous setup before the window expires.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const s = pendingResetSnapshot?.snap;
+                      if (s) void restorePrefsFromSnapshot(s);
+                    }}
+                    className="rounded-full border border-emerald-core/50 bg-emerald-core/20 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow"
+                  >
+                    Undo
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             {/* Inline save error */}
             <AnimatePresence>
               {saveError && (
                 <motion.div
                   key="save-error"
+                  ref={saveErrorRef as any}
+                  tabIndex={-1}
                   initial={{ opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   role="alert"
-                  className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 text-[11px] text-red-200"
+                  aria-live="assertive"
+                  className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 text-[11px] text-red-200 outline-none ring-2 ring-red-500/30"
                 >
                   <div className="flex items-start gap-2">
                     <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
