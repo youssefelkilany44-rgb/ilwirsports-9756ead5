@@ -634,14 +634,20 @@ function DarkLeafletMap({
       }
       if (layerRef.current) layerRef.current.clearLayers();
       layerRef.current = L.layerGroup().addTo(mapRef.current);
+      // Tone palette: open=emerald, filling=gold, last=rose, mine=cyan.
+      const TONE: Record<string, { fill: string; ring: string }> = {
+        open: { fill: "oklch(0.78 0.16 156)", ring: "oklch(0.95 0.04 156)" },
+        filling: { fill: "oklch(0.82 0.15 86)", ring: "oklch(0.95 0.06 86)" },
+        last: { fill: "oklch(0.70 0.18 18)", ring: "oklch(0.95 0.04 18)" },
+        mine: { fill: "oklch(0.74 0.13 220)", ring: "oklch(0.95 0.04 220)" },
+      };
       markers.forEach((m) => {
-        const fill = m.featured ? "oklch(0.82 0.15 86)" : "oklch(0.78 0.16 156)";
-        const ring = m.featured ? "oklch(0.95 0.06 86)" : "oklch(0.95 0.04 156)";
+        const tone = TONE[m.tone ?? "open"] ?? TONE.open;
         const mk = L.circleMarker([m.lat, m.lng], {
-          radius: m.featured ? 11 : 9,
-          color: ring,
+          radius: m.featured ? 12 : 10,
+          color: tone.ring,
           weight: 2.5,
-          fillColor: fill,
+          fillColor: tone.fill,
           fillOpacity: 0.92,
         });
         mk.on("click", () => onSelect(m.id));
