@@ -298,7 +298,12 @@ function deriveArchetype(sport: string, skill: string, position: string): string
 
 function OnboardingPage() {
   const navigate = useNavigate();
-  const [step, setStep] = useState(0);
+  // Hydrate from localStorage on first render so coming back lands the user
+  // on the same step with their selections + avatar preview intact.
+  const resumed = useRef<ResumeState | null>(
+    typeof window !== "undefined" ? loadResumeState() : null,
+  );
+  const [step, setStep] = useState<number>(resumed.current?.step ?? 0);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<{
     sports: string[];
@@ -306,15 +311,49 @@ function OnboardingPage() {
     position: string;
     positionSport: string;
     size: string;
-  }>({ sports: [], skill: "", position: "", positionSport: "", size: "" });
+  }>(
+    (resumed.current?.picked as {
+      sports: string[];
+      skill: typeof skills[number] | "";
+      position: string;
+      positionSport: string;
+      size: string;
+    }) ?? { sports: [], skill: "", position: "", positionSport: "", size: "" },
+  );
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(
+    resumed.current?.avatarPreview ?? null,
+  );
   const [avatarBusy, setAvatarBusy] = useState(false);
+  // Pending file awaiting crop (Step 4).
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   // Rotating welcome tagline (Step 0) — picked once per session for stability.
   const welcomeTagline = useMemo(
     () => welcomeTaglines[Math.floor(Math.random() * welcomeTaglines.length)],
     [],
   );
+
+  // Resume persistence — write whenever core state changes.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const payload: ResumeState = { step, picked, avatarPreview };
+      window.localStorage.setItem(RESUME_KEY, JSON.stringify(payload));
+    } catch {
+      /* ignore quota / privacy mode */
+    }
+  }, [step, picked, avatarPreview]);
+
+  // If we restored an avatar preview from a previous session, rebuild a File
+  // from the data URL so the upload at finish() still has bytes to send.
+  useEffect(() => {
+    if (avatarPreview && !avatarFile) {
+      dataUrlToFile(avatarPreview).then((f) => {
+        if (f) setAvatarFile(f);
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Per-sport dedupe so rapid double-taps don't double-fire the same event.
   const sportEventGuard = useRef<Map<string, number>>(new Map());
