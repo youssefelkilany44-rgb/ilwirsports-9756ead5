@@ -247,7 +247,7 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
 
     const { data: sess } = await supabase
       .from("sessions")
-      .select("host_id")
+      .select("host_id, status, end_at")
       .eq("id", data.session_id)
       .single();
     if (!sess || sess.host_id !== userId) {
@@ -255,6 +255,25 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
         ok: false as const,
         reason: "not_host" as const,
         message: "Only the session host can scan.",
+        format,
+      };
+    }
+    if (sess.status === "cancelled") {
+      return {
+        ok: false as const,
+        reason: "session_cancelled" as const,
+        message: "This session was cancelled — scanning is disabled.",
+        format,
+      };
+    }
+    if (
+      sess.status === "completed" ||
+      (sess.end_at && new Date(sess.end_at).getTime() < Date.now())
+    ) {
+      return {
+        ok: false as const,
+        reason: "session_ended" as const,
+        message: "This session has ended — scanning is closed.",
         format,
       };
     }
