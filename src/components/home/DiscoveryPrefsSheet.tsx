@@ -346,7 +346,7 @@ export function DiscoveryPrefsSheet({
         ) : (
           <div className="mt-4 space-y-6 pb-6">
             {/* Favorite sports */}
-            <section>
+            <section id="prefs-field-sports">
               <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
                 Favorite sports
               </Label>
@@ -378,7 +378,7 @@ export function DiscoveryPrefsSheet({
             </section>
 
             {/* Skill level */}
-            <section>
+            <section id="prefs-field-skill">
               <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
                 Skill level
               </Label>
@@ -405,7 +405,7 @@ export function DiscoveryPrefsSheet({
             </section>
 
             {/* Distance */}
-            <section>
+            <section id="prefs-field-distance">
               <div className="flex items-baseline justify-between">
                 <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
                   Preferred distance
@@ -426,7 +426,7 @@ export function DiscoveryPrefsSheet({
             </section>
 
             {/* Time bands */}
-            <section>
+            <section id="prefs-field-bands">
               <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
                 When you usually play
               </Label>
@@ -466,7 +466,7 @@ export function DiscoveryPrefsSheet({
             </section>
 
             {/* Barakah mode */}
-            <section className="flex items-center justify-between rounded-2xl border border-gold/30 bg-gold/5 p-4">
+            <section id="prefs-field-barakah" className="flex items-center justify-between rounded-2xl border border-gold/30 bg-gold/5 p-4">
               <div className="min-w-0 pr-3">
                 <p className="font-display text-sm font-bold text-pearl">Barakah mode</p>
                 <p className="mt-0.5 text-[11px] text-mist">
