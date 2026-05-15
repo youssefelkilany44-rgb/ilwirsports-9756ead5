@@ -753,7 +753,30 @@ export function VenueLiveMapCard({
           50% { opacity: 0.85; transform: scale(1.04); }
         }
         .animate-ilwir-breathe { animation: ilwir-breathe 5s ease-in-out infinite; }
+        .ilwir-scan {
+          background: linear-gradient(115deg, transparent 30%, oklch(0.78 0.16 156 / 0.06) 45%, oklch(0.85 0.12 90 / 0.05) 55%, transparent 70%);
+          background-size: 220% 220%;
+          animation: ilwir-scan-move 9s ease-in-out infinite;
+        }
+        @keyframes ilwir-scan-move {
+          0% { background-position: 0% 0%; }
+          50% { background-position: 100% 100%; }
+          100% { background-position: 0% 0%; }
+        }
+        .leaflet-container { background: oklch(0.14 0.015 240) !important; }
+        .leaflet-marker-icon { transition: transform 180ms ease; }
+        .leaflet-marker-icon:hover { transform: translate(-50%, -50%) scale(1.08); }
       `}</style>
+    </div>
+  );
+}
+
+function SheetStat({ label, value }: { label: string; value: number | string | null | undefined }) {
+  const display = value == null || value === 0 || value === "" ? "—" : String(value);
+  return (
+    <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+      <p className="text-[10px] uppercase tracking-wider text-mist">{label}</p>
+      <p className="mt-1 text-lg font-semibold text-pearl">{display}</p>
     </div>
   );
 }
