@@ -1098,41 +1098,95 @@ function PaymentRow({
         {isVenue && row.status === "pending" && (
           <button
             onClick={onConfirmVenue}
-            className="flex items-center justify-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow transition hover:bg-emerald-core/25"
+            disabled={pendingAction === `${row.user_id}:confirmVenue`}
+            className="flex items-center justify-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow transition hover:bg-emerald-core/25 disabled:opacity-60"
           >
-            <ShieldCheck className="h-3.5 w-3.5" /> Confirm venue
+            {pendingAction === `${row.user_id}:confirmVenue` ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <ShieldCheck className="h-3.5 w-3.5" />
+            )}
+            Confirm venue
           </button>
         )}
         {moderation === "active" ? (
           <>
             <button
               onClick={onRevokeQr}
-              className="flex items-center justify-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/20"
+              disabled={pendingAction === `${row.user_id}:revokeQr`}
+              className="flex items-center justify-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/20 disabled:opacity-60"
             >
-              <QrCode className="h-3.5 w-3.5" /> Revoke QR
+              {pendingAction === `${row.user_id}:revokeQr` ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <QrCode className="h-3.5 w-3.5" />
+              )}
+              Revoke QR
             </button>
             <button
               onClick={onRemove}
-              className="flex items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-mist transition hover:text-pearl"
+              disabled={pendingAction === `${row.user_id}:remove`}
+              className="flex items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-mist transition hover:text-pearl disabled:opacity-60"
             >
-              <UserX className="h-3.5 w-3.5" /> Remove
+              {pendingAction === `${row.user_id}:remove` ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <UserX className="h-3.5 w-3.5" />
+              )}
+              Remove
             </button>
             <button
               onClick={onBlock}
-              className="flex items-center justify-center gap-1.5 rounded-full border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-destructive transition hover:bg-destructive/20"
+              disabled={pendingAction === `${row.user_id}:block`}
+              className="flex items-center justify-center gap-1.5 rounded-full border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-destructive transition hover:bg-destructive/20 disabled:opacity-60"
             >
-              <Ban className="h-3.5 w-3.5" /> Block
+              {pendingAction === `${row.user_id}:block` ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Ban className="h-3.5 w-3.5" />
+              )}
+              Block
             </button>
           </>
         ) : (
           <button
             onClick={onReinstate}
-            className="flex items-center justify-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow transition hover:bg-emerald-core/25"
+            disabled={pendingAction === `${row.user_id}:reinstate`}
+            className="flex items-center justify-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow transition hover:bg-emerald-core/25 disabled:opacity-60"
           >
-            <ShieldCheck className="h-3.5 w-3.5" /> Reinstate access
+            {pendingAction === `${row.user_id}:reinstate` ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <ShieldCheck className="h-3.5 w-3.5" />
+            )}
+            Reinstate access
           </button>
         )}
       </div>
+
+      {(row.moderated_at || row.moderation_reason) && (
+        <div className="mt-2 rounded-xl border border-border/40 bg-background/40 p-2.5">
+          <p className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">
+            <ScrollText className="h-2.5 w-2.5" /> Moderation activity
+          </p>
+          <p className="mt-1 text-[11px] text-pearl">
+            <span className="font-semibold">Host</span>
+            {moderation === "blocked"
+              ? " blocked access"
+              : moderation === "removed"
+                ? " removed access"
+                : " reinstated access"}
+            {row.moderated_at && (
+              <span className="text-mist"> · {formatTime(row.moderated_at)}</span>
+            )}
+          </p>
+          {row.moderation_reason && (
+            <p className="mt-1 whitespace-pre-wrap rounded-lg border-l-2 border-mist/30 bg-background/60 px-2 py-1 text-[11px] italic text-mist">
+              {row.moderation_reason}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
