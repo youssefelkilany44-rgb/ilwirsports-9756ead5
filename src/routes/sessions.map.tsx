@@ -895,11 +895,15 @@ function EmptyMapState({
   if (filtersActive) {
     return (
       <div className="grid place-items-center px-4 py-12 text-center">
+        <span
+          aria-hidden
+          className="mb-3 h-10 w-10 rounded-full bg-emerald-core/10 ring-1 ring-emerald-glow/30 [animation:pulse_2.4s_ease-in-out_infinite]"
+        />
         <p className="font-display text-base font-semibold text-pearl">
-          No sessions match these filters
+          Your radar is narrow right now.
         </p>
         <p className="mt-1 max-w-xs text-[12px] text-mist">
-          Try clearing the search or chip filters to see more nearby games.
+          Try 25 km, a different sport, or clear your time filters to widen the search.
         </p>
         <button
           type="button"
@@ -913,11 +917,16 @@ function EmptyMapState({
   }
   return (
     <div className="grid place-items-center px-4 py-12 text-center">
+      <span
+        aria-hidden
+        className="mb-3 h-10 w-10 rounded-full bg-emerald-core/10 ring-1 ring-emerald-glow/30 [animation:pulse_2.4s_ease-in-out_infinite]"
+      />
       <p className="font-display text-base font-semibold text-pearl">
-        No nearby sessions tonight.
+        Your city is quiet right now.
       </p>
       <p className="mt-1 max-w-xs text-[12px] text-mist">
-        Start one and bring athletes together.
+        New sessions usually appear in the evening. Expand your range or host one
+        to get the night started.
       </p>
       <Link
         to="/sessions/new"
