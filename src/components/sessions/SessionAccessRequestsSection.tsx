@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
-import { Check, X, Loader2, ShieldQuestion, Clock } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, X, Loader2, ShieldQuestion, Clock, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   decideSessionAccessRequest,
   listSessionAccessRequests,
+  getSessionAccessStats,
 } from "@/lib/sessions.functions";
 
 type Req = {
