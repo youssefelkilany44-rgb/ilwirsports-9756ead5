@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Search, UserPlus2, Mail, MessageCircle } from "lucide-react";
+import { Search, UserPlus2, Mail, MessageCircle, Lock, Ban, CalendarClock, Radio } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -180,9 +180,11 @@ function Skeletons() {
 }
 
 function ChatRowBody({ row }: { row: ChatRow }) {
+  const lc = row.lifecycle ?? "active";
+  const archived = lc === "ended" || lc === "cancelled" || lc === "locked" || lc === "blocked";
   return (
     <>
-      <Avatar className="h-12 w-12 border border-white/10">
+      <Avatar className={cn("h-12 w-12 border border-white/10", archived && "opacity-60 grayscale")}>
         {row.avatar ? <AvatarImage src={row.avatar} alt={row.title} /> : null}
         <AvatarFallback className="bg-white/[0.06] text-pearl text-sm">
           {initials(row.title)}
@@ -190,8 +192,10 @@ function ChatRowBody({ row }: { row: ChatRow }) {
       </Avatar>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <h3 className="truncate text-[15px] font-semibold text-pearl">{row.title}</h3>
-          {row.badge === "session" && (
+          <h3 className={cn("truncate text-[15px] font-semibold", archived ? "text-mist" : "text-pearl")}>
+            {row.title}
+          </h3>
+          {row.badge === "session" && !archived && (
             <span className="shrink-0 rounded-full bg-[var(--emerald-core)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--emerald-glow)]">
               session
             </span>
@@ -201,12 +205,16 @@ function ChatRowBody({ row }: { row: ChatRow }) {
               club
             </span>
           )}
+          <LifecycleChip lifecycle={lc} />
         </div>
-        <p className="mt-0.5 truncate text-[13px] text-mist">{row.preview}</p>
+        <p className={cn("mt-0.5 truncate text-[13px] flex items-center gap-1", archived ? "text-mist/60" : "text-mist")}>
+          {row.readOnly && <Lock className="h-3 w-3 shrink-0" />}
+          <span className="truncate">{row.preview}</span>
+        </p>
       </div>
       <div className="flex flex-col items-end gap-1">
-        {row.ts && <span className="text-[11px] text-mist">{row.ts}</span>}
-        {row.unread ? (
+        {row.ts && <span className={cn("text-[11px]", archived ? "text-mist/60" : "text-mist")}>{row.ts}</span>}
+        {row.unread && !archived ? (
           <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-[var(--emerald-glow)] px-1.5 text-[10px] font-bold text-onyx">
             {row.unread}
           </span>
@@ -214,6 +222,49 @@ function ChatRowBody({ row }: { row: ChatRow }) {
       </div>
     </>
   );
+}
+
+function LifecycleChip({ lifecycle }: { lifecycle: NonNullable<ChatRow["lifecycle"]> }) {
+  if (lifecycle === "active" || lifecycle === "upcoming") {
+    const isLive = lifecycle === "active";
+    return (
+      <span
+        className={cn(
+          "shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+          isLive
+            ? "bg-[var(--emerald-core)]/15 text-[var(--emerald-glow)]"
+            : "bg-white/[0.06] text-mist",
+        )}
+      >
+        {isLive ? <Radio className="h-2.5 w-2.5" /> : <CalendarClock className="h-2.5 w-2.5" />}
+        {isLive ? "Live" : "Upcoming"}
+      </span>
+    );
+  }
+  if (lifecycle === "ended" || lifecycle === "locked") {
+    return (
+      <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold text-mist">
+        <Lock className="h-2.5 w-2.5" />
+        {lifecycle === "locked" ? "Locked" : "Ended"}
+      </span>
+    );
+  }
+  if (lifecycle === "cancelled") {
+    return (
+      <span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
+        Cancelled
+      </span>
+    );
+  }
+  if (lifecycle === "blocked") {
+    return (
+      <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
+        <Ban className="h-2.5 w-2.5" />
+        Blocked
+      </span>
+    );
+  }
+  return null;
 }
 
 function ChatsEmpty() {
@@ -247,20 +298,22 @@ async function fetchChats(): Promise<ChatRow[]> {
   const uid = u.user?.id;
   if (!uid) return [];
 
+  const sessionCols =
+    "id, title, start_at, end_at, venue_name, host_id, status, chat_status, chat_read_only, chat_locked_at";
+
   const [hosted, joined, clubs] = await Promise.all([
     supabase
       .from("sessions")
-      .select("id, title, start_at, venue_name, host_id, status")
+      .select(sessionCols)
       .eq("host_id", uid)
-      .in("status", ["scheduled", "live"])
-      .order("start_at", { ascending: true })
-      .limit(20),
+      .order("start_at", { ascending: false })
+      .limit(40),
     supabase
       .from("session_participants")
-      .select("session_id, sessions!inner(id, title, start_at, venue_name, host_id, status)")
+      .select(`session_id, status, sessions!inner(${sessionCols})`)
       .eq("user_id", uid)
-      .eq("status", "joined")
-      .limit(40),
+      .in("status", ["joined", "kicked"])
+      .limit(60),
     supabase
       .from("club_members")
       .select("club_id, clubs!inner(id, name, slug, logo_url, member_count, tags)")
@@ -269,11 +322,13 @@ async function fetchChats(): Promise<ChatRow[]> {
   ]);
 
   const sessionMap = new Map<string, ChatRow>();
-  (hosted.data ?? []).forEach((s: any) => sessionMap.set(s.id, sessionRow(s, true)));
+  (hosted.data ?? []).forEach((s: any) =>
+    sessionMap.set(s.id, sessionRow(s, true, "joined")),
+  );
   (joined.data ?? []).forEach((row: any) => {
     const s = row.sessions;
     if (!s || sessionMap.has(s.id)) return;
-    sessionMap.set(s.id, sessionRow(s, false));
+    sessionMap.set(s.id, sessionRow(s, false, row.status));
   });
 
   const clubRows: ChatRow[] = (clubs.data ?? []).map((row: any) => {
@@ -287,25 +342,69 @@ async function fetchChats(): Promise<ChatRow[]> {
       avatar: c.logo_url,
       badge: "club",
       isGroup: true,
+      lifecycle: "active",
     };
   });
 
   return [...Array.from(sessionMap.values()), ...clubRows];
 }
 
-function sessionRow(s: any, isHost: boolean): ChatRow {
+const GRACE_MS = 3 * 60 * 60 * 1000;
+
+function classifyLifecycle(s: any, partStatus: string): NonNullable<ChatRow["lifecycle"]> {
+  if (partStatus === "kicked") return "blocked";
+  if (s.status === "cancelled" || s.chat_status === "cancelled") return "cancelled";
+  if (s.chat_status === "locked") return "locked";
+  if (s.chat_status === "ended") return "ended";
+  const start = s.start_at ? new Date(s.start_at).getTime() : null;
+  const end = s.end_at
+    ? new Date(s.end_at).getTime()
+    : start
+      ? start + 2 * 60 * 60 * 1000
+      : null;
+  if (end && end + GRACE_MS < Date.now()) return "locked";
+  if (s.status === "live") return "active";
+  if (start && start > Date.now()) return "upcoming";
+  return "active";
+}
+
+function sessionRow(s: any, isHost: boolean, partStatus: string): ChatRow {
   const start = s.start_at ? new Date(s.start_at) : null;
-  const live = s.status === "live";
+  const lifecycle = classifyLifecycle(s, partStatus);
+  const live = lifecycle === "active" && s.status === "live";
+  const readOnly =
+    Boolean(s.chat_read_only) ||
+    lifecycle === "ended" ||
+    lifecycle === "locked" ||
+    lifecycle === "cancelled" ||
+    lifecycle === "blocked";
+  const preview =
+    lifecycle === "cancelled"
+      ? "Session cancelled"
+      : lifecycle === "blocked"
+        ? "You no longer have access"
+        : lifecycle === "ended"
+          ? "Chat archived"
+          : lifecycle === "locked"
+            ? "Chat locked"
+            : live
+              ? "Live now"
+              : isHost
+                ? "You're hosting"
+                : "Pre-match huddle";
   return {
     id: `session-${s.id}`,
     kind: "session",
     refId: s.id,
     title: s.title ?? "Session",
-    preview: live ? "Live now" : isHost ? "You're hosting" : "Pre-match huddle",
+    preview,
     badge: "session",
     isGroup: true,
+    isHost,
     ts: start ? formatRelative(start) : null,
     unread: live ? 3 : 0,
+    lifecycle,
+    readOnly,
   };
 }
 
