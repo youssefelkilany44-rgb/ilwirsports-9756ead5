@@ -97,14 +97,23 @@ function SessionsMapPage() {
   const [mode, setMode] = useState<DiscoveryMode>(search.mode ?? "discover");
   const [selected, setSelected] = useState<any | null>(null);
   const [sheetSnap, setSheetSnap] = useState<"peek" | "mid" | "full">("mid");
-  const focusedOnceRef = useRef(false);
+  const focusedForIdRef = useRef<string | null>(null);
 
+  // Geolocation fallback flow:
+  // 1) hydrate last-known location from localStorage so the map renders
+  //    immediately without a permission prompt or empty state;
+  // 2) only call `request()` when the user explicitly asks (button) or we
+  //    have no cached fix at all and the browser can prompt silently after
+  //    a short delay.
   useEffect(() => {
-    if (geo.status === "idle") geo.request();
+    if (geo.lat != null && geo.lng != null) return;
+    const hydrated = geo.hydrateFromCache();
+    if (!hydrated && geo.status === "idle") geo.request();
   }, [geo]);
 
   const geoBlocked = geo.status === "denied" || geo.status === "unavailable";
   const geoReady = geo.lat != null && geo.lng != null;
+  const usingCachedLocation = geoReady && geo.fromCache;
 
   const { data: sports } = useQuery({
     queryKey: ["sports"],
