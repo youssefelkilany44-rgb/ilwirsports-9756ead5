@@ -103,6 +103,13 @@ function PaymentsConsole() {
   const qc = useQueryClient();
   const [analyzing, setAnalyzing] = useState<string | null>(null);
   const [receiptOpen, setReceiptOpen] = useState<any | null>(null);
+  // Per-user moderation/venue/QR action in flight (keyed by user_id+kind).
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
+  type ConfirmKind = "block" | "remove" | "reinstate" | "revokeQr" | "confirmVenue";
+  const [confirm, setConfirm] = useState<
+    | { kind: ConfirmKind; user_id: string; name: string }
+    | null
+  >(null);
 
   async function reanalyze(id: string) {
     if (analyzing === id) return;
@@ -142,17 +149,23 @@ function PaymentsConsole() {
   async function moderateUser(
     user_id: string,
     action: "block" | "remove" | "reinstate",
-    reason?: string,
+    reason: string,
+    notes?: string,
   ) {
+    const key = `${user_id}:${action}`;
+    setPendingAction(key);
+    const fullReason = notes && notes.trim() ? `${reason}\n\n${notes.trim()}` : reason;
     const prev = qc.getQueryData<any[]>(queryKey);
     const newMod = action === "reinstate" ? "active" : action === "block" ? "blocked" : "removed";
     qc.setQueryData<any[]>(queryKey, (rs) =>
       (rs ?? []).map((r) =>
-        r.user_id === user_id ? { ...r, moderation_status: newMod } : r,
+        r.user_id === user_id
+          ? { ...r, moderation_status: newMod, moderation_reason: fullReason, moderated_at: new Date().toISOString() }
+          : r,
       ),
     );
     try {
-      await moderate({ data: { session_id: sessionId, user_id, action, reason } });
+      await moderate({ data: { session_id: sessionId, user_id, action, reason: fullReason } });
       const label =
         action === "block" ? "Blocked from session" : action === "remove" ? "Access removed" : "Access restored";
       toast.success(label, {
@@ -162,13 +175,24 @@ function PaymentsConsole() {
             : "QR invalidated, chat access revoked, participant notified.",
       });
       qc.invalidateQueries({ queryKey });
+      qc.invalidateQueries({ queryKey: auditQueryKey });
     } catch (e: any) {
       qc.setQueryData(queryKey, prev);
-      toast.error("Moderation failed", { description: e?.message });
+      toast.error("Moderation failed", {
+        description: e?.message ?? "The server rejected the action.",
+        action: {
+          label: "Retry",
+          onClick: () => moderateUser(user_id, action, reason, notes),
+        },
+      });
+    } finally {
+      setPendingAction((k) => (k === key ? null : k));
     }
   }
 
   async function revokeQrFor(user_id: string) {
+    const key = `${user_id}:revokeQr`;
+    setPendingAction(key);
     try {
       const res: any = await revokeQr({ data: { session_id: sessionId, user_id } });
       toast.success("QR revoked", {
@@ -176,11 +200,18 @@ function PaymentsConsole() {
       });
       qc.invalidateQueries({ queryKey });
     } catch (e: any) {
-      toast.error("Could not revoke QR", { description: e?.message });
+      toast.error("Could not revoke QR", {
+        description: e?.message ?? "The server rejected the action.",
+        action: { label: "Retry", onClick: () => revokeQrFor(user_id) },
+      });
+    } finally {
+      setPendingAction((k) => (k === key ? null : k));
     }
   }
 
   async function confirmVenueFor(user_id: string) {
+    const key = `${user_id}:confirmVenue`;
+    setPendingAction(key);
     try {
       await confirmVenue({ data: { session_id: sessionId, user_id } });
       toast.success("Venue payment confirmed", {
@@ -188,7 +219,12 @@ function PaymentsConsole() {
       });
       qc.invalidateQueries({ queryKey });
     } catch (e: any) {
-      toast.error("Could not confirm payment", { description: e?.message });
+      toast.error("Could not confirm payment", {
+        description: e?.message ?? "The server rejected the action.",
+        action: { label: "Retry", onClick: () => confirmVenueFor(user_id) },
+      });
+    } finally {
+      setPendingAction((k) => (k === key ? null : k));
     }
   }
 
@@ -624,11 +660,22 @@ function PaymentsConsole() {
                     name: p.profiles?.display_name ?? "Player",
                   })
                 }
-                onBlock={() => moderateUser(p.user_id, "block")}
-                onRemove={() => moderateUser(p.user_id, "remove")}
-                onReinstate={() => moderateUser(p.user_id, "reinstate")}
-                onRevokeQr={() => revokeQrFor(p.user_id)}
-                onConfirmVenue={() => confirmVenueFor(p.user_id)}
+                onBlock={() =>
+                  setConfirm({ kind: "block", user_id: p.user_id, name: p.profiles?.display_name ?? p.profiles?.username ?? "this participant" })
+                }
+                onRemove={() =>
+                  setConfirm({ kind: "remove", user_id: p.user_id, name: p.profiles?.display_name ?? p.profiles?.username ?? "this participant" })
+                }
+                onReinstate={() =>
+                  setConfirm({ kind: "reinstate", user_id: p.user_id, name: p.profiles?.display_name ?? p.profiles?.username ?? "this participant" })
+                }
+                onRevokeQr={() =>
+                  setConfirm({ kind: "revokeQr", user_id: p.user_id, name: p.profiles?.display_name ?? p.profiles?.username ?? "this participant" })
+                }
+                onConfirmVenue={() =>
+                  setConfirm({ kind: "confirmVenue", user_id: p.user_id, name: p.profiles?.display_name ?? p.profiles?.username ?? "this participant" })
+                }
+                pendingAction={pendingAction}
               />
             </motion.div>
           ))}
@@ -668,6 +715,35 @@ function PaymentsConsole() {
           onReject={() => {
             setReject({ id: preview.id, mode: "reject" });
             setPreview(null);
+          }}
+        />
+      )}
+
+      {confirm && (
+        <ModerationConfirmDialog
+          kind={confirm.kind}
+          name={confirm.name}
+          busy={
+            pendingAction ===
+            `${confirm.user_id}:${
+              confirm.kind === "revokeQr"
+                ? "revokeQr"
+                : confirm.kind === "confirmVenue"
+                  ? "confirmVenue"
+                  : confirm.kind
+            }`
+          }
+          onCancel={() => setConfirm(null)}
+          onConfirm={async (reason, notes) => {
+            const c = confirm;
+            if (c.kind === "revokeQr") {
+              await revokeQrFor(c.user_id);
+            } else if (c.kind === "confirmVenue") {
+              await confirmVenueFor(c.user_id);
+            } else {
+              await moderateUser(c.user_id, c.kind, reason ?? "", notes);
+            }
+            setConfirm(null);
           }}
         />
       )}
@@ -736,6 +812,7 @@ function PaymentRow({
   onReinstate,
   onRevokeQr,
   onConfirmVenue,
+  pendingAction,
 }: {
   row: any;
   fee?: number;
@@ -754,6 +831,7 @@ function PaymentRow({
   onReinstate: () => void;
   onRevokeQr: () => void;
   onConfirmVenue: () => void;
+  pendingAction: string | null;
 }) {
   const profile = row.profiles ?? null;
   const displayName =
@@ -1020,41 +1098,95 @@ function PaymentRow({
         {isVenue && row.status === "pending" && (
           <button
             onClick={onConfirmVenue}
-            className="flex items-center justify-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow transition hover:bg-emerald-core/25"
+            disabled={pendingAction === `${row.user_id}:confirmVenue`}
+            className="flex items-center justify-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow transition hover:bg-emerald-core/25 disabled:opacity-60"
           >
-            <ShieldCheck className="h-3.5 w-3.5" /> Confirm venue
+            {pendingAction === `${row.user_id}:confirmVenue` ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <ShieldCheck className="h-3.5 w-3.5" />
+            )}
+            Confirm venue
           </button>
         )}
         {moderation === "active" ? (
           <>
             <button
               onClick={onRevokeQr}
-              className="flex items-center justify-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/20"
+              disabled={pendingAction === `${row.user_id}:revokeQr`}
+              className="flex items-center justify-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/20 disabled:opacity-60"
             >
-              <QrCode className="h-3.5 w-3.5" /> Revoke QR
+              {pendingAction === `${row.user_id}:revokeQr` ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <QrCode className="h-3.5 w-3.5" />
+              )}
+              Revoke QR
             </button>
             <button
               onClick={onRemove}
-              className="flex items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-mist transition hover:text-pearl"
+              disabled={pendingAction === `${row.user_id}:remove`}
+              className="flex items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-mist transition hover:text-pearl disabled:opacity-60"
             >
-              <UserX className="h-3.5 w-3.5" /> Remove
+              {pendingAction === `${row.user_id}:remove` ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <UserX className="h-3.5 w-3.5" />
+              )}
+              Remove
             </button>
             <button
               onClick={onBlock}
-              className="flex items-center justify-center gap-1.5 rounded-full border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-destructive transition hover:bg-destructive/20"
+              disabled={pendingAction === `${row.user_id}:block`}
+              className="flex items-center justify-center gap-1.5 rounded-full border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-destructive transition hover:bg-destructive/20 disabled:opacity-60"
             >
-              <Ban className="h-3.5 w-3.5" /> Block
+              {pendingAction === `${row.user_id}:block` ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Ban className="h-3.5 w-3.5" />
+              )}
+              Block
             </button>
           </>
         ) : (
           <button
             onClick={onReinstate}
-            className="flex items-center justify-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow transition hover:bg-emerald-core/25"
+            disabled={pendingAction === `${row.user_id}:reinstate`}
+            className="flex items-center justify-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow transition hover:bg-emerald-core/25 disabled:opacity-60"
           >
-            <ShieldCheck className="h-3.5 w-3.5" /> Reinstate access
+            {pendingAction === `${row.user_id}:reinstate` ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <ShieldCheck className="h-3.5 w-3.5" />
+            )}
+            Reinstate access
           </button>
         )}
       </div>
+
+      {(row.moderated_at || row.moderation_reason) && (
+        <div className="mt-2 rounded-xl border border-border/40 bg-background/40 p-2.5">
+          <p className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">
+            <ScrollText className="h-2.5 w-2.5" /> Moderation activity
+          </p>
+          <p className="mt-1 text-[11px] text-pearl">
+            <span className="font-semibold">Host</span>
+            {moderation === "blocked"
+              ? " blocked access"
+              : moderation === "removed"
+                ? " removed access"
+                : " reinstated access"}
+            {row.moderated_at && (
+              <span className="text-mist"> · {formatTime(row.moderated_at)}</span>
+            )}
+          </p>
+          {row.moderation_reason && (
+            <p className="mt-1 whitespace-pre-wrap rounded-lg border-l-2 border-mist/30 bg-background/60 px-2 py-1 text-[11px] italic text-mist">
+              {row.moderation_reason}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -1561,6 +1693,205 @@ function PaymentThreadSheet({
               )}
             </button>
           </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+const MOD_REASONS: Record<"block" | "remove" | "reinstate", string[]> = {
+  block: [
+    "Repeated payment fraud",
+    "Disruptive behaviour",
+    "Banned for safety",
+    "Violated session rules",
+  ],
+  remove: [
+    "No-show",
+    "Spot needed for waitlist",
+    "Player requested withdrawal",
+    "Duplicate sign-up",
+  ],
+  reinstate: [
+    "Issue resolved",
+    "Mistaken action",
+    "Payment now confirmed",
+    "Player apologised",
+  ],
+};
+
+function ModerationConfirmDialog({
+  kind,
+  name,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  kind: "block" | "remove" | "reinstate" | "revokeQr" | "confirmVenue";
+  name: string;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: (reason?: string, notes?: string) => Promise<void>;
+}) {
+  const requiresReason = kind === "block" || kind === "remove" || kind === "reinstate";
+  const [picked, setPicked] = useState<string | null>(null);
+  const [custom, setCustom] = useState("");
+  const [notes, setNotes] = useState("");
+
+  const reason = (picked ?? custom).trim();
+  const valid = !requiresReason || reason.length >= 3;
+
+  const meta: Record<string, { eyebrow: string; title: string; body: string; cta: string; tone: "destructive" | "gold" | "emerald" }> = {
+    block: {
+      eyebrow: "Block participant",
+      title: `Block ${name}?`,
+      body: "Their QR pass is invalidated, chat access is revoked, and the latest payment is rejected. They will be notified.",
+      cta: "Confirm block",
+      tone: "destructive",
+    },
+    remove: {
+      eyebrow: "Remove access",
+      title: `Remove ${name}?`,
+      body: "Their access is revoked but they can re-request to join later. They will be notified.",
+      cta: "Confirm remove",
+      tone: "destructive",
+    },
+    reinstate: {
+      eyebrow: "Reinstate access",
+      title: `Reinstate ${name}?`,
+      body: "Their QR pass and chat access are restored immediately. They will be notified.",
+      cta: "Confirm reinstate",
+      tone: "emerald",
+    },
+    revokeQr: {
+      eyebrow: "Revoke QR",
+      title: `Revoke QR for ${name}?`,
+      body: "Active QR codes for this participant are invalidated immediately. They can refresh to issue a new one if still active.",
+      cta: "Revoke QR",
+      tone: "gold",
+    },
+    confirmVenue: {
+      eyebrow: "Confirm venue payment",
+      title: `Confirm payment from ${name}?`,
+      body: "Their pay-at-venue claim is approved and the QR Attendance Pass unlocks. They will be notified.",
+      cta: "Confirm payment",
+      tone: "emerald",
+    },
+  };
+  const m = meta[kind];
+
+  const ctaCls =
+    m.tone === "destructive"
+      ? "bg-destructive/90 text-pearl shadow-[0_8px_30px_-12px_rgba(239,68,68,0.6)]"
+      : m.tone === "gold"
+        ? "bg-gold text-onyx shadow-[0_8px_30px_-12px_rgba(212,175,55,0.6)]"
+        : "bg-gradient-emerald text-onyx shadow-emerald-soft";
+
+  async function go() {
+    if (!valid || busy) return;
+    if (requiresReason) {
+      await onConfirm(reason, notes.trim() || undefined);
+    } else {
+      await onConfirm();
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal
+      className="fixed inset-0 z-[125] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
+      onClick={busy ? undefined : onCancel}
+    >
+      <motion.div
+        initial={{ y: 40, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-t-3xl border-t border-border bg-card p-5 sm:rounded-3xl sm:border"
+      >
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div>
+            <p className={`text-[10px] font-bold uppercase tracking-[0.3em] ${m.tone === "destructive" ? "text-destructive" : m.tone === "gold" ? "text-gold" : "text-emerald-glow"}`}>
+              {m.eyebrow}
+            </p>
+            <h3 className="mt-0.5 font-display text-lg font-bold text-pearl">{m.title}</h3>
+          </div>
+          <button
+            onClick={onCancel}
+            disabled={busy}
+            className="grid h-8 w-8 place-items-center rounded-full bg-background text-mist disabled:opacity-50"
+            aria-label="Cancel"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="mb-4 text-[12px] leading-relaxed text-mist">{m.body}</p>
+
+        {requiresReason && (
+          <>
+            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-mist/80">
+              Moderation reason <span className="text-destructive">*</span>
+            </p>
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {MOD_REASONS[kind as "block" | "remove" | "reinstate"].map((r) => (
+                <button
+                  key={r}
+                  onClick={() => { setPicked(r); setCustom(""); }}
+                  disabled={busy}
+                  className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
+                    picked === r
+                      ? m.tone === "destructive"
+                        ? "border-destructive bg-destructive/15 text-destructive"
+                        : m.tone === "gold"
+                          ? "border-gold bg-gold/15 text-gold"
+                          : "border-emerald-core bg-emerald-core/15 text-emerald-glow"
+                      : "border-border bg-background text-mist hover:text-pearl"
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={custom}
+              onChange={(e) => { setCustom(e.target.value); setPicked(null); }}
+              placeholder="Or write a custom reason…"
+              maxLength={200}
+              rows={2}
+              disabled={busy}
+              className="w-full resize-none rounded-2xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-pearl/40 focus:outline-none"
+            />
+            <p className="mb-1.5 mt-3 text-[10px] font-bold uppercase tracking-[0.28em] text-mist/80">
+              Notes <span className="text-mist/50 normal-case tracking-normal font-normal">(optional)</span>
+            </p>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Internal context — shared with the participant in the notification."
+              maxLength={400}
+              rows={2}
+              disabled={busy}
+              className="w-full resize-none rounded-2xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-pearl/40 focus:outline-none"
+            />
+          </>
+        )}
+
+        <div className="mt-4 flex gap-2">
+          <button
+            onClick={onCancel}
+            disabled={busy}
+            className="flex-1 rounded-full border border-border bg-background py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={go}
+            disabled={!valid || busy}
+            className={`flex flex-1 items-center justify-center gap-2 rounded-full py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] transition ${ctaCls} disabled:opacity-50`}
+          >
+            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {m.cta}
+          </button>
         </div>
       </motion.div>
     </div>
