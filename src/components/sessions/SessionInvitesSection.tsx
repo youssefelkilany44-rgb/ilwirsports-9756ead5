@@ -350,19 +350,33 @@ export function SessionInvitesSection({
     });
   }
 
-  async function confirmShare(blob: Blob) {
+  async function confirmShare(blob: Blob | null, captionOverride: string) {
     if (!previewState) return;
-    const { input, fullText, inviteId } = previewState;
+    const { input, inviteId } = previewState;
+    const finalText = captionOverride || previewState.fullText;
+    const captionEdited = finalText !== previewState.fullText;
     setPreviewState(null);
-    const result = await shareInviteToWhatsApp(input, fullText, blob);
-    void trackShareEvent(inviteId, result.method, result.hadImage, "completed");
+    const result = await shareInviteToWhatsApp(input, finalText, blob);
+    void trackShareEvent(inviteId, result.method, result.hadImage, "completed", {
+      caption_edited: captionEdited,
+      shared_without_image: !blob,
+    });
     if (result.method === "desktop-web-fallback") {
       toast.success("WhatsApp Web opened — attach the saved invite image");
     } else if (result.method === "mobile-download-fallback") {
       toast.success("Invite image downloaded — attach it in WhatsApp");
     } else if (result.method === "web-share-image") {
       toast.success("Shared with image");
+    } else if (result.method === "web-share-text") {
+      toast.success("WhatsApp opened with caption");
     }
+  }
+
+  function handlePreviewClose() {
+    if (previewState) {
+      void trackShareEvent(previewState.inviteId, "preview", false, "closed");
+    }
+    setPreviewState(null);
   }
 
   async function revoke(id: string) {
