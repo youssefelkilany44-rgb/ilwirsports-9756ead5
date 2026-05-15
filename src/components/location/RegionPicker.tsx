@@ -21,7 +21,15 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { useMotionPreference } from "@/lib/motion-prefs";
+import { useMotionPrefsStore, resolveReducedMotion } from "@/lib/motion-prefs";
+
+function useReducedMotion() {
+  const mode = useMotionPrefsStore((s) => s.mode);
+  const osReduced =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  return resolveReducedMotion(mode, !!osReduced);
+}
 
 /**
  * Region chip for the home header.
