@@ -20,6 +20,10 @@ import {
   RefreshCcw,
   ZoomIn,
   ZoomOut,
+  Ban,
+  UserX,
+  QrCode,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
@@ -35,7 +39,11 @@ import {
   listSessionPayments,
   sendPaymentMessage,
   markPaymentReviewed,
+  moderateParticipant,
+  revokeParticipantQr,
+  confirmVenuePayment,
 } from "@/lib/payments-flow.functions";
+import { ReceiptModal, getAiBadge, aiBadgeTone } from "@/components/sessions/ReceiptModal";
 
 export const Route = createFileRoute("/sessions_/$sessionId/payments")({
   beforeLoad: async () => {
@@ -48,7 +56,16 @@ export const Route = createFileRoute("/sessions_/$sessionId/payments")({
 });
 
 type Decision = "approved" | "rejected" | "reupload_requested";
-type FilterTab = "all" | "pending" | "approved" | "rejected" | "suspicious" | "needs_review";
+type FilterTab =
+  | "all"
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "blocked"
+  | "suspicious"
+  | "needs_review"
+  | "venue"
+  | "uploads";
 
 const REJECT_REASONS = [
   "Amount mismatch",
@@ -80,8 +97,12 @@ function PaymentsConsole() {
   const listAudit = useServerFn(listPaymentAuditLogs);
   const analyze = useServerFn(analyzeReceipt);
   const markReviewed = useServerFn(markPaymentReviewed);
+  const moderate = useServerFn(moderateParticipant);
+  const revokeQr = useServerFn(revokeParticipantQr);
+  const confirmVenue = useServerFn(confirmVenuePayment);
   const qc = useQueryClient();
   const [analyzing, setAnalyzing] = useState<string | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState<any | null>(null);
 
   async function reanalyze(id: string) {
     if (analyzing === id) return;
@@ -115,6 +136,59 @@ function PaymentsConsole() {
     } catch (e: any) {
       qc.setQueryData(queryKey, prev);
       toast.error("Could not mark reviewed", { description: e?.message });
+    }
+  }
+
+  async function moderateUser(
+    user_id: string,
+    action: "block" | "remove" | "reinstate",
+    reason?: string,
+  ) {
+    const prev = qc.getQueryData<any[]>(queryKey);
+    const newMod = action === "reinstate" ? "active" : action === "block" ? "blocked" : "removed";
+    qc.setQueryData<any[]>(queryKey, (rs) =>
+      (rs ?? []).map((r) =>
+        r.user_id === user_id ? { ...r, moderation_status: newMod } : r,
+      ),
+    );
+    try {
+      await moderate({ data: { session_id: sessionId, user_id, action, reason } });
+      const label =
+        action === "block" ? "Blocked from session" : action === "remove" ? "Access removed" : "Access restored";
+      toast.success(label, {
+        description:
+          action === "reinstate"
+            ? "Participant can now access chat and QR again."
+            : "QR invalidated, chat access revoked, participant notified.",
+      });
+      qc.invalidateQueries({ queryKey });
+    } catch (e: any) {
+      qc.setQueryData(queryKey, prev);
+      toast.error("Moderation failed", { description: e?.message });
+    }
+  }
+
+  async function revokeQrFor(user_id: string) {
+    try {
+      const res: any = await revokeQr({ data: { session_id: sessionId, user_id } });
+      toast.success("QR revoked", {
+        description: `${res?.invalidated ?? 0} active code(s) invalidated.`,
+      });
+      qc.invalidateQueries({ queryKey });
+    } catch (e: any) {
+      toast.error("Could not revoke QR", { description: e?.message });
+    }
+  }
+
+  async function confirmVenueFor(user_id: string) {
+    try {
+      await confirmVenue({ data: { session_id: sessionId, user_id } });
+      toast.success("Venue payment confirmed", {
+        description: "QR Attendance Pass unlocked for this participant.",
+      });
+      qc.invalidateQueries({ queryKey });
+    } catch (e: any) {
+      toast.error("Could not confirm payment", { description: e?.message });
     }
   }
 
@@ -236,13 +310,26 @@ function PaymentsConsole() {
   const hashCounts = useMemo(() => buildHashCounts(rows), [rows]);
 
   const counts = useMemo(() => {
-    const c = { all: rows.length, pending: 0, approved: 0, rejected: 0, suspicious: 0, needs_review: 0 };
+    const c = {
+      all: rows.length,
+      pending: 0,
+      approved: 0,
+      rejected: 0,
+      blocked: 0,
+      suspicious: 0,
+      needs_review: 0,
+      venue: 0,
+      uploads: 0,
+    };
     for (const r of rows) {
       if (r.status === "pending" || r.status === "reupload_requested") c.pending++;
       else if (r.status === "approved") c.approved++;
       else if (r.status === "rejected") c.rejected++;
+      if (r.moderation_status === "blocked" || r.moderation_status === "removed") c.blocked++;
       if (isSuspicious(r, fee, hashCounts)) c.suspicious++;
       if (r.manual_review_status === "needs_review") c.needs_review++;
+      if (r.method === "venue") c.venue++;
+      if (r.method === "upload") c.uploads++;
     }
     return c;
   }, [rows, fee, hashCounts]);
@@ -253,8 +340,12 @@ function PaymentsConsole() {
       if (filter === "pending") return r.status === "pending" || r.status === "reupload_requested";
       if (filter === "approved") return r.status === "approved";
       if (filter === "rejected") return r.status === "rejected";
+      if (filter === "blocked")
+        return r.moderation_status === "blocked" || r.moderation_status === "removed";
       if (filter === "suspicious") return isSuspicious(r, fee, hashCounts);
       if (filter === "needs_review") return r.manual_review_status === "needs_review";
+      if (filter === "venue") return r.method === "venue";
+      if (filter === "uploads") return r.method === "upload";
       return true;
     });
   }, [rows, filter, fee, hashCounts]);
@@ -359,6 +450,9 @@ function PaymentsConsole() {
           ["needs_review", "Needs review", counts.needs_review, "destructive"],
           ["approved", "Approved", counts.approved, "emerald"],
           ["rejected", "Rejected", counts.rejected, "destructive"],
+          ["blocked", "Blocked", counts.blocked, "destructive"],
+          ["venue", "Pay at venue", counts.venue, "gold"],
+          ["uploads", "Receipts", counts.uploads, "emerald"],
           ["suspicious", "Suspicious", counts.suspicious, "destructive"],
         ] as const).map(([key, label, count, tone]) => {
           const active = filter === key;

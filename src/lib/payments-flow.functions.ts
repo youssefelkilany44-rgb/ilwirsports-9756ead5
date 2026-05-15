@@ -637,10 +637,25 @@ export const listSessionPayments = createServerFn({ method: "POST" })
       : new Map<string, any>();
     // Keep created_at desc as primary order; lift rows with complete profiles
     // within "ties" so the host sees actionable, identifiable rows first.
-    const merged = (rows ?? []).map((r: any) => ({
-      ...r,
-      profiles: byId.get(r.user_id) ?? null,
-    }));
+    // Merge per-user moderation_status from session_participants so the
+    // console can render block / remove badges and disable QR actions.
+    const { data: parts } = await supabase
+      .from("session_participants")
+      .select("user_id, moderation_status, moderation_reason, moderated_at")
+      .eq("session_id", data.session_id);
+    const modByUser = new Map<string, any>(
+      (parts ?? []).map((p: any) => [p.user_id, p]),
+    );
+    const merged = (rows ?? []).map((r: any) => {
+      const m = modByUser.get(r.user_id);
+      return {
+        ...r,
+        profiles: byId.get(r.user_id) ?? null,
+        moderation_status: m?.moderation_status ?? "active",
+        moderation_reason: m?.moderation_reason ?? null,
+        moderated_at: m?.moderated_at ?? null,
+      };
+    });
     return merged;
   });
 
@@ -1164,4 +1179,73 @@ export const getVerificationStats = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false })
       .limit(50);
     return { since, hours, stats: rows ?? [], recent: recent ?? [] };
+  });
+
+/** Host-only: block / remove / reinstate a participant.
+ * Cascades: invalidates QR nonces, rejects pending+approved payments on
+ * block, sends notification, and logs to verification_events. */
+export const moderateParticipant = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      session_id: string;
+      user_id: string;
+      action: "block" | "remove" | "reinstate";
+      reason?: string;
+    }) =>
+      z
+        .object({
+          session_id: z.string().uuid(),
+          user_id: z.string().uuid(),
+          action: z.enum(["block", "remove", "reinstate"]),
+          reason: z.string().trim().max(500).optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { data: row, error } = await supabase.rpc("host_moderate_participant", {
+      _session_id: data.session_id,
+      _user_id: data.user_id,
+      _action: data.action,
+      _reason: data.reason ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+/** Host-only: invalidate all outstanding QR nonces for one participant. */
+export const revokeParticipantQr = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; user_id: string }) =>
+    z
+      .object({ session_id: z.string().uuid(), user_id: z.string().uuid() })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { data: row, error } = await supabase.rpc("host_revoke_qr", {
+      _session_id: data.session_id,
+      _user_id: data.user_id,
+    });
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+/** Host-only: confirm a pending pay-at-venue payment, unlocking the QR. */
+export const confirmVenuePayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; user_id: string }) =>
+    z
+      .object({ session_id: z.string().uuid(), user_id: z.string().uuid() })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { data: row, error } = await supabase.rpc("host_confirm_venue_payment", {
+      _session_id: data.session_id,
+      _user_id: data.user_id,
+    });
+    if (error) throw new Error(error.message);
+    return row;
   });
