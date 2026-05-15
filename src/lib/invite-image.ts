@@ -1,9 +1,17 @@
 /**
- * Lightweight 9:16 premium invite image generator (client-only).
- * Renders to a 1080x1920 canvas with gradients, glow, and session details.
+ * Premium 9:16 invite image generator (client-only).
+ *
+ * Cinematic Islamic-athletic luxury aesthetic — deep emerald, matte black,
+ * metallic gold, neon emerald glow, glassmorphism, stadium lighting,
+ * sporty motion streaks, ILWIR pillars watermark, QR + sponsor lockup.
+ *
+ * Renders to a 1080x1920 canvas as image/jpeg.
  */
 
+import QRCode from "qrcode";
+
 export type InviteImageInput = {
+  // Core
   title: string;
   sport?: string | null;
   venue?: string | null;
@@ -13,7 +21,26 @@ export type InviteImageInput = {
   emoji?: string;
   url: string;
   caption?: string;
+
+  // Extended (all optional — back-compatible with existing callers)
+  city?: string | null;
+  distanceKm?: number | null;
+  level?: string | null; // beginner / intermediate / advanced / pro
+  visibility?: string | null; // public / private / club / unlisted
+  sessionType?: string | null; // casual / competitive / training
+  playFormat?: string | null; // 5v5 / 11v11
+  gender?: string | null; // any / male / female
+  isFree?: boolean | null;
+  feeLabel?: string | null; // "RM 25" etc
+  hostPlaying?: boolean | null;
+  photographer?: boolean | null;
+  clubOnly?: boolean | null;
+  badges?: string[]; // optional explicit override
+  pillarLine?: string | null; // override ILWIR pillar line
+  sponsorLabel?: string | null; // default "LITTLE EGYPT SHOP"
 };
+
+/* ───────── canvas helpers ───────── */
 
 function roundRect(
   ctx: CanvasRenderingContext2D,
@@ -23,12 +50,13 @@ function roundRect(
   h: number,
   r: number,
 ) {
+  const rr = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
   ctx.closePath();
 }
 
@@ -62,6 +90,328 @@ function wrap(
   return lines;
 }
 
+/* ───────── badge derivation ───────── */
+
+const PILLAR_LINES = [
+  "No ego. Just ILWIR.",
+  "Play with ikhlas.",
+  "Lead with workrate.",
+  "Built for the ummah.",
+  "Presence over hype.",
+  "Barakah meets competition.",
+];
+
+function deriveBadges(i: InviteImageInput): string[] {
+  if (i.badges && i.badges.length) return i.badges.slice(0, 8);
+  const out: string[] = [];
+  if (i.isFree === true) out.push("FREE");
+  else if (i.isFree === false || i.feeLabel) out.push("PAID");
+  if (i.visibility === "private") out.push("PRIVATE");
+  else if (i.visibility === "club" || i.clubOnly) out.push("CLUB ONLY");
+  else out.push("OPEN");
+  if (i.level) out.push(i.level.toUpperCase());
+  if (i.gender === "male") out.push("MEN ONLY");
+  else if (i.gender === "female") out.push("WOMEN ONLY");
+  else if (i.gender) out.push("MIXED");
+  if (i.sessionType) out.push(i.sessionType.toUpperCase());
+  if (i.hostPlaying) out.push("HOST PLAYING");
+  if (i.photographer) out.push("PHOTOGRAPHER");
+  if (i.playFormat) out.push(i.playFormat.toUpperCase());
+  return out.slice(0, 8);
+}
+
+function badgeTone(label: string): "emerald" | "gold" | "rose" | "pearl" {
+  const u = label.toUpperCase();
+  if (/(PRO|ADVANCED|HOT|FIRE|11V11|HOST|PHOTOG)/.test(u)) return "gold";
+  if (/(PRIVATE|WOMEN|MEN ONLY|CLUB)/.test(u)) return "rose";
+  if (/(FREE|OPEN|MIXED|CASUAL|BEGINNER)/.test(u)) return "emerald";
+  return "pearl";
+}
+
+/* ───────── visual ornaments ───────── */
+
+function paintBackground(ctx: CanvasRenderingContext2D, W: number, H: number) {
+  // Deep emerald-onyx gradient base
+  const base = ctx.createLinearGradient(0, 0, W, H);
+  base.addColorStop(0, "#02160f");
+  base.addColorStop(0.5, "#040d09");
+  base.addColorStop(1, "#0a0604");
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, W, H);
+
+  // Emerald bloom top-left
+  const g1 = ctx.createRadialGradient(180, 220, 60, 180, 220, 1200);
+  g1.addColorStop(0, "rgba(16,185,129,0.55)");
+  g1.addColorStop(0.4, "rgba(16,185,129,0.18)");
+  g1.addColorStop(1, "rgba(16,185,129,0)");
+  ctx.fillStyle = g1;
+  ctx.fillRect(0, 0, W, H);
+
+  // Gold bloom bottom-right
+  const g2 = ctx.createRadialGradient(W - 120, H - 280, 60, W - 120, H - 280, 1300);
+  g2.addColorStop(0, "rgba(212,175,55,0.45)");
+  g2.addColorStop(0.45, "rgba(212,175,55,0.12)");
+  g2.addColorStop(1, "rgba(212,175,55,0)");
+  ctx.fillStyle = g2;
+  ctx.fillRect(0, 0, W, H);
+
+  // Stadium light bars (diagonal)
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.rotate(-Math.PI / 6);
+  const beam = ctx.createLinearGradient(-W, 0, W, 0);
+  beam.addColorStop(0, "rgba(125,231,163,0)");
+  beam.addColorStop(0.5, "rgba(125,231,163,0.10)");
+  beam.addColorStop(1, "rgba(125,231,163,0)");
+  ctx.fillStyle = beam;
+  for (let i = -3; i <= 3; i++) {
+    ctx.fillRect(-W, i * 260, W * 2, 80);
+  }
+  ctx.restore();
+
+  // Subtle court grid
+  ctx.strokeStyle = "rgba(125,231,163,0.05)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 60) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+  }
+  for (let y = 0; y < H; y += 60) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+
+  // Giant blurred "ILWIR" metallic watermark
+  ctx.save();
+  ctx.globalAlpha = 0.10;
+  const wm = ctx.createLinearGradient(0, 400, 0, 1500);
+  wm.addColorStop(0, "#d4af37");
+  wm.addColorStop(0.5, "#7ce7a3");
+  wm.addColorStop(1, "#0c3a26");
+  ctx.fillStyle = wm;
+  ctx.font = "900 480px Inter, system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.translate(W / 2, H / 2);
+  ctx.rotate(-Math.PI / 12);
+  ctx.textAlign = "center";
+  ctx.filter = "blur(2px)";
+  ctx.fillText("ILWIR", 0, 0);
+  ctx.filter = "none";
+  ctx.restore();
+
+  // 5 pillars vertical watermark strip (right edge)
+  ctx.save();
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = "#7ce7a3";
+  ctx.font = "800 18px Inter, system-ui, sans-serif";
+  ctx.textBaseline = "top";
+  ctx.translate(W - 38, 240);
+  ctx.rotate(Math.PI / 2);
+  ctx.fillText(
+    "IMAN  ·  LEADERSHIP  ·  WORKRATE  ·  IKHLAS  ·  RESPECT",
+    0,
+    0,
+  );
+  ctx.restore();
+
+  // Floating gold streaks
+  ctx.save();
+  ctx.globalAlpha = 0.4;
+  for (let i = 0; i < 14; i++) {
+    const x = (i * 137) % W;
+    const y = (i * 211) % H;
+    const len = 80 + ((i * 53) % 140);
+    const grad = ctx.createLinearGradient(x, y, x + len, y - len);
+    grad.addColorStop(0, "rgba(212,175,55,0)");
+    grad.addColorStop(0.5, "rgba(244,208,99,0.55)");
+    grad.addColorStop(1, "rgba(212,175,55,0)");
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + len, y - len);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Particle dust
+  ctx.save();
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 73) % W;
+    const y = (i * 191) % H;
+    const r = 0.6 + ((i * 13) % 5) * 0.4;
+    ctx.fillStyle = i % 3 === 0 ? "rgba(244,208,99,0.6)" : "rgba(125,231,163,0.45)";
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Scan lines
+  ctx.save();
+  ctx.globalAlpha = 0.06;
+  ctx.fillStyle = "#7ce7a3";
+  for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1);
+  ctx.restore();
+
+  // Vignette
+  const vg = ctx.createRadialGradient(W / 2, H / 2, W * 0.4, W / 2, H / 2, W);
+  vg.addColorStop(0, "rgba(0,0,0,0)");
+  vg.addColorStop(1, "rgba(0,0,0,0.7)");
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Inner metallic border
+  const borderGrad = ctx.createLinearGradient(0, 0, W, H);
+  borderGrad.addColorStop(0, "rgba(244,208,99,0.55)");
+  borderGrad.addColorStop(0.5, "rgba(125,231,163,0.45)");
+  borderGrad.addColorStop(1, "rgba(244,208,99,0.55)");
+  ctx.strokeStyle = borderGrad;
+  ctx.lineWidth = 3;
+  roundRect(ctx, 32, 32, W - 64, H - 64, 56);
+  ctx.stroke();
+}
+
+function drawGlassPanel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r = 32,
+  tone: "emerald" | "gold" = "emerald",
+) {
+  // Outer glow
+  ctx.save();
+  ctx.shadowColor = tone === "gold" ? "rgba(244,208,99,0.45)" : "rgba(16,185,129,0.45)";
+  ctx.shadowBlur = 40;
+  ctx.fillStyle = "rgba(255,255,255,0.04)";
+  roundRect(ctx, x, y, w, h, r);
+  ctx.fill();
+  ctx.restore();
+
+  // Inner gradient
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, "rgba(255,255,255,0.07)");
+  g.addColorStop(1, "rgba(255,255,255,0.02)");
+  ctx.fillStyle = g;
+  roundRect(ctx, x, y, w, h, r);
+  ctx.fill();
+
+  // Metallic stroke
+  const sg = ctx.createLinearGradient(x, y, x + w, y + h);
+  if (tone === "gold") {
+    sg.addColorStop(0, "rgba(244,208,99,0.85)");
+    sg.addColorStop(0.5, "rgba(212,175,55,0.35)");
+    sg.addColorStop(1, "rgba(244,208,99,0.85)");
+  } else {
+    sg.addColorStop(0, "rgba(125,231,163,0.75)");
+    sg.addColorStop(0.5, "rgba(16,185,129,0.35)");
+    sg.addColorStop(1, "rgba(125,231,163,0.75)");
+  }
+  ctx.strokeStyle = sg;
+  ctx.lineWidth = 2;
+  roundRect(ctx, x, y, w, h, r);
+  ctx.stroke();
+
+  // Top sheen
+  ctx.save();
+  ctx.beginPath();
+  roundRect(ctx, x, y, w, h, r);
+  ctx.clip();
+  const sheen = ctx.createLinearGradient(x, y, x, y + h * 0.4);
+  sheen.addColorStop(0, "rgba(255,255,255,0.10)");
+  sheen.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = sheen;
+  ctx.fillRect(x, y, w, h * 0.4);
+  ctx.restore();
+}
+
+function drawBadge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  label: string,
+  tone: "emerald" | "gold" | "rose" | "pearl",
+): number {
+  ctx.font = "800 22px Inter, system-ui, sans-serif";
+  const padX = 20;
+  const h = 46;
+  const tw = ctx.measureText(label).width;
+  const w = tw + padX * 2;
+
+  const palette = {
+    emerald: { fill: "rgba(16,185,129,0.18)", stroke: "rgba(125,231,163,0.9)", text: "#7ce7a3", glow: "rgba(16,185,129,0.55)" },
+    gold:    { fill: "rgba(212,175,55,0.20)", stroke: "rgba(244,208,99,0.95)", text: "#f4d063", glow: "rgba(244,208,99,0.55)" },
+    rose:    { fill: "rgba(244,63,94,0.18)",  stroke: "rgba(251,113,133,0.9)", text: "#fda4af", glow: "rgba(244,63,94,0.5)" },
+    pearl:   { fill: "rgba(255,255,255,0.10)",stroke: "rgba(255,255,255,0.7)", text: "#ffffff", glow: "rgba(255,255,255,0.35)" },
+  }[tone];
+
+  ctx.save();
+  ctx.shadowColor = palette.glow;
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = palette.fill;
+  roundRect(ctx, x, y, w, h, h / 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = palette.stroke;
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, x, y, w, h, h / 2);
+  ctx.stroke();
+
+  ctx.fillStyle = palette.text;
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, x + padX, y + h / 2 + 1);
+  return w;
+}
+
+function drawBadgeRow(
+  ctx: CanvasRenderingContext2D,
+  badges: string[],
+  x: number,
+  y: number,
+  maxWidth: number,
+) {
+  const gap = 10;
+  const lineH = 56;
+  let cx = x;
+  let cy = y;
+  for (const b of badges) {
+    ctx.font = "800 22px Inter, system-ui, sans-serif";
+    const w = ctx.measureText(b).width + 40;
+    if (cx + w > x + maxWidth) {
+      cx = x;
+      cy += lineH;
+    }
+    drawBadge(ctx, cx, cy, b, badgeTone(b));
+    cx += w + gap;
+  }
+  return cy + lineH;
+}
+
+async function renderQrToCanvas(text: string, size: number): Promise<HTMLCanvasElement> {
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  await QRCode.toCanvas(c, text, {
+    width: size,
+    margin: 1,
+    errorCorrectionLevel: "M",
+    color: {
+      dark: "#04140d",
+      light: "#f4f1e6",
+    },
+  });
+  return c;
+}
+
+/* ───────── main render ───────── */
+
 export async function generateInviteImage(
   input: InviteImageInput,
 ): Promise<Blob> {
@@ -72,157 +422,261 @@ export async function generateInviteImage(
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
 
-  // Base dark background
-  ctx.fillStyle = "#06120d";
-  ctx.fillRect(0, 0, W, H);
+  paintBackground(ctx, W, H);
 
-  // Emerald radial glow top-left
-  const g1 = ctx.createRadialGradient(180, 240, 40, 180, 240, 900);
-  g1.addColorStop(0, "rgba(16,185,129,0.55)");
-  g1.addColorStop(1, "rgba(16,185,129,0)");
-  ctx.fillStyle = g1;
-  ctx.fillRect(0, 0, W, H);
-
-  // Gold radial glow bottom-right
-  const g2 = ctx.createRadialGradient(W - 100, H - 200, 40, W - 100, H - 200, 1000);
-  g2.addColorStop(0, "rgba(212,175,55,0.45)");
-  g2.addColorStop(1, "rgba(212,175,55,0)");
-  ctx.fillStyle = g2;
-  ctx.fillRect(0, 0, W, H);
-
-  // Diagonal sheen
-  const sheen = ctx.createLinearGradient(0, 0, W, H);
-  sheen.addColorStop(0, "rgba(255,255,255,0.04)");
-  sheen.addColorStop(0.5, "rgba(255,255,255,0)");
-  sheen.addColorStop(1, "rgba(255,255,255,0.03)");
-  ctx.fillStyle = sheen;
-  ctx.fillRect(0, 0, W, H);
-
-  // Inner border
-  ctx.strokeStyle = "rgba(16,185,129,0.35)";
-  ctx.lineWidth = 3;
-  roundRect(ctx, 36, 36, W - 72, H - 72, 56);
-  ctx.stroke();
-
-  // Brand chip
-  ctx.font = "800 28px Inter, system-ui, sans-serif";
-  ctx.fillStyle = "rgba(125,231,163,0.95)";
+  /* ── Top header strip ── */
   ctx.textBaseline = "top";
-  const brand = "ILWIR · LIVE INVITE";
-  const brandW = ctx.measureText(brand).width;
-  ctx.fillStyle = "rgba(16,185,129,0.12)";
-  roundRect(ctx, 100, 110, brandW + 60, 64, 32);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(16,185,129,0.45)";
-  ctx.lineWidth = 2;
-  roundRect(ctx, 100, 110, brandW + 60, 64, 32);
-  ctx.stroke();
-  ctx.fillStyle = "#7CE7A3";
-  ctx.fillText(brand, 130, 128);
 
-  // Pulsing dot
-  ctx.fillStyle = "#7CE7A3";
+  // Brand chip — ILWIR SPORTS
+  const brandLabel = "ILWIR SPORTS";
+  ctx.font = "900 26px Inter, system-ui, sans-serif";
+  const bw = ctx.measureText(brandLabel).width + 80;
+  drawGlassPanel(ctx, 80, 96, bw, 70, 36, "emerald");
+  // pulsing dot
+  ctx.fillStyle = "#7ce7a3";
   ctx.beginPath();
-  ctx.arc(W - 140, 142, 12, 0, Math.PI * 2);
+  ctx.arc(110, 131, 8, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "rgba(125,231,163,0.25)";
   ctx.beginPath();
-  ctx.arc(W - 140, 142, 26, 0, Math.PI * 2);
+  ctx.arc(110, 131, 18, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = "#f4f1e6";
+  ctx.fillText(brandLabel, 134, 119);
 
-  // Big emoji
-  const emoji = input.emoji ?? "🔥";
-  ctx.font = "200px 'Apple Color Emoji','Segoe UI Emoji', sans-serif";
-  ctx.fillText(emoji, 90, 240);
+  // LIVE INVITE chip (right)
+  const liveLabel = "LIVE INVITE";
+  ctx.font = "900 22px Inter, system-ui, sans-serif";
+  const lw = ctx.measureText(liveLabel).width + 60;
+  drawGlassPanel(ctx, W - 80 - lw, 96, lw, 70, 36, "gold");
+  ctx.fillStyle = "#f4d063";
+  ctx.fillText(liveLabel, W - 80 - lw + 30, 121);
 
-  // Sport tag
+  /* ── Hero sport + title ── */
+  // Sport overline
   if (input.sport) {
-    ctx.font = "700 30px Inter, system-ui, sans-serif";
-    ctx.fillStyle = "rgba(212,175,55,0.95)";
-    ctx.fillText(input.sport.toUpperCase(), 100, 480);
+    ctx.fillStyle = "#f4d063";
+    ctx.font = "900 32px Inter, system-ui, sans-serif";
+    ctx.fillText(input.sport.toUpperCase(), 96, 220);
+    // Gold rule under it
+    ctx.fillStyle = "rgba(244,208,99,0.6)";
+    ctx.fillRect(96, 268, 90, 3);
   }
 
-  // Title
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = "900 92px Inter, system-ui, sans-serif";
-  const titleLines = wrap(ctx, input.title, W - 200, 3);
-  let y = 540;
+  // Big emoji at right edge of hero
+  const emoji = input.emoji ?? "🔥";
+  ctx.save();
+  ctx.font = "180px 'Apple Color Emoji','Segoe UI Emoji', sans-serif";
+  ctx.textBaseline = "top";
+  ctx.shadowColor = "rgba(16,185,129,0.6)";
+  ctx.shadowBlur = 40;
+  ctx.fillText(emoji, W - 260, 200);
+  ctx.restore();
+
+  // Title — massive, italic feel
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 96px Inter, system-ui, sans-serif";
+  const titleLines = wrap(ctx, input.title.toUpperCase(), W - 200, 3);
+  let y = 300;
   for (const ln of titleLines) {
-    ctx.fillText(ln, 100, y);
-    y += 104;
+    // text shadow for cinematic depth
+    ctx.save();
+    ctx.shadowColor = "rgba(16,185,129,0.45)";
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(ln, 96, y);
+    ctx.restore();
+    y += 100;
   }
 
-  // Caption / hook
+  // Session type subtitle
+  if (input.sessionType) {
+    ctx.fillStyle = "rgba(255,255,255,0.6)";
+    ctx.font = "700 26px Inter, system-ui, sans-serif";
+    ctx.fillText(input.sessionType.toUpperCase() + " · ILWIR SESSION", 96, y + 6);
+    y += 44;
+  }
+
+  // AI caption — italic gold quote
   if (input.caption) {
-    ctx.fillStyle = "rgba(255,255,255,0.85)";
-    ctx.font = "500 36px Inter, system-ui, sans-serif";
-    const capLines = wrap(ctx, input.caption, W - 200, 3);
-    y += 20;
+    ctx.fillStyle = "#f4d063";
+    ctx.font = "italic 700 34px Inter, system-ui, sans-serif";
+    const capLines = wrap(ctx, `"${input.caption}"`, W - 200, 3);
+    y += 22;
     for (const ln of capLines) {
-      ctx.fillText(ln, 100, y);
-      y += 48;
+      ctx.fillText(ln, 96, y);
+      y += 46;
     }
   }
 
-  // Info card
-  const cardY = H - 720;
-  ctx.fillStyle = "rgba(255,255,255,0.04)";
-  roundRect(ctx, 90, cardY, W - 180, 460, 36);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(212,175,55,0.3)";
-  ctx.lineWidth = 2;
-  roundRect(ctx, 90, cardY, W - 180, 460, 36);
-  ctx.stroke();
+  // Pillar line
+  const pillarSeed =
+    Math.abs(
+      (input.url + (input.title ?? "")).split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7),
+    ) % PILLAR_LINES.length;
+  const pillar = input.pillarLine ?? PILLAR_LINES[pillarSeed];
+  ctx.fillStyle = "rgba(125,231,163,0.85)";
+  ctx.font = "800 22px Inter, system-ui, sans-serif";
+  y += 14;
+  ctx.fillText(pillar.toUpperCase(), 96, y);
+  y += 40;
+
+  /* ── Badges ── */
+  const badges = deriveBadges(input);
+  if (badges.length) {
+    y = drawBadgeRow(ctx, badges, 96, y + 8, W - 192) + 12;
+  }
+
+  /* ── Info card (glass panel with grid of details) ── */
+  const infoX = 80;
+  const infoW = W - 160;
+  const infoH = 420;
+  const infoY = Math.min(y + 16, H - 800);
+  drawGlassPanel(ctx, infoX, infoY, infoW, infoH, 32, "gold");
 
   const rows: Array<[string, string]> = [];
   if (input.when) rows.push(["WHEN", input.when]);
   if (input.venue) rows.push(["VENUE", input.venue]);
+  if (input.city) rows.push(["CITY", input.city]);
   if (input.host) rows.push(["HOST", input.host]);
+  if (input.level) rows.push(["LEVEL", input.level.toUpperCase()]);
+  if (input.playFormat) rows.push(["FORMAT", input.playFormat.toUpperCase()]);
   if (input.spotsLeft != null && input.spotsLeft >= 0)
-    rows.push([
-      "SPOTS",
-      input.spotsLeft === 0 ? "Waitlist" : `${input.spotsLeft} left`,
-    ]);
+    rows.push(["SPOTS", input.spotsLeft === 0 ? "WAITLIST" : `${input.spotsLeft} LEFT`]);
+  if (input.feeLabel) rows.push(["FEE", input.feeLabel]);
+  else if (input.isFree === true) rows.push(["FEE", "FREE"]);
+  if (input.distanceKm != null)
+    rows.push(["DISTANCE", `${input.distanceKm.toFixed(1)} KM`]);
+  if (input.visibility)
+    rows.push(["ACCESS", input.visibility.toUpperCase()]);
 
-  let ry = cardY + 50;
-  for (const [k, v] of rows) {
+  // 2-column grid layout
+  const colGap = 24;
+  const cellW = (infoW - 60 - colGap) / 2;
+  const cellH = 96;
+  const visibleRows = rows.slice(0, 8);
+  for (let i = 0; i < visibleRows.length; i++) {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const cx = infoX + 30 + col * (cellW + colGap);
+    const cy = infoY + 30 + row * cellH;
+    // mini divider
+    ctx.fillStyle = "rgba(244,208,99,0.4)";
+    ctx.fillRect(cx, cy, 24, 3);
+    // label
     ctx.fillStyle = "rgba(125,231,163,0.85)";
-    ctx.font = "800 22px Inter, system-ui, sans-serif";
-    ctx.fillText(k, 130, ry);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "700 38px Inter, system-ui, sans-serif";
-    const vLines = wrap(ctx, v, W - 260, 2);
-    let vy = ry + 32;
+    ctx.font = "800 20px Inter, system-ui, sans-serif";
+    ctx.fillText(visibleRows[i][0], cx, cy + 12);
+    // value
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 28px Inter, system-ui, sans-serif";
+    const vLines = wrap(ctx, visibleRows[i][1], cellW - 8, 2);
+    let vy = cy + 38;
     for (const ln of vLines) {
-      ctx.fillText(ln, 130, vy);
-      vy += 44;
+      ctx.fillText(ln, cx, vy);
+      vy += 32;
     }
-    ry = vy + 22;
-    if (ry > cardY + 410) break;
   }
 
-  // Footer CTA
-  ctx.fillStyle = "rgba(16,185,129,0.18)";
-  roundRect(ctx, 90, H - 220, W - 180, 130, 36);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(125,231,163,0.55)";
-  ctx.lineWidth = 3;
-  roundRect(ctx, 90, H - 220, W - 180, 130, 36);
-  ctx.stroke();
+  /* ── Bottom area: QR + CTA ── */
+  const bottomY = H - 360;
 
-  ctx.fillStyle = "#7CE7A3";
-  ctx.font = "900 44px Inter, system-ui, sans-serif";
-  ctx.fillText("TAP TO JOIN →", 130, H - 188);
+  // QR tile (left)
+  const qrSize = 240;
+  const qrTileW = qrSize + 48;
+  const qrTileH = qrSize + 80;
+  const qrX = 80;
+  const qrY = bottomY;
+  drawGlassPanel(ctx, qrX, qrY, qrTileW, qrTileH, 28, "gold");
+
+  try {
+    const qrCanvas = await renderQrToCanvas(input.url, qrSize);
+    // White-ish backing
+    ctx.fillStyle = "#f4f1e6";
+    roundRect(ctx, qrX + 24, qrY + 24, qrSize, qrSize, 14);
+    ctx.fill();
+    ctx.drawImage(qrCanvas, qrX + 24, qrY + 24, qrSize, qrSize);
+  } catch {
+    // ignore QR errors
+  }
+
+  // QR caption
+  ctx.fillStyle = "#f4d063";
+  ctx.font = "900 18px Inter, system-ui, sans-serif";
+  ctx.fillText("SCAN TO JOIN", qrX + 24, qrY + qrSize + 36);
+
+  // CTA + URL block (right of QR)
+  const ctaX = qrX + qrTileW + 24;
+  const ctaW = W - 80 - ctaX;
+  const ctaH = qrTileH;
+  drawGlassPanel(ctx, ctaX, qrY, ctaW, ctaH, 28, "emerald");
+
+  // Animated pulse ring (static visual)
+  ctx.save();
+  ctx.strokeStyle = "rgba(125,231,163,0.6)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(ctaX + 50, qrY + 56, 22, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(125,231,163,0.25)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(ctaX + 50, qrY + 56, 36, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "#7ce7a3";
+  ctx.beginPath();
+  ctx.arc(ctaX + 50, qrY + 56, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = "#7ce7a3";
+  ctx.font = "900 24px Inter, system-ui, sans-serif";
+  ctx.fillText("LIVE NOW", ctaX + 84, qrY + 44);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 56px Inter, system-ui, sans-serif";
+  ctx.fillText("TAP TO", ctaX + 30, qrY + 90);
+  ctx.fillStyle = "#7ce7a3";
+  ctx.fillText("JOIN →", ctaX + 30, qrY + 152);
+
+  // URL line
   ctx.fillStyle = "rgba(255,255,255,0.7)";
-  ctx.font = "500 24px Inter, system-ui, sans-serif";
-  const shortUrl = input.url.replace(/^https?:\/\//, "");
-  ctx.fillText(shortUrl.slice(0, 48), 130, H - 130);
+  ctx.font = "600 18px Inter, system-ui, sans-serif";
+  const shortUrl = input.url.replace(/^https?:\/\//, "").slice(0, 36);
+  ctx.fillText(shortUrl, ctaX + 30, qrY + ctaH - 40);
+
+  /* ── Sponsor lockup ── */
+  const sponsorH = 88;
+  const sponsorY = H - 96 - sponsorH / 2;
+  drawGlassPanel(ctx, 80, sponsorY - 12, W - 160, sponsorH, 28, "gold");
+
+  // "POWERED BY" overline
+  ctx.fillStyle = "rgba(244,208,99,0.85)";
+  ctx.font = "800 16px Inter, system-ui, sans-serif";
+  ctx.fillText("POWERED BY", 120, sponsorY + 4);
+
+  // Sponsor name with metallic gradient
+  const sponsor = (input.sponsorLabel ?? "LITTLE EGYPT SHOP").toUpperCase();
+  ctx.font = "900 32px Inter, system-ui, sans-serif";
+  const grad = ctx.createLinearGradient(120, sponsorY, 120, sponsorY + 60);
+  grad.addColorStop(0, "#fef3c7");
+  grad.addColorStop(0.5, "#f4d063");
+  grad.addColorStop(1, "#a47917");
+  ctx.fillStyle = grad;
+  ctx.fillText(sponsor, 120, sponsorY + 28);
+
+  // Right-side ILWIR mark
+  ctx.fillStyle = "rgba(125,231,163,0.85)";
+  ctx.font = "900 28px Inter, system-ui, sans-serif";
+  const ilwirMark = "ILWIR ✦";
+  const mw = ctx.measureText(ilwirMark).width;
+  ctx.fillText(ilwirMark, W - 120 - mw, sponsorY + 30);
 
   return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (b) => (b ? resolve(b) : reject(new Error("toBlob failed"))),
       "image/jpeg",
-      0.9,
+      0.92,
     );
   });
 }
@@ -244,6 +698,21 @@ function cacheKey(input: InviteImageInput) {
     input.spotsLeft ?? -1,
     input.emoji ?? "",
     input.caption ?? "",
+    input.city ?? "",
+    input.distanceKm ?? -1,
+    input.level ?? "",
+    input.visibility ?? "",
+    input.sessionType ?? "",
+    input.playFormat ?? "",
+    input.gender ?? "",
+    input.isFree ?? null,
+    input.feeLabel ?? "",
+    input.hostPlaying ?? null,
+    input.photographer ?? null,
+    input.clubOnly ?? null,
+    (input.badges ?? []).join("|"),
+    input.pillarLine ?? "",
+    input.sponsorLabel ?? "",
   ]);
 }
 
@@ -257,7 +726,6 @@ export async function getCachedInviteImage(
   const objectUrl = URL.createObjectURL(blob);
   const entry: CachedInvite = { blob, objectUrl };
   inviteImageCache.set(key, entry);
-  // Evict oldest if exceeding cap
   if (inviteImageCache.size > MAX_CACHE) {
     const firstKey = inviteImageCache.keys().next().value;
     if (firstKey) {
@@ -274,7 +742,7 @@ export function clearInviteImageCache() {
   inviteImageCache.clear();
 }
 
-/* ───────── WhatsApp share ───────── */
+/* ───────── WhatsApp share (unchanged behaviour) ───────── */
 
 export type ShareMethod =
   | "web-share-image"
@@ -293,13 +761,6 @@ function isDesktop() {
   return !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
 }
 
-/**
- * Share to WhatsApp.
- *  - Mobile + Web Share API w/ files → native share sheet with image.
- *  - Desktop → open WhatsApp Web (web.whatsapp.com/send) with caption and
- *    trigger a download so the user can attach the image manually.
- *  - Otherwise → mobile fallback: download image and open wa.me.
- */
 export async function shareInviteToWhatsApp(
   input: InviteImageInput,
   fullText: string,
@@ -317,7 +778,6 @@ export async function shareInviteToWhatsApp(
     share?: (d: { files?: File[]; text?: string; title?: string }) => Promise<void>;
   };
 
-  // 1) Native Web Share API with image (mobile mostly)
   if (blob && !isDesktop()) {
     const file = new File([blob], "ilwir-invite.jpg", { type: "image/jpeg" });
     if (nav.canShare?.({ files: [file] }) && nav.share) {
@@ -330,7 +790,6 @@ export async function shareInviteToWhatsApp(
     }
   }
 
-  // 2) Trigger image download (so user can attach in WhatsApp)
   let downloaded = false;
   if (blob) {
     try {
@@ -348,7 +807,6 @@ export async function shareInviteToWhatsApp(
     }
   }
 
-  // 3) Open the right WhatsApp surface
   const encoded = encodeURIComponent(fullText);
   if (isDesktop()) {
     const wa = `https://web.whatsapp.com/send?text=${encoded}`;
