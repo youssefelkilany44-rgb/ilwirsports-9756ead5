@@ -761,6 +761,22 @@ function BottomSheet({
               />
             ))}
           </div>
+        ) : isError && sessions.length === 0 ? (
+          <div className="grid place-items-center px-4 py-12 text-center">
+            <p className="font-display text-base font-semibold text-pearl">
+              Couldn't load nearby sessions
+            </p>
+            <p className="mt-1 max-w-xs text-[12px] text-mist">
+              Your connection blinked. Tap retry to try again.
+            </p>
+            <button
+              type="button"
+              onClick={() => onRetry?.()}
+              className="mt-4 inline-flex rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-5 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm"
+            >
+              Retry
+            </button>
+          </div>
         ) : sessions.length === 0 ? (
           <EmptyMapState
             filtersActive={filtersActive}
