@@ -444,6 +444,11 @@ function SessionDetailPageInner() {
       // Roll back optimistic update.
       if (prev) qc.setQueryData(["session", sessionId], prev);
       if (isApprovalRequiredError(e?.message)) {
+        // The host may have toggled the session to Request Approval (or
+        // revoked an earlier approval) between render and tap. Pull the
+        // latest state so the UI flips to Request access without a refresh.
+        qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me?.id] });
+        qc.invalidateQueries({ queryKey: ["session", sessionId] });
         toast.message("Approval required", {
           description:
             "This is a private session. Tap “Request access” to ask the host.",
@@ -481,11 +486,22 @@ function SessionDetailPageInner() {
 
   async function doCancelRequest() {
     setActing(true);
+    // Optimistic: flip status to "cancelled" instantly so the CTA
+    // re-renders to "Request again" without waiting for the round-trip.
+    const prev = qc.getQueryData<any>(["my-access-request", sessionId, me?.id]);
+    qc.setQueryData(["my-access-request", sessionId, me?.id], (cur: any) =>
+      cur ? { ...cur, status: "cancelled", decided_at: new Date().toISOString() } : cur,
+    );
     try {
       await cancelAccessFn({ data: { session_id: sessionId } });
       toast.success("Request withdrawn");
       qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me?.id] });
+      qc.invalidateQueries({ queryKey: ["my-access-requests"] });
     } catch (e: any) {
+      // Rollback on failure.
+      if (prev !== undefined) {
+        qc.setQueryData(["my-access-request", sessionId, me?.id], prev);
+      }
       toast.error(e.message ?? "Could not withdraw request");
     } finally {
       setActing(false);
