@@ -564,9 +564,23 @@ export function VenueLiveMapCard({
   );
 }
 
-function Chip({ icon, label }: { icon: React.ReactNode; label: string }) {
+function Chip({
+  icon,
+  label,
+  tone = "emerald",
+}: {
+  icon: React.ReactNode;
+  label: string;
+  tone?: "emerald" | "amber";
+}) {
+  const cls =
+    tone === "amber"
+      ? "border-amber-300/40 bg-amber-300/10 text-amber-100"
+      : "border-emerald-core/30 bg-emerald-core/10 text-emerald-glow";
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-glow">
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${cls}`}
+    >
       {icon}
       {label}
     </span>
