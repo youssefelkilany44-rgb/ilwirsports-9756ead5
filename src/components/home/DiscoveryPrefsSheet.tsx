@@ -68,6 +68,8 @@ export function DiscoveryPrefsSheet({
     queryFn: () => fetchPrefs({ data: {} as any }),
     enabled: open,
     staleTime: 60_000,
+    gcTime: 30 * 60_000,
+    placeholderData: (prev) => prev,
   });
 
   const [favorites, setFavorites] = useState<string[]>([]);
