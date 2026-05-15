@@ -114,16 +114,6 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
   );
 }
 
-// useServerFn must be invoked at component top-level — but we need to call
-// setRegionFn imperatively from a handler. This tiny adapter lets us bind it
-// once per click.
-function useServerFnSafely<T extends (...args: any[]) => any>(fn: T): T {
-  // useServerFn returns a stable bound caller. We can call it here at module
-  // top-level of the closure because the parent component already executed.
-  // This is a deliberate per-handler call — kept inline to avoid a
-  // separate hook just for one mutation.
-  return fn as T;
-}
 
 function RegionPickerSheet({
   open,
