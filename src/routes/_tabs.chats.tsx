@@ -52,7 +52,7 @@ function ChatsPage() {
   }, [rows, filter, q]);
 
   return (
-    <div data-tab-accent="chats" className="relative min-h-[100svh] pb-28 bg-onyx">
+    <div data-tab-accent="chats" className="relative min-h-[100svh] pb-28 bg-transparent">
       <header className="px-4 pt-5">
         {/* Segmented Chats / Requests */}
         <div className="flex rounded-full bg-white/[0.04] border border-white/10 p-1">
