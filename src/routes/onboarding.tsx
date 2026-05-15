@@ -795,11 +795,13 @@ function SportTile({
   selected,
   onToggle,
   index,
+  insight,
 }: {
   sport: SportMeta;
   selected: boolean;
   onToggle: () => void;
   index: number;
+  insight?: string;
 }) {
   const Icon = sport.icon;
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
