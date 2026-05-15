@@ -1,8 +1,8 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ArrowRight, Check, Loader2,
+  ArrowRight, Check, Loader2, Camera, Sparkles, X,
   Trophy, Goal, CircleDot, Target, Dribbble, Hand,
   Volleyball,
   type LucideIcon,
