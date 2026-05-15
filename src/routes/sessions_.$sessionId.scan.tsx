@@ -40,6 +40,10 @@ type ScanReason =
   | "not_host"
   | "not_found"
   | "not_unlocked"
+  | "session_cancelled"
+  | "session_ended"
+  | "permission_denied"
+  | "camera_unavailable"
   | "unknown";
 
 type ScanEntry = {
@@ -52,6 +56,16 @@ type ScanEntry = {
 
 function classifyError(msg: string): { reason: ScanReason; copy: string } {
   const m = (msg || "").toLowerCase();
+  if (m.includes("session cancelled"))
+    return {
+      reason: "session_cancelled",
+      copy: "Session is cancelled — scanning disabled.",
+    };
+  if (m.includes("session ended"))
+    return {
+      reason: "session_ended",
+      copy: "Session has ended — scanning closed.",
+    };
   if (m.includes("invalid qr"))
     return { reason: "invalid_qr", copy: "QR not recognised — try again." };
   if (m.includes("different session"))
@@ -72,6 +86,42 @@ function classifyError(msg: string): { reason: ScanReason; copy: string } {
       copy: "Player still pending payment or waitlist approval.",
     };
   return { reason: "unknown", copy: msg || "Scan failed" };
+}
+
+function classifyCameraError(err: any): {
+  reason: ScanReason;
+  copy: string;
+} {
+  const name = err?.name ?? "";
+  const msg = String(err?.message ?? "").toLowerCase();
+  if (
+    name === "NotAllowedError" ||
+    name === "PermissionDeniedError" ||
+    msg.includes("permission") ||
+    msg.includes("denied")
+  ) {
+    return {
+      reason: "permission_denied",
+      copy: "Camera permission denied. Enable camera access in your browser settings, or use manual entry below.",
+    };
+  }
+  if (
+    name === "NotFoundError" ||
+    name === "DevicesNotFoundError" ||
+    msg.includes("no camera") ||
+    msg.includes("not found")
+  ) {
+    return {
+      reason: "camera_unavailable",
+      copy: "No camera found on this device. Use manual entry below.",
+    };
+  }
+  return {
+    reason: "camera_unavailable",
+    copy:
+      err?.message ??
+      "Could not start camera. Use manual entry below to mark attendance.",
+  };
 }
 
 function reasonStyle(reason: ScanReason) {
@@ -125,6 +175,34 @@ function reasonStyle(reason: ScanReason) {
         accent: "text-gold",
         chipBg: "bg-gold/15",
       };
+    case "session_cancelled":
+      return {
+        icon: ShieldAlert,
+        ring: "border-destructive/40",
+        accent: "text-destructive",
+        chipBg: "bg-destructive/15",
+      };
+    case "session_ended":
+      return {
+        icon: Clock,
+        ring: "border-destructive/40",
+        accent: "text-destructive",
+        chipBg: "bg-destructive/15",
+      };
+    case "permission_denied":
+      return {
+        icon: Lock,
+        ring: "border-destructive/40",
+        accent: "text-destructive",
+        chipBg: "bg-destructive/15",
+      };
+    case "camera_unavailable":
+      return {
+        icon: Camera,
+        ring: "border-border",
+        accent: "text-mist",
+        chipBg: "bg-card",
+      };
     default:
       return {
         icon: AlertCircle,
@@ -140,7 +218,10 @@ function ScannerPage() {
   const containerId = "ilwir-scanner";
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{
+    reason: ScanReason;
+    copy: string;
+  } | null>(null);
   const [history, setHistory] = useState<ScanEntry[]>([]);
   const [celebrate, setCelebrate] = useState<{ name: string } | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
@@ -149,12 +230,51 @@ function ScannerPage() {
     state: "idle" | "loading" | "ready";
     result?: any;
   }>({ state: "idle" });
+  const [sessionState, setSessionState] = useState<{
+    status: "active" | "cancelled" | "ended" | "loading";
+    title?: string;
+  }>({ status: "loading" });
   const lookupReq = useRef(0);
   const lastPayload = useRef<{ payload: string; at: number } | null>(null);
   const idCounter = useRef(0);
 
   const scan = useServerFn(scanAttendance);
   const lookup = useServerFn(lookupParticipantForScan);
+
+  // Load session lifecycle so we can block scanning on cancelled/ended sessions.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("sessions")
+        .select("status, end_at, title")
+        .eq("id", sessionId)
+        .maybeSingle();
+      if (cancelled) return;
+      if (!data) {
+        setSessionState({ status: "ended" });
+        return;
+      }
+      const ended =
+        data.status === "completed" ||
+        (data.end_at && new Date(data.end_at).getTime() < Date.now());
+      setSessionState({
+        status:
+          data.status === "cancelled"
+            ? "cancelled"
+            : ended
+              ? "ended"
+              : "active",
+        title: data.title ?? undefined,
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
+
+  const scanLocked =
+    sessionState.status === "cancelled" || sessionState.status === "ended";
 
   function pushEntry(entry: Omit<ScanEntry, "id" | "at">) {
     idCounter.current += 1;
@@ -172,11 +292,31 @@ function ScannerPage() {
     )
       return;
     lastPayload.current = { payload, at: now };
+    if (scanLocked) {
+      const copy =
+        sessionState.status === "cancelled"
+          ? "Session is cancelled — scanning disabled."
+          : "Session has ended — scanning closed.";
+      pushEntry({
+        reason:
+          sessionState.status === "cancelled"
+            ? "session_cancelled"
+            : "session_ended",
+        name: copy,
+      });
+      toast.error(copy);
+      return;
+    }
     try {
       const r: any = await scan({ data: { session_id: sessionId, payload } });
       const name = r.participant?.profiles?.display_name ?? "Player";
       pushEntry({ reason: r.already ? "already" : "ok", name });
-      if (!r.already) setCelebrate({ name });
+      if (!r.already) {
+        setCelebrate({ name });
+        toast.success(`${name} checked in`);
+      } else {
+        toast(`${name} already checked in`);
+      }
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate?.(r.already ? 30 : 60);
       }
@@ -184,11 +324,30 @@ function ScannerPage() {
       const { reason, copy } = classifyError(e?.message ?? "");
       pushEntry({ reason, name: copy, message: e?.message });
       toast.error(copy);
+      // If server reports lifecycle change mid-scan, reflect it in UI state.
+      if (reason === "session_cancelled")
+        setSessionState((s) => ({ ...s, status: "cancelled" }));
+      if (reason === "session_ended")
+        setSessionState((s) => ({ ...s, status: "ended" }));
     }
   }
 
   async function start() {
     setError(null);
+    if (scanLocked) {
+      const copy =
+        sessionState.status === "cancelled"
+          ? "Session is cancelled — scanning disabled."
+          : "Session has ended — scanning closed.";
+      setError({
+        reason:
+          sessionState.status === "cancelled"
+            ? "session_cancelled"
+            : "session_ended",
+        copy,
+      });
+      return;
+    }
     try {
       const inst = new Html5Qrcode(containerId);
       scannerRef.current = inst;
@@ -202,13 +361,12 @@ function ScannerPage() {
       );
       setScanning(true);
     } catch (e: any) {
-      setError(
-        e?.message ??
-          "Could not start camera. Use manual entry below to mark attendance.",
-      );
+      const classified = classifyCameraError(e);
+      setError(classified);
       setManualOpen(true);
     }
   }
+
 
   async function stop() {
     try {
@@ -354,11 +512,39 @@ function ScannerPage() {
           )}
         </div>
 
+        {scanLocked && (
+          <div
+            className={`mt-4 flex items-start gap-2 rounded-2xl border p-3 text-[12px] ${
+              sessionState.status === "cancelled"
+                ? "border-destructive/40 bg-destructive/10 text-destructive"
+                : "border-destructive/40 bg-destructive/10 text-destructive"
+            }`}
+            role="alert"
+          >
+            {sessionState.status === "cancelled" ? (
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : (
+              <Clock className="mt-0.5 h-4 w-4 shrink-0" />
+            )}
+            <div>
+              <p className="font-bold uppercase tracking-[0.18em] text-[10px]">
+                {sessionState.status === "cancelled"
+                  ? "Session cancelled"
+                  : "Session ended"}
+              </p>
+              <p className="mt-0.5">
+                Attendance scanning is closed for this session.
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="mt-5 flex items-center justify-center gap-3">
           {!scanning ? (
             <button
               onClick={start}
-              className="flex items-center gap-2 rounded-full bg-gradient-emerald px-6 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft"
+              disabled={scanLocked}
+              className="flex items-center gap-2 rounded-full bg-gradient-emerald px-6 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Camera className="h-4 w-4" /> Start scanning
             </button>
@@ -373,7 +559,8 @@ function ScannerPage() {
           <button
             onClick={() => setManualOpen((v) => !v)}
             aria-pressed={manualOpen}
-            className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist"
+            disabled={scanLocked}
+            className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Keyboard className="h-4 w-4" />
             Manual
@@ -381,11 +568,36 @@ function ScannerPage() {
         </div>
 
         {error && (
-          <div className="mt-4 flex items-start gap-2 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-[12px] text-destructive">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>{error}</p>
+          <div
+            className={`mt-4 flex items-start gap-2 rounded-2xl border p-3 text-[12px] ${
+              error.reason === "permission_denied"
+                ? "border-destructive/40 bg-destructive/10 text-destructive"
+                : error.reason === "camera_unavailable"
+                  ? "border-border bg-card text-mist"
+                  : "border-destructive/40 bg-destructive/10 text-destructive"
+            }`}
+            role="alert"
+          >
+            {error.reason === "permission_denied" ? (
+              <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : error.reason === "camera_unavailable" ? (
+              <Camera className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : (
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            )}
+            <div>
+              <p className="font-bold uppercase tracking-[0.18em] text-[10px]">
+                {error.reason === "permission_denied"
+                  ? "Camera permission denied"
+                  : error.reason === "camera_unavailable"
+                    ? "Camera unavailable"
+                    : "Scanner error"}
+              </p>
+              <p className="mt-0.5">{error.copy}</p>
+            </div>
           </div>
         )}
+
 
         <AnimatePresence initial={false}>
           {manualOpen && (
