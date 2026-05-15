@@ -133,7 +133,16 @@ export function SessionAccessRequestsSection({
     setBusyId(id);
     try {
       await decideFn({ data: { request_id: id, decision } });
-      toast.success(decision === "approved" ? "Approved" : "Rejected");
+      toast.success(decision === "approved" ? "Approved" : "Declined", {
+        action: {
+          label: "View requests",
+          onClick: () => {
+            if (typeof window !== "undefined") {
+              window.location.assign("/notifications#accessRequests");
+            }
+          },
+        },
+      });
       qc.invalidateQueries({ queryKey: ["session-access-requests", sessionId] });
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
     } catch (e: any) {
