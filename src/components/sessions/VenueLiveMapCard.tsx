@@ -113,7 +113,6 @@ export function VenueLiveMapCard({
           boxZoom: false,
           touchZoom: false,
           keyboard: false,
-          tap: false,
         }).setView([lat!, lng!], 15);
 
         L.tileLayer(
