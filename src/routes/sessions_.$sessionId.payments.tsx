@@ -660,11 +660,22 @@ function PaymentsConsole() {
                     name: p.profiles?.display_name ?? "Player",
                   })
                 }
-                onBlock={() => moderateUser(p.user_id, "block")}
-                onRemove={() => moderateUser(p.user_id, "remove")}
-                onReinstate={() => moderateUser(p.user_id, "reinstate")}
-                onRevokeQr={() => revokeQrFor(p.user_id)}
-                onConfirmVenue={() => confirmVenueFor(p.user_id)}
+                onBlock={() =>
+                  setConfirm({ kind: "block", user_id: p.user_id, name: p.profiles?.display_name ?? p.profiles?.username ?? "this participant" })
+                }
+                onRemove={() =>
+                  setConfirm({ kind: "remove", user_id: p.user_id, name: p.profiles?.display_name ?? p.profiles?.username ?? "this participant" })
+                }
+                onReinstate={() =>
+                  setConfirm({ kind: "reinstate", user_id: p.user_id, name: p.profiles?.display_name ?? p.profiles?.username ?? "this participant" })
+                }
+                onRevokeQr={() =>
+                  setConfirm({ kind: "revokeQr", user_id: p.user_id, name: p.profiles?.display_name ?? p.profiles?.username ?? "this participant" })
+                }
+                onConfirmVenue={() =>
+                  setConfirm({ kind: "confirmVenue", user_id: p.user_id, name: p.profiles?.display_name ?? p.profiles?.username ?? "this participant" })
+                }
+                pendingAction={pendingAction}
               />
             </motion.div>
           ))}
