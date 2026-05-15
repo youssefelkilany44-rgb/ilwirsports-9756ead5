@@ -90,6 +90,23 @@ export function VenueLiveMapCard({
   const LRef = useRef<typeof LeafletNS | null>(null);
 
   const hasVenue = lat != null && lng != null;
+  const [expanded, setExpanded] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  const recenter = useCallback(() => {
+    const map = mapRef.current;
+    if (!map || !hasVenue) return;
+    haptic(8);
+    if (userLat != null && userLng != null && LRef.current) {
+      const bounds = LRef.current.latLngBounds([
+        [userLat, userLng],
+        [lat!, lng!],
+      ]);
+      map.flyToBounds(bounds, { padding: [60, 60], maxZoom: 15, duration: 0.9 });
+    } else {
+      map.flyTo([lat!, lng!], 15, { animate: true, duration: 0.9 });
+    }
+  }, [hasVenue, lat, lng, userLat, userLng]);
 
   // ── Distance + ETA ───────────────────────────────────────────────
   const distanceKm = useMemo(() => {
