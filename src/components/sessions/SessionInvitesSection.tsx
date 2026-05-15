@@ -357,8 +357,14 @@ export function SessionInvitesSection({
     setActionBusy(id);
     try {
       await revokeFn({ data: { id } });
-      toast.success("Invite revoked");
+      toast.success("Invite revoked", {
+        description: "QR is now disabled and the server will refuse it.",
+      });
       qc.invalidateQueries({ queryKey: ["session-invites", sessionId] });
+      // Real-time: refresh viewers' access state + participant gates.
+      qc.invalidateQueries({ queryKey: ["session-access-state", sessionId] });
+      qc.invalidateQueries({ queryKey: ["session-access-requests", sessionId] });
+      qc.invalidateQueries({ queryKey: ["session", sessionId] });
     } catch (e: any) {
       toast.error(e.message);
     } finally {
