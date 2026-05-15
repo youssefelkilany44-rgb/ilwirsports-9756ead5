@@ -1,5 +1,6 @@
-import { Sparkles, Target, MapPin, Clock, Moon } from "lucide-react";
+import { Sparkles, Target, MapPin, Clock, Moon, Pencil, Trash2 } from "lucide-react";
 import type { MyPrefs, SportLite } from "@/lib/sport-prefs.functions";
+import type { PrefsField } from "@/components/home/DiscoveryPrefsSheet";
 
 const BAND_LABEL: Record<string, string> = {
   morning: "Morning",
@@ -12,10 +13,16 @@ export function TunedFiltersChips({
   prefs,
   sports,
   onTune,
+  onEditField,
+  onClear,
 }: {
   prefs: MyPrefs;
   sports: SportLite[];
   onTune: () => void;
+  /** Open the Tune sheet scrolled to a single field. */
+  onEditField?: (field: PrefsField) => void;
+  /** Open the Tune sheet pre-armed with the reset confirmation. */
+  onClear?: () => void;
 }) {
   if (!prefs) return null;
   const sportNames = (prefs.favorite_sport_ids ?? [])
@@ -23,35 +30,73 @@ export function TunedFiltersChips({
     .filter(Boolean) as string[];
   const bands = (prefs.preferred_time_bands ?? []).map((b) => BAND_LABEL[b] ?? b);
 
-  const chips: { icon: any; label: string; tone: "emerald" | "gold" | "neutral" }[] = [];
+  type Chip = {
+    icon: any;
+    label: string;
+    tone: "emerald" | "gold" | "neutral";
+    field: PrefsField;
+  };
+  const chips: Chip[] = [];
   if (sportNames.length) {
     chips.push({
       icon: Sparkles,
-      label: sportNames.slice(0, 3).join(" · ") + (sportNames.length > 3 ? ` +${sportNames.length - 3}` : ""),
+      label:
+        sportNames.slice(0, 3).join(" · ") +
+        (sportNames.length > 3 ? ` +${sportNames.length - 3}` : ""),
       tone: "emerald",
+      field: "sports",
     });
   }
   if (prefs.skill_level && prefs.skill_level !== "any") {
-    chips.push({ icon: Target, label: prefs.skill_level, tone: "neutral" });
+    chips.push({ icon: Target, label: prefs.skill_level, tone: "neutral", field: "skill" });
   }
   if (prefs.preferred_distance_km) {
-    chips.push({ icon: MapPin, label: `${prefs.preferred_distance_km} km`, tone: "neutral" });
+    chips.push({
+      icon: MapPin,
+      label: `${prefs.preferred_distance_km} km`,
+      tone: "neutral",
+      field: "distance",
+    });
   }
   if (bands.length) {
-    chips.push({ icon: Clock, label: bands.join(" · "), tone: "neutral" });
+    chips.push({ icon: Clock, label: bands.join(" · "), tone: "neutral", field: "bands" });
   }
   if (prefs.barakah_mode) {
-    chips.push({ icon: Moon, label: "Barakah", tone: "gold" });
+    chips.push({ icon: Moon, label: "Barakah", tone: "gold", field: "barakah" });
   }
   if (chips.length === 0) return null;
 
+  // Short summary line — sport, time bands (used as date/time range), difficulty.
+  const sportSummary = sportNames.length
+    ? sportNames.slice(0, 2).join(", ") + (sportNames.length > 2 ? ` +${sportNames.length - 2}` : "")
+    : "Any sport";
+  const timeSummary = bands.length ? bands.join(", ") : "Any time";
+  const skillSummary =
+    prefs.skill_level && prefs.skill_level !== "any" ? prefs.skill_level : "Any level";
+
   return (
-    <div className="mt-2 px-5">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
-        Your tuned filters
+    <div id="tuned-filters-chips" className="mt-2 px-5 transition-shadow">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
+          Your tuned filters
+        </p>
+        <button
+          type="button"
+          onClick={onTune}
+          className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow hover:underline"
+        >
+          Tune
+        </button>
+      </div>
+      <p className="mt-1 text-[11px] text-mist">
+        <span className="capitalize text-pearl">{sportSummary}</span>
+        <span className="mx-1.5 text-mist/60">·</span>
+        <span className="capitalize text-pearl">{timeSummary}</span>
+        <span className="mx-1.5 text-mist/60">·</span>
+        <span className="capitalize text-pearl">{skillSummary}</span>
       </p>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {chips.map((c, i) => {
+        {chips.map((c) => {
           const Icon = c.icon;
           const tone =
             c.tone === "emerald"
@@ -60,13 +105,20 @@ export function TunedFiltersChips({
                 ? "border-gold/40 bg-gold/10 text-gold"
                 : "border-border bg-graphite/40 text-pearl";
           return (
-            <span
-              key={i}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize ${tone}`}
+            <button
+              key={c.field}
+              type="button"
+              onClick={() => (onEditField ? onEditField(c.field) : onTune())}
+              aria-label={`Edit ${c.field} filter`}
+              className={`group inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize transition-colors hover:brightness-110 ${tone}`}
             >
               <Icon className="h-3 w-3" />
-              {c.label}
-            </span>
+              <span>{c.label}</span>
+              <Pencil
+                aria-hidden
+                className="h-2.5 w-2.5 opacity-60 transition-opacity group-hover:opacity-100"
+              />
+            </button>
           );
         })}
         <button
@@ -74,8 +126,19 @@ export function TunedFiltersChips({
           onClick={onTune}
           className="inline-flex items-center rounded-full border border-dashed border-mist/40 px-2.5 py-1 text-[11px] font-medium text-mist hover:border-emerald-core/40 hover:text-emerald-glow"
         >
-          Edit
+          Edit all
         </button>
+        {onClear && (
+          <button
+            type="button"
+            onClick={onClear}
+            aria-label="Clear all tuned filters"
+            className="inline-flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-400/5 px-2.5 py-1 text-[11px] font-medium text-rose-200 hover:border-rose-400/60 hover:bg-rose-400/10"
+          >
+            <Trash2 className="h-3 w-3" />
+            Clear
+          </button>
+        )}
       </div>
     </div>
   );
