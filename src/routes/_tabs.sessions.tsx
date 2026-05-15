@@ -39,6 +39,8 @@ import {
 import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
 import { HostingBadge } from "@/components/sessions/HostingBadge";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
+import { SessionBadgeLegend } from "@/components/sessions/SessionBadgeLegend";
+import { SessionBadgeOnboardingModal } from "@/components/sessions/SessionBadgeOnboardingModal";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
