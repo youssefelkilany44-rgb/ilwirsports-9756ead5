@@ -22,17 +22,21 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Activity,
+  Car,
   Clock,
   Flame,
   MapPin,
+  Moon,
   Navigation,
   Sparkles,
+  Sunrise,
   Users,
 } from "lucide-react";
 import type * as LeafletNS from "leaflet";
 import { haversine } from "@/lib/geo";
 import { formatDistance } from "@/lib/distance";
 import { getVenueLiveStatsFn } from "@/lib/venue-stats.functions";
+import { getVenueAmenitiesFn } from "@/lib/venue-amenities.functions";
 import { attachResizeListeners, createInvalidator } from "@/lib/leaflet-resize";
 
 type Props = {
@@ -43,8 +47,12 @@ type Props = {
   lng: number | null;
   sportId: string | null;
   sportLabel?: string | null;
+  /** Emoji glyph for the selected sport — rendered inside the venue marker. */
+  sportEmoji?: string | null;
   userLat?: number | null;
   userLng?: number | null;
+  /** When true, fetch + show mosque + prayer-friendly chips. */
+  barakahMode?: boolean;
 };
 
 const AVG_URBAN_KMH = 32; // honest, deterministic ETA basis
