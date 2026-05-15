@@ -1086,20 +1086,27 @@ function SelectedSessionSheet({
               )}
 
               <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex-1 rounded-full bg-card/70 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist hairline-soft transition hover:text-pearl"
-                >
-                  Dismiss
-                </button>
                 <Link
                   to="/sessions/$sessionId"
                   params={{ sessionId: session.id }}
+                  onClick={() => haptic(8)}
+                  className="flex-1 rounded-full bg-card/70 px-4 py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-mist hairline-soft transition hover:text-pearl"
+                >
+                  Quick Open
+                </Link>
+                <Link
+                  to="/sessions/$sessionId"
+                  params={{ sessionId: session.id }}
+                  hash={isMine ? undefined : "join"}
                   onClick={() => haptic(12)}
                   className="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm"
                 >
-                  Quick Open <ChevronRight className="h-3.5 w-3.5" />
+                  {isMine
+                    ? "Manage session"
+                    : remaining === 0
+                      ? "Join waitlist"
+                      : "Join now"}
+                  <ChevronRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
             </div>
