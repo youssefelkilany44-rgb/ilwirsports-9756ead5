@@ -412,6 +412,66 @@ function paintBackground(
   paintBaseAtmosphere(ctx, W, H);
   paintSportMotif(ctx, W, H, vibe, seed);
 
+  // Giant blurred "ILWIR" metallic watermark
+  ctx.save();
+  ctx.globalAlpha = 0.1;
+  const wm = ctx.createLinearGradient(0, 400, 0, 1500);
+  wm.addColorStop(0, "#d4af37");
+  wm.addColorStop(0.5, "#7ce7a3");
+  wm.addColorStop(1, "#0c3a26");
+  ctx.fillStyle = wm;
+  ctx.font = "900 480px Inter, system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.translate(W / 2, H / 2);
+  ctx.rotate(-Math.PI / 12);
+  ctx.textAlign = "center";
+  ctx.filter = "blur(2px)";
+  ctx.fillText("ILWIR", 0, 0);
+  ctx.filter = "none";
+  ctx.restore();
+
+  // 5 pillars vertical watermark strip (right edge)
+  ctx.save();
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = "#7ce7a3";
+  ctx.font = "800 18px Inter, system-ui, sans-serif";
+  ctx.textBaseline = "top";
+  ctx.translate(W - 38, 240);
+  ctx.rotate(Math.PI / 2);
+  ctx.fillText("IMAN  ·  LEADERSHIP  ·  WORKRATE  ·  IKHLAS  ·  RESPECT", 0, 0);
+  ctx.restore();
+
+  // Particle dust
+  ctx.save();
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 73) % W;
+    const y = (i * 191) % H;
+    const r = 0.6 + ((i * 13) % 5) * 0.4;
+    ctx.fillStyle = i % 3 === 0 ? "rgba(244,208,99,0.6)" : "rgba(125,231,163,0.45)";
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Vignette
+  const vg = ctx.createRadialGradient(W / 2, H / 2, W * 0.4, W / 2, H / 2, W);
+  vg.addColorStop(0, "rgba(0,0,0,0)");
+  vg.addColorStop(1, "rgba(0,0,0,0.7)");
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Inner metallic border
+  const borderGrad = ctx.createLinearGradient(0, 0, W, H);
+  borderGrad.addColorStop(0, "rgba(244,208,99,0.55)");
+  borderGrad.addColorStop(0.5, "rgba(125,231,163,0.45)");
+  borderGrad.addColorStop(1, "rgba(244,208,99,0.55)");
+  ctx.strokeStyle = borderGrad;
+  ctx.lineWidth = 3;
+  roundRect(ctx, 32, 32, W - 64, H - 64, 56);
+  ctx.stroke();
+}
+
 function drawGlassPanel(
   ctx: CanvasRenderingContext2D,
   x: number,
