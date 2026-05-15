@@ -17,6 +17,11 @@ import {
   Sparkles,
   Activity,
   Clock,
+  Download,
+  FileText,
+  Search,
+  ArrowUpDown,
+  X as XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -31,6 +36,13 @@ import { InviteSharePreviewModal } from "@/components/sessions/InviteSharePrevie
 import { InviteActivityFeed } from "@/components/sessions/InviteActivityFeed";
 import { supabase } from "@/integrations/supabase/client";
 import { copyTextWithFallback } from "@/lib/clipboard";
+import {
+  buildInvitesCsv,
+  downloadCsv,
+  openInvitesPdf,
+  inviteStatusFor,
+  type InviteStatus,
+} from "@/lib/invite-export";
 
 type SessionMini = {
   title?: string | null;
@@ -457,16 +469,147 @@ export function SessionInvitesSection({
     let active = 0,
       revoked = 0,
       expired = 0,
+      used = 0,
       joins = 0;
     for (const i of list) {
       const st = evaluateInviteState(i);
       if (st === "active") active++;
       else if (st === "revoked") revoked++;
       else if (st === "expired") expired++;
+      if ((i.used_count ?? 0) > 0) used++;
       joins += i.used_count ?? 0;
     }
-    return { active, revoked, expired, joins, total: list.length };
+    return { active, revoked, expired, used, joins, total: list.length };
   }, [list]);
+
+  /* ───── Filters / search / sort ───── */
+  type FilterKey = "all" | InviteStatus;
+  type SortKey = "created_desc" | "created_asc" | "last_used_desc" | "expires_asc";
+  const [filter, setFilter] = useState<FilterKey>("all");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<SortKey>("created_desc");
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const filtered = list.filter((i: any) => {
+      const status = inviteStatusFor(i, now);
+      if (filter === "active" && status !== "active") return false;
+      if (filter === "expired" && status !== "expired") return false;
+      if (filter === "revoked" && status !== "revoked") return false;
+      if (filter === "used" && (i.used_count ?? 0) <= 0) return false;
+      if (!q) return true;
+      const hay = [
+        i.token,
+        i.id,
+        i.profiles?.display_name,
+        i.profiles?.username,
+        i.creator?.display_name,
+        i.creator?.username,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+    const ts = (v: any) => (v ? new Date(v).getTime() : 0);
+    const sorted = [...filtered].sort((a, b) => {
+      switch (sort) {
+        case "created_asc":
+          return ts(a.created_at) - ts(b.created_at);
+        case "last_used_desc":
+          return ts(b.last_used_at) - ts(a.last_used_at);
+        case "expires_asc": {
+          const av = ts(a.expires_at) || Number.POSITIVE_INFINITY;
+          const bv = ts(b.expires_at) || Number.POSITIVE_INFINITY;
+          return av - bv;
+        }
+        case "created_desc":
+        default:
+          return ts(b.created_at) - ts(a.created_at);
+      }
+    });
+    return sorted;
+  }, [list, filter, search, sort, now]);
+
+  /* ───── Redemption notifications ─────
+   * Watch for `last_used_at` advances or `used_count` increments on our
+   * own invites and surface an in-app toast. Realtime subscription above
+   * keeps the list fresh; this hook just compares snapshots so the host
+   * gets an immediate "someone just joined via your invite" ping.
+   */
+  const usageSnapshotRef = useRef<Map<string, { count: number; lastUsedAt: string | null }>>(
+    new Map(),
+  );
+  const usageReadyRef = useRef(false);
+  useEffect(() => {
+    const next = new Map<string, { count: number; lastUsedAt: string | null }>();
+    for (const i of list) {
+      next.set(i.id, {
+        count: i.used_count ?? 0,
+        lastUsedAt: i.last_used_at ?? null,
+      });
+    }
+    if (!usageReadyRef.current) {
+      usageSnapshotRef.current = next;
+      usageReadyRef.current = list.length > 0 || isLoading === false;
+      return;
+    }
+    for (const [id, cur] of next) {
+      const prev = usageSnapshotRef.current.get(id);
+      if (!prev) continue;
+      const grew = cur.count > prev.count;
+      const usedAdvanced =
+        !!cur.lastUsedAt && cur.lastUsedAt !== prev.lastUsedAt;
+      if (grew || usedAdvanced) {
+        const inv = list.find((x: any) => x.id === id);
+        const label = inv?.token
+          ? `Link · ${String(inv.token).slice(0, 10)}…`
+          : inv?.profiles?.display_name ??
+            inv?.profiles?.username ??
+            "Your invite";
+        toast.success(`${label} was just redeemed`, {
+          description:
+            cur.count > prev.count
+              ? `Total redemptions: ${cur.count}`
+              : "Last used moments ago",
+        });
+        // Best-effort in-app notification record (RLS: user inserts own).
+        void (async () => {
+          try {
+            const { data: u } = await supabase.auth.getUser();
+            if (!u?.user?.id) return;
+            await supabase.from("analytics_events").insert({
+              name: "invite_redeemed_observed",
+              user_id: u.user.id,
+              path:
+                typeof window !== "undefined" ? window.location.pathname : null,
+              props: {
+                session_id: sessionId,
+                invite_id: id,
+                used_count: cur.count,
+                last_used_at: cur.lastUsedAt,
+              },
+            });
+          } catch {
+            /* analytics is best-effort */
+          }
+        })();
+      }
+    }
+    usageSnapshotRef.current = next;
+  }, [list, sessionId, isLoading]);
+
+  function handleExportCsv() {
+    const csv = buildInvitesCsv(list, { sessionTitle: session?.title ?? null });
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    downloadCsv(`ilwir-invites-${sessionId.slice(0, 8)}-${stamp}.csv`, csv);
+    toast.success("CSV downloaded");
+  }
+
+  function handleExportPdf() {
+    openInvitesPdf(list, { sessionTitle: session?.title ?? null });
+  }
+
 
   if (!isHost) {
     return (
@@ -511,11 +654,102 @@ export function SessionInvitesSection({
 
       {/* Analytics strip */}
       {stats.total > 0 && (
-        <div className="mb-3 grid grid-cols-4 gap-1.5">
+        <div className="mb-3 grid grid-cols-5 gap-1.5">
           <Stat label="Active" value={stats.active} tone="emerald" pulse={stats.active > 0} />
+          <Stat label="Used" value={stats.used} tone="gold" />
           <Stat label="Joins" value={stats.joins} tone="gold" />
           <Stat label="Expired" value={stats.expired} tone="mist" />
           <Stat label="Revoked" value={stats.revoked} tone="rose" />
+        </div>
+      )}
+
+      {/* Filters + search + sort + export */}
+      {stats.total > 0 && (
+        <div className="mb-3 space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { k: "all", label: "All", n: stats.total },
+                { k: "active", label: "Active", n: stats.active },
+                { k: "used", label: "Used", n: stats.used },
+                { k: "expired", label: "Expired", n: stats.expired },
+                { k: "revoked", label: "Revoked", n: stats.revoked },
+              ] as Array<{ k: FilterKey; label: string; n: number }>
+            ).map((f) => {
+              const active = filter === f.k;
+              return (
+                <button
+                  key={f.k}
+                  type="button"
+                  onClick={() => setFilter(f.k)}
+                  aria-pressed={active}
+                  className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.15em] transition-colors ${
+                    active
+                      ? "border-emerald-core/60 bg-emerald-core/15 text-emerald-glow"
+                      : "border-border text-mist hover:text-pearl"
+                  }`}
+                >
+                  {f.label}
+                  <span className="ml-1 opacity-70">{f.n}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <label className="flex flex-1 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1.5">
+              <Search className="h-3 w-3 text-mist" aria-hidden="true" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search token, invitee, or host"
+                aria-label="Search invites"
+                className="flex-1 bg-transparent text-[11px] text-pearl placeholder:text-mist focus:outline-none"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                  className="text-mist hover:text-pearl"
+                >
+                  <XIcon className="h-3 w-3" />
+                </button>
+              )}
+            </label>
+            <label className="flex items-center gap-1 rounded-full border border-border bg-card px-2 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-mist">
+              <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+              <span className="sr-only">Sort invites</span>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortKey)}
+                aria-label="Sort invites"
+                className="bg-transparent text-pearl focus:outline-none"
+              >
+                <option value="created_desc">Newest</option>
+                <option value="created_asc">Oldest</option>
+                <option value="last_used_desc">Recently used</option>
+                <option value="expires_asc">Expiring soon</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              aria-label="Export invites as CSV"
+              title="Export CSV"
+              className="grid h-8 w-8 place-items-center rounded-full border border-border text-mist hover:text-emerald-glow"
+            >
+              <Download className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              aria-label="Export invites as PDF"
+              title="Export PDF"
+              className="grid h-8 w-8 place-items-center rounded-full border border-border text-mist hover:text-emerald-glow"
+            >
+              <FileText className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -534,10 +768,26 @@ export function SessionInvitesSection({
             the caption and copy a shareable invite.
           </p>
         </div>
+      ) : visible.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border bg-card/40 p-5 text-center">
+          <p className="text-[12px] font-semibold text-pearl">
+            No invites match your filters
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setFilter("all");
+              setSearch("");
+            }}
+            className="mt-2 rounded-full border border-emerald-core/40 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:bg-emerald-core/10"
+          >
+            Reset filters
+          </button>
+        </div>
       ) : (
         <ul className="space-y-2.5">
           <AnimatePresence initial={false}>
-            {list.map((inv: any) => {
+            {visible.map((inv: any) => {
               const state = evaluateInviteState(inv);
               const isLink = !!inv.token;
               const profile = inv.profiles;
