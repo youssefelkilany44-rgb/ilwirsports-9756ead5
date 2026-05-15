@@ -74,6 +74,7 @@ export function VenueLiveMapCard({
   const mapRef = useRef<LeafletNS.Map | null>(null);
   const venueLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
   const userLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
+  const mosqueLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
   const LRef = useRef<typeof LeafletNS | null>(null);
 
   const hasVenue = lat != null && lng != null;
