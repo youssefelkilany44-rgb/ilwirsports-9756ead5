@@ -101,31 +101,68 @@ function timeOfDayVibe(d: Date) {
   return "night";
 }
 
+/**
+ * Robust local-timezone "when" formatter. Always renders in the viewer's
+ * resolved IANA timezone (Intl) and appends a short tz name (e.g. "GMT+8")
+ * so screenshots of the invite are unambiguous across regions.
+ * Falls back to "Soon" for missing / invalid timestamps.
+ */
+function formatWhenLocal(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  const d = new Date(ms);
+  const tz =
+    (typeof Intl !== "undefined" && Intl.DateTimeFormat().resolvedOptions().timeZone) ||
+    undefined;
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: tz,
+      timeZoneName: "short",
+    }).format(d);
+  } catch {
+    return d.toLocaleString();
+  }
+}
+
+type AiInviteVariant =
+  | "spots-final"
+  | "spots-low"
+  | "waitlist"
+  | "late-night"
+  | "morning"
+  | "afternoon"
+  | "golden-hour"
+  | "night"
+  | "pro"
+  | "beginner"
+  | "host"
+  | "format"
+  | "free"
+  | "generic";
+
 function buildAiInviteText(
   s: SessionMini,
   url: string,
   seed: number,
-): { caption: string; full: string } {
+): { caption: string; full: string; variant: AiInviteVariant; variantIndex: number } {
   const sport = s.sport ?? "session";
   const emoji = sportEmoji(sport);
   const title = s.title ?? `${sport} session`;
   const venue = s.venue_name ?? s.venue_address ?? "Venue TBD";
   const start = s.start_at ? new Date(s.start_at) : null;
-  const when = start
-    ? start.toLocaleString(undefined, {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : "Soon";
+  const when = formatWhenLocal(s.start_at) ?? "Soon";
 
   const cap = s.capacity ?? null;
   const joined = s.joined_count ?? null;
   const spots = cap != null && joined != null ? Math.max(0, cap - joined) : null;
 
-  const tod = start ? timeOfDayVibe(start) : "night";
+  const tod = start && !Number.isNaN(start.getTime()) ? timeOfDayVibe(start) : "night";
   const level = (s.min_skill ?? "").toLowerCase();
   const isPro = level.startsWith("adv") || level.startsWith("pro");
   const isBeginner = level.startsWith("beg");
@@ -133,63 +170,62 @@ function buildAiInviteText(
   const free = (s.fee_cents ?? null) === 0;
   const hostTag = s.host_name ? `@${s.host_name.split(/\s+/)[0]}` : "the host";
 
-  const hooks: string[] = [];
+  // Tagged hook pool so we can record which variant family was rendered.
+  const pool: Array<{ variant: AiInviteVariant; text: string }> = [];
+  const push = (variant: AiInviteVariant, text: string) => pool.push({ variant, text });
 
-  // Time-of-day hooks
-  if (tod === "late-night") hooks.push(
-    `Late night ${sport} run live on ILWIR. Few spots left.`,
-    `Pull up tonight ${emoji} — under the lights, real energy.`,
-  );
-  if (tod === "morning") hooks.push(
-    `Morning ${sport} reset ${emoji} — clean start, real run.`,
-    `Sunrise ${sport} session. Lock in before the city wakes.`,
-  );
-  if (tod === "afternoon") hooks.push(
-    `Midday ${sport} run ${emoji} — strong vibe, easy energy.`,
-    `Afternoon ${sport} session nearby. Bring the squad.`,
-  );
-  if (tod === "golden-hour") hooks.push(
-    `Golden hour ${sport} ${emoji} — perfect light, real game.`,
-    `Pull up for the evening ${sport} run. Solid energy expected.`,
-  );
-  if (tod === "night") hooks.push(
-    `Tonight's ${sport} run on ILWIR ${emoji} — strong squad forming.`,
-    `Night ${sport} session live. Few slots left. Lock in.`,
-  );
+  if (tod === "late-night") {
+    push("late-night", `Late night ${sport} run live on ILWIR. Few spots left.`);
+    push("late-night", `Pull up tonight ${emoji} — under the lights, real energy.`);
+  }
+  if (tod === "morning") {
+    push("morning", `Morning ${sport} reset ${emoji} — clean start, real run.`);
+    push("morning", `Sunrise ${sport} session. Lock in before the city wakes.`);
+  }
+  if (tod === "afternoon") {
+    push("afternoon", `Midday ${sport} run ${emoji} — strong vibe, easy energy.`);
+    push("afternoon", `Afternoon ${sport} session nearby. Bring the squad.`);
+  }
+  if (tod === "golden-hour") {
+    push("golden-hour", `Golden hour ${sport} ${emoji} — perfect light, real game.`);
+    push("golden-hour", `Pull up for the evening ${sport} run. Solid energy expected.`);
+  }
+  if (tod === "night") {
+    push("night", `Tonight's ${sport} run on ILWIR ${emoji} — strong squad forming.`);
+    push("night", `Night ${sport} session live. Few slots left. Lock in.`);
+  }
+  if (isPro) {
+    push("pro", `Advanced ${sport} only ${emoji} — bring your sharpest game.`);
+    push("pro", `Pro pace ${fmt || sport}. No ego, just workrate.`);
+  }
+  if (isBeginner) {
+    push("beginner", `Beginner-friendly ${sport} ${emoji} — clean vibe, real welcome.`);
+    push("beginner", `New to ${sport}? Pull up. Real coaching, zero pressure.`);
+  }
+  if (s.host_name) {
+    push("host", `${hostTag} is hosting tonight's ${sport} run ${emoji}. Lock in.`);
+    push("host", `Curated by ${hostTag} — premium ${sport} circle, limited slots.`);
+  }
+  if (fmt) {
+    push("format", `${fmt} ${sport} on ILWIR ${emoji}. Balanced sides, real tempo.`);
+    push("format", `${fmt} format · floodlights · brotherhood energy.`);
+  }
+  if (free) push("free", `Free ${sport} run ${emoji} — bring presence, not cash.`);
 
-  // Level-driven energy
-  if (isPro) hooks.push(
-    `Advanced ${sport} only ${emoji} — bring your sharpest game.`,
-    `Pro pace ${fmt || sport}. No ego, just workrate.`,
-  );
-  if (isBeginner) hooks.push(
-    `Beginner-friendly ${sport} ${emoji} — clean vibe, real welcome.`,
-    `New to ${sport}? Pull up. Real coaching, zero pressure.`,
-  );
+  // Urgency overrides any time-of-day variant.
+  if (spots != null && spots === 1) {
+    pool.unshift({ variant: "spots-final", text: `Final spot for tonight's ${sport} run ${emoji} — move now.` });
+  } else if (spots != null && spots <= 3 && spots > 0) {
+    pool.unshift({ variant: "spots-low", text: `Only ${spots} spots left ${emoji} — move fast.` });
+  } else if (spots === 0) {
+    pool.unshift({ variant: "waitlist", text: `Waitlist forming for tonight's ${sport} run. Get on it.` });
+  }
 
-  // Host signal
-  if (s.host_name) hooks.push(
-    `${hostTag} is hosting tonight's ${sport} run ${emoji}. Lock in.`,
-    `Curated by ${hostTag} — premium ${sport} circle, limited slots.`,
-  );
+  if (pool.length === 0) pool.push({ variant: "generic", text: `${sport} run live on ILWIR ${emoji}. Pull up.` });
 
-  // Format-driven
-  if (fmt) hooks.push(
-    `${fmt} ${sport} on ILWIR ${emoji}. Balanced sides, real tempo.`,
-    `${fmt} format · floodlights · brotherhood energy.`,
-  );
-
-  // Price signal
-  if (free) hooks.push(`Free ${sport} run ${emoji} — bring presence, not cash.`);
-
-  // Spot urgency (most important — push to front)
-  if (spots != null && spots === 1) hooks.unshift(`Final spot for tonight's ${sport} run ${emoji} — move now.`);
-  else if (spots != null && spots <= 3 && spots > 0) hooks.unshift(`Only ${spots} spots left ${emoji} — move fast.`);
-  else if (spots === 0) hooks.unshift(`Waitlist forming for tonight's ${sport} run. Get on it.`);
-
-  const hook = pick(hooks, seed);
-
-  const caption = hook;
+  const variantIndex = seed % pool.length;
+  const chosen = pool[variantIndex];
+  const caption = chosen.text;
   const full =
     `${emoji} You're invited to ${title} on ILWIR.\n` +
     `\n📍 ${venue}` +
@@ -200,8 +236,8 @@ function buildAiInviteText(
       ? `\n🎯 Only ${spots} spot${spots === 1 ? "" : "s"} remaining.`
       : `\n🎯 Limited spots — move fast.`) +
     (s.host_name ? `\n👤 Hosted by ${s.host_name}` : "") +
-    `\n\n${hook}\n\nJoin now:\n${url}`;
-  return { caption, full };
+    `\n\n${caption}\n\nJoin now:\n${url}`;
+  return { caption, full, variant: chosen.variant, variantIndex };
 }
 
 /* ───────────────────────── Countdown helpers ───────────────────────── */
@@ -262,6 +298,8 @@ export function SessionInvitesSection({
     fullText: string;
     inviteId: string;
     sessionId: string;
+    copyVariant: AiInviteVariant;
+    copyVariantIndex: number;
   } | null>(null);
 
   function isDesktopUA() {
@@ -352,22 +390,13 @@ export function SessionInvitesSection({
 
   function openSharePreview(inv: any) {
     const url = inviteUrl(inv.token);
-    const { caption, full } = buildAiInviteText(
+    const { caption, full, variant, variantIndex } = buildAiInviteText(
       session ?? {},
       url,
       hashStr(inv.token ?? inv.id),
     );
     const s = session ?? {};
-    const start = s.start_at ? new Date(s.start_at) : null;
-    const when = start
-      ? start.toLocaleString(undefined, {
-          weekday: "short",
-          month: "short",
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-        })
-      : null;
+    const when = formatWhenLocal(s.start_at);
     const cap = s.capacity ?? null;
     const joined = s.joined_count ?? null;
     const spotsLeft =
@@ -402,19 +431,24 @@ export function SessionInvitesSection({
       startAt: s.start_at ?? null,
     };
     flashPulse(inv.id);
-    void trackShareEvent(inv.id, "preview", false, "opened");
+    void trackShareEvent(inv.id, "preview", false, "opened", {
+      copy_variant: variant,
+      copy_variant_index: variantIndex,
+    });
     setPreviewState({
       input,
       caption: full,
       fullText: full,
       inviteId: inv.id,
       sessionId,
+      copyVariant: variant,
+      copyVariantIndex: variantIndex,
     });
   }
 
   async function confirmShare(blob: Blob | null, captionOverride: string) {
     if (!previewState) return;
-    const { input, inviteId } = previewState;
+    const { input, inviteId, copyVariant, copyVariantIndex } = previewState;
     const finalText = captionOverride || previewState.fullText;
     const captionEdited = finalText !== previewState.fullText;
     setPreviewState(null);
@@ -422,6 +456,8 @@ export function SessionInvitesSection({
     void trackShareEvent(inviteId, result.method, result.hadImage, "completed", {
       caption_edited: captionEdited,
       shared_without_image: !blob,
+      copy_variant: copyVariant,
+      copy_variant_index: copyVariantIndex,
     });
     if (result.method === "desktop-web-fallback") {
       toast.success("WhatsApp Web opened — attach the saved invite image");

@@ -197,6 +197,27 @@ function formatCountdown(ms: number): { label: string; live: boolean } {
   return { label: `${m.toString().padStart(2, "0")}:${ss.toString().padStart(2, "0")}`, live: false };
 }
 
+/**
+ * Parse + validate an ISO startAt string. Always treated as a UTC instant
+ * regardless of viewer's local timezone — timezone-agnostic math, like the
+ * rewards countdown invariant (see src/test/countdown.test.ts).
+ *
+ * Returns null for missing, malformed, or absurd values (>10y past/future)
+ * so callers can fall back to a generic "LIVE INVITE" chip and still render
+ * a usable image.
+ */
+export function parseStartAt(value: string | null | undefined): {
+  ms: number;
+  iso: string;
+} | null {
+  if (!value || typeof value !== "string") return null;
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) return null;
+  const drift = Math.abs(ms - Date.now());
+  if (drift > 10 * 365 * 86400_000) return null; // sanity cap
+  return { ms, iso: new Date(ms).toISOString() };
+}
+
 /* ───────── visual ornaments ───────── */
 
 function paintBaseAtmosphere(ctx: CanvasRenderingContext2D, W: number, H: number) {
@@ -607,22 +628,74 @@ function drawBadgeRow(
   x: number,
   y: number,
   maxWidth: number,
+  maxLines: number = 2,
 ) {
   const gap = 10;
   const lineH = 56;
-  let cx = x;
-  let cy = y;
-  for (const b of badges) {
-    ctx.font = "800 22px Inter, system-ui, sans-serif";
-    const w = ctx.measureText(b).width + 40;
-    if (cx + w > x + maxWidth) {
-      cx = x;
-      cy += lineH;
+  const font = "800 22px Inter, system-ui, sans-serif";
+  ctx.font = font;
+
+  // Measure all candidates first so we can decide what fits within maxLines.
+  type Item = { label: string; w: number };
+  const measured: Item[] = badges.map((b) => ({
+    label: b,
+    w: ctx.measureText(b).width + 40,
+  }));
+
+  // Greedy pack into lines; anything that overflows the last line collapses
+  // into a single "+N" chip on the trailing edge, then ellipsis-trim any
+  // individual badge that is wider than maxWidth.
+  const lines: Item[][] = [[]];
+  let lineW = 0;
+  let dropped = 0;
+  for (let i = 0; i < measured.length; i++) {
+    let item = measured[i];
+    if (item.w > maxWidth) {
+      // Ellipsis-trim oversize single badge so it still fits on one line.
+      let label = item.label;
+      while (label.length > 1 && ctx.measureText(label + "…").width + 40 > maxWidth) {
+        label = label.slice(0, -1);
+      }
+      item = { label: label + "…", w: ctx.measureText(label + "…").width + 40 };
     }
-    drawBadge(ctx, cx, cy, b, badgeTone(b));
-    cx += w + gap;
+    const next = lineW + (lineW > 0 ? gap : 0) + item.w;
+    if (next > maxWidth) {
+      if (lines.length >= maxLines) {
+        dropped = measured.length - i;
+        break;
+      }
+      lines.push([item]);
+      lineW = item.w;
+    } else {
+      lines[lines.length - 1].push(item);
+      lineW = next;
+    }
   }
-  return cy + lineH;
+
+  if (dropped > 0) {
+    const more = `+${dropped}`;
+    const moreW = ctx.measureText(more).width + 40;
+    const last = lines[lines.length - 1];
+    // Make space for the overflow chip on the last line.
+    let used = last.reduce((a, it) => a + it.w, 0) + gap * Math.max(0, last.length - 1);
+    while (last.length > 0 && used + gap + moreW > maxWidth) {
+      const popped = last.pop()!;
+      used -= popped.w + gap;
+      dropped++;
+    }
+    last.push({ label: `+${dropped}`, w: ctx.measureText(`+${dropped}`).width + 40 });
+  }
+
+  let cy = y;
+  for (const ln of lines) {
+    let cx = x;
+    for (const it of ln) {
+      drawBadge(ctx, cx, cy, it.label, badgeTone(it.label));
+      cx += it.w + gap;
+    }
+    cy += lineH;
+  }
+  return cy;
 }
 
 async function renderQrToCanvas(text: string, size: number): Promise<HTMLCanvasElement> {
@@ -679,10 +752,12 @@ export async function generateInviteImage(
   ctx.fillStyle = "#f4f1e6";
   ctx.fillText(brandLabel, 134, 119);
 
-  // Countdown chip (right) — live indicator if started, otherwise STARTS IN
-  const startMs = input.startAt ? Date.parse(input.startAt) : NaN;
-  const cd = Number.isFinite(startMs)
-    ? formatCountdown(startMs - Date.now())
+  // Countdown chip (right) — live indicator if started, otherwise STARTS IN.
+  // Uses parseStartAt for tz-agnostic validation; falls back gracefully if
+  // startAt is missing or malformed so the image always renders.
+  const parsed = parseStartAt(input.startAt);
+  const cd = parsed
+    ? formatCountdown(parsed.ms - Date.now())
     : { label: "LIVE INVITE", live: true };
   const cdPrefix = cd.live ? "● " : "STARTS IN ";
   const cdLabel = cd.live ? cd.label : cdPrefix + cd.label;
@@ -967,8 +1042,14 @@ function cacheKey(input: InviteImageInput) {
     (input.badges ?? []).join("|"),
     input.pillarLine ?? "",
     input.sponsorLabel ?? "",
-    // Bucket countdown by minute so cached image refreshes naturally
-    input.startAt ? Math.floor(Date.now() / 60000) + "|" + input.startAt : "",
+    // Cache invalidation:
+    //  1) Normalized startAt ISO → if startAt changes at all (reschedule,
+    //     fix typo, missing→set), the key changes immediately. Invalid
+    //     values collapse to "" so they share a key with the fallback chip.
+    //  2) Minute bucket → refreshes ticking countdown over time.
+    //  Both factors are independent so neither alone causes false hits.
+    parseStartAt(input.startAt)?.iso ?? "",
+    input.startAt ? Math.floor(Date.now() / 60_000) : 0,
   ]);
 }
 
