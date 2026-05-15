@@ -292,87 +292,42 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
 
 /**
  * Host scans a QR payload, verifies session ownership, marks the participant
- * as attended. Returns participant info for celebration.
+ * as attended. Returns participant info for celebration. Every outcome is
+ * recorded in scan_audit_log for hosts and admins to inspect later.
  */
 export const scanAttendance = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { session_id: string; payload: string }) =>
+  .inputValidator((d: { session_id: string; payload: string; source?: string }) =>
     z
       .object({
         session_id: z.string().uuid(),
         payload: z.string().min(8).max(500),
+        source: z.enum(["camera", "manual", "bulk"]).optional(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    // Parse `ilwir://attend/{sessionId}/{participantId}` or just participantId
-    const m = data.payload.match(
-      /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})(?:\?[^\s]*)?/i,
-    );
-    let scannedSessionId: string;
-    let participantId: string;
-    if (m) {
-      scannedSessionId = m[1];
-      participantId = m[2];
-    } else if (/^[0-9a-f-]{36}$/i.test(data.payload)) {
-      scannedSessionId = data.session_id;
-      participantId = data.payload;
-    } else {
-      throw new Error("Invalid QR code");
-    }
-    if (scannedSessionId !== data.session_id) {
-      throw new Error("This QR is for a different session");
-    }
-
-    // Verify host + session lifecycle. Cancelled/completed sessions or sessions
-    // whose end_at has elapsed must never accept new attendance scans.
-    const { data: sess } = await supabase
-      .from("sessions")
-      .select("host_id, title, start_at, end_at, status")
-      .eq("id", data.session_id)
-      .single();
-    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
-    if (sess.status === "cancelled") throw new Error("Session cancelled");
-    if (
-      sess.status === "completed" ||
-      (sess.end_at && new Date(sess.end_at).getTime() < Date.now())
-    ) {
-      throw new Error("Session ended");
-    }
-
-    // Find participant — profile is hydrated separately via the cache helper
-    // so we don't depend on a PostgREST FK relationship.
-    const { data: rawPart } = await supabase
-      .from("session_participants")
-      .select("id, user_id, status")
-      .eq("id", participantId)
-      .eq("session_id", data.session_id)
-      .maybeSingle();
-    if (!rawPart) throw new Error("Participant not found in this session");
-    const part = await attachProfile(supabase, rawPart);
-    if (part.status === "attended") {
-      return { ok: true, already: true, participant: part };
-    }
-
-    // Unified guardrail — same predicate that gates session chat. Catches
-    // waitlist, pending payments, and "no payment row" in one place so QR
-    // scanning and chat posting can never disagree.
-    const { data: unlocked } = await supabase.rpc("is_session_unlocked", {
-      _session_id: data.session_id,
-      _user_id: part.user_id,
+    const result = await runScan(supabase, userId, data.session_id, data.payload);
+    await writeAudit(supabase, {
+      session_id: data.session_id,
+      scanner_id: userId,
+      reason: result.reason,
+      source: data.source ?? "camera",
+      participant_id: result.participant_id ?? null,
+      payload_excerpt: data.payload,
+      message: result.message ?? null,
     });
-    if (!unlocked) {
-      throw new Error("Participant is not unlocked for this session yet");
+    if (!result.ok) {
+      // Preserve the existing throwing contract so the scanner UI can keep
+      // its classifyError mapping.
+      throw new Error(result.message ?? "Scan failed");
     }
-
-    const { error } = await supabase
-      .from("session_participants")
-      .update({ status: "attended" })
-      .eq("id", participantId);
-    if (error) throw new Error(error.message);
-
-    return { ok: true, already: false, participant: part };
+    return {
+      ok: true,
+      already: !!result.already,
+      participant: result.participant,
+    };
   });
 
 /**
