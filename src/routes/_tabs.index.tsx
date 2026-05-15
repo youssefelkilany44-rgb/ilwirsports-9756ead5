@@ -46,6 +46,7 @@ import {
   ShoppingBag,
   AlertTriangle,
   Sliders,
+  Radar,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_tabs/")({
