@@ -593,7 +593,7 @@ export function SessionInvitesSection({
                         icon={pulseId === inv.id ? Check : Copy}
                       />
                       <ActionBtn
-                        onClick={() => shareWhatsApp(inv)}
+                        onClick={() => openSharePreview(inv)}
                         label="WhatsApp"
                         tone="whatsapp"
                         icon={Share2}
