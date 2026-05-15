@@ -258,11 +258,15 @@ export function SessionInvitesSection({
       });
       const url = inviteUrl(inv.token);
       const { full } = buildAiInviteText(session ?? {}, url, hashStr(inv.token ?? inv.id));
-      try {
-        await navigator.clipboard.writeText(full);
-        toast.success("Invite copied — ready to share");
-      } catch {
-        toast.success("Invite created");
+      const ok = await copyTextWithFallback(full);
+      if (ok) {
+        toast.success("Invite copied — ready to share", {
+          description: "AI caption + deep link are on your clipboard.",
+        });
+      } else {
+        toast.success("Invite created", {
+          description: "Tap Copy to retry copying the invitation text.",
+        });
       }
       flashPulse(inv.id);
       refetch();
