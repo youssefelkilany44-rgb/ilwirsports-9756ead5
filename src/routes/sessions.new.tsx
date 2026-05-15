@@ -1,5 +1,6 @@
 import { createFileRoute, redirect, useNavigate, useRouter, Link } from "@tanstack/react-router";
 import { ALLOWED_SPORTS, SPORT_META, getSportMeta } from "@/lib/allowed-sports";
+import { useApp } from "@/lib/store";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
