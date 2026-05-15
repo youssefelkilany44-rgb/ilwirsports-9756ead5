@@ -27,6 +27,7 @@ import {
   type VenueRow,
 } from "@/lib/venues-utils";
 import { toast } from "sonner";
+import { track } from "@/lib/analytics";
 
 export type SelectedVenue = {
   id: string | null; // null when manually entered without server insert
