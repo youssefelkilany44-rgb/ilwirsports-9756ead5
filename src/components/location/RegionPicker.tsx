@@ -2,15 +2,17 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Search, Globe2, Check } from "lucide-react";
+import { MapPin, Search, Globe2, Check, Info } from "lucide-react";
 import {
   flagEmoji,
   COUNTRY_NAMES,
   type Region,
+  type LocationSource,
 } from "@/lib/location";
 import { listCountriesFn } from "@/lib/location.functions";
 import { useRegionContext } from "@/lib/region-context";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -22,6 +24,32 @@ function useReducedMotion() {
     typeof window !== "undefined" &&
     window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   return resolveReducedMotion(mode, !!osReduced);
+}
+
+const SOURCE_LABEL: Record<LocationSource, string> = {
+  user: "Manually selected",
+  saved: "Last selection",
+  gps: "GPS",
+  ip: "Network (IP)",
+  locale: "Device language",
+  timezone: "Device timezone",
+  default: "Default fallback",
+};
+
+const SOURCE_BADGE: Record<LocationSource, string> = {
+  user: "Saved",
+  saved: "Saved",
+  gps: "GPS",
+  ip: "IP",
+  locale: "Locale",
+  timezone: "TZ",
+  default: "Default",
+};
+
+function confidenceTone(c: Region["confidence"]) {
+  if (c === "high") return "text-emerald";
+  if (c === "medium") return "text-pearl";
+  return "text-amber-300";
 }
 
 /**
@@ -37,22 +65,51 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
     onChange?.(region);
   }, [region, onChange]);
 
+  const tooltip = `${SOURCE_LABEL[region.source]} · ${region.confidence} confidence`;
+
   return (
     <>
-      <motion.button
-        type="button"
-        whileTap={reduced ? undefined : { scale: 0.96 }}
-        onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-2 rounded-full border border-[var(--border-active-emerald)] bg-[var(--surface-glass)] px-3 py-1.5 text-[11px] font-semibold text-pearl shadow-depth-1 backdrop-blur-xl transition-colors hover:bg-emerald/10"
-        aria-label={`Region: ${region.countryName ?? region.country}. Tap to change.`}
-      >
-        <span aria-hidden className="text-base leading-none">{flagEmoji(region.country)}</span>
-        <span className="hidden sm:inline">{region.countryName ?? region.country}</span>
-        <span className="sm:hidden">{region.country}</span>
-        <span className="ml-0.5 text-[9px] uppercase tracking-[0.2em] text-mist">
-          Change
-        </span>
-      </motion.button>
+      <TooltipProvider delayDuration={200}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <motion.button
+              type="button"
+              whileTap={reduced ? undefined : { scale: 0.96 }}
+              onClick={() => setOpen(true)}
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--border-active-emerald)] bg-[var(--surface-glass)] px-3 py-1.5 text-[11px] font-semibold text-pearl shadow-depth-1 backdrop-blur-xl transition-colors hover:bg-emerald/10"
+              aria-label={`Region: ${region.countryName ?? region.country} (${tooltip}). Tap to change.`}
+              data-source={region.source}
+              data-confidence={region.confidence}
+            >
+              <span aria-hidden className="text-base leading-none">{flagEmoji(region.country)}</span>
+              <span className="hidden sm:inline">{region.countryName ?? region.country}</span>
+              <span className="sm:hidden">{region.country}</span>
+              <span
+                className={
+                  "ml-0.5 rounded-full border border-border/60 bg-card/40 px-1.5 py-[1px] text-[8.5px] uppercase tracking-[0.18em] " +
+                  confidenceTone(region.confidence)
+                }
+              >
+                {SOURCE_BADGE[region.source]}
+              </span>
+              <Info className="h-3 w-3 text-mist" aria-hidden />
+            </motion.button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="max-w-[220px] text-xs">
+            <p className="font-semibold text-pearl">
+              {region.countryName ?? region.country}
+              {region.city ? ` · ${region.city}` : ""}
+            </p>
+            <p className="mt-0.5 text-mist">
+              Source: <span className="text-pearl">{SOURCE_LABEL[region.source]}</span>
+            </p>
+            <p className="text-mist">
+              Confidence: <span className={confidenceTone(region.confidence)}>{region.confidence}</span>
+            </p>
+            <p className="mt-1 text-mist">Tap to change region.</p>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
 
       <RegionPickerSheet
         open={open}

@@ -1,25 +1,73 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MapPin, X, Globe2 } from "lucide-react";
 import { useRegionContext } from "@/lib/region-context";
 import { flagEmoji } from "@/lib/location";
 import { RegionPicker } from "./RegionPicker";
+import { track } from "@/lib/analytics";
 
 /**
  * Inline, dismissible prompt shown only when the resolver fell back to
  * the default region (low confidence) and the user has not yet picked
- * one themselves. Tapping "Choose region" opens the standard RegionPicker
- * sheet so the manual choice flow is identical everywhere.
+ * one themselves. Tapping the embedded RegionPicker chip opens the
+ * standard picker sheet so the manual choice flow is identical everywhere.
+ *
+ * Lifecycle analytics:
+ *   - location.confirm_prompt.shown          (on mount/visible)
+ *   - location.confirm_prompt.picker_opened  (capture-phase click on chip)
+ *   - location.confirm_prompt.dismissed      (X or "Use {country}")
+ *
+ * Each event carries the resolver `source` and `confidence` so funnel
+ * dashboards can correlate dismissal vs which signal failed.
  */
 export function LocationConfirmPrompt({ className }: { className?: string }) {
   const { region, needsConfirmation, dismissConfirmation } = useRegionContext();
   const [hidden, setHidden] = useState(false);
+  const shownKeyRef = useRef<string | null>(null);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+
+  // Track shown — once per (source, country) pair while the prompt is visible.
+  useEffect(() => {
+    if (!needsConfirmation || hidden) return;
+    const key = `${region.source}::${region.country}`;
+    if (shownKeyRef.current === key) return;
+    shownKeyRef.current = key;
+    track("location.confirm_prompt.shown", {
+      source: region.source,
+      confidence: region.confidence,
+      country: region.country,
+    });
+  }, [needsConfirmation, hidden, region]);
 
   if (!needsConfirmation || hidden) return null;
+
+  // Capture-phase click handler so we can detect a picker-open even though the
+  // RegionPicker button manages its own state internally.
+  const handlePickerCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    const btn = (e.target as HTMLElement).closest("button[data-source]");
+    if (!btn) return;
+    track("location.confirm_prompt.picker_opened", {
+      source: region.source,
+      confidence: region.confidence,
+      country: region.country,
+    });
+  };
+
+  const dismiss = (reason: "close" | "keep") => {
+    track("location.confirm_prompt.dismissed", {
+      reason,
+      source: region.source,
+      confidence: region.confidence,
+      country: region.country,
+    });
+    dismissConfirmation();
+    setHidden(true);
+  };
 
   return (
     <AnimatePresence>
       <motion.div
+        ref={wrapperRef}
         layout
         initial={{ opacity: 0, y: -6 }}
         animate={{ opacity: 1, y: 0 }}
@@ -43,16 +91,16 @@ export function LocationConfirmPrompt({ className }: { className?: string }) {
               <span className="font-mono">{flagEmoji(region.country)} {region.countryName ?? region.country}</span>
               {" "}— change it so venues and sessions match your area.
             </p>
-            <div className="mt-2 flex items-center gap-2">
+            <div
+              className="mt-2 flex items-center gap-2"
+              onClickCapture={handlePickerCapture}
+            >
               <div className="[&>button]:!h-8">
                 <RegionPicker />
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  dismissConfirmation();
-                  setHidden(true);
-                }}
+                onClick={() => dismiss("keep")}
                 className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-mist hover:text-pearl"
               >
                 Use {region.country}
@@ -61,10 +109,7 @@ export function LocationConfirmPrompt({ className }: { className?: string }) {
           </div>
           <button
             type="button"
-            onClick={() => {
-              dismissConfirmation();
-              setHidden(true);
-            }}
+            onClick={() => dismiss("close")}
             aria-label="Dismiss"
             className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-mist hover:bg-white/5 hover:text-pearl"
           >

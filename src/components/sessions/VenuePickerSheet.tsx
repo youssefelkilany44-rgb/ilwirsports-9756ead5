@@ -27,6 +27,7 @@ import {
   type VenueRow,
 } from "@/lib/venues-utils";
 import { toast } from "sonner";
+import { track } from "@/lib/analytics";
 
 export type SelectedVenue = {
   id: string | null; // null when manually entered without server insert
@@ -113,6 +114,25 @@ export function VenuePickerSheet({
   });
 
   const venues: VenueRow[] = data?.venues ?? [];
+
+  // Track region-fallback events: when the backend had to drop the country
+  // filter to return any venues at all, surface it for funnel analysis.
+  const lastFallbackKey = useRef<string | null>(null);
+  useEffect(() => {
+    const meta = (data as any)?.meta;
+    if (!meta?.regionFallback) return;
+    const key = `${meta.requestedCountry ?? ""}::${meta.sportId ?? ""}::${debouncedQ}`;
+    if (lastFallbackKey.current === key) return;
+    lastFallbackKey.current = key;
+    track("venues.region_fallback", {
+      country: meta.requestedCountry,
+      city: meta.requestedCity,
+      sport_id: meta.sportId,
+      query: debouncedQ || null,
+      primary_count: meta.primaryCount,
+      fallback_count: meta.fallbackCount,
+    });
+  }, [data, debouncedQ]);
   const recentsForSport = useMemo(
     () => getRecentsForSport(recents, sportSlug).slice(0, 5),
     [recents, sportSlug],
