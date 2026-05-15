@@ -1,15 +1,26 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Loader2, Share2, X, Download, Copy, Check } from "lucide-react";
+import {
+  Loader2,
+  Share2,
+  X,
+  Download,
+  Copy,
+  Check,
+  RefreshCw,
+  AlertTriangle,
+  ImageOff,
+} from "lucide-react";
 import {
   getCachedInviteImage,
+  clearInviteImageCache,
   type InviteImageInput,
 } from "@/lib/invite-image";
 
 type Props = {
   open: boolean;
   onClose: () => void;
-  onConfirm: (blob: Blob) => void;
+  onConfirm: (blob: Blob | null, caption: string) => void;
   input: InviteImageInput;
   caption: string;
   desktop?: boolean;
@@ -27,27 +38,63 @@ export function InviteSharePreviewModal({
   const [blob, setBlob] = useState<Blob | null>(null);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [skipImage, setSkipImage] = useState(false);
+  const [editedCaption, setEditedCaption] = useState(caption);
+  const [attempt, setAttempt] = useState(0);
+  const initialCaptionRef = useRef(caption);
 
+  // Reset state whenever the modal opens for a new invite.
   useEffect(() => {
     if (!open) return;
+    initialCaptionRef.current = caption;
+    setEditedCaption(caption);
+    setSkipImage(false);
+    setError(null);
+    setBlob(null);
+    setPreviewUrl(null);
+    setAttempt((a) => a + 1);
+  }, [open, caption]);
+
+  // Generate / load image whenever attempt counter or input changes.
+  useEffect(() => {
+    if (!open || skipImage) return;
     let cancelled = false;
     setLoading(true);
+    setError(null);
     getCachedInviteImage(input)
       .then((res) => {
         if (cancelled) return;
         setBlob(res.blob);
         setPreviewUrl(res.objectUrl);
       })
-      .catch(() => {})
-      .finally(() => !cancelled && setLoading(false));
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        setError(
+          e instanceof Error
+            ? e.message
+            : "Couldn't generate the invite image",
+        );
+        setBlob(null);
+        setPreviewUrl(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [open, input]);
+  }, [open, input, attempt, skipImage]);
+
+  function retry() {
+    clearInviteImageCache();
+    setSkipImage(false);
+    setAttempt((a) => a + 1);
+  }
 
   async function copyCaption() {
     try {
-      await navigator.clipboard.writeText(caption);
+      await navigator.clipboard.writeText(editedCaption);
       setCopied(true);
       setTimeout(() => setCopied(false), 1400);
     } catch {}
@@ -64,6 +111,8 @@ export function InviteSharePreviewModal({
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
+
+  const canShare = !loading && (skipImage || !!blob);
 
   return (
     <AnimatePresence>
@@ -89,7 +138,7 @@ export function InviteSharePreviewModal({
                   Preview Invite
                 </p>
                 <p className="text-[11px] text-mist">
-                  Confirm before sharing on WhatsApp
+                  Tweak the caption, then share on WhatsApp
                 </p>
               </div>
               <button
@@ -102,21 +151,81 @@ export function InviteSharePreviewModal({
             </div>
 
             <div className="relative mx-auto aspect-[9/16] w-full max-w-[260px] overflow-hidden rounded-2xl border border-emerald-core/30 bg-black">
-              {loading || !previewUrl ? (
+              {skipImage ? (
+                <div className="absolute inset-0 grid place-items-center gap-2 p-3 text-center text-mist">
+                  <ImageOff className="h-6 w-6 text-mist" />
+                  <p className="text-[11px] uppercase tracking-[0.2em]">
+                    Sharing without image
+                  </p>
+                  <button
+                    onClick={retry}
+                    className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-core/50 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
+                  >
+                    <RefreshCw className="h-3 w-3" /> Try image again
+                  </button>
+                </div>
+              ) : loading ? (
                 <div className="absolute inset-0 grid place-items-center text-emerald-glow">
                   <Loader2 className="h-6 w-6 animate-spin" />
                 </div>
-              ) : (
+              ) : error ? (
+                <div className="absolute inset-0 grid place-items-center gap-2 p-3 text-center">
+                  <AlertTriangle className="h-6 w-6 text-rose-300" />
+                  <p className="text-[11px] font-semibold text-rose-200">
+                    Image failed to load
+                  </p>
+                  <p className="text-[10px] text-mist line-clamp-2">{error}</p>
+                  <div className="mt-1 flex gap-1.5">
+                    <button
+                      onClick={retry}
+                      className="inline-flex items-center gap-1 rounded-full border border-emerald-core/50 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
+                    >
+                      <RefreshCw className="h-3 w-3" /> Retry
+                    </button>
+                    <button
+                      onClick={() => setSkipImage(true)}
+                      className="rounded-full border border-border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-mist hover:text-pearl"
+                    >
+                      Share text only
+                    </button>
+                  </div>
+                </div>
+              ) : previewUrl ? (
                 <img
                   src={previewUrl}
                   alt="Invite preview"
                   className="h-full w-full object-cover"
+                  onError={() =>
+                    setError("Preview image dropped — tap retry")
+                  }
                 />
-              )}
+              ) : null}
             </div>
 
-            <div className="mt-3 max-h-24 overflow-y-auto rounded-xl border border-border/70 bg-black/30 p-2.5 text-[11px] leading-snug text-pearl/90 whitespace-pre-wrap">
-              {caption}
+            <div className="mt-3">
+              <div className="mb-1 flex items-center justify-between">
+                <label
+                  htmlFor="invite-caption-edit"
+                  className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+                >
+                  Caption
+                </label>
+                {editedCaption !== initialCaptionRef.current && (
+                  <button
+                    onClick={() => setEditedCaption(initialCaptionRef.current)}
+                    className="text-[10px] uppercase tracking-[0.18em] text-mist hover:text-pearl"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+              <textarea
+                id="invite-caption-edit"
+                value={editedCaption}
+                onChange={(e) => setEditedCaption(e.target.value)}
+                rows={5}
+                className="max-h-40 w-full resize-y rounded-xl border border-border/70 bg-black/40 p-2.5 text-[11px] leading-snug text-pearl/90 outline-none focus:border-emerald-core/50"
+              />
             </div>
 
             {desktop && (
@@ -145,12 +254,12 @@ export function InviteSharePreviewModal({
 
             <motion.button
               whileTap={{ scale: 0.96 }}
-              disabled={!blob}
-              onClick={() => blob && onConfirm(blob)}
+              disabled={!canShare}
+              onClick={() => onConfirm(skipImage ? null : blob, editedCaption)}
               className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#25D366]/60 bg-gradient-to-r from-[#25D366]/25 to-emerald-core/20 text-[12px] font-black uppercase tracking-[0.22em] text-[#7CE7A3] shadow-[0_0_24px_-6px_rgba(37,211,102,0.7)] disabled:opacity-50"
             >
               <Share2 className="h-4 w-4" />
-              Share on WhatsApp
+              {skipImage ? "Share text on WhatsApp" : "Share on WhatsApp"}
             </motion.button>
           </motion.div>
         </motion.div>
