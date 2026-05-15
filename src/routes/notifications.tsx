@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, BellOff, Inbox } from "lucide-react";
+import { ArrowLeft, BellOff, Inbox, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { listMyAccessRequests } from "@/lib/sessions.functions";
 import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionAccessRequestsSection";
@@ -17,8 +17,9 @@ export const Route = createFileRoute("/notifications")({
 });
 
 function NotificationsPage() {
+  const qc = useQueryClient();
   const listFn = useServerFn(listMyAccessRequests);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ["my-access-requests"],
     queryFn: async () => {
       try {
@@ -51,12 +52,22 @@ function NotificationsPage() {
           <p className="max-w-xs text-sm text-mist">
             Updates on your session access requests, invites and activity will appear here.
           </p>
-          <Link
-            to="/sessions"
-            className="mt-2 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-pearl"
-          >
-            <Inbox className="h-3.5 w-3.5" /> Browse sessions
-          </Link>
+          <div className="mt-2 flex items-center gap-2">
+            <button
+              onClick={() => refetch()}
+              disabled={isRefetching}
+              className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-pearl transition hover:bg-card/80 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isRefetching ? "animate-spin" : ""}`} />
+              Refresh requests
+            </button>
+            <Link
+              to="/sessions"
+              className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-pearl"
+            >
+              <Inbox className="h-3.5 w-3.5" /> Browse sessions
+            </Link>
+          </div>
         </div>
       ) : (
         <MySessionAccessRequestsSection />
