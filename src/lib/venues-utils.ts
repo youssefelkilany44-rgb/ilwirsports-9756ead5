@@ -1,0 +1,150 @@
+// Pure helpers for venue picking — used in components AND unit tests.
+// Keep DOM/server free.
+
+export type VenueRow = {
+  id: string;
+  name: string;
+  slug: string;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  lat: number | null;
+  lng: number | null;
+  indoor: boolean;
+  popularity_score: number;
+  image_url: string | null;
+  source: "seed" | "host";
+  sport_slugs: string[];
+  /** Distance in km from caller geo, when provided. */
+  distance_km?: number | null;
+};
+
+export type RecentVenue = {
+  id: string;
+  name: string;
+  city: string | null;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  sport_slugs: string[];
+  saved_at: number;
+};
+
+const RECENT_KEY = "ilwir.venues.recent.v1";
+const RECENT_CAP = 5;
+
+export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const R = 6371;
+  const toRad = (n: number) => (n * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const lat1 = toRad(a.lat);
+  const lat2 = toRad(b.lat);
+  const x =
+    Math.sin(dLat / 2) ** 2 + Math.sin(dLng / 2) ** 2 * Math.cos(lat1) * Math.cos(lat2);
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+
+/** Strict sport filter — never returns a venue that doesn't list this sport. */
+export function filterVenuesForSport(rows: VenueRow[], sportSlug: string | null | undefined) {
+  if (!sportSlug) return rows;
+  const s = sportSlug.toLowerCase();
+  return rows.filter((v) => v.sport_slugs.includes(s));
+}
+
+/** Substring match across name + city + state + sport tags. */
+export function searchVenues(rows: VenueRow[], query: string) {
+  const q = query.trim().toLowerCase();
+  if (!q) return rows;
+  return rows.filter((v) => {
+    const hay = [
+      v.name,
+      v.city ?? "",
+      v.state ?? "",
+      v.address ?? "",
+      ...v.sport_slugs,
+    ]
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+/** Sort: distance asc when geo, otherwise popularity desc then name. */
+export function rankVenues(
+  rows: VenueRow[],
+  geo: { lat: number; lng: number } | null,
+): VenueRow[] {
+  const enriched = rows.map((v) => {
+    if (geo && v.lat != null && v.lng != null) {
+      return { ...v, distance_km: haversineKm(geo, { lat: v.lat, lng: v.lng }) };
+    }
+    return { ...v, distance_km: null as number | null };
+  });
+  if (geo) {
+    return enriched.sort((a, b) => {
+      const da = a.distance_km ?? Number.POSITIVE_INFINITY;
+      const db = b.distance_km ?? Number.POSITIVE_INFINITY;
+      if (da !== db) return da - db;
+      return (b.popularity_score ?? 0) - (a.popularity_score ?? 0);
+    });
+  }
+  return enriched.sort((a, b) => {
+    const pop = (b.popularity_score ?? 0) - (a.popularity_score ?? 0);
+    if (pop !== 0) return pop;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+export function isVenueCompatibleWithSport(
+  v: { sport_slugs: string[] } | null | undefined,
+  sportSlug: string | null | undefined,
+) {
+  if (!v || !sportSlug) return false;
+  return v.sport_slugs.includes(sportSlug.toLowerCase());
+}
+
+// ───────── Recents (localStorage) ─────────
+
+export function loadRecentVenues(): RecentVenue[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((v: any) => v && typeof v.id === "string").slice(0, RECENT_CAP);
+  } catch {
+    return [];
+  }
+}
+
+export function pushRecentVenue(v: RecentVenue, current?: RecentVenue[]): RecentVenue[] {
+  const existing = current ?? loadRecentVenues();
+  const next = [{ ...v, saved_at: Date.now() }, ...existing.filter((x) => x.id !== v.id)].slice(
+    0,
+    RECENT_CAP,
+  );
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    } catch {}
+  }
+  return next;
+}
+
+export function getRecentsForSport(
+  recents: RecentVenue[],
+  sportSlug: string | null | undefined,
+): RecentVenue[] {
+  if (!sportSlug) return recents;
+  const s = sportSlug.toLowerCase();
+  return recents.filter((v) => v.sport_slugs.includes(s));
+}
+
+export function formatDistance(km: number | null | undefined) {
+  if (km == null || !Number.isFinite(km)) return null;
+  if (km < 1) return `${Math.round(km * 1000)} m`;
+  if (km < 10) return `${km.toFixed(1)} km`;
+  return `${Math.round(km)} km`;
+}
