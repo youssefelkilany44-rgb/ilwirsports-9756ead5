@@ -25,10 +25,15 @@ export function useSessionMotivations(sessions: MotivationSession[]) {
     enabled: sessions.length > 0,
     staleTime: 60 * 60 * 1000,
     gcTime: 2 * 60 * 60 * 1000,
+    retry: false,
+    refetchOnWindowFocus: false,
     queryFn: async () => {
       try {
-        return await fn({ data: { sessions } });
-      } catch {
+        const res = await fn({ data: { sessions } });
+        return res ?? { labels: {} as Record<string, string> };
+      } catch (e) {
+        // Never let auth/middleware Response throws bubble — labels are pure cosmetic.
+        try { console.warn("[motivations] falling back:", e); } catch {}
         return { labels: {} as Record<string, string> };
       }
     },
