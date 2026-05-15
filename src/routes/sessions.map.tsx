@@ -356,58 +356,14 @@ function SessionsMapPage() {
         )}
       </div>
 
-      {/* Floating mini card on pin tap — entire card taps through to detail */}
-      <AnimatePresence>
-        {selected && (
-          <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.97 }}
-            transition={transitions.springSoft}
-            className="absolute left-1/2 top-1/2 z-20 w-[280px] -translate-x-1/2 -translate-y-[140%]"
-          >
-            <div className="relative rounded-2xl bg-[var(--surface-glass)] p-4 backdrop-blur-2xl hairline-soft shadow-[0_24px_60px_-20px_rgba(0,0,0,0.7)]">
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="absolute right-2 top-2 z-10 grid h-7 w-7 place-items-center rounded-full text-mist hover:text-pearl"
-                aria-label="Close"
-              >
-                <XIcon className="h-3.5 w-3.5" />
-              </button>
-              <Link
-                to="/sessions/$sessionId"
-                params={{ sessionId: selected.id }}
-                aria-label={`Open ${selected.title}`}
-                className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow rounded-xl"
-              >
-                <p className="pr-6 font-display text-base font-semibold text-pearl">
-                  {selected.title}
-                </p>
-                <p className="mt-0.5 text-[11px] uppercase tracking-[0.16em] text-emerald-glow">
-                  {selected.sports?.name ?? selected.sport_name ?? "Session"}
-                </p>
-                <div className="mt-3 flex items-center gap-3 text-[11px] text-mist">
-                  <span className="inline-flex items-center gap-1">
-                    <Users2 className="h-3 w-3" />
-                    {selected.joined_count ?? 0}/{selected.capacity ?? "—"}
-                  </span>
-                  {selected.distance_km != null && (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3 w-3" />
-                      {selected.distance_km.toFixed(1)} km
-                    </span>
-                  )}
-                  <span>{formatTime(selected.start_at)}</span>
-                </div>
-                <span className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-emerald-sm">
-                  View session <ChevronRight className="h-3 w-3" />
-                </span>
-              </Link>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Premium preview sheet for tapped marker */}
+      <SelectedSessionSheet
+        session={selected}
+        geo={geo.lat != null && geo.lng != null ? { lat: geo.lat, lng: geo.lng } : null}
+        radiusKm={radiusKm}
+        currentUserId={user?.id ?? null}
+        onClose={() => setSelected(null)}
+      />
 
       {/* Bottom sheet — synced with map filters, infinite scroll, polished states */}
       <BottomSheet
