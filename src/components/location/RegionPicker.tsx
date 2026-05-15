@@ -98,14 +98,11 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
         onSelect={(country, city) => {
           setRegion(country, city);
           if (isAuthenticated) {
-            const persistRegion = setRegionFn;
-            // fire-and-forget; toast on error only
-            const setFn = useServerFnSafely(persistRegion);
-            void setFn({ country, city: city ?? null, currency: COUNTRY_CURRENCY[country] }).catch(
-              (e) => {
-                console.error("[setRegion]", e);
-              },
-            );
+            void persistRegion({
+              data: { country, city: city ?? null, currency: COUNTRY_CURRENCY[country] },
+            }).catch((e) => {
+              console.error("[setRegion]", e);
+            });
           }
           toast.success(`Region set to ${COUNTRY_NAMES[country] ?? country}`, {
             description: city ?? undefined,
