@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_tabs/chats")({
 });
 
 type TopTab = "chats" | "requests";
-type Filter = "all" | "unread" | "read" | "groups";
+type Filter = "all" | "active" | "hosting" | "upcoming" | "ended" | "cancelled" | "blocked" | "history";
 
 type ChatRow = {
   id: string;
@@ -26,6 +26,9 @@ type ChatRow = {
   unread?: number;
   ts?: string | null;
   isGroup?: boolean;
+  isHost?: boolean;
+  lifecycle?: "active" | "upcoming" | "ended" | "cancelled" | "locked" | "blocked";
+  readOnly?: boolean;
 };
 
 function ChatsPage() {
