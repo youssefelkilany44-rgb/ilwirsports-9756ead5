@@ -225,8 +225,8 @@ export function LiveNearYou({
   const xC = useTransform(drift, [0, 1], [-8, 14]);
 
   const linkProps = liveSessionId
-    ? ({ to: "/sessions", search: { highlight: liveSessionId } } as const)
-    : ({ to: "/sessions" } as const);
+    ? ({ to: "/sessions/map", search: { focus: liveSessionId, mode: "discover" } } as const)
+    : ({ to: "/sessions/map", search: { mode: "discover" } } as const);
 
   // Deterministic particle positions (no SSR mismatch).
   const particles = Array.from({ length: 10 }).map((_, i) => ({
