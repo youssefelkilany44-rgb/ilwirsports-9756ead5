@@ -402,12 +402,54 @@ export function SessionInvitesSection({
         toast.success("Invite refreshed");
       }
       refetch();
+      qc.invalidateQueries({ queryKey: ["session-access-state", sessionId] });
     } catch (e: any) {
       toast.error(e.message);
     } finally {
       setActionBusy(null);
     }
   }
+
+  /* ───── Real-time refresh ─────
+   * 1. Subscribe to session_invites changes (revoke/refresh from another tab
+   *    or the host's other device) and invalidate viewer access + list.
+   * 2. Tick-based: when an active invite passes its expires_at, invalidate
+   *    list + access state so the Join CTA updates without a reload.
+   */
+  useEffect(() => {
+    if (!isHost) return;
+    const ch = supabase
+      .channel(`session_invites:${sessionId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "session_invites", filter: `session_id=eq.${sessionId}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ["session-invites", sessionId] });
+          qc.invalidateQueries({ queryKey: ["session-access-state", sessionId] });
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [isHost, sessionId, qc]);
+
+  const lastExpiredRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const justExpired: string[] = [];
+    for (const i of (invites as any[]) ?? []) {
+      if (!i.expires_at || i.revoked_at) continue;
+      const ms = new Date(i.expires_at).getTime() - now;
+      if (ms <= 0 && !lastExpiredRef.current.has(i.id)) {
+        lastExpiredRef.current.add(i.id);
+        justExpired.push(i.id);
+      }
+    }
+    if (justExpired.length) {
+      qc.invalidateQueries({ queryKey: ["session-access-state", sessionId] });
+      qc.invalidateQueries({ queryKey: ["session-invites", sessionId] });
+    }
+  }, [now, invites, qc, sessionId]);
 
   /* ───── Analytics summary ───── */
   const list = invites as any[];
