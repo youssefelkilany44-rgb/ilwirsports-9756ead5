@@ -78,8 +78,36 @@ export const getHomeFeed = createServerFn({ method: "POST" })
     const sessions = sessionsRes.data ?? [];
     const live = sessions.filter((s: any) => new Date(s.start_at).getTime() <= cutoff);
 
+    // Compute joinedCounts for these sessions so the Live-Near-You card and
+    // home rails can size capacity bars / "almost full" chips against real data.
+    const sessionIds = sessions.map((s: any) => s.id).filter(Boolean);
+    const joinedCounts: Record<string, number> = {};
+    if (sessionIds.length > 0) {
+      const { data: parts } = await supabase
+        .from("session_participants")
+        .select("session_id")
+        .in("session_id", sessionIds)
+        .in("status", ["joined", "attended"]);
+      for (const p of parts ?? []) {
+        const sid = (p as any).session_id as string;
+        if (sid) joinedCounts[sid] = (joinedCounts[sid] ?? 0) + 1;
+      }
+    }
+
+    // User discovery prefs (just the radius — the rest is handled in DiscoveryFeed).
+    const { data: prefsRow } = await supabase
+      .from("discovery_prefs")
+      .select("preferred_distance_km")
+      .eq("user_id", userId)
+      .maybeSingle();
+
     return {
       sessions,
+      joinedCounts,
+      preferredDistanceKm:
+        typeof prefsRow?.preferred_distance_km === "number"
+          ? prefsRow.preferred_distance_km
+          : null,
       liveCount: live.length,
       liveSessionId: live[0]?.id ?? null,
       clubs: clubsRes.data ?? [],
