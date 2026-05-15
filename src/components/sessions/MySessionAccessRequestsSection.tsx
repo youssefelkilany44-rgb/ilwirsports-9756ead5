@@ -112,6 +112,7 @@ export function MySessionAccessRequestsSection({
                       <span>· decided {formatRelative(r.decided_at)}</span>
                     )}
                   </div>
+                  <AccessTimeline status={r.status as any} className="mt-2" />
                   {r.message && (
                     <p className="mt-1.5 truncate rounded-lg bg-background/60 px-2 py-1 text-[11px] italic text-pearl/90">
                       “{r.message}”
