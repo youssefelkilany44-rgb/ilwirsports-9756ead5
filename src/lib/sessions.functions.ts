@@ -765,10 +765,17 @@ export const listSessionAccessRequests = createServerFn({ method: "GET" })
     return rows ?? [];
   });
 
-/** Conversion metrics for a Request Approval session. Host-only. */
+/** Conversion metrics for a Request Approval session. Host-only.
+ * Optional range_days narrows the metrics to recent activity and powers the
+ * sparkline series for approved-rate / drop-off-rate over time. */
 export const getSessionAccessStats = createServerFn({ method: "POST" })
-  .inputValidator((d: { session_id: string }) =>
-    z.object({ session_id: z.string().uuid() }).parse(d),
+  .inputValidator((d: { session_id: string; range_days?: number | null }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        range_days: z.number().int().min(1).max(365).optional().nullable(),
+      })
+      .parse(d),
   )
   .handler(async ({ data }) => {
     const empty = {
@@ -779,6 +786,8 @@ export const getSessionAccessStats = createServerFn({ method: "POST" })
       cancelled: 0,
       approved_rate: 0,
       drop_off_rate: 0,
+      range_days: data.range_days ?? null,
+      series: [] as Array<{ day: string; approved_rate: number; drop_off_rate: number; total: number }>,
     };
     const auth = await getCallerSupabase("getSessionAccessStats", { session_id: data.session_id });
     if ("error" in auth) return empty;
@@ -789,10 +798,15 @@ export const getSessionAccessStats = createServerFn({ method: "POST" })
       .eq("id", data.session_id)
       .maybeSingle();
     if (!sess || sess.host_id !== userId) return empty;
-    const { data: rows, error } = await supabase
+    let q = supabase
       .from("session_access_requests")
-      .select("status")
+      .select("status, created_at")
       .eq("session_id", data.session_id);
+    if (data.range_days && data.range_days > 0) {
+      const since = new Date(Date.now() - data.range_days * 24 * 3600 * 1000).toISOString();
+      q = q.gte("created_at", since);
+    }
+    const { data: rows, error } = await q;
     if (error) return empty;
     const counts = { pending: 0, approved: 0, rejected: 0, cancelled: 0 };
     for (const r of rows ?? []) {
@@ -801,12 +815,110 @@ export const getSessionAccessStats = createServerFn({ method: "POST" })
     }
     const total = counts.pending + counts.approved + counts.rejected + counts.cancelled;
     const decided = counts.approved + counts.rejected;
+
+    // Build a daily series across the selected window (default 14 days when "all")
+    // so the sparkline always renders ~10-30 buckets even without an explicit range.
+    const days = data.range_days && data.range_days > 0 ? data.range_days : 14;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const buckets = new Map<string, { approved: number; rejected: number; cancelled: number; pending: number }>();
+    for (let i = days - 1; i >= 0; i -= 1) {
+      const d = new Date(today); d.setDate(d.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      buckets.set(key, { approved: 0, rejected: 0, cancelled: 0, pending: 0 });
+    }
+    for (const r of rows ?? []) {
+      const key = ((r as any).created_at as string).slice(0, 10);
+      const b = buckets.get(key);
+      if (!b) continue;
+      const k = (r as any).status as keyof typeof b;
+      if (k in b) b[k] += 1;
+    }
+    const series = Array.from(buckets.entries()).map(([day, b]) => {
+      const t = b.approved + b.rejected + b.cancelled + b.pending;
+      const dec = b.approved + b.rejected;
+      return {
+        day,
+        approved_rate: dec > 0 ? b.approved / dec : 0,
+        drop_off_rate: t > 0 ? b.cancelled / t : 0,
+        total: t,
+      };
+    });
+
     return {
       total,
       ...counts,
       approved_rate: decided > 0 ? counts.approved / decided : 0,
       drop_off_rate: total > 0 ? counts.cancelled / total : 0,
+      range_days: data.range_days ?? null,
+      series,
     };
+  });
+
+/** Bulk approve or reject every pending access request for a session.
+ * Host-only. Sends a notification per affected requester. */
+export const decideAllPendingSessionAccessRequests = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; decision: "approved" | "rejected" }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        decision: z.enum(["approved", "rejected"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: sess, error: sErr } = await supabase
+      .from("sessions")
+      .select("host_id, title")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (sErr) throw new Error(sErr.message);
+    if (!sess) throw new Error("Session not found");
+    if (sess.host_id !== userId) throw new Error("Only the host can decide access requests");
+
+    const { data: pending, error: pErr } = await supabase
+      .from("session_access_requests")
+      .select("id, user_id")
+      .eq("session_id", data.session_id)
+      .eq("status", "pending");
+    if (pErr) throw new Error(pErr.message);
+    const ids = (pending ?? []).map((r: any) => r.id);
+    if (ids.length === 0) return { ok: true, count: 0 };
+
+    const { error: uErr } = await supabase
+      .from("session_access_requests")
+      .update({
+        status: data.decision,
+        decided_at: new Date().toISOString(),
+        decided_by: userId,
+      })
+      .in("id", ids);
+    if (uErr) throw new Error(uErr.message);
+
+    const { data: hostProf } = await supabase
+      .from("profiles")
+      .select("display_name, username")
+      .eq("id", userId)
+      .maybeSingle();
+    const hostName =
+      (hostProf as any)?.display_name ?? (hostProf as any)?.username ?? "the host";
+    const title =
+      data.decision === "approved"
+        ? `Access approved by ${hostName}`
+        : `Access declined by ${hostName}`;
+    await Promise.all(
+      (pending ?? []).map((r: any) =>
+        supabase.rpc("create_notification", {
+          _user_id: r.user_id,
+          _type: "session_access_decision",
+          _title: title,
+          _body: sess.title ?? "",
+          _link: `/sessions/${data.session_id}`,
+        }),
+      ),
+    );
+    return { ok: true, count: ids.length };
   });
 
 export const decideSessionAccessRequest = createServerFn({ method: "POST" })
