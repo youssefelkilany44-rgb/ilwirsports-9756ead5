@@ -111,6 +111,8 @@ export function SportVenuePicker({
         sportSlug={sportSlug}
         sportLabel={sportLabel}
         geo={geo}
+        country={region.country}
+        city={region.city}
         selectedId={value.venue_id}
         onSelect={handleSelect}
       />
