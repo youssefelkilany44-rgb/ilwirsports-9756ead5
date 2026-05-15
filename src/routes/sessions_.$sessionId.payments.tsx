@@ -624,6 +624,11 @@ function PaymentsConsole() {
                     name: p.profiles?.display_name ?? "Player",
                   })
                 }
+                onBlock={() => moderateUser(p.user_id, "block")}
+                onRemove={() => moderateUser(p.user_id, "remove")}
+                onReinstate={() => moderateUser(p.user_id, "reinstate")}
+                onRevokeQr={() => revokeQrFor(p.user_id)}
+                onConfirmVenue={() => confirmVenueFor(p.user_id)}
               />
             </motion.div>
           ))}
