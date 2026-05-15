@@ -716,36 +716,89 @@ function ChatPage() {
   const diffMs = startMs ? startMs - now : null;
   const countdown = formatCountdown(diffMs);
 
-  // Closing-grace state — derived live from the 1s `now` ticker so the banner
-  // counts down and we can flip the chat closed mid-session.
+  // Closing-grace state — combines DB-driven chat lifecycle with the live
+  // 3h auto-lock window so the banner counts down even before cron runs.
   const endMsLive = sessionMeta.end_at
     ? new Date(sessionMeta.end_at).getTime()
     : startMs
       ? startMs + 3 * 60 * 60 * 1000
       : 0;
+  const unlockUntilMs = sessionMeta.chat_unlocked_until
+    ? new Date(sessionMeta.chat_unlocked_until).getTime()
+    : 0;
+  const autoLockMs = endMsLive > 0 ? endMsLive + CHAT_GRACE_MS : 0;
+  const effectiveCloseAtMs = Math.max(autoLockMs, unlockUntilMs);
+  const isCancelled = sessionMeta.status === "cancelled" || sessionMeta.chat_status === "cancelled";
+  const isHostLocked = sessionMeta.chat_status === "locked" || sessionMeta.chat_read_only;
   const isPastLive =
-    sessionMeta.status === "cancelled" ||
+    isCancelled ||
     sessionMeta.status === "completed" ||
-    (endMsLive > 0 && now > endMsLive);
-  const chatCloseAtMs =
-    isPastLive && endMsLive > 0 ? endMsLive + CHAT_GRACE_MS : null;
+    sessionMeta.chat_status === "ended" ||
+    (effectiveCloseAtMs > 0 && now > effectiveCloseAtMs);
+  const chatCloseAtMs = effectiveCloseAtMs > 0 ? effectiveCloseAtMs : null;
   const graceMsLeft = chatCloseAtMs != null ? chatCloseAtMs - now : null;
-  const inGrace = graceMsLeft != null && graceMsLeft > 0;
-  // Read-only history: session is past AND the 24h grace window has expired.
-  // The transcript stays visible; the composer + reactions + delete actions
-  // are hidden, and a banner explains when the chat closed.
-  const readOnly = isPastLive && !inGrace && chatCloseAtMs != null;
-  const closingReason: "ended" | "cancelled" =
-    sessionMeta.status === "cancelled" ? "cancelled" : "ended";
+  const inGrace = !isCancelled && !isHostLocked && graceMsLeft != null && graceMsLeft > 0 && (endMsLive > 0 && now > endMsLive);
+  const readOnly = isHostLocked || isCancelled || (isPastLive && !inGrace);
+  const closingReason: "ended" | "cancelled" | "locked" =
+    isCancelled ? "cancelled" : sessionMeta.chat_status === "locked" ? "locked" : "ended";
 
-  // Tear down the realtime channel once the grace window expires mid-session
-  // — the chat is now read-only history, so no further updates are expected.
+  // Tear down realtime once locked. Otherwise keep listening so live status
+  // flips (host locks/ends chat) propagate instantly.
   useEffect(() => {
     if (readOnly && channelRef.current) {
       supabase.removeChannel(channelRef.current);
       channelRef.current = null;
     }
   }, [readOnly]);
+
+  // Subscribe to session row changes so chat_status flips propagate instantly.
+  useEffect(() => {
+    if (!sessionId) return;
+    const ch = supabase
+      .channel(`session-lifecycle:${sessionId}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
+        (payload) => {
+          const s: any = payload.new;
+          setSessionMeta((prev) => ({
+            ...prev,
+            status: s.status ?? prev.status,
+            chat_status: s.chat_status ?? prev.chat_status,
+            chat_read_only: !!s.chat_read_only,
+            chat_locked_at: s.chat_locked_at ?? null,
+            chat_archived_at: s.chat_archived_at ?? null,
+            chat_ended_summary: s.chat_ended_summary ?? null,
+            chat_unlocked_until: s.chat_unlocked_until ?? null,
+          }));
+          if (s.chat_status === "locked") toast("Chat locked by host");
+          else if (s.chat_status === "ended") toast("Session chat archived");
+          else if (s.chat_status === "cancelled") toast.error("Session cancelled — chat closed");
+          else if (s.chat_status === "active") toast.success("Chat reopened");
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [sessionId]);
+
+  async function hostLock() {
+    const { error } = await supabase.rpc("host_lock_chat", { _session_id: sessionId });
+    if (error) toast.error(error.message);
+    else toast.success("Chat locked");
+  }
+  async function hostUnlock() {
+    const { error } = await supabase.rpc("host_unlock_chat", { _session_id: sessionId, _extend_minutes: 60 });
+    if (error) toast.error(error.message);
+    else toast.success("Chat reopened for 1h");
+  }
+  async function hostEnd() {
+    if (!confirm("End chat now? Players will only be able to read history.")) return;
+    const { error } = await supabase.rpc("host_end_chat", { _session_id: sessionId });
+    if (error) toast.error(error.message);
+    else toast.success("Chat ended");
+  }
 
   return (
     <div data-tab-accent="chats" className="relative flex min-h-screen flex-col bg-background pb-[calc(var(--bottom-nav-h)+76px)]">
