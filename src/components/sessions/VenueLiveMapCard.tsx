@@ -132,8 +132,6 @@ export function VenueLiveMapCard({
           doubleClickZoom: true,
           boxZoom: false,
           touchZoom: true,
-          tap: true,
-          tapTolerance: 18,
           keyboard: true,
           inertia: true,
           inertiaDeceleration: 2200,
