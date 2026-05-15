@@ -275,3 +275,35 @@ export function SessionAccessRequestsSection({
     </section>
   );
 }
+
+function Stat({
+  label,
+  value,
+  accent = "mist",
+  icon,
+}: {
+  label: string;
+  value: number | string;
+  accent?: "mist" | "emerald" | "gold" | "danger";
+  icon?: React.ReactNode;
+}) {
+  const tone =
+    accent === "emerald"
+      ? "text-emerald-glow"
+      : accent === "gold"
+        ? "text-gold"
+        : accent === "danger"
+          ? "text-destructive"
+          : "text-pearl";
+  return (
+    <div className="flex flex-col items-center justify-center text-center">
+      <span className={`flex items-center gap-1 text-sm font-bold ${tone}`}>
+        {icon}
+        {value}
+      </span>
+      <span className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-mist">
+        {label}
+      </span>
+    </div>
+  );
+}
