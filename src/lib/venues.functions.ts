@@ -8,6 +8,8 @@ const SearchInput = z.object({
   q: z.string().max(120).optional().default(""),
   lat: z.number().nullish(),
   lng: z.number().nullish(),
+  country: z.string().regex(/^[A-Z]{2}$/).nullish(),
+  city: z.string().max(80).nullish(),
   limit: z.number().int().min(1).max(80).optional().default(40),
 });
 
