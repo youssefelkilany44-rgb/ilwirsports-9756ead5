@@ -719,6 +719,35 @@ function PaymentsConsole() {
         />
       )}
 
+      {confirm && (
+        <ModerationConfirmDialog
+          kind={confirm.kind}
+          name={confirm.name}
+          busy={
+            pendingAction ===
+            `${confirm.user_id}:${
+              confirm.kind === "revokeQr"
+                ? "revokeQr"
+                : confirm.kind === "confirmVenue"
+                  ? "confirmVenue"
+                  : confirm.kind
+            }`
+          }
+          onCancel={() => setConfirm(null)}
+          onConfirm={async (reason, notes) => {
+            const c = confirm;
+            if (c.kind === "revokeQr") {
+              await revokeQrFor(c.user_id);
+            } else if (c.kind === "confirmVenue") {
+              await confirmVenueFor(c.user_id);
+            } else {
+              await moderateUser(c.user_id, c.kind, reason ?? "", notes);
+            }
+            setConfirm(null);
+          }}
+        />
+      )}
+
       {auditOpen && (
         <AuditLogDrawer
           rows={(audit as any[]) ?? []}
