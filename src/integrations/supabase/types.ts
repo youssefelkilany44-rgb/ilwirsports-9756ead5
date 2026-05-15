@@ -3423,7 +3423,9 @@ export type Database = {
           barakah_mode: boolean
           favorite_sport_ids: string[]
           preferred_distance_km: number
+          preferred_position: string | null
           preferred_time_bands: string[]
+          session_energy: string
           skill_level: string
           updated_at: string
           user_id: string
@@ -3432,7 +3434,9 @@ export type Database = {
           barakah_mode?: boolean
           favorite_sport_ids?: string[]
           preferred_distance_km?: number
+          preferred_position?: string | null
           preferred_time_bands?: string[]
+          session_energy?: string
           skill_level?: string
           updated_at?: string
           user_id: string
@@ -3441,7 +3445,9 @@ export type Database = {
           barakah_mode?: boolean
           favorite_sport_ids?: string[]
           preferred_distance_km?: number
+          preferred_position?: string | null
           preferred_time_bands?: string[]
+          session_energy?: string
           skill_level?: string
           updated_at?: string
           user_id?: string
