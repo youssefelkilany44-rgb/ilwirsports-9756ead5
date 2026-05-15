@@ -1095,6 +1095,23 @@ function SportTile({
         <span className="mt-0.5 block text-[11px] leading-snug text-mist">
           {sport.desc}
         </span>
+        {/* Hybrid AI insight — appears once selected; tier-aware via getSportInsight. */}
+        <AnimatePresence>
+          {selected && insight && (
+            <motion.span
+              key={insight}
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3 }}
+              className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-gold/30 bg-gold/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-gradient-gold"
+              style={{ textShadow: `0 0 12px ${sport.from}55` }}
+            >
+              <span aria-hidden>✦</span>
+              {insight}
+            </motion.span>
+          )}
+        </AnimatePresence>
       </span>
     </motion.button>
   );
