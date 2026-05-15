@@ -14,6 +14,10 @@ import {
   Users,
   Crown,
   Sparkles,
+  ShieldAlert,
+  Unlock,
+  Pin,
+  MoreVertical,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,7 +50,7 @@ export const Route = createFileRoute("/sessions_/$sessionId/chat")({
  * many milliseconds so players can wrap up. After the grace expires the
  * chat shows a read-only "closed" screen instead.
  */
-const CHAT_GRACE_MS = 24 * 60 * 60 * 1000;
+const CHAT_GRACE_MS = 3 * 60 * 60 * 1000;
 
 function formatGraceCountdown(ms: number): string {
   if (ms <= 0) return "any moment";
@@ -105,7 +109,13 @@ function ChatPage() {
     host_id: string | null;
     participants: number;
     isHost: boolean;
-  }>({ start_at: null, end_at: null, venue_name: null, status: null, host_id: null, participants: 0, isHost: false });
+    chat_status: string;
+    chat_read_only: boolean;
+    chat_locked_at: string | null;
+    chat_archived_at: string | null;
+    chat_ended_summary: { messages?: number; players?: number; peak_hour?: string; closing_line?: string } | null;
+    chat_unlocked_until: string | null;
+  }>({ start_at: null, end_at: null, venue_name: null, status: null, host_id: null, participants: 0, isHost: false, chat_status: "active", chat_read_only: false, chat_locked_at: null, chat_archived_at: null, chat_ended_summary: null, chat_unlocked_until: null });
   const [participantList, setParticipantList] = useState<
     Array<{ user_id: string; display_name: string | null; avatar_url: string | null; isHost: boolean }>
   >([]);
@@ -150,7 +160,7 @@ function ChatPage() {
 
       const { data: s } = await supabase
         .from("sessions")
-        .select("id, title, host_id, start_at, end_at, venue_name, status")
+        .select("id, title, host_id, start_at, end_at, venue_name, status, chat_status, chat_read_only, chat_locked_at, chat_archived_at, chat_ended_summary, chat_unlocked_until")
         .eq("id", sessionId)
         .maybeSingle();
       if (!active) return;
@@ -216,6 +226,12 @@ function ChatPage() {
         host_id: s.host_id ?? null,
         participants: partIds.length,
         isHost: uid === s.host_id,
+        chat_status: (s as any).chat_status ?? "active",
+        chat_read_only: !!(s as any).chat_read_only,
+        chat_locked_at: (s as any).chat_locked_at ?? null,
+        chat_archived_at: (s as any).chat_archived_at ?? null,
+        chat_ended_summary: (s as any).chat_ended_summary ?? null,
+        chat_unlocked_until: (s as any).chat_unlocked_until ?? null,
       });
 
       let canAccess = uid === s.host_id;
@@ -688,11 +704,8 @@ function ChatPage() {
   }
 
   async function softDelete(id: string) {
-    await supabase
-      .from("session_chat_messages")
-      .update({ deleted_at: new Date().toISOString(), body: null, media_url: null })
-      .eq("id", id)
-      .eq("user_id", meId!);
+    const { error } = await supabase.rpc("host_delete_message", { _message_id: id });
+    if (error) toast.error(error.message);
   }
 
   const isLive = sessionMeta.status === "live";
@@ -700,36 +713,89 @@ function ChatPage() {
   const diffMs = startMs ? startMs - now : null;
   const countdown = formatCountdown(diffMs);
 
-  // Closing-grace state — derived live from the 1s `now` ticker so the banner
-  // counts down and we can flip the chat closed mid-session.
+  // Closing-grace state — combines DB-driven chat lifecycle with the live
+  // 3h auto-lock window so the banner counts down even before cron runs.
   const endMsLive = sessionMeta.end_at
     ? new Date(sessionMeta.end_at).getTime()
     : startMs
       ? startMs + 3 * 60 * 60 * 1000
       : 0;
+  const unlockUntilMs = sessionMeta.chat_unlocked_until
+    ? new Date(sessionMeta.chat_unlocked_until).getTime()
+    : 0;
+  const autoLockMs = endMsLive > 0 ? endMsLive + CHAT_GRACE_MS : 0;
+  const effectiveCloseAtMs = Math.max(autoLockMs, unlockUntilMs);
+  const isCancelled = sessionMeta.status === "cancelled" || sessionMeta.chat_status === "cancelled";
+  const isHostLocked = sessionMeta.chat_status === "locked" || sessionMeta.chat_read_only;
   const isPastLive =
-    sessionMeta.status === "cancelled" ||
+    isCancelled ||
     sessionMeta.status === "completed" ||
-    (endMsLive > 0 && now > endMsLive);
-  const chatCloseAtMs =
-    isPastLive && endMsLive > 0 ? endMsLive + CHAT_GRACE_MS : null;
+    sessionMeta.chat_status === "ended" ||
+    (effectiveCloseAtMs > 0 && now > effectiveCloseAtMs);
+  const chatCloseAtMs = effectiveCloseAtMs > 0 ? effectiveCloseAtMs : null;
   const graceMsLeft = chatCloseAtMs != null ? chatCloseAtMs - now : null;
-  const inGrace = graceMsLeft != null && graceMsLeft > 0;
-  // Read-only history: session is past AND the 24h grace window has expired.
-  // The transcript stays visible; the composer + reactions + delete actions
-  // are hidden, and a banner explains when the chat closed.
-  const readOnly = isPastLive && !inGrace && chatCloseAtMs != null;
-  const closingReason: "ended" | "cancelled" =
-    sessionMeta.status === "cancelled" ? "cancelled" : "ended";
+  const inGrace = !isCancelled && !isHostLocked && graceMsLeft != null && graceMsLeft > 0 && (endMsLive > 0 && now > endMsLive);
+  const readOnly = isHostLocked || isCancelled || (isPastLive && !inGrace);
+  const closingReason: "ended" | "cancelled" | "locked" =
+    isCancelled ? "cancelled" : sessionMeta.chat_status === "locked" ? "locked" : "ended";
 
-  // Tear down the realtime channel once the grace window expires mid-session
-  // — the chat is now read-only history, so no further updates are expected.
+  // Tear down realtime once locked. Otherwise keep listening so live status
+  // flips (host locks/ends chat) propagate instantly.
   useEffect(() => {
     if (readOnly && channelRef.current) {
       supabase.removeChannel(channelRef.current);
       channelRef.current = null;
     }
   }, [readOnly]);
+
+  // Subscribe to session row changes so chat_status flips propagate instantly.
+  useEffect(() => {
+    if (!sessionId) return;
+    const ch = supabase
+      .channel(`session-lifecycle:${sessionId}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
+        (payload) => {
+          const s: any = payload.new;
+          setSessionMeta((prev) => ({
+            ...prev,
+            status: s.status ?? prev.status,
+            chat_status: s.chat_status ?? prev.chat_status,
+            chat_read_only: !!s.chat_read_only,
+            chat_locked_at: s.chat_locked_at ?? null,
+            chat_archived_at: s.chat_archived_at ?? null,
+            chat_ended_summary: s.chat_ended_summary ?? null,
+            chat_unlocked_until: s.chat_unlocked_until ?? null,
+          }));
+          if (s.chat_status === "locked") toast("Chat locked by host");
+          else if (s.chat_status === "ended") toast("Session chat archived");
+          else if (s.chat_status === "cancelled") toast.error("Session cancelled — chat closed");
+          else if (s.chat_status === "active") toast.success("Chat reopened");
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [sessionId]);
+
+  async function hostLock() {
+    const { error } = await supabase.rpc("host_lock_chat", { _session_id: sessionId });
+    if (error) toast.error(error.message);
+    else toast.success("Chat locked");
+  }
+  async function hostUnlock() {
+    const { error } = await supabase.rpc("host_unlock_chat", { _session_id: sessionId, _extend_minutes: 60 });
+    if (error) toast.error(error.message);
+    else toast.success("Chat reopened for 1h");
+  }
+  async function hostEnd() {
+    if (!confirm("End chat now? Players will only be able to read history.")) return;
+    const { error } = await supabase.rpc("host_end_chat", { _session_id: sessionId });
+    if (error) toast.error(error.message);
+    else toast.success("Chat ended");
+  }
 
   return (
     <div data-tab-accent="chats" className="relative flex min-h-screen flex-col bg-background pb-[calc(var(--bottom-nav-h)+76px)]">
@@ -925,21 +991,69 @@ function ChatPage() {
         </div>
       ) : (
         <>
-          {readOnly && chatCloseAtMs != null && (
+          {readOnly && (
             <div
               role="status"
               aria-live="polite"
-              className="mx-4 mt-3 flex flex-col gap-0.5 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 text-center"
+              className="mx-4 mt-3 flex flex-col gap-1 rounded-2xl border border-[var(--emerald-core)]/20 bg-gradient-to-br from-[var(--emerald-core)]/[0.06] to-white/[0.02] px-3 py-2.5 text-center shadow-[0_0_30px_-15px_rgba(16,185,129,0.4)]"
             >
-              <span className="inline-flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl">
-                <Lock className="h-3 w-3 text-mist" />
+              <span className="inline-flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl">
+                <Lock className="h-3 w-3 text-[var(--emerald-glow)]" />
                 {closingReason === "cancelled"
-                  ? "Read-only — session cancelled"
-                  : "Read-only — session ended"}
+                  ? "Session cancelled • Chat closed"
+                  : closingReason === "locked"
+                    ? "Chat locked by host"
+                    : "Session ended • Chat archived for squad history"}
               </span>
-              <span className="text-[11px] text-mist">
-                Chat closed at {formatCloseAt(chatCloseAtMs)}. Transcript stays for the squad.
-              </span>
+              {chatCloseAtMs != null && closingReason !== "locked" && (
+                <span className="text-[11px] text-mist">
+                  Closed at {formatCloseAt(chatCloseAtMs)}
+                </span>
+              )}
+              {sessionMeta.chat_ended_summary && (
+                <div className="mt-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] text-mist">
+                  <Sparkles className="mr-1 inline h-3 w-3 text-[var(--gold)]" />
+                  {sessionMeta.chat_ended_summary.players ?? 0} players •{" "}
+                  {sessionMeta.chat_ended_summary.messages ?? 0} messages
+                  {sessionMeta.chat_ended_summary.peak_hour ? (
+                    <> • peak {sessionMeta.chat_ended_summary.peak_hour}</>
+                  ) : null}
+                  {sessionMeta.chat_ended_summary.closing_line && (
+                    <p className="mt-1 italic text-pearl/80">
+                      {sessionMeta.chat_ended_summary.closing_line}
+                    </p>
+                  )}
+                </div>
+              )}
+              {sessionMeta.isHost && (closingReason === "locked" || closingReason === "ended") && (
+                <button
+                  type="button"
+                  onClick={hostUnlock}
+                  className="mx-auto mt-1 inline-flex items-center gap-1.5 rounded-full border border-[var(--emerald-core)]/40 bg-[var(--emerald-core)]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--emerald-glow)] transition hover:bg-[var(--emerald-core)]/20"
+                >
+                  <Unlock className="h-3 w-3" /> Reopen for 1h
+                </button>
+              )}
+            </div>
+          )}
+          {sessionMeta.isHost && !readOnly && (
+            <div className="mx-4 mt-3 flex items-center justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={hostLock}
+                className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition hover:text-pearl"
+                aria-label="Lock chat now"
+              >
+                <Lock className="h-3 w-3" /> Lock
+              </button>
+              <button
+                type="button"
+                onClick={hostEnd}
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--gold)]/30 bg-[var(--gold)]/[0.08] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--gold)] transition hover:bg-[var(--gold)]/[0.14]"
+                aria-label="End chat"
+              >
+                <ShieldAlert className="h-3 w-3" /> End chat
+              </button>
             </div>
           )}
           {inGrace && chatCloseAtMs != null && (
@@ -1055,7 +1169,7 @@ function ChatPage() {
                                 />
                               </div>
                             )}
-                            {mine && !deleted && !readOnly && (
+                            {(mine || sessionMeta.isHost) && !deleted && !readOnly && (
                               <button
                                 type="button"
                                 onClick={() => softDelete(m.id)}

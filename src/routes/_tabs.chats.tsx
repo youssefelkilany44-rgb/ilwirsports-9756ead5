@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_tabs/chats")({
 });
 
 type TopTab = "chats" | "requests";
-type Filter = "all" | "unread" | "read" | "groups";
+type Filter = "all" | "active" | "hosting" | "upcoming" | "ended" | "cancelled" | "blocked" | "history";
 
 type ChatRow = {
   id: string;
@@ -26,6 +26,9 @@ type ChatRow = {
   unread?: number;
   ts?: string | null;
   isGroup?: boolean;
+  isHost?: boolean;
+  lifecycle?: "active" | "upcoming" | "ended" | "cancelled" | "locked" | "blocked";
+  readOnly?: boolean;
 };
 
 function ChatsPage() {
@@ -41,9 +44,15 @@ function ChatsPage() {
 
   const filtered = useMemo(() => {
     let r = rows;
-    if (filter === "unread") r = r.filter((x) => (x.unread ?? 0) > 0);
-    else if (filter === "read") r = r.filter((x) => !(x.unread ?? 0));
-    else if (filter === "groups") r = r.filter((x) => x.isGroup);
+    const lc = (x: ChatRow) => x.lifecycle ?? "active";
+    if (filter === "active") r = r.filter((x) => lc(x) === "active");
+    else if (filter === "hosting") r = r.filter((x) => x.isHost);
+    else if (filter === "upcoming") r = r.filter((x) => lc(x) === "upcoming");
+    else if (filter === "ended") r = r.filter((x) => lc(x) === "ended" || lc(x) === "locked");
+    else if (filter === "cancelled") r = r.filter((x) => lc(x) === "cancelled");
+    else if (filter === "blocked") r = r.filter((x) => lc(x) === "blocked");
+    else if (filter === "history") r = r.filter((x) => ["ended", "cancelled", "locked"].includes(lc(x)));
+    else r = r.filter((x) => !["ended", "cancelled", "locked"].includes(lc(x)));
     if (q.trim()) {
       const n = q.toLowerCase();
       r = r.filter((x) => x.title.toLowerCase().includes(n) || x.preview.toLowerCase().includes(n));
@@ -95,17 +104,17 @@ function ChatsPage() {
         </div>
 
         {tab === "chats" && (
-          <div className="mt-4 flex items-center gap-5 text-sm">
-            {(["all", "unread", "read", "groups"] as Filter[]).map((f) => {
+          <div className="mt-4 flex items-center gap-2 overflow-x-auto pb-1 text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {(["all", "active", "hosting", "upcoming", "ended", "cancelled", "blocked", "history"] as Filter[]).map((f) => {
               const active = filter === f;
               return (
                 <button
                   key={f}
                   onClick={() => setFilter(f)}
                   className={cn(
-                    "capitalize transition-colors",
+                    "shrink-0 capitalize transition-colors rounded-full px-3 py-1",
                     active
-                      ? "rounded-full bg-white/[0.06] px-3 py-1 text-pearl font-semibold"
+                      ? "bg-white/[0.08] text-pearl font-semibold"
                       : "text-mist",
                   )}
                 >

@@ -2156,8 +2156,11 @@ export type Database = {
           body: string | null
           created_at: string
           deleted_at: string | null
+          deleted_by: string | null
           duration_ms: number | null
           id: string
+          is_announcement: boolean
+          is_pinned: boolean
           kind: Database["public"]["Enums"]["chat_kind"]
           media_height: number | null
           media_url: string | null
@@ -2170,8 +2173,11 @@ export type Database = {
           body?: string | null
           created_at?: string
           deleted_at?: string | null
+          deleted_by?: string | null
           duration_ms?: number | null
           id?: string
+          is_announcement?: boolean
+          is_pinned?: boolean
           kind?: Database["public"]["Enums"]["chat_kind"]
           media_height?: number | null
           media_url?: string | null
@@ -2184,8 +2190,11 @@ export type Database = {
           body?: string | null
           created_at?: string
           deleted_at?: string | null
+          deleted_by?: string | null
           duration_ms?: number | null
           id?: string
+          is_announcement?: boolean
+          is_pinned?: boolean
           kind?: Database["public"]["Enums"]["chat_kind"]
           media_height?: number | null
           media_url?: string | null
@@ -2563,6 +2572,12 @@ export type Database = {
         Row: {
           access: string
           capacity: number
+          chat_archived_at: string | null
+          chat_ended_summary: Json | null
+          chat_locked_at: string | null
+          chat_read_only: boolean
+          chat_status: string
+          chat_unlocked_until: string | null
           club_id: string | null
           created_at: string
           currency: string
@@ -2600,6 +2615,12 @@ export type Database = {
         Insert: {
           access?: string
           capacity?: number
+          chat_archived_at?: string | null
+          chat_ended_summary?: Json | null
+          chat_locked_at?: string | null
+          chat_read_only?: boolean
+          chat_status?: string
+          chat_unlocked_until?: string | null
           club_id?: string | null
           created_at?: string
           currency?: string
@@ -2637,6 +2658,12 @@ export type Database = {
         Update: {
           access?: string
           capacity?: number
+          chat_archived_at?: string | null
+          chat_ended_summary?: Json | null
+          chat_locked_at?: string | null
+          chat_read_only?: boolean
+          chat_status?: string
+          chat_unlocked_until?: string | null
           club_id?: string | null
           created_at?: string
           currency?: string
@@ -3780,6 +3807,9 @@ export type Database = {
         Args: { _session_id: string; _user_id: string }
         Returns: Json
       }
+      host_delete_message: { Args: { _message_id: string }; Returns: Json }
+      host_end_chat: { Args: { _session_id: string }; Returns: Json }
+      host_lock_chat: { Args: { _session_id: string }; Returns: Json }
       host_moderate_participant: {
         Args: {
           _action: string
@@ -3789,8 +3819,16 @@ export type Database = {
         }
         Returns: Json
       }
+      host_pin_message: {
+        Args: { _message_id: string; _pin?: boolean }
+        Returns: Json
+      }
       host_revoke_qr: {
         Args: { _session_id: string; _user_id: string }
+        Returns: Json
+      }
+      host_unlock_chat: {
+        Args: { _extend_minutes?: number; _session_id: string }
         Returns: Json
       }
       is_club_admin: {
@@ -3799,6 +3837,10 @@ export type Database = {
       }
       is_club_member: {
         Args: { _club_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_session_chat_open: {
+        Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
       is_session_host: {
@@ -3839,6 +3881,7 @@ export type Database = {
         Returns: string
       }
       process_scheduled_store_publishes: { Args: never; Returns: undefined }
+      process_session_chat_archives: { Args: never; Returns: Json }
       redeem_session_invite: { Args: { _token: string }; Returns: string }
       report_client_error: {
         Args: {
@@ -3855,6 +3898,10 @@ export type Database = {
       }
       rollback_store_version: { Args: { _version_id: string }; Returns: Json }
       send_weekly_plan_reminders: { Args: never; Returns: undefined }
+      session_chat_auto_lock_at: {
+        Args: { _session_id: string }
+        Returns: string
+      }
       verification_stats: {
         Args: { _since: string }
         Returns: {
