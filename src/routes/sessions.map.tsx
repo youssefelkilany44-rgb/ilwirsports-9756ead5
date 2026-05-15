@@ -439,17 +439,20 @@ function Chip({
   active,
   onClick,
   label,
+  ariaLabel,
 }: {
   active?: boolean;
   onClick?: () => void;
   label: string;
+  ariaLabel?: string;
 }) {
   return (
     <button
       onClick={onClick}
       aria-pressed={!!active}
+      aria-label={ariaLabel ?? label}
       className={cn(
-        "shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] backdrop-blur-xl transition active:scale-[0.96]",
+        "shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] backdrop-blur-xl transition active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx",
         active
           ? "bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] text-onyx glow-emerald-sm"
           : "bg-[var(--surface-glass)] text-mist hairline-soft hover:text-pearl",
