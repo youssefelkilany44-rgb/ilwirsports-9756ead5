@@ -194,7 +194,7 @@ function NewSessionPage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("sports")
-        .select("id,name")
+        .select("id,name,slug")
         .in("name", ALLOWED_SPORTS as unknown as string[])
         .order("name");
       return data ?? [];
