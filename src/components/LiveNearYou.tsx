@@ -163,6 +163,12 @@ export function LiveNearYou({
   const cityLabel = city ?? area ?? "your area";
   const radiusKm = preferredDistanceKm ?? 8;
 
+  const facts = React.useMemo(
+    () => computeFacts(sessions, joinedCounts, geo, radiusKm, new Date()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sessions, joinedCounts, lat, lng, radiusKm],
+  );
+
   if (loading) {
     return (
       <div
@@ -193,12 +199,6 @@ export function LiveNearYou({
       </div>
     );
   }
-
-  const facts = React.useMemo(
-    () => computeFacts(sessions, joinedCounts, geo, radiusKm, new Date()),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sessions, joinedCounts, lat, lng, radiusKm],
-  );
 
   const headline = pickHeadline(facts, cityLabel);
   const insight = pickInsight(facts, cityLabel);
