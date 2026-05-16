@@ -1532,6 +1532,7 @@ function PaymentQrUploader({
       <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.24em] text-gold">
         DuitNow QR (shown to players)
       </p>
+      {!value && <UploadGuidanceCard variant="qr" />}
       <input
         ref={inputRef}
         type="file"
