@@ -701,6 +701,7 @@ function PaymentsConsole() {
                 onConfirmVenue={() =>
                   setConfirm({ kind: "confirmVenue", user_id: p.user_id, name: p.profiles?.display_name ?? p.profiles?.username ?? "this participant" })
                 }
+                onQuickReupload={(reason) => act(p.id, "reupload_requested", reason)}
                 pendingAction={pendingAction}
               />
             </motion.div>
