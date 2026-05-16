@@ -44,6 +44,7 @@ import {
   confirmVenuePayment,
 } from "@/lib/payments-flow.functions";
 import { ReceiptModal, getAiBadge, aiBadgeTone } from "@/components/sessions/ReceiptModal";
+import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
 
 export const Route = createFileRoute("/sessions_/$sessionId/payments")({
   beforeLoad: async () => {
