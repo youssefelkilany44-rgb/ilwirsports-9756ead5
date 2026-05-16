@@ -537,6 +537,7 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
     tamper_suspected: !!parsed.tamper_suspected,
     low_confidence,
     confidence: rawConfidence,
+    missing_fields,
     suspicious:
       amount_mismatch ||
       parsed.looks_ai_generated ||
