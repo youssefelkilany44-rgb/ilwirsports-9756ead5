@@ -24,7 +24,6 @@ import {
   Loader2,
 } from "lucide-react";
 import { getPaymentAttemptAudit } from "@/lib/payments-flow.functions";
-import { logQueryError } from "@/lib/query-logger";
 
 type Entry = {
   id: string;
