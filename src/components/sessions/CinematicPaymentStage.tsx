@@ -199,6 +199,14 @@ export function CinematicPaymentStage({
       setStage("done");
       toast.success("Receipt sent — awaiting host approval");
       qc.invalidateQueries({ queryKey: ["my-payment", sessionId] });
+      // Privacy-safe analytics: outcome + image source + device class only.
+      void reportScanAnalytics({
+        session_id: sessionId,
+        payment_id: paymentRowId ?? null,
+        scan_kind: "receipt_ocr",
+        outcome: "success",
+        image_source: inferImageSource({ file }),
+      });
       setTimeout(() => onDone?.(), 1200);
     } catch (e: any) {
       const msg = e?.message ?? "Upload failed";
@@ -206,6 +214,19 @@ export function CinematicPaymentStage({
       toast.error(msg);
       setUploadStep(null);
       setStage("upload");
+      void reportScanAnalytics({
+        session_id: sessionId,
+        scan_kind: "receipt_ocr",
+        outcome: "failed",
+        error_code: /too large/i.test(msg)
+          ? "file_too_large"
+          : /network/i.test(msg)
+            ? "network"
+            : /sign in/i.test(msg)
+              ? "unauthenticated"
+              : "upload_failed",
+        image_source: inferImageSource({ file }),
+      });
     }
   }
 
