@@ -35,6 +35,8 @@ import {
   describeImageRejection,
   sha256OfFile,
 } from "@/lib/payment-image-utils";
+import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
+import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
 
 type Props = {
   sessionId: string;
@@ -273,6 +275,8 @@ export function CinematicPaymentStage({
               </div>
             )}
 
+            <UploadGuidanceCard variant="receipt" />
+
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -292,10 +296,11 @@ export function CinematicPaymentStage({
               } px-5 py-8 text-center`}
             >
               {preview ? (
-                <img
+                <PrivateReceiptImage
                   src={preview}
                   alt="Receipt preview"
-                  className="mx-auto max-h-56 rounded-xl object-contain"
+                  className="mx-auto max-h-56 w-fit rounded-xl"
+                  imgClassName="max-h-56 rounded-xl object-contain"
                 />
               ) : (
                 <div className="mx-auto flex max-w-xs flex-col items-center gap-2">
@@ -313,7 +318,7 @@ export function CinematicPaymentStage({
               <input
                 ref={inputRef}
                 type="file"
-                accept="image/png,image/jpeg,image/jpg"
+                accept="image/png,image/jpeg,image/jpg,image/heic,image/heif"
                 className="hidden"
                 onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
               />
