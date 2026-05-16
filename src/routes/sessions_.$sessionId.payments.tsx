@@ -942,7 +942,14 @@ function PaymentRow({
             className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-card text-emerald-glow"
             aria-label="Preview receipt"
           >
-            <img src={row.receipt_url} alt="" className="h-full w-full object-cover" />
+            <PrivateReceiptImage
+              src={row.receipt_url}
+              alt=""
+              thumbnail
+              bands={false}
+              className="h-full w-full"
+              imgClassName="h-full w-full object-cover"
+            />
           </button>
         )}
       </div>
@@ -1320,11 +1327,11 @@ function ReceiptPreviewModal({
       <div className="flex-1 overflow-auto p-4">
         {row.method === "upload" && row.receipt_url ? (
           <div className="grid min-h-full place-items-center">
-            <img
+            <PrivateReceiptImage
               src={row.receipt_url}
               alt="Receipt"
-              style={{ transform: `scale(${zoom})`, transition: "transform 200ms" }}
               className="max-h-[70vh] origin-center rounded-2xl shadow-2xl"
+              imgClassName="max-h-[70vh] rounded-2xl"
             />
           </div>
         ) : (
