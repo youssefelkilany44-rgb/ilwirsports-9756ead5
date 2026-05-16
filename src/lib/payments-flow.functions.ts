@@ -516,10 +516,11 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
   // reliably read the screenshot — route to manual review with a clear note.
   const rawConfidence =
     typeof parsed.confidence === "number" ? parsed.confidence : null;
-  const missingCritical =
-    parsed.amount_cents == null ||
-    !parsed.receiver_name ||
-    !parsed.txn_id;
+  const missing_fields: string[] = [];
+  if (parsed.amount_cents == null) missing_fields.push("amount");
+  if (!parsed.receiver_name) missing_fields.push("receiver");
+  if (!parsed.txn_id) missing_fields.push("txn_id");
+  const missingCritical = missing_fields.length > 0;
   const low_confidence =
     (rawConfidence != null && rawConfidence < 0.5) || missingCritical;
   if (low_confidence) {
