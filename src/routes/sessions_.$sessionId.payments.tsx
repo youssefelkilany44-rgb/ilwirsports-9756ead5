@@ -839,6 +839,7 @@ function PaymentRow({
   onReinstate,
   onRevokeQr,
   onConfirmVenue,
+  onQuickReupload,
   pendingAction,
 }: {
   row: any;
