@@ -859,6 +859,7 @@ function PaymentRow({
   onReinstate: () => void;
   onRevokeQr: () => void;
   onConfirmVenue: () => void;
+  onQuickReupload: (reason: string) => void;
   pendingAction: string | null;
 }) {
   const profile = row.profiles ?? null;
