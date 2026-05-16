@@ -95,10 +95,14 @@ function CheckoutPage() {
     if (!order) return;
     const lower = file.name.toLowerCase();
     const looksImage =
-      (file.type && file.type.startsWith("image/")) ||
-      /\.(png|jpe?g|webp|heic|heif)$/.test(lower);
+      ((file.type === "image/png" ||
+        file.type === "image/jpeg" ||
+        file.type === "image/jpg" ||
+        file.type === "image/heic" ||
+        file.type === "image/heif") ||
+        /\.(png|jpe?g|heic|heif)$/.test(lower));
     if (!looksImage) {
-      toast.error("Screenshots only — PDFs aren't accepted");
+      toast.error("Screenshots only — PNG, JPG, or HEIC");
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -281,7 +285,7 @@ function CheckoutPage() {
                   </div>
                   <input
                     type="file"
-                    accept="image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif"
+                    accept="image/png,image/jpeg,image/jpg,image/heic,image/heif"
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];

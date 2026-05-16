@@ -9,7 +9,7 @@ export const getReceiptUploadUrl = createServerFn({ method: "POST" })
     z
       .object({
         order_id: z.string().uuid(),
-        ext: z.string().regex(/^(png|jpg|jpeg|webp|pdf)$/i).default("jpg"),
+        ext: z.string().regex(/^(png|jpe?g|heic|heif)$/i).default("jpg"),
       })
       .parse(d),
   )
