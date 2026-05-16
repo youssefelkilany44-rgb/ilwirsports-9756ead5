@@ -126,6 +126,43 @@ export function CinematicPaymentStage({
     ? deriveMissingFields(flags, ocr)
     : [];
 
+  // Privacy-safe analytics: report OCR outcome once per payment attempt
+  // when the async server-side scan finishes (low_confidence, rejected,
+  // unreadable). The synchronous "success" / "failed" upload events are
+  // logged in handleUpload above.
+  const reportedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!paymentRowId) return;
+    if (reportedFor.current === paymentRowId) return;
+    if (ocrStatus !== "done" && status !== "rejected") return;
+    let outcome: "low_confidence" | "rejected" | "unreadable" | null = null;
+    let error_code: string | null = null;
+    if (status === "rejected") {
+      outcome = "rejected";
+      error_code = "host_rejected";
+    } else if (flags?.low_confidence === true) {
+      const missing: string[] = Array.isArray(flags?.missing_fields)
+        ? flags.missing_fields
+        : [];
+      outcome = missing.length > 0 ? "unreadable" : "low_confidence";
+      error_code = missing.length > 0 ? "missing_fields" : "low_confidence";
+    }
+    if (!outcome) return;
+    reportedFor.current = paymentRowId;
+    void reportScanAnalytics({
+      session_id: sessionId,
+      payment_id: paymentRowId,
+      scan_kind: "receipt_ocr",
+      outcome,
+      error_code,
+      confidence:
+        typeof flags?.confidence === "number" ? flags.confidence : null,
+      missing_fields: Array.isArray(flags?.missing_fields)
+        ? flags.missing_fields
+        : null,
+    });
+  }, [paymentRowId, ocrStatus, status, flags, sessionId]);
+
   function pickFile(f: File | null) {
     if (!f) return;
     const reason = describeImageRejection(f);
