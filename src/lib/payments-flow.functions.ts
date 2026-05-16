@@ -618,6 +618,7 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
       _metadata: {
         confidence: rawConfidence,
         missing_critical: missingCritical,
+        missing_fields,
         threshold: 0.5,
       },
     });
