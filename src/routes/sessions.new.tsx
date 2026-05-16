@@ -26,7 +26,9 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createSession } from "@/lib/sessions.functions";
-import { decodeQrFromFile, isAllowedImage } from "@/lib/payment-image-utils";
+import { isAllowedImage } from "@/lib/payment-image-utils";
+import { validatePaymentQr } from "@/lib/qr-validator";
+import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
 import { ShieldCheck } from "lucide-react";
 import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
 import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
@@ -1495,13 +1497,13 @@ function PaymentQrUploader({
     }
     setBusy(true);
     try {
-      // Decode QR client-side BEFORE uploading. Reject anything we can't read.
-      const payload = await decodeQrFromFile(f);
-      if (!payload) {
-        setScanError(
-          "We couldn't read a QR in that image. Try a sharper screenshot of the QR alone.",
-        );
-        toast.error("QR not detected");
+      // Full fraud-aware validation: jsQR decode + image-quality + payload
+      // classification. Only Malaysian payment QRs (EMVCo / DuitNow / bank /
+      // wallet) are accepted; everything else is rejected pre-upload.
+      const result = await validatePaymentQr(f);
+      if (!result.ok) {
+        setScanError(result.reason);
+        toast.error("QR rejected", { description: result.reason });
         return;
       }
       const { data: auth } = await supabase.auth.getUser();
@@ -1517,9 +1519,7 @@ function PaymentQrUploader({
         .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
       if (!signed?.signedUrl) throw new Error("Could not sign upload");
       onChange(signed.signedUrl, true);
-      toast.success("Verified Payment QR", {
-        description: payload.length > 60 ? payload.slice(0, 57) + "…" : payload,
-      });
+      toast.success("Verified Payment QR", { description: result.previewLabel });
     } catch (e: any) {
       toast.error(e.message ?? "Upload failed");
     } finally {
@@ -1532,6 +1532,7 @@ function PaymentQrUploader({
       <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.24em] text-gold">
         DuitNow QR (shown to players)
       </p>
+      {!value && <UploadGuidanceCard variant="qr" />}
       <input
         ref={inputRef}
         type="file"

@@ -35,6 +35,8 @@ import {
   describeImageRejection,
   sha256OfFile,
 } from "@/lib/payment-image-utils";
+import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
+import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
 
 type Props = {
   sessionId: string;
@@ -102,6 +104,8 @@ export function CinematicPaymentStage({
     paymentId ?? (myPay.data as any)?.id;
   const rejectionReason: string | null =
     (myPay.data as any)?.rejection_reason ?? null;
+  const flags: any = (myPay.data as any)?.receipt_flags ?? null;
+  const ocrStatus: string | null = (myPay.data as any)?.receipt_ocr_status ?? null;
   const step = statusToStep(status);
   const showTimeline = !hostMode && !!status;
 
@@ -195,7 +199,10 @@ export function CinematicPaymentStage({
           status={status}
           step={step}
           rejectionReason={rejectionReason}
+          flags={flags}
+          ocrStatus={ocrStatus}
           onRequestRefund={() => setRefundOpen(true)}
+          onReupload={() => setStage("upload")}
         />
       )}
       {hostMode && paymentRowId && (
@@ -273,6 +280,8 @@ export function CinematicPaymentStage({
               </div>
             )}
 
+            <UploadGuidanceCard variant="receipt" />
+
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -292,10 +301,11 @@ export function CinematicPaymentStage({
               } px-5 py-8 text-center`}
             >
               {preview ? (
-                <img
+                <PrivateReceiptImage
                   src={preview}
                   alt="Receipt preview"
-                  className="mx-auto max-h-56 rounded-xl object-contain"
+                  className="mx-auto max-h-56 w-fit rounded-xl"
+                  imgClassName="max-h-56 rounded-xl object-contain"
                 />
               ) : (
                 <div className="mx-auto flex max-w-xs flex-col items-center gap-2">
@@ -313,7 +323,7 @@ export function CinematicPaymentStage({
               <input
                 ref={inputRef}
                 type="file"
-                accept="image/png,image/jpeg,image/jpg"
+                accept="image/png,image/jpeg,image/jpg,image/heic,image/heif"
                 className="hidden"
                 onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
               />
@@ -485,15 +495,26 @@ function StatusTimeline({
   status,
   step,
   rejectionReason,
+  flags,
+  ocrStatus,
   onRequestRefund,
+  onReupload,
 }: {
   status: string;
   step: number;
   rejectionReason: string | null;
+  flags: any;
+  ocrStatus: string | null;
   onRequestRefund: () => void;
+  onReupload: () => void;
 }) {
   const isRejected = status === "rejected";
   const isRefundReq = status === "refund_requested";
+  const isReupload = status === "reupload_requested";
+  const lowConfidence =
+    (status === "pending" || isReupload) &&
+    (flags?.low_confidence === true ||
+      (ocrStatus === "done" && flags && flags.suspicious !== true && flags.confidence != null && flags.confidence < 0.5));
   return (
     <div className="rounded-3xl border border-border bg-gradient-onyx p-4">
       <div className="flex items-center justify-between">
@@ -559,6 +580,44 @@ function StatusTimeline({
             <p className="mt-1 text-[11px] text-mist">
               Refresh and resubmit a clearer receipt below.
             </p>
+          </div>
+        </div>
+      )}
+
+      {isReupload && (
+        <div className="mt-4 flex items-start gap-2 rounded-2xl border border-gold/40 bg-gold/10 p-3">
+          <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+          <div className="flex-1 text-[12px] text-pearl">
+            <p className="font-bold">Host requested a clearer screenshot</p>
+            {rejectionReason && (
+              <p className="mt-1 text-mist">"{rejectionReason}"</p>
+            )}
+            <button
+              onClick={onReupload}
+              className="mt-2 rounded-full bg-gold px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx"
+            >
+              Upload again
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!isRejected && !isReupload && lowConfidence && (
+        <div className="mt-4 flex items-start gap-2 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+          <div className="flex-1 text-[12px] text-pearl">
+            <p className="font-bold">We couldn't read your receipt clearly</p>
+            <p className="mt-1 text-mist">
+              The amount or recipient wasn't readable with confidence. The host
+              has been asked to review — or you can re-upload a sharper
+              screenshot now to speed things up.
+            </p>
+            <button
+              onClick={onReupload}
+              className="mt-2 rounded-full bg-amber-400 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx"
+            >
+              Re-upload clearer screenshot
+            </button>
           </div>
         </div>
       )}
