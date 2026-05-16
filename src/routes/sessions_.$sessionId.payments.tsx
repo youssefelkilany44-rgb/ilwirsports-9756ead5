@@ -65,6 +65,9 @@ type FilterTab =
   | "blocked"
   | "suspicious"
   | "needs_review"
+  | "low_confidence"
+  | "suspicious_qr"
+  | "missing_fields"
   | "venue"
   | "uploads";
 
@@ -355,6 +358,9 @@ function PaymentsConsole() {
       blocked: 0,
       suspicious: 0,
       needs_review: 0,
+      low_confidence: 0,
+      suspicious_qr: 0,
+      missing_fields: 0,
       venue: 0,
       uploads: 0,
     };
@@ -365,6 +371,11 @@ function PaymentsConsole() {
       if (r.moderation_status === "blocked" || r.moderation_status === "removed") c.blocked++;
       if (isSuspicious(r, fee, hashCounts)) c.suspicious++;
       if (r.manual_review_status === "needs_review") c.needs_review++;
+      const flags = r.receipt_flags ?? null;
+      if (flags?.low_confidence) c.low_confidence++;
+      if (flags?.looks_ai_generated || flags?.tamper_suspected) c.suspicious_qr++;
+      if (Array.isArray(flags?.missing_fields) && flags.missing_fields.length > 0)
+        c.missing_fields++;
       if (r.method === "venue") c.venue++;
       if (r.method === "upload") c.uploads++;
     }
@@ -381,6 +392,17 @@ function PaymentsConsole() {
         return r.moderation_status === "blocked" || r.moderation_status === "removed";
       if (filter === "suspicious") return isSuspicious(r, fee, hashCounts);
       if (filter === "needs_review") return r.manual_review_status === "needs_review";
+      if (filter === "low_confidence") return r.receipt_flags?.low_confidence === true;
+      if (filter === "suspicious_qr")
+        return (
+          r.receipt_flags?.looks_ai_generated === true ||
+          r.receipt_flags?.tamper_suspected === true
+        );
+      if (filter === "missing_fields")
+        return (
+          Array.isArray(r.receipt_flags?.missing_fields) &&
+          r.receipt_flags.missing_fields.length > 0
+        );
       if (filter === "venue") return r.method === "venue";
       if (filter === "uploads") return r.method === "upload";
       return true;
@@ -485,6 +507,9 @@ function PaymentsConsole() {
           ["all", "All", counts.all, "mist"],
           ["pending", "Pending", counts.pending, "gold"],
           ["needs_review", "Needs review", counts.needs_review, "destructive"],
+          ["low_confidence", "Low confidence", counts.low_confidence, "gold"],
+          ["missing_fields", "Missing fields", counts.missing_fields, "gold"],
+          ["suspicious_qr", "Suspicious QR", counts.suspicious_qr, "destructive"],
           ["approved", "Approved", counts.approved, "emerald"],
           ["rejected", "Rejected", counts.rejected, "destructive"],
           ["blocked", "Blocked", counts.blocked, "destructive"],
@@ -676,6 +701,7 @@ function PaymentsConsole() {
                 onConfirmVenue={() =>
                   setConfirm({ kind: "confirmVenue", user_id: p.user_id, name: p.profiles?.display_name ?? p.profiles?.username ?? "this participant" })
                 }
+                onQuickReupload={(reason) => act(p.id, "reupload_requested", reason)}
                 pendingAction={pendingAction}
               />
             </motion.div>
@@ -813,6 +839,7 @@ function PaymentRow({
   onReinstate,
   onRevokeQr,
   onConfirmVenue,
+  onQuickReupload,
   pendingAction,
 }: {
   row: any;
@@ -832,6 +859,7 @@ function PaymentRow({
   onReinstate: () => void;
   onRevokeQr: () => void;
   onConfirmVenue: () => void;
+  onQuickReupload: (reason: string) => void;
   pendingAction: string | null;
 }) {
   const profile = row.profiles ?? null;
@@ -1043,6 +1071,13 @@ function PaymentRow({
         </div>
       )}
 
+      {isUpload && isPending && (
+        <QuickReuploadActions
+          flags={flags}
+          onRequest={onQuickReupload}
+        />
+      )}
+
       <div className="mt-3 flex flex-wrap gap-2">
         {isPending && (
           <>
@@ -1195,6 +1230,90 @@ function PaymentRow({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Per-field quick re-upload actions surfaced when an upload was flagged as
+ * low-confidence, missing critical fields, or suspicious (AI/tamper). One
+ * tap sends a pre-written, specific re-upload request to the participant.
+ */
+function QuickReuploadActions({
+  flags,
+  onRequest,
+}: {
+  flags: any;
+  onRequest: (reason: string) => void;
+}) {
+  const missing: string[] = Array.isArray(flags?.missing_fields)
+    ? flags.missing_fields
+    : [];
+  const lowConfidence = flags?.low_confidence === true;
+  const suspiciousQr =
+    flags?.looks_ai_generated === true || flags?.tamper_suspected === true;
+  const amountMismatch = flags?.amount_mismatch === true;
+
+  const actions: Array<{ key: string; label: string; reason: string }> = [];
+  if (missing.includes("amount") || amountMismatch) {
+    actions.push({
+      key: "amount",
+      label: "Request clearer amount",
+      reason:
+        "Please re-upload the receipt with the RM amount fully visible — the value couldn't be read from the previous screenshot.",
+    });
+  }
+  if (missing.includes("receiver")) {
+    actions.push({
+      key: "receiver",
+      label: "Request receiver name",
+      reason:
+        "Please re-upload showing the recipient's name clearly — last screenshot didn't show who was paid.",
+    });
+  }
+  if (missing.includes("txn_id")) {
+    actions.push({
+      key: "txn_id",
+      label: "Request transaction ID",
+      reason:
+        "Please re-upload showing the transaction/reference ID — we couldn't find it on the previous screenshot.",
+    });
+  }
+  if (suspiciousQr) {
+    actions.push({
+      key: "qr",
+      label: "Re-upload original screenshot",
+      reason:
+        "The receipt looked edited or re-photographed. Please share the original screenshot straight from your banking app — no crops or edits.",
+    });
+  }
+  if (lowConfidence && actions.length === 0) {
+    actions.push({
+      key: "clearer",
+      label: "Request sharper screenshot",
+      reason:
+        "Screenshot wasn't sharp enough to read with confidence. Please upload the original, full-screen capture from your banking app.",
+    });
+  }
+
+  if (actions.length === 0) return null;
+
+  return (
+    <div className="mt-3 rounded-xl border border-gold/30 bg-gold/5 p-2.5">
+      <p className="mb-1.5 flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
+        <RefreshCcw className="h-2.5 w-2.5" /> Quick re-upload request
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {actions.map((a) => (
+          <button
+            key={a.key}
+            onClick={() => onRequest(a.reason)}
+            className="rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-gold transition hover:bg-gold/20"
+          >
+            {a.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
