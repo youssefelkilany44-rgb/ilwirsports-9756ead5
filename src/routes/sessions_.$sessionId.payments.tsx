@@ -1234,6 +1234,90 @@ function PaymentRow({
   );
 }
 
+/**
+ * Per-field quick re-upload actions surfaced when an upload was flagged as
+ * low-confidence, missing critical fields, or suspicious (AI/tamper). One
+ * tap sends a pre-written, specific re-upload request to the participant.
+ */
+function QuickReuploadActions({
+  flags,
+  onRequest,
+}: {
+  flags: any;
+  onRequest: (reason: string) => void;
+}) {
+  const missing: string[] = Array.isArray(flags?.missing_fields)
+    ? flags.missing_fields
+    : [];
+  const lowConfidence = flags?.low_confidence === true;
+  const suspiciousQr =
+    flags?.looks_ai_generated === true || flags?.tamper_suspected === true;
+  const amountMismatch = flags?.amount_mismatch === true;
+
+  const actions: Array<{ key: string; label: string; reason: string }> = [];
+  if (missing.includes("amount") || amountMismatch) {
+    actions.push({
+      key: "amount",
+      label: "Request clearer amount",
+      reason:
+        "Please re-upload the receipt with the RM amount fully visible — the value couldn't be read from the previous screenshot.",
+    });
+  }
+  if (missing.includes("receiver")) {
+    actions.push({
+      key: "receiver",
+      label: "Request receiver name",
+      reason:
+        "Please re-upload showing the recipient's name clearly — last screenshot didn't show who was paid.",
+    });
+  }
+  if (missing.includes("txn_id")) {
+    actions.push({
+      key: "txn_id",
+      label: "Request transaction ID",
+      reason:
+        "Please re-upload showing the transaction/reference ID — we couldn't find it on the previous screenshot.",
+    });
+  }
+  if (suspiciousQr) {
+    actions.push({
+      key: "qr",
+      label: "Re-upload original screenshot",
+      reason:
+        "The receipt looked edited or re-photographed. Please share the original screenshot straight from your banking app — no crops or edits.",
+    });
+  }
+  if (lowConfidence && actions.length === 0) {
+    actions.push({
+      key: "clearer",
+      label: "Request sharper screenshot",
+      reason:
+        "Screenshot wasn't sharp enough to read with confidence. Please upload the original, full-screen capture from your banking app.",
+    });
+  }
+
+  if (actions.length === 0) return null;
+
+  return (
+    <div className="mt-3 rounded-xl border border-gold/30 bg-gold/5 p-2.5">
+      <p className="mb-1.5 flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
+        <RefreshCcw className="h-2.5 w-2.5" /> Quick re-upload request
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {actions.map((a) => (
+          <button
+            key={a.key}
+            onClick={() => onRequest(a.reason)}
+            className="rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-gold transition hover:bg-gold/20"
+          >
+            {a.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function RejectReasonSheet({
   mode,
   onCancel,
