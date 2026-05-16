@@ -3,7 +3,7 @@
  * drag-and-drop receipt upload and pay-at-venue option. Consumes the
  * existing payments-flow server functions.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
