@@ -146,10 +146,6 @@ export function PaymentAttemptAudit({ paymentId }: { paymentId: string }) {
     queryFn: () => fetchFn({ data: { payment_id: paymentId } }),
     enabled: open,
     refetchInterval: open ? 8000 : false,
-    meta: {
-      onError: (err: unknown) =>
-        logQueryError(queryKey, err, { source: "payment-attempt-audit" }),
-    },
   });
 
   const entries = data ? buildEntries((data as any).events, (data as any).decisions) : [];
