@@ -185,7 +185,7 @@ function classifyPayload(raw: string): QrValidationResult {
     return {
       ok: false,
       code: "payload_too_short",
-      reason: "The QR decoded but contained too little data to be a real payment QR.",
+      reason: "The QR decoded but contained too little data. Upload the full QR screenshot.",
     };
   }
 
@@ -195,22 +195,27 @@ function classifyPayload(raw: string): QrValidationResult {
       return {
         ok: false,
         code: "payload_suspicious",
-        reason: `QR points to "${token}" — that's not a recognised Malaysian payment destination.`,
+        reason: `QR points to "${token}" — that looks like a test or fake QR, not a real payment QR.`,
       };
     }
   }
 
-  // EMVCo TLV (most DuitNow / PayNow QRs): payload starts with "0002 01 01"
-  // (Payload Format Indicator) and ends with a CRC tag "63 04 XXXX".
+  // EMVCo TLV (most DuitNow / PayNow / Malaysia National QRs): payload starts
+  // with "0002 01 01" (Payload Format Indicator) and ends with a CRC tag.
   if (/^0002010[12]/.test(payload) && /6304[0-9a-fA-F]{4}$/.test(payload)) {
     return {
       ok: true,
       payload,
       kind: "emvco",
-      previewLabel: "DuitNow / EMVCo QR",
+      previewLabel: "DuitNow / Malaysia National QR",
     };
   }
 
+  // URL-encoded QRs — accept any well-formed URL. We intentionally don't
+  // gate on a hardcoded Malaysian bank/wallet host list: real-world QRs from
+  // Maybank, TnG, Boost, Shopee, GrabPay, BigPay, etc. use many different
+  // domains (and short links) that change over time. As long as the QR
+  // decodes cleanly to a real URL, accept it.
   if (/^https?:\/\//i.test(payload)) {
     let host = "";
     try {
@@ -231,18 +236,17 @@ function classifyPayload(raw: string): QrValidationResult {
     if (EWALLET_HOSTS.some((h) => host === h || host.endsWith("." + h))) {
       return { ok: true, payload, kind: "ewallet_url", previewLabel: `Wallet link · ${host}` };
     }
-    return {
-      ok: false,
-      code: "non_payment_payload",
-      reason: `URL "${host}" isn't a recognised Malaysian bank, e-wallet, or DuitNow domain. Upload the official QR from your banking app.`,
-    };
+    return { ok: true, payload, kind: "generic_url", previewLabel: `Payment link · ${host}` };
   }
 
-  // Anything else (plain text, weird binary) is almost never a real payment QR.
+  // Plain-text / other payloads: accept as long as the QR is well-formed and
+  // doesn't trip the suspicious-token list above. The decode itself is the
+  // proof that it's a real QR — we shouldn't second-guess the bank format.
   return {
-    ok: false,
-    code: "non_payment_payload",
-    reason: "QR content doesn't look like a Malaysian payment QR. Use the QR from your banking app's receive screen.",
+    ok: true,
+    payload,
+    kind: "unknown",
+    previewLabel: "Payment QR",
   };
 }
 
