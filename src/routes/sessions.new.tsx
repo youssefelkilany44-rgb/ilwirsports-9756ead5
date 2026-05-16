@@ -1490,7 +1490,7 @@ function PaymentQrUploader({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [scanError, setScanError] = useState<string | null>(null);
+  const [scanError, setScanError] = useState<{ message: string; code: QrErrorCode } | null>(null);
 
   async function pick(f: File | null) {
     if (!f) return;
@@ -1505,12 +1505,9 @@ function PaymentQrUploader({
     }
     setBusy(true);
     try {
-      // Full fraud-aware validation: jsQR decode + image-quality + payload
-      // classification. Only Malaysian payment QRs (EMVCo / DuitNow / bank /
-      // wallet) are accepted; everything else is rejected pre-upload.
       const result = await validatePaymentQr(f);
       if (!result.ok) {
-        setScanError(result.reason);
+        setScanError({ message: result.reason, code: result.code });
         toast.error("QR rejected", { description: result.reason });
         void reportScanAnalytics({
           scan_kind: "host_qr",
