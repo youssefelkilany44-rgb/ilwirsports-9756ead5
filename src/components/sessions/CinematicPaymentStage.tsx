@@ -205,6 +205,9 @@ export function CinematicPaymentStage({
           onReupload={() => setStage("upload")}
         />
       )}
+      {paymentRowId && (
+        <PaymentAttemptAudit paymentId={paymentRowId} />
+      )}
       {hostMode && paymentRowId && (
         <button
           onClick={() => setHostRejectOpen(true)}
