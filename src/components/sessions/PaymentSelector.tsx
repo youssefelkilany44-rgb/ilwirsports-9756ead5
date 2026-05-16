@@ -313,12 +313,12 @@ function ReceiptUploadSheet({
           </span>
           <input
             type="file"
-            accept="image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif"
+            accept="image/png,image/jpeg,image/jpg,image/heic,image/heif"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0] ?? null;
               if (f && !isAllowedImage(f)) {
-                toast.error("Screenshots only — PDFs aren't accepted");
+                toast.error("Screenshots only — PNG, JPG, or HEIC");
                 return;
               }
               setFile(f);

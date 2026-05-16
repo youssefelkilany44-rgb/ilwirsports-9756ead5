@@ -1535,7 +1535,7 @@ function PaymentQrUploader({
       <input
         ref={inputRef}
         type="file"
-        accept="image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif"
+        accept="image/png,image/jpeg,image/jpg,image/heic,image/heif"
         className="hidden"
         onChange={(e) => pick(e.target.files?.[0] ?? null)}
       />

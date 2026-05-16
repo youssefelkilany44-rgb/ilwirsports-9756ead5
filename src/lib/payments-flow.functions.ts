@@ -174,16 +174,16 @@ export const submitReceipt = createServerFn({ method: "POST" })
             .url()
             .max(1000)
             .refine(
-              (u) => /\.(png|jpe?g)(\?|#|$)/i.test(u),
-              "receipt_url must be a PNG or JPG image",
+              (u) => /\.(png|jpe?g|heic|heif)(\?|#|$)/i.test(u),
+              "receipt_url must be a PNG, JPG, or HEIC image",
             ),
           receipt_path: z
             .string()
             .min(3)
             .max(500)
             .refine(
-              (p) => /\.(png|jpe?g)$/i.test(p),
-              "receipt_path must be a PNG or JPG image",
+              (p) => /\.(png|jpe?g|heic|heif)$/i.test(p),
+              "receipt_path must be a PNG, JPG, or HEIC image",
             ),
           // SHA-256 hex digest (64 chars) of the uploaded image bytes.
           receipt_hash: z

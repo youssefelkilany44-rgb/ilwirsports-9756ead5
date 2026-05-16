@@ -18,18 +18,25 @@ export async function sha256OfFile(file: File): Promise<string> {
 
 /**
  * Allowed image mime types for payment proofs and QR uploads.
- * Stage 2: restricted to PNG / JPG / JPEG only — Malaysian banking apps
- * and screenshots reliably produce these formats and they're the most
- * compatible with downstream OCR and forensic analysis.
+ * Image-only: PNG / JPG / JPEG / HEIC — covers Malaysian banking apps,
+ * DuitNow, Touch 'n Go, and native iOS camera screenshots. PDFs are
+ * explicitly NOT accepted — they slow uploads and rarely come from real
+ * mobile payment flows.
  */
 export const ALLOWED_IMAGE_TYPES = [
   "image/png",
   "image/jpeg",
   "image/jpg",
+  "image/heic",
+  "image/heif",
 ];
 
 /** Human-readable list for upload guidance copy. */
-export const ALLOWED_IMAGE_LABEL = "PNG · JPG · JPEG";
+export const ALLOWED_IMAGE_LABEL = "PNG · JPG · JPEG · HEIC";
+
+/** Comma-separated accept attribute for <input type="file"> pickers. */
+export const ALLOWED_IMAGE_ACCEPT =
+  "image/png,image/jpeg,image/jpg,image/heic,image/heif";
 
 /** Max upload size for receipt screenshots, in bytes. */
 export const MAX_RECEIPT_BYTES = 8 * 1024 * 1024;
@@ -38,7 +45,7 @@ export function isAllowedImage(file: File): boolean {
   if (file.type) return ALLOWED_IMAGE_TYPES.includes(file.type);
   // Fallback to extension if browser/camera reports empty type.
   const lower = file.name.toLowerCase();
-  return /\.(png|jpe?g)$/.test(lower);
+  return /\.(png|jpe?g|heic|heif)$/.test(lower);
 }
 
 /** Returns a friendly rejection reason for a file that failed validation. */
