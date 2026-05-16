@@ -110,9 +110,20 @@ export function CinematicPaymentStage({
   const rejectionReason: string | null =
     (myPay.data as any)?.rejection_reason ?? null;
   const flags: any = (myPay.data as any)?.receipt_flags ?? null;
+  const ocr: any = (myPay.data as any)?.receipt_ocr ?? null;
   const ocrStatus: string | null = (myPay.data as any)?.receipt_ocr_status ?? null;
   const step = statusToStep(status);
   const showTimeline = !hostMode && !!status;
+  // Only show the per-field re-upload checklist when a previous attempt
+  // actually failed (rejected, host asked for re-upload, or OCR came back
+  // low-confidence). Otherwise we keep the generic upload tips.
+  const priorAttemptFailed =
+    status === "rejected" ||
+    status === "reupload_requested" ||
+    flags?.low_confidence === true;
+  const missingFields = priorAttemptFailed
+    ? deriveMissingFields(flags, ocr)
+    : [];
 
   function pickFile(f: File | null) {
     if (!f) return;
