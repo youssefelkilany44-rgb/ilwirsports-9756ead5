@@ -1301,3 +1301,111 @@ export const confirmVenuePayment = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return row;
   });
+
+/**
+ * Log a client-side QR validation attempt (host QR upload, receipt QR scan)
+ * to the verification_events audit trail. Visible to host + payment owner via
+ * `getPaymentAttemptAudit`.
+ */
+export const logQrValidation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      session_id: string;
+      payment_id?: string | null;
+      ok: boolean;
+      kind?: string | null;
+      code?: string | null;
+      reason?: string | null;
+      label?: string | null;
+      role?: "host_qr" | "participant_qr";
+    }) =>
+      z
+        .object({
+          session_id: z.string().uuid(),
+          payment_id: z.string().uuid().nullish(),
+          ok: z.boolean(),
+          kind: z.string().max(64).nullish(),
+          code: z.string().max(64).nullish(),
+          reason: z.string().max(400).nullish(),
+          label: z.string().max(120).nullish(),
+          role: z.enum(["host_qr", "participant_qr"]).optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { error } = await supabase.rpc("log_verification_event", {
+      _session_id: data.session_id,
+      _payment_id: data.payment_id ?? null,
+      _kind: data.ok ? "qr_decoded" : "qr_rejected",
+      _severity: data.ok ? "info" : "warn",
+      _message: data.ok
+        ? `QR decoded · ${data.label ?? data.kind ?? "payment QR"}`
+        : (data.reason ?? "QR rejected"),
+      _metadata: {
+        role: data.role ?? "host_qr",
+        kind: data.kind ?? null,
+        code: data.code ?? null,
+        label: data.label ?? null,
+      },
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/**
+ * Unified audit timeline for a single payment-proof attempt, visible to the
+ * host of the session AND the participant who owns the payment row. Merges
+ * `verification_events` (QR decode steps, OCR start/finish, confidence, AI /
+ * tamper / duplicate flags) with `payment_audit_logs` (host approve / reject /
+ * re-upload decisions and reasons).
+ */
+export const getPaymentAttemptAudit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { payment_id: string }) =>
+    z.object({ payment_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: pay, error: payErr } = await supabase
+      .from("participant_payments")
+      .select("id, session_id, user_id, status, rejection_reason, receipt_ocr, receipt_flags, receipt_ocr_status, receipt_ocr_error, sessions:session_id(host_id)")
+      .eq("id", data.payment_id)
+      .single();
+    if (payErr || !pay) throw new Error("Payment not found");
+    const hostId = (pay as any).sessions?.host_id ?? null;
+    const isHost = hostId === userId;
+    const isOwner = pay.user_id === userId;
+    if (!isHost && !isOwner) throw new Error("Not allowed");
+
+    const [{ data: events }, { data: decisions }] = await Promise.all([
+      supabase
+        .from("verification_events")
+        .select("id, kind, severity, message, metadata, created_at, user_id")
+        .eq("payment_id", data.payment_id)
+        .order("created_at", { ascending: true })
+        .limit(200),
+      supabase
+        .from("payment_audit_logs")
+        .select("id, action, previous_status, new_status, reason, actor_id, created_at")
+        .eq("payment_id", data.payment_id)
+        .order("created_at", { ascending: true })
+        .limit(100),
+    ]);
+
+    return {
+      role: isHost ? "host" : "owner",
+      payment: {
+        id: pay.id,
+        status: pay.status,
+        rejection_reason: pay.rejection_reason,
+        ocr: pay.receipt_ocr,
+        flags: pay.receipt_flags,
+        ocr_status: pay.receipt_ocr_status,
+        ocr_error: pay.receipt_ocr_error,
+      },
+      events: events ?? [],
+      decisions: decisions ?? [],
+    };
+  });
