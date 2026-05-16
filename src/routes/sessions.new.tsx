@@ -37,6 +37,13 @@ import { isVenueCompatibleWithSport } from "@/lib/venues-utils";
 import { CompletionScene, PremiumButton, PremiumCard } from "@/components/ui/ilwir";
 import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { createSession } from "@/lib/sessions.functions";
+import { isAllowedImage } from "@/lib/payment-image-utils";
+import { validatePaymentQr, type QrErrorCode } from "@/lib/qr-validator";
+import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
+import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
 
 export const Route = createFileRoute("/sessions/new")({
   beforeLoad: async () => {
