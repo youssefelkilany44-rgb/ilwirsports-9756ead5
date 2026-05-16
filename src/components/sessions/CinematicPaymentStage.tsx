@@ -42,6 +42,7 @@ import {
 } from "@/components/sessions/ReuploadChecklist";
 import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
 import { PaymentAttemptAudit } from "@/components/sessions/PaymentAttemptAudit";
+import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
 
 type Props = {
   sessionId: string;
