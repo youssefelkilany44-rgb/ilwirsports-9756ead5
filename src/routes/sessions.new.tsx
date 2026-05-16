@@ -1606,8 +1606,133 @@ function PaymentQrUploader({
           {busy ? "Verifying QR…" : "Upload DuitNow QR"}
         </button>
       )}
-      {scanError && <p className="mt-2 text-[11px] text-red-400">{scanError}</p>}
+      {scanError && <QrRejectionCard error={scanError} onRetry={() => inputRef.current?.click()} />}
     </div>
+  );
+}
+
+/* ─── Rich QR rejection explainer ─── */
+const ERROR_META: Record<
+  QrErrorCode,
+  { icon: React.ElementType; title: string; tips: string[] }
+> = {
+  image_too_small: {
+    icon: ImageOff,
+    title: "Image too small",
+    tips: [
+      "Upload the original screenshot straight from your banking app.",
+      "Don't crop or compress the image before uploading.",
+    ],
+  },
+  image_flat: {
+    icon: ImageOff,
+    title: "Image looks blank",
+    tips: [
+      "Make sure you're uploading the actual QR screenshot, not a blank or solid-color image.",
+      "Check that the QR is fully visible with sharp black-and-white contrast.",
+    ],
+  },
+  no_qr_detected: {
+    icon: ScanLine,
+    title: "No QR detected",
+    tips: [
+      "Ensure the QR fills most of the frame — don't crop out the corner squares.",
+      "Take the photo in good light with no glare or blur.",
+      "Use the original screenshot from your banking app's receive screen.",
+    ],
+  },
+  unstable_decode: {
+    icon: AlertTriangle,
+    title: "Unstable QR decode",
+    tips: [
+      "The QR didn't read consistently — the image may be edited or composited.",
+      "Upload the original unedited screenshot from your banking app.",
+      "Avoid photos of screens; use a direct screenshot instead.",
+    ],
+  },
+  payload_too_short: {
+    icon: Type,
+    title: "QR data too short",
+    tips: [
+      "The QR decoded but contained too little data to be a real payment QR.",
+      "Make sure the entire QR is visible — partial crops won't work.",
+      "Use the full-size QR from your banking app's receive-money screen.",
+    ],
+  },
+  payload_suspicious: {
+    icon: AlertTriangle,
+    title: "Suspicious QR content",
+    tips: [
+      "This QR looks like a test, fake, or non-payment QR.",
+      "Only upload the real payment QR from your banking app or e-wallet.",
+      "Don't use QR generators or screenshots from the web.",
+    ],
+  },
+  non_payment_payload: {
+    icon: AlertTriangle,
+    title: "Not a payment QR",
+    tips: [
+      "This QR doesn't point to a recognised payment destination.",
+      "Use the QR from your banking app's 'Receive' or 'DuitNow' screen.",
+      "Maybank, CIMB, TnG, Boost, and other Malaysian apps are all accepted.",
+    ],
+  },
+  decode_failed: {
+    icon: ImageOff,
+    title: "Could not read image",
+    tips: [
+      "HEIC files aren't supported — re-save the QR as PNG or JPG.",
+      "Try uploading the original screenshot again.",
+      "If it keeps failing, take a fresh screenshot from your banking app.",
+    ],
+  },
+};
+
+function QrRejectionCard({
+  error,
+  onRetry,
+}: {
+  error: { message: string; code: QrErrorCode };
+  onRetry: () => void;
+}) {
+  const meta = ERROR_META[error.code] ?? {
+    icon: AlertTriangle,
+    title: "QR upload failed",
+    tips: [error.message],
+  };
+  const Icon = meta.icon;
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="mt-3 space-y-2 rounded-2xl border border-red-500/20 bg-red-500/8 p-4"
+    >
+      <div className="flex items-start gap-3">
+        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-500/15">
+          <Icon className="h-3.5 w-3.5 text-red-400" />
+        </div>
+        <div className="flex-1">
+          <p className="text-[12px] font-semibold text-red-300">{meta.title}</p>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-red-200/80">{error.message}</p>
+        </div>
+      </div>
+      <ul className="space-y-1.5 pl-10">
+        {meta.tips.map((tip, i) => (
+          <li key={i} className="flex items-start gap-2 text-[11px] text-mist/70">
+            <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-red-400/60" />
+            {tip}
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="ml-10 mt-1 inline-flex items-center gap-1.5 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-red-300 transition hover:bg-red-500/15"
+      >
+        <RefreshCw className="h-3 w-3" />
+        Try another image
+      </button>
+    </motion.div>
   );
 }
 
