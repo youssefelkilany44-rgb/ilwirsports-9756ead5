@@ -65,6 +65,9 @@ type FilterTab =
   | "blocked"
   | "suspicious"
   | "needs_review"
+  | "low_confidence"
+  | "suspicious_qr"
+  | "missing_fields"
   | "venue"
   | "uploads";
 
