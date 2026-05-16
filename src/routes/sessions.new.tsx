@@ -6,31 +6,31 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Check,
+  Crop,
   Flame,
+  ImageOff,
   Loader2,
   Lock,
   Minus,
   Plus,
+  RefreshCw,
   Repeat,
+  ScanLine,
   Shield,
+  ShieldCheck,
   Sparkles,
+  SunDim,
+  Type,
   Users,
   Eye,
   Globe2,
   UsersRound,
   Camera,
 } from "lucide-react";
-import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
-import { createSession } from "@/lib/sessions.functions";
-import { isAllowedImage } from "@/lib/payment-image-utils";
-import { validatePaymentQr } from "@/lib/qr-validator";
-import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
-import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
-import { ShieldCheck } from "lucide-react";
 import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
 import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
 import { isVenueCompatibleWithSport } from "@/lib/venues-utils";
