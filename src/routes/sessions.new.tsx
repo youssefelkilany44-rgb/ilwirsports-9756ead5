@@ -28,6 +28,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { createSession } from "@/lib/sessions.functions";
 import { isAllowedImage } from "@/lib/payment-image-utils";
 import { validatePaymentQr } from "@/lib/qr-validator";
+import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
 import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
 import { ShieldCheck } from "lucide-react";
 import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
