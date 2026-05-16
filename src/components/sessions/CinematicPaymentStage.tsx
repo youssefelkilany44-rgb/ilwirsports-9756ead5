@@ -36,6 +36,10 @@ import {
   sha256OfFile,
 } from "@/lib/payment-image-utils";
 import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
+import {
+  ReuploadChecklist,
+  deriveMissingFields,
+} from "@/components/sessions/ReuploadChecklist";
 import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
 import { PaymentAttemptAudit } from "@/components/sessions/PaymentAttemptAudit";
 
