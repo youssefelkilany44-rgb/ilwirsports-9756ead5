@@ -1505,6 +1505,12 @@ function PaymentQrUploader({
       if (!result.ok) {
         setScanError(result.reason);
         toast.error("QR rejected", { description: result.reason });
+        void reportScanAnalytics({
+          scan_kind: "host_qr",
+          outcome: "rejected",
+          error_code: result.code ?? "qr_rejected",
+          image_source: inferImageSource({ file: f }),
+        });
         return;
       }
       const { data: auth } = await supabase.auth.getUser();
@@ -1521,8 +1527,19 @@ function PaymentQrUploader({
       if (!signed?.signedUrl) throw new Error("Could not sign upload");
       onChange(signed.signedUrl, true);
       toast.success("Verified Payment QR", { description: result.previewLabel });
+      void reportScanAnalytics({
+        scan_kind: "host_qr",
+        outcome: "success",
+        image_source: inferImageSource({ file: f }),
+      });
     } catch (e: any) {
       toast.error(e.message ?? "Upload failed");
+      void reportScanAnalytics({
+        scan_kind: "host_qr",
+        outcome: "failed",
+        error_code: "upload_failed",
+        image_source: inferImageSource({ file: f }),
+      });
     } finally {
       setBusy(false);
     }
