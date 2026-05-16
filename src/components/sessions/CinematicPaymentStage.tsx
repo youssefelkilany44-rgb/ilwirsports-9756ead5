@@ -104,6 +104,8 @@ export function CinematicPaymentStage({
     paymentId ?? (myPay.data as any)?.id;
   const rejectionReason: string | null =
     (myPay.data as any)?.rejection_reason ?? null;
+  const flags: any = (myPay.data as any)?.receipt_flags ?? null;
+  const ocrStatus: string | null = (myPay.data as any)?.receipt_ocr_status ?? null;
   const step = statusToStep(status);
   const showTimeline = !hostMode && !!status;
 
@@ -197,7 +199,10 @@ export function CinematicPaymentStage({
           status={status}
           step={step}
           rejectionReason={rejectionReason}
+          flags={flags}
+          ocrStatus={ocrStatus}
           onRequestRefund={() => setRefundOpen(true)}
+          onReupload={() => setStage("upload")}
         />
       )}
       {hostMode && paymentRowId && (
@@ -490,15 +495,26 @@ function StatusTimeline({
   status,
   step,
   rejectionReason,
+  flags,
+  ocrStatus,
   onRequestRefund,
+  onReupload,
 }: {
   status: string;
   step: number;
   rejectionReason: string | null;
+  flags: any;
+  ocrStatus: string | null;
   onRequestRefund: () => void;
+  onReupload: () => void;
 }) {
   const isRejected = status === "rejected";
   const isRefundReq = status === "refund_requested";
+  const isReupload = status === "reupload_requested";
+  const lowConfidence =
+    (status === "pending" || isReupload) &&
+    (flags?.low_confidence === true ||
+      (ocrStatus === "done" && flags && flags.suspicious !== true && flags.confidence != null && flags.confidence < 0.5));
   return (
     <div className="rounded-3xl border border-border bg-gradient-onyx p-4">
       <div className="flex items-center justify-between">
