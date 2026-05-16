@@ -584,6 +584,44 @@ function StatusTimeline({
         </div>
       )}
 
+      {isReupload && (
+        <div className="mt-4 flex items-start gap-2 rounded-2xl border border-gold/40 bg-gold/10 p-3">
+          <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+          <div className="flex-1 text-[12px] text-pearl">
+            <p className="font-bold">Host requested a clearer screenshot</p>
+            {rejectionReason && (
+              <p className="mt-1 text-mist">"{rejectionReason}"</p>
+            )}
+            <button
+              onClick={onReupload}
+              className="mt-2 rounded-full bg-gold px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx"
+            >
+              Upload again
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!isRejected && !isReupload && lowConfidence && (
+        <div className="mt-4 flex items-start gap-2 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+          <div className="flex-1 text-[12px] text-pearl">
+            <p className="font-bold">We couldn't read your receipt clearly</p>
+            <p className="mt-1 text-mist">
+              The amount or recipient wasn't readable with confidence. The host
+              has been asked to review — or you can re-upload a sharper
+              screenshot now to speed things up.
+            </p>
+            <button
+              onClick={onReupload}
+              className="mt-2 rounded-full bg-amber-400 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx"
+            >
+              Re-upload clearer screenshot
+            </button>
+          </div>
+        </div>
+      )}
+
       {isRefundReq && (
         <p className="mt-3 text-center text-[11px] text-mist">
           Refund requested — host will process shortly.
