@@ -1412,3 +1412,94 @@ export const getPaymentAttemptAudit = createServerFn({ method: "POST" })
       decisions: decisions ?? [],
     };
   });
+
+/**
+ * Privacy-safe scan analytics. Records ONLY confidence + error code +
+ * device/source class. NEVER images, OCR text, account numbers, names, or
+ * raw user-agent strings. Used to measure scan success rates by device and
+ * image source for product-quality monitoring.
+ */
+export const logScanAnalytics = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: {
+    session_id?: string | null;
+    payment_id?: string | null;
+    scan_kind: "receipt_ocr" | "host_qr" | "participant_qr";
+    outcome: "success" | "low_confidence" | "rejected" | "failed" | "unreadable";
+    error_code?: string | null;
+    confidence?: number | null;
+    missing_fields?: string[] | null;
+    device_type?: "mobile" | "tablet" | "desktop" | "unknown";
+    os_family?: "ios" | "android" | "macos" | "windows" | "linux" | "other" | "unknown";
+    image_source?: "camera" | "gallery" | "screenshot" | "file" | "unknown";
+  }) =>
+    z
+      .object({
+        session_id: z.string().uuid().nullish(),
+        payment_id: z.string().uuid().nullish(),
+        scan_kind: z.enum(["receipt_ocr", "host_qr", "participant_qr"]),
+        outcome: z.enum([
+          "success",
+          "low_confidence",
+          "rejected",
+          "failed",
+          "unreadable",
+        ]),
+        error_code: z.string().max(64).nullish(),
+        confidence: z.number().min(0).max(1).nullish(),
+        missing_fields: z.array(z.string().max(32)).max(10).nullish(),
+        device_type: z
+          .enum(["mobile", "tablet", "desktop", "unknown"])
+          .optional(),
+        os_family: z
+          .enum(["ios", "android", "macos", "windows", "linux", "other", "unknown"])
+          .optional(),
+        image_source: z
+          .enum(["camera", "gallery", "screenshot", "file", "unknown"])
+          .optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { error } = await supabaseAdmin
+      .from("payment_scan_analytics")
+      .insert({
+        session_id: data.session_id ?? null,
+        payment_id: data.payment_id ?? null,
+        scan_kind: data.scan_kind,
+        outcome: data.outcome,
+        error_code: data.error_code ?? null,
+        confidence: data.confidence ?? null,
+        missing_fields: data.missing_fields ?? null,
+        device_type: data.device_type ?? "unknown",
+        os_family: data.os_family ?? "unknown",
+        image_source: data.image_source ?? "unknown",
+      });
+    if (error) {
+      // Don't throw — analytics failure must never break payment flow.
+      return { ok: false as const, error: error.message };
+    }
+    return { ok: true as const };
+  });
+
+/**
+ * Aggregate scan-success metrics for a host's session. Groups by device_type
+ * and image_source. Host-only via RLS.
+ */
+export const getScanAnalyticsSummary = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { data: rows, error } = await supabase
+      .from("payment_scan_analytics")
+      .select("scan_kind, outcome, confidence, device_type, image_source, error_code, created_at")
+      .eq("session_id", data.session_id)
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (error) throw new Error(error.message);
+    return { rows: rows ?? [] };
+  });
+
