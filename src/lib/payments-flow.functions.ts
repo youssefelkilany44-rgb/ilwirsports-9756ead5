@@ -601,7 +601,23 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
       _kind: "tamper_flag",
       _severity: "warn",
       _message: flags.notes ?? null,
-      _metadata: {},
+      _metadata: { confidence: rawConfidence },
+    });
+  }
+  if (low_confidence) {
+    await supabase.rpc("log_verification_event", {
+      _session_id: sessionId,
+      _payment_id: paymentId,
+      _kind: "low_confidence",
+      _severity: "warn",
+      _message: missingCritical
+        ? "Key fields (amount / receiver / txn ID) unreadable"
+        : `Low OCR confidence (${(rawConfidence ?? 0).toFixed(2)})`,
+      _metadata: {
+        confidence: rawConfidence,
+        missing_critical: missingCritical,
+        threshold: 0.5,
+      },
     });
   }
   await supabase.rpc("log_verification_event", {
@@ -609,8 +625,13 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
     _payment_id: paymentId,
     _kind: "ocr_done",
     _severity: "info",
-    _message: null,
-    _metadata: { suspicious: flags.suspicious, fields: Object.keys(ocr).filter((k) => (ocr as any)[k] != null) },
+    _message: `OCR complete · confidence ${(rawConfidence ?? 0).toFixed(2)}`,
+    _metadata: {
+      suspicious: flags.suspicious,
+      confidence: rawConfidence,
+      fields_extracted: Object.keys(ocr).filter((k) => (ocr as any)[k] != null),
+      reasons: flags.reasons,
+    },
   });
 }
 
