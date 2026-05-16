@@ -1071,6 +1071,13 @@ function PaymentRow({
         </div>
       )}
 
+      {isUpload && isPending && (
+        <QuickReuploadActions
+          flags={flags}
+          onRequest={onQuickReupload}
+        />
+      )}
+
       <div className="mt-3 flex flex-wrap gap-2">
         {isPending && (
           <>
