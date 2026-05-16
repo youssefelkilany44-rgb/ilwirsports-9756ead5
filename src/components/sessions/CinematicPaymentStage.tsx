@@ -37,6 +37,7 @@ import {
 } from "@/lib/payment-image-utils";
 import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
 import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
+import { PaymentAttemptAudit } from "@/components/sessions/PaymentAttemptAudit";
 
 type Props = {
   sessionId: string;
