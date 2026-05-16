@@ -358,6 +358,9 @@ function PaymentsConsole() {
       blocked: 0,
       suspicious: 0,
       needs_review: 0,
+      low_confidence: 0,
+      suspicious_qr: 0,
+      missing_fields: 0,
       venue: 0,
       uploads: 0,
     };
@@ -368,6 +371,11 @@ function PaymentsConsole() {
       if (r.moderation_status === "blocked" || r.moderation_status === "removed") c.blocked++;
       if (isSuspicious(r, fee, hashCounts)) c.suspicious++;
       if (r.manual_review_status === "needs_review") c.needs_review++;
+      const flags = r.receipt_flags ?? null;
+      if (flags?.low_confidence) c.low_confidence++;
+      if (flags?.looks_ai_generated || flags?.tamper_suspected) c.suspicious_qr++;
+      if (Array.isArray(flags?.missing_fields) && flags.missing_fields.length > 0)
+        c.missing_fields++;
       if (r.method === "venue") c.venue++;
       if (r.method === "upload") c.uploads++;
     }
@@ -384,6 +392,17 @@ function PaymentsConsole() {
         return r.moderation_status === "blocked" || r.moderation_status === "removed";
       if (filter === "suspicious") return isSuspicious(r, fee, hashCounts);
       if (filter === "needs_review") return r.manual_review_status === "needs_review";
+      if (filter === "low_confidence") return r.receipt_flags?.low_confidence === true;
+      if (filter === "suspicious_qr")
+        return (
+          r.receipt_flags?.looks_ai_generated === true ||
+          r.receipt_flags?.tamper_suspected === true
+        );
+      if (filter === "missing_fields")
+        return (
+          Array.isArray(r.receipt_flags?.missing_fields) &&
+          r.receipt_flags.missing_fields.length > 0
+        );
       if (filter === "venue") return r.method === "venue";
       if (filter === "uploads") return r.method === "upload";
       return true;
