@@ -423,6 +423,11 @@ async function runAnalysis(supabase: any, paymentId: string) {
               description:
                 "True if there are visible signs of editing: mismatched fonts, pixel artifacts around text, inconsistent backgrounds, copy-paste seams.",
             },
+            confidence: {
+              type: "number",
+              description:
+                "Overall confidence (0-1) that the extracted amount AND receiver are correct and the screenshot is a real payment confirmation. Lower than 0.5 means the host should review manually.",
+            },
             forensic_notes: {
               type: "string",
               description:
@@ -436,6 +441,7 @@ async function runAnalysis(supabase: any, paymentId: string) {
             "txn_id",
             "looks_ai_generated",
             "tamper_suspected",
+            "confidence",
             "forensic_notes",
           ],
           additionalProperties: false,
@@ -505,11 +511,36 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
   if (parsed.looks_ai_generated) reasons.push("Possible AI-generated image");
   if (parsed.tamper_suspected) reasons.push("Possible tampering");
 
+  // Confidence threshold: anything under 0.5, OR any critical OCR field
+  // (amount, receiver, txn id) coming back null means the model could not
+  // reliably read the screenshot — route to manual review with a clear note.
+  const rawConfidence =
+    typeof parsed.confidence === "number" ? parsed.confidence : null;
+  const missingCritical =
+    parsed.amount_cents == null ||
+    !parsed.receiver_name ||
+    !parsed.txn_id;
+  const low_confidence =
+    (rawConfidence != null && rawConfidence < 0.5) || missingCritical;
+  if (low_confidence) {
+    reasons.push(
+      missingCritical
+        ? "Key fields (amount / receiver / txn ID) unreadable"
+        : `Low OCR confidence (${(rawConfidence ?? 0).toFixed(2)})`,
+    );
+  }
+
   const flags = {
     amount_mismatch,
     looks_ai_generated: !!parsed.looks_ai_generated,
     tamper_suspected: !!parsed.tamper_suspected,
-    suspicious: amount_mismatch || parsed.looks_ai_generated || parsed.tamper_suspected,
+    low_confidence,
+    confidence: rawConfidence,
+    suspicious:
+      amount_mismatch ||
+      parsed.looks_ai_generated ||
+      parsed.tamper_suspected ||
+      low_confidence,
     reasons,
     notes: parsed.forensic_notes ?? null,
   };
