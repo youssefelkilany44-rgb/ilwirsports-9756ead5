@@ -299,7 +299,15 @@ export function CinematicPaymentStage({
               </div>
             )}
 
-            <UploadGuidanceCard variant="receipt" />
+            {priorAttemptFailed ? (
+              <ReuploadChecklist
+                missingFields={missingFields}
+                confidence={flags?.confidence ?? null}
+                reason={status === "reupload_requested" ? rejectionReason : null}
+              />
+            ) : (
+              <UploadGuidanceCard variant="receipt" />
+            )}
 
             <div
               onDragOver={(e) => {
