@@ -1356,6 +1356,66 @@ export type Database = {
           },
         ]
       }
+      payment_scan_analytics: {
+        Row: {
+          confidence: number | null
+          created_at: string
+          device_type: string | null
+          error_code: string | null
+          id: string
+          image_source: string | null
+          missing_fields: string[] | null
+          os_family: string | null
+          outcome: string
+          payment_id: string | null
+          scan_kind: string
+          session_id: string | null
+        }
+        Insert: {
+          confidence?: number | null
+          created_at?: string
+          device_type?: string | null
+          error_code?: string | null
+          id?: string
+          image_source?: string | null
+          missing_fields?: string[] | null
+          os_family?: string | null
+          outcome: string
+          payment_id?: string | null
+          scan_kind: string
+          session_id?: string | null
+        }
+        Update: {
+          confidence?: number | null
+          created_at?: string
+          device_type?: string | null
+          error_code?: string | null
+          id?: string
+          image_source?: string | null
+          missing_fields?: string[] | null
+          os_family?: string | null
+          outcome?: string
+          payment_id?: string | null
+          scan_kind?: string
+          session_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_scan_analytics_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "participant_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_scan_analytics_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payments: {
         Row: {
           amount_cents: number

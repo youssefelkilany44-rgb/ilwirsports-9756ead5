@@ -3,7 +3,7 @@
  * drag-and-drop receipt upload and pay-at-venue option. Consumes the
  * existing payments-flow server functions.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -42,6 +42,7 @@ import {
 } from "@/components/sessions/ReuploadChecklist";
 import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
 import { PaymentAttemptAudit } from "@/components/sessions/PaymentAttemptAudit";
+import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
 
 type Props = {
   sessionId: string;
@@ -125,6 +126,43 @@ export function CinematicPaymentStage({
     ? deriveMissingFields(flags, ocr)
     : [];
 
+  // Privacy-safe analytics: report OCR outcome once per payment attempt
+  // when the async server-side scan finishes (low_confidence, rejected,
+  // unreadable). The synchronous "success" / "failed" upload events are
+  // logged in handleUpload above.
+  const reportedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!paymentRowId) return;
+    if (reportedFor.current === paymentRowId) return;
+    if (ocrStatus !== "done" && status !== "rejected") return;
+    let outcome: "low_confidence" | "rejected" | "unreadable" | null = null;
+    let error_code: string | null = null;
+    if (status === "rejected") {
+      outcome = "rejected";
+      error_code = "host_rejected";
+    } else if (flags?.low_confidence === true) {
+      const missing: string[] = Array.isArray(flags?.missing_fields)
+        ? flags.missing_fields
+        : [];
+      outcome = missing.length > 0 ? "unreadable" : "low_confidence";
+      error_code = missing.length > 0 ? "missing_fields" : "low_confidence";
+    }
+    if (!outcome) return;
+    reportedFor.current = paymentRowId;
+    void reportScanAnalytics({
+      session_id: sessionId,
+      payment_id: paymentRowId,
+      scan_kind: "receipt_ocr",
+      outcome,
+      error_code,
+      confidence:
+        typeof flags?.confidence === "number" ? flags.confidence : null,
+      missing_fields: Array.isArray(flags?.missing_fields)
+        ? flags.missing_fields
+        : null,
+    });
+  }, [paymentRowId, ocrStatus, status, flags, sessionId]);
+
   function pickFile(f: File | null) {
     if (!f) return;
     const reason = describeImageRejection(f);
@@ -198,6 +236,14 @@ export function CinematicPaymentStage({
       setStage("done");
       toast.success("Receipt sent — awaiting host approval");
       qc.invalidateQueries({ queryKey: ["my-payment", sessionId] });
+      // Privacy-safe analytics: outcome + image source + device class only.
+      void reportScanAnalytics({
+        session_id: sessionId,
+        payment_id: paymentRowId ?? null,
+        scan_kind: "receipt_ocr",
+        outcome: "success",
+        image_source: inferImageSource({ file }),
+      });
       setTimeout(() => onDone?.(), 1200);
     } catch (e: any) {
       const msg = e?.message ?? "Upload failed";
@@ -205,6 +251,19 @@ export function CinematicPaymentStage({
       toast.error(msg);
       setUploadStep(null);
       setStage("upload");
+      void reportScanAnalytics({
+        session_id: sessionId,
+        scan_kind: "receipt_ocr",
+        outcome: "failed",
+        error_code: /too large/i.test(msg)
+          ? "file_too_large"
+          : /network/i.test(msg)
+            ? "network"
+            : /sign in/i.test(msg)
+              ? "unauthenticated"
+              : "upload_failed",
+        image_source: inferImageSource({ file }),
+      });
     }
   }
 
