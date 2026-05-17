@@ -548,7 +548,14 @@ function NewSessionPage() {
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
             Step {step + 1} of {STEPS.length}
           </p>
-          <h1 className="font-display text-lg font-bold text-pearl">{STEPS[step]}</h1>
+          <h1
+            ref={stepHeadingRef}
+            tabIndex={-1}
+            aria-live="polite"
+            className="font-display text-lg font-bold text-pearl outline-none"
+          >
+            {STEPS[step]}
+          </h1>
         </div>
         {sportMeta && (
           <motion.span
