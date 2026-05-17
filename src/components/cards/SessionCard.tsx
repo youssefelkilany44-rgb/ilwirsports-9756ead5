@@ -17,7 +17,7 @@ type Session = {
   image: string;
 };
 
-export function SessionCard({ s, compact = false }: { s: Session; compact?: boolean }) {
+function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean }) {
   const pct = (s.spots.taken / s.spots.total) * 100;
   return (
     <Link
