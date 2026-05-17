@@ -735,19 +735,43 @@ export function ShareSheet({
                 className="pointer-events-none absolute inset-0 -z-10"
                 style={{
                   background:
-                    "radial-gradient(60% 80% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 28%, transparent), transparent 70%)",
+                    "radial-gradient(60% 80% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 32%, transparent), transparent 70%)",
                 }}
+              />
+              {/* luxury sweeping shimmer */}
+              <motion.div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2"
+                style={{
+                  background:
+                    "linear-gradient(115deg, transparent 35%, color-mix(in oklab, var(--emerald-glow) 28%, transparent) 50%, transparent 65%)",
+                  filter: "blur(2px)",
+                }}
+                animate={{ x: ["0%", "260%"] }}
+                transition={{ duration: 2.2, repeat: Infinity, ease: [0.45, 0, 0.2, 1] }}
+              />
+              {/* gold hairline shimmer (rarer) */}
+              <motion.div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 -left-1/2 w-[30%]"
+                style={{
+                  background:
+                    "linear-gradient(115deg, transparent 40%, rgba(212,175,55,0.18) 50%, transparent 60%)",
+                }}
+                animate={{ x: ["0%", "320%"] }}
+                transition={{ duration: 3.4, repeat: Infinity, ease: "easeInOut", delay: 0.6 }}
               />
               <motion.div
                 className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald/15 text-emerald"
                 animate={{
                   boxShadow: [
                     "0 0 0 0 rgba(52,211,153,0.0)",
-                    "0 0 28px 4px rgba(52,211,153,0.45)",
+                    "0 0 32px 6px rgba(52,211,153,0.55)",
                     "0 0 0 0 rgba(52,211,153,0.0)",
                   ],
+                  scale: [1, 1.04, 1],
                 }}
-                transition={{ duration: 1.6, repeat: Infinity }}
+                transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
               >
                 <Sparkles className="h-6 w-6" />
               </motion.div>
@@ -757,15 +781,15 @@ export function ShareSheet({
               <p className="mt-1 text-[11.5px] text-mist">
                 Stadium lighting · emerald glow · gold accents
               </p>
-              <div className="mx-auto mt-4 h-[3px] w-32 overflow-hidden rounded-full bg-white/5">
+              <div className="mx-auto mt-4 h-[3px] w-40 overflow-hidden rounded-full bg-white/5">
                 <motion.div
-                  className="h-full w-1/3 rounded-full bg-emerald"
-                  animate={{ x: ["-100%", "300%"] }}
-                  transition={{
-                    duration: 1.2,
-                    repeat: Infinity,
-                    ease: "easeInOut",
+                  className="h-full w-1/3 rounded-full"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, transparent, #34D399, transparent)",
                   }}
+                  animate={{ x: ["-100%", "320%"] }}
+                  transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
                 />
               </div>
             </motion.div>
