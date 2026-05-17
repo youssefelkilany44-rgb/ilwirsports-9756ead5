@@ -450,10 +450,31 @@ function ChatPage() {
   const [atBottom, setAtBottom] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
 
+  // ---- Virtualized message list (keeps long histories smooth) -----------
+  // Uses dynamic measurement so each row reports its real height back to the
+  // virtualizer, which is essential for varied content (text, images, voice).
+  const rowVirtualizer = useVirtualizer({
+    count: messages.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 84,
+    overscan: 8,
+    getItemKey: (index) => messages[index]?.id ?? index,
+    measureElement:
+      typeof ResizeObserver !== "undefined"
+        ? (el) => el.getBoundingClientRect().height
+        : undefined,
+  });
+
   function scrollToBottom(behavior: ScrollBehavior = "smooth") {
     const el = scrollRef.current;
     if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior });
+    // Prefer the virtualizer when there are rows so dynamic heights settle
+    // correctly; fall back to raw scrollTo for the empty state.
+    if (messages.length > 0) {
+      rowVirtualizer.scrollToIndex(messages.length - 1, { align: "end", behavior });
+    } else {
+      el.scrollTo({ top: el.scrollHeight, behavior });
+    }
     setUnreadCount(0);
   }
 
