@@ -835,11 +835,21 @@ export function VenuePickerSheet({
 
 /* ───── Subcomponents ───── */
 
-function Section({ title, children, accent }: { title: string; children: React.ReactNode; accent?: boolean }) {
+function Section({
+  title,
+  children,
+  accent,
+  accentIcon,
+}: {
+  title: string;
+  children: React.ReactNode;
+  accent?: boolean;
+  accentIcon?: React.ReactNode;
+}) {
   return (
     <div className="mt-4">
       <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
-        {accent && <Flame className="h-3 w-3 text-amber-300" />}
+        {accentIcon ?? (accent && <Flame className="h-3 w-3 text-amber-300" />)}
         {title}
       </div>
       <div className="space-y-1.5">{children}</div>
@@ -850,41 +860,58 @@ function Section({ title, children, accent }: { title: string; children: React.R
 function VenueRowItem({
   v,
   selected,
+  isFavorite,
+  onToggleFavorite,
   onClick,
 }: {
   v: VenueRow;
   selected?: boolean;
+  isFavorite?: boolean;
+  onToggleFavorite?: (e: React.MouseEvent) => void;
   onClick: () => void;
 }) {
   const dist = formatDistance(v.distance_km ?? null);
+  const displayName = v.nickname || v.name;
+  const sub = v.nickname ? v.name : null;
+  const loc =
+    [v.area_label, v.city, v.state, v.country].filter(Boolean).join(" · ") ||
+    v.address ||
+    "—";
+  const glyph = sportIconForVenue(v.sport_slugs);
   return (
     <motion.button
       whileTap={{ scale: 0.98 }}
       onClick={onClick}
       className={cn(
-        "w-full text-left flex items-center gap-3 rounded-2xl px-3 py-3 transition",
+        "w-full text-left flex items-center gap-3 rounded-2xl px-3 py-3 transition relative",
         "bg-white/[0.02] hover:bg-white/[0.05] border border-white/5",
         selected && "border-emerald-core/60 bg-emerald-core/10 glow-emerald-sm",
       )}
     >
       <div
         className={cn(
-          "h-10 w-10 rounded-xl grid place-items-center shrink-0",
+          "h-10 w-10 rounded-xl grid place-items-center shrink-0 text-base",
           v.indoor ? "bg-amber-300/10 text-amber-300" : "bg-emerald-core/10 text-emerald-core",
         )}
+        aria-hidden="true"
       >
-        <MapPin className="h-5 w-5" />
+        <span>{glyph}</span>
       </div>
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium text-foreground truncate flex items-center gap-2">
-          {v.name}
+          {displayName}
+          {v.is_private && <Lock className="h-3 w-3 text-amber-300 shrink-0" aria-label="Private" />}
           {selected && <CheckCircle2 className="h-4 w-4 text-emerald-core shrink-0" />}
         </div>
-        <div className="text-[12px] text-muted-foreground truncate">
-          {[v.city, v.state].filter(Boolean).join(" · ") || v.address || "—"}
-        </div>
+        {sub && <div className="text-[11px] text-muted-foreground/80 truncate">{sub}</div>}
+        <div className="text-[12px] text-muted-foreground truncate">{loc}</div>
         <div className="mt-1 flex flex-wrap gap-1">
-          {v.sport_slugs.slice(0, 3).map((s) => (
+          {v.precision && v.precision !== "exact" && (
+            <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/5 text-muted-foreground">
+              {v.precision === "approximate" ? "Approx." : "Area"}
+            </span>
+          )}
+          {v.sport_slugs.slice(0, 2).map((s) => (
             <span
               key={s}
               className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/5 text-muted-foreground"
@@ -899,7 +926,31 @@ function VenueRowItem({
           )}
         </div>
       </div>
-      {dist && <div className="text-[11px] text-muted-foreground shrink-0">{dist}</div>}
+      <div className="flex flex-col items-end gap-1 shrink-0">
+        {dist && <div className="text-[11px] text-muted-foreground">{dist}</div>}
+        {onToggleFavorite && (
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={onToggleFavorite}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onToggleFavorite(e as unknown as React.MouseEvent);
+              }
+            }}
+            aria-label={isFavorite ? "Remove favourite" : "Add favourite"}
+            className={cn(
+              "h-7 w-7 grid place-items-center rounded-full cursor-pointer transition",
+              isFavorite
+                ? "bg-amber-300/15 text-amber-300"
+                : "bg-white/[0.04] text-muted-foreground hover:text-amber-300 hover:bg-amber-300/10",
+            )}
+          >
+            <Heart className={cn("h-3.5 w-3.5", isFavorite && "fill-amber-300")} />
+          </span>
+        )}
+      </div>
     </motion.button>
   );
 }
