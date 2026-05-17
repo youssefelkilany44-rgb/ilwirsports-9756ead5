@@ -250,6 +250,9 @@ function ProfilePage() {
         ))}
       </section>
 
+      {/* ============ MVP History ============ */}
+      <MvpHistorySection userId={user?.id ?? null} />
+
       {/* ============ Achievements ============ */}
       <h2 className="mt-6 px-5 font-display text-lg font-bold text-pearl">Achievements</h2>
       <div className="mt-2 flex gap-3 overflow-x-auto px-5 pb-2">
