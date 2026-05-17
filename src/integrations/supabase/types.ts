@@ -3545,6 +3545,32 @@ export type Database = {
         }
         Relationships: []
       }
+      user_favorite_venues: {
+        Row: {
+          created_at: string
+          user_id: string
+          venue_id: string
+        }
+        Insert: {
+          created_at?: string
+          user_id: string
+          venue_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+          venue_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_favorite_venues_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_follows: {
         Row: {
           created_at: string
@@ -3721,6 +3747,7 @@ export type Database = {
       venues: {
         Row: {
           address: string | null
+          area_label: string | null
           city: string | null
           country: string
           created_at: string
@@ -3729,11 +3756,15 @@ export type Database = {
           image_url: string | null
           indoor: boolean
           is_active: boolean
+          is_private: boolean
           lat: number | null
           lng: number | null
           maps_link: string | null
           name: string
+          nickname: string | null
+          photo_url: string | null
           popularity_score: number
+          precision: string
           slug: string
           source: Database["public"]["Enums"]["venue_source"]
           state: string | null
@@ -3741,6 +3772,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          area_label?: string | null
           city?: string | null
           country?: string
           created_at?: string
@@ -3749,11 +3781,15 @@ export type Database = {
           image_url?: string | null
           indoor?: boolean
           is_active?: boolean
+          is_private?: boolean
           lat?: number | null
           lng?: number | null
           maps_link?: string | null
           name: string
+          nickname?: string | null
+          photo_url?: string | null
           popularity_score?: number
+          precision?: string
           slug: string
           source?: Database["public"]["Enums"]["venue_source"]
           state?: string | null
@@ -3761,6 +3797,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          area_label?: string | null
           city?: string | null
           country?: string
           created_at?: string
@@ -3769,11 +3806,15 @@ export type Database = {
           image_url?: string | null
           indoor?: boolean
           is_active?: boolean
+          is_private?: boolean
           lat?: number | null
           lng?: number | null
           maps_link?: string | null
           name?: string
+          nickname?: string | null
+          photo_url?: string | null
           popularity_score?: number
+          precision?: string
           slug?: string
           source?: Database["public"]["Enums"]["venue_source"]
           state?: string | null
