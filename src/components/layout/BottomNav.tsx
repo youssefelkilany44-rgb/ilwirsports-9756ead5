@@ -51,7 +51,8 @@ export function BottomNav() {
     <nav
       aria-label="Primary"
       data-bottom-nav
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-background/85 backdrop-blur-2xl"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-background/95 backdrop-blur-md transform-gpu"
+      style={{ willChange: "transform", contain: "layout paint style" }}
     >
       <div
         aria-hidden
