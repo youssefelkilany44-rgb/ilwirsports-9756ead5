@@ -1,6 +1,8 @@
 // Pure helpers for venue picking — used in components AND unit tests.
 // Keep DOM/server free.
 
+export type VenuePrecision = "exact" | "approximate" | "area";
+
 export type VenueRow = {
   id: string;
   name: string;
@@ -8,6 +10,7 @@ export type VenueRow = {
   address: string | null;
   city: string | null;
   state: string | null;
+  country?: string | null;
   lat: number | null;
   lng: number | null;
   indoor: boolean;
@@ -17,6 +20,14 @@ export type VenueRow = {
   sport_slugs: string[];
   /** Distance in km from caller geo, when provided. */
   distance_km?: number | null;
+  /** Premium custom-venue metadata (Phase 3). */
+  nickname?: string | null;
+  is_private?: boolean | null;
+  photo_url?: string | null;
+  precision?: VenuePrecision | null;
+  area_label?: string | null;
+  is_favorite?: boolean | null;
+  created_by?: string | null;
 };
 
 export type RecentVenue = {
