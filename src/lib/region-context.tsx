@@ -113,12 +113,19 @@ function writeJson(key: string, value: unknown) {
   }
 }
 
-/** Detect country purely from device signals (no cache, no user pref). */
-function autoDetectRegion(ipCountry: string | null): Region {
+/**
+ * Detect country purely from device signals (no cache, no user pref).
+ * Returns the best-guess region PLUS the raw per-signal countries so we
+ * can compute multi-signal agreement before nudging the user.
+ */
+function autoDetectRegion(ipCountry: string | null): {
+  region: Region;
+  signals: { locale: string | null; timezone: string | null; ip: string | null };
+  agreement: number; // how many of {locale,timezone,ip} agree on `region.country`
+} {
   const locale =
     typeof navigator !== "undefined" ? navigator.language : null;
   const lc = detectFromLocale(locale);
-  if (lc) return buildRegion(lc, "locale");
   let tz: string | null = null;
   try {
     tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? null;
@@ -126,9 +133,22 @@ function autoDetectRegion(ipCountry: string | null): Region {
     /* ignore */
   }
   const tc = detectFromTimezone(tz);
-  if (tc) return buildRegion(tc, "timezone");
-  if (ipCountry) return buildRegion(ipCountry, "ip");
-  return DEFAULT_REGION;
+
+  // Priority for the "winning" signal: IP > timezone > locale.
+  // IP is the most physically grounded; locale is the noisiest (English
+  // speakers in MY often have en-US set, etc.).
+  let region: Region;
+  if (ipCountry) region = buildRegion(ipCountry, "ip");
+  else if (tc) region = buildRegion(tc, "timezone");
+  else if (lc) region = buildRegion(lc, "locale");
+  else region = DEFAULT_REGION;
+
+  const signals = { locale: lc, timezone: tc, ip: ipCountry };
+  const agreement = [lc, tc, ipCountry].filter(
+    (c) => c && c === region.country,
+  ).length;
+
+  return { region, signals, agreement };
 }
 
 export function RegionProvider({ children }: { children: ReactNode }) {
@@ -259,10 +279,11 @@ export function RegionProvider({ children }: { children: ReactNode }) {
   // Compare current ecosystem with what device signals think. If they
   // disagree, offer a one-tap switch. Respect per-country cooldown so we
   // never nag. Never shown for the same country twice within the window.
-  const autoDetected = useMemo(
+  const detection = useMemo(
     () => autoDetectRegion(ipCountry),
     [ipCountry],
   );
+  const autoDetected = detection.region;
 
   const [suggestDismissed, setSuggestDismissed] = useState<
     Record<string, number>
@@ -278,10 +299,20 @@ export function RegionProvider({ children }: { children: ReactNode }) {
     const ts = suggestDismissed[autoDetected.country] ?? 0;
     if (Date.now() - ts < SUGGEST_COOLDOWN_MS) return null;
 
-    // Only surface when it actually matters:
-    //  1) First launch  — user has never manually picked a region
-    //  2) Major mismatch — detected country is on a different continent
-    //  3) Major travel   — manual user, IP says they're on another continent
+    // ─── Confidence gate ─────────────────────────────────────────────
+    // Locale alone is noisy (English speakers anywhere can have en-US,
+    // travellers carry their phone language). Timezone alone is also
+    // noisy near borders / DST overlaps. Only trust the signal when:
+    //   • IP says so (physical network location), OR
+    //   • at least 2 of {locale, timezone, ip} agree.
+    const ipBacked = detection.signals.ip === autoDetected.country;
+    const multiSignal = detection.agreement >= 2;
+    if (!ipBacked && !multiSignal) return null;
+
+    // ─── Meaningful-discrepancy gate ─────────────────────────────────
+    // Suppress noise between neighbour countries that share an ecosystem
+    // (same continent bucket). Only surface when the mismatch crosses
+    // continents — that's where currency, culture, and venues all change.
     const sameContinent =
       !!CONTINENT[autoDetected.country] &&
       !!CONTINENT[region.country] &&
@@ -290,11 +321,14 @@ export function RegionProvider({ children }: { children: ReactNode }) {
     const firstLaunch = !manualOverride;
     const majorMismatch = !sameContinent;
     const majorTravel =
-      manualOverride && autoDetected.source === "ip" && !sameContinent;
+      manualOverride && ipBacked && !sameContinent;
 
+    // First-launch nudge still requires high confidence (above gate),
+    // but doesn't need a cross-continent jump — any clearly-detected
+    // country beats the default.
     if (!(firstLaunch || majorMismatch || majorTravel)) return null;
     return autoDetected;
-  }, [autoDetected, region.country, suggestDismissed, sessionHidden, manualOverride]);
+  }, [autoDetected, detection, region.country, suggestDismissed, sessionHidden, manualOverride]);
 
   const acceptSuggestion = useCallback(() => {
     if (!suggestion) return;
@@ -352,7 +386,7 @@ export function useRegionContext(): RegionCtx {
   const v = useContext(Ctx);
   if (!v) {
     const region = resolveRegion();
-    const autoDetected = autoDetectRegion(null);
+    const autoDetected = autoDetectRegion(null).region;
     return {
       region,
       setRegion: () => {},
