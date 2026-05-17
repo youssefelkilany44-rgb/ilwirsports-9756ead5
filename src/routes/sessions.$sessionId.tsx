@@ -697,29 +697,6 @@ function SessionDetailPageInner() {
             </Row>
             <Row icon={<Users className="h-4 w-4 text-emerald-core" />}>
               {joinedCount} / {s.capacity} joined
-              {(() => {
-                const isFutsal = (s.sports?.name ?? "").toLowerCase() === "futsal";
-                const chipClass = isFutsal
-                  ? "ml-2 inline-flex items-center rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-cyan-300"
-                  : "ml-2 inline-flex items-center rounded-full bg-emerald-core/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow";
-                return (
-                  <>
-                    <span data-testid="detail-gender-chip" className={chipClass}>
-                      {s.gender === "male" ? "Men Only" : s.gender === "female" ? "Women Only" : "Mixed"}
-                    </span>
-                    {s.play_format && (
-                      <span data-testid="detail-play-format-chip" className={chipClass}>
-                        {s.play_format}
-                      </span>
-                    )}
-                    {s.min_skill && (
-                      <span className="ml-2 inline-flex items-center rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
-                        {String(s.min_skill).charAt(0).toUpperCase() + String(s.min_skill).slice(1)}
-                      </span>
-                    )}
-                  </>
-                );
-              })()}
             </Row>
           </div>
 
