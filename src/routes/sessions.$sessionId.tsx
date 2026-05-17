@@ -738,6 +738,7 @@ function SessionDetailPageInner() {
             venueAddress={s.venue_address}
             sport={s.sports?.name ?? null}
             startAt={s.start_at}
+            endAt={s.end_at ?? null}
             playFormat={s.play_format}
             joinedCount={joinedCount}
             capacity={s.capacity}
