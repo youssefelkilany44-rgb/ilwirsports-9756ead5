@@ -12,10 +12,10 @@
  *
  * Placements: Home, Profile, Store (bottom, above bottom nav).
  */
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { SmartImage } from "@/components/SmartImage";
 import { listVisibleSponsors, type SponsorDTO } from "@/lib/sponsors.functions";
 import { useIsScrolling } from "@/hooks/use-is-scrolling";
