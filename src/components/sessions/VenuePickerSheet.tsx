@@ -218,6 +218,42 @@ export function VenuePickerSheet({
     });
   }
 
+  async function pickWebResult(w: WebVenueResult) {
+    if (!sportId) {
+      toast.error("Pick a sport first");
+      return;
+    }
+    setWebSaving(w.place_id);
+    try {
+      const res = await addHost({
+        data: {
+          name: w.name,
+          address: w.address,
+          city: w.city,
+          state: w.state,
+          lat: w.lat,
+          lng: w.lng,
+          maps_link: null,
+          sportId,
+        },
+      });
+      const v = res.venue as any;
+      commit({
+        id: v.id,
+        name: v.name,
+        address: v.address,
+        city: v.city,
+        lat: v.lat,
+        lng: v.lng,
+        sport_slugs: sportSlug ? [sportSlug] : v.sport_slugs ?? [],
+      });
+    } catch (e: any) {
+      toast.error(e?.message || "Could not save this venue");
+    } finally {
+      setWebSaving(null);
+    }
+  }
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
