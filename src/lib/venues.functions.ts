@@ -74,8 +74,8 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
     const { supabase } = context as any;
 
     const baseSelect = data.sportId
-      ? "id,name,slug,address,city,state,lat,lng,indoor,popularity_score,image_url,source,venue_sports!inner(sports!inner(slug))"
-      : "id,name,slug,address,city,state,lat,lng,indoor,popularity_score,image_url,source,venue_sports(sports(slug))";
+      ? `${VENUE_COLS},venue_sports!inner(sports!inner(slug))`
+      : `${VENUE_COLS},venue_sports(sports(slug))`;
 
     let query = supabase.from("venues").select(baseSelect).eq("is_active", true);
     if (data.sportId) query = query.eq("venue_sports.sport_id", data.sportId);
