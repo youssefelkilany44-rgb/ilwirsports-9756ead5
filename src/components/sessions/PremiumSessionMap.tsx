@@ -646,7 +646,51 @@ export function PremiumSessionMap(props: Props) {
     () => analyzeWindow(hourly, startAt, endAt, current, sport),
     [hourly, startAt, endAt, current, sport],
   );
-  const showOutdoorIntel = outdoor && risk != null;
+  // Gating: outdoor intelligence panel only shows when the sport/venue
+  // qualifies as outdoor AND we're inside the relevant forecast window.
+  const showOutdoorIntel = outdoor && inWindow && risk != null;
+
+  // Animation class tied to the computed risk tone (NOT the raw wx kind):
+  // storm → flash, moderate → rain fall, low/ideal → drift/spin.
+  const wxAnimClass = useMemo(() => {
+    if (!risk) return current ? `psm-wx-${weatherKind(current.code) === "clear" ? "clear" : "cloudy"}` : "";
+    if (risk.tone === "storm") return "psm-wx-storm";
+    if (risk.tone === "moderate") return "psm-wx-rain";
+    if (risk.tone === "low") return "psm-wx-cloudy";
+    return "psm-wx-clear";
+  }, [risk, current]);
+
+  // Host alert wiring
+  const notifyFn = useServerFn(notifyOutdoorWeatherRisk);
+  const [alerting, setAlerting] = useState(false);
+  const sendAlert = async () => {
+    if (!risk || !isHost) return;
+    if (risk.tone !== "moderate" && risk.tone !== "storm") return;
+    setAlerting(true);
+    try {
+      const res = await notifyFn({
+        data: {
+          sessionId: props.sessionId,
+          tone: risk.tone,
+          badge: risk.badge,
+          message: risk.message,
+        },
+      });
+      if (res?.sent && res.sent > 0) {
+        toast.success(`Weather alert sent to ${res.sent} player${res.sent === 1 ? "" : "s"}.`);
+      } else if (res?.skipped === "cooldown") {
+        toast("Same alert was already sent recently.", {
+          description: "We won't repeat it within 30 minutes.",
+        });
+      } else {
+        toast("No one to notify yet.");
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not send alert.");
+    } finally {
+      setAlerting(false);
+    }
+  };
 
   const wxKind = current ? weatherKind(current.code) : null;
   const wxLabel = current ? weatherLabel(current.code) : null;
