@@ -100,7 +100,7 @@ export const listCountriesFn = createServerFn({ method: "GET" }).handler(async (
   const sb = createClient(url, key);
   const { data } = await sb
     .from("country_sports")
-    .select("country,name,currency,default_city")
+    .select("country,name,currency,default_city,top_sports")
     .order("name");
-  return { countries: (data ?? []) as Array<{ country: string; name: string; currency: string; default_city: string | null }> };
+  return { countries: (data ?? []) as Array<{ country: string; name: string; currency: string; default_city: string | null; top_sports: string[] | null }> };
 });

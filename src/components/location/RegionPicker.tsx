@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Search, Globe2, Check, Info } from "lucide-react";
+import { MapPin, Search, Globe2, Check, Info, Sparkles, Bookmark } from "lucide-react";
 import {
   flagEmoji,
   COUNTRY_NAMES,
+  COUNTRY_CURRENCY,
   type Region,
   type LocationSource,
 } from "@/lib/location";
@@ -52,9 +53,43 @@ function confidenceTone(c: Region["confidence"]) {
   return "text-amber-300";
 }
 
+/* ────────────────── Saved regions (localStorage) ──────────────────
+ * Lightweight client-side recents list of country codes the user has
+ * picked. Independent from the auth-backed primary region (which lives
+ * in RegionContext / DB). This is purely for quick-switching ecosystems.
+ * NOTE: This is region-only. It never affects live GPS / nearby maps.
+ */
+const SAVED_KEY = "ilwir.region.saved.v1";
+const SAVED_MAX = 5;
+
+function readSaved(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(SAVED_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter((x) => typeof x === "string").slice(0, SAVED_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+function writeSaved(cc: string) {
+  if (typeof window === "undefined") return;
+  try {
+    const prev = readSaved().filter((c) => c !== cc);
+    const next = [cc, ...prev].slice(0, SAVED_MAX);
+    localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+  } catch {
+    /* quota */
+  }
+}
+
 /**
  * Region chip for the home header. Reads from RegionProvider so the chip,
  * the venue picker, and the home feed all share one resolved region.
+ *
+ * IMPORTANT: This control only affects ecosystem / currency / venue
+ * defaults. The live "Near You" map continues to use GPS independently.
  */
 export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
   const reduced = useReducedMotion();
@@ -76,8 +111,8 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
               type="button"
               whileTap={reduced ? undefined : { scale: 0.96 }}
               onClick={() => setOpen(true)}
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--border-active-emerald)] bg-[var(--surface-glass)] px-3 py-1.5 text-[11px] font-semibold text-pearl shadow-depth-1 backdrop-blur-xl transition-colors hover:bg-emerald/10"
-              aria-label={`Region: ${region.countryName ?? region.country} (${tooltip}). Tap to change.`}
+              className="group inline-flex items-center gap-2 rounded-full border border-[var(--border-active-emerald)] bg-[var(--surface-glass)] px-3 py-1.5 text-[11px] font-semibold text-pearl shadow-depth-1 backdrop-blur-xl transition-all hover:bg-emerald/10 hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_60%,transparent)]"
+              aria-label={`Ecosystem region: ${region.countryName ?? region.country} (${tooltip}). Tap to change. Does not affect live nearby map.`}
               data-source={region.source}
               data-confidence={region.confidence}
             >
@@ -95,7 +130,7 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
               <Info className="h-3 w-3 text-mist" aria-hidden />
             </motion.button>
           </TooltipTrigger>
-          <TooltipContent side="bottom" className="max-w-[220px] text-xs">
+          <TooltipContent side="bottom" className="max-w-[240px] text-xs">
             <p className="font-semibold text-pearl">
               {region.countryName ?? region.country}
               {region.city ? ` · ${region.city}` : ""}
@@ -106,7 +141,9 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
             <p className="text-mist">
               Confidence: <span className={confidenceTone(region.confidence)}>{region.confidence}</span>
             </p>
-            <p className="mt-1 text-mist">Tap to change region.</p>
+            <p className="mt-1 text-mist">
+              Tap to change ecosystem. <span className="text-emerald">Live nearby map uses GPS separately.</span>
+            </p>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
@@ -117,8 +154,9 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
         currentCountry={region.country}
         onSelect={(country, city) => {
           setRegion(country, city);
-          toast.success(`Region set to ${COUNTRY_NAMES[country] ?? country}`, {
-            description: city ?? undefined,
+          writeSaved(country);
+          toast.success(`Ecosystem set to ${COUNTRY_NAMES[country] ?? country}`, {
+            description: city ? `${city} · live nearby map unchanged` : "Live nearby map unchanged",
           });
           setOpen(false);
         }}
@@ -149,24 +187,69 @@ function RegionPickerSheet({
   const [q, setQ] = useState("");
   const reduced = useReducedMotion();
 
-  const list = (data?.countries ?? []).filter((c) =>
+  // Saved/recent regions — re-read each time the sheet opens.
+  const [saved, setSaved] = useState<string[]>(() => readSaved());
+  useEffect(() => {
+    if (open) setSaved(readSaved());
+  }, [open]);
+
+  type CountryRow = {
+    country: string;
+    name: string;
+    currency: string;
+    default_city: string | null;
+    top_sports: string[] | null;
+  };
+  const all = (data?.countries ?? []) as CountryRow[];
+  const byCode = useMemo(() => {
+    const m = new Map<string, CountryRow>();
+    for (const c of all) m.set(c.country, c);
+    return m;
+  }, [all]);
+
+  const list = all.filter((c) =>
     q ? c.name.toLowerCase().includes(q.toLowerCase()) || c.country.toLowerCase().includes(q.toLowerCase()) : true,
   );
+
+  const savedRows = saved
+    .map((cc) => byCode.get(cc) ?? ({
+      country: cc,
+      name: COUNTRY_NAMES[cc] ?? cc,
+      currency: COUNTRY_CURRENCY[cc] ?? "USD",
+      default_city: null,
+      top_sports: null,
+    } as CountryRow))
+    .filter(Boolean);
+
+  const clearSaved = useCallback(() => {
+    try {
+      localStorage.removeItem(SAVED_KEY);
+    } catch {
+      /* ignore */
+    }
+    setSaved([]);
+  }, []);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="h-[80vh] rounded-t-3xl border-t border-[var(--border-active-emerald)] bg-background/95 backdrop-blur-2xl"
+        className="h-[85vh] rounded-t-3xl border-t border-[var(--border-active-emerald)] bg-background/95 backdrop-blur-2xl"
       >
         <SheetHeader className="text-left">
           <SheetTitle className="flex items-center gap-2 font-display text-lg text-pearl">
             <Globe2 className="h-5 w-5 text-emerald" />
-            Choose your region
+            Choose your ecosystem
           </SheetTitle>
           <p className="text-xs text-mist">
-            Personalises venues, currency, and nearby sessions. No GPS required.
+            Personalises venues, currency, and sports culture defaults.
           </p>
+          <div className="mt-1 inline-flex items-start gap-1.5 rounded-lg border border-emerald/20 bg-emerald/[0.06] px-2.5 py-1.5 text-[10.5px] leading-snug text-pearl/85">
+            <Info className="mt-[1px] h-3 w-3 shrink-0 text-emerald" />
+            <span>
+              <strong className="font-semibold text-emerald">Independent system.</strong> Your live nearby map and GPS-based discovery stay exactly as they are.
+            </span>
+          </div>
         </SheetHeader>
 
         <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2">
@@ -180,10 +263,52 @@ function RegionPickerSheet({
           />
         </div>
 
-        <div className="mt-3 -mx-2 max-h-[58vh] overflow-y-auto px-2 pb-6">
+        {/* Saved / recent regions — quick swap */}
+        {!q && savedRows.length > 0 && (
+          <div className="mt-3">
+            <div className="mb-1.5 flex items-center justify-between px-1">
+              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
+                <Bookmark className="h-3 w-3 text-gold" /> Saved regions
+              </p>
+              <button
+                type="button"
+                onClick={clearSaved}
+                className="text-[10px] uppercase tracking-[0.18em] text-mist/70 hover:text-pearl"
+              >
+                Clear
+              </button>
+            </div>
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+              {savedRows.map((c) => {
+                const active = c.country === currentCountry;
+                return (
+                  <button
+                    key={c.country}
+                    type="button"
+                    onClick={() => onSelect(c.country, c.default_city)}
+                    className={
+                      "flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors " +
+                      (active
+                        ? "border-[var(--border-active-emerald)] bg-emerald/15 text-pearl glow-emerald-sm"
+                        : "border-border bg-card text-pearl hover:bg-card/70")
+                    }
+                  >
+                    <span aria-hidden className="text-sm leading-none">{flagEmoji(c.country)}</span>
+                    <span className="truncate max-w-[110px]">{c.name}</span>
+                    <span className="text-[9px] font-mono uppercase tracking-[0.18em] text-mist">{c.currency}</span>
+                    {active && <Check className="h-3 w-3 text-emerald" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="mt-3 -mx-2 max-h-[52vh] overflow-y-auto px-2 pb-24">
           <AnimatePresence initial={false}>
             {list.map((c, i) => {
               const active = c.country === currentCountry;
+              const sports = (c.top_sports ?? []).slice(0, 3);
               return (
                 <motion.button
                   key={c.country}
@@ -204,13 +329,21 @@ function RegionPickerSheet({
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-pearl">{c.name}</p>
-                    {c.default_city && (
-                      <p className="flex items-center gap-1 truncate text-[11px] text-mist">
-                        <MapPin className="h-3 w-3" /> {c.default_city}
-                      </p>
-                    )}
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-mist">
+                      {c.default_city && (
+                        <span className="inline-flex items-center gap-1 truncate">
+                          <MapPin className="h-3 w-3" /> {c.default_city}
+                        </span>
+                      )}
+                      {sports.length > 0 && (
+                        <span className="inline-flex items-center gap-1 text-pearl/70">
+                          <Sparkles className="h-3 w-3 text-gold/80" />
+                          <span className="truncate">{sports.join(" • ")}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-mist">
+                  <span className="rounded-md border border-border/60 bg-card/50 px-1.5 py-[2px] text-[10px] font-mono uppercase tracking-[0.2em] text-mist">
                     {c.currency}
                   </span>
                   {active && <Check className="h-4 w-4 text-emerald" />}
