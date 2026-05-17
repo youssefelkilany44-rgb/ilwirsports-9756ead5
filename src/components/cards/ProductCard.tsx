@@ -1,3 +1,4 @@
+import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { SmartImage } from "@/components/SmartImage";
@@ -11,7 +12,7 @@ type Product = {
   image: string;
 };
 
-export function ProductCard({ p }: { p: Product }) {
+function ProductCardImpl({ p }: { p: Product }) {
   return (
     <motion.div whileTap={tap} transition={transitions.spring}>
       <Link
@@ -51,3 +52,5 @@ export function ProductCard({ p }: { p: Product }) {
     </motion.div>
   );
 }
+
+export const ProductCard = React.memo(ProductCardImpl);
