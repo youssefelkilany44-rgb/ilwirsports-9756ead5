@@ -14,6 +14,7 @@ export function AiRecommendedRail({
   picks: AiPick[];
 }) {
   const byId = new Map(sessions.map((s) => [s.id, s]));
+  const scrollRef = useHorizontalDragScroll<HTMLDivElement>();
   const items = picks
     .map((p) => ({ session: byId.get(p.sessionId), reason: p.reason, facts: p.facts }))
     .filter(
