@@ -167,6 +167,20 @@ function PremiumSessionCardImpl({
   isPast?: boolean;
 }) {
   const navigate = useNavigate();
+  const router = useRouter();
+
+  // Eagerly preload the session-detail route (chunk + loader) on any pointer
+  // interaction with this card. Combined with the tap-lock below this means
+  // the detail screen is fully warm before the click actually fires, so it
+  // opens with no spinner and double-taps never dispatch twice.
+  const preloadDetail = React.useCallback(() => {
+    router
+      .preloadRoute({
+        to: "/sessions/$sessionId",
+        params: { sessionId: s.id },
+      })
+      .catch(() => {});
+  }, [router, s.id]);
   const reduce = useReducedMotion();
   const meta = getSportMeta(s.sports?.name ?? null);
   // Card-level tone overrides so visually-similar pitch sports don't share a
