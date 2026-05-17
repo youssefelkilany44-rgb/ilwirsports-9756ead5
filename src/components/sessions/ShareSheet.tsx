@@ -556,23 +556,58 @@ export function ShareSheet({
   const [crafting, setCrafting] = useState(false);
 
   const handleCalendar = () => {
+    const tzid =
+      Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+    const sport = session.sports?.name ?? "Session";
+    const emoji = sportEmoji(session.sports?.name);
+    // Multi-line venue: name, then each comma-separated address part on its own line
+    const venueParts = [
+      session.venue_name ?? null,
+      ...((session.venue_address ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)),
+    ].filter(Boolean) as string[];
+    const venueBlock = venueParts.length
+      ? venueParts.join("\n")
+      : "Venue TBA";
+
+    const skill = session.skill_level ?? session.min_skill ?? null;
+    const tags = (session.tags ?? []).filter(Boolean);
+    const notesLines = [
+      `${emoji} ${sport} • ILWIR Sports`,
+      "",
+      session.description?.trim() || null,
+      session.description ? "" : null,
+      "📍 Venue:",
+      venueBlock,
+      "",
+      `🕒 Timezone: ${tzid ?? "local"}`,
+      skill ? `⚡ Skill: ${capitalize(skill)}` : null,
+      session.photographer ? "📸 Photographer on-site" : null,
+      tags.length ? `🏷  Tags: ${tags.map((t) => `#${t}`).join(" ")}` : null,
+      "",
+      pick(PILLARS),
+      "",
+      `Join the session: ${url}`,
+    ].filter((l): l is string => l !== null);
+
     const ics = buildIcs({
       uid: session.id,
-      title: `${sportEmoji(session.sports?.name)} ${session.title}`,
-      description:
-        (session.description ?? "") +
-        `\n\n${pick(PILLARS)}\n\nJoin: ${url}`,
-      location: session.venue_address ?? session.venue_name ?? null,
+      title: `${emoji} ${session.title}`,
+      description: notesLines.join("\n"),
+      location: venueBlock.replace(/\n/g, ", "),
       start: new Date(session.start_at),
       end: session.end_at ? new Date(session.end_at) : null,
       url,
+      tzid: tzid ?? null,
     });
     downloadIcs(
       `${session.title.replace(/\W+/g, "-").toLowerCase()}.ics`,
       ics,
     );
     toast.success("Added to calendar", {
-      description: "Reminder + venue + sport notes included.",
+      description: `${tzid ?? "Local"} time · reminder 1h before · venue notes included.`,
     });
   };
 
