@@ -941,9 +941,12 @@ function ChatPage() {
                     )}
                   >
                     {p.avatar_url ? (
-                      <img
+                      <SmartImage
                         src={p.avatar_url}
                         alt=""
+                        width={28}
+                        height={28}
+                        quality={70}
                         loading="lazy"
                         className="h-full w-full object-cover"
                       />
