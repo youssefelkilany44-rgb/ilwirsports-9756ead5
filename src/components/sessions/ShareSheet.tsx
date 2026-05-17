@@ -757,7 +757,6 @@ export function ShareSheet({
         share?: (data: ShareData & { files?: File[] }) => Promise<void>;
       };
       if (nav.canShare?.({ files: [file] }) && nav.share) {
-        posterAttached = true;
         const caption = buildWhatsAppCaption(session, url, {
           isHost,
           posterAttached: true,
