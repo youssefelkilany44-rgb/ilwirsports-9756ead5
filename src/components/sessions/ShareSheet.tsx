@@ -27,18 +27,30 @@ function pick<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-/* Sport-aware accent palette for the generated poster */
-function sportPalette(sport: string | null | undefined) {
+/* Sport-aware atmosphere: palette + tagline pool + mood key.
+ *   football  → STADIUM   (deep emerald field glow + spotlight pillars)
+ *   basketball→ ARENA     (warm orange floodlights + halo)
+ *   badminton → SPEED     (emerald speed-trail streaks)
+ *   futsal    → INDOOR    (cool teal indoor cinematic)
+ */
+type Mood = "stadium" | "arena" | "speed" | "indoor";
+type Palette = { accent: string; glow: string; label: string; mood: Mood };
+function sportPalette(sport: string | null | undefined): Palette {
   const s = (sport ?? "").toLowerCase();
   if (s.includes("basket"))
-    return { accent: "#FF8A3D", glow: "#FFB070", label: "ARENA" };
+    return { accent: "#FF8A3D", glow: "#FFB070", label: "ARENA", mood: "arena" };
   if (s.includes("badmin"))
-    return { accent: "#3DF5B4", glow: "#7CFFD2", label: "SPEED" };
+    return { accent: "#3DF5B4", glow: "#7CFFD2", label: "SPEED", mood: "speed" };
   if (s.includes("futsal"))
-    return { accent: "#6CE7C8", glow: "#A7F3D9", label: "INDOOR" };
-  // football / default
-  return { accent: "#34D399", glow: "#86EFAC", label: "STADIUM" };
+    return { accent: "#6CE7C8", glow: "#A7F3D9", label: "INDOOR", mood: "indoor" };
+  return { accent: "#34D399", glow: "#86EFAC", label: "STADIUM", mood: "stadium" };
 }
+const SPORT_TAGLINES: Record<Mood, string[]> = {
+  stadium: ["Stadium nights. Pure ILWIR.", "Built through workrate.", "No ego. Just ILWIR."],
+  arena:   ["Bright lights. Quiet hearts.", "Run the floor with ikhlas.", "Elite mindset."],
+  speed:   ["Every shuttle. Full intent.", "Sharp feet. Soft heart.", "Play with barakah."],
+  indoor:  ["Indoor cinema. Outdoor brotherhood.", "Tight courts. Tight bonds.", "Lead with discipline."],
+};
 
 type SessionLite = {
   id: string;
@@ -52,7 +64,9 @@ type SessionLite = {
   sports?: { name?: string | null } | null;
   host?: { display_name?: string | null } | null;
   skill_level?: string | null;
+  min_skill?: string | null;
   tags?: string[] | null;
+  photographer?: boolean | null;
 };
 
 function fmtWhen(iso: string) {
