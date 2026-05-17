@@ -306,7 +306,13 @@ function NewSessionPage() {
   function canAdvance(s: number) {
     if (s === 0) return !!form.title && !!form.sport_id && !!form.start_at;
     if (s === 1) return !!form.lat && !!form.lng;
-    if (s === 2) return form.capacity >= 2 && minGamesValid() && playFormatValid();
+    if (s === 2)
+      return (
+        form.capacity >= 2 &&
+        minGamesValid() &&
+        playFormatValid() &&
+        isSportSettingsValid(form.sport_name, form.sport_settings)
+      );
     return true;
   }
 
@@ -318,6 +324,10 @@ function NewSessionPage() {
       return toast.error(
         `Pick a play format for your ${form.sport_name} session`,
       );
+    const settingsErrors = validateSportSettings(form.sport_name, form.sport_settings);
+    if (Object.keys(settingsErrors).length) {
+      return toast.error(Object.values(settingsErrors)[0]!);
+    }
     setSubmitting(true);
 
     // Build optimistic row used to inject into list caches before the server responds.
