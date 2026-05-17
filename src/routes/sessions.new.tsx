@@ -30,6 +30,9 @@ import {
   Globe2,
   UsersRound,
   Camera,
+  LayoutGrid,
+  Sliders,
+  CheckCircle2,
 } from "lucide-react";
 import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
 import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
