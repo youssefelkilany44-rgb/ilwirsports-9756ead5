@@ -648,17 +648,51 @@ export function VenuePickerSheet({
           )}
 
 
-          {/* Manual entry */}
-          <div className="mt-4 mx-2">
-            {!showManual ? (
-              <button
-                onClick={() => setShowManual(true)}
-                className="w-full rounded-2xl border border-dashed border-emerald-core/40 bg-emerald-core/5 px-4 py-3 text-sm text-emerald-core hover:bg-emerald-core/10 transition flex items-center justify-center gap-2"
-              >
-                <Plus className="h-4 w-4" />
-                Not finding your venue? Add manually
-              </button>
-            ) : (
+          {/* Pin-on-map (premium primary) + Manual fallback */}
+          <div className="mt-4 mx-2 space-y-2">
+            {!showManual && !pinMode && (
+              <>
+                <button
+                  onClick={() => setPinMode(true)}
+                  className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)]"
+                >
+                  <MapIcon className="h-4 w-4 text-emerald-glow" />
+                  Drop a pin on the map
+                </button>
+                <button
+                  onClick={() => setShowManual(true)}
+                  className="w-full rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-2.5 text-xs text-muted-foreground hover:bg-white/[0.05] transition flex items-center justify-center gap-2"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Or add manually with address / coordinates
+                </button>
+              </>
+            )}
+
+            {pinMode && (
+              <PinDropPanel
+                sportId={sportId}
+                sportSlug={sportSlug}
+                initialName={debouncedQ.trim()}
+                addHost={addHost}
+                onCancel={() => setPinMode(false)}
+                onCreated={(row) => {
+                  if (row.lat != null && row.lng != null) {
+                    commit({
+                      id: row.id,
+                      name: row.name,
+                      address: row.address,
+                      city: row.city,
+                      lat: row.lat,
+                      lng: row.lng,
+                      sport_slugs: row.sport_slugs,
+                    });
+                  }
+                }}
+              />
+            )}
+
+            {showManual && (
               <ManualForm
                 sportId={sportId}
                 sportSlug={sportSlug}
