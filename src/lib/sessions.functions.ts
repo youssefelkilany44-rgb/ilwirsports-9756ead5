@@ -2,8 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { sanitizePlayFormat } from "@/lib/play-format";
-import { sanitizeSportSettings } from "@/lib/sport-settings";
+import {
+  sanitizeSportSettings,
+  validateSportSettings,
+  getDefaultSportSettings,
+} from "@/lib/sport-settings";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
+
 
 type CallerSupabaseResult =
   | { supabase: any; userId: string }
