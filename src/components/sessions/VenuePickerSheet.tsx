@@ -97,11 +97,16 @@ export function VenuePickerSheet({
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [recents, setRecents] = useState<RecentVenue[]>([]);
+  const [recentQueries, setRecentQueries] = useState<string[]>([]);
   const [showManual, setShowManual] = useState(false);
+  const [pinMode, setPinMode] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (open) setRecents(loadRecentVenues());
+    if (open) {
+      setRecents(loadRecentVenues());
+      setRecentQueries(loadRecentQueries());
+    }
   }, [open]);
 
   useEffect(() => {
