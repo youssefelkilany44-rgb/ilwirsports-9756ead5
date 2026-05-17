@@ -316,24 +316,63 @@ async function renderPoster(
   g.font = "110px serif";
   g.fillText(emoji, cardX + 44, cardY + 220);
 
-  /* ── Title (wrap to 2 lines) ─────────────────────────────────────── */
+  /* ── Title — auto-shrink to fit, wrap up to 2 lines ───────────────── */
   g.fillStyle = "#FFFFFF";
-  g.font = "800 70px 'Space Grotesk', system-ui, sans-serif";
-  wrapText(g, session.title, cardX + 44, cardY + 320, cardW - 88, 80, 2);
+  const titleMaxW = cardW - 88;
+  let titleFont = 70;
+  // Shrink font (70→44px) until first word fits, then wrap to 2 lines.
+  while (titleFont > 44) {
+    g.font = `800 ${titleFont}px 'Space Grotesk', system-ui, sans-serif`;
+    const longest = title
+      .split(" ")
+      .reduce((m, w) => Math.max(m, g.measureText(w).width), 0);
+    if (longest <= titleMaxW) break;
+    titleFont -= 4;
+  }
+  g.font = `800 ${titleFont}px 'Space Grotesk', system-ui, sans-serif`;
+  wrapText(g, title, cardX + 44, cardY + 320, titleMaxW, titleFont + 10, 2);
 
-  /* ── Sport + tag chips ───────────────────────────────────────────── */
+  /* ── Sport + tag chips (multi-row, with overflow indicator) ──────── */
   g.fillStyle = hexA(palette.glow, 0.95);
   g.font = "700 26px 'Space Grotesk', sans-serif";
   g.fillText(sport.toUpperCase(), cardX + 44, cardY + 500);
 
   if (tags.length) {
-    let cx = cardX + 44;
-    const cy = cardY + 530;
+    const startX = cardX + 44;
+    const maxX = cardX + cardW - 44;
+    let cx = startX;
+    let cy = cardY + 530;
+    const chipH = 32;
+    const rowGap = 8;
+    const maxRows = 2;
+    let row = 0;
     g.font = "600 18px 'Space Grotesk', sans-serif";
-    for (const t of tags) {
-      const label = `#${t}`;
-      const tw = g.measureText(label).width + 24;
-      roundRect(g, cx, cy, tw, 32, 16);
+    for (let i = 0; i < tags.length; i++) {
+      const label = `#${tags[i]}`;
+      const tw = Math.min(g.measureText(label).width + 24, maxX - startX);
+      // Wrap to next row if it would overflow
+      if (cx + tw > maxX) {
+        row++;
+        if (row >= maxRows) {
+          // Render overflow badge "+N" on the last visible row
+          const remaining = tags.length - i;
+          if (remaining > 0) {
+            const badge = `+${remaining}`;
+            const bw = g.measureText(badge).width + 20;
+            if (cx + bw <= maxX) {
+              roundRect(g, cx, cy, bw, chipH, 16);
+              g.fillStyle = hexA(palette.glow, 0.18);
+              g.fill();
+              g.fillStyle = hexA(palette.glow, 0.95);
+              g.fillText(badge, cx + 10, cy + 22);
+            }
+          }
+          break;
+        }
+        cx = startX;
+        cy += chipH + rowGap;
+      }
+      roundRect(g, cx, cy, tw, chipH, 16);
       g.fillStyle = hexA(palette.accent, 0.14);
       g.fill();
       g.strokeStyle = hexA(palette.accent, 0.4);
@@ -342,7 +381,6 @@ async function renderPoster(
       g.fillStyle = hexA(palette.glow, 0.9);
       g.fillText(label, cx + 12, cy + 22);
       cx += tw + 8;
-      if (cx > cardX + cardW - 80) break;
     }
   }
 
@@ -351,12 +389,14 @@ async function renderPoster(
   const rowH = 64;
   drawInfoRow(g, "📅", `${when.day} • ${when.date}`, cardX + 44, rowY + rowH * 0, palette);
   drawInfoRow(g, "🕒", when.time, cardX + 44, rowY + rowH * 1, palette);
-  // Venue: name on top, address smaller below if both exist
-  drawInfoRow(g, "📍", venueLine, cardX + 44, rowY + rowH * 2, palette);
+  // Venue: name (truncated to fit) on top, address wrapped to 2 lines below.
+  const venueMaxW = cardW - 88 - 60; // minus icon column
+  drawInfoRow(g, "📍", fitText(g, venueLine, venueMaxW, 32, "500 32px 'Space Grotesk', sans-serif"), cardX + 44, rowY + rowH * 2, palette);
   if (venueName && venueAddr && venueAddr !== venueName) {
     g.fillStyle = "rgba(255,255,255,0.55)";
     g.font = "500 20px 'Space Grotesk', sans-serif";
-    g.fillText(truncate(venueAddr, 52), cardX + 104, rowY + rowH * 2 + 26);
+    // Wrap address to 2 short lines so long addresses don't overflow.
+    wrapText(g, venueAddr, cardX + 104, rowY + rowH * 2 + 26, venueMaxW, 24, 2);
   }
   drawInfoRow(
     g,
