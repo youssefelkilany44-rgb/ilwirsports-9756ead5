@@ -404,9 +404,11 @@ function PremiumSessionCardImpl({
   // UI state ------------------------------------------------------------------
   
 
-  const open = () => {
+  // Tap-lock: ignore rapid duplicate taps so frantic double-clicks never
+  // dispatch two navigations (which previously caused a visible "stutter").
+  const open = useOnceAction(() => {
     void navigate({ to: "/sessions/$sessionId", params: { sessionId: s.id } });
-  };
+  }, 700);
   const styleVars = {
     "--card-core": palette.core,
     "--card-glow": palette.glow,
