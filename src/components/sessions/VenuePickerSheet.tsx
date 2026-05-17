@@ -726,3 +726,47 @@ function ManualForm({
     </AnimatePresence>
   );
 }
+
+function WebResultRow({
+  w,
+  saving,
+  onClick,
+}: {
+  w: WebVenueResult;
+  saving?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <motion.button
+      whileTap={{ scale: 0.98 }}
+      onClick={onClick}
+      disabled={saving}
+      className={cn(
+        "w-full text-left flex items-center gap-3 rounded-2xl px-3 py-3 transition",
+        "bg-sky-300/[0.04] hover:bg-sky-300/[0.08] border border-sky-300/15",
+        saving && "opacity-70",
+      )}
+    >
+      <div className="h-10 w-10 rounded-xl grid place-items-center shrink-0 bg-sky-300/10 text-sky-300">
+        {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Globe className="h-5 w-5" />}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-medium text-foreground truncate">{w.name}</div>
+        <div className="text-[12px] text-muted-foreground truncate">
+          {[w.city, w.state, w.country].filter(Boolean).join(" · ") || w.address || "—"}
+        </div>
+        <div className="mt-1 flex flex-wrap gap-1">
+          <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-sky-300/10 text-sky-300">
+            Web
+          </span>
+          {w.category && (
+            <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/5 text-muted-foreground">
+              {w.category.replace(/_/g, " ")}
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="text-[11px] text-muted-foreground shrink-0">Add</div>
+    </motion.button>
+  );
+}
