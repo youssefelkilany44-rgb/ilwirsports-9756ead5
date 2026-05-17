@@ -31,14 +31,22 @@ export function SessionMvpBanner({
     queryFn: () => fn({ data: { session_id: sessionId } }),
   });
 
-  // Realtime: any insert/delete on this session's awards refreshes
+  // Realtime: any insert/delete on this session's awards refreshes everything
+  // that depends on XP / achievements / rankings / MVP history.
   React.useEffect(() => {
     const ch = supabase
       .channel(`mvp-awards-${sessionId}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "session_mvp_awards", filter: `session_id=eq.${sessionId}` },
-        () => qc.invalidateQueries({ queryKey: ["mvp-awards", sessionId] }),
+        () => {
+          qc.invalidateQueries({ queryKey: ["mvp-awards", sessionId] });
+          qc.invalidateQueries({ queryKey: ["mvp-history"] });
+          qc.invalidateQueries({ queryKey: ["rewards"] });
+          qc.invalidateQueries({ queryKey: ["achievements-rewards"] });
+          qc.invalidateQueries({ queryKey: ["xp-feed"] });
+          qc.invalidateQueries({ queryKey: ["identity"] });
+        },
       )
       .subscribe();
     return () => {
