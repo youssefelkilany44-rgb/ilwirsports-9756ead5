@@ -672,30 +672,49 @@ function NewSessionPage() {
       )}
 
       <div className="relative z-10 px-5 pt-6">
-        <AnimatePresence mode="wait">
-          <motion.div
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.section
             key={step}
-            initial={{ opacity: 0, x: 16 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -16 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="space-y-5"
+            // Disable enter/exit motion entirely under reduced-motion so
+            // there is no flash, slide, or fade — content just appears.
+            initial={reduced ? false : { opacity: 0, y: 10 }}
+            animate={reduced ? undefined : { opacity: 1, y: 0 }}
+            exit={reduced ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+            aria-labelledby={undefined}
+            className={cn(
+              // Consistent dark glass shell shared across every step so
+              // Basics / Format / Sport / Community / Review feel like
+              // one unified surface instead of five separate screens.
+              "relative space-y-5 rounded-3xl border border-border/70 bg-card/55 p-4 backdrop-blur-xl",
+              "shadow-[0_24px_60px_-40px_rgba(0,0,0,0.65)]",
+            )}
           >
-            {step === 0 && (
-              <BasicsStep form={form} update={update} sports={sports ?? []} sportMeta={sportMeta} />
-            )}
-            {step === 1 && <FormatStep form={form} update={update} sportMeta={sportMeta} />}
-            {step === 2 && <SportStep form={form} update={update} />}
-            {step === 3 && <CommunityStep form={form} update={update} />}
-            {step === 4 && (
-              <ReviewStep
-                form={form}
-                sportMeta={sportMeta}
-                tagline={tagline}
-                liveSessionId={liveSessionId}
-              />
-            )}
-          </motion.div>
+            {/* Soft emerald edge glow — steady under reduced-motion. */}
+            <div
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute -inset-px rounded-3xl bg-gradient-to-br from-emerald-core/15 via-transparent to-transparent",
+                reduced ? "opacity-40" : "opacity-60",
+              )}
+            />
+            <div className="relative space-y-5">
+              {step === 0 && (
+                <BasicsStep form={form} update={update} sports={sports ?? []} sportMeta={sportMeta} />
+              )}
+              {step === 1 && <FormatStep form={form} update={update} sportMeta={sportMeta} />}
+              {step === 2 && <SportStep form={form} update={update} />}
+              {step === 3 && <CommunityStep form={form} update={update} />}
+              {step === 4 && (
+                <ReviewStep
+                  form={form}
+                  sportMeta={sportMeta}
+                  tagline={tagline}
+                  liveSessionId={liveSessionId}
+                />
+              )}
+            </div>
+          </motion.section>
         </AnimatePresence>
       </div>
 
