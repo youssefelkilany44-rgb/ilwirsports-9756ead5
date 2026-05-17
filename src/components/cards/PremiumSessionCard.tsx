@@ -990,7 +990,7 @@ function PremiumSessionCardImpl({
  */
 export const PremiumSessionCard = React.memo(PremiumSessionCardImpl);
 
-
+function cap(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
