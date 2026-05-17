@@ -54,6 +54,7 @@ import { SessionAccessRequestsSection } from "@/components/sessions/SessionAcces
 import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionAccessRequestsSection";
 import { AccessTimeline } from "@/components/sessions/AccessTimeline";
 import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
+import { SessionMvpBanner } from "@/components/sessions/SessionMvpBanner";
 
 import { CinematicPaymentStage } from "@/components/sessions/CinematicPaymentStage";
 import { AwaitingApprovalCard } from "@/components/sessions/AwaitingApprovalCard";
@@ -659,6 +660,10 @@ function SessionDetailPageInner() {
         onClose={() => setShowPrivacy(false)}
         onChanged={() => qc.invalidateQueries({ queryKey: ["session", sessionId] })}
       />
+
+      <section className="px-5 pt-4">
+        <SessionMvpBanner sessionId={sessionId} currentUserId={me?.id ?? null} />
+      </section>
 
       <section className="px-5 pt-4">
         <div className="rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant">

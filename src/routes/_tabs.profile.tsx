@@ -17,6 +17,7 @@ import { getIdentity, getAiIdentityPlan, getPlanCompletions, togglePlanItem, upd
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { cn } from "@/lib/utils";
 import { PlayerCard } from "@/components/profile/PlayerCard";
+import { MvpHistorySection } from "@/components/profile/MvpHistorySection";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined:   { label: "Joined a session", icon: Calendar, tone: "emerald" },
@@ -248,6 +249,9 @@ function ProfilePage() {
           </div>
         ))}
       </section>
+
+      {/* ============ MVP History ============ */}
+      <MvpHistorySection userId={user?.id ?? null} />
 
       {/* ============ Achievements ============ */}
       <h2 className="mt-6 px-5 font-display text-lg font-bold text-pearl">Achievements</h2>

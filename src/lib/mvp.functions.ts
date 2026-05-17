@@ -101,3 +101,109 @@ export const revokeSessionMvp = createServerFn({ method: "POST" })
     if (error) throw error;
     return { ok: true };
   });
+
+/** Host-only: record which candidate set was shown (fairness audit). */
+export const logMvpSuggestionView = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        candidate_ids: z.array(z.string().uuid()).max(50),
+      })
+      .parse(d),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase } = context as any;
+    const { error } = await supabase.rpc("log_mvp_suggestion_view", {
+      _session_id: data.session_id,
+      _candidate_ids: data.candidate_ids,
+    });
+    if (error) throw error;
+    return { ok: true };
+  });
+
+/** Public: MVP history for a player. */
+export const getUserMvpHistory = createServerFn({ method: "GET" })
+  .inputValidator((d) =>
+    z.object({ user_id: z.string().uuid(), limit: z.number().int().min(1).max(100).optional() }).parse(d),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase } = context as any;
+    const { data: rows, error } = await supabase
+      .from("session_mvp_awards")
+      .select("id,session_id,category,reason,created_at,ai_suggested")
+      .eq("user_id", data.user_id)
+      .order("created_at", { ascending: false })
+      .limit(data.limit ?? 30);
+    if (error) throw error;
+
+    const sids = Array.from(new Set((rows ?? []).map((r: any) => r.session_id)));
+    let sessions: Record<string, { title: string | null; start_at: string | null }> = {};
+    if (sids.length) {
+      const { data: ss } = await supabase
+        .from("sessions")
+        .select("id,title,start_at")
+        .in("id", sids);
+      for (const s of ss ?? []) {
+        sessions[(s as any).id] = {
+          title: (s as any).title ?? null,
+          start_at: (s as any).start_at ?? null,
+        };
+      }
+    }
+    return {
+      awards: (rows ?? []).map((r: any) => ({
+        ...r,
+        session: sessions[r.session_id] ?? { title: null, start_at: null },
+      })),
+    };
+  });
+
+/** Admin-only: MVP audit log. */
+export const getMvpAuditLog = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ limit: z.number().int().min(1).max(200).optional() }).parse(d))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    const { data: staff } = await supabase.rpc("is_staff", { _uid: userId });
+    if (!staff) throw new Error("Admin access required");
+    const { data: rows, error } = await supabase
+      .from("mvp_audit_log")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(data.limit ?? 100);
+    if (error) throw error;
+
+    const userIds = new Set<string>();
+    const sessionIds = new Set<string>();
+    for (const r of rows ?? []) {
+      if (r.actor_id) userIds.add(r.actor_id);
+      if (r.target_user_id) userIds.add(r.target_user_id);
+      if (r.session_id) sessionIds.add(r.session_id);
+    }
+
+    const [{ data: profs }, { data: sess }] = await Promise.all([
+      userIds.size
+        ? supabase.from("profiles").select("id,display_name,avatar_url").in("id", Array.from(userIds))
+        : Promise.resolve({ data: [] as any[] }),
+      sessionIds.size
+        ? supabase.from("sessions").select("id,title,start_at").in("id", Array.from(sessionIds))
+        : Promise.resolve({ data: [] as any[] }),
+    ]);
+
+    const profileMap: Record<string, any> = {};
+    for (const p of profs ?? []) profileMap[(p as any).id] = p;
+    const sessionMap: Record<string, any> = {};
+    for (const s of sess ?? []) sessionMap[(s as any).id] = s;
+
+    return {
+      entries: (rows ?? []).map((r: any) => ({
+        ...r,
+        actor: r.actor_id ? profileMap[r.actor_id] ?? null : null,
+        target: r.target_user_id ? profileMap[r.target_user_id] ?? null : null,
+        session: r.session_id ? sessionMap[r.session_id] ?? null : null,
+      })),
+    };
+  });
