@@ -776,7 +776,6 @@ export function ShareSheet({
         a.download = `ilwir-${session.id}.png`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(dlUrl), 1000);
-        posterAttached = true;
         const caption = buildWhatsAppCaption(session, url, {
           isHost,
           posterAttached: true,
