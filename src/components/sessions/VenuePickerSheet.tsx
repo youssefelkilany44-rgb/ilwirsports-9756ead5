@@ -299,7 +299,7 @@ export function VenuePickerSheet({
               ref={inputRef}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search venue, city, or area"
+              placeholder="Search any venue, city, or area"
               className="bg-transparent outline-none text-sm flex-1 text-foreground placeholder:text-muted-foreground"
             />
             {q && (
