@@ -448,8 +448,8 @@ export function VenuePickerSheet({
                     <WebResultRow
                       key={w.place_id}
                       w={w}
-                      saving={webSaving === w.place_id}
-                      onClick={() => pickWebResult(w)}
+                      active={editingWeb?.place_id === w.place_id}
+                      onClick={() => startEditWeb(w)}
                     />
                   ))}
                 </div>
@@ -457,6 +457,16 @@ export function VenuePickerSheet({
                 <div className="px-3 py-2 text-xs text-muted-foreground">
                   No web matches. Add manually below.
                 </div>
+              )}
+
+              {editingWeb && (
+                <WebConfirmForm
+                  key={editingWeb.place_id}
+                  initial={editingWeb}
+                  saving={webSaving}
+                  onCancel={() => setEditingWeb(null)}
+                  onConfirm={confirmSaveWeb}
+                />
               )}
             </div>
           )}
