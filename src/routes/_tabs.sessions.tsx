@@ -17,7 +17,7 @@ import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
 import { Search, MapPinned, Loader2, X as XIcon } from "lucide-react";
 import { Segmented } from "@/components/ui/ilwir/Segmented";
 import { cn } from "@/lib/utils";
-import { SponsorDock } from "@/components/sponsors/SponsorDock";
+
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
 import { useGeoStore } from "@/lib/geo";
