@@ -15,7 +15,8 @@
  * progress bar in sync as players join from any device.
  */
 import * as React from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useOnceAction } from "@/hooks/use-once-action";
 import {
   AnimatePresence,
   motion,
