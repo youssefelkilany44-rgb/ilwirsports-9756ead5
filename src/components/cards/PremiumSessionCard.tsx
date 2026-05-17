@@ -399,33 +399,12 @@ function PremiumSessionCardImpl({
     "--card-ink": palette.ink,
   } as React.CSSProperties;
 
-  // Tag chips list (template, min-games, host, skill, gender, then up to 2 free tags).
-  const chipList: Array<{ label: string; tone?: "muted" | "skill" | "gender" | "template" | "host" }> = [];
-  const TEMPLATE_LABEL: Record<string, string> = {
-    casual: "Casual",
-    king_stay: "King Stay",
-    league: "League",
-    mini_playoff: "Mini Playoff",
-  };
-  if (s.game_template && TEMPLATE_LABEL[s.game_template]) {
-    chipList.push({ label: TEMPLATE_LABEL[s.game_template], tone: "template" });
-  }
-  if (s.play_format) {
-    chipList.push({ label: s.play_format, tone: "template" });
-  }
-  if (s.min_games_per_team && s.min_games_per_team > 0) {
-    chipList.push({
-      label: `Min ${s.min_games_per_team} ${s.min_games_per_team === 1 ? "Game" : "Games"}/Team`,
-      tone: "muted",
-    });
-  }
-  // Host-playing flag is shown inline next to the host name (see header),
-  // not as a duplicate chip in the strip.
-  chipList.push({ label: s.min_skill ? cap(s.min_skill) : "All Levels", tone: "skill" });
-  if (s.gender === "male") chipList.push({ label: "Men Only", tone: "gender" });
-  else if (s.gender === "female") chipList.push({ label: "Women Only", tone: "gender" });
-  else chipList.push({ label: "Mixed", tone: "gender" });
-  for (const t of (s.tags ?? [])) chipList.push({ label: t, tone: "muted" });
+  // Min-games-per-team appears in the secondary line below the chip strip
+  // (the unified SessionChips renderer handles all the standard chips).
+  const minGamesLabel =
+    s.min_games_per_team && s.min_games_per_team > 0
+      ? `Min ${s.min_games_per_team} ${s.min_games_per_team === 1 ? "Game" : "Games"}/Team`
+      : null;
 
   return (
     <motion.div
