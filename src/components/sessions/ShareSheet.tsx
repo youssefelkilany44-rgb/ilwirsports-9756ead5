@@ -98,6 +98,44 @@ function sportEmoji(sport: string | null | undefined) {
   return "🏟️";
 }
 
+/* Session lifecycle for state-aware copy. */
+type SessionState = "upcoming" | "live" | "completed";
+function deriveState(session: SessionLite): SessionState {
+  const now = Date.now();
+  const start = new Date(session.start_at).getTime();
+  const end = session.end_at
+    ? new Date(session.end_at).getTime()
+    : start + 90 * 60 * 1000;
+  if (now < start) return "upcoming";
+  if (now <= end) return "live";
+  return "completed";
+}
+
+/* Deep-link validator: always returns an absolute, well-formed session URL.
+ * Falls back to the canonical production URL when window is unavailable. */
+const PROD_ORIGIN = "https://ilwirsports.com";
+function buildSessionUrl(sessionId: string): string {
+  const id = (sessionId ?? "").trim();
+  if (!id) throw new Error("Missing session id");
+  const origin =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : PROD_ORIGIN;
+  const candidate = `${origin.replace(/\/+$/, "")}/sessions/${encodeURIComponent(id)}`;
+  try {
+    // Throws on malformed URLs; guarantees the caller receives a valid link.
+    return new URL(candidate).toString();
+  } catch {
+    return `${PROD_ORIGIN}/sessions/${encodeURIComponent(id)}`;
+  }
+}
+
+function ctaForState(state: SessionState): string {
+  if (state === "live") return "Live now — drop in:";
+  if (state === "completed") return "Session ended — catch the next one:";
+  return "Join the session:";
+}
+
 function buildWhatsAppCaption(
   session: SessionLite,
   url: string,
