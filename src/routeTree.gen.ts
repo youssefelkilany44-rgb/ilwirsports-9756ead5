@@ -50,6 +50,7 @@ import { Route as AdminPerfRouteImport } from './routes/admin.perf'
 import { Route as AdminPaymentsHealthRouteImport } from './routes/admin.payments-health'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
+import { Route as AdminMvpRouteImport } from './routes/admin.mvp'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminInviteAnalyticsRouteImport } from './routes/admin.invite-analytics'
 import { Route as AdminImportVerifyRouteImport } from './routes/admin.import-verify'
@@ -295,6 +296,11 @@ const AdminOrdersRoute = AdminOrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminMvpRoute = AdminMvpRouteImport.update({
+  id: '/mvp',
+  path: '/mvp',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -535,6 +541,7 @@ export interface FileRoutesByFullPath {
   '/admin/import-verify': typeof AdminImportVerifyRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/mvp': typeof AdminMvpRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
@@ -615,6 +622,7 @@ export interface FileRoutesByTo {
   '/admin/import-verify': typeof AdminImportVerifyRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/mvp': typeof AdminMvpRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
@@ -698,6 +706,7 @@ export interface FileRoutesById {
   '/admin/import-verify': typeof AdminImportVerifyRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/mvp': typeof AdminMvpRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
@@ -783,6 +792,7 @@ export interface FileRouteTypes {
     | '/admin/import-verify'
     | '/admin/invite-analytics'
     | '/admin/login'
+    | '/admin/mvp'
     | '/admin/orders'
     | '/admin/payments'
     | '/admin/payments-health'
@@ -863,6 +873,7 @@ export interface FileRouteTypes {
     | '/admin/import-verify'
     | '/admin/invite-analytics'
     | '/admin/login'
+    | '/admin/mvp'
     | '/admin/orders'
     | '/admin/payments'
     | '/admin/payments-health'
@@ -945,6 +956,7 @@ export interface FileRouteTypes {
     | '/admin/import-verify'
     | '/admin/invite-analytics'
     | '/admin/login'
+    | '/admin/mvp'
     | '/admin/orders'
     | '/admin/payments'
     | '/admin/payments-health'
@@ -1326,6 +1338,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOrdersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/mvp': {
+      id: '/admin/mvp'
+      path: '/mvp'
+      fullPath: '/admin/mvp'
+      preLoaderRoute: typeof AdminMvpRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/login': {
       id: '/admin/login'
       path: '/login'
@@ -1683,6 +1702,7 @@ interface AdminRouteChildren {
   AdminImportVerifyRoute: typeof AdminImportVerifyRoute
   AdminInviteAnalyticsRoute: typeof AdminInviteAnalyticsRoute
   AdminLoginRoute: typeof AdminLoginRoute
+  AdminMvpRoute: typeof AdminMvpRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminPaymentsHealthRoute: typeof AdminPaymentsHealthRoute
@@ -1707,6 +1727,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminImportVerifyRoute: AdminImportVerifyRoute,
   AdminInviteAnalyticsRoute: AdminInviteAnalyticsRoute,
   AdminLoginRoute: AdminLoginRoute,
+  AdminMvpRoute: AdminMvpRoute,
   AdminOrdersRoute: AdminOrdersRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminPaymentsHealthRoute: AdminPaymentsHealthRoute,
