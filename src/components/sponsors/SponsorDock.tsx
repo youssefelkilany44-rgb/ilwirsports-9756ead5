@@ -193,47 +193,56 @@ function SoloSponsor({ sponsor, animate }: { sponsor: SponsorDTO; animate: boole
 
 /* ───────────────────── Marquee (2+ sponsors) ───────────────────── */
 
-const ROW_HEIGHT = 96; // px per sponsor row in the marquee
+const ROTATE_MS = 5200;
 
 function SponsorMarquee({ sponsors, animate }: { sponsors: SponsorDTO[]; animate: boolean }) {
-  // Duplicate list for a seamless loop.
-  const loop = useMemo(() => [...sponsors, ...sponsors], [sponsors]);
-  const visibleRows = Math.min(sponsors.length, 3);
-  const viewportH = visibleRows * ROW_HEIGHT;
-  const trackH = sponsors.length * ROW_HEIGHT;
-  // ~5 seconds per row — calm, expensive feel.
-  const duration = sponsors.length * 5;
+  const [idx, setIdx] = useState(0);
+
+  useEffect(() => {
+    if (!animate || sponsors.length <= 1) return;
+    const id = window.setInterval(
+      () => setIdx((i) => (i + 1) % sponsors.length),
+      ROTATE_MS,
+    );
+    return () => window.clearInterval(id);
+  }, [animate, sponsors.length]);
+
+  const current = sponsors[idx] ?? sponsors[0];
 
   return (
-    <div
-      className="relative mx-auto w-full max-w-[360px] overflow-hidden"
-      style={{
-        height: viewportH,
-        maskImage:
-          "linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%)",
-        WebkitMaskImage:
-          "linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%)",
-      }}
-    >
-      <motion.div
-        className="flex flex-col items-center"
-        animate={animate ? { y: [0, -trackH] } : undefined}
-        transition={
-          animate
-            ? { duration, repeat: Infinity, ease: "linear" }
-            : undefined
-        }
-      >
-        {loop.map((s, i) => (
-          <div
-            key={`${s.id}-${i}`}
-            className="flex w-full items-center justify-center"
-            style={{ height: ROW_HEIGHT }}
+    <div className="relative mx-auto flex w-full flex-col items-center">
+      <div className="relative flex w-full items-center justify-center" style={{ minHeight: 168 }}>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={current.id}
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -18 }}
+            transition={{ duration: 0.9, ease: [0.22, 0.61, 0.36, 1] }}
+            className="flex flex-col items-center"
           >
-            <SponsorPlate sponsor={s} size="md" />
-          </div>
+            <SponsorPlate sponsor={current} size="hero" />
+            {current.tagline && (
+              <p className="mt-4 max-w-[260px] text-center text-[11px] uppercase tracking-[0.28em] text-pearl/60">
+                {current.tagline}
+              </p>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {/* Position indicators */}
+      <div className="mt-4 flex items-center gap-1.5">
+        {sponsors.map((s, i) => (
+          <span
+            key={s.id}
+            className={cn(
+              "h-1 rounded-full transition-all duration-500",
+              i === idx ? "w-5 bg-emerald-300/80" : "w-1.5 bg-white/15",
+            )}
+          />
         ))}
-      </motion.div>
+      </div>
     </div>
   );
 }
@@ -242,9 +251,10 @@ function SponsorMarquee({ sponsors, animate }: { sponsors: SponsorDTO[]; animate
 
 type PlateSize = "md" | "hero";
 
+// Logo height is ~75% of plate height for prominent centerpiece presentation.
 const plateDims: Record<PlateSize, { wrap: string; logoH: number; pad: string }> = {
-  md: { wrap: "h-[72px] w-[220px]", logoH: 52, pad: "px-5" },
-  hero: { wrap: "h-[120px] w-[260px]", logoH: 88, pad: "px-6" },
+  md: { wrap: "h-[110px] w-[280px]", logoH: 86, pad: "px-3 py-2" },
+  hero: { wrap: "h-[168px] w-[300px]", logoH: 128, pad: "px-4 py-3" },
 };
 
 function SponsorPlate({ sponsor, size }: { sponsor: SponsorDTO; size: PlateSize }) {
