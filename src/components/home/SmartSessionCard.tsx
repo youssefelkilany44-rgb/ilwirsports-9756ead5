@@ -90,3 +90,5 @@ function SmartSessionCardImpl({
     </div>
   );
 }
+
+export const SmartSessionCard = React.memo(SmartSessionCardImpl);
