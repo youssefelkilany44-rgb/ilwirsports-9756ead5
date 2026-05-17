@@ -21,9 +21,11 @@ import { FeatureFlagsProvider } from "@/lib/feature-flags";
 import { RegionProvider } from "@/lib/region-context";
 import { useThemePrefsStore, applyThemeMode } from "@/lib/theme-prefs";
 import { useRealtimeNotifications } from "@/hooks/use-realtime-notifications";
+import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
+  useKeyboardInset();
   return null;
 }
 
