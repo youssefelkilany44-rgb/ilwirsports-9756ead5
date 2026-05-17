@@ -1120,25 +1120,54 @@ function ChatPage() {
                 </p>
               </div>
             ) : (
-              <ul className="space-y-3">
-                {messages.map((m, i) => {
+              <div
+                style={{
+                  height: `${rowVirtualizer.getTotalSize()}px`,
+                  width: "100%",
+                  position: "relative",
+                }}
+              >
+                {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                  const m = messages[virtualRow.index];
+                  if (!m) return null;
                   const mine = m.user_id === meId;
-                  const prev = messages[i - 1];
+                  const prev = messages[virtualRow.index - 1];
                   const showHeader = !prev || prev.user_id !== m.user_id;
                   const rx = reactionsByMsg.get(m.id) ?? [];
                   const readers = readersByMsg.get(m.id) ?? [];
                   const deleted = !!m.deleted_at;
                   return (
-                    <li
-                      key={m.id}
-                      className={`group flex ${mine ? "justify-end" : "justify-start"}`}
+                    <div
+                      key={virtualRow.key}
+                      data-index={virtualRow.index}
+                      ref={rowVirtualizer.measureElement}
+                      className={`group flex pb-3 ${mine ? "justify-end" : "justify-start"}`}
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        width: "100%",
+                        transform: `translateY(${virtualRow.start}px)`,
+                      }}
                     >
                       <div
                         className={`flex max-w-[80%] gap-2 ${mine ? "flex-row-reverse" : ""}`}
                       >
                         {!mine && (
-                          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-core/20 text-[11px] font-bold text-emerald-glow">
-                            {m.profiles?.display_name?.[0]?.toUpperCase() ?? "?"}
+                          <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/20 text-[11px] font-bold text-emerald-glow">
+                            {m.profiles?.avatar_url ? (
+                              <SmartImage
+                                src={m.profiles.avatar_url}
+                                alt=""
+                                width={32}
+                                height={32}
+                                quality={70}
+                                loading="lazy"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              (m.profiles?.display_name?.[0]?.toUpperCase() ?? "?")
+                            )}
                           </div>
                         )}
                         <div className="relative">
@@ -1164,12 +1193,14 @@ function ChatPage() {
                                 rel="noreferrer"
                                 className="block overflow-hidden rounded-2xl border border-border"
                               >
-                                <img
+                                <SmartImage
                                   src={m.media_url}
-                                  width={m.media_width ?? undefined}
+                                  width={m.media_width ?? 260}
                                   height={m.media_height ?? undefined}
+                                  quality={70}
                                   loading="lazy"
                                   alt=""
+                                  surface="chat-media"
                                   className="max-h-72 w-auto max-w-[260px] object-cover"
                                 />
                               </a>
@@ -1246,10 +1277,10 @@ function ChatPage() {
                           )}
                         </div>
                       </div>
-                    </li>
+                    </div>
                   );
                 })}
-              </ul>
+              </div>
             )}
             <TypingDots names={typingNow} />
           </div>
