@@ -20,6 +20,7 @@ import {
   getMvpSuggestions,
   awardSessionMvp,
   revokeSessionMvp,
+  logMvpSuggestionView,
   MVP_CATEGORIES,
   type MvpCategory,
 } from "@/lib/mvp.functions";
