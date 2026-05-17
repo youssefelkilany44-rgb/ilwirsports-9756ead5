@@ -2,6 +2,7 @@ import { Sparkles, MapPin, Clock, CalendarDays } from "lucide-react";
 import type { DiscoverySession } from "@/lib/discovery";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { factBadges, type SessionFacts } from "@/lib/recommendation-text";
+import { useHorizontalDragScroll } from "@/hooks/use-horizontal-drag-scroll";
 
 export type AiPick = { sessionId: string; reason: string; facts?: SessionFacts };
 
@@ -13,6 +14,7 @@ export function AiRecommendedRail({
   picks: AiPick[];
 }) {
   const byId = new Map(sessions.map((s) => [s.id, s]));
+  const scrollRef = useHorizontalDragScroll<HTMLDivElement>();
   const items = picks
     .map((p) => ({ session: byId.get(p.sessionId), reason: p.reason, facts: p.facts }))
     .filter(
@@ -39,7 +41,7 @@ export function AiRecommendedRail({
         </span>
       </header>
 
-      <div className="flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div ref={scrollRef} className="flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map(({ session, reason, facts }) => {
           const badges = facts ? factBadges(facts) : null;
           return (

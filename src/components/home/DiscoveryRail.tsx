@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 import type { Rail, RailTone } from "@/lib/discovery";
 import { SmartSessionCard } from "@/components/home/SmartSessionCard";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { useHorizontalDragScroll } from "@/hooks/use-horizontal-drag-scroll";
 
 const TONE: Record<RailTone, { eyebrow: string; chip: string; bar: string }> = {
   urgent: {
@@ -38,6 +39,7 @@ export function DiscoveryRail({
 }) {
   const tone = TONE[rail.tone];
   const { reduced } = useMotionPreference();
+  const scrollRef = useHorizontalDragScroll<HTMLDivElement>();
   const count = rail.sessions.length;
 
   return (
@@ -68,7 +70,7 @@ export function DiscoveryRail({
         </span>
       </header>
 
-      <div className="flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div ref={scrollRef} className="flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {rail.sessions.map((s) => (
           <SmartSessionCard
             key={`${rail.id}-${s.id}`}
