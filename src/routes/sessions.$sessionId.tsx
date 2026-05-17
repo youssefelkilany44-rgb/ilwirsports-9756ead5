@@ -38,6 +38,7 @@ import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingMod
 import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
+import { StickyBottomLayout } from "@/components/layout/StickyBottomLayout";
 import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
@@ -1100,7 +1101,7 @@ function SessionDetailPageInner() {
             );
           })()
         }
-      </div>
+      </StickyBottomLayout>
     </div>
   );
 }
