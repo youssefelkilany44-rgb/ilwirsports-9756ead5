@@ -947,10 +947,7 @@ function SessionDetailPageInner() {
         mode="join"
       />
 
-      <div
-        className="fixed inset-x-0 z-30 flex gap-2 border-t border-border/60 bg-background/85 p-4 backdrop-blur-xl"
-        style={{ bottom: "var(--action-bar-offset)", boxShadow: "var(--action-bar-shadow)" }}
-      >
+      <StickyBottomLayout variant="cta" innerClassName="flex gap-2">
         {isPastSession ? (() => {
           // Past / cancelled: hide all join + leave + chat actions. Detail view
           // stays accessible above; the action bar explains why and shows when
