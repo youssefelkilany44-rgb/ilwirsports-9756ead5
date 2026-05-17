@@ -54,6 +54,7 @@ import {
   isSportSettingsValid,
   validateSportSettings,
 } from "@/lib/sport-settings";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 export const Route = createFileRoute("/sessions/new")({
   beforeLoad: async () => {
