@@ -439,6 +439,32 @@ export function VenuePickerSheet({
               </button>
             )}
           </label>
+
+          {/* Recent search queries — premium chip rail */}
+          {sportId && q.length === 0 && recentQueries.length > 0 && (
+            <div className="mt-3 -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <Clock className="h-3 w-3 text-muted-foreground shrink-0" aria-hidden="true" />
+              {recentQueries.map((rq) => (
+                <button
+                  key={rq}
+                  onClick={() => {
+                    setQ(rq);
+                    setDebouncedQ(rq);
+                  }}
+                  className="shrink-0 text-[11px] px-2.5 py-1 rounded-full border border-emerald-core/25 bg-emerald-core/[0.06] text-emerald-glow hover:bg-emerald-core/[0.12] transition"
+                >
+                  {rq}
+                </button>
+              ))}
+              <button
+                onClick={() => setRecentQueries(clearRecentQueries())}
+                className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground px-2 py-1"
+                aria-label="Clear recent searches"
+              >
+                Clear
+              </button>
+            </div>
+          )}
         </div>
 
         {/* List */}
