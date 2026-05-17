@@ -95,7 +95,8 @@ export function VenuePickerSheet({
 
   const search = useServerFn(searchVenuesFn);
   const addHost = useServerFn(addHostVenueFn);
-
+  const searchWeb = useServerFn(searchWebVenuesFn);
+  const [webSaving, setWebSaving] = useState<string | null>(null);
   const { data, isLoading } = useQuery({
     queryKey: ["venues", sportId, debouncedQ, geo?.lat ?? null, geo?.lng ?? null, country ?? null, city ?? null],
     queryFn: () =>
