@@ -782,44 +782,192 @@ function ManualForm({
 
 function WebResultRow({
   w,
-  saving,
+  active,
   onClick,
 }: {
-  w: WebVenueResult;
-  saving?: boolean;
+  w: WebVenueResultWithDistance;
+  active?: boolean;
   onClick: () => void;
 }) {
+  const dist = formatDistance(w.distance_km ?? null);
+  const mapsUrl = buildMapsLink(w.lat, w.lng, w.name);
   return (
-    <motion.button
-      whileTap={{ scale: 0.98 }}
-      onClick={onClick}
-      disabled={saving}
+    <motion.div
+      whileTap={{ scale: 0.99 }}
       className={cn(
-        "w-full text-left flex items-center gap-3 rounded-2xl px-3 py-3 transition",
+        "w-full flex items-center gap-3 rounded-2xl px-3 py-3 transition",
         "bg-sky-300/[0.04] hover:bg-sky-300/[0.08] border border-sky-300/15",
-        saving && "opacity-70",
+        active && "border-sky-300/60 shadow-[0_0_0_3px_rgba(125,211,252,0.18)]",
       )}
     >
-      <div className="h-10 w-10 rounded-xl grid place-items-center shrink-0 bg-sky-300/10 text-sky-300">
-        {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Globe className="h-5 w-5" />}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-foreground truncate">{w.name}</div>
-        <div className="text-[12px] text-muted-foreground truncate">
-          {[w.city, w.state, w.country].filter(Boolean).join(" · ") || w.address || "—"}
+      <button
+        onClick={onClick}
+        className="flex-1 min-w-0 flex items-center gap-3 text-left"
+        aria-label={`Use ${w.name}`}
+      >
+        <div className="h-10 w-10 rounded-xl grid place-items-center shrink-0 bg-sky-300/10 text-sky-300">
+          <Globe className="h-5 w-5" />
         </div>
-        <div className="mt-1 flex flex-wrap gap-1">
-          <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-sky-300/10 text-sky-300">
-            Web
-          </span>
-          {w.category && (
-            <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/5 text-muted-foreground">
-              {w.category.replace(/_/g, " ")}
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-medium text-foreground truncate">{w.name}</div>
+          <div className="text-[12px] text-muted-foreground truncate">
+            {[w.city, w.state, w.country].filter(Boolean).join(" · ") || w.address || "—"}
+          </div>
+          <div className="mt-1 flex flex-wrap gap-1">
+            <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-sky-300/10 text-sky-300">
+              Web
             </span>
-          )}
+            {w.category && (
+              <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/5 text-muted-foreground">
+                {w.category.replace(/_/g, " ")}
+              </span>
+            )}
+          </div>
+        </div>
+      </button>
+      <div className="flex flex-col items-end gap-1 shrink-0">
+        {dist && <div className="text-[11px] text-muted-foreground">{dist}</div>}
+        <a
+          href={mapsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className="text-[11px] inline-flex items-center gap-1 text-sky-300 hover:text-sky-200 px-1.5 py-0.5 rounded-md bg-sky-300/10"
+          aria-label="Open in Google Maps"
+        >
+          Open <ExternalLink className="h-3 w-3" />
+        </a>
+      </div>
+    </motion.div>
+  );
+}
+
+function WebConfirmForm({
+  initial,
+  saving,
+  onCancel,
+  onConfirm,
+}: {
+  initial: WebVenueResultWithDistance;
+  saving: boolean;
+  onCancel: () => void;
+  onConfirm: (edited: {
+    name: string;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    lat: number;
+    lng: number;
+    maps_link: string;
+  }) => void;
+}) {
+  const [name, setName] = useState(initial.name);
+  const [address, setAddress] = useState(initial.address ?? "");
+  const [city, setCity] = useState(initial.city ?? "");
+  const [mapsLink, setMapsLink] = useState(buildMapsLink(initial.lat, initial.lng, initial.name));
+  const osmLink = buildOsmLink(initial.lat, initial.lng);
+
+  function submit() {
+    if (name.trim().length < 2) {
+      toast.error("Venue name is too short");
+      return;
+    }
+    onConfirm({
+      name: name.trim(),
+      address: address.trim() || null,
+      city: city.trim() || null,
+      state: initial.state,
+      lat: initial.lat,
+      lng: initial.lng,
+      maps_link: mapsLink.trim(),
+    });
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="mt-3 rounded-2xl border border-sky-300/40 bg-sky-300/5 p-3 space-y-2"
+    >
+      <div className="flex items-center justify-between">
+        <div className="text-xs text-sky-300 uppercase tracking-wider flex items-center gap-1.5">
+          <Globe className="h-3 w-3" /> Confirm details
+        </div>
+        <button
+          onClick={onCancel}
+          className="text-muted-foreground hover:text-foreground"
+          aria-label="Cancel"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <p className="text-[11px] text-muted-foreground">
+        Review name and address before adding this venue to ILWIR.
+      </p>
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Venue name"
+        className="premium-input w-full"
+      />
+      <input
+        value={address}
+        onChange={(e) => setAddress(e.target.value)}
+        placeholder="Address"
+        className="premium-input w-full"
+      />
+      <input
+        value={city}
+        onChange={(e) => setCity(e.target.value)}
+        placeholder="City"
+        className="premium-input w-full"
+      />
+      <input
+        value={mapsLink}
+        onChange={(e) => setMapsLink(e.target.value)}
+        placeholder="Google Maps link"
+        className="premium-input w-full"
+      />
+      <div className="flex items-center justify-between text-[11px]">
+        <div className="text-muted-foreground">
+          {initial.lat.toFixed(5)}, {initial.lng.toFixed(5)}
+        </div>
+        <div className="flex items-center gap-2">
+          <a
+            href={mapsLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-sky-300 hover:text-sky-200"
+          >
+            Google <ExternalLink className="h-3 w-3" />
+          </a>
+          <a
+            href={osmLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-emerald-core hover:text-emerald-300"
+          >
+            OSM <ExternalLink className="h-3 w-3" />
+          </a>
         </div>
       </div>
-      <div className="text-[11px] text-muted-foreground shrink-0">Add</div>
-    </motion.button>
+      <div className="flex gap-2 pt-1">
+        <button
+          onClick={onCancel}
+          disabled={saving}
+          className="flex-1 h-10 rounded-xl border border-white/10 text-sm hover:bg-white/5 disabled:opacity-60"
+        >
+          Cancel
+        </button>
+        <button
+          onClick={submit}
+          disabled={saving}
+          className="flex-[2] h-10 rounded-xl bg-sky-300/90 hover:bg-sky-300 text-sm font-semibold text-black flex items-center justify-center gap-2 disabled:opacity-60"
+        >
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+          Confirm and add
+        </button>
+      </div>
+    </motion.div>
   );
 }
