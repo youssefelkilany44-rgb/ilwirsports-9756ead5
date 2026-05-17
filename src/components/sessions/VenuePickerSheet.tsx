@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   CheckCircle2,
   Flame,
+  Globe,
   Loader2,
   MapPin,
   Plus,
@@ -15,7 +16,7 @@ import {
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
-import { searchVenuesFn, addHostVenueFn } from "@/lib/venues.functions";
+import { searchVenuesFn, addHostVenueFn, searchWebVenuesFn, type WebVenueResult } from "@/lib/venues.functions";
 import {
   filterVenuesForSport,
   formatDistance,
