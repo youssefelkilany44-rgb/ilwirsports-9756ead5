@@ -391,6 +391,7 @@ function NewSessionPage() {
           gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
           play_format: form.play_format ?? null,
           photographer: !!form.photographer,
+          sport_settings: sanitizeSportSettings(form.sport_name, form.sport_settings),
           payment_qr_url: form.fee_mode === "free" ? null : form.payment_qr_url || null,
           payment_qr_verified: form.fee_mode === "free" ? false : !!form.payment_qr_verified,
         },
