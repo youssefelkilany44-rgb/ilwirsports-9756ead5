@@ -38,6 +38,20 @@ function useAuthReady() {
 }
 
 /**
+ * Routes that aren't bottom tabs but are reached constantly from them.
+ * Warming the chunks while the device is idle removes the "first-tap lag"
+ * users feel when opening the host flow, the map, their hosting list, or
+ * notifications. Safe — these are public route shells; loaders gate auth
+ * themselves so prefetch never makes an authed request prematurely.
+ */
+const SECONDARY_PRELOAD_PATHS = [
+  "/sessions/new",
+  "/sessions/map",
+  "/sessions/mine",
+  "/notifications",
+] as const;
+
+/**
  * Background-prefetch the bottom-tab routes once the home tab is idle.
  * Preloads route components + loaders so swapping tabs feels instant.
  */
@@ -51,6 +65,11 @@ export function usePrefetchTabs(paths: string[]) {
       if (cancelled) return;
       for (const to of paths) {
         // preloadRoute pulls in the chunk + runs the loader (which warms Query cache).
+        router.preloadRoute({ to: to as any }).catch(() => {});
+      }
+      // Warm the heaviest secondary routes too, so the first tap on the
+      // host FAB / map / hosting list / bell never blocks on chunk fetch.
+      for (const to of SECONDARY_PRELOAD_PATHS) {
         router.preloadRoute({ to: to as any }).catch(() => {});
       }
       // Guard: only warm the cart cache once we know the user is signed in,

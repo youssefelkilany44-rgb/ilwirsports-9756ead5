@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { Home, Calendar, MessageCircle, Shield, BookOpen, ShoppingBag, User } from "lucide-react";
 import { motion, LayoutGroup } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -37,6 +37,7 @@ const FEATURE_FOR_TAB: Partial<Record<Tab["accent"], FeatureKey>> = {
 
 export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const router = useRouter();
   const flags = useFeatureFlags();
   usePrefetchTabs(
     tabs
@@ -79,6 +80,13 @@ export function BottomNav() {
               <li key={to} className="flex-1" data-tab-accent={accent}>
                 <Link
                   to={to as "/"}
+                  preload="intent"
+                  preloadDelay={0}
+                  onPointerDown={() => {
+                    // Kick the route preload off as soon as the finger lands —
+                    // navigation feels instant instead of waiting for click.
+                    router.preloadRoute({ to: to as any }).catch(() => {});
+                  }}
                   onClick={() => markTabSwitchStart(to)}
                   aria-current={active ? "page" : undefined}
                   aria-label={
