@@ -648,7 +648,7 @@ export function PremiumSessionMap(props: Props) {
   );
   // Gating: weather intelligence shows for ALL sports (outdoor and indoor)
   // as long as we're inside the relevant session forecast window.
-  const showOutdoorIntel = inWindow && risk != null;
+  const showOutdoorIntel = risk != null;
 
   // Animation class tied to the computed risk tone (NOT the raw wx kind):
   // storm → flash, moderate → rain fall, low/ideal → drift/spin.
@@ -812,7 +812,7 @@ export function PremiumSessionMap(props: Props) {
 
         {/* Top-right chips */}
         <div className="pointer-events-none absolute right-3 top-3 flex flex-col items-end gap-2">
-          {inWindow && current && wxKind && (
+          {current && wxKind && (
             <div className={`pointer-events-auto flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium backdrop-blur-xl ${t.chip}`}>
               <span className={wxAnimClass}>
                 <WeatherGlyph kind={wxKind} className="" />
@@ -821,14 +821,14 @@ export function PremiumSessionMap(props: Props) {
               <span className="opacity-70">· {wxLabel}</span>
             </div>
           )}
-          {inWindow && current && (
+          {current && (
             <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] text-mist backdrop-blur-xl">
               <span className="inline-flex items-center gap-1"><Thermometer className="h-3 w-3 text-emerald-glow/80" />feels {current.feels}°</span>
               <span className="h-3 w-px bg-white/15" />
               <span className="inline-flex items-center gap-1"><Droplets className="h-3 w-3 text-emerald-glow/80" />{current.humidity}%</span>
             </div>
           )}
-          {inWindow && current && (
+          {current && (
             <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] text-mist backdrop-blur-xl">
               <Wind className="h-3 w-3 text-emerald-glow/80" />
               <span>{current.wind} km/h</span>
