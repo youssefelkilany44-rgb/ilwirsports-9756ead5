@@ -252,10 +252,13 @@ function SponsorMarquee({ sponsors, animate }: { sponsors: SponsorDTO[]; animate
 
 type PlateSize = "md" | "hero";
 
-// Logo fills ~90% of plate for a commanding, premium presence.
-const plateDims: Record<PlateSize, { wrap: string; logoH: number; pad: string }> = {
-  md: { wrap: "h-[110px] w-[280px]", logoH: 98, pad: "px-2 py-1" },
-  hero: { wrap: "h-[168px] w-[300px]", logoH: 150, pad: "px-2 py-1" },
+// Logo targets ~90% fill. Padding tuned per-variant so non-square logos
+// (wordmarks, tall badges) letterbox cleanly without touching the frame.
+const plateDims: Record<PlateSize, { wrap: string; logoH: number; logoMaxWPct: number; pad: string }> = {
+  // md: slightly tighter side padding, more vertical breathing for wordmarks
+  md: { wrap: "h-[110px] w-full max-w-[280px]", logoH: 96, logoMaxWPct: 92, pad: "px-3 py-2" },
+  // hero: generous side padding so wide wordmarks never kiss the gold ring
+  hero: { wrap: "h-[168px] w-full max-w-[300px]", logoH: 148, logoMaxWPct: 90, pad: "px-5 py-3" },
 };
 
 function SponsorPlate({ sponsor, size }: { sponsor: SponsorDTO; size: PlateSize }) {
