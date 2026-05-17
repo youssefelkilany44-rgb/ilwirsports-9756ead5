@@ -293,6 +293,28 @@ function to12h(hhmm: string): string {
   return `${hour12}:${String(m).padStart(2, "0")} ${period}`;
 }
 
+/** Short timezone label (e.g. "GMT+8", "PDT") for a given IANA tz. */
+export function tzShortName(tz: string | null | undefined): string {
+  if (!tz) return "";
+  try {
+    const parts = new Intl.DateTimeFormat("en", {
+      timeZone: tz,
+      timeZoneName: "short",
+    }).formatToParts(new Date());
+    return parts.find((p) => p.type === "timeZoneName")?.value ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** Cardinal direction text from a compass bearing (0..360). */
+export function cardinalFromBearing(deg: number): string {
+  const d = ((deg % 360) + 360) % 360;
+  const names = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+  return names[Math.round(d / 45) % 8];
+}
+
+
 function nextPrayer(timings: Record<string, string> | null) {
   if (!timings) return null;
   const order = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"] as const;
