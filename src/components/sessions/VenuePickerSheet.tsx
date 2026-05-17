@@ -7,12 +7,16 @@ import {
   ExternalLink,
   Flame,
   Globe,
+  Heart,
   Loader2,
+  Lock,
   MapPin,
   Pin,
   Plus,
   Search,
   Sparkles,
+  Star,
+  Upload,
   Wand2,
   X,
 } from "lucide-react";
@@ -25,6 +29,9 @@ import {
   searchWebVenuesFn,
   aiSuggestVenuesFn,
   geocodeQueryFn,
+  listMyVenuesFn,
+  listFavoriteVenuesFn,
+  toggleFavoriteVenueFn,
   type WebVenueResult,
   type AiVenueSuggestion,
 } from "@/lib/venues.functions";
@@ -41,7 +48,9 @@ import {
   type RecentVenue,
   type VenueRow,
 } from "@/lib/venues-utils";
+import { sportIconForVenue } from "@/lib/sport-icons";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
 import { Clock, Map as MapIcon } from "lucide-react";
@@ -130,8 +139,53 @@ export function VenuePickerSheet({
   const search = useServerFn(searchVenuesFn);
   const addHost = useServerFn(addHostVenueFn);
   const searchWeb = useServerFn(searchWebVenuesFn);
+  const listMyVenues = useServerFn(listMyVenuesFn);
+  const listFavoriteVenues = useServerFn(listFavoriteVenuesFn);
+  const toggleFavorite = useServerFn(toggleFavoriteVenueFn);
   const [webSaving, setWebSaving] = useState(false);
   const [editingWeb, setEditingWeb] = useState<WebVenueResultWithDistance | null>(null);
+  const [favIds, setFavIds] = useState<Set<string>>(new Set());
+
+  const { data: myVenuesData } = useQuery({
+    queryKey: ["venues-mine"],
+    queryFn: () => listMyVenues({ data: undefined as any }),
+    enabled: open,
+    staleTime: 60 * 1000,
+  });
+  const { data: favVenuesData, refetch: refetchFavs } = useQuery({
+    queryKey: ["venues-favs"],
+    queryFn: () => listFavoriteVenues({ data: undefined as any }),
+    enabled: open,
+    staleTime: 60 * 1000,
+  });
+  useEffect(() => {
+    const ids = new Set<string>((favVenuesData?.venues ?? []).map((v) => v.id));
+    setFavIds(ids);
+  }, [favVenuesData]);
+
+  async function handleToggleFavorite(v: VenueRow, e: React.MouseEvent) {
+    e.stopPropagation();
+    const isFav = favIds.has(v.id);
+    // optimistic
+    setFavIds((prev) => {
+      const next = new Set(prev);
+      if (isFav) next.delete(v.id); else next.add(v.id);
+      return next;
+    });
+    try {
+      await toggleFavorite({ data: { venueId: v.id, favorite: !isFav } });
+      refetchFavs();
+      track("venues.favorite_toggle", { venue_id: v.id, favorite: !isFav });
+    } catch (err: any) {
+      // rollback
+      setFavIds((prev) => {
+        const next = new Set(prev);
+        if (isFav) next.add(v.id); else next.delete(v.id);
+        return next;
+      });
+      toast.error(err?.message || "Couldn't update favourite");
+    }
+  }
   const { data, isLoading } = useQuery({
     queryKey: ["venues", sportId, debouncedQ, geo?.lat ?? null, geo?.lng ?? null, country ?? null, city ?? null],
     queryFn: () =>
@@ -174,19 +228,43 @@ export function VenuePickerSheet({
     () => getRecentsForSport(recents, sportSlug).slice(0, 5),
     [recents, sportSlug],
   );
+
+  // Favorites + My Places (filtered by sport when known) — surface only when
+  // the user is browsing, not actively typing a query.
+  const idleMode = debouncedQ.trim().length === 0;
+  const favoriteVenues = useMemo(
+    () =>
+      rankVenues(filterVenuesForSport(favVenuesData?.venues ?? [], sportSlug), geo).slice(0, 6),
+    [favVenuesData, sportSlug, geo],
+  );
+  const myVenues = useMemo(
+    () =>
+      rankVenues(filterVenuesForSport(myVenuesData?.venues ?? [], sportSlug), geo)
+        .filter((v) => !favoriteVenues.find((f) => f.id === v.id))
+        .slice(0, 6),
+    [myVenuesData, sportSlug, geo, favoriteVenues],
+  );
+  const personalIds = useMemo(
+    () => new Set([...favoriteVenues.map((v) => v.id), ...myVenues.map((v) => v.id)]),
+    [favoriteVenues, myVenues],
+  );
+
   const popular = useMemo(
     () =>
       rankVenues(filterVenuesForSport(venues, sportSlug), geo)
-        .filter((v) => !recentsForSport.find((r) => r.id === v.id))
+        .filter((v) => !recentsForSport.find((r) => r.id === v.id) && !personalIds.has(v.id))
         .slice(0, 4),
-    [venues, sportSlug, geo, recentsForSport],
+    [venues, sportSlug, geo, recentsForSport, personalIds],
   );
   const all = useMemo(
     () =>
       rankVenues(filterVenuesForSport(venues, sportSlug), geo).filter(
-        (v) => !popular.find((p) => p.id === v.id) && !recentsForSport.find((r) => r.id === v.id),
+        (v) =>
+          !popular.find((p) => p.id === v.id) &&
+          !recentsForSport.find((r) => r.id === v.id) &&
+          !personalIds.has(v.id),
       ),
-    [venues, sportSlug, geo, popular, recentsForSport],
+    [venues, sportSlug, geo, popular, recentsForSport, personalIds],
   );
 
   // Web (Photon + Nominatim) — fires for any non-trivial query so we feel
@@ -481,6 +559,36 @@ export function VenuePickerSheet({
 
           {sportId && !isLoading && (
             <>
+              {idleMode && favoriteVenues.length > 0 && (
+                <Section title="Favourites" accentIcon={<Star className="h-3 w-3 text-amber-300 fill-amber-300" />}>
+                  {favoriteVenues.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
+              {idleMode && myVenues.length > 0 && (
+                <Section title="My places" accentIcon={<Pin className="h-3 w-3 text-emerald-glow" />}>
+                  {myVenues.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
               {recentsForSport.length > 0 && (
                 <Section title="Recent">
                   {recentsForSport.map((r) => (
@@ -513,6 +621,8 @@ export function VenuePickerSheet({
                       key={v.id}
                       v={v}
                       selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
                       onClick={() => pickRow(v)}
                     />
                   ))}
@@ -526,6 +636,8 @@ export function VenuePickerSheet({
                       key={v.id}
                       v={v}
                       selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
                       onClick={() => pickRow(v)}
                     />
                   ))}
@@ -723,11 +835,21 @@ export function VenuePickerSheet({
 
 /* ───── Subcomponents ───── */
 
-function Section({ title, children, accent }: { title: string; children: React.ReactNode; accent?: boolean }) {
+function Section({
+  title,
+  children,
+  accent,
+  accentIcon,
+}: {
+  title: string;
+  children: React.ReactNode;
+  accent?: boolean;
+  accentIcon?: React.ReactNode;
+}) {
   return (
     <div className="mt-4">
       <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
-        {accent && <Flame className="h-3 w-3 text-amber-300" />}
+        {accentIcon ?? (accent && <Flame className="h-3 w-3 text-amber-300" />)}
         {title}
       </div>
       <div className="space-y-1.5">{children}</div>
@@ -738,41 +860,58 @@ function Section({ title, children, accent }: { title: string; children: React.R
 function VenueRowItem({
   v,
   selected,
+  isFavorite,
+  onToggleFavorite,
   onClick,
 }: {
   v: VenueRow;
   selected?: boolean;
+  isFavorite?: boolean;
+  onToggleFavorite?: (e: React.MouseEvent) => void;
   onClick: () => void;
 }) {
   const dist = formatDistance(v.distance_km ?? null);
+  const displayName = v.nickname || v.name;
+  const sub = v.nickname ? v.name : null;
+  const loc =
+    [v.area_label, v.city, v.state, v.country].filter(Boolean).join(" · ") ||
+    v.address ||
+    "—";
+  const glyph = sportIconForVenue(v.sport_slugs);
   return (
     <motion.button
       whileTap={{ scale: 0.98 }}
       onClick={onClick}
       className={cn(
-        "w-full text-left flex items-center gap-3 rounded-2xl px-3 py-3 transition",
+        "w-full text-left flex items-center gap-3 rounded-2xl px-3 py-3 transition relative",
         "bg-white/[0.02] hover:bg-white/[0.05] border border-white/5",
         selected && "border-emerald-core/60 bg-emerald-core/10 glow-emerald-sm",
       )}
     >
       <div
         className={cn(
-          "h-10 w-10 rounded-xl grid place-items-center shrink-0",
+          "h-10 w-10 rounded-xl grid place-items-center shrink-0 text-base",
           v.indoor ? "bg-amber-300/10 text-amber-300" : "bg-emerald-core/10 text-emerald-core",
         )}
+        aria-hidden="true"
       >
-        <MapPin className="h-5 w-5" />
+        <span>{glyph}</span>
       </div>
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium text-foreground truncate flex items-center gap-2">
-          {v.name}
+          {displayName}
+          {v.is_private && <Lock className="h-3 w-3 text-amber-300 shrink-0" aria-label="Private" />}
           {selected && <CheckCircle2 className="h-4 w-4 text-emerald-core shrink-0" />}
         </div>
-        <div className="text-[12px] text-muted-foreground truncate">
-          {[v.city, v.state].filter(Boolean).join(" · ") || v.address || "—"}
-        </div>
+        {sub && <div className="text-[11px] text-muted-foreground/80 truncate">{sub}</div>}
+        <div className="text-[12px] text-muted-foreground truncate">{loc}</div>
         <div className="mt-1 flex flex-wrap gap-1">
-          {v.sport_slugs.slice(0, 3).map((s) => (
+          {v.precision && v.precision !== "exact" && (
+            <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/5 text-muted-foreground">
+              {v.precision === "approximate" ? "Approx." : "Area"}
+            </span>
+          )}
+          {v.sport_slugs.slice(0, 2).map((s) => (
             <span
               key={s}
               className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/5 text-muted-foreground"
@@ -787,7 +926,31 @@ function VenueRowItem({
           )}
         </div>
       </div>
-      {dist && <div className="text-[11px] text-muted-foreground shrink-0">{dist}</div>}
+      <div className="flex flex-col items-end gap-1 shrink-0">
+        {dist && <div className="text-[11px] text-muted-foreground">{dist}</div>}
+        {onToggleFavorite && (
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={onToggleFavorite}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onToggleFavorite(e as unknown as React.MouseEvent);
+              }
+            }}
+            aria-label={isFavorite ? "Remove favourite" : "Add favourite"}
+            className={cn(
+              "h-7 w-7 grid place-items-center rounded-full cursor-pointer transition",
+              isFavorite
+                ? "bg-amber-300/15 text-amber-300"
+                : "bg-white/[0.04] text-muted-foreground hover:text-amber-300 hover:bg-amber-300/10",
+            )}
+          >
+            <Heart className={cn("h-3.5 w-3.5", isFavorite && "fill-amber-300")} />
+          </span>
+        )}
+      </div>
     </motion.button>
   );
 }

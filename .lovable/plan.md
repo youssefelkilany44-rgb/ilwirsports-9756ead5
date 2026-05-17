@@ -1,77 +1,78 @@
-# ILWIR Premium MVP System — Build Plan
+# Phase 3 — Premium Custom Venues
 
-This is a large multi-surface system. To ship it without breaking the existing session/XP/chat flows, I'll deliver it in 4 phases. Each phase is independently shippable and visually complete on its own.
+Builds on Phase 1 (hybrid engine) + Phase 2 (pin-drop + recents). This phase turns "custom locations" into first-class, reusable, personal places with premium map styling.
+
+## Scope
+
+### 1. Data model (migration)
+Extend `public.venues` with host-personal metadata:
+- `nickname text` — short label ("Jooo's Court", "The Cage")
+- `is_private boolean default false` — hidden from public venue search
+- `is_favorite boolean default false` (per-host) → actually split into a join table `user_favorite_venues(user_id, venue_id, created_at)` so favorites are per-user, not per-venue
+- `photo_url text` — custom venue cover photo
+- `precision text check in ('exact','approximate','area')` default `'exact'` — exact pin vs approximate area vs city-only
+- `area_label text` — free-text neighborhood/area override ("Bukit Bintang area")
+- `country text` (already partly there — ensure populated on insert)
+
+New table:
+- `user_favorite_venues (user_id uuid, venue_id uuid, created_at)` with RLS: user manages own rows.
+
+Storage bucket: `venue-photos` (public read, host write to own folder).
+
+RLS on `venues`:
+- Public + active → readable by all (existing).
+- `is_private = true` → readable only by `created_by`, session host inviting via that venue, or invited participants.
+
+### 2. Server functions (`src/lib/venues.functions.ts`)
+- `addHostVenueFn` — extend input: `nickname`, `is_private`, `photo_url`, `precision`, `area_label`. Auto reverse-geocode (Nominatim `/reverse`) if `city`/`country` missing.
+- `reverseGeocodeFn` — `{ lat, lng } → { address, city, state, country, area }` using Nominatim reverse.
+- `listMyVenuesFn` — recent host-created venues (last 20, by `created_at desc`).
+- `listFavoriteVenuesFn` — joins `user_favorite_venues`.
+- `toggleFavoriteVenueFn` — upsert/delete favorite.
+- `updateHostVenueFn` — host edits own venue (nickname, label, photo, precision, privacy).
+- `uploadVenuePhotoFn` — signed upload URL into `venue-photos/{userId}/...`.
+
+### 3. UI — `VenuePickerSheet.tsx`
+New sections in empty/idle state (stacked, scrollable):
+1. **Favorites** ⭐ — chip/card row of favorited venues.
+2. **My recent places** — host-created venues, with nickname-first display.
+3. **Recent searches** (existing).
+4. **Browse sport venues** (existing default list).
+
+Per-result row enhancements:
+- Show nickname (large) + real name (muted) + area/city + distance + 🔒 if private.
+- Long-press / overflow → favorite toggle, edit nickname, mark private.
+
+`PinDropPanel` upgrades:
+- On pin move → debounced `reverseGeocodeFn` → autofill name suggestion + city + country + area.
+- Form fields: nickname, photo upload, precision selector (Exact pin / Approximate area / City only), private toggle.
+- "Save to my places" persists via extended `addHostVenueFn`.
+
+### 4. Map styling (`SessionMapView.tsx` + new `VenueMapPicker` polish)
+- Switch tiles to **CartoDB dark-matter** for dark emerald base.
+- Custom **glowing pin** via `L.divIcon` with sport icon (⚽ 🏸 🏀 🎾 🏐 🏃) in an emerald-glow ring.
+- Smooth `flyTo` (1.2s ease) on selection.
+- Pin-drop marker shows pulsing emerald halo.
+
+### 5. Display semantics
+Result rows show: nickname → name → `area · city · country` → `· 2.4 km`.
+Precision badge: "Exact" / "Approx." / "Area".
+
+## Technical notes
+
+- Reverse geocode uses same Nominatim endpoint already wired; add `/reverse?lat=&lon=&format=jsonv2`.
+- Favorites/recents lists are pre-loaded on sheet open via parallel `useQuery`s.
+- Photo upload uses existing Supabase Storage pattern; bucket created in the same migration.
+- Sport icon mapping lives in a new `src/lib/sport-icons.ts` to keep marker rendering pure.
+- All new fields are nullable / defaulted → no breaking change to existing rows.
+
+## Out of scope (later phase)
+
+- Venue reviews/ratings
+- Crowd-sourced venue verification
+- Multi-photo galleries
+- Indoor/floor maps
 
 ---
 
-## Phase 1 — MVP Core (Host selection + DB foundation)
-
-**Backend (Lovable Cloud)**
-- New table `session_mvp_awards` — fields: session, awarded_user, category (`mvp` | `leadership` | `workrate` | `respect` | `most_improved` | `brotherhood`), awarded_by, reason, ai_suggested, created_at. Unique per (session, category).
-- RPC `award_session_mvp(_session_id, _user_id, _category, _reason)` — host-only, verifies:
-  - caller is session host
-  - session status = `completed`
-  - target has `attended` participant status AND a verified QR scan
-  - target ≠ host (anti-self-award)
-  - no duplicate category for the session
-- RPC `ai_suggest_mvp_candidates(_session_id)` — returns ranked attendees using existing signals (attendance time, reactions, chemistry, prior consistency) with fairness rotation (suppress users awarded in last 3 sessions by same host).
-- XP hook: award category-specific XP via existing `award_xp` (mvp=120, leadership=80, workrate=80, respect=60, most_improved=50, brotherhood=40).
-
-**Host UI** — new component `HostMvpPicker` rendered in `sessions_.$sessionId.host.tsx`:
-- Appears when session is `completed` and no MVP awarded yet
-- Status pill on the session header flips to "Awaiting MVP" (gold pulse)
-- Eligible attendees as premium glass cards (avatar, sport icon, attendance ✓, XP earned, workrate glow meter)
-- AI suggestion banner at top with rotating reasons
-- 6 category tabs (MVP required, others optional)
-- Selection → emerald + gold crown reveal animation, haptics, particle burst (respect `useMotionPreference`)
-
----
-
-## Phase 2 — User Session Detail + Live Status Chips
-
-**`sessions.$sessionId.tsx`**
-- New `SessionStatusStrip` component above the hero showing dynamic chips: sport, visibility, skill, gender, format, fee tier, photographer, host-playing, spots-left.
-- New `SessionEnergyBlock`: atmosphere meter, chemistry %, top performer (if awarded), host reputation, fair-play rating, sportsmanship level.
-- If current user won an MVP category → luxury crown banner + XP burst + "Session MVP" badge unlock toast.
-- Live signals: spots left, attendance verified ✓, payment approved ✓.
-
----
-
-## Phase 3 — Post-Session Recap
-
-**New route `sessions_.$sessionId.recap.tsx`** — cinematic full-screen experience for any participant after session end:
-- Slide 1: MVP reveal (gold trophy shimmer, emerald particles)
-- Slide 2: Your stats (attendance, XP gained, reactions received)
-- Slide 3: Session highlights (photos if any + top moments)
-- Slide 4: Player reactions panel — tap to give Respect / Workrate / Leadership / Discipline / Positive Energy to other attendees (1 per attendee, writes to new `session_player_reactions` table)
-- Slide 5: Next recommended session CTA
-- Auto-opens via toast after session ends; accessible from session detail.
-
----
-
-## Phase 4 — Profile + Achievements
-
-**`_tabs.profile.tsx` + `PlayerCard.tsx`**
-- New prestige row: MVP count, Leadership, Workrate, Respect awards
-- Premium badges: Reliable Player, Elite Workrate, Brotherhood Leader, Respect Icon, Session General (derived from award counts + streaks)
-- Chemistry rating + attendance consistency meter
-- Pillar tags (Iman, Leadership, Workrate, Ikhlas, Respect) with award-mapped XP categories
-
----
-
-## Technical Section
-
-- Tables: `session_mvp_awards`, `session_player_reactions` — both RLS-locked (host writes awards, attendees write reactions, public read for awards on completed sessions).
-- RPCs: `award_session_mvp`, `revoke_session_mvp` (host-only, 24h window), `ai_suggest_mvp_candidates`, `give_session_reaction`.
-- New server fns: `src/lib/mvp.functions.ts` (getMvpForSession, awardMvp, getSuggestedCandidates, getRecapData).
-- Reuse existing `award_xp` + `xp_reason` enum (add reasons: `mvp_award`, `leadership_award`, `workrate_award`, `respect_award`, `most_improved_award`, `brotherhood_award`).
-- All animations gated by `useMotionPreference()` for reduced-motion users.
-- Design tokens only (`--emerald-core`, `--emerald-glow`, `--gold`) — no hardcoded colors.
-
----
-
-## What ships first
-
-I'll start with **Phase 1** (foundation + host picker) since every other phase depends on the awards table existing. Phases 2–4 follow in subsequent turns.
-
-Approve to proceed, or tell me which phase to prioritize / skip.
+**Confirm and I'll start with the migration + storage bucket, then ship server fns + UI in one pass.**

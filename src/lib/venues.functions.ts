@@ -20,14 +20,25 @@ type RawVenue = {
   address: string | null;
   city: string | null;
   state: string | null;
+  country?: string | null;
   lat: number | null;
   lng: number | null;
   indoor: boolean;
   popularity_score: number;
   image_url: string | null;
   source: "seed" | "host";
+  nickname?: string | null;
+  is_private?: boolean | null;
+  photo_url?: string | null;
+  precision?: string | null;
+  area_label?: string | null;
+  created_by?: string | null;
   venue_sports: { sports: { slug: string } | null }[] | null;
 };
+
+const VENUE_COLS =
+  "id,name,slug,address,city,state,country,lat,lng,indoor,popularity_score,image_url,source," +
+  "nickname,is_private,photo_url,precision,area_label,created_by";
 
 function mapVenue(v: RawVenue): VenueRow {
   return {
@@ -37,12 +48,19 @@ function mapVenue(v: RawVenue): VenueRow {
     address: v.address,
     city: v.city,
     state: v.state,
+    country: v.country ?? null,
     lat: v.lat,
     lng: v.lng,
     indoor: v.indoor,
     popularity_score: v.popularity_score ?? 0,
     image_url: v.image_url,
     source: v.source,
+    nickname: v.nickname ?? null,
+    is_private: v.is_private ?? false,
+    photo_url: v.photo_url ?? null,
+    precision: (v.precision as any) ?? "exact",
+    area_label: v.area_label ?? null,
+    created_by: v.created_by ?? null,
     sport_slugs: (v.venue_sports ?? [])
       .map((vs) => vs.sports?.slug)
       .filter((s): s is string => !!s),
@@ -56,8 +74,8 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
     const { supabase } = context as any;
 
     const baseSelect = data.sportId
-      ? "id,name,slug,address,city,state,lat,lng,indoor,popularity_score,image_url,source,venue_sports!inner(sports!inner(slug))"
-      : "id,name,slug,address,city,state,lat,lng,indoor,popularity_score,image_url,source,venue_sports(sports(slug))";
+      ? `${VENUE_COLS},venue_sports!inner(sports!inner(slug))`
+      : `${VENUE_COLS},venue_sports(sports(slug))`;
 
     let query = supabase.from("venues").select(baseSelect).eq("is_active", true);
     if (data.sportId) query = query.eq("venue_sports.sport_id", data.sportId);
@@ -445,17 +463,152 @@ export const geocodeQueryFn = createServerFn({ method: "POST" })
     return { result: nom[0] ?? null };
   });
 
+/* ───── Reverse geocode (Nominatim) ───── */
+
+const ReverseInput = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
+export type ReverseGeocodeResult = {
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  area: string | null;
+};
+
+export const reverseGeocodeFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ReverseInput.parse(d))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ data }): Promise<{ result: ReverseGeocodeResult }> => {
+    try {
+      const url = new URL("https://nominatim.openstreetmap.org/reverse");
+      url.searchParams.set("format", "jsonv2");
+      url.searchParams.set("lat", String(data.lat));
+      url.searchParams.set("lon", String(data.lng));
+      url.searchParams.set("addressdetails", "1");
+      url.searchParams.set("zoom", "16");
+      const res = await fetch(url.toString(), {
+        headers: { "User-Agent": "ILWIR/1.0 (https://ilwir.app)", "Accept-Language": "en" },
+      });
+      if (!res.ok) return { result: { address: null, city: null, state: null, country: null, area: null } };
+      const json: any = await res.json();
+      const a = json?.address ?? {};
+      const area =
+        a.neighbourhood || a.suburb || a.quarter || a.hamlet || a.city_district || a.district || null;
+      return {
+        result: {
+          address: json?.display_name ?? null,
+          city: a.city || a.town || a.village || a.municipality || null,
+          state: a.state || a.region || null,
+          country: a.country_code ? String(a.country_code).toUpperCase() : null,
+          area,
+        },
+      };
+    } catch (e) {
+      console.warn("[reverseGeocodeFn] failed", e);
+      return { result: { address: null, city: null, state: null, country: null, area: null } };
+    }
+  });
+
+/* ───── My venues / Favorites ───── */
+
+export const listMyVenuesFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const { data: rows, error } = await supabase
+      .from("venues")
+      .select(`${VENUE_COLS},venue_sports(sports(slug))`)
+      .eq("created_by", userId)
+      .eq("source", "host")
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (error) {
+      console.error("[listMyVenuesFn]", error);
+      return { venues: [] as VenueRow[] };
+    }
+    return { venues: (rows as RawVenue[]).map(mapVenue) };
+  });
+
+export const listFavoriteVenuesFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const { data: favRows, error: favErr } = await supabase
+      .from("user_favorite_venues")
+      .select("venue_id, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(30);
+    if (favErr || !favRows || favRows.length === 0) {
+      return { venues: [] as VenueRow[] };
+    }
+    const ids = favRows.map((r: any) => r.venue_id);
+    const { data: vRows, error } = await supabase
+      .from("venues")
+      .select(`${VENUE_COLS},venue_sports(sports(slug))`)
+      .in("id", ids);
+    if (error || !vRows) return { venues: [] as VenueRow[] };
+    const byId = new Map((vRows as RawVenue[]).map((v) => [v.id, mapVenue(v)]));
+    const ordered: VenueRow[] = [];
+    for (const id of ids) {
+      const v = byId.get(id);
+      if (v) ordered.push({ ...v, is_favorite: true });
+    }
+    return { venues: ordered };
+  });
+
+const ToggleFavInput = z.object({
+  venueId: z.string().uuid(),
+  favorite: z.boolean(),
+});
+
+export const toggleFavoriteVenueFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ToggleFavInput.parse(d))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    if (data.favorite) {
+      const { error } = await supabase
+        .from("user_favorite_venues")
+        .upsert({ user_id: userId, venue_id: data.venueId }, { onConflict: "user_id,venue_id" });
+      if (error) {
+        console.error("[toggleFavoriteVenueFn] add", error);
+        throw new Error("Could not save favourite");
+      }
+    } else {
+      const { error } = await supabase
+        .from("user_favorite_venues")
+        .delete()
+        .eq("user_id", userId)
+        .eq("venue_id", data.venueId);
+      if (error) {
+        console.error("[toggleFavoriteVenueFn] remove", error);
+        throw new Error("Could not remove favourite");
+      }
+    }
+    return { ok: true, favorite: data.favorite };
+  });
+
 /* ───── Save host venue ───── */
 
 const AddInput = z.object({
   name: z.string().min(2).max(120),
+  nickname: z.string().max(60).optional().nullable(),
   address: z.string().max(240).optional().nullable(),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
   maps_link: z.string().url().max(500).optional().nullable(),
   city: z.string().max(80).optional().nullable(),
   state: z.string().max(80).optional().nullable(),
+  country: z.string().regex(/^[A-Z]{2}$/).optional().nullable(),
   sportId: z.string().uuid(),
+  is_private: z.boolean().optional().default(false),
+  photo_url: z.string().url().max(500).optional().nullable(),
+  precision: z.enum(["exact", "approximate", "area"]).optional().default("exact"),
+  area_label: z.string().max(80).optional().nullable(),
 });
 
 export const addHostVenueFn = createServerFn({ method: "POST" })
@@ -464,30 +617,67 @@ export const addHostVenueFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
 
-    const slugBase = data.name
+    // Auto reverse-geocode when caller didn't pass city/country.
+    let city = data.city ?? null;
+    let state = data.state ?? null;
+    let country = data.country ?? null;
+    let area = data.area_label ?? null;
+    if (!city || !country) {
+      try {
+        const url = new URL("https://nominatim.openstreetmap.org/reverse");
+        url.searchParams.set("format", "jsonv2");
+        url.searchParams.set("lat", String(data.lat));
+        url.searchParams.set("lon", String(data.lng));
+        url.searchParams.set("addressdetails", "1");
+        url.searchParams.set("zoom", "16");
+        const res = await fetch(url.toString(), {
+          headers: { "User-Agent": "ILWIR/1.0 (https://ilwir.app)", "Accept-Language": "en" },
+        });
+        if (res.ok) {
+          const j: any = await res.json();
+          const a = j?.address ?? {};
+          city = city || a.city || a.town || a.village || a.municipality || null;
+          state = state || a.state || a.region || null;
+          country = country || (a.country_code ? String(a.country_code).toUpperCase() : null);
+          area = area || a.neighbourhood || a.suburb || a.quarter || a.district || null;
+        }
+      } catch {
+        /* silent — coords are enough */
+      }
+    }
+
+    const slugBase = (data.nickname || data.name)
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 60);
     const slug = `${slugBase}-${Date.now().toString(36)}`;
 
+    const insertRow: Record<string, unknown> = {
+      name: data.name,
+      nickname: data.nickname?.trim() || null,
+      slug,
+      address: data.address ?? null,
+      city,
+      state,
+      lat: data.lat,
+      lng: data.lng,
+      maps_link: data.maps_link ?? null,
+      source: "host",
+      created_by: userId,
+      popularity_score: 0,
+      is_active: true,
+      is_private: !!data.is_private,
+      photo_url: data.photo_url ?? null,
+      precision: data.precision ?? "exact",
+      area_label: area,
+    };
+    if (country) insertRow.country = country;
+
     const { data: inserted, error } = await supabase
       .from("venues")
-      .insert({
-        name: data.name,
-        slug,
-        address: data.address ?? null,
-        city: data.city ?? null,
-        state: data.state ?? null,
-        lat: data.lat,
-        lng: data.lng,
-        maps_link: data.maps_link ?? null,
-        source: "host",
-        created_by: userId,
-        popularity_score: 0,
-        is_active: true,
-      })
-      .select("id,name,slug,address,city,state,lat,lng,indoor,popularity_score,image_url,source")
+      .insert(insertRow)
+      .select(VENUE_COLS)
       .single();
 
     if (error || !inserted) {
@@ -502,17 +692,56 @@ export const addHostVenueFn = createServerFn({ method: "POST" })
       console.error("[addHostVenueFn] link sport", linkErr);
     }
 
-    const venue: VenueRow = {
-      ...inserted,
-      sport_slugs: [],
-    };
-
     const { data: sport } = await supabase
       .from("sports")
       .select("slug")
       .eq("id", data.sportId)
       .maybeSingle();
-    if (sport?.slug) venue.sport_slugs = [sport.slug];
+
+    const venue: VenueRow = mapVenue({
+      ...(inserted as any),
+      venue_sports: sport?.slug ? [{ sports: { slug: sport.slug } }] : [],
+    });
 
     return { venue };
   });
+
+/* ───── Update / edit host venue ───── */
+
+const UpdateInput = z.object({
+  venueId: z.string().uuid(),
+  nickname: z.string().max(60).optional().nullable(),
+  name: z.string().min(2).max(120).optional(),
+  area_label: z.string().max(80).optional().nullable(),
+  is_private: z.boolean().optional(),
+  photo_url: z.string().url().max(500).optional().nullable(),
+  precision: z.enum(["exact", "approximate", "area"]).optional(),
+});
+
+export const updateHostVenueFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => UpdateInput.parse(d))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    const patch: Record<string, unknown> = {};
+    if (data.nickname !== undefined) patch.nickname = data.nickname?.trim() || null;
+    if (data.name !== undefined) patch.name = data.name.trim();
+    if (data.area_label !== undefined) patch.area_label = data.area_label?.trim() || null;
+    if (data.is_private !== undefined) patch.is_private = data.is_private;
+    if (data.photo_url !== undefined) patch.photo_url = data.photo_url;
+    if (data.precision !== undefined) patch.precision = data.precision;
+
+    const { data: updated, error } = await supabase
+      .from("venues")
+      .update(patch)
+      .eq("id", data.venueId)
+      .eq("created_by", userId)
+      .select(`${VENUE_COLS},venue_sports(sports(slug))`)
+      .single();
+    if (error || !updated) {
+      console.error("[updateHostVenueFn]", error);
+      throw new Error("Could not update venue");
+    }
+    return { venue: mapVenue(updated as RawVenue) };
+  });
+
