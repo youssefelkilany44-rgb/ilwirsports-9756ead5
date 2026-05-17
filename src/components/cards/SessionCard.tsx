@@ -91,3 +91,6 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
     </Link>
   );
 }
+
+export const SessionCard = React.memo(SessionCardImpl);
+
