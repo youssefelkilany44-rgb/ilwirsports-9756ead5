@@ -91,31 +91,61 @@ function sportEmoji(sport: string | null | undefined) {
   return "🏟️";
 }
 
-function buildWhatsAppCaption(session: SessionLite, url: string) {
+function buildWhatsAppCaption(
+  session: SessionLite,
+  url: string,
+  opts: { isHost?: boolean; posterAttached?: boolean } = {},
+) {
   const when = fmtWhen(session.start_at);
   const sport = session.sports?.name ?? "Session";
   const emoji = sportEmoji(sport);
   const venue = session.venue_name ?? session.venue_address ?? "Venue TBA";
   const tagline = pick(TAGLINES);
+  const host = session.host?.display_name?.trim();
+  const lead = opts.isHost
+    ? `${emoji} I'm hosting an ILWIR session — come run with us`
+    : `${emoji} Join me on ILWIR Sports`;
+  const hostLine = host
+    ? opts.isHost
+      ? `👤 Hosted by ${host} (me)\n`
+      : `👤 Hosted by ${host}\n`
+    : "";
+  const posterLine = opts.posterAttached ? `🎨 Poster attached\n` : "";
   return (
-    `${emoji} Join me on ILWIR Sports\n` +
+    `${lead}\n` +
     `${session.title} • ${sport}\n` +
+    `${hostLine}` +
     `📍 ${venue}\n` +
-    `🕒 ${when.day} • ${when.time}\n\n` +
-    `Built on:\nWorkrate • Brotherhood • Respect\n\n` +
+    `🕒 ${when.day} • ${when.time}\n` +
+    `${posterLine}` +
+    `\nBuilt on:\nWorkrate • Brotherhood • Respect\n\n` +
     `${tagline}\n\n` +
     `Join the session:\n${url}`
   );
 }
 
-function buildCopyMessage(session: SessionLite, url: string) {
+function buildCopyMessage(
+  session: SessionLite,
+  url: string,
+  opts: { isHost?: boolean } = {},
+) {
   const when = fmtWhen(session.start_at);
   const sport = session.sports?.name ?? "Session";
   const emoji = sportEmoji(sport);
   const venue = session.venue_name ?? session.venue_address ?? "Venue TBA";
+  const host = session.host?.display_name?.trim();
+  const intro = opts.isHost
+    ? `${emoji} I'm hosting an ILWIR session — join the brotherhood.`
+    : `${emoji} You're invited to join our ILWIR session.`;
+  const hostBlock = host
+    ? opts.isHost
+      ? `\n👤 Hosted by:\n${host} (me)\n`
+      : `\n👤 Hosted by:\n${host}\n`
+    : "";
   return (
-    `${emoji} You're invited to join our ILWIR session.\n\n` +
-    `Session:\n${session.title}${sport ? ` • ${sport}` : ""}\n\n` +
+    `${intro}\n\n` +
+    `Session:\n${session.title}${sport ? ` • ${sport}` : ""}\n` +
+    `${hostBlock}\n` +
     `📍 Venue:\n${venue}\n\n` +
     `🕒 Time:\n${when.day} • ${when.time}\n\n` +
     `Built around:\nIman • Leadership • Workrate • Ikhlas • Respect\n\n` +
@@ -614,9 +644,13 @@ export function ShareSheet({
   /* Host and player both get Copy / WhatsApp / Calendar. */
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(buildCopyMessage(session, url));
-      toast.success("Invitation copied", {
-        description: "Premium ILWIR invite ready to paste anywhere.",
+      await navigator.clipboard.writeText(
+        buildCopyMessage(session, url, { isHost }),
+      );
+      toast.success(isHost ? "Host invite copied" : "Invitation copied", {
+        description: isHost
+          ? "Your hosted-session invite is ready to paste anywhere."
+          : "Premium ILWIR invite ready to paste anywhere.",
       });
     } catch {
       toast.error("Couldn't copy — try again");
@@ -624,8 +658,8 @@ export function ShareSheet({
   };
 
   const handleWhatsApp = async () => {
-    const caption = buildWhatsAppCaption(session, url);
     setCrafting(true);
+    let posterAttached = false;
     try {
       const blob = await renderPoster(session, url, joinedCount);
       const file = new File([blob], `ilwir-${session.id}.png`, {
@@ -637,20 +671,31 @@ export function ShareSheet({
         share?: (data: ShareData & { files?: File[] }) => Promise<void>;
       };
       if (nav.canShare?.({ files: [file] }) && nav.share) {
+        posterAttached = true;
+        const caption = buildWhatsAppCaption(session, url, {
+          isHost,
+          posterAttached: true,
+        });
         await nav.share({
           files: [file],
           text: caption,
           title: session.title,
         });
-        toast.success("Invite shared");
+        toast.success(isHost ? "Host invite shared" : "Invite shared");
       } else {
-        // Fallback: download poster + open WhatsApp with rich caption
+        // Desktop fallback: download poster + open WhatsApp web with rich caption.
+        // Use wa.me (canonical short link) — never api.whatsapp.com.
         const dlUrl = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = dlUrl;
         a.download = `ilwir-${session.id}.png`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(dlUrl), 1000);
+        posterAttached = true;
+        const caption = buildWhatsAppCaption(session, url, {
+          isHost,
+          posterAttached: true,
+        });
         window.open(
           `https://wa.me/?text=${encodeURIComponent(caption)}`,
           "_blank",
@@ -662,7 +707,11 @@ export function ShareSheet({
       }
     } catch (e) {
       console.error("[share.poster]", e);
-      // Last resort: just open WhatsApp with caption
+      // Last resort: text-only caption (no poster) — still opens WhatsApp.
+      const caption = buildWhatsAppCaption(session, url, {
+        isHost,
+        posterAttached: false,
+      });
       window.open(
         `https://wa.me/?text=${encodeURIComponent(caption)}`,
         "_blank",
