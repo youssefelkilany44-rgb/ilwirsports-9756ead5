@@ -33,10 +33,12 @@ type SponsorForm = {
   id?: string;
   name: string;
   description?: string | null;
+  tagline?: string | null;
   logo_url?: string | null;
   banner_url?: string | null;
   website?: string | null;
   tier?: string | null;
+  glow_color?: string | null;
   active: boolean;
   featured: boolean;
   homepage_visible: boolean;
@@ -46,10 +48,12 @@ type SponsorForm = {
 const blank: SponsorForm = {
   name: "",
   description: "",
+  tagline: "",
   logo_url: "",
   banner_url: "",
   website: "",
   tier: "",
+  glow_color: "",
   active: true,
   featured: false,
   homepage_visible: true,
