@@ -74,7 +74,7 @@ export function AtmosphereLayer() {
         className="absolute -left-[10%] -top-[10%] h-[55vmin] w-[55vmin] rounded-full"
         style={{
           background: `radial-gradient(circle at center, ${accentA}, transparent 70%)`,
-          filter: "blur(40px)",
+          filter: "blur(24px)",
           willChange: "transform, opacity",
         }}
         animate={{ x: [0, 40, -20, 0], y: [0, 30, -10, 0], opacity: [0.55, 0.85, 0.6, 0.55] }}
@@ -84,7 +84,7 @@ export function AtmosphereLayer() {
         className="absolute -bottom-[12%] -right-[10%] h-[50vmin] w-[50vmin] rounded-full"
         style={{
           background: `radial-gradient(circle at center, ${accentB}, transparent 70%)`,
-          filter: "blur(50px)",
+          filter: "blur(28px)",
           willChange: "transform, opacity",
         }}
         animate={{ x: [0, -30, 20, 0], y: [0, -20, 10, 0], opacity: [0.5, 0.8, 0.55, 0.5] }}

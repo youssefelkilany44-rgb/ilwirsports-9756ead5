@@ -104,7 +104,10 @@ export function TopBar() {
   }, [user?.id, qc]);
 
   return (
-    <header className="sticky top-0 z-40 flex items-center justify-between border-b border-border/60 bg-background/70 px-5 py-3 backdrop-blur-2xl">
+    <header
+      className="sticky top-0 z-40 flex items-center justify-between border-b border-border/60 bg-background/92 px-5 py-3 backdrop-blur-md transform-gpu"
+      style={{ willChange: "transform", contain: "layout paint style" }}
+    >
       {/* tinted hairline that follows the active tab accent */}
       <div
         aria-hidden
