@@ -1,9 +1,16 @@
-import { useState } from "react";
-import { Calendar, Copy, Share2, Loader2, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Calendar, Copy, Share2, Loader2, Sparkles, Eye, X, Check } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { buildIcs, downloadIcs } from "@/lib/ics";
 import { tap, transitions } from "@/lib/motion";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 
 /* ── ILWIR brand bits ──────────────────────────────────────────────── */
 const PILLARS = [
