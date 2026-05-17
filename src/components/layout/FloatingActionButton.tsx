@@ -132,10 +132,12 @@ export function FloatingActionButton({
 
   const shouldRender = !hidden && !scrollHidden && !(hideWhenNoBottomNav && bottomNavHeight === 0);
   const expanded = compact ? false : extendable ? !scrolledPast : false;
-  const bottomOffset =
+  const baseBottom =
     bottomNavHeight && bottomNavHeight > 0
-      ? `calc(${bottomNavHeight}px + var(--fab-gap))`
-      : "calc(env(safe-area-inset-bottom) + var(--fab-gap))";
+      ? `${bottomNavHeight}px + var(--fab-gap)`
+      : "env(safe-area-inset-bottom) + var(--fab-gap)";
+  // Lift above on-screen keyboard so FAB never overlaps focused inputs.
+  const bottomOffset = `calc(${baseBottom} + var(--kb-inset, 0px))`;
   const visible = shouldRender && !collisionHidden;
 
   React.useEffect(() => {
