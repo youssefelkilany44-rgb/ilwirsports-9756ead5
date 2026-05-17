@@ -80,6 +80,13 @@ export function BottomNav() {
               <li key={to} className="flex-1" data-tab-accent={accent}>
                 <Link
                   to={to as "/"}
+                  preload="intent"
+                  preloadDelay={0}
+                  onPointerDown={() => {
+                    // Kick the route preload off as soon as the finger lands —
+                    // navigation feels instant instead of waiting for click.
+                    router.preloadRoute({ to: to as any }).catch(() => {});
+                  }}
                   onClick={() => markTabSwitchStart(to)}
                   aria-current={active ? "page" : undefined}
                   aria-label={
