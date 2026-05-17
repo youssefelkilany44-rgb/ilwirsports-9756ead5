@@ -95,6 +95,7 @@ export const createSession = createServerFn({ method: "POST" })
     const cleaned = {
       ...data,
       play_format: sanitizePlayFormat(sportName, data.play_format),
+      sport_settings: sanitizeSportSettings(sportName, data.sport_settings),
     };
     const { data: row, error } = await supabase
       .from("sessions")
