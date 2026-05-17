@@ -1296,7 +1296,8 @@ function ChatPage() {
                 exit={{ opacity: 0, y: 8, scale: 0.95 }}
                 type="button"
                 onClick={() => scrollToBottom("smooth")}
-                className="fixed bottom-[calc(var(--bottom-nav-h)+88px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-onyx/80 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl shadow-2xl backdrop-blur-xl"
+                className="fixed left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-onyx/80 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl shadow-2xl backdrop-blur-xl transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+                style={{ bottom: "calc(var(--composer-offset) + 4.75rem)" }}
                 aria-label="Scroll to newest message"
               >
                 <ArrowDown className="h-3.5 w-3.5 text-[var(--emerald-glow)]" />
