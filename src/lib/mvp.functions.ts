@@ -95,11 +95,11 @@ export const revokeSessionMvp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase } = context as any;
-    const { error } = await supabase.rpc("revoke_session_mvp", {
+    const { data: res, error } = await supabase.rpc("revoke_session_mvp", {
       _award_id: data.award_id,
     });
     if (error) throw error;
-    return { ok: true };
+    return { ok: res === true };
   });
 
 /** Host-only: record which candidate set was shown (fairness audit). */
