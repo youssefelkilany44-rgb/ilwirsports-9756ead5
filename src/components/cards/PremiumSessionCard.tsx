@@ -639,6 +639,12 @@ function PremiumSessionCardImpl({
               is_live: isLive,
               is_full: full,
               is_completed: isPast,
+              // Append min-games as a synthetic tag so it flows through the
+              // same overflow/dedup pipeline as everything else.
+              tags: [
+                ...(s.tags ?? []),
+                ...(minGamesLabel ? [minGamesLabel] : []),
+              ],
             }}
             max={8}
             density="default"
