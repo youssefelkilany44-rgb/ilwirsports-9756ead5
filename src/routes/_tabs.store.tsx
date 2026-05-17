@@ -5,6 +5,7 @@ import { products } from "@/lib/mock";
 import { Search, ShoppingBag, Heart } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
+import { SponsorDock } from "@/components/sponsors/SponsorDock";
 
 export const Route = createFileRoute("/_tabs/store")({
   head: () => ({ meta: [{ title: "Store — ILWIR" }] }),
@@ -86,6 +87,8 @@ function StorePage() {
       <div className="mt-3 grid grid-cols-2 gap-3 px-5">
         {products.map((p) => <ProductCard key={p.id} p={p} />)}
       </div>
+
+      <SponsorDock />
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { SponsorDock } from "@/components/sponsors/SponsorDock";
+
 
 export const Route = createFileRoute("/_tabs/chats")({
   component: () => (<FeatureGate feature="chats"><ChatsPage /></FeatureGate>),
@@ -160,7 +160,6 @@ function ChatsPage() {
           </ul>
         )}
       </main>
-      <SponsorDock variant="minimal" />
     </div>
   );
 }
