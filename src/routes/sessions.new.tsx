@@ -328,6 +328,7 @@ function NewSessionPage() {
       gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
       play_format: form.play_format ?? null,
       photographer: !!form.photographer,
+      sport_settings: sanitizeSportSettings(form.sport_name, form.sport_settings),
       status: "scheduled",
       host_id: null,
       club_id: null,
