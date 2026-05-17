@@ -20,6 +20,12 @@ import { IntroSplash } from "@/components/intro/IntroSplash";
 import { FeatureFlagsProvider } from "@/lib/feature-flags";
 import { RegionProvider } from "@/lib/region-context";
 import { useThemePrefsStore, applyThemeMode } from "@/lib/theme-prefs";
+import { useRealtimeNotifications } from "@/hooks/use-realtime-notifications";
+
+function RealtimeNotifications() {
+  useRealtimeNotifications();
+  return null;
+}
 
 import appCss from "../styles.css?url";
 
@@ -244,6 +250,7 @@ function RootComponent() {
         <Toaster theme="dark" position="top-center" richColors />
         <AnalyticsDebugOverlay />
         <IntroSplash />
+        <RealtimeNotifications />
         </RegionProvider>
       </FeatureFlagsProvider>
     </QueryClientProvider>
