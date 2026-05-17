@@ -62,7 +62,7 @@ export const Route = createFileRoute("/sessions/new")({
   component: NewSessionPage,
 });
 
-const STEPS = ["Basics", "Venue", "Settings", "Review"] as const;
+const STEPS = ["Basics", "Format", "Sport", "Community", "Review"] as const;
 const SKILL = ["any", "beginner", "intermediate", "advanced", "pro"] as const;
 const VIS = [
   { v: "public", l: "Public", icon: Globe2, hint: "Anyone can find" },
@@ -304,15 +304,22 @@ function NewSessionPage() {
   }
 
   function canAdvance(s: number) {
-    if (s === 0) return !!form.title && !!form.sport_id && !!form.start_at;
-    if (s === 1) return !!form.lat && !!form.lng;
-    if (s === 2)
+    // 0 Basics: title + sport + start + venue picked
+    if (s === 0)
       return (
-        form.capacity >= 2 &&
-        minGamesValid() &&
-        playFormatValid() &&
-        isSportSettingsValid(form.sport_name, form.sport_settings)
+        !!form.title &&
+        !!form.sport_id &&
+        !!form.start_at &&
+        !!form.lat &&
+        !!form.lng
       );
+    // 1 Format: capacity valid, play format (if required), min games valid
+    if (s === 1)
+      return form.capacity >= 2 && minGamesValid() && playFormatValid();
+    // 2 Sport settings: schema-level validation
+    if (s === 2) return isSportSettingsValid(form.sport_name, form.sport_settings);
+    // 3 Community & Access: all optional / have defaults
+    if (s === 3) return true;
     return true;
   }
 
@@ -587,9 +594,10 @@ function NewSessionPage() {
             {step === 0 && (
               <BasicsStep form={form} update={update} sports={sports ?? []} sportMeta={sportMeta} />
             )}
-            {step === 1 && <VenueStep form={form} update={update} sports={sports ?? []} />}
-            {step === 2 && <SettingsStep form={form} update={update} sportMeta={sportMeta} />}
-            {step === 3 && (
+            {step === 1 && <FormatStep form={form} update={update} sportMeta={sportMeta} />}
+            {step === 2 && <SportStep form={form} update={update} />}
+            {step === 3 && <CommunityStep form={form} update={update} />}
+            {step === 4 && (
               <ReviewStep
                 form={form}
                 sportMeta={sportMeta}
