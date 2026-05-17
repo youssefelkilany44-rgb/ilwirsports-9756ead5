@@ -392,6 +392,7 @@ export function PremiumSessionMap(props: Props) {
   const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
   const [current, setCurrent] = useState<CurrentWx | null>(null);
   const [hourly, setHourly] = useState<HourlyForecast | null>(null);
+  const [wxStatus, setWxStatus] = useState<"loading" | "ready" | "error">("loading");
   const [timings, setTimings] = useState<Record<string, string> | null>(null);
   const [prayerTz, setPrayerTz] = useState<string | null>(null);
   const [mosque, setMosque] = useState<{ name: string; lat: number; lng: number; km: number } | null>(null);
