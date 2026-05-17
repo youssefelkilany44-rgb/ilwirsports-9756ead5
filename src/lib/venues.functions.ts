@@ -129,6 +129,98 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
     };
   });
 
+/* ───── Web (Nominatim) search for venues not in our DB ───── */
+
+const WebSearchInput = z.object({
+  q: z.string().min(2).max(120),
+  lat: z.number().nullish(),
+  lng: z.number().nullish(),
+  country: z.string().regex(/^[A-Z]{2}$/).nullish(),
+  limit: z.number().int().min(1).max(10).optional().default(8),
+});
+
+export type WebVenueResult = {
+  place_id: string;
+  name: string;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  lat: number;
+  lng: number;
+  category: string | null;
+};
+
+export const searchWebVenuesFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => WebSearchInput.parse(d))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ data }) => {
+    const url = new URL("https://nominatim.openstreetmap.org/search");
+    url.searchParams.set("q", data.q);
+    url.searchParams.set("format", "jsonv2");
+    url.searchParams.set("addressdetails", "1");
+    url.searchParams.set("limit", String(data.limit));
+    if (data.country) url.searchParams.set("countrycodes", data.country.toLowerCase());
+    // Bias around user location if available
+    if (typeof data.lat === "number" && typeof data.lng === "number") {
+      const d = 0.5; // ~50km box
+      url.searchParams.set(
+        "viewbox",
+        `${data.lng - d},${data.lat + d},${data.lng + d},${data.lat - d}`,
+      );
+      url.searchParams.set("bounded", "0");
+    }
+
+    let raw: any[] = [];
+    try {
+      const res = await fetch(url.toString(), {
+        headers: {
+          "User-Agent": "ILWIR/1.0 (https://ilwir.app)",
+          "Accept-Language": "en",
+        },
+      });
+      if (!res.ok) {
+        console.warn("[searchWebVenuesFn] non-ok", res.status);
+        return { results: [] as WebVenueResult[] };
+      }
+      raw = await res.json();
+    } catch (e) {
+      console.warn("[searchWebVenuesFn] fetch failed", e);
+      return { results: [] as WebVenueResult[] };
+    }
+
+    const results: WebVenueResult[] = (Array.isArray(raw) ? raw : [])
+      .map((r: any) => {
+        const lat = Number(r.lat);
+        const lng = Number(r.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+        const a = r.address ?? {};
+        const name: string =
+          r.namedetails?.name ||
+          r.name ||
+          (r.display_name ? String(r.display_name).split(",")[0] : "Unnamed");
+        const city =
+          a.city || a.town || a.village || a.suburb || a.municipality || null;
+        const addressParts = [a.road, a.house_number, a.neighbourhood, a.suburb]
+          .filter(Boolean)
+          .join(" ");
+        return {
+          place_id: String(r.place_id ?? `${lat},${lng}`),
+          name: String(name).slice(0, 120),
+          address: addressParts || r.display_name || null,
+          city,
+          state: a.state || a.region || null,
+          country: a.country_code ? String(a.country_code).toUpperCase() : null,
+          lat,
+          lng,
+          category: r.category || r.type || null,
+        } as WebVenueResult;
+      })
+      .filter((x): x is WebVenueResult => x !== null);
+
+    return { results };
+  });
+
 const AddInput = z.object({
   name: z.string().min(2).max(120),
   address: z.string().max(240).optional().nullable(),

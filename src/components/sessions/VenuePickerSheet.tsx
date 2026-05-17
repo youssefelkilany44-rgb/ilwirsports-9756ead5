@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   CheckCircle2,
   Flame,
+  Globe,
   Loader2,
   MapPin,
   Plus,
@@ -15,7 +16,7 @@ import {
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
-import { searchVenuesFn, addHostVenueFn } from "@/lib/venues.functions";
+import { searchVenuesFn, addHostVenueFn, searchWebVenuesFn, type WebVenueResult } from "@/lib/venues.functions";
 import {
   filterVenuesForSport,
   formatDistance,
@@ -94,7 +95,8 @@ export function VenuePickerSheet({
 
   const search = useServerFn(searchVenuesFn);
   const addHost = useServerFn(addHostVenueFn);
-
+  const searchWeb = useServerFn(searchWebVenuesFn);
+  const [webSaving, setWebSaving] = useState<string | null>(null);
   const { data, isLoading } = useQuery({
     queryKey: ["venues", sportId, debouncedQ, geo?.lat ?? null, geo?.lng ?? null, country ?? null, city ?? null],
     queryFn: () =>
@@ -152,6 +154,36 @@ export function VenuePickerSheet({
     [venues, sportSlug, geo, popular, recentsForSport],
   );
 
+  // Web (Nominatim) search — fires when user is actively searching and
+  // local results are sparse, so we can suggest off-platform places.
+  const localResultCount = recentsForSport.length + popular.length + all.length;
+  const shouldSearchWeb = debouncedQ.trim().length >= 2 && localResultCount < 5;
+  const { data: webData, isFetching: webLoading } = useQuery({
+    queryKey: ["venues-web", debouncedQ, geo?.lat ?? null, geo?.lng ?? null, country ?? null],
+    queryFn: () =>
+      searchWeb({
+        data: {
+          q: debouncedQ,
+          lat: geo?.lat ?? null,
+          lng: geo?.lng ?? null,
+          country: country ?? null,
+          limit: 8,
+        },
+      }),
+    enabled: open && !!sportId && shouldSearchWeb,
+    staleTime: 60 * 1000,
+  });
+  const webResults: WebVenueResult[] = (webData?.results ?? []).filter(
+    (w) =>
+      !venues.some(
+        (v) =>
+          v.lat != null &&
+          v.lng != null &&
+          Math.abs(v.lat - w.lat) < 0.0005 &&
+          Math.abs(v.lng - w.lng) < 0.0005,
+      ),
+  );
+
   function commit(v: SelectedVenue) {
     onSelect(v);
     if (v.id) {
@@ -184,6 +216,42 @@ export function VenuePickerSheet({
       lng: v.lng,
       sport_slugs: v.sport_slugs,
     });
+  }
+
+  async function pickWebResult(w: WebVenueResult) {
+    if (!sportId) {
+      toast.error("Pick a sport first");
+      return;
+    }
+    setWebSaving(w.place_id);
+    try {
+      const res = await addHost({
+        data: {
+          name: w.name,
+          address: w.address,
+          city: w.city,
+          state: w.state,
+          lat: w.lat,
+          lng: w.lng,
+          maps_link: null,
+          sportId,
+        },
+      });
+      const v = res.venue as any;
+      commit({
+        id: v.id,
+        name: v.name,
+        address: v.address,
+        city: v.city,
+        lat: v.lat,
+        lng: v.lng,
+        sport_slugs: sportSlug ? [sportSlug] : v.sport_slugs ?? [],
+      });
+    } catch (e: any) {
+      toast.error(e?.message || "Could not save this venue");
+    } finally {
+      setWebSaving(null);
+    }
   }
 
   return (
@@ -231,7 +299,7 @@ export function VenuePickerSheet({
               ref={inputRef}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search venue, city, or area"
+              placeholder="Search any venue, city, or area"
               className="bg-transparent outline-none text-sm flex-1 text-foreground placeholder:text-muted-foreground"
             />
             {q && (
@@ -307,14 +375,47 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {recentsForSport.length === 0 && popular.length === 0 && all.length === 0 && (
+              {recentsForSport.length === 0 && popular.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && (
                 <EmptyState
                   icon={<MapPin className="h-5 w-5 text-emerald-core" />}
                   title="No venues match that yet"
-                  hint="Try a different city, or add the venue manually below."
+                  hint={debouncedQ.length >= 2 ? "Searching the web…" : "Try typing a venue name, city, or area."}
                 />
               )}
             </>
+          )}
+
+          {/* Web results — Google-style search beyond our DB */}
+          {sportId && shouldSearchWeb && (
+            <div className="mt-4">
+              <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
+                <Globe className="h-3 w-3 text-sky-300" />
+                From the web
+                {webLoading && <Loader2 className="h-3 w-3 animate-spin ml-1" />}
+              </div>
+              {webLoading && webResults.length === 0 ? (
+                <div className="space-y-1.5 px-1">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} className="h-[68px] rounded-2xl bg-white/[0.03] border border-white/5 animate-pulse" />
+                  ))}
+                </div>
+              ) : webResults.length > 0 ? (
+                <div className="space-y-1.5">
+                  {webResults.map((w) => (
+                    <WebResultRow
+                      key={w.place_id}
+                      w={w}
+                      saving={webSaving === w.place_id}
+                      onClick={() => pickWebResult(w)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="px-3 py-2 text-xs text-muted-foreground">
+                  No web matches. Add manually below.
+                </div>
+              )}
+            </div>
           )}
 
           {/* Manual entry */}
@@ -623,5 +724,49 @@ function ManualForm({
         </div>
       </motion.div>
     </AnimatePresence>
+  );
+}
+
+function WebResultRow({
+  w,
+  saving,
+  onClick,
+}: {
+  w: WebVenueResult;
+  saving?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <motion.button
+      whileTap={{ scale: 0.98 }}
+      onClick={onClick}
+      disabled={saving}
+      className={cn(
+        "w-full text-left flex items-center gap-3 rounded-2xl px-3 py-3 transition",
+        "bg-sky-300/[0.04] hover:bg-sky-300/[0.08] border border-sky-300/15",
+        saving && "opacity-70",
+      )}
+    >
+      <div className="h-10 w-10 rounded-xl grid place-items-center shrink-0 bg-sky-300/10 text-sky-300">
+        {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Globe className="h-5 w-5" />}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-medium text-foreground truncate">{w.name}</div>
+        <div className="text-[12px] text-muted-foreground truncate">
+          {[w.city, w.state, w.country].filter(Boolean).join(" · ") || w.address || "—"}
+        </div>
+        <div className="mt-1 flex flex-wrap gap-1">
+          <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-sky-300/10 text-sky-300">
+            Web
+          </span>
+          {w.category && (
+            <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/5 text-muted-foreground">
+              {w.category.replace(/_/g, " ")}
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="text-[11px] text-muted-foreground shrink-0">Add</div>
+    </motion.button>
   );
 }
