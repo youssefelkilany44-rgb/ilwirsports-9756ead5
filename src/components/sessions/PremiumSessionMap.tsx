@@ -464,6 +464,7 @@ export function PremiumSessionMap(props: Props) {
   // Weather — current + hourly forecast over next 24h
   useEffect(() => {
     const ctrl = new AbortController();
+    setWxStatus("loading");
     (async () => {
       try {
         const url =
@@ -472,7 +473,7 @@ export function PremiumSessionMap(props: Props) {
           `&hourly=precipitation_probability,weather_code,wind_speed_10m,uv_index,apparent_temperature,relative_humidity_2m` +
           `&daily=sunrise,sunset&forecast_days=2&timezone=auto`;
         const r = await fetch(url, { signal: ctrl.signal });
-        if (!r.ok) return;
+        if (!r.ok) throw new Error("forecast fetch failed");
         const j = await r.json();
         setCurrent({
           temp: Math.round(j.current?.temperature_2m ?? 0),
@@ -493,7 +494,11 @@ export function PremiumSessionMap(props: Props) {
           apparent_temperature: j.hourly?.apparent_temperature ?? [],
           relative_humidity_2m: j.hourly?.relative_humidity_2m ?? [],
         });
-      } catch { /* silent */ }
+        setWxStatus("ready");
+      } catch (e: any) {
+        if (e?.name === "AbortError") return;
+        setWxStatus("error");
+      }
     })();
     return () => ctrl.abort();
   }, [lat, lng]);
