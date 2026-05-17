@@ -112,7 +112,7 @@ function RecapPage() {
   const awards = ((awardsQ.data as any)?.awards ?? []) as Array<any>;
   const mvpAwards = awards.filter((a) => a.category === "mvp");
   const rest = awards.filter((a) => a.category !== "mvp");
-  const mvpUserIds = new Set(mvpAwards.map((a) => a.user_id));
+  
   const isTied = mvpAwards.length > 1;
 
   const totalXp = awards.reduce(
