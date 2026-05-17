@@ -829,7 +829,7 @@ function ChatPage() {
   }
 
   return (
-    <div data-tab-accent="chats" className="relative flex min-h-screen flex-col bg-background pb-[calc(var(--bottom-nav-h)+76px)]">
+    <div data-tab-accent="chats" className="relative flex min-h-screen flex-col bg-background" style={{ paddingBottom: "var(--composer-clearance)" }}>
       {/* Ambient cinematic glow */}
       <div
         aria-hidden
