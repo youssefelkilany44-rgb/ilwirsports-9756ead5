@@ -386,7 +386,7 @@ export function useRegionContext(): RegionCtx {
   const v = useContext(Ctx);
   if (!v) {
     const region = resolveRegion();
-    const autoDetected = autoDetectRegion(null);
+    const autoDetected = autoDetectRegion(null).region;
     return {
       region,
       setRegion: () => {},
