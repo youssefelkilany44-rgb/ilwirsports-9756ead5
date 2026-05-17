@@ -1014,3 +1014,245 @@ export function ShareSheet({
     </>
   );
 }
+
+/* ── Share Preview Dialog ─────────────────────────────────────────────
+ * Renders the exact Copy text, WhatsApp caption, and poster image that
+ * will be shared — so hosts can stress-test any session state before
+ * pushing it to friends. */
+function SharePreviewDialog({
+  open,
+  onOpenChange,
+  session,
+  url,
+  isHost,
+  joinedCount,
+  state,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  session: SessionLite;
+  url: string;
+  isHost: boolean;
+  joinedCount: number;
+  state: SessionState;
+}) {
+  // Allow switching the previewed state without changing the actual session.
+  const [previewState, setPreviewState] = useState<SessionState>(state);
+  const [posterUrl, setPosterUrl] = useState<string | null>(null);
+  const [rendering, setRendering] = useState(false);
+  const [copied, setCopied] = useState<"copy" | "wa" | null>(null);
+  const blobRef = useRef<Blob | null>(null);
+
+  useEffect(() => {
+    if (open) setPreviewState(state);
+  }, [open, state]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setRendering(true);
+    setPosterUrl(null);
+    renderPoster(session, url, joinedCount)
+      .then((blob) => {
+        if (cancelled) return;
+        blobRef.current = blob;
+        const u = URL.createObjectURL(blob);
+        setPosterUrl(u);
+      })
+      .catch((e) => {
+        console.error("[preview.poster]", e);
+      })
+      .finally(() => !cancelled && setRendering(false));
+    return () => {
+      cancelled = true;
+      if (posterUrl) URL.revokeObjectURL(posterUrl);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, session.id, joinedCount]);
+
+  const copyText = buildCopyMessage(session, url, { isHost, state: previewState });
+  const waCaption = buildWhatsAppCaption(session, url, {
+    isHost,
+    posterAttached: !!posterUrl,
+    state: previewState,
+  });
+
+  const handleCopyText = async (kind: "copy" | "wa", text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(kind);
+      toast.success("Copied to clipboard");
+      setTimeout(() => setCopied((c) => (c === kind ? null : c)), 1400);
+    } catch {
+      toast.error("Couldn't copy");
+    }
+  };
+
+  const downloadPoster = () => {
+    if (!blobRef.current) return;
+    const u = URL.createObjectURL(blobRef.current);
+    const a = document.createElement("a");
+    a.href = u;
+    a.download = `ilwir-${session.id}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(u), 1000);
+  };
+
+  const states: SessionState[] = ["upcoming", "live", "completed"];
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Eye className="h-4 w-4 text-emerald" /> Share preview
+          </DialogTitle>
+          <DialogDescription>
+            See exactly what gets copied, captioned, and posted — for any
+            session lifecycle state.
+          </DialogDescription>
+        </DialogHeader>
+
+        {/* State selector */}
+        <div className="flex items-center gap-2 text-[11px]">
+          <span className="font-semibold uppercase tracking-[0.18em] text-mist">
+            Preview as
+          </span>
+          <div className="flex gap-1 rounded-full border border-[var(--hairline-soft)] bg-card/60 p-1">
+            {states.map((s) => (
+              <button
+                key={s}
+                onClick={() => setPreviewState(s)}
+                className={`rounded-full px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.16em] transition-colors ${
+                  previewState === s
+                    ? "bg-emerald/15 text-emerald"
+                    : "text-mist hover:text-pearl"
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Deep link */}
+        <section className="space-y-1.5">
+          <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-mist">
+            Deep link
+          </h3>
+          <div className="flex items-center gap-2 overflow-hidden rounded-xl border border-[var(--hairline-soft)] bg-card/60 px-3 py-2">
+            <code className="flex-1 truncate text-xs text-pearl">{url}</code>
+            <button
+              onClick={() => handleCopyText("copy", url)}
+              className="rounded-md border border-[var(--hairline-soft)] px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-mist hover:text-pearl"
+            >
+              Copy URL
+            </button>
+          </div>
+        </section>
+
+        {/* Copy + WhatsApp captions */}
+        <div className="grid gap-4 md:grid-cols-2">
+          <PreviewBlock
+            title="Copy message"
+            text={copyText}
+            onCopy={() => handleCopyText("copy", copyText)}
+            copied={copied === "copy"}
+          />
+          <PreviewBlock
+            title="WhatsApp caption"
+            text={waCaption}
+            onCopy={() => handleCopyText("wa", waCaption)}
+            copied={copied === "wa"}
+            footer={
+              posterUrl
+                ? "🎨 Poster will be attached when sharing"
+                : rendering
+                  ? "Rendering poster…"
+                  : "Text-only fallback (no poster available)"
+            }
+          />
+        </div>
+
+        {/* Poster preview */}
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-mist">
+              Luxury poster preview
+            </h3>
+            {posterUrl && (
+              <button
+                onClick={downloadPoster}
+                className="rounded-md border border-emerald/40 bg-emerald/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald hover:bg-emerald/15"
+              >
+                Download .png
+              </button>
+            )}
+          </div>
+          <div className="grid place-items-center overflow-hidden rounded-2xl border border-[var(--hairline-soft)] bg-black/40 p-3">
+            {rendering && (
+              <div className="flex items-center gap-2 py-12 text-sm text-mist">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Rendering poster…
+              </div>
+            )}
+            {posterUrl && !rendering && (
+              <img
+                src={posterUrl}
+                alt="Session poster preview"
+                className="max-h-[60vh] w-auto rounded-xl"
+              />
+            )}
+            {!posterUrl && !rendering && (
+              <div className="py-12 text-center text-sm text-mist">
+                Couldn't render poster — text-only fallback will be used.
+              </div>
+            )}
+          </div>
+        </section>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PreviewBlock({
+  title,
+  text,
+  onCopy,
+  copied,
+  footer,
+}: {
+  title: string;
+  text: string;
+  onCopy: () => void;
+  copied: boolean;
+  footer?: string;
+}) {
+  return (
+    <section className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-mist">
+          {title}
+        </h3>
+        <button
+          onClick={onCopy}
+          className="inline-flex items-center gap-1 rounded-md border border-[var(--hairline-soft)] px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-mist hover:text-pearl"
+        >
+          {copied ? (
+            <>
+              <Check className="h-3 w-3 text-emerald" /> Copied
+            </>
+          ) : (
+            <>
+              <Copy className="h-3 w-3" /> Copy
+            </>
+          )}
+        </button>
+      </div>
+      <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border border-[var(--hairline-soft)] bg-card/60 p-3 text-[12.5px] leading-relaxed text-pearl">
+        {text}
+      </pre>
+      {footer && <p className="text-[10.5px] text-mist">{footer}</p>}
+    </section>
+  );
+}
