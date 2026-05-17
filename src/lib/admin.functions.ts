@@ -384,10 +384,20 @@ export const sponsorSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(1, "Name is required").max(120),
   description: optionalText(2000),
+  tagline: optionalText(140),
   logo_url: optionalUrl,
   banner_url: optionalUrl,
   website: optionalUrl,
   tier: optionalText(40),
+  glow_color: z.preprocess(
+    (v) => {
+      if (v === null || v === undefined) return null;
+      if (typeof v !== "string") return v;
+      const t = v.trim();
+      return t === "" ? null : t;
+    },
+    z.union([z.string().regex(/^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, "Use #RRGGBB or #RRGGBBAA"), z.null()]),
+  ).optional(),
   active: z.boolean().optional(),
   featured: z.boolean().optional(),
   homepage_visible: z.boolean().optional(),
