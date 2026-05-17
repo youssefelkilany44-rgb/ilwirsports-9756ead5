@@ -2,7 +2,8 @@ import * as React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Crown, Shield, Flame, HandHeart, TrendingUp, Users, Sparkles } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Crown, Shield, Flame, HandHeart, TrendingUp, Users, Sparkles, ArrowRight } from "lucide-react";
 import { getSessionMvpAwards, type MvpCategory } from "@/lib/mvp.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
@@ -31,14 +32,22 @@ export function SessionMvpBanner({
     queryFn: () => fn({ data: { session_id: sessionId } }),
   });
 
-  // Realtime: any insert/delete on this session's awards refreshes
+  // Realtime: any insert/delete on this session's awards refreshes everything
+  // that depends on XP / achievements / rankings / MVP history.
   React.useEffect(() => {
     const ch = supabase
       .channel(`mvp-awards-${sessionId}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "session_mvp_awards", filter: `session_id=eq.${sessionId}` },
-        () => qc.invalidateQueries({ queryKey: ["mvp-awards", sessionId] }),
+        () => {
+          qc.invalidateQueries({ queryKey: ["mvp-awards", sessionId] });
+          qc.invalidateQueries({ queryKey: ["mvp-history"] });
+          qc.invalidateQueries({ queryKey: ["rewards"] });
+          qc.invalidateQueries({ queryKey: ["achievements-rewards"] });
+          qc.invalidateQueries({ queryKey: ["xp-feed"] });
+          qc.invalidateQueries({ queryKey: ["identity"] });
+        },
       )
       .subscribe();
     return () => {
@@ -120,6 +129,14 @@ export function SessionMvpBanner({
           );
         })}
       </div>
+
+      <Link
+        to="/sessions_/$sessionId/recap"
+        params={{ sessionId }}
+        className="inline-flex items-center gap-1.5 self-start rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+      >
+        View recap <ArrowRight className="h-3 w-3" />
+      </Link>
     </div>
   );
 }

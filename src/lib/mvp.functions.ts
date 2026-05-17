@@ -95,11 +95,11 @@ export const revokeSessionMvp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase } = context as any;
-    const { error } = await supabase.rpc("revoke_session_mvp", {
+    const { data: res, error } = await supabase.rpc("revoke_session_mvp", {
       _award_id: data.award_id,
     });
     if (error) throw error;
-    return { ok: true };
+    return { ok: res === true };
   });
 
 /** Host-only: record which candidate set was shown (fairness audit). */
@@ -161,19 +161,42 @@ export const getUserMvpHistory = createServerFn({ method: "GET" })
     };
   });
 
-/** Admin-only: MVP audit log. */
+/** Admin-only: MVP audit log with filters + free-text search. */
 export const getMvpAuditLog = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({ limit: z.number().int().min(1).max(200).optional() }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        limit: z.number().int().min(1).max(500).optional(),
+        from: z.string().datetime().optional(),
+        to: z.string().datetime().optional(),
+        category: CategorySchema.optional(),
+        action: z.enum(["award", "revoke", "suggestions_view"]).optional(),
+        host_id: z.string().uuid().optional(),
+        target_user_id: z.string().uuid().optional(),
+        q: z.string().max(200).optional(),
+      })
+      .parse(d),
+  )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
     const { data: staff } = await supabase.rpc("is_staff", { _uid: userId });
     if (!staff) throw new Error("Admin access required");
-    const { data: rows, error } = await supabase
+
+    let q = supabase
       .from("mvp_audit_log")
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(data.limit ?? 100);
+      .limit(data.limit ?? 200);
+
+    if (data.from) q = q.gte("created_at", data.from);
+    if (data.to) q = q.lte("created_at", data.to);
+    if (data.category) q = q.eq("category", data.category);
+    if (data.action) q = q.eq("action", data.action);
+    if (data.host_id) q = q.eq("actor_id", data.host_id);
+    if (data.target_user_id) q = q.eq("target_user_id", data.target_user_id);
+
+    const { data: rows, error } = await q;
     if (error) throw error;
 
     const userIds = new Set<string>();
@@ -198,12 +221,47 @@ export const getMvpAuditLog = createServerFn({ method: "GET" })
     const sessionMap: Record<string, any> = {};
     for (const s of sess ?? []) sessionMap[(s as any).id] = s;
 
-    return {
-      entries: (rows ?? []).map((r: any) => ({
-        ...r,
-        actor: r.actor_id ? profileMap[r.actor_id] ?? null : null,
-        target: r.target_user_id ? profileMap[r.target_user_id] ?? null : null,
-        session: r.session_id ? sessionMap[r.session_id] ?? null : null,
-      })),
-    };
+    let entries = (rows ?? []).map((r: any) => ({
+      ...r,
+      actor: r.actor_id ? profileMap[r.actor_id] ?? null : null,
+      target: r.target_user_id ? profileMap[r.target_user_id] ?? null : null,
+      session: r.session_id ? sessionMap[r.session_id] ?? null : null,
+    }));
+
+    if (data.q && data.q.trim()) {
+      const needle = data.q.trim().toLowerCase();
+      entries = entries.filter((e: any) => {
+        const hay = [
+          e.actor?.display_name,
+          e.target?.display_name,
+          e.session?.title,
+          e.reason,
+          e.category,
+          e.action,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return hay.includes(needle);
+      });
+    }
+
+    return { entries };
+  });
+
+/** Admin-only: search profiles for audit filter pickers. */
+export const searchProfilesForAudit = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ q: z.string().min(1).max(80) }).parse(d))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    const { data: staff } = await supabase.rpc("is_staff", { _uid: userId });
+    if (!staff) throw new Error("Admin access required");
+    const { data: rows, error } = await supabase
+      .from("profiles")
+      .select("id,display_name,avatar_url")
+      .ilike("display_name", `%${data.q}%`)
+      .limit(10);
+    if (error) throw error;
+    return { profiles: rows ?? [] };
   });
