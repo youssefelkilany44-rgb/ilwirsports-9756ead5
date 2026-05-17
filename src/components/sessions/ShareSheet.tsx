@@ -904,6 +904,28 @@ export function ShareSheet({
         </motion.button>
       </div>
 
+      {/* Preview tester — inspect Copy text, WhatsApp caption, and the poster */}
+      <button
+        type="button"
+        onClick={() => setPreviewOpen(true)}
+        className="mt-2 inline-flex items-center gap-1.5 self-start rounded-full border border-[var(--hairline-soft)] bg-card/60 px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-mist transition-colors hover:text-pearl hover:border-[var(--hairline-strong)]"
+      >
+        <Eye className="h-3 w-3" /> Preview share
+        <span className="ml-1 rounded-full border border-emerald/40 bg-emerald/10 px-1.5 py-0.5 text-[9px] tracking-wider text-emerald">
+          {state.toUpperCase()}
+        </span>
+      </button>
+
+      <SharePreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        session={session}
+        url={url}
+        isHost={isHost}
+        joinedCount={joinedCount}
+        state={state}
+      />
+
       {/* Cinematic "crafting" overlay */}
       <AnimatePresence>
         {crafting && (
