@@ -93,14 +93,16 @@ function writeSaved(cc: string) {
  */
 export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
   const reduced = useReducedMotion();
-  const { region, setRegion } = useRegionContext();
+  const { region, setRegion, manualOverride } = useRegionContext();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
     onChange?.(region);
   }, [region, onChange]);
 
-  const tooltip = `${SOURCE_LABEL[region.source]} · ${region.confidence} confidence`;
+  const badgeLabel = manualOverride ? "Saved" : SOURCE_BADGE[region.source];
+  const badgeTone = manualOverride ? "text-emerald" : confidenceTone(region.confidence);
+  const tooltip = `${manualOverride ? "Manual choice" : SOURCE_LABEL[region.source]} · ${region.confidence} confidence`;
 
   return (
     <>
