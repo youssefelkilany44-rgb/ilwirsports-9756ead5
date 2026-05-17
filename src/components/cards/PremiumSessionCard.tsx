@@ -984,7 +984,13 @@ function PremiumSessionCardImpl({
   );
 }
 
-function cap(s: string) {
+/**
+ * Memoized so list/grid parents don't re-render every card on unrelated
+ * state changes. Session objects are treated as immutable upstream.
+ */
+export const PremiumSessionCard = React.memo(PremiumSessionCardImpl);
+
+
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
