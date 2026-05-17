@@ -620,9 +620,28 @@ export function PremiumSessionMap(props: Props) {
 
   // Arrow rotation: when we have heading, arrow points to actual Qibla from current facing
   const arrowDeg = heading != null ? (qibla - heading + 360) % 360 : qibla;
-  const guidance = heading != null ? qiblaGuidance(arrowDeg) : `Qibla ${qiblaRound}° from north`;
+  // Graceful guidance fallback when device heading isn't available:
+  // give walkers a usable cardinal direction instead of a raw bearing.
+  const cardinal = useMemo(() => cardinalFromBearing(qibla), [qibla]);
+  const guidance =
+    heading != null
+      ? qiblaGuidance(arrowDeg)
+      : `Face ${cardinal}`;
 
   const outdoor = isOutdoorContext(sport, venueName, venueAddress);
+
+  // Session-window relevance: show weather only when the session is
+  // happening soon (≤ 12h before start), live, or ended < 2h ago.
+  // Outside this window the forecast isn't actionable, so we hide it.
+  const inWindow = useMemo(() => {
+    const now = Date.now();
+    const start = startAt ? new Date(startAt).getTime() : null;
+    const end = endAt ? new Date(endAt).getTime() : null;
+    if (start == null) return true; // no time → always relevant
+    if (end != null && now > end + 2 * 60 * 60 * 1000) return false; // long over
+    if (now < start - 12 * 60 * 60 * 1000) return false; // far future
+    return true;
+  }, [startAt, endAt]);
   const risk = useMemo(
     () => analyzeWindow(hourly, startAt, endAt, current, sport),
     [hourly, startAt, endAt, current, sport],
