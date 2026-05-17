@@ -7,13 +7,24 @@ import {
 import {
   Navigation,
   ExternalLink,
-  CloudSun,
   Compass,
   MoonStar,
   Sparkles,
   Wind,
   Flame,
   MapPin,
+  Droplets,
+  Sunset,
+  Sun,
+  Thermometer,
+  ShieldAlert,
+  ShieldCheck,
+  CloudRain,
+  CloudLightning,
+  Cloud,
+  CloudSnow,
+  CloudFog,
+  CloudSun,
 } from "lucide-react";
 
 type Props = {
@@ -25,6 +36,7 @@ type Props = {
   venueAddress?: string | null;
   sport?: string | null;
   startAt?: string | null;
+  endAt?: string | null;
   playFormat?: string | null;
   joinedCount?: number;
   capacity?: number;
@@ -57,48 +69,232 @@ function qiblaBearing(from: { lat: number; lng: number }) {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
-function weatherLabel(code: number): { label: string; icon: string } {
-  if ([0].includes(code)) return { label: "Clear", icon: "☀" };
-  if ([1, 2].includes(code)) return { label: "Mostly clear", icon: "🌤" };
-  if ([3].includes(code)) return { label: "Cloudy", icon: "☁" };
-  if ([45, 48].includes(code)) return { label: "Foggy", icon: "🌫" };
-  if (code >= 51 && code <= 67) return { label: "Drizzle", icon: "🌦" };
-  if (code >= 71 && code <= 77) return { label: "Snow", icon: "🌨" };
-  if (code >= 80 && code <= 82) return { label: "Showers", icon: "🌧" };
-  if (code >= 95) return { label: "Storm", icon: "⛈" };
-  return { label: "Calm", icon: "✨" };
+// ── Weather code mapping (Open-Meteo WMO codes) ────────────────────────
+type WxKind = "clear" | "partly" | "cloudy" | "fog" | "rain" | "snow" | "storm";
+
+function weatherKind(code: number): WxKind {
+  if (code === 0) return "clear";
+  if (code === 1 || code === 2) return "partly";
+  if (code === 3) return "cloudy";
+  if (code === 45 || code === 48) return "fog";
+  if (code >= 51 && code <= 67) return "rain";
+  if (code >= 71 && code <= 77) return "snow";
+  if (code >= 80 && code <= 82) return "rain";
+  if (code >= 95) return "storm";
+  return "clear";
 }
 
-function vibeLine(sport: string | null | undefined, hour: number, temp: number | null, joined: number, cap: number) {
-  const s = (sport ?? "session").toLowerCase();
-  const fill = cap > 0 ? joined / cap : 0;
-  const evening = hour >= 17 && hour <= 21;
-  const night = hour >= 21 || hour < 5;
-  const morning = hour >= 5 && hour < 11;
-  if (fill >= 0.85) return `Packed ${s} energy — strong turnout tonight.`;
-  if (evening) return `High energy ${s} spot tonight.`;
-  if (night) return `Floodlights up — late-night ${s} vibes.`;
-  if (morning) return `Crisp morning ${s} — perfect tempo.`;
-  if (temp != null && temp <= 22) return `Cool conditions for a clean ${s} session.`;
-  return `Competitive ${s} atmosphere brewing.`;
+function weatherLabel(code: number): string {
+  switch (weatherKind(code)) {
+    case "clear": return "Clear sky";
+    case "partly": return "Mostly clear";
+    case "cloudy": return "Cloudy";
+    case "fog": return "Foggy";
+    case "rain": return "Rain";
+    case "snow": return "Snow";
+    case "storm": return "Thunderstorm";
+  }
 }
 
-function pulseIconHTML() {
-  // Inline SVG-free marker: glowing emerald + gold ring, pulsing halo
-  return `
-  <div class="psm-marker">
-    <span class="psm-pulse psm-pulse-1"></span>
-    <span class="psm-pulse psm-pulse-2"></span>
-    <span class="psm-core"></span>
-  </div>`;
+function WeatherGlyph({ kind, className }: { kind: WxKind; className?: string }) {
+  const cls = `h-4 w-4 ${className ?? ""}`;
+  switch (kind) {
+    case "clear":  return <Sun className={cls} />;
+    case "partly": return <CloudSun className={cls} />;
+    case "cloudy": return <Cloud className={cls} />;
+    case "fog":    return <CloudFog className={cls} />;
+    case "rain":   return <CloudRain className={cls} />;
+    case "snow":   return <CloudSnow className={cls} />;
+    case "storm":  return <CloudLightning className={cls} />;
+  }
+}
+
+// ── Outdoor detection ──────────────────────────────────────────────────
+const OUTDOOR_HINTS = [
+  "outdoor", "trail", "hike", "hiking", "cycling", "bike", "ride",
+  "football", "soccer", "park", "beach", "rooftop", "open", "field",
+  "court", "run", "running", "skate", "surf", "golf",
+];
+const INDOOR_HINTS = ["indoor", "studio", "gym", "hall", "arena (indoor)"];
+
+function isOutdoorContext(sport: string | null | undefined, venue: string | null | undefined, address: string | null | undefined) {
+  const haystack = `${sport ?? ""} ${venue ?? ""} ${address ?? ""}`.toLowerCase();
+  if (INDOOR_HINTS.some((h) => haystack.includes(h))) return false;
+  return OUTDOOR_HINTS.some((h) => haystack.includes(h));
+}
+
+// ── Session-window forecast analysis ───────────────────────────────────
+type HourlyForecast = {
+  time: string[];
+  precipitation_probability: number[];
+  weather_code: number[];
+  wind_speed_10m: number[];
+  uv_index: number[];
+  apparent_temperature: number[];
+  relative_humidity_2m: number[];
+};
+
+type CurrentWx = {
+  temp: number;
+  feels: number;
+  humidity: number;
+  code: number;
+  wind: number;
+  uv: number;
+  sunrise: string | null;
+  sunset: string | null;
+};
+
+type RiskTone = "ideal" | "low" | "moderate" | "storm";
+
+type SessionRisk = {
+  tone: RiskTone;
+  badge: string;
+  message: string;
+  comfort: number; // 0-100
+  rainPct: number | null;
+  hasStorm: boolean;
+  maxWind: number | null;
+  maxUv: number | null;
+  feels: number | null;
+};
+
+function analyzeWindow(
+  hourly: HourlyForecast | null,
+  startAt: string | null | undefined,
+  endAt: string | null | undefined,
+  current: CurrentWx | null,
+  sport: string | null | undefined,
+): SessionRisk | null {
+  if (!hourly || !hourly.time?.length) return null;
+  const start = startAt ? new Date(startAt) : new Date();
+  const end = endAt ? new Date(endAt) : new Date(start.getTime() + 2 * 60 * 60 * 1000);
+
+  let firstIdx = -1;
+  let lastIdx = -1;
+  for (let i = 0; i < hourly.time.length; i++) {
+    const t = new Date(hourly.time[i]).getTime();
+    if (t < start.getTime() - 60 * 60 * 1000) continue;
+    if (t > end.getTime() + 60 * 60 * 1000) break;
+    if (firstIdx === -1) firstIdx = i;
+    lastIdx = i;
+  }
+  if (firstIdx === -1) {
+    firstIdx = 0;
+    lastIdx = Math.min(2, hourly.time.length - 1);
+  }
+
+  let rainPct = 0;
+  let earlyRain = 0;
+  let lateRain = 0;
+  let hasStorm = false;
+  let maxWind = 0;
+  let maxUv = 0;
+  let feelsSum = 0;
+  let count = 0;
+  const mid = Math.floor((firstIdx + lastIdx) / 2);
+
+  for (let i = firstIdx; i <= lastIdx; i++) {
+    const pct = hourly.precipitation_probability?.[i] ?? 0;
+    rainPct = Math.max(rainPct, pct);
+    if (i <= mid) earlyRain = Math.max(earlyRain, pct);
+    else lateRain = Math.max(lateRain, pct);
+    const code = hourly.weather_code?.[i] ?? 0;
+    if (weatherKind(code) === "storm") hasStorm = true;
+    maxWind = Math.max(maxWind, hourly.wind_speed_10m?.[i] ?? 0);
+    maxUv = Math.max(maxUv, hourly.uv_index?.[i] ?? 0);
+    feelsSum += hourly.apparent_temperature?.[i] ?? current?.feels ?? 0;
+    count++;
+  }
+  const feels = count ? feelsSum / count : current?.feels ?? null;
+
+  // Decide tone (probabilistic — never claim certainty)
+  let tone: RiskTone = "ideal";
+  if (hasStorm || rainPct >= 70) tone = "storm";
+  else if (rainPct >= 40 || maxWind >= 35 || (feels != null && (feels >= 35 || feels <= 2))) tone = "moderate";
+  else if (rainPct >= 20 || maxWind >= 22) tone = "low";
+
+  const sportLabel = (sport ?? "session").toLowerCase();
+
+  // Compose smart message — calm, sports-aware
+  let message = `Perfect ${sportLabel} weather expected.`;
+  let badge = "Ideal conditions";
+
+  if (tone === "storm") {
+    badge = "Storm watch";
+    message = hasStorm
+      ? "Possible thunderstorm in the area — keep an eye on the sky."
+      : "High chance of rain through the session — bring backup gear.";
+  } else if (tone === "moderate") {
+    badge = "Moderate weather risk";
+    if (lateRain >= 40 && earlyRain < 30) {
+      message = "Rain likely in the second half — start strong, finish early.";
+    } else if (earlyRain >= 40 && lateRain < 30) {
+      message = "Showers possible early on — they should ease before the end.";
+    } else if (rainPct >= 40) {
+      message = "Rain expected during your session — pack a layer.";
+    } else if (maxWind >= 35) {
+      message = "Strong wind expected — long passes and shots may drift.";
+    } else if (feels != null && feels >= 35) {
+      message = "Hot conditions expected — hydrate early and pace yourself.";
+    } else if (feels != null && feels <= 2) {
+      message = "Cold conditions expected — warm up longer than usual.";
+    }
+  } else if (tone === "low") {
+    badge = "Low rain risk";
+    if (rainPct >= 20) message = `Light chance of showers — mostly clear ${sportLabel} weather.`;
+    else if (maxWind >= 22) message = "Breezy session ahead — should feel refreshing.";
+    else message = `Calm, comfortable ${sportLabel} conditions ahead.`;
+  } else {
+    // ideal nuances
+    const hour = start.getHours();
+    if (hour >= 18 || hour < 6) message = "Cool evening conditions — ideal for long sessions.";
+    else if (maxUv >= 7) message = `Bright ${sportLabel} weather — sun protection recommended.`;
+    else message = `Perfect ${sportLabel} weather expected.`;
+  }
+
+  // Comfort score (0-100) — purely heuristic, never shown as precise %
+  let comfort = 100;
+  comfort -= Math.min(50, rainPct * 0.6);
+  if (hasStorm) comfort -= 30;
+  if (maxWind >= 22) comfort -= Math.min(20, (maxWind - 22) * 1.5);
+  if (feels != null) {
+    if (feels >= 30) comfort -= Math.min(25, (feels - 30) * 3);
+    if (feels <= 8) comfort -= Math.min(25, (8 - feels) * 2.5);
+  }
+  if (maxUv >= 8) comfort -= 8;
+  comfort = Math.max(15, Math.min(100, Math.round(comfort)));
+
+  return {
+    tone,
+    badge,
+    message,
+    comfort,
+    rainPct: Math.round(rainPct),
+    hasStorm,
+    maxWind: Math.round(maxWind),
+    maxUv: Math.round(maxUv * 10) / 10,
+    feels: feels != null ? Math.round(feels) : null,
+  };
+}
+
+// ── Prayer helpers ─────────────────────────────────────────────────────
+function to12h(hhmm: string): string {
+  const [hStr, mStr] = hhmm.split(":");
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (Number.isNaN(h) || Number.isNaN(m)) return hhmm;
+  const period = h >= 12 ? "PM" : "AM";
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${String(m).padStart(2, "0")} ${period}`;
 }
 
 function nextPrayer(timings: Record<string, string> | null) {
   if (!timings) return null;
-  const order: Array<keyof typeof timings> = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"] as any;
+  const order = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"] as const;
   const now = new Date();
   for (const name of order) {
-    const t = timings[name as string];
+    const t = timings[name];
     if (!t) continue;
     const [h, m] = t.split(":").map(Number);
     const d = new Date();
@@ -111,6 +307,42 @@ function nextPrayer(timings: Record<string, string> | null) {
   return { name: "Fajr", at: timings["Fajr"] ?? "", mins: null as number | null };
 }
 
+const PRAYER_ENCOURAGEMENT: Record<string, string> = {
+  Fajr: "Victory begins with intention.",
+  Dhuhr: "Pause. Reset. Pray.",
+  Asr: "Protect your salah between matches.",
+  Maghrib: "Barakah in discipline.",
+  Isha: "End the day with light.",
+};
+
+// ── Qibla guidance from arrow rotation (Δ in degrees, -180..180) ───────
+function qiblaGuidance(deltaDeg: number): string {
+  const d = ((deltaDeg + 540) % 360) - 180; // normalize to -180..180
+  const a = Math.abs(d);
+  if (a < 8) return "Facing Qibla";
+  if (a >= 170) return "Qibla behind you";
+  if (d > 0) {
+    if (a < 35) return "Qibla slightly right";
+    if (a < 80) return "Qibla ahead-right";
+    if (a < 110) return "Qibla to your right";
+    return "Qibla behind-right";
+  } else {
+    if (a < 35) return "Qibla slightly left";
+    if (a < 80) return "Qibla ahead-left";
+    if (a < 110) return "Qibla to your left";
+    return "Qibla behind-left";
+  }
+}
+
+function pulseIconHTML() {
+  return `
+  <div class="psm-marker">
+    <span class="psm-pulse psm-pulse-1"></span>
+    <span class="psm-pulse psm-pulse-2"></span>
+    <span class="psm-core"></span>
+  </div>`;
+}
+
 export function PremiumSessionMap(props: Props) {
   const {
     lat,
@@ -120,6 +352,7 @@ export function PremiumSessionMap(props: Props) {
     venueAddress,
     sport,
     startAt,
+    endAt,
     playFormat,
     joinedCount = 0,
     capacity = 0,
@@ -131,9 +364,14 @@ export function PremiumSessionMap(props: Props) {
   const mapRef = useRef<any>(null);
 
   const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
-  const [weather, setWeather] = useState<{ temp: number; code: number; wind: number } | null>(null);
-  const [prayer, setPrayer] = useState<{ name: string; at: string; mins: number | null } | null>(null);
+  const [current, setCurrent] = useState<CurrentWx | null>(null);
+  const [hourly, setHourly] = useState<HourlyForecast | null>(null);
+  const [timings, setTimings] = useState<Record<string, string> | null>(null);
   const [mosque, setMosque] = useState<{ name: string; lat: number; lng: number; km: number } | null>(null);
+
+  // Device heading (for live compass). Falls back to bearing-from-north.
+  const [heading, setHeading] = useState<number | null>(null);
+  const [orientReady, setOrientReady] = useState(false);
 
   // Lazy-mount map
   useEffect(() => {
@@ -153,7 +391,6 @@ export function PremiumSessionMap(props: Props) {
           dragging: true,
           doubleClickZoom: true,
         }).setView([lat, lng], 14);
-        // Dark premium tiles (Carto)
         L.tileLayer(
           "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
           { maxZoom: 19, subdomains: "abcd" },
@@ -167,7 +404,6 @@ export function PremiumSessionMap(props: Props) {
         });
         L.marker([lat, lng], { icon }).addTo(mapRef.current);
 
-        // Double tap focus
         mapRef.current.on("dblclick", () => mapRef.current?.flyTo([lat, lng], 16, { duration: 0.8 }));
       }
       const invalidate = createInvalidator(() => mapRef.current);
@@ -187,7 +423,7 @@ export function PremiumSessionMap(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lat, lng]);
 
-  // Geolocation (silent failure)
+  // Geolocation
   useEffect(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
@@ -197,28 +433,44 @@ export function PremiumSessionMap(props: Props) {
     );
   }, []);
 
-  // Weather via Open-Meteo
+  // Weather — current + hourly forecast over next 24h
   useEffect(() => {
     const ctrl = new AbortController();
     (async () => {
       try {
-        const r = await fetch(
-          `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto`,
-          { signal: ctrl.signal },
-        );
+        const url =
+          `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
+          `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,uv_index` +
+          `&hourly=precipitation_probability,weather_code,wind_speed_10m,uv_index,apparent_temperature,relative_humidity_2m` +
+          `&daily=sunrise,sunset&forecast_days=2&timezone=auto`;
+        const r = await fetch(url, { signal: ctrl.signal });
         if (!r.ok) return;
         const j = await r.json();
-        setWeather({
+        setCurrent({
           temp: Math.round(j.current?.temperature_2m ?? 0),
+          feels: Math.round(j.current?.apparent_temperature ?? j.current?.temperature_2m ?? 0),
+          humidity: Math.round(j.current?.relative_humidity_2m ?? 0),
           code: Number(j.current?.weather_code ?? 0),
           wind: Math.round(j.current?.wind_speed_10m ?? 0),
+          uv: Number(j.current?.uv_index ?? 0),
+          sunrise: j.daily?.sunrise?.[0] ?? null,
+          sunset: j.daily?.sunset?.[0] ?? null,
+        });
+        setHourly({
+          time: j.hourly?.time ?? [],
+          precipitation_probability: j.hourly?.precipitation_probability ?? [],
+          weather_code: j.hourly?.weather_code ?? [],
+          wind_speed_10m: j.hourly?.wind_speed_10m ?? [],
+          uv_index: j.hourly?.uv_index ?? [],
+          apparent_temperature: j.hourly?.apparent_temperature ?? [],
+          relative_humidity_2m: j.hourly?.relative_humidity_2m ?? [],
         });
       } catch { /* silent */ }
     })();
     return () => ctrl.abort();
   }, [lat, lng]);
 
-  // Prayer times via Aladhan
+  // Prayer times
   useEffect(() => {
     const ctrl = new AbortController();
     (async () => {
@@ -231,13 +483,13 @@ export function PremiumSessionMap(props: Props) {
         );
         if (!r.ok) return;
         const j = await r.json();
-        setPrayer(nextPrayer(j?.data?.timings ?? null));
+        setTimings(j?.data?.timings ?? null);
       } catch { /* silent */ }
     })();
     return () => ctrl.abort();
   }, [lat, lng]);
 
-  // Nearest mosque via Overpass (best-effort)
+  // Nearest mosque
   useEffect(() => {
     const ctrl = new AbortController();
     (async () => {
@@ -267,26 +519,121 @@ export function PremiumSessionMap(props: Props) {
     return () => ctrl.abort();
   }, [lat, lng]);
 
+  // Device orientation (smoothed) for Qibla compass
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let smoothed: number | null = null;
+    const handler = (ev: DeviceOrientationEvent) => {
+      // iOS uses webkitCompassHeading (true heading), others use alpha
+      const anyEv = ev as any;
+      let h: number | null = null;
+      if (typeof anyEv.webkitCompassHeading === "number") h = anyEv.webkitCompassHeading;
+      else if (typeof ev.alpha === "number") h = 360 - ev.alpha;
+      if (h == null || Number.isNaN(h)) return;
+      h = ((h % 360) + 360) % 360;
+      // exponential smoothing
+      if (smoothed == null) smoothed = h;
+      else {
+        let delta = h - smoothed;
+        if (delta > 180) delta -= 360;
+        if (delta < -180) delta += 360;
+        smoothed = ((smoothed + delta * 0.18) + 360) % 360;
+      }
+      setHeading(smoothed);
+      setOrientReady(true);
+    };
+    // iOS gating: only attach if permission granted (or not required)
+    const anyDOE = (typeof DeviceOrientationEvent !== "undefined" ? (DeviceOrientationEvent as any) : null);
+    if (anyDOE && typeof anyDOE.requestPermission === "function") {
+      // We can't auto-prompt without a user gesture. Listener is attached on tap (see button).
+      return;
+    }
+    window.addEventListener("deviceorientationabsolute" as any, handler as any, true);
+    window.addEventListener("deviceorientation", handler as any, true);
+    return () => {
+      window.removeEventListener("deviceorientationabsolute" as any, handler as any, true);
+      window.removeEventListener("deviceorientation", handler as any, true);
+    };
+  }, []);
+
+  const enableCompass = async () => {
+    try {
+      const anyDOE = (typeof DeviceOrientationEvent !== "undefined" ? (DeviceOrientationEvent as any) : null);
+      if (anyDOE && typeof anyDOE.requestPermission === "function") {
+        const res = await anyDOE.requestPermission();
+        if (res !== "granted") return;
+      }
+      const handler = (ev: DeviceOrientationEvent) => {
+        const anyEv = ev as any;
+        let h: number | null = null;
+        if (typeof anyEv.webkitCompassHeading === "number") h = anyEv.webkitCompassHeading;
+        else if (typeof ev.alpha === "number") h = 360 - ev.alpha;
+        if (h == null || Number.isNaN(h)) return;
+        h = ((h % 360) + 360) % 360;
+        setHeading((prev) => {
+          if (prev == null) return h!;
+          let delta = h! - prev;
+          if (delta > 180) delta -= 360;
+          if (delta < -180) delta += 360;
+          return ((prev + delta * 0.18) + 360) % 360;
+        });
+        setOrientReady(true);
+      };
+      window.addEventListener("deviceorientationabsolute" as any, handler as any, true);
+      window.addEventListener("deviceorientation", handler as any, true);
+    } catch { /* silent */ }
+  };
+
   // Derived
   const dist = userPos ? haversineKm(userPos, { lat, lng }) : null;
   const driveMin = dist != null ? Math.max(1, Math.round((dist / 35) * 60)) : null;
-  const hour = useMemo(() => {
-    if (startAt) return new Date(startAt).getHours();
-    return new Date().getHours();
-  }, [startAt]);
-  const vibe = useMemo(
-    () => vibeLine(sport, hour, weather?.temp ?? null, joinedCount, capacity),
-    [sport, hour, weather?.temp, joinedCount, capacity],
+  const qibla = useMemo(() => qiblaBearing({ lat, lng }), [lat, lng]);
+  const qiblaRound = Math.round(qibla);
+
+  // Arrow rotation: when we have heading, arrow points to actual Qibla from current facing
+  const arrowDeg = heading != null ? (qibla - heading + 360) % 360 : qibla;
+  const guidance = heading != null ? qiblaGuidance(arrowDeg) : `Qibla ${qiblaRound}° from north`;
+
+  const outdoor = isOutdoorContext(sport, venueName, venueAddress);
+  const risk = useMemo(
+    () => analyzeWindow(hourly, startAt, endAt, current, sport),
+    [hourly, startAt, endAt, current, sport],
   );
-  const qibla = useMemo(() => Math.round(qiblaBearing({ lat, lng })), [lat, lng]);
-  const wx = weather ? weatherLabel(weather.code) : null;
+  const showOutdoorIntel = outdoor && risk != null;
+
+  const wxKind = current ? weatherKind(current.code) : null;
+  const wxLabel = current ? weatherLabel(current.code) : null;
+
+  // Sunset hint
+  const sunsetHint = useMemo(() => {
+    if (!current?.sunset) return null;
+    const sun = new Date(current.sunset);
+    const now = new Date();
+    const diffMin = Math.round((sun.getTime() - now.getTime()) / 60000);
+    if (diffMin > 0 && diffMin < 120) return `Sunset in ${diffMin} min`;
+    if (diffMin <= 0 && diffMin > -180) return "Floodlights · after sunset";
+    return null;
+  }, [current?.sunset]);
+
+  const prayer = useMemo(() => nextPrayer(timings), [timings]);
+  const prayerNearTime = prayer?.mins != null && prayer.mins <= 30;
+  const prayerMsg = prayer ? PRAYER_ENCOURAGEMENT[prayer.name] : null;
+
+  // Tone classes
+  const riskTone = risk?.tone ?? "ideal";
+  const toneClasses: Record<RiskTone, { ring: string; chip: string; dot: string; text: string }> = {
+    ideal:    { ring: "border-emerald-core/40", chip: "bg-emerald-core/15 text-emerald-glow border-emerald-core/30", dot: "bg-emerald-glow", text: "text-emerald-glow" },
+    low:      { ring: "border-emerald-core/30", chip: "bg-emerald-core/10 text-emerald-glow border-emerald-core/20", dot: "bg-emerald-glow", text: "text-emerald-glow" },
+    moderate: { ring: "border-amber-300/40", chip: "bg-amber-300/10 text-amber-100 border-amber-300/30", dot: "bg-amber-300", text: "text-amber-100" },
+    storm:    { ring: "border-rose-500/50", chip: "bg-rose-500/10 text-rose-200 border-rose-500/30", dot: "bg-rose-400", text: "text-rose-200" },
+  };
+  const t = toneClasses[riskTone];
 
   const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
   const geoUrl = `geo:${lat},${lng}?q=${lat},${lng}(${encodeURIComponent(venueName ?? title)})`;
 
   return (
     <div className="relative">
-      {/* Inline styles for marker animations + map skin */}
       <style>{`
         .psm-divicon { background: transparent; border: 0; }
         .psm-marker { position: relative; width: 56px; height: 56px; }
@@ -321,6 +668,47 @@ export function PremiumSessionMap(props: Props) {
           100% { transform: translate(2%, 2%) scale(1.05); }
         }
         .psm-shell { box-shadow: inset 0 0 0 1px rgba(245,200,99,0.18), 0 20px 60px -20px rgba(16,185,129,0.35); }
+
+        /* Weather animations */
+        @keyframes psm-cloud-drift { 0%,100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+        @keyframes psm-rain-fall   { 0% { transform: translateY(-2px); opacity: 0.4 } 50% { opacity: 1 } 100% { transform: translateY(3px); opacity: 0.4 } }
+        @keyframes psm-storm-flash { 0%,92%,100% { opacity: 1 } 94% { opacity: 0.35 } 96% { opacity: 1 } }
+        @keyframes psm-sun-spin    { from { transform: rotate(0) } to { transform: rotate(360deg) } }
+        .psm-wx-clear  { animation: psm-sun-spin 18s linear infinite; }
+        .psm-wx-cloudy { animation: psm-cloud-drift 6s ease-in-out infinite; }
+        .psm-wx-rain   { animation: psm-rain-fall 1.6s ease-in-out infinite; }
+        .psm-wx-storm  { animation: psm-storm-flash 3.6s ease-in-out infinite; }
+
+        /* Qibla compass */
+        .psm-compass-ring {
+          background:
+            conic-gradient(from 0deg,
+              rgba(52,211,153,0.55), rgba(245,200,99,0.35), rgba(52,211,153,0.55));
+          padding: 2px; border-radius: 9999px;
+        }
+        .psm-compass-face {
+          background: radial-gradient(circle at 50% 30%, rgba(16,185,129,0.12), rgba(0,0,0,0.7) 70%);
+          border-radius: 9999px;
+        }
+        .psm-kaaba-glow {
+          box-shadow: 0 0 14px 3px rgba(245,200,99,0.55), 0 0 0 1px rgba(245,200,99,0.6);
+        }
+        @keyframes psm-kaaba-breathe {
+          0%,100% { opacity: 0.85; transform: scale(1) }
+          50%     { opacity: 1;    transform: scale(1.08) }
+        }
+        .psm-kaaba-breathe { animation: psm-kaaba-breathe 2.6s ease-in-out infinite; }
+        .psm-arrow { transition: transform 280ms cubic-bezier(0.22,1,0.36,1); transform-origin: 50% 75%; }
+
+        /* Prayer breathing pulse near time */
+        @keyframes psm-prayer-pulse {
+          0%,100% { box-shadow: 0 0 0 0 rgba(245,200,99,0.0), inset 0 0 0 1px rgba(245,200,99,0.25); }
+          50%     { box-shadow: 0 0 22px 0 rgba(245,200,99,0.35), inset 0 0 0 1px rgba(245,200,99,0.5); }
+        }
+        .psm-prayer-pulse { animation: psm-prayer-pulse 3.2s ease-in-out infinite; }
+
+        /* Comfort meter */
+        .psm-meter-track { background: linear-gradient(90deg, rgba(244,63,94,0.45), rgba(245,200,99,0.45), rgba(52,211,153,0.55)); }
       `}</style>
 
       {/* Map shell */}
@@ -329,23 +717,36 @@ export function PremiumSessionMap(props: Props) {
         style={{ height }}
       >
         <div ref={ref} style={{ height: "100%", width: "100%" }} role="region" aria-label={`Live map for ${title}`} />
-
-        {/* Ambient glow */}
         <div className="psm-ambient" aria-hidden />
 
         {/* Top-right chips */}
         <div className="pointer-events-none absolute right-3 top-3 flex flex-col items-end gap-2">
-          {wx && (
+          {current && wxKind && (
             <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] font-medium text-pearl backdrop-blur-xl">
-              <CloudSun className="h-3.5 w-3.5 text-emerald-glow" />
-              <span>{weather!.temp}°</span>
-              <span className="opacity-70">· {wx.label}</span>
+              <span className={`psm-wx-${wxKind === "partly" ? "cloudy" : wxKind === "fog" ? "cloudy" : wxKind === "snow" ? "cloudy" : wxKind}`}>
+                <WeatherGlyph kind={wxKind} className="text-emerald-glow" />
+              </span>
+              <span>{current.temp}°</span>
+              <span className="opacity-70">· {wxLabel}</span>
             </div>
           )}
-          {weather && (
+          {current && (
+            <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] text-mist backdrop-blur-xl">
+              <span className="inline-flex items-center gap-1"><Thermometer className="h-3 w-3 text-emerald-glow/80" />feels {current.feels}°</span>
+              <span className="h-3 w-px bg-white/15" />
+              <span className="inline-flex items-center gap-1"><Droplets className="h-3 w-3 text-emerald-glow/80" />{current.humidity}%</span>
+            </div>
+          )}
+          {current && (
             <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] text-mist backdrop-blur-xl">
               <Wind className="h-3 w-3 text-emerald-glow/80" />
-              <span>{weather.wind} km/h</span>
+              <span>{current.wind} km/h</span>
+            </div>
+          )}
+          {sunsetHint && (
+            <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[11px] text-amber-100 backdrop-blur-xl">
+              <Sunset className="h-3 w-3" />
+              <span>{sunsetHint}</span>
             </div>
           )}
           {dist != null && (
@@ -379,10 +780,12 @@ export function PremiumSessionMap(props: Props) {
                   <span className="truncate">{venueAddress}</span>
                 </div>
               )}
-              <p className="mt-2 inline-flex items-start gap-1.5 rounded-full bg-gold/10 px-2.5 py-1 text-[10px] font-medium text-gold">
-                <Sparkles className="mt-px h-3 w-3 shrink-0" />
-                <span className="truncate">{vibe}</span>
-              </p>
+              {risk && (
+                <p className={`mt-2 inline-flex items-start gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${t.chip}`}>
+                  {riskTone === "storm" ? <ShieldAlert className="mt-px h-3 w-3 shrink-0" /> : riskTone === "moderate" ? <CloudRain className="mt-px h-3 w-3 shrink-0" /> : <ShieldCheck className="mt-px h-3 w-3 shrink-0" />}
+                  <span className="truncate">{risk.message}</span>
+                </p>
+              )}
             </div>
             <div className="flex shrink-0 flex-col gap-1.5">
               <a
@@ -412,22 +815,88 @@ export function PremiumSessionMap(props: Props) {
         </div>
       </div>
 
-      {/* Deen strip */}
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {prayer && (
-          <div className="rounded-2xl border border-emerald-core/20 bg-gradient-to-br from-emerald-core/10 to-transparent p-3">
-            <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-              <MoonStar className="h-3 w-3" />
-              Next prayer
+      {/* ─── Outdoor Session Intelligence ─── */}
+      {showOutdoorIntel && risk && (
+        <div className={`mt-3 overflow-hidden rounded-2xl border ${t.ring} bg-gradient-to-br from-black/40 via-card to-card p-3.5 shadow-[0_20px_50px_-30px_rgba(16,185,129,0.4)]`}>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className={`grid h-7 w-7 place-items-center rounded-full ${t.chip} border`}>
+                {wxKind ? <WeatherGlyph kind={wxKind} className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
+              </span>
+              <div>
+                <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">Outdoor session intelligence</div>
+                <div className={`text-[12px] font-semibold ${t.text}`}>{risk.badge.toUpperCase()}</div>
+              </div>
             </div>
-            <div className="mt-1 font-display text-base font-bold text-pearl">
-              {prayer.name} · {prayer.at}
+            <div className="flex items-center gap-1.5">
+              <span className={`inline-block h-1.5 w-1.5 rounded-full ${t.dot} ${riskTone === "storm" ? "animate-pulse" : ""}`} />
+              <span className="text-[10px] uppercase tracking-[0.18em] text-mist">{risk.tone === "ideal" ? "Ready" : risk.tone === "low" ? "Go" : risk.tone === "moderate" ? "Caution" : "Risk"}</span>
             </div>
-            {prayer.mins != null && (
-              <div className="text-[11px] text-mist">in {prayer.mins} min</div>
+          </div>
+
+          <p className="mt-2.5 text-[12.5px] leading-relaxed text-pearl">{risk.message}</p>
+
+          {/* Comfort meter */}
+          <div className="mt-3">
+            <div className="flex items-center justify-between text-[10px] text-mist">
+              <span className="uppercase tracking-[0.18em]">Session comfort</span>
+              <span className="font-semibold text-pearl">{risk.comfort}/100</span>
+            </div>
+            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/5">
+              <div className="psm-meter-track h-full rounded-full transition-all duration-700" style={{ width: `${risk.comfort}%` }} />
+            </div>
+          </div>
+
+          {/* Stat chips */}
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {risk.rainPct != null && (
+              <IntelChip icon={<CloudRain className="h-3 w-3" />} label={`${risk.rainPct}% rain`} tone={risk.rainPct >= 60 ? "rose" : risk.rainPct >= 30 ? "amber" : "emerald"} />
+            )}
+            {risk.hasStorm && (
+              <IntelChip icon={<CloudLightning className="h-3 w-3" />} label="Storm possible" tone="rose" />
+            )}
+            {risk.feels != null && (
+              <IntelChip icon={<Thermometer className="h-3 w-3" />} label={`feels ${risk.feels}°`} tone="emerald" />
+            )}
+            {risk.maxWind != null && risk.maxWind >= 15 && (
+              <IntelChip icon={<Wind className="h-3 w-3" />} label={`${risk.maxWind} km/h wind`} tone={risk.maxWind >= 35 ? "amber" : "emerald"} />
+            )}
+            {risk.maxUv != null && risk.maxUv >= 6 && (
+              <IntelChip icon={<Sun className="h-3 w-3" />} label={`UV ${risk.maxUv}`} tone={risk.maxUv >= 8 ? "amber" : "emerald"} />
+            )}
+            {current && current.humidity >= 70 && (
+              <IntelChip icon={<Droplets className="h-3 w-3" />} label={`humid ${current.humidity}%`} tone="amber" />
             )}
           </div>
+          <p className="mt-2 text-[10px] italic text-mist/80">Forecast is probabilistic — conditions may change closer to the session.</p>
+        </div>
+      )}
+
+      {/* ─── Deen strip: Prayer · Mosque · Qibla compass ─── */}
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {/* Premium prayer card */}
+        {prayer && (
+          <div className={`relative overflow-hidden rounded-2xl border border-emerald-core/25 bg-gradient-to-br from-emerald-core/12 via-black/30 to-transparent p-3 ${prayerNearTime ? "psm-prayer-pulse" : ""}`}>
+            <div className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-amber-300/15 blur-2xl" />
+            <div className="relative">
+              <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                <MoonStar className="h-3 w-3" />
+                Next prayer
+              </div>
+              <div className="mt-1 font-display text-base font-bold text-pearl">
+                {prayer.name} · {prayer.at ? to12h(prayer.at) : "—"}
+              </div>
+              {prayer.mins != null && (
+                <div className="text-[11px] text-mist">in {prayer.mins} min</div>
+              )}
+              {prayerMsg && (
+                <p className="mt-2 text-[10.5px] italic leading-relaxed text-amber-100/90">“{prayerMsg}”</p>
+              )}
+            </div>
+          </div>
         )}
+
+        {/* Mosque */}
         {mosque && (
           <a
             href={`https://www.google.com/maps/dir/?api=1&destination=${mosque.lat},${mosque.lng}`}
@@ -445,23 +914,96 @@ export function PremiumSessionMap(props: Props) {
             <div className="text-[11px] text-mist">{mosque.km.toFixed(1)} km away</div>
           </a>
         )}
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-          <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
-            <Compass className="h-3 w-3" />
-            Qibla
-          </div>
-          <div className="mt-1 flex items-center gap-2">
-            <div
-              className="grid h-8 w-8 place-items-center rounded-full border border-gold/30 bg-black/40"
-              style={{ transform: `rotate(${qibla}deg)` }}
-              aria-label={`Qibla bearing ${qibla} degrees`}
-            >
-              <span className="text-gold">▲</span>
+
+        {/* Qibla compass — premium */}
+        <div className="rounded-2xl border border-emerald-core/20 bg-gradient-to-br from-black/40 to-black/10 p-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
+              <Compass className="h-3 w-3" />
+              Qibla
             </div>
-            <div className="text-[11px] text-pearl">{qibla}° from north</div>
+            {!orientReady && typeof window !== "undefined" && (
+              <button
+                type="button"
+                onClick={enableCompass}
+                className="rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-glow"
+              >
+                Enable
+              </button>
+            )}
+          </div>
+
+          <div className="mt-2 flex items-center gap-3">
+            <div className="psm-compass-ring shrink-0">
+              <div className="psm-compass-face relative grid h-20 w-20 place-items-center">
+                {/* Cardinal markers */}
+                <span className="absolute top-1 text-[8px] font-bold text-mist">N</span>
+                <span className="absolute bottom-1 text-[8px] font-bold text-mist/70">S</span>
+                <span className="absolute left-1 text-[8px] font-bold text-mist/70">W</span>
+                <span className="absolute right-1 text-[8px] font-bold text-mist/70">E</span>
+
+                {/* Kaabah glyph at top (Qibla target) */}
+                <div
+                  className="psm-arrow absolute inset-0"
+                  style={{ transform: `rotate(${arrowDeg}deg)` }}
+                  aria-hidden
+                >
+                  <div className="absolute left-1/2 top-1 -translate-x-1/2">
+                    <div className="psm-kaaba-glow psm-kaaba-breathe grid h-4 w-4 place-items-center rounded-sm bg-gradient-to-b from-amber-200 to-amber-500 text-[9px] font-black text-black">
+                      ﷽
+                    </div>
+                  </div>
+                  {/* Arrow shaft from center → Kaabah */}
+                  <svg viewBox="0 0 80 80" className="absolute inset-0 h-full w-full">
+                    <defs>
+                      <linearGradient id="qiblaArrow" x1="0" y1="1" x2="0" y2="0">
+                        <stop offset="0%" stopColor="rgba(52,211,153,0.0)" />
+                        <stop offset="60%" stopColor="rgba(52,211,153,0.9)" />
+                        <stop offset="100%" stopColor="rgba(245,200,99,1)" />
+                      </linearGradient>
+                    </defs>
+                    <line x1="40" y1="42" x2="40" y2="12" stroke="url(#qiblaArrow)" strokeWidth="2.5" strokeLinecap="round" />
+                    <circle cx="40" cy="42" r="2.5" fill="rgba(52,211,153,0.9)" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <div className="min-w-0">
+              <div className="text-[12px] font-semibold text-pearl">{guidance}</div>
+              <div className="mt-0.5 text-[10.5px] text-mist">
+                {heading != null ? `Bearing ${qiblaRound}° · heading ${Math.round(heading)}°` : `${qiblaRound}° from true north`}
+              </div>
+              {!orientReady && (
+                <div className="mt-1 text-[10px] text-mist/80">Tap Enable for live compass.</div>
+              )}
+            </div>
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+function IntelChip({
+  icon,
+  label,
+  tone = "emerald",
+}: {
+  icon: React.ReactNode;
+  label: string;
+  tone?: "emerald" | "amber" | "rose";
+}) {
+  const cls =
+    tone === "rose"
+      ? "border-rose-500/30 bg-rose-500/10 text-rose-200"
+      : tone === "amber"
+        ? "border-amber-300/35 bg-amber-300/10 text-amber-100"
+        : "border-emerald-core/30 bg-emerald-core/10 text-emerald-glow";
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${cls}`}>
+      {icon}
+      {label}
+    </span>
   );
 }
