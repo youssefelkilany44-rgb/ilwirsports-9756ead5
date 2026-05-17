@@ -500,14 +500,22 @@ function ChatPage() {
     const el = scrollRef.current;
     if (!el) return;
 
-    if (!didInitialScrollRef.current) {
+    if (!didInitialScrollRef.current && messages.length > 0) {
       // Treat cached messages as the baseline so reopening the chat (or an
       // immediate refetch that replays the same rows) doesn't inflate unread.
       seedSeen(seenIdsRef.current, messages);
       setUnreadCount(0);
+      // Snap to the last virtualized row. Run twice across rAFs so dynamic
+      // row measurements (images, multi-line text) settle before we lock in
+      // the bottom position.
+      const snap = () =>
+        rowVirtualizer.scrollToIndex(messages.length - 1, { align: "end", behavior: "auto" });
       requestAnimationFrame(() => {
-        el.scrollTo({ top: el.scrollHeight, behavior: "auto" });
-        didInitialScrollRef.current = true;
+        snap();
+        requestAnimationFrame(() => {
+          snap();
+          didInitialScrollRef.current = true;
+        });
       });
       return;
     }
@@ -523,14 +531,14 @@ function ChatPage() {
     const mine = newest.user_id === meId;
 
     if (mine || atBottomRef.current) {
-      requestAnimationFrame(() =>
-        el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }),
-      );
+      requestAnimationFrame(() => {
+        rowVirtualizer.scrollToIndex(messages.length - 1, { align: "end", behavior: "smooth" });
+      });
       setUnreadCount(0);
     } else if (unreadDelta > 0) {
       setUnreadCount((n) => n + unreadDelta);
     }
-  }, [loading, messages, meId]);
+  }, [loading, messages, meId, rowVirtualizer]);
 
   // Mark read when window regains focus
   useEffect(() => {
