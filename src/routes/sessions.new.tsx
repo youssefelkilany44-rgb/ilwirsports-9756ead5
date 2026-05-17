@@ -44,6 +44,8 @@ import { isAllowedImage } from "@/lib/payment-image-utils";
 import { validatePaymentQr, type QrErrorCode } from "@/lib/qr-validator";
 import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
 import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
+import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
+import { sanitizeSportSettings } from "@/lib/sport-settings";
 
 export const Route = createFileRoute("/sessions/new")({
   beforeLoad: async () => {
@@ -135,6 +137,7 @@ const DEFAULT_FORM = {
   photographer: false,
   payment_qr_url: null as string | null,
   payment_qr_verified: false,
+  sport_settings: {} as Record<string, string | string[] | boolean>,
 };
 
 function NewSessionPage() {
@@ -325,6 +328,7 @@ function NewSessionPage() {
       gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
       play_format: form.play_format ?? null,
       photographer: !!form.photographer,
+      sport_settings: sanitizeSportSettings(form.sport_name, form.sport_settings),
       status: "scheduled",
       host_id: null,
       club_id: null,
@@ -387,6 +391,7 @@ function NewSessionPage() {
           gender: form.gender === "men" ? "male" : form.gender === "women" ? "female" : "any",
           play_format: form.play_format ?? null,
           photographer: !!form.photographer,
+          sport_settings: sanitizeSportSettings(form.sport_name, form.sport_settings),
           payment_qr_url: form.fee_mode === "free" ? null : form.payment_qr_url || null,
           payment_qr_verified: form.fee_mode === "free" ? false : !!form.payment_qr_verified,
         },
@@ -895,6 +900,12 @@ function SettingsStep({
           </p>
         )}
       </Field>
+
+      <SportSettingsPanel
+        sportName={form.sport_name}
+        value={form.sport_settings ?? {}}
+        onChange={(next) => update({ sport_settings: next })}
+      />
 
       {(form.sport_name === "Football" || form.sport_name === "Futsal") && (
         <Field

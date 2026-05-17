@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { sanitizePlayFormat } from "@/lib/play-format";
+import { sanitizeSportSettings } from "@/lib/sport-settings";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
 type CallerSupabaseResult =
@@ -71,6 +72,8 @@ const SessionInput = z.object({
   payment_qr_url: z.string().url().max(2048).optional().nullable(),
   // Set true client-side only after a QR was actually decoded from the upload.
   payment_qr_verified: z.boolean().optional().default(false),
+  // Per-sport dynamic settings — sanitized server-side against SPORT_SETTINGS.
+  sport_settings: z.record(z.string(), z.any()).optional().nullable(),
 });
 
 export const createSession = createServerFn({ method: "POST" })
@@ -92,6 +95,7 @@ export const createSession = createServerFn({ method: "POST" })
     const cleaned = {
       ...data,
       play_format: sanitizePlayFormat(sportName, data.play_format),
+      sport_settings: sanitizeSportSettings(sportName, data.sport_settings),
     };
     const { data: row, error } = await supabase
       .from("sessions")

@@ -2731,6 +2731,7 @@ export type Database = {
           qr_token: string | null
           recurrence_rule: string | null
           sport_id: string | null
+          sport_settings: Json
           start_at: string
           status: Database["public"]["Enums"]["session_status"]
           title: string
@@ -2774,6 +2775,7 @@ export type Database = {
           qr_token?: string | null
           recurrence_rule?: string | null
           sport_id?: string | null
+          sport_settings?: Json
           start_at: string
           status?: Database["public"]["Enums"]["session_status"]
           title: string
@@ -2817,6 +2819,7 @@ export type Database = {
           qr_token?: string | null
           recurrence_rule?: string | null
           sport_id?: string | null
+          sport_settings?: Json
           start_at?: string
           status?: Database["public"]["Enums"]["session_status"]
           title?: string
