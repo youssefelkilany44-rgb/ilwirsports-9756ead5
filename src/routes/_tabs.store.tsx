@@ -87,6 +87,8 @@ function StorePage() {
       <div className="mt-3 grid grid-cols-2 gap-3 px-5">
         {products.map((p) => <ProductCard key={p.id} p={p} />)}
       </div>
+
+      <SponsorDock />
     </div>
   );
 }
