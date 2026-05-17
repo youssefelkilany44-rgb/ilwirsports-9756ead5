@@ -224,7 +224,8 @@ function NewSessionPage() {
 
   const sportMeta = getSportMeta(form.sport_name);
 
-  // AI suggestions: when sport changes, gently nudge capacity & duration & title.
+  // AI suggestions: when sport changes, gently nudge capacity & duration & title,
+  // and seed the per-sport defaults so the SportSettingsPanel never starts empty.
   useEffect(() => {
     if (!sportMeta) return;
     setForm((f: any) => {
@@ -249,6 +250,15 @@ function NewSessionPage() {
           next.end_at = toLocalInput(end);
         }
       }
+      // Seed sport_settings defaults only when empty so user choices survive
+      // when they bounce between steps. Sanitize what they had so any value
+      // that no longer fits the new sport's schema gets dropped.
+      const current = f.sport_settings ?? {};
+      const sanitized = sanitizeSportSettings(sportMeta.name, current);
+      next.sport_settings =
+        Object.keys(sanitized).length === 0
+          ? getDefaultSportSettings(sportMeta.name)
+          : sanitized;
       return next;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
