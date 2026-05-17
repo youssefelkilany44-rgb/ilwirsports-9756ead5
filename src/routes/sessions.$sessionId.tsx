@@ -944,9 +944,9 @@ function SessionDetailPageInner() {
 
       <section className="mt-6 px-5">
         <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-          Share
+          {isHost ? "Host tools" : "Share"}
         </h3>
-        <ShareSheet session={s} />
+        <ShareSheet session={s} isHost={isHost} joinedCount={joinedCount} />
       </section>
 
       <DuaBeforeLeavingModal
