@@ -91,31 +91,61 @@ function sportEmoji(sport: string | null | undefined) {
   return "🏟️";
 }
 
-function buildWhatsAppCaption(session: SessionLite, url: string) {
+function buildWhatsAppCaption(
+  session: SessionLite,
+  url: string,
+  opts: { isHost?: boolean; posterAttached?: boolean } = {},
+) {
   const when = fmtWhen(session.start_at);
   const sport = session.sports?.name ?? "Session";
   const emoji = sportEmoji(sport);
   const venue = session.venue_name ?? session.venue_address ?? "Venue TBA";
   const tagline = pick(TAGLINES);
+  const host = session.host?.display_name?.trim();
+  const lead = opts.isHost
+    ? `${emoji} I'm hosting an ILWIR session — come run with us`
+    : `${emoji} Join me on ILWIR Sports`;
+  const hostLine = host
+    ? opts.isHost
+      ? `👤 Hosted by ${host} (me)\n`
+      : `👤 Hosted by ${host}\n`
+    : "";
+  const posterLine = opts.posterAttached ? `🎨 Poster attached\n` : "";
   return (
-    `${emoji} Join me on ILWIR Sports\n` +
+    `${lead}\n` +
     `${session.title} • ${sport}\n` +
+    `${hostLine}` +
     `📍 ${venue}\n` +
-    `🕒 ${when.day} • ${when.time}\n\n` +
-    `Built on:\nWorkrate • Brotherhood • Respect\n\n` +
+    `🕒 ${when.day} • ${when.time}\n` +
+    `${posterLine}` +
+    `\nBuilt on:\nWorkrate • Brotherhood • Respect\n\n` +
     `${tagline}\n\n` +
     `Join the session:\n${url}`
   );
 }
 
-function buildCopyMessage(session: SessionLite, url: string) {
+function buildCopyMessage(
+  session: SessionLite,
+  url: string,
+  opts: { isHost?: boolean } = {},
+) {
   const when = fmtWhen(session.start_at);
   const sport = session.sports?.name ?? "Session";
   const emoji = sportEmoji(sport);
   const venue = session.venue_name ?? session.venue_address ?? "Venue TBA";
+  const host = session.host?.display_name?.trim();
+  const intro = opts.isHost
+    ? `${emoji} I'm hosting an ILWIR session — join the brotherhood.`
+    : `${emoji} You're invited to join our ILWIR session.`;
+  const hostBlock = host
+    ? opts.isHost
+      ? `\n👤 Hosted by:\n${host} (me)\n`
+      : `\n👤 Hosted by:\n${host}\n`
+    : "";
   return (
-    `${emoji} You're invited to join our ILWIR session.\n\n` +
-    `Session:\n${session.title}${sport ? ` • ${sport}` : ""}\n\n` +
+    `${intro}\n\n` +
+    `Session:\n${session.title}${sport ? ` • ${sport}` : ""}\n` +
+    `${hostBlock}\n` +
     `📍 Venue:\n${venue}\n\n` +
     `🕒 Time:\n${when.day} • ${when.time}\n\n` +
     `Built around:\nIman • Leadership • Workrate • Ikhlas • Respect\n\n` +
