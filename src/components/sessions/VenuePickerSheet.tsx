@@ -7,12 +7,16 @@ import {
   ExternalLink,
   Flame,
   Globe,
+  Heart,
   Loader2,
+  Lock,
   MapPin,
   Pin,
   Plus,
   Search,
   Sparkles,
+  Star,
+  Upload,
   Wand2,
   X,
 } from "lucide-react";
@@ -25,6 +29,9 @@ import {
   searchWebVenuesFn,
   aiSuggestVenuesFn,
   geocodeQueryFn,
+  listMyVenuesFn,
+  listFavoriteVenuesFn,
+  toggleFavoriteVenueFn,
   type WebVenueResult,
   type AiVenueSuggestion,
 } from "@/lib/venues.functions";
@@ -41,7 +48,9 @@ import {
   type RecentVenue,
   type VenueRow,
 } from "@/lib/venues-utils";
+import { sportIconForVenue } from "@/lib/sport-icons";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
 import { Clock, Map as MapIcon } from "lucide-react";
