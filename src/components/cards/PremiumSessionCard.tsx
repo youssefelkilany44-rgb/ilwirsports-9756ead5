@@ -15,7 +15,8 @@
  * progress bar in sync as players join from any device.
  */
 import * as React from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useOnceAction } from "@/hooks/use-once-action";
 import {
   AnimatePresence,
   motion,
@@ -166,6 +167,20 @@ function PremiumSessionCardImpl({
   isPast?: boolean;
 }) {
   const navigate = useNavigate();
+  const router = useRouter();
+
+  // Eagerly preload the session-detail route (chunk + loader) on any pointer
+  // interaction with this card. Combined with the tap-lock below this means
+  // the detail screen is fully warm before the click actually fires, so it
+  // opens with no spinner and double-taps never dispatch twice.
+  const preloadDetail = React.useCallback(() => {
+    router
+      .preloadRoute({
+        to: "/sessions/$sessionId",
+        params: { sessionId: s.id },
+      })
+      .catch(() => {});
+  }, [router, s.id]);
   const reduce = useReducedMotion();
   const meta = getSportMeta(s.sports?.name ?? null);
   // Card-level tone overrides so visually-similar pitch sports don't share a
@@ -389,9 +404,11 @@ function PremiumSessionCardImpl({
   // UI state ------------------------------------------------------------------
   
 
-  const open = () => {
+  // Tap-lock: ignore rapid duplicate taps so frantic double-clicks never
+  // dispatch two navigations (which previously caused a visible "stutter").
+  const open = useOnceAction(() => {
     void navigate({ to: "/sessions/$sessionId", params: { sessionId: s.id } });
-  };
+  }, 700);
   const styleVars = {
     "--card-core": palette.core,
     "--card-glow": palette.glow,
@@ -422,6 +439,8 @@ function PremiumSessionCardImpl({
       }}
       data-testid="premium-session-card"
       data-sport-accent={persona.accent ?? "calm"}
+      onPointerEnter={preloadDetail}
+      onPointerDown={preloadDetail}
       drag={!isPast && !reduce ? "x" : false}
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={{ left: 0, right: 0.45, top: 0, bottom: 0 }}
