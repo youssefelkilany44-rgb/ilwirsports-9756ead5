@@ -793,6 +793,13 @@ export function ShareSheet({
         });
       }
     } catch (e) {
+      // User cancelled the native share sheet — close overlay silently, no fallback.
+      const isAbort =
+        e instanceof DOMException && (e.name === "AbortError" || e.name === "NotAllowedError");
+      if (isAbort) {
+        setCrafting(false);
+        return;
+      }
       console.error("[share.poster]", e);
       // Last resort: text-only caption (no poster) — still opens WhatsApp.
       const caption = buildWhatsAppCaption(session, url, {
@@ -808,6 +815,7 @@ export function ShareSheet({
         description: "Couldn't render poster — caption ready to send.",
       });
     } finally {
+      // Always tear down the crafting overlay immediately, success or failure.
       setCrafting(false);
     }
   };
