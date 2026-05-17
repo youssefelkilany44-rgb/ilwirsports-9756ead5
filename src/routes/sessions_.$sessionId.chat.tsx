@@ -829,7 +829,7 @@ function ChatPage() {
   }
 
   return (
-    <div data-tab-accent="chats" className="relative flex min-h-screen flex-col bg-background pb-[calc(var(--bottom-nav-h)+76px)]">
+    <div data-tab-accent="chats" className="relative flex min-h-screen flex-col bg-background" style={{ paddingBottom: "var(--composer-clearance)" }}>
       {/* Ambient cinematic glow */}
       <div
         aria-hidden
@@ -1296,7 +1296,8 @@ function ChatPage() {
                 exit={{ opacity: 0, y: 8, scale: 0.95 }}
                 type="button"
                 onClick={() => scrollToBottom("smooth")}
-                className="fixed bottom-[calc(var(--bottom-nav-h)+88px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-onyx/80 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl shadow-2xl backdrop-blur-xl"
+                className="fixed left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-onyx/80 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl shadow-2xl backdrop-blur-xl transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+                style={{ bottom: "calc(var(--composer-offset) + 4.75rem)" }}
                 aria-label="Scroll to newest message"
               >
                 <ArrowDown className="h-3.5 w-3.5 text-[var(--emerald-glow)]" />
@@ -1315,7 +1316,10 @@ function ChatPage() {
           </AnimatePresence>
 
           {failedUploads.length > 0 && (
-            <div className="fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+72px)] z-30 mx-3 space-y-1.5">
+            <div
+              className="fixed inset-x-0 z-30 mx-3 space-y-1.5 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+              style={{ bottom: "calc(var(--composer-offset) + 4rem)" }}
+            >
               {failedUploads.map((u) => (
                 <div
                   key={u.id}
@@ -1353,8 +1357,20 @@ function ChatPage() {
           )}
 
           {readOnly ? (
-            <div className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+10px)]">
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-center text-[11px] font-bold uppercase tracking-[0.22em] text-mist backdrop-blur-xl">
+            <div
+              className="fixed inset-x-0 z-30 px-3 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+              style={{ bottom: "var(--composer-offset)" }}
+            >
+              {/* Soft divider fade above so messages breathe into the bar */}
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 -top-6 h-6"
+                style={{
+                  background:
+                    "linear-gradient(to top, color-mix(in oklab, var(--background) 85%, transparent), transparent)",
+                }}
+              />
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-onyx/75 px-4 py-3 text-center text-[11px] font-bold uppercase tracking-[0.22em] text-mist shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
                 <Lock className="h-3.5 w-3.5" />
                 Chat closed — read-only history
               </div>
@@ -1365,15 +1381,34 @@ function ChatPage() {
                 e.preventDefault();
                 void send();
               }}
-              className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-30 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+10px)]"
+              className="fixed inset-x-0 z-30 px-3 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+              style={{ bottom: "var(--composer-offset)" }}
             >
-              <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 backdrop-blur-xl shadow-[0_10px_40px_-20px_rgba(0,0,0,0.6)]">
+              {/* Cinematic fade so chat content dissolves into composer */}
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 -top-8 h-8"
+                style={{
+                  background:
+                    "linear-gradient(to top, color-mix(in oklab, var(--background) 88%, transparent), transparent)",
+                }}
+              />
+              {/* Emerald hairline divider */}
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-6 -top-px h-px"
+                style={{
+                  background:
+                    "linear-gradient(90deg, transparent, color-mix(in oklab, var(--emerald-glow) 55%, transparent), transparent)",
+                }}
+              />
+              <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-onyx/70 p-1.5 shadow-[0_22px_50px_-22px_rgba(0,0,0,0.85),0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_18%,transparent)] backdrop-blur-2xl">
                 <div
                   aria-hidden
-                  className="pointer-events-none absolute inset-0 -z-10 rounded-2xl opacity-60"
+                  className="pointer-events-none absolute inset-0 -z-10 rounded-2xl opacity-70"
                   style={{
                     background:
-                      "radial-gradient(60% 100% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 14%, transparent), transparent 70%)",
+                      "radial-gradient(60% 100% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 16%, transparent), transparent 70%)",
                   }}
                 />
                 <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
