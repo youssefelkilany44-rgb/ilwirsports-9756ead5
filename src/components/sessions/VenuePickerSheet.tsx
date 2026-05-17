@@ -311,6 +311,10 @@ export function VenuePickerSheet({
       });
       setRecents(next);
     }
+    if (debouncedQ.trim().length >= 2) {
+      setRecentQueries(pushRecentQuery(debouncedQ));
+    }
+    setPinMode(false);
     onOpenChange(false);
   }
 
