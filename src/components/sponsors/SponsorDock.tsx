@@ -251,10 +251,10 @@ function SponsorMarquee({ sponsors, animate }: { sponsors: SponsorDTO[]; animate
 
 type PlateSize = "md" | "hero";
 
-// Logo height is ~75% of plate height for prominent centerpiece presentation.
+// Logo fills ~90% of plate for a commanding, premium presence.
 const plateDims: Record<PlateSize, { wrap: string; logoH: number; pad: string }> = {
-  md: { wrap: "h-[110px] w-[280px]", logoH: 86, pad: "px-3 py-2" },
-  hero: { wrap: "h-[168px] w-[300px]", logoH: 128, pad: "px-4 py-3" },
+  md: { wrap: "h-[110px] w-[280px]", logoH: 98, pad: "px-2 py-1" },
+  hero: { wrap: "h-[168px] w-[300px]", logoH: 150, pad: "px-2 py-1" },
 };
 
 function SponsorPlate({ sponsor, size }: { sponsor: SponsorDTO; size: PlateSize }) {
