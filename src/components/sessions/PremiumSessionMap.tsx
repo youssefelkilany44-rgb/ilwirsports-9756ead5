@@ -646,9 +646,9 @@ export function PremiumSessionMap(props: Props) {
     () => analyzeWindow(hourly, startAt, endAt, current, sport),
     [hourly, startAt, endAt, current, sport],
   );
-  // Gating: outdoor intelligence panel only shows when the sport/venue
-  // qualifies as outdoor AND we're inside the relevant forecast window.
-  const showOutdoorIntel = outdoor && inWindow && risk != null;
+  // Gating: weather intelligence shows for ALL sports (outdoor and indoor)
+  // as long as we're inside the relevant session forecast window.
+  const showOutdoorIntel = inWindow && risk != null;
 
   // Animation class tied to the computed risk tone (NOT the raw wx kind):
   // storm → flash, moderate → rain fall, low/ideal → drift/spin.
