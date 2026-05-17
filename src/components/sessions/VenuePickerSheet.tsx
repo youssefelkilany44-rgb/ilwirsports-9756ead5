@@ -32,14 +32,19 @@ import {
   filterVenuesForSport,
   formatDistance,
   getRecentsForSport,
+  loadRecentQueries,
   loadRecentVenues,
+  pushRecentQuery,
   pushRecentVenue,
+  clearRecentQueries,
   rankVenues,
   type RecentVenue,
   type VenueRow,
 } from "@/lib/venues-utils";
+import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
+import { Clock, Map as MapIcon } from "lucide-react";
 
 /** Build a Google Maps link for a coordinate (and optional label). */
 function buildMapsLink(lat: number, lng: number, name?: string | null) {
