@@ -960,6 +960,18 @@ export function PremiumSessionMap(props: Props) {
             )}
           </div>
           <p className="mt-2 text-[10px] italic text-mist/80">Forecast is probabilistic — conditions may change closer to the session.</p>
+
+          {isHost && (risk.tone === "moderate" || risk.tone === "storm") && (
+            <button
+              type="button"
+              onClick={sendAlert}
+              disabled={alerting}
+              className={`mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border px-3 py-2 text-[11px] font-bold uppercase tracking-[0.18em] transition active:scale-[0.98] disabled:opacity-60 ${t.chip}`}
+            >
+              <BellRing className="h-3.5 w-3.5" />
+              {alerting ? "Sending…" : "Warn players about weather"}
+            </button>
+          )}
         </div>
       )}
 
