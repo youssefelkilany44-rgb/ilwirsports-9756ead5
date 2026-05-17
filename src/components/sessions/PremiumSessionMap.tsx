@@ -393,6 +393,7 @@ export function PremiumSessionMap(props: Props) {
   const [current, setCurrent] = useState<CurrentWx | null>(null);
   const [hourly, setHourly] = useState<HourlyForecast | null>(null);
   const [timings, setTimings] = useState<Record<string, string> | null>(null);
+  const [prayerTz, setPrayerTz] = useState<string | null>(null);
   const [mosque, setMosque] = useState<{ name: string; lat: number; lng: number; km: number } | null>(null);
 
   // Device heading (for live compass). Falls back to bearing-from-north.
