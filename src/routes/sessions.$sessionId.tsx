@@ -41,6 +41,7 @@ import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
 import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
+import { SessionChips, SessionChipsGrouped, toSessionChipInput } from "@/components/sessions/SessionChips";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
 import {
