@@ -154,6 +154,36 @@ export function VenuePickerSheet({
     [venues, sportSlug, geo, popular, recentsForSport],
   );
 
+  // Web (Nominatim) search — fires when user is actively searching and
+  // local results are sparse, so we can suggest off-platform places.
+  const localResultCount = recentsForSport.length + popular.length + all.length;
+  const shouldSearchWeb = debouncedQ.trim().length >= 2 && localResultCount < 5;
+  const { data: webData, isFetching: webLoading } = useQuery({
+    queryKey: ["venues-web", debouncedQ, geo?.lat ?? null, geo?.lng ?? null, country ?? null],
+    queryFn: () =>
+      searchWeb({
+        data: {
+          q: debouncedQ,
+          lat: geo?.lat ?? null,
+          lng: geo?.lng ?? null,
+          country: country ?? null,
+          limit: 8,
+        },
+      }),
+    enabled: open && !!sportId && shouldSearchWeb,
+    staleTime: 60 * 1000,
+  });
+  const webResults: WebVenueResult[] = (webData?.results ?? []).filter(
+    (w) =>
+      !venues.some(
+        (v) =>
+          v.lat != null &&
+          v.lng != null &&
+          Math.abs(v.lat - w.lat) < 0.0005 &&
+          Math.abs(v.lng - w.lng) < 0.0005,
+      ),
+  );
+
   function commit(v: SelectedVenue) {
     onSelect(v);
     if (v.id) {
