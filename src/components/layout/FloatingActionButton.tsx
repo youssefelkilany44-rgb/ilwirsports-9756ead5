@@ -55,12 +55,40 @@ export function FloatingActionButton({
   className,
 }: FloatingActionButtonProps) {
   const reduce = useReducedMotion();
+  const router = useRouter();
   const [scrolledPast, setScrolledPast] = React.useState(false);
   const [scrollHidden, setScrollHidden] = React.useState(false);
   const [collisionHidden, setCollisionHidden] = React.useState(false);
   const [bottomNavHeight, setBottomNavHeight] = React.useState<number | null>(null);
   const fabRef = React.useRef<HTMLDivElement | null>(null);
   const lastY = React.useRef(0);
+
+  // Eagerly preload the target route's chunk + loader the moment this FAB
+  // mounts. The destination (e.g. /sessions/new) is heavy, and waiting for
+  // touchstart "intent" preload still leaves visible lag on slow networks.
+  // Doing it during idle time means the route is fully warm by the time the
+  // user actually taps.
+  React.useEffect(() => {
+    if (typeof window === "undefined" || hidden) return;
+    const idle: (cb: () => void) => number =
+      "requestIdleCallback" in window
+        ? (window as any).requestIdleCallback.bind(window)
+        : (cb: () => void) => window.setTimeout(cb, 200) as unknown as number;
+    const id = idle(() => {
+      router.preloadRoute({ to: to as any }).catch(() => {});
+    });
+    return () => {
+      if ("cancelIdleCallback" in window) {
+        try {
+          (window as any).cancelIdleCallback(id);
+        } catch {
+          /* noop */
+        }
+      } else {
+        window.clearTimeout(id);
+      }
+    };
+  }, [router, to, hidden]);
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
