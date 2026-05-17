@@ -343,15 +343,15 @@ function HomeSkeleton() {
           <div key={i} className="h-16 rounded-2xl border border-border bg-card" />
         ))}
       </section>
-      <div className="mt-6 flex gap-3 overflow-hidden px-5">
+      <div className="mt-6 flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-40 min-w-[260px] rounded-3xl border border-border bg-card" />
+          <div key={i} className="h-40 min-w-[260px] snap-start rounded-3xl border border-border bg-card" />
         ))}
       </div>
       <div className="mx-5 mt-6 h-24 rounded-3xl border border-border bg-card" />
-      <div className="mt-6 flex gap-3 overflow-hidden px-5">
+      <div className="mt-6 flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {[0, 1].map((i) => (
-          <div key={i} className="h-44 min-w-[220px] rounded-3xl border border-border bg-card" />
+          <div key={i} className="h-44 min-w-[220px] snap-start rounded-3xl border border-border bg-card" />
         ))}
       </div>
     </div>
