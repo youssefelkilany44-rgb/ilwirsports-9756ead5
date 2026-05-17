@@ -139,7 +139,7 @@ function ctaForState(state: SessionState): string {
 function buildWhatsAppCaption(
   session: SessionLite,
   url: string,
-  opts: { isHost?: boolean; posterAttached?: boolean } = {},
+  opts: { isHost?: boolean; posterAttached?: boolean; state?: SessionState } = {},
 ) {
   const when = fmtWhen(session.start_at);
   const sport = session.sports?.name ?? "Session";
@@ -147,6 +147,9 @@ function buildWhatsAppCaption(
   const venue = session.venue_name ?? session.venue_address ?? "Venue TBA";
   const tagline = pick(TAGLINES);
   const host = session.host?.display_name?.trim();
+  const state = opts.state ?? deriveState(session);
+  const stateBadge =
+    state === "live" ? "🔴 LIVE NOW\n" : state === "completed" ? "✅ Session ended\n" : "";
   const lead = opts.isHost
     ? `${emoji} I'm hosting an ILWIR session — come run with us`
     : `${emoji} Join me on ILWIR Sports`;
@@ -155,9 +158,11 @@ function buildWhatsAppCaption(
       ? `👤 Hosted by ${host} (me)\n`
       : `👤 Hosted by ${host}\n`
     : "";
-  const posterLine = opts.posterAttached ? `🎨 Poster attached\n` : "";
+  const posterLine = opts.posterAttached
+    ? `🎨 Poster attached\n`
+    : `📝 Text-only invite (no poster)\n`;
   return (
-    `${lead}\n` +
+    `${stateBadge}${lead}\n` +
     `${session.title} • ${sport}\n` +
     `${hostLine}` +
     `📍 ${venue}\n` +
@@ -165,20 +170,23 @@ function buildWhatsAppCaption(
     `${posterLine}` +
     `\nBuilt on:\nWorkrate • Brotherhood • Respect\n\n` +
     `${tagline}\n\n` +
-    `Join the session:\n${url}`
+    `${ctaForState(state)}\n${url}`
   );
 }
 
 function buildCopyMessage(
   session: SessionLite,
   url: string,
-  opts: { isHost?: boolean } = {},
+  opts: { isHost?: boolean; state?: SessionState } = {},
 ) {
   const when = fmtWhen(session.start_at);
   const sport = session.sports?.name ?? "Session";
   const emoji = sportEmoji(sport);
   const venue = session.venue_name ?? session.venue_address ?? "Venue TBA";
   const host = session.host?.display_name?.trim();
+  const state = opts.state ?? deriveState(session);
+  const stateBadge =
+    state === "live" ? "🔴 LIVE NOW\n\n" : state === "completed" ? "✅ Session ended\n\n" : "";
   const intro = opts.isHost
     ? `${emoji} I'm hosting an ILWIR session — join the brotherhood.`
     : `${emoji} You're invited to join our ILWIR session.`;
@@ -188,14 +196,14 @@ function buildCopyMessage(
       : `\n👤 Hosted by:\n${host}\n`
     : "";
   return (
-    `${intro}\n\n` +
+    `${stateBadge}${intro}\n\n` +
     `Session:\n${session.title}${sport ? ` • ${sport}` : ""}\n` +
     `${hostBlock}\n` +
     `📍 Venue:\n${venue}\n\n` +
     `🕒 Time:\n${when.day} • ${when.time}\n\n` +
     `Built around:\nIman • Leadership • Workrate • Ikhlas • Respect\n\n` +
     `No ego. Just ILWIR.\n\n` +
-    `Join now:\n${url}`
+    `${ctaForState(state)}\n${url}`
   );
 }
 
