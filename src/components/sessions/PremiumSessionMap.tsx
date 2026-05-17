@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import {
   attachResizeListeners,
   createInvalidator,
   installModalLock,
 } from "@/lib/leaflet-resize";
+import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import {
   Navigation,
   ExternalLink,
@@ -25,6 +28,7 @@ import {
   CloudSnow,
   CloudFog,
   CloudSun,
+  BellRing,
 } from "lucide-react";
 
 type Props = {
@@ -289,6 +293,28 @@ function to12h(hhmm: string): string {
   return `${hour12}:${String(m).padStart(2, "0")} ${period}`;
 }
 
+/** Short timezone label (e.g. "GMT+8", "PDT") for a given IANA tz. */
+export function tzShortName(tz: string | null | undefined): string {
+  if (!tz) return "";
+  try {
+    const parts = new Intl.DateTimeFormat("en", {
+      timeZone: tz,
+      timeZoneName: "short",
+    }).formatToParts(new Date());
+    return parts.find((p) => p.type === "timeZoneName")?.value ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** Cardinal direction text from a compass bearing (0..360). */
+export function cardinalFromBearing(deg: number): string {
+  const d = ((deg % 360) + 360) % 360;
+  const names = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+  return names[Math.round(d / 45) % 8];
+}
+
+
 function nextPrayer(timings: Record<string, string> | null) {
   if (!timings) return null;
   const order = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"] as const;
@@ -367,6 +393,7 @@ export function PremiumSessionMap(props: Props) {
   const [current, setCurrent] = useState<CurrentWx | null>(null);
   const [hourly, setHourly] = useState<HourlyForecast | null>(null);
   const [timings, setTimings] = useState<Record<string, string> | null>(null);
+  const [prayerTz, setPrayerTz] = useState<string | null>(null);
   const [mosque, setMosque] = useState<{ name: string; lat: number; lng: number; km: number } | null>(null);
 
   // Device heading (for live compass). Falls back to bearing-from-north.
@@ -484,6 +511,7 @@ export function PremiumSessionMap(props: Props) {
         if (!r.ok) return;
         const j = await r.json();
         setTimings(j?.data?.timings ?? null);
+        setPrayerTz(j?.data?.meta?.timezone ?? null);
       } catch { /* silent */ }
     })();
     return () => ctrl.abort();
@@ -592,14 +620,77 @@ export function PremiumSessionMap(props: Props) {
 
   // Arrow rotation: when we have heading, arrow points to actual Qibla from current facing
   const arrowDeg = heading != null ? (qibla - heading + 360) % 360 : qibla;
-  const guidance = heading != null ? qiblaGuidance(arrowDeg) : `Qibla ${qiblaRound}° from north`;
+  // Graceful guidance fallback when device heading isn't available:
+  // give walkers a usable cardinal direction instead of a raw bearing.
+  const cardinal = useMemo(() => cardinalFromBearing(qibla), [qibla]);
+  const guidance =
+    heading != null
+      ? qiblaGuidance(arrowDeg)
+      : `Face ${cardinal}`;
 
   const outdoor = isOutdoorContext(sport, venueName, venueAddress);
+
+  // Session-window relevance: show weather only when the session is
+  // happening soon (≤ 12h before start), live, or ended < 2h ago.
+  // Outside this window the forecast isn't actionable, so we hide it.
+  const inWindow = useMemo(() => {
+    const now = Date.now();
+    const start = startAt ? new Date(startAt).getTime() : null;
+    const end = endAt ? new Date(endAt).getTime() : null;
+    if (start == null) return true; // no time → always relevant
+    if (end != null && now > end + 2 * 60 * 60 * 1000) return false; // long over
+    if (now < start - 12 * 60 * 60 * 1000) return false; // far future
+    return true;
+  }, [startAt, endAt]);
   const risk = useMemo(
     () => analyzeWindow(hourly, startAt, endAt, current, sport),
     [hourly, startAt, endAt, current, sport],
   );
-  const showOutdoorIntel = outdoor && risk != null;
+  // Gating: outdoor intelligence panel only shows when the sport/venue
+  // qualifies as outdoor AND we're inside the relevant forecast window.
+  const showOutdoorIntel = outdoor && inWindow && risk != null;
+
+  // Animation class tied to the computed risk tone (NOT the raw wx kind):
+  // storm → flash, moderate → rain fall, low/ideal → drift/spin.
+  const wxAnimClass = useMemo(() => {
+    if (!risk) return current ? `psm-wx-${weatherKind(current.code) === "clear" ? "clear" : "cloudy"}` : "";
+    if (risk.tone === "storm") return "psm-wx-storm";
+    if (risk.tone === "moderate") return "psm-wx-rain";
+    if (risk.tone === "low") return "psm-wx-cloudy";
+    return "psm-wx-clear";
+  }, [risk, current]);
+
+  // Host alert wiring
+  const notifyFn = useServerFn(notifyOutdoorWeatherRisk);
+  const [alerting, setAlerting] = useState(false);
+  const sendAlert = async () => {
+    if (!risk || !isHost) return;
+    if (risk.tone !== "moderate" && risk.tone !== "storm") return;
+    setAlerting(true);
+    try {
+      const res = await notifyFn({
+        data: {
+          sessionId: props.sessionId,
+          tone: risk.tone,
+          badge: risk.badge,
+          message: risk.message,
+        },
+      });
+      if (res?.sent && res.sent > 0) {
+        toast.success(`Weather alert sent to ${res.sent} player${res.sent === 1 ? "" : "s"}.`);
+      } else if (res?.skipped === "cooldown") {
+        toast("Same alert was already sent recently.", {
+          description: "We won't repeat it within 30 minutes.",
+        });
+      } else {
+        toast("No one to notify yet.");
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not send alert.");
+    } finally {
+      setAlerting(false);
+    }
+  };
 
   const wxKind = current ? weatherKind(current.code) : null;
   const wxLabel = current ? weatherLabel(current.code) : null;
@@ -721,23 +812,23 @@ export function PremiumSessionMap(props: Props) {
 
         {/* Top-right chips */}
         <div className="pointer-events-none absolute right-3 top-3 flex flex-col items-end gap-2">
-          {current && wxKind && (
-            <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] font-medium text-pearl backdrop-blur-xl">
-              <span className={`psm-wx-${wxKind === "partly" ? "cloudy" : wxKind === "fog" ? "cloudy" : wxKind === "snow" ? "cloudy" : wxKind}`}>
-                <WeatherGlyph kind={wxKind} className="text-emerald-glow" />
+          {outdoor && inWindow && current && wxKind && (
+            <div className={`pointer-events-auto flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium backdrop-blur-xl ${t.chip}`}>
+              <span className={wxAnimClass}>
+                <WeatherGlyph kind={wxKind} className="" />
               </span>
               <span>{current.temp}°</span>
               <span className="opacity-70">· {wxLabel}</span>
             </div>
           )}
-          {current && (
+          {outdoor && inWindow && current && (
             <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] text-mist backdrop-blur-xl">
               <span className="inline-flex items-center gap-1"><Thermometer className="h-3 w-3 text-emerald-glow/80" />feels {current.feels}°</span>
               <span className="h-3 w-px bg-white/15" />
               <span className="inline-flex items-center gap-1"><Droplets className="h-3 w-3 text-emerald-glow/80" />{current.humidity}%</span>
             </div>
           )}
-          {current && (
+          {outdoor && inWindow && current && (
             <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] text-mist backdrop-blur-xl">
               <Wind className="h-3 w-3 text-emerald-glow/80" />
               <span>{current.wind} km/h</span>
@@ -820,7 +911,7 @@ export function PremiumSessionMap(props: Props) {
         <div className={`mt-3 overflow-hidden rounded-2xl border ${t.ring} bg-gradient-to-br from-black/40 via-card to-card p-3.5 shadow-[0_20px_50px_-30px_rgba(16,185,129,0.4)]`}>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className={`grid h-7 w-7 place-items-center rounded-full ${t.chip} border`}>
+              <span className={`grid h-7 w-7 place-items-center rounded-full ${t.chip} border ${wxAnimClass}`}>
                 {wxKind ? <WeatherGlyph kind={wxKind} className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
               </span>
               <div>
@@ -869,6 +960,18 @@ export function PremiumSessionMap(props: Props) {
             )}
           </div>
           <p className="mt-2 text-[10px] italic text-mist/80">Forecast is probabilistic — conditions may change closer to the session.</p>
+
+          {isHost && (risk.tone === "moderate" || risk.tone === "storm") && (
+            <button
+              type="button"
+              onClick={sendAlert}
+              disabled={alerting}
+              className={`mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border px-3 py-2 text-[11px] font-bold uppercase tracking-[0.18em] transition active:scale-[0.98] disabled:opacity-60 ${t.chip}`}
+            >
+              <BellRing className="h-3.5 w-3.5" />
+              {alerting ? "Sending…" : "Warn players about weather"}
+            </button>
+          )}
         </div>
       )}
 
@@ -885,6 +988,9 @@ export function PremiumSessionMap(props: Props) {
               </div>
               <div className="mt-1 font-display text-base font-bold text-pearl">
                 {prayer.name} · {prayer.at ? to12h(prayer.at) : "—"}
+                {prayerTz && tzShortName(prayerTz) && (
+                  <span className="ml-1 text-[10px] font-medium text-mist">{tzShortName(prayerTz)}</span>
+                )}
               </div>
               {prayer.mins != null && (
                 <div className="text-[11px] text-mist">in {prayer.mins} min</div>
@@ -972,10 +1078,14 @@ export function PremiumSessionMap(props: Props) {
             <div className="min-w-0">
               <div className="text-[12px] font-semibold text-pearl">{guidance}</div>
               <div className="mt-0.5 text-[10.5px] text-mist">
-                {heading != null ? `Bearing ${qiblaRound}° · heading ${Math.round(heading)}°` : `${qiblaRound}° from true north`}
+                {heading != null
+                  ? `Bearing ${qiblaRound}° · heading ${Math.round(heading)}°`
+                  : `${qiblaRound}° from true north · ${cardinal}`}
               </div>
               {!orientReady && (
-                <div className="mt-1 text-[10px] text-mist/80">Tap Enable for live compass.</div>
+                <div className="mt-1 text-[10px] text-mist/80">
+                  No compass — face {cardinal}, or tap Enable for live guidance.
+                </div>
               )}
             </div>
           </div>
