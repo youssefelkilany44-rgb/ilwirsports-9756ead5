@@ -162,6 +162,11 @@ function NewSessionPage() {
   const [draftRestored, setDraftRestored] = useState(false);
   const hydratedRef = useRef(false);
   const [form, setForm] = useState<any>(DEFAULT_FORM);
+  // NOTE: `form` is the single source of truth for every step. Step
+  // sub-components are stateless consumers of `form`/`update`, so going
+  // back/forward between steps cannot drop title, venue, sport_settings,
+  // payment QR, etc. Each step remounts on transition for animation, but
+  // its inputs read straight from this parent state.
   const update = (p: Partial<typeof form>) => setForm((f: any) => ({ ...f, ...p }));
 
   // Restore draft on mount
