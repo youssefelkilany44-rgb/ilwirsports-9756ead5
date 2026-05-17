@@ -51,8 +51,8 @@ function buildOsmLink(lat: number, lng: number) {
   return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=18/${lat}/${lng}`;
 }
 
-/** Web result with optional distance computed client-side. */
-type WebVenueResultWithDistance = WebVenueResult & { distance_km: number | null };
+/** Server already pre-computes distance — alias for readability. */
+type WebVenueResultWithDistance = WebVenueResult;
 
 export type SelectedVenue = {
   id: string | null; // null when manually entered without server insert
