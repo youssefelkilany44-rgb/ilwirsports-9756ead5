@@ -119,16 +119,12 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
               data-confidence={region.confidence}
             >
               <span aria-hidden className="text-base leading-none">{flagEmoji(region.country)}</span>
-              <span className="hidden sm:inline">{region.countryName ?? region.country}</span>
-              <span className="sm:hidden">{region.country}</span>
-              <span
-                className={
-                  "ml-0.5 rounded-full border border-border/60 bg-card/40 px-1.5 py-[1px] text-[8.5px] uppercase tracking-[0.18em] " +
-                  badgeTone
-                }
-              >
-                {badgeLabel}
-              </span>
+              <span className="text-[11px] font-bold tracking-wide">{region.country}</span>
+              {manualOverride && (
+                <span className="ml-0.5 inline-flex items-center gap-1 rounded-full border border-emerald/40 bg-emerald/15 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-[0.2em] text-emerald">
+                  Saved
+                </span>
+              )}
               <Info className="h-3 w-3 text-mist" aria-hidden />
             </motion.button>
           </TooltipTrigger>
