@@ -41,6 +41,7 @@ import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
 import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
+import { SessionChips, SessionChipsGrouped, toSessionChipInput } from "@/components/sessions/SessionChips";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
 import {
@@ -661,28 +662,20 @@ function SessionDetailPageInner() {
 
       <section className="px-5 pt-4">
         <div className="rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-emerald-core/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-              {s.sports?.name ?? "Sport"}
+          <SessionChips
+            session={s}
+            input={{
+              ...toSessionChipInput(s),
+              is_completed: s.status === "completed",
+            }}
+            max={10}
+            density="default"
+          />
+          {s.status === "cancelled" && (
+            <span className="ml-2 inline-block rounded-full bg-destructive/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-destructive">
+              Cancelled
             </span>
-            <PrivacyBadge visibility={s.visibility} />
-            <AccessBadge visibility={s.visibility} />
-            <AccessChip access={(s as any).access} />
-            {s.fee_cents > 0 ? (
-              <span className="rounded-full bg-gold/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
-                {s.currency} {(s.fee_cents / 100).toFixed(2)} · pay at venue
-              </span>
-            ) : (
-              <span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                Free
-              </span>
-            )}
-            {s.status === "cancelled" && (
-              <span className="rounded-full bg-destructive/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-destructive">
-                Cancelled
-              </span>
-            )}
-          </div>
+          )}
 
           <h2 className="mt-3 font-display text-2xl font-bold text-pearl">{s.title}</h2>
           {heroMotivation && (
@@ -704,35 +697,27 @@ function SessionDetailPageInner() {
             </Row>
             <Row icon={<Users className="h-4 w-4 text-emerald-core" />}>
               {joinedCount} / {s.capacity} joined
-              {(() => {
-                const isFutsal = (s.sports?.name ?? "").toLowerCase() === "futsal";
-                const chipClass = isFutsal
-                  ? "ml-2 inline-flex items-center rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-cyan-300"
-                  : "ml-2 inline-flex items-center rounded-full bg-emerald-core/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow";
-                return (
-                  <>
-                    <span data-testid="detail-gender-chip" className={chipClass}>
-                      {s.gender === "male" ? "Men Only" : s.gender === "female" ? "Women Only" : "Mixed"}
-                    </span>
-                    {s.play_format && (
-                      <span data-testid="detail-play-format-chip" className={chipClass}>
-                        {s.play_format}
-                      </span>
-                    )}
-                    {s.min_skill && (
-                      <span className="ml-2 inline-flex items-center rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
-                        {String(s.min_skill).charAt(0).toUpperCase() + String(s.min_skill).slice(1)}
-                      </span>
-                    )}
-                  </>
-                );
-              })()}
             </Row>
           </div>
 
           <div className="mt-4">
             <CapacityBar taken={joinedCount} total={s.capacity} />
           </div>
+        </div>
+      </section>
+
+      <section className="mt-4 px-5">
+        <div className="rounded-3xl border border-border bg-card/60 p-5 shadow-elegant">
+          <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+            Session details
+          </p>
+          <SessionChipsGrouped
+            session={s}
+            input={{
+              ...toSessionChipInput(s),
+              is_completed: s.status === "completed",
+            }}
+          />
         </div>
       </section>
 

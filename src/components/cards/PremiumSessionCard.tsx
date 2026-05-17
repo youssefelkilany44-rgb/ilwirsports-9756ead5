@@ -54,6 +54,7 @@ import { formatDistance, useDistanceStore } from "@/lib/distance";
 import { useGeoStore } from "@/lib/geo";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
+import { SessionChips, toSessionChipInput } from "@/components/sessions/SessionChips";
 
 export type PremiumSession = {
   id: string;
@@ -398,33 +399,12 @@ function PremiumSessionCardImpl({
     "--card-ink": palette.ink,
   } as React.CSSProperties;
 
-  // Tag chips list (template, min-games, host, skill, gender, then up to 2 free tags).
-  const chipList: Array<{ label: string; tone?: "muted" | "skill" | "gender" | "template" | "host" }> = [];
-  const TEMPLATE_LABEL: Record<string, string> = {
-    casual: "Casual",
-    king_stay: "King Stay",
-    league: "League",
-    mini_playoff: "Mini Playoff",
-  };
-  if (s.game_template && TEMPLATE_LABEL[s.game_template]) {
-    chipList.push({ label: TEMPLATE_LABEL[s.game_template], tone: "template" });
-  }
-  if (s.play_format) {
-    chipList.push({ label: s.play_format, tone: "template" });
-  }
-  if (s.min_games_per_team && s.min_games_per_team > 0) {
-    chipList.push({
-      label: `Min ${s.min_games_per_team} ${s.min_games_per_team === 1 ? "Game" : "Games"}/Team`,
-      tone: "muted",
-    });
-  }
-  // Host-playing flag is shown inline next to the host name (see header),
-  // not as a duplicate chip in the strip.
-  chipList.push({ label: s.min_skill ? cap(s.min_skill) : "All Levels", tone: "skill" });
-  if (s.gender === "male") chipList.push({ label: "Men Only", tone: "gender" });
-  else if (s.gender === "female") chipList.push({ label: "Women Only", tone: "gender" });
-  else chipList.push({ label: "Mixed", tone: "gender" });
-  for (const t of (s.tags ?? [])) chipList.push({ label: t, tone: "muted" });
+  // Min-games-per-team appears in the secondary line below the chip strip
+  // (the unified SessionChips renderer handles all the standard chips).
+  const minGamesLabel =
+    s.min_games_per_team && s.min_games_per_team > 0
+      ? `Min ${s.min_games_per_team} ${s.min_games_per_team === 1 ? "Game" : "Games"}/Team`
+      : null;
 
   return (
     <motion.div
@@ -650,92 +630,25 @@ function PremiumSessionCardImpl({
           )}
         </div>
 
-        {/* Photo-1 chip strip: fee, status, skill, gender, tags */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-1">
-          {fee === "Free" ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
-              Free
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
-              {fee}
-            </span>
-          )}
-          {/* Status chip — show ONLY for the high-signal "Live" state. Full /
-              Almost-full are already conveyed by the capacity bar + slots-left
-              label below, so a third surface for them was visual noise. */}
-          {isLive && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]"
-              style={{ background: "var(--card-soft)", color: "var(--card-glow)" }}
-            >
-              <span className="relative inline-flex h-1.5 w-1.5">
-                <span className="absolute inset-0 rounded-full" style={{ background: "var(--card-glow)" }} />
-                <span className="absolute inset-0 animate-ping rounded-full" style={{ background: "var(--card-glow)" }} />
-              </span>
-              Live
-            </span>
-          )}
-          {s.include_host === true && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]"
-              style={{
-                background: "color-mix(in oklab, var(--card-core) 14%, transparent)",
-                color: "var(--card-glow)",
-                boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 28%, transparent)",
-              }}
-              aria-label="Host is playing in this session"
-            >
-              <Crown className="h-2.5 w-2.5" aria-hidden="true" /> Host playing
-            </span>
-          )}
-          {s.photographer === true && <PhotographerChip />}
-
-          <AccessChip access={(s as any).access} size="xs" />
-          {s.visibility === "unlisted" && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-violet-400/30 bg-violet-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-violet-300">
-              <Link2 className="h-2.5 w-2.5" /> Unlisted
-            </span>
-          )}
-          {s.visibility === "club" && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow"
-              aria-label="Club only session"
-            >
-              <Shield className="h-2.5 w-2.5" /> Club only
-            </span>
-          )}
-          {s.visibility === "private" && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-rose-300"
-              aria-label="Invite only session"
-            >
-              <Lock className="h-2.5 w-2.5" /> Invite only
-            </span>
-          )}
-          {s.recurrence_rule && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
-              <Repeat className="h-2.5 w-2.5" /> Weekly
-            </span>
-          )}
-          {chipList.map((c) => (
-            <span
-              key={c.label}
-              data-testid={c.label && /^(\d+v\d+)$/i.test(c.label) ? "card-play-format" : undefined}
-              className={cn(
-                "inline-flex max-w-[160px] items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]",
-                c.tone === "skill" && "bg-gold/12 text-gold",
-                c.tone === "gender" && "bg-[var(--card-soft)] text-[color:var(--card-glow)]",
-                c.tone === "template" && "border border-border bg-[var(--surface-glass)] text-pearl/85",
-                c.tone === "host" && "bg-[var(--card-soft)] text-[color:var(--card-glow)]",
-                (!c.tone || c.tone === "muted") && "border border-border bg-[var(--surface-glass)] text-mist",
-              )}
-            >
-              {c.tone === "skill" && <Flame className="h-2.5 w-2.5 shrink-0" />}
-              {c.tone === "host" && <Crown className="h-2.5 w-2.5 shrink-0" />}
-              <span className="truncate">{c.label}</span>
-            </span>
-          ))}
+        {/* Unified chip strip — single source of truth. */}
+        <div className="mt-2.5">
+          <SessionChips
+            session={s}
+            input={{
+              ...toSessionChipInput(s),
+              is_live: isLive,
+              is_full: full,
+              is_completed: isPast,
+              // Append min-games as a synthetic tag so it flows through the
+              // same overflow/dedup pipeline as everything else.
+              tags: [
+                ...(s.tags ?? []),
+                ...(minGamesLabel ? [minGamesLabel] : []),
+              ],
+            }}
+            max={8}
+            density="default"
+          />
         </div>
 
         {/* Prayer-break banner (photo 2) */}
