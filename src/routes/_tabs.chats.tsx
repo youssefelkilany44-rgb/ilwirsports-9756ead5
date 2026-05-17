@@ -223,7 +223,7 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
       </div>
     </>
   );
-}
+});
 
 function LifecycleChip({ lifecycle }: { lifecycle: NonNullable<ChatRow["lifecycle"]> }) {
   if (lifecycle === "active" || lifecycle === "upcoming") {
