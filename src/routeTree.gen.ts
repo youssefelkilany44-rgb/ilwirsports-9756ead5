@@ -64,6 +64,7 @@ import { Route as TabsProfileRouteImport } from './routes/_tabs.profile'
 import { Route as TabsDeenRouteImport } from './routes/_tabs.deen'
 import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
 import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
+import { Route as SessionsSessionIdSettingsRouteImport } from './routes/sessions_.$sessionId.settings'
 import { Route as SessionsSessionIdScanRouteImport } from './routes/sessions_.$sessionId.scan'
 import { Route as SessionsSessionIdPaymentsRouteImport } from './routes/sessions_.$sessionId.payments'
 import { Route as SessionsSessionIdInfoRouteImport } from './routes/sessions_.$sessionId.info'
@@ -364,6 +365,12 @@ const TabsChatsRoute = TabsChatsRouteImport.update({
   path: '/chats',
   getParentRoute: () => TabsRoute,
 } as any)
+const SessionsSessionIdSettingsRoute =
+  SessionsSessionIdSettingsRouteImport.update({
+    id: '/sessions_/$sessionId/settings',
+    path: '/sessions/$sessionId/settings',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const SessionsSessionIdScanRoute = SessionsSessionIdScanRouteImport.update({
   id: '/sessions_/$sessionId/scan',
   path: '/sessions/$sessionId/scan',
@@ -569,6 +576,7 @@ export interface FileRoutesByFullPath {
   '/sessions/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
+  '/sessions/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
@@ -648,6 +656,7 @@ export interface FileRoutesByTo {
   '/sessions/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
+  '/sessions/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
@@ -731,6 +740,7 @@ export interface FileRoutesById {
   '/sessions_/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/sessions_/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions_/$sessionId/scan': typeof SessionsSessionIdScanRoute
+  '/sessions_/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
@@ -814,6 +824,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/info'
     | '/sessions/$sessionId/payments'
     | '/sessions/$sessionId/scan'
+    | '/sessions/$sessionId/settings'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/lock-stale-chats'
@@ -893,6 +904,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/info'
     | '/sessions/$sessionId/payments'
     | '/sessions/$sessionId/scan'
+    | '/sessions/$sessionId/settings'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/lock-stale-chats'
@@ -975,6 +987,7 @@ export interface FileRouteTypes {
     | '/sessions_/$sessionId/info'
     | '/sessions_/$sessionId/payments'
     | '/sessions_/$sessionId/scan'
+    | '/sessions_/$sessionId/settings'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/lock-stale-chats'
@@ -1018,6 +1031,7 @@ export interface RootRouteChildren {
   SessionsSessionIdInfoRoute: typeof SessionsSessionIdInfoRoute
   SessionsSessionIdPaymentsRoute: typeof SessionsSessionIdPaymentsRoute
   SessionsSessionIdScanRoute: typeof SessionsSessionIdScanRoute
+  SessionsSessionIdSettingsRoute: typeof SessionsSessionIdSettingsRoute
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
   ApiPublicOgSessionSessionIdRoute: typeof ApiPublicOgSessionSessionIdRoute
@@ -1410,6 +1424,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TabsChatsRouteImport
       parentRoute: typeof TabsRoute
     }
+    '/sessions_/$sessionId/settings': {
+      id: '/sessions_/$sessionId/settings'
+      path: '/sessions/$sessionId/settings'
+      fullPath: '/sessions/$sessionId/settings'
+      preLoaderRoute: typeof SessionsSessionIdSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sessions_/$sessionId/scan': {
       id: '/sessions_/$sessionId/scan'
       path: '/sessions/$sessionId/scan'
@@ -1797,6 +1818,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsSessionIdInfoRoute: SessionsSessionIdInfoRoute,
   SessionsSessionIdPaymentsRoute: SessionsSessionIdPaymentsRoute,
   SessionsSessionIdScanRoute: SessionsSessionIdScanRoute,
+  SessionsSessionIdSettingsRoute: SessionsSessionIdSettingsRoute,
   ApiPublicHooksLockStaleChatsRoute: ApiPublicHooksLockStaleChatsRoute,
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
   ApiPublicOgSessionSessionIdRoute: ApiPublicOgSessionSessionIdRoute,
