@@ -27,18 +27,30 @@ function pick<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-/* Sport-aware accent palette for the generated poster */
-function sportPalette(sport: string | null | undefined) {
+/* Sport-aware atmosphere: palette + tagline pool + mood key.
+ *   football  → STADIUM   (deep emerald field glow + spotlight pillars)
+ *   basketball→ ARENA     (warm orange floodlights + halo)
+ *   badminton → SPEED     (emerald speed-trail streaks)
+ *   futsal    → INDOOR    (cool teal indoor cinematic)
+ */
+type Mood = "stadium" | "arena" | "speed" | "indoor";
+type Palette = { accent: string; glow: string; label: string; mood: Mood };
+function sportPalette(sport: string | null | undefined): Palette {
   const s = (sport ?? "").toLowerCase();
   if (s.includes("basket"))
-    return { accent: "#FF8A3D", glow: "#FFB070", label: "ARENA" };
+    return { accent: "#FF8A3D", glow: "#FFB070", label: "ARENA", mood: "arena" };
   if (s.includes("badmin"))
-    return { accent: "#3DF5B4", glow: "#7CFFD2", label: "SPEED" };
+    return { accent: "#3DF5B4", glow: "#7CFFD2", label: "SPEED", mood: "speed" };
   if (s.includes("futsal"))
-    return { accent: "#6CE7C8", glow: "#A7F3D9", label: "INDOOR" };
-  // football / default
-  return { accent: "#34D399", glow: "#86EFAC", label: "STADIUM" };
+    return { accent: "#6CE7C8", glow: "#A7F3D9", label: "INDOOR", mood: "indoor" };
+  return { accent: "#34D399", glow: "#86EFAC", label: "STADIUM", mood: "stadium" };
 }
+const SPORT_TAGLINES: Record<Mood, string[]> = {
+  stadium: ["Stadium nights. Pure ILWIR.", "Built through workrate.", "No ego. Just ILWIR."],
+  arena:   ["Bright lights. Quiet hearts.", "Run the floor with ikhlas.", "Elite mindset."],
+  speed:   ["Every shuttle. Full intent.", "Sharp feet. Soft heart.", "Play with barakah."],
+  indoor:  ["Indoor cinema. Outdoor brotherhood.", "Tight courts. Tight bonds.", "Lead with discipline."],
+};
 
 type SessionLite = {
   id: string;
@@ -52,7 +64,9 @@ type SessionLite = {
   sports?: { name?: string | null } | null;
   host?: { display_name?: string | null } | null;
   skill_level?: string | null;
+  min_skill?: string | null;
   tags?: string[] | null;
+  photographer?: boolean | null;
 };
 
 function fmtWhen(iso: string) {
@@ -128,15 +142,20 @@ async function renderPoster(
   const palette = sportPalette(session.sports?.name);
   const when = fmtWhen(session.start_at);
   const emoji = sportEmoji(session.sports?.name);
-  const venue = session.venue_name ?? session.venue_address ?? "Venue TBA";
+  const venueName = session.venue_name ?? null;
+  const venueAddr = session.venue_address ?? null;
+  const venueLine = venueName ?? venueAddr ?? "Venue TBA";
   const sport = session.sports?.name ?? "Session";
   const capacity = session.capacity ?? 0;
   const slotsLeft = Math.max(0, capacity - joinedCount);
   const hostName = session.host?.display_name ?? "ILWIR Host";
-  const tagline = pick(TAGLINES);
+  const skill = session.skill_level ?? session.min_skill ?? null;
+  const tags = (session.tags ?? []).filter(Boolean).slice(0, 4);
+  const photographer = !!session.photographer;
+  const tagline = pick(SPORT_TAGLINES[palette.mood]);
   const pillars = pick(PILLARS);
 
-  // ── Background: cinematic black with subtle stadium glow
+  /* ── Background: cinematic black ─────────────────────────────────── */
   const bg = g.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, "#050505");
   bg.addColorStop(0.55, "#0a0d0c");
@@ -144,20 +163,54 @@ async function renderPoster(
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
 
-  // Stadium spotlight from above
-  const spot = g.createRadialGradient(W / 2, -200, 100, W / 2, 400, 900);
-  spot.addColorStop(0, hexA(palette.glow, 0.35));
-  spot.addColorStop(0.5, hexA(palette.accent, 0.12));
-  spot.addColorStop(1, "rgba(0,0,0,0)");
-  g.fillStyle = spot;
-  g.fillRect(0, 0, W, H);
+  /* ── Mood-specific atmosphere ───────────────────────────────────── */
+  if (palette.mood === "stadium") {
+    // Twin floodlight cones from top corners + warm field glow at base
+    drawCone(g, 180, -120, 520, 1100, hexA(palette.glow, 0.18));
+    drawCone(g, W - 180, -120, 520, 1100, hexA(palette.glow, 0.18));
+    const field = g.createRadialGradient(W / 2, H - 80, 60, W / 2, H - 80, 700);
+    field.addColorStop(0, hexA(palette.accent, 0.22));
+    field.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = field;
+    g.fillRect(0, 0, W, H);
+  } else if (palette.mood === "arena") {
+    // Overhead halo + warm side floods
+    const halo = g.createRadialGradient(W / 2, 0, 60, W / 2, 200, 720);
+    halo.addColorStop(0, hexA(palette.glow, 0.4));
+    halo.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = halo;
+    g.fillRect(0, 0, W, H);
+    drawCone(g, 0, 200, 380, 900, hexA(palette.accent, 0.12));
+    drawCone(g, W, 200, 380, 900, hexA(palette.accent, 0.12));
+  } else if (palette.mood === "speed") {
+    // Emerald speed trails — diagonal streaks of varying opacity
+    g.save();
+    for (let i = 0; i < 14; i++) {
+      const y = 80 + i * 92;
+      const alpha = 0.06 + (i % 3) * 0.05;
+      g.strokeStyle = hexA(palette.glow, alpha);
+      g.lineWidth = 2 + (i % 2) * 2;
+      g.beginPath();
+      g.moveTo(-100, y);
+      g.lineTo(W + 100, y - 220);
+      g.stroke();
+    }
+    g.restore();
+  } else {
+    // indoor — cool cinematic vignette
+    const v = g.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 900);
+    v.addColorStop(0, hexA(palette.glow, 0.16));
+    v.addColorStop(1, "rgba(0,0,0,0.6)");
+    g.fillStyle = v;
+    g.fillRect(0, 0, W, H);
+  }
 
-  // Faint diagonal grid texture
+  // Faint diagonal grid texture (kept across all moods for depth)
   g.save();
-  g.globalAlpha = 0.05;
+  g.globalAlpha = 0.045;
   g.strokeStyle = palette.glow;
   g.lineWidth = 1;
-  for (let i = -H; i < W; i += 40) {
+  for (let i = -H; i < W; i += 48) {
     g.beginPath();
     g.moveTo(i, 0);
     g.lineTo(i + H, H);
@@ -165,8 +218,8 @@ async function renderPoster(
   }
   g.restore();
 
-  // ── Glass card frame
-  const pad = 60;
+  /* ── Glass card frame ────────────────────────────────────────────── */
+  const pad = 56;
   const cardX = pad;
   const cardY = pad;
   const cardW = W - pad * 2;
@@ -175,90 +228,134 @@ async function renderPoster(
   g.save();
   const cardBg = g.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
   cardBg.addColorStop(0, "rgba(255,255,255,0.05)");
-  cardBg.addColorStop(1, "rgba(255,255,255,0.02)");
+  cardBg.addColorStop(1, "rgba(255,255,255,0.015)");
   g.fillStyle = cardBg;
   g.fill();
   g.lineWidth = 2;
-  g.strokeStyle = hexA(palette.accent, 0.45);
-  g.shadowColor = hexA(palette.accent, 0.6);
-  g.shadowBlur = 30;
+  g.strokeStyle = hexA(palette.accent, 0.5);
+  g.shadowColor = hexA(palette.accent, 0.65);
+  g.shadowBlur = 32;
   g.stroke();
   g.restore();
 
-  // ── Header eyebrow
-  g.fillStyle = hexA(palette.accent, 0.95);
-  g.font = "700 22px 'Space Grotesk', system-ui, sans-serif";
+  /* ── ILWIR wordmark (left) + mood eyebrow ────────────────────────── */
   g.textAlign = "left";
-  g.fillText(`ILWIR • ${palette.label} INVITE`, cardX + 50, cardY + 80);
+  g.fillStyle = "#FFFFFF";
+  g.font = "900 30px 'Space Grotesk', system-ui, sans-serif";
+  g.fillText("ILWIR", cardX + 44, cardY + 78);
+  g.fillStyle = hexA(palette.accent, 0.95);
+  g.font = "700 18px 'Space Grotesk', system-ui, sans-serif";
+  g.fillText(`• ${palette.label} INVITE`, cardX + 44 + 110, cardY + 78);
 
-  // Gold dot accent
+  // Gold dot accent right
   g.beginPath();
-  g.arc(cardX + cardW - 60, cardY + 72, 7, 0, Math.PI * 2);
+  g.arc(cardX + cardW - 56, cardY + 70, 7, 0, Math.PI * 2);
   g.fillStyle = "#D4AF37";
   g.shadowColor = "#D4AF37";
   g.shadowBlur = 18;
   g.fill();
   g.shadowBlur = 0;
 
-  // ── Sport emoji & badge
-  g.font = "120px serif";
-  g.textAlign = "left";
-  g.fillText(emoji, cardX + 50, cardY + 230);
+  /* ── Sport emoji ─────────────────────────────────────────────────── */
+  g.font = "110px serif";
+  g.fillText(emoji, cardX + 44, cardY + 220);
 
-  // ── Title (wrap to 2 lines)
+  /* ── Title (wrap to 2 lines) ─────────────────────────────────────── */
   g.fillStyle = "#FFFFFF";
-  g.font = "800 78px 'Space Grotesk', system-ui, sans-serif";
-  wrapText(g, session.title, cardX + 50, cardY + 340, cardW - 100, 86, 2);
+  g.font = "800 70px 'Space Grotesk', system-ui, sans-serif";
+  wrapText(g, session.title, cardX + 44, cardY + 320, cardW - 88, 80, 2);
 
-  // Sport tag
+  /* ── Sport + tag chips ───────────────────────────────────────────── */
   g.fillStyle = hexA(palette.glow, 0.95);
-  g.font = "600 30px 'Space Grotesk', sans-serif";
-  g.fillText(sport.toUpperCase(), cardX + 50, cardY + 540);
+  g.font = "700 26px 'Space Grotesk', sans-serif";
+  g.fillText(sport.toUpperCase(), cardX + 44, cardY + 500);
 
-  // ── Info rows
-  const rowY = cardY + 620;
-  drawInfoRow(g, "📅", `${when.day} • ${when.date}`, cardX + 50, rowY, palette);
-  drawInfoRow(g, "🕒", when.time, cardX + 50, rowY + 70, palette);
-  drawInfoRow(g, "📍", venue, cardX + 50, rowY + 140, palette);
-  if (capacity > 0) {
+  if (tags.length) {
+    let cx = cardX + 44;
+    const cy = cardY + 530;
+    g.font = "600 18px 'Space Grotesk', sans-serif";
+    for (const t of tags) {
+      const label = `#${t}`;
+      const tw = g.measureText(label).width + 24;
+      roundRect(g, cx, cy, tw, 32, 16);
+      g.fillStyle = hexA(palette.accent, 0.14);
+      g.fill();
+      g.strokeStyle = hexA(palette.accent, 0.4);
+      g.lineWidth = 1;
+      g.stroke();
+      g.fillStyle = hexA(palette.glow, 0.9);
+      g.fillText(label, cx + 12, cy + 22);
+      cx += tw + 8;
+      if (cx > cardX + cardW - 80) break;
+    }
+  }
+
+  /* ── Info rows — always render every required field ──────────────── */
+  const rowY = cardY + 610;
+  const rowH = 64;
+  drawInfoRow(g, "📅", `${when.day} • ${when.date}`, cardX + 44, rowY + rowH * 0, palette);
+  drawInfoRow(g, "🕒", when.time, cardX + 44, rowY + rowH * 1, palette);
+  // Venue: name on top, address smaller below if both exist
+  drawInfoRow(g, "📍", venueLine, cardX + 44, rowY + rowH * 2, palette);
+  if (venueName && venueAddr && venueAddr !== venueName) {
+    g.fillStyle = "rgba(255,255,255,0.55)";
+    g.font = "500 20px 'Space Grotesk', sans-serif";
+    g.fillText(truncate(venueAddr, 52), cardX + 104, rowY + rowH * 2 + 26);
+  }
+  drawInfoRow(
+    g,
+    "👥",
+    capacity > 0
+      ? `${slotsLeft} slots left • ${joinedCount}/${capacity}`
+      : "Open session",
+    cardX + 44,
+    rowY + rowH * 3 + 20,
+    palette,
+  );
+  drawInfoRow(
+    g,
+    "⚡",
+    skill ? `${capitalize(skill)} skill` : "All levels welcome",
+    cardX + 44,
+    rowY + rowH * 4 + 20,
+    palette,
+  );
+  if (photographer) {
     drawInfoRow(
       g,
-      "👥",
-      `${slotsLeft} slots left • ${joinedCount}/${capacity}`,
-      cardX + 50,
-      rowY + 210,
+      "📸",
+      "Photographer on-site",
+      cardX + 44,
+      rowY + rowH * 5 + 20,
       palette,
     );
   }
-  if (session.skill_level) {
-    drawInfoRow(g, "⚡", session.skill_level, cardX + 50, rowY + 280, palette);
-  }
 
-  // ── Host strip
-  const hostY = cardY + cardH - 380;
+  /* ── Host strip ──────────────────────────────────────────────────── */
+  const hostY = cardY + cardH - 370;
   g.fillStyle = "rgba(255,255,255,0.55)";
-  g.font = "500 22px 'Space Grotesk', sans-serif";
-  g.fillText("HOSTED BY", cardX + 50, hostY);
+  g.font = "600 18px 'Space Grotesk', sans-serif";
+  g.fillText("HOSTED BY", cardX + 44, hostY);
   g.fillStyle = "#FFFFFF";
-  g.font = "700 38px 'Space Grotesk', sans-serif";
-  g.fillText(hostName, cardX + 50, hostY + 44);
+  g.font = "700 34px 'Space Grotesk', sans-serif";
+  g.fillText(truncate(hostName, 22), cardX + 44, hostY + 42);
 
-  // ── QR (right side)
-  const qrSize = 220;
-  const qrX = cardX + cardW - qrSize - 50;
-  const qrY = hostY - 30;
+  /* ── QR (right side) ─────────────────────────────────────────────── */
+  const qrSize = 200;
+  const qrX = cardX + cardW - qrSize - 44;
+  const qrY = hostY - 28;
   await drawQR(g, url, qrX, qrY, qrSize);
-  g.fillStyle = "rgba(255,255,255,0.6)";
-  g.font = "500 18px 'Space Grotesk', sans-serif";
+  g.fillStyle = "rgba(255,255,255,0.65)";
+  g.font = "600 16px 'Space Grotesk', sans-serif";
   g.textAlign = "center";
-  g.fillText("SCAN TO JOIN", qrX + qrSize / 2, qrY + qrSize + 28);
+  g.fillText("SCAN TO JOIN", qrX + qrSize / 2, qrY + qrSize + 24);
   g.textAlign = "left";
 
-  // ── CTA pill
-  const ctaY = cardY + cardH - 230;
-  const ctaW = cardW - 100;
-  const ctaH = 86;
-  roundRect(g, cardX + 50, ctaY, ctaW, ctaH, 44);
+  /* ── CTA pill ────────────────────────────────────────────────────── */
+  const ctaY = cardY + cardH - 220;
+  const ctaW = cardW - 88;
+  const ctaH = 84;
+  roundRect(g, cardX + 44, ctaY, ctaW, ctaH, 42);
   const ctaGrad = g.createLinearGradient(cardX, ctaY, cardX + ctaW, ctaY);
   ctaGrad.addColorStop(0, palette.accent);
   ctaGrad.addColorStop(1, palette.glow);
@@ -268,23 +365,23 @@ async function renderPoster(
   g.fill();
   g.shadowBlur = 0;
   g.fillStyle = "#0a0a0a";
-  g.font = "800 30px 'Space Grotesk', sans-serif";
+  g.font = "800 28px 'Space Grotesk', sans-serif";
   g.textAlign = "center";
-  g.fillText("JOIN THE SESSION", cardX + 50 + ctaW / 2, ctaY + 54);
+  g.fillText("JOIN THE SESSION", cardX + 44 + ctaW / 2, ctaY + 52);
   g.textAlign = "left";
 
-  // ── Tagline + pillars
+  /* ── Tagline + pillars ───────────────────────────────────────────── */
   g.fillStyle = hexA(palette.glow, 0.9);
-  g.font = "italic 600 26px 'Space Grotesk', sans-serif";
+  g.font = "italic 600 24px 'Space Grotesk', sans-serif";
   g.textAlign = "center";
-  g.fillText(tagline, W / 2, cardY + cardH - 110);
+  g.fillText(tagline, W / 2, cardY + cardH - 108);
   g.fillStyle = "rgba(255,255,255,0.45)";
-  g.font = "500 18px 'Space Grotesk', sans-serif";
-  g.fillText(pillars, W / 2, cardY + cardH - 78);
+  g.font = "500 17px 'Space Grotesk', sans-serif";
+  g.fillText(pillars, W / 2, cardY + cardH - 80);
 
-  // ── Sponsor strip
+  /* ── Sponsor strip ───────────────────────────────────────────────── */
   g.fillStyle = "rgba(255,255,255,0.35)";
-  g.font = "600 16px 'Space Grotesk', sans-serif";
+  g.font = "600 15px 'Space Grotesk', sans-serif";
   g.fillText(
     `POWERED BY  ·  ${SPONSORS.join("  ·  ")}`,
     W / 2,
@@ -295,6 +392,36 @@ async function renderPoster(
   return new Promise<Blob>((resolve) =>
     c.toBlob((b) => resolve(b!), "image/png", 0.95),
   );
+}
+
+function drawCone(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  topW: number,
+  h: number,
+  color: string,
+) {
+  g.save();
+  const grad = g.createLinearGradient(x, y, x, y + h);
+  grad.addColorStop(0, color);
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = grad;
+  g.beginPath();
+  g.moveTo(x - 40, y);
+  g.lineTo(x + 40, y);
+  g.lineTo(x + topW, y + h);
+  g.lineTo(x - topW, y + h);
+  g.closePath();
+  g.fill();
+  g.restore();
+}
+
+function truncate(s: string, n: number) {
+  return s.length > n ? s.slice(0, n - 1) + "…" : s;
+}
+function capitalize(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /* ── Canvas helpers ────────────────────────────────────────────────── */
@@ -429,23 +556,58 @@ export function ShareSheet({
   const [crafting, setCrafting] = useState(false);
 
   const handleCalendar = () => {
+    const tzid =
+      Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+    const sport = session.sports?.name ?? "Session";
+    const emoji = sportEmoji(session.sports?.name);
+    // Multi-line venue: name, then each comma-separated address part on its own line
+    const venueParts = [
+      session.venue_name ?? null,
+      ...((session.venue_address ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)),
+    ].filter(Boolean) as string[];
+    const venueBlock = venueParts.length
+      ? venueParts.join("\n")
+      : "Venue TBA";
+
+    const skill = session.skill_level ?? session.min_skill ?? null;
+    const tags = (session.tags ?? []).filter(Boolean);
+    const notesLines = [
+      `${emoji} ${sport} • ILWIR Sports`,
+      "",
+      session.description?.trim() || null,
+      session.description ? "" : null,
+      "📍 Venue:",
+      venueBlock,
+      "",
+      `🕒 Timezone: ${tzid ?? "local"}`,
+      skill ? `⚡ Skill: ${capitalize(skill)}` : null,
+      session.photographer ? "📸 Photographer on-site" : null,
+      tags.length ? `🏷  Tags: ${tags.map((t) => `#${t}`).join(" ")}` : null,
+      "",
+      pick(PILLARS),
+      "",
+      `Join the session: ${url}`,
+    ].filter((l): l is string => l !== null);
+
     const ics = buildIcs({
       uid: session.id,
-      title: `${sportEmoji(session.sports?.name)} ${session.title}`,
-      description:
-        (session.description ?? "") +
-        `\n\n${pick(PILLARS)}\n\nJoin: ${url}`,
-      location: session.venue_address ?? session.venue_name ?? null,
+      title: `${emoji} ${session.title}`,
+      description: notesLines.join("\n"),
+      location: venueBlock.replace(/\n/g, ", "),
       start: new Date(session.start_at),
       end: session.end_at ? new Date(session.end_at) : null,
       url,
+      tzid: tzid ?? null,
     });
     downloadIcs(
       `${session.title.replace(/\W+/g, "-").toLowerCase()}.ics`,
       ics,
     );
     toast.success("Added to calendar", {
-      description: "Reminder + venue + sport notes included.",
+      description: `${tzid ?? "Local"} time · reminder 1h before · venue notes included.`,
     });
   };
 
@@ -573,19 +735,43 @@ export function ShareSheet({
                 className="pointer-events-none absolute inset-0 -z-10"
                 style={{
                   background:
-                    "radial-gradient(60% 80% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 28%, transparent), transparent 70%)",
+                    "radial-gradient(60% 80% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 32%, transparent), transparent 70%)",
                 }}
+              />
+              {/* luxury sweeping shimmer */}
+              <motion.div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2"
+                style={{
+                  background:
+                    "linear-gradient(115deg, transparent 35%, color-mix(in oklab, var(--emerald-glow) 28%, transparent) 50%, transparent 65%)",
+                  filter: "blur(2px)",
+                }}
+                animate={{ x: ["0%", "260%"] }}
+                transition={{ duration: 2.2, repeat: Infinity, ease: [0.45, 0, 0.2, 1] }}
+              />
+              {/* gold hairline shimmer (rarer) */}
+              <motion.div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 -left-1/2 w-[30%]"
+                style={{
+                  background:
+                    "linear-gradient(115deg, transparent 40%, rgba(212,175,55,0.18) 50%, transparent 60%)",
+                }}
+                animate={{ x: ["0%", "320%"] }}
+                transition={{ duration: 3.4, repeat: Infinity, ease: "easeInOut", delay: 0.6 }}
               />
               <motion.div
                 className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald/15 text-emerald"
                 animate={{
                   boxShadow: [
                     "0 0 0 0 rgba(52,211,153,0.0)",
-                    "0 0 28px 4px rgba(52,211,153,0.45)",
+                    "0 0 32px 6px rgba(52,211,153,0.55)",
                     "0 0 0 0 rgba(52,211,153,0.0)",
                   ],
+                  scale: [1, 1.04, 1],
                 }}
-                transition={{ duration: 1.6, repeat: Infinity }}
+                transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
               >
                 <Sparkles className="h-6 w-6" />
               </motion.div>
@@ -595,15 +781,15 @@ export function ShareSheet({
               <p className="mt-1 text-[11.5px] text-mist">
                 Stadium lighting · emerald glow · gold accents
               </p>
-              <div className="mx-auto mt-4 h-[3px] w-32 overflow-hidden rounded-full bg-white/5">
+              <div className="mx-auto mt-4 h-[3px] w-40 overflow-hidden rounded-full bg-white/5">
                 <motion.div
-                  className="h-full w-1/3 rounded-full bg-emerald"
-                  animate={{ x: ["-100%", "300%"] }}
-                  transition={{
-                    duration: 1.2,
-                    repeat: Infinity,
-                    ease: "easeInOut",
+                  className="h-full w-1/3 rounded-full"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, transparent, #34D399, transparent)",
                   }}
+                  animate={{ x: ["-100%", "320%"] }}
+                  transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
                 />
               </div>
             </motion.div>
