@@ -1251,7 +1251,7 @@ function PreviewBlock({
           )}
         </button>
       </div>
-      <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border border-[var(--hairline-soft)] bg-card/60 p-3 text-[12.5px] leading-relaxed text-pearl">
+      <pre className="max-h-72 w-full overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[var(--hairline-soft)] bg-card/60 p-3 text-[12px] leading-relaxed text-pearl">
         {text}
       </pre>
       {footer && <p className="text-[10.5px] text-mist">{footer}</p>}
