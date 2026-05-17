@@ -247,6 +247,13 @@ export function FloatingActionButton({
             <motion.div whileTap={tap} transition={transitions.spring}>
               <Link
                 to={to}
+                preload="intent"
+                preloadDelay={0}
+                onPointerDown={() => {
+                  // Kick off the route preload the instant the finger lands so
+                  // the chunk + loader are already running before the click.
+                  router.preloadRoute({ to: to as any }).catch(() => {});
+                }}
                 aria-label={ariaLabel ?? label}
                 title={ariaLabel ?? label}
                 className="group relative inline-flex items-center overflow-hidden rounded-full bg-gradient-emerald font-display font-bold text-primary-foreground tracking-tight shadow-[0_18px_46px_-14px_color-mix(in_oklab,var(--emerald-core)_70%,transparent),0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_40%,transparent)] transition-[padding,box-shadow] duration-300 ease-[var(--ease-spring)] focus-visible:ring-2 focus-visible:ring-pearl focus-visible:outline-none"
