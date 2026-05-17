@@ -12,7 +12,7 @@
  * so positioning + behavior stay consistent.
  */
 import * as React from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { tap, transitions } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -55,12 +55,41 @@ export function FloatingActionButton({
   className,
 }: FloatingActionButtonProps) {
   const reduce = useReducedMotion();
+  const router = useRouter();
   const [scrolledPast, setScrolledPast] = React.useState(false);
   const [scrollHidden, setScrollHidden] = React.useState(false);
   const [collisionHidden, setCollisionHidden] = React.useState(false);
   const [bottomNavHeight, setBottomNavHeight] = React.useState<number | null>(null);
   const fabRef = React.useRef<HTMLDivElement | null>(null);
   const lastY = React.useRef(0);
+
+  // Eagerly preload the target route's chunk + loader the moment this FAB
+  // mounts. The destination (e.g. /sessions/new) is heavy, and waiting for
+  // touchstart "intent" preload still leaves visible lag on slow networks.
+  // Doing it during idle time means the route is fully warm by the time the
+  // user actually taps.
+  React.useEffect(() => {
+    if (typeof window === "undefined" || hidden) return;
+    const idle: (cb: () => void) => number =
+      "requestIdleCallback" in window
+        ? (window as any).requestIdleCallback.bind(window)
+        : (cb: () => void) => window.setTimeout(cb, 200) as unknown as number;
+    const id = idle(() => {
+      router.preloadRoute({ to: to as any }).catch(() => {});
+    });
+    return () => {
+      const w = window as any;
+      if (typeof w.cancelIdleCallback === "function") {
+        try {
+          w.cancelIdleCallback(id);
+        } catch {
+          /* noop */
+        }
+      } else {
+        w.clearTimeout(id);
+      }
+    };
+  }, [router, to, hidden]);
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
@@ -218,6 +247,13 @@ export function FloatingActionButton({
             <motion.div whileTap={tap} transition={transitions.spring}>
               <Link
                 to={to}
+                preload="intent"
+                preloadDelay={0}
+                onPointerDown={() => {
+                  // Kick off the route preload the instant the finger lands so
+                  // the chunk + loader are already running before the click.
+                  router.preloadRoute({ to: to as any }).catch(() => {});
+                }}
                 aria-label={ariaLabel ?? label}
                 title={ariaLabel ?? label}
                 className="group relative inline-flex items-center overflow-hidden rounded-full bg-gradient-emerald font-display font-bold text-primary-foreground tracking-tight shadow-[0_18px_46px_-14px_color-mix(in_oklab,var(--emerald-core)_70%,transparent),0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_40%,transparent)] transition-[padding,box-shadow] duration-300 ease-[var(--ease-spring)] focus-visible:ring-2 focus-visible:ring-pearl focus-visible:outline-none"
