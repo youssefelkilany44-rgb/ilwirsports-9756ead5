@@ -32,14 +32,19 @@ import {
   filterVenuesForSport,
   formatDistance,
   getRecentsForSport,
+  loadRecentQueries,
   loadRecentVenues,
+  pushRecentQuery,
   pushRecentVenue,
+  clearRecentQueries,
   rankVenues,
   type RecentVenue,
   type VenueRow,
 } from "@/lib/venues-utils";
+import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
+import { Clock, Map as MapIcon } from "lucide-react";
 
 /** Build a Google Maps link for a coordinate (and optional label). */
 function buildMapsLink(lat: number, lng: number, name?: string | null) {
@@ -92,11 +97,16 @@ export function VenuePickerSheet({
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [recents, setRecents] = useState<RecentVenue[]>([]);
+  const [recentQueries, setRecentQueries] = useState<string[]>([]);
   const [showManual, setShowManual] = useState(false);
+  const [pinMode, setPinMode] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (open) setRecents(loadRecentVenues());
+    if (open) {
+      setRecents(loadRecentVenues());
+      setRecentQueries(loadRecentQueries());
+    }
   }, [open]);
 
   useEffect(() => {
@@ -301,6 +311,10 @@ export function VenuePickerSheet({
       });
       setRecents(next);
     }
+    if (debouncedQ.trim().length >= 2) {
+      setRecentQueries(pushRecentQuery(debouncedQ));
+    }
+    setPinMode(false);
     onOpenChange(false);
   }
 
@@ -425,6 +439,32 @@ export function VenuePickerSheet({
               </button>
             )}
           </label>
+
+          {/* Recent search queries — premium chip rail */}
+          {sportId && q.length === 0 && recentQueries.length > 0 && (
+            <div className="mt-3 -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <Clock className="h-3 w-3 text-muted-foreground shrink-0" aria-hidden="true" />
+              {recentQueries.map((rq) => (
+                <button
+                  key={rq}
+                  onClick={() => {
+                    setQ(rq);
+                    setDebouncedQ(rq);
+                  }}
+                  className="shrink-0 text-[11px] px-2.5 py-1 rounded-full border border-emerald-core/25 bg-emerald-core/[0.06] text-emerald-glow hover:bg-emerald-core/[0.12] transition"
+                >
+                  {rq}
+                </button>
+              ))}
+              <button
+                onClick={() => setRecentQueries(clearRecentQueries())}
+                className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground px-2 py-1"
+                aria-label="Clear recent searches"
+              >
+                Clear
+              </button>
+            </div>
+          )}
         </div>
 
         {/* List */}
@@ -608,17 +648,51 @@ export function VenuePickerSheet({
           )}
 
 
-          {/* Manual entry */}
-          <div className="mt-4 mx-2">
-            {!showManual ? (
-              <button
-                onClick={() => setShowManual(true)}
-                className="w-full rounded-2xl border border-dashed border-emerald-core/40 bg-emerald-core/5 px-4 py-3 text-sm text-emerald-core hover:bg-emerald-core/10 transition flex items-center justify-center gap-2"
-              >
-                <Plus className="h-4 w-4" />
-                Not finding your venue? Add manually
-              </button>
-            ) : (
+          {/* Pin-on-map (premium primary) + Manual fallback */}
+          <div className="mt-4 mx-2 space-y-2">
+            {!showManual && !pinMode && (
+              <>
+                <button
+                  onClick={() => setPinMode(true)}
+                  className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)]"
+                >
+                  <MapIcon className="h-4 w-4 text-emerald-glow" />
+                  Drop a pin on the map
+                </button>
+                <button
+                  onClick={() => setShowManual(true)}
+                  className="w-full rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-2.5 text-xs text-muted-foreground hover:bg-white/[0.05] transition flex items-center justify-center gap-2"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Or add manually with address / coordinates
+                </button>
+              </>
+            )}
+
+            {pinMode && (
+              <PinDropPanel
+                sportId={sportId}
+                sportSlug={sportSlug}
+                initialName={debouncedQ.trim()}
+                addHost={addHost}
+                onCancel={() => setPinMode(false)}
+                onCreated={(row) => {
+                  if (row.lat != null && row.lng != null) {
+                    commit({
+                      id: row.id,
+                      name: row.name,
+                      address: row.address,
+                      city: row.city,
+                      lat: row.lat,
+                      lng: row.lng,
+                      sport_slugs: row.sport_slugs,
+                    });
+                  }
+                }}
+              />
+            )}
+
+            {showManual && (
               <ManualForm
                 sportId={sportId}
                 sportSlug={sportSlug}
@@ -1105,6 +1179,103 @@ function WebConfirmForm({
           Confirm and add
         </button>
       </div>
+    </motion.div>
+  );
+}
+
+/* ───── Pin-on-map premium panel ───── */
+
+function PinDropPanel({
+  sportId,
+  sportSlug,
+  initialName,
+  addHost,
+  onCancel,
+  onCreated,
+}: {
+  sportId: string | null;
+  sportSlug: string | null;
+  initialName: string;
+  addHost: ReturnType<typeof useServerFn<typeof addHostVenueFn>>;
+  onCancel: () => void;
+  onCreated: (row: VenueRow) => void;
+}) {
+  const [name, setName] = useState(initialName);
+  const [pin, setPin] = useState<{
+    lat: number | null;
+    lng: number | null;
+    address?: string | null;
+  }>({ lat: null, lng: null, address: null });
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    if (!sportId) return toast.error("Pick a sport first");
+    if (name.trim().length < 2) return toast.error("Venue name is too short");
+    if (pin.lat == null || pin.lng == null)
+      return toast.error("Drop a pin on the map first");
+    setSaving(true);
+    try {
+      const res = await addHost({
+        data: {
+          name: name.trim(),
+          address: pin.address ?? null,
+          city: null,
+          lat: pin.lat,
+          lng: pin.lng,
+          maps_link: `https://www.google.com/maps/search/?api=1&query=${pin.lat},${pin.lng}`,
+          sportId,
+        },
+      });
+      toast.success("Venue saved");
+      track("venues.custom_pin_saved", { lat: pin.lat, lng: pin.lng });
+      const row: VenueRow = {
+        ...(res.venue as any),
+        sport_slugs: sportSlug ? [sportSlug] : (res.venue as any).sport_slugs ?? [],
+      };
+      onCreated(row);
+    } catch (e: any) {
+      toast.error(e?.message || "Could not save venue");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="rounded-2xl border border-emerald-core/30 bg-gradient-to-b from-emerald-core/[0.06] to-transparent p-3 space-y-3"
+    >
+      <div className="flex items-center justify-between">
+        <div className="text-xs text-emerald-glow uppercase tracking-wider flex items-center gap-1.5">
+          <MapIcon className="h-3.5 w-3.5" />
+          Drop a pin
+        </div>
+        <button
+          onClick={onCancel}
+          className="text-[11px] text-muted-foreground hover:text-foreground px-2 py-1"
+        >
+          Cancel
+        </button>
+      </div>
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Venue name (e.g. The corner court)"
+        className="premium-input w-full"
+      />
+      <VenueMapPicker
+        value={{ lat: pin.lat, lng: pin.lng, address: pin.address ?? null }}
+        onChange={(v) => setPin({ lat: v.lat, lng: v.lng, address: v.address ?? null })}
+      />
+      <button
+        disabled={saving || pin.lat == null || pin.lng == null || name.trim().length < 2}
+        onClick={save}
+        className="w-full h-11 rounded-xl bg-emerald-core/90 hover:bg-emerald-core text-sm font-semibold text-black flex items-center justify-center gap-2 disabled:opacity-50"
+      >
+        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+        {pin.lat == null ? "Tap the map to drop a pin" : "Save this spot"}
+      </button>
     </motion.div>
   );
 }

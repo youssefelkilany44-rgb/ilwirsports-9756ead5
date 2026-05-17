@@ -31,7 +31,9 @@ export type RecentVenue = {
 };
 
 const RECENT_KEY = "ilwir.venues.recent.v1";
+const RECENT_QUERY_KEY = "ilwir.venues.recent_queries.v1";
 const RECENT_CAP = 5;
+const RECENT_QUERY_CAP = 6;
 
 export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const R = 6371;
@@ -140,6 +142,46 @@ export function getRecentsForSport(
   if (!sportSlug) return recents;
   const s = sportSlug.toLowerCase();
   return recents.filter((v) => v.sport_slugs.includes(s));
+}
+
+// ───────── Recent search queries (localStorage) ─────────
+
+export function loadRecentQueries(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_QUERY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((s: unknown) => typeof s === "string" && s.trim().length > 0).slice(0, RECENT_QUERY_CAP);
+  } catch {
+    return [];
+  }
+}
+
+export function pushRecentQuery(q: string, current?: string[]): string[] {
+  const clean = q.trim();
+  if (clean.length < 2) return current ?? loadRecentQueries();
+  const existing = current ?? loadRecentQueries();
+  const next = [clean, ...existing.filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(
+    0,
+    RECENT_QUERY_CAP,
+  );
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(RECENT_QUERY_KEY, JSON.stringify(next));
+    } catch {}
+  }
+  return next;
+}
+
+export function clearRecentQueries(): string[] {
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(RECENT_QUERY_KEY);
+    } catch {}
+  }
+  return [];
 }
 
 export function formatDistance(km: number | null | undefined) {
