@@ -636,6 +636,8 @@ export function VenuePickerSheet({
                       key={v.id}
                       v={v}
                       selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
                       onClick={() => pickRow(v)}
                     />
                   ))}
