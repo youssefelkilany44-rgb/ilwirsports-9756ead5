@@ -492,22 +492,22 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {recentsForSport.length === 0 && popular.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && (
+              {recentsForSport.length === 0 && popular.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
                 <EmptyState
                   icon={<MapPin className="h-5 w-5 text-emerald-core" />}
-                  title="No venues match that yet"
-                  hint={debouncedQ.length >= 2 ? "Searching the web…" : "Try typing a venue name, city, or area."}
+                  title={debouncedQ.length >= 2 ? "Nothing found yet" : "Start typing to search globally"}
+                  hint={debouncedQ.length >= 2 ? "Tap the pin below to use your search as a custom location." : "Type a venue, street, mall, park or area — we search across the whole world."}
                 />
               )}
             </>
           )}
 
-          {/* Web results — Google-style search beyond our DB */}
+          {/* Web results — Photon + Nominatim, Google-style */}
           {sportId && shouldSearchWeb && (
             <div className="mt-4">
               <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
                 <Globe className="h-3 w-3 text-sky-300" />
-                From the web
+                From the world
                 {webLoading && <Loader2 className="h-3 w-3 animate-spin ml-1" />}
               </div>
               {webLoading && webResults.length === 0 ? (
@@ -527,11 +527,7 @@ export function VenuePickerSheet({
                     />
                   ))}
                 </div>
-              ) : (
-                <div className="px-3 py-2 text-xs text-muted-foreground">
-                  No web matches. Add manually below.
-                </div>
-              )}
+              ) : null}
 
               {editingWeb && (
                 <WebConfirmForm
@@ -544,6 +540,73 @@ export function VenuePickerSheet({
               )}
             </div>
           )}
+
+          {/* AI fuzzy fallback — only when geocoders + DB returned nothing */}
+          {sportId && shouldAskAi && (aiLoading || aiSuggestions.length > 0) && (
+            <div className="mt-4">
+              <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
+                <Wand2 className="h-3 w-3 text-amber-300" />
+                Did you mean
+                {aiLoading && <Loader2 className="h-3 w-3 animate-spin ml-1" />}
+              </div>
+              {aiLoading && aiSuggestions.length === 0 ? (
+                <div className="space-y-1.5 px-1">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} className="h-[54px] rounded-2xl bg-white/[0.03] border border-white/5 animate-pulse" />
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {aiSuggestions.map((s) => (
+                    <button
+                      key={s.name}
+                      onClick={() => pickAiSuggestion(s)}
+                      disabled={resolvingAi !== null}
+                      className={cn(
+                        "w-full text-left flex items-center gap-3 rounded-2xl px-3 py-3 transition",
+                        "bg-amber-300/[0.04] hover:bg-amber-300/[0.08] border border-amber-300/15",
+                        "disabled:opacity-60",
+                      )}
+                    >
+                      <div className="h-10 w-10 rounded-xl grid place-items-center shrink-0 bg-amber-300/10 text-amber-300">
+                        {resolvingAi === s.name ? (
+                          <Loader2 className="h-5 w-5 animate-spin" />
+                        ) : (
+                          <Sparkles className="h-5 w-5" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium text-foreground truncate">{s.name}</div>
+                        <div className="text-[12px] text-muted-foreground truncate">{s.hint || "Tap to locate"}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Always-on "Use as custom location" — guarantees no dead ends */}
+          {sportId && debouncedQ.trim().length >= 3 && !editingWeb && (
+            <div className="mt-3 mx-2">
+              <button
+                onClick={useQueryAsCustom}
+                disabled={resolvingAi !== null}
+                className={cn(
+                  "w-full rounded-2xl border border-emerald-core/40 bg-emerald-core/5 px-4 py-3 text-sm text-emerald-core",
+                  "hover:bg-emerald-core/10 transition flex items-center justify-center gap-2 disabled:opacity-60",
+                )}
+              >
+                {resolvingAi === "__custom__" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Pin className="h-4 w-4" />
+                )}
+                Use “{debouncedQ.trim().slice(0, 32)}” as a custom location
+              </button>
+            </div>
+          )}
+
 
           {/* Manual entry */}
           <div className="mt-4 mx-2">
