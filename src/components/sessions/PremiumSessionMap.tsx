@@ -988,6 +988,9 @@ export function PremiumSessionMap(props: Props) {
               </div>
               <div className="mt-1 font-display text-base font-bold text-pearl">
                 {prayer.name} · {prayer.at ? to12h(prayer.at) : "—"}
+                {prayerTz && tzShortName(prayerTz) && (
+                  <span className="ml-1 text-[10px] font-medium text-mist">{tzShortName(prayerTz)}</span>
+                )}
               </div>
               {prayer.mins != null && (
                 <div className="text-[11px] text-mist">in {prayer.mins} min</div>
