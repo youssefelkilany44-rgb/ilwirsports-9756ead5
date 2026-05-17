@@ -193,7 +193,8 @@ function SoloSponsor({ sponsor, animate }: { sponsor: SponsorDTO; animate: boole
 
 /* ───────────────────── Marquee (2+ sponsors) ───────────────────── */
 
-const ROTATE_MS = 5200;
+const ROTATE_MS = 6400;
+const FADE_EASE = [0.16, 0.84, 0.32, 1] as const;
 
 function SponsorMarquee({ sponsors, animate }: { sponsors: SponsorDTO[]; animate: boolean }) {
   const [idx, setIdx] = useState(0);
