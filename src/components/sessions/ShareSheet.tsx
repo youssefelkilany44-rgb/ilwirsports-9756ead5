@@ -719,11 +719,10 @@ export function ShareSheet({
   isHost?: boolean;
   joinedCount?: number;
 }) {
-  const url =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/sessions/${session.id}`
-      : `/sessions/${session.id}`;
+  const url = buildSessionUrl(session.id);
+  const state = deriveState(session);
   const [crafting, setCrafting] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const handleCalendar = () => {
     const tzid =
