@@ -109,10 +109,28 @@ export const createSession = createServerFn({ method: "POST" })
         .maybeSingle();
       sportName = sportRow?.name ?? null;
     }
+    // Server-side validation: reject invalid cross-field combinations so we
+    // never persist a known-bad state (e.g. Cricket T10 + leather ball).
+    const settingsErrors = validateSportSettings(sportName, data.sport_settings);
+    if (Object.keys(settingsErrors).length) {
+      throw new Error(
+        "Invalid sport settings: " + Object.values(settingsErrors).join("; "),
+      );
+    }
+    // Backfill defaults when the caller didn't send anything — guarantees the
+    // panel & downstream cards always have a meaningful starting point.
+    const incomingSettings = data.sport_settings ?? null;
+    const hasAnySetting =
+      incomingSettings &&
+      typeof incomingSettings === "object" &&
+      Object.keys(incomingSettings).length > 0;
+    const mergedSettings = hasAnySetting
+      ? sanitizeSportSettings(sportName, incomingSettings)
+      : getDefaultSportSettings(sportName);
     const cleaned = {
       ...data,
       play_format: sanitizePlayFormat(sportName, data.play_format),
-      sport_settings: sanitizeSportSettings(sportName, data.sport_settings),
+      sport_settings: mergedSettings,
     };
     const { data: row, error } = await supabase
       .from("sessions")
