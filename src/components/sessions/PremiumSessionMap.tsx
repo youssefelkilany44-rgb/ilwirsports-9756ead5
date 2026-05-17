@@ -812,23 +812,23 @@ export function PremiumSessionMap(props: Props) {
 
         {/* Top-right chips */}
         <div className="pointer-events-none absolute right-3 top-3 flex flex-col items-end gap-2">
-          {current && wxKind && (
-            <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] font-medium text-pearl backdrop-blur-xl">
-              <span className={`psm-wx-${wxKind === "partly" ? "cloudy" : wxKind === "fog" ? "cloudy" : wxKind === "snow" ? "cloudy" : wxKind}`}>
-                <WeatherGlyph kind={wxKind} className="text-emerald-glow" />
+          {outdoor && inWindow && current && wxKind && (
+            <div className={`pointer-events-auto flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium backdrop-blur-xl ${t.chip}`}>
+              <span className={wxAnimClass}>
+                <WeatherGlyph kind={wxKind} className="" />
               </span>
               <span>{current.temp}°</span>
               <span className="opacity-70">· {wxLabel}</span>
             </div>
           )}
-          {current && (
+          {outdoor && inWindow && current && (
             <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] text-mist backdrop-blur-xl">
               <span className="inline-flex items-center gap-1"><Thermometer className="h-3 w-3 text-emerald-glow/80" />feels {current.feels}°</span>
               <span className="h-3 w-px bg-white/15" />
               <span className="inline-flex items-center gap-1"><Droplets className="h-3 w-3 text-emerald-glow/80" />{current.humidity}%</span>
             </div>
           )}
-          {current && (
+          {outdoor && inWindow && current && (
             <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] text-mist backdrop-blur-xl">
               <Wind className="h-3 w-3 text-emerald-glow/80" />
               <span>{current.wind} km/h</span>
