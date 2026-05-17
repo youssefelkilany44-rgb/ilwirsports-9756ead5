@@ -784,7 +784,7 @@ export function ShareSheet({
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(
-        buildCopyMessage(session, url, { isHost }),
+        buildCopyMessage(session, url, { isHost, state }),
       );
       toast.success(isHost ? "Host invite copied" : "Invitation copied", {
         description: isHost
@@ -809,7 +809,7 @@ export function ShareSheet({
         share?: (data: ShareData & { files?: File[] }) => Promise<void>;
       };
       if (nav.canShare?.({ files: [file] }) && nav.share) {
-        const caption = buildWhatsAppCaption(session, url, {
+        const caption = buildWhatsAppCaption(session, url, { state,
           isHost,
           posterAttached: true,
         });
@@ -828,7 +828,7 @@ export function ShareSheet({
         a.download = `ilwir-${session.id}.png`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(dlUrl), 1000);
-        const caption = buildWhatsAppCaption(session, url, {
+        const caption = buildWhatsAppCaption(session, url, { state,
           isHost,
           posterAttached: true,
         });
@@ -851,7 +851,7 @@ export function ShareSheet({
       }
       console.error("[share.poster]", e);
       // Last resort: text-only caption (no poster) — still opens WhatsApp.
-      const caption = buildWhatsAppCaption(session, url, {
+      const caption = buildWhatsAppCaption(session, url, { state,
         isHost,
         posterAttached: false,
       });
