@@ -911,7 +911,7 @@ export function PremiumSessionMap(props: Props) {
         <div className={`mt-3 overflow-hidden rounded-2xl border ${t.ring} bg-gradient-to-br from-black/40 via-card to-card p-3.5 shadow-[0_20px_50px_-30px_rgba(16,185,129,0.4)]`}>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className={`grid h-7 w-7 place-items-center rounded-full ${t.chip} border`}>
+              <span className={`grid h-7 w-7 place-items-center rounded-full ${t.chip} border ${wxAnimClass}`}>
                 {wxKind ? <WeatherGlyph kind={wxKind} className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
               </span>
               <div>
