@@ -189,16 +189,28 @@ export function VenuePickerSheet({
     enabled: open && !!sportId && shouldSearchWeb,
     staleTime: 60 * 1000,
   });
-  const webResults: WebVenueResult[] = (webData?.results ?? []).filter(
-    (w) =>
-      !venues.some(
-        (v) =>
-          v.lat != null &&
-          v.lng != null &&
-          Math.abs(v.lat - w.lat) < 0.0005 &&
-          Math.abs(v.lng - w.lng) < 0.0005,
-      ),
-  );
+  const webResults: WebVenueResultWithDistance[] = useMemo(() => {
+    const filtered = (webData?.results ?? []).filter(
+      (w) =>
+        !venues.some(
+          (v) =>
+            v.lat != null &&
+            v.lng != null &&
+            Math.abs(v.lat - w.lat) < 0.0005 &&
+            Math.abs(v.lng - w.lng) < 0.0005,
+        ),
+    );
+    const withDistance: WebVenueResultWithDistance[] = filtered.map((w) => ({
+      ...w,
+      distance_km: geo ? haversineKm(geo, { lat: w.lat, lng: w.lng }) : null,
+    }));
+    if (geo) {
+      withDistance.sort(
+        (a, b) => (a.distance_km ?? Infinity) - (b.distance_km ?? Infinity),
+      );
+    }
+    return withDistance;
+  }, [webData, venues, geo]);
 
   function commit(v: SelectedVenue) {
     onSelect(v);
@@ -234,26 +246,41 @@ export function VenuePickerSheet({
     });
   }
 
-  async function pickWebResult(w: WebVenueResult) {
+  // Step 1: tapping a web result opens the "edit before saving" panel.
+  function startEditWeb(w: WebVenueResultWithDistance) {
+    setEditingWeb(w);
+  }
+
+  // Step 2: user confirms — save with edited fields + stored maps_link.
+  async function confirmSaveWeb(edited: {
+    name: string;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    lat: number;
+    lng: number;
+    maps_link: string;
+  }) {
     if (!sportId) {
       toast.error("Pick a sport first");
       return;
     }
-    setWebSaving(w.place_id);
+    setWebSaving(true);
     try {
       const res = await addHost({
         data: {
-          name: w.name,
-          address: w.address,
-          city: w.city,
-          state: w.state,
-          lat: w.lat,
-          lng: w.lng,
-          maps_link: null,
+          name: edited.name,
+          address: edited.address,
+          city: edited.city,
+          state: edited.state,
+          lat: edited.lat,
+          lng: edited.lng,
+          maps_link: edited.maps_link || null,
           sportId,
         },
       });
       const v = res.venue as any;
+      setEditingWeb(null);
       commit({
         id: v.id,
         name: v.name,
@@ -266,7 +293,7 @@ export function VenuePickerSheet({
     } catch (e: any) {
       toast.error(e?.message || "Could not save this venue");
     } finally {
-      setWebSaving(null);
+      setWebSaving(false);
     }
   }
 
