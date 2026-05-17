@@ -322,8 +322,6 @@ function RecapPage() {
           );
         })}
 
-        {/* eslint-disable-next-line @typescript-eslint/no-unused-vars */}
-        {void mvpUserIds && null}
 
         {/* Session summary */}
         {s && (
