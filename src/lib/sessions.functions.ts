@@ -531,6 +531,69 @@ function haversine(lat1: number, lng1: number, lat2: number, lng2: number) {
   return Math.round(2 * R * Math.asin(Math.sqrt(a)) * 10) / 10;
 }
 
+// ===== Sport-specific settings (host-editable) =====
+
+const SportSettingsInput = z.object({
+  id: z.string().uuid(),
+  sport_settings: z
+    .record(
+      z.string().min(1).max(48).regex(/^[a-z0-9_]+$/i),
+      z.union([
+        z.string().max(48),
+        z.boolean(),
+        z.array(z.string().max(48)).max(16),
+      ]),
+    )
+    .default({}),
+});
+
+/**
+ * Host-only: replace the session's sport_settings jsonb. Sanitized + validated
+ * against SPORT_SETTINGS so we never persist invalid combinations. Used by
+ * the Settings edit screen at /sessions_/$sessionId/settings.
+ */
+export const updateSessionSportSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof SportSettingsInput>) => SportSettingsInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+
+    const { data: sess, error: sErr } = await supabase
+      .from("sessions")
+      .select("id, host_id, sport_id")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (sErr) throw new Error(sErr.message);
+    if (!sess) throw new Error("Session not found");
+    if (sess.host_id !== userId) throw new Error("Only the host can edit settings");
+
+    let sportName: string | null = null;
+    if (sess.sport_id) {
+      const { data: sportRow } = await supabase
+        .from("sports")
+        .select("name")
+        .eq("id", sess.sport_id)
+        .maybeSingle();
+      sportName = sportRow?.name ?? null;
+    }
+
+    const errors = validateSportSettings(sportName, data.sport_settings);
+    if (Object.keys(errors).length) {
+      throw new Error(
+        "Invalid sport settings: " + Object.values(errors).join("; "),
+      );
+    }
+    const cleaned = sanitizeSportSettings(sportName, data.sport_settings);
+
+    const { error } = await supabase
+      .from("sessions")
+      .update({ sport_settings: cleaned })
+      .eq("id", data.id)
+      .eq("host_id", userId);
+    if (error) throw new Error(error.message);
+    return { ok: true, sport_settings: cleaned };
+  });
+
 // ===== Privacy & Invite management =====
 
 const PrivacyInput = z.object({
