@@ -10,6 +10,14 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    // Restore scroll keyed by pathname instead of history entry — so tapping
+    // a bottom-tab pill returns you to the exact scroll position you left,
+    // even though it creates a fresh history entry. Combined with the warm
+    // query cache (2-min stale / 30-min gc, no refetch-on-mount) this gives
+    // the felt experience of true tab keep-alive: instant content + your
+    // place restored, without the risk of bypassing route-tied hooks like
+    // Route.useSearch().
+    getScrollRestorationKey: (location) => location.pathname,
     // Preload route code + data on hover/touchstart for instant transitions.
     defaultPreload: "intent",
     defaultPreloadDelay: 30,
