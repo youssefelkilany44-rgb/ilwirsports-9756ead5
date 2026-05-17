@@ -33,6 +33,7 @@ import {
   reconcileAttendance,
   getAttendanceAuditLog,
 } from "@/lib/host-ops.functions";
+import { HostMvpPicker } from "@/components/sessions/HostMvpPicker";
 
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
   beforeLoad: async ({ params }) => {
@@ -89,7 +90,7 @@ function HostDashboard() {
     enabled: !hostAccessError,
   });
 
-  const [tab, setTab] = useState<"overview" | "people" | "xp" | "polls">(
+  const [tab, setTab] = useState<"overview" | "people" | "mvp" | "xp" | "polls">(
     "overview",
   );
 
@@ -194,6 +195,7 @@ function HostDashboard() {
           [
             ["overview", "Overview"],
             ["people", "Participants"],
+            ["mvp", "MVP"],
             ["xp", "XP Feed"],
             ["polls", "Polls"],
           ] as const
@@ -224,6 +226,13 @@ function HostDashboard() {
             <Overview data={data} sessionId={sessionId} />
           )}
           {tab === "people" && <People data={data} />}
+          {tab === "mvp" && (
+            <HostMvpPicker
+              sessionId={sessionId}
+              sessionStatus={data.session?.status}
+              sessionStartAt={data.session?.start_at}
+            />
+          )}
           {tab === "xp" && <XpFeed feed={data.xpFeed} />}
           {tab === "polls" && (
             <Polls sessionId={sessionId} polls={data.polls} />
