@@ -29,18 +29,22 @@ export function buildIcs(args: {
 }) {
   const start = args.start;
   const end = args.end ?? new Date(args.start.getTime() + 90 * 60 * 1000);
-  const dt = (d: Date) =>
-    args.tzid ? `;TZID=${args.tzid}:${fmtLocal(d, args.tzid)}` : `:${fmt(d)}`;
+  // Anchor in UTC (Z form) — universally honored by Google/Apple/Outlook,
+  // each viewer sees it in their own local zone. We additionally publish the
+  // author's IANA zone via X-WR-TIMEZONE so calendars that respect it (Google,
+  // Apple) label the event with the original zone.
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//ILWIR Sports//EN",
     "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    args.tzid ? `X-WR-TIMEZONE:${args.tzid}` : "",
     "BEGIN:VEVENT",
     `UID:${args.uid}@ilwir`,
     `DTSTAMP:${fmt(new Date())}`,
-    `DTSTART${dt(start)}`,
-    `DTEND${dt(end)}`,
+    `DTSTART:${fmt(start)}`,
+    `DTEND:${fmt(end)}`,
     `SUMMARY:${escapeIcs(args.title)}`,
     args.description ? `DESCRIPTION:${escapeIcs(args.description)}` : "",
     args.location ? `LOCATION:${escapeIcs(args.location)}` : "",
@@ -53,7 +57,20 @@ export function buildIcs(args: {
     "END:VEVENT",
     "END:VCALENDAR",
   ].filter(Boolean);
-  return lines.join("\r\n");
+  // RFC 5545 line folding: any line >75 octets must be folded with CRLF + space.
+  return lines.map(foldIcsLine).join("\r\n");
+}
+
+function foldIcsLine(line: string): string {
+  if (line.length <= 75) return line;
+  const out: string[] = [];
+  let i = 0;
+  while (i < line.length) {
+    const chunk = i === 0 ? line.slice(0, 75) : line.slice(i, i + 74);
+    out.push(i === 0 ? chunk : " " + chunk);
+    i += i === 0 ? 75 : 74;
+  }
+  return out.join("\r\n");
 }
 
 function fmtLocal(d: Date, tzid: string) {

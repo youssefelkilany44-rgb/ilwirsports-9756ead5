@@ -158,6 +158,40 @@ function buildCopyMessage(
  * Pure 2D canvas. No deps. Produces a 1080×1350 PNG (story aspect) —
  * ideal for WhatsApp status and IG-style sharing.
  */
+/* Required-fields validator: produces a poster-ready, fully-typed view of
+ * the session where every visible field has a safe fallback. Guarantees the
+ * canvas can render without conditional gaps. */
+function validateForPoster(session: SessionLite, joinedCount: number) {
+  const sport = (session.sports?.name ?? "Session").trim() || "Session";
+  const title = (session.title ?? "").trim() || "ILWIR Session";
+  const venueName = session.venue_name?.trim() || null;
+  const venueAddr = session.venue_address?.trim() || null;
+  const venueLine = venueName ?? venueAddr ?? "Venue TBA";
+  const capacity = Math.max(0, session.capacity ?? 0);
+  const joined = Math.max(0, joinedCount);
+  const slotsLeft = capacity > 0 ? Math.max(0, capacity - joined) : 0;
+  const hostName = session.host?.display_name?.trim() || "ILWIR Host";
+  const skill = (session.skill_level ?? session.min_skill)?.toString().trim() || null;
+  const tags = (session.tags ?? [])
+    .filter((t): t is string => !!t && typeof t === "string")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  return {
+    title,
+    sport,
+    venueName,
+    venueAddr,
+    venueLine,
+    capacity,
+    joined,
+    slotsLeft,
+    hostName,
+    skill,
+    tags,
+    photographer: !!session.photographer,
+  };
+}
+
 async function renderPoster(
   session: SessionLite,
   url: string,
@@ -172,16 +206,8 @@ async function renderPoster(
   const palette = sportPalette(session.sports?.name);
   const when = fmtWhen(session.start_at);
   const emoji = sportEmoji(session.sports?.name);
-  const venueName = session.venue_name ?? null;
-  const venueAddr = session.venue_address ?? null;
-  const venueLine = venueName ?? venueAddr ?? "Venue TBA";
-  const sport = session.sports?.name ?? "Session";
-  const capacity = session.capacity ?? 0;
-  const slotsLeft = Math.max(0, capacity - joinedCount);
-  const hostName = session.host?.display_name ?? "ILWIR Host";
-  const skill = session.skill_level ?? session.min_skill ?? null;
-  const tags = (session.tags ?? []).filter(Boolean).slice(0, 4);
-  const photographer = !!session.photographer;
+  const v = validateForPoster(session, joinedCount);
+  const { title, sport, venueName, venueAddr, venueLine, capacity, joined, slotsLeft, hostName, skill, tags, photographer } = v;
   const tagline = pick(SPORT_TAGLINES[palette.mood]);
   const pillars = pick(PILLARS);
 
@@ -290,24 +316,63 @@ async function renderPoster(
   g.font = "110px serif";
   g.fillText(emoji, cardX + 44, cardY + 220);
 
-  /* ── Title (wrap to 2 lines) ─────────────────────────────────────── */
+  /* ── Title — auto-shrink to fit, wrap up to 2 lines ───────────────── */
   g.fillStyle = "#FFFFFF";
-  g.font = "800 70px 'Space Grotesk', system-ui, sans-serif";
-  wrapText(g, session.title, cardX + 44, cardY + 320, cardW - 88, 80, 2);
+  const titleMaxW = cardW - 88;
+  let titleFont = 70;
+  // Shrink font (70→44px) until first word fits, then wrap to 2 lines.
+  while (titleFont > 44) {
+    g.font = `800 ${titleFont}px 'Space Grotesk', system-ui, sans-serif`;
+    const longest = title
+      .split(" ")
+      .reduce((m, w) => Math.max(m, g.measureText(w).width), 0);
+    if (longest <= titleMaxW) break;
+    titleFont -= 4;
+  }
+  g.font = `800 ${titleFont}px 'Space Grotesk', system-ui, sans-serif`;
+  wrapText(g, title, cardX + 44, cardY + 320, titleMaxW, titleFont + 10, 2);
 
-  /* ── Sport + tag chips ───────────────────────────────────────────── */
+  /* ── Sport + tag chips (multi-row, with overflow indicator) ──────── */
   g.fillStyle = hexA(palette.glow, 0.95);
   g.font = "700 26px 'Space Grotesk', sans-serif";
   g.fillText(sport.toUpperCase(), cardX + 44, cardY + 500);
 
   if (tags.length) {
-    let cx = cardX + 44;
-    const cy = cardY + 530;
+    const startX = cardX + 44;
+    const maxX = cardX + cardW - 44;
+    let cx = startX;
+    let cy = cardY + 530;
+    const chipH = 32;
+    const rowGap = 8;
+    const maxRows = 2;
+    let row = 0;
     g.font = "600 18px 'Space Grotesk', sans-serif";
-    for (const t of tags) {
-      const label = `#${t}`;
-      const tw = g.measureText(label).width + 24;
-      roundRect(g, cx, cy, tw, 32, 16);
+    for (let i = 0; i < tags.length; i++) {
+      const label = `#${tags[i]}`;
+      const tw = Math.min(g.measureText(label).width + 24, maxX - startX);
+      // Wrap to next row if it would overflow
+      if (cx + tw > maxX) {
+        row++;
+        if (row >= maxRows) {
+          // Render overflow badge "+N" on the last visible row
+          const remaining = tags.length - i;
+          if (remaining > 0) {
+            const badge = `+${remaining}`;
+            const bw = g.measureText(badge).width + 20;
+            if (cx + bw <= maxX) {
+              roundRect(g, cx, cy, bw, chipH, 16);
+              g.fillStyle = hexA(palette.glow, 0.18);
+              g.fill();
+              g.fillStyle = hexA(palette.glow, 0.95);
+              g.fillText(badge, cx + 10, cy + 22);
+            }
+          }
+          break;
+        }
+        cx = startX;
+        cy += chipH + rowGap;
+      }
+      roundRect(g, cx, cy, tw, chipH, 16);
       g.fillStyle = hexA(palette.accent, 0.14);
       g.fill();
       g.strokeStyle = hexA(palette.accent, 0.4);
@@ -316,7 +381,6 @@ async function renderPoster(
       g.fillStyle = hexA(palette.glow, 0.9);
       g.fillText(label, cx + 12, cy + 22);
       cx += tw + 8;
-      if (cx > cardX + cardW - 80) break;
     }
   }
 
@@ -325,12 +389,14 @@ async function renderPoster(
   const rowH = 64;
   drawInfoRow(g, "📅", `${when.day} • ${when.date}`, cardX + 44, rowY + rowH * 0, palette);
   drawInfoRow(g, "🕒", when.time, cardX + 44, rowY + rowH * 1, palette);
-  // Venue: name on top, address smaller below if both exist
-  drawInfoRow(g, "📍", venueLine, cardX + 44, rowY + rowH * 2, palette);
+  // Venue: name (truncated to fit) on top, address wrapped to 2 lines below.
+  const venueMaxW = cardW - 88 - 60; // minus icon column
+  drawInfoRow(g, "📍", fitText(g, venueLine, venueMaxW, 32, "500 32px 'Space Grotesk', sans-serif"), cardX + 44, rowY + rowH * 2, palette);
   if (venueName && venueAddr && venueAddr !== venueName) {
     g.fillStyle = "rgba(255,255,255,0.55)";
     g.font = "500 20px 'Space Grotesk', sans-serif";
-    g.fillText(truncate(venueAddr, 52), cardX + 104, rowY + rowH * 2 + 26);
+    // Wrap address to 2 short lines so long addresses don't overflow.
+    wrapText(g, venueAddr, cardX + 104, rowY + rowH * 2 + 26, venueMaxW, 24, 2);
   }
   drawInfoRow(
     g,
@@ -452,6 +518,27 @@ function truncate(s: string, n: number) {
 }
 function capitalize(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+/* Trim text by character with ellipsis until it fits the given pixel width. */
+function fitText(
+  g: CanvasRenderingContext2D,
+  text: string,
+  maxW: number,
+  _fallbackPx: number,
+  font: string,
+): string {
+  const prev = g.font;
+  g.font = font;
+  let s = text;
+  if (g.measureText(s).width <= maxW) {
+    g.font = prev;
+    return s;
+  }
+  while (s.length > 1 && g.measureText(s + "…").width > maxW) {
+    s = s.slice(0, -1);
+  }
+  g.font = prev;
+  return s + "…";
 }
 
 /* ── Canvas helpers ────────────────────────────────────────────────── */
@@ -659,7 +746,6 @@ export function ShareSheet({
 
   const handleWhatsApp = async () => {
     setCrafting(true);
-    let posterAttached = false;
     try {
       const blob = await renderPoster(session, url, joinedCount);
       const file = new File([blob], `ilwir-${session.id}.png`, {
@@ -671,7 +757,6 @@ export function ShareSheet({
         share?: (data: ShareData & { files?: File[] }) => Promise<void>;
       };
       if (nav.canShare?.({ files: [file] }) && nav.share) {
-        posterAttached = true;
         const caption = buildWhatsAppCaption(session, url, {
           isHost,
           posterAttached: true,
@@ -691,7 +776,6 @@ export function ShareSheet({
         a.download = `ilwir-${session.id}.png`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(dlUrl), 1000);
-        posterAttached = true;
         const caption = buildWhatsAppCaption(session, url, {
           isHost,
           posterAttached: true,
@@ -706,6 +790,13 @@ export function ShareSheet({
         });
       }
     } catch (e) {
+      // User cancelled the native share sheet — close overlay silently, no fallback.
+      const isAbort =
+        e instanceof DOMException && (e.name === "AbortError" || e.name === "NotAllowedError");
+      if (isAbort) {
+        setCrafting(false);
+        return;
+      }
       console.error("[share.poster]", e);
       // Last resort: text-only caption (no poster) — still opens WhatsApp.
       const caption = buildWhatsAppCaption(session, url, {
@@ -721,6 +812,7 @@ export function ShareSheet({
         description: "Couldn't render poster — caption ready to send.",
       });
     } finally {
+      // Always tear down the crafting overlay immediately, success or failure.
       setCrafting(false);
     }
   };
