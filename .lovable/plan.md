@@ -1,104 +1,85 @@
-## Scope
+# Create Session — Full Architecture Rebuild
 
-Nine related improvements to attendance scanning, split into backend (audit log, realtime, CSV, bulk), scanner UX, and host UI on the session detail page.
+Rebuild `/sessions/new` into a single premium 5-step flow where every sport shares the same chassis and only the Step 3 module swaps. Football/Futsal logic stays as the gold standard and gets adapted (not removed).
 
-## 1. Scan audit log (admin-visible)
+## The 5 Universal Steps
 
-- New table `public.scan_audit_log`:
-  - `id`, `created_at`
-  - `session_id` (fk sessions)
-  - `scanner_id` (uuid — host who scanned, nullable for client-side reasons)
-  - `participant_id` (nullable)
-  - `reason` text — one of: `ok`, `already`, `invalid_qr`, `wrong_session`, `not_host`, `not_found`, `not_unlocked`, `session_cancelled`, `session_ended`, `permission_denied`, `camera_unavailable`, `decode_timeout`, `bulk_ok`, `bulk_failed`
-  - `source` text — `camera`, `manual`, `bulk`
-  - `payload_excerpt` text (first 80 chars only, never full sensitive token)
-  - `message` text
-- RLS: insert allowed to authenticated users for sessions they host OR via SECURITY DEFINER server fn (we'll use the server fn route). Select restricted to session host and staff (`is_staff`).
-- New server fn `logScanAttempt` (in `attendance.functions.ts`) — used by client-side classified failures (permission_denied, camera_unavailable, decode_timeout) and bulk operations.
-- `scanAttendance` and `lookupParticipantForScan` already on the server: extend them to insert audit rows on every code path (success, already, all failure reasons).
+```
+1. Basics            sport · title · description · cover · region · host visibility
+2. Format            player count · match format · team style · scoring · rounds
+3. Sport Settings    ONLY this step varies per sport (modular renderer)
+4. Community & Access  payment · visibility · skill · gender · recurrence · QR · approval · photographer · attendance
+5. Review            cinematic glass summary + AI encouragement + Five Pillars
+```
 
-## 2. Realtime: scanner auto-closes on cancel/complete
+Venue moves up into Basics. All universal toggles (visibility, payment, QR, gender, skill, recurrence, approval, photographer, attendance) move out of sport panels into Step 4 — no duplicates anywhere.
 
-- Enable realtime for `sessions` table (publication `supabase_realtime`).
-- In `sessions_.$sessionId.scan.tsx`:
-  - Subscribe to `postgres_changes` on `sessions` filtered by `id=eq.{sessionId}`.
-  - On `status=cancelled` or `status=completed`, set `sessionState` to locked, call `stop()`, push history entry, toast.
-- Also poll `end_at` via a 60s ticker so end-of-window also closes the scanner client-side.
+## Sport Settings Engine (Step 3)
 
-## 3. Realtime: live check-in count on scan page
+Extend `src/lib/sport-settings.ts` so each sport entry contains:
 
-- Subscribe to `session_participants` filtered by `session_id=eq.{sessionId}`.
-- Maintain `checkedInCount` and `rosterCount` derived from initial fetch + delta events.
-- Render a sticky counter chip in the scanner header (e.g. `12 / 24 checked in`).
+- `groups` (already exists) — chips/toggles schema
+- `formatGroups` — Step 2 sport-specific format fields (player count range, match format, team style, scoring, rounds)
+- `motionProfile` — `{ accent, glow, signature }` (football=speed glow, cycling=trails, badminton=shuttle streak, basketball=pulse, hiking=mist, tennis=impact flash, …)
+- `atmosphereProfile` — backdrop tone
+- `aiHelper` — smart defaults + suggestion text
+- `hostTips` — beginner guidance strings
+- `encouragement` — pillar quotes (already exists)
 
-## 4. Manual entry UI: lifecycle + permission states
+Football/Futsal additions (kept advanced): AI balancing, substitute management, prayer break, hydration reminder, fair-play tracking, team chemistry indicator. Each sport gets its full settings list from the request (badminton shuttle type, basketball shot clock, cycling hydration stops, hiking weather warnings, etc.).
 
-- In the manual entry form (already in scan page), disable the input + submit when:
-  - `scanLocked` (cancelled/ended), OR
-  - `error.reason === "permission_denied"` AND the user has not started typing yet (still allow manual fallback — actually keep manual ENABLED on permission denied; that's the whole point). Final rule:
-    - Disable manual on `scanLocked` only.
-    - Show explicit banner inside the form for `permission_denied` explaining manual entry is the fallback.
-- Add inline "Session cancelled" / "Session ended" banner above the manual form when `scanLocked`.
+## Visual System (shared by every sport)
 
-## 5. "Already checked in" UI differentiation
+One set of primitives so no sport feels "separate":
 
-- History entries already use `reason="already"` with gold styling. Strengthen it:
-  - Distinct chip label `RE-SCAN` vs `NEW CHECK-IN`.
-  - Different toast variant (info vs success).
-  - Add a small badge in `XpCelebration` skipped path (already skipped — keep).
-  - In the attendance panel on the detail page (below), show "first scanned at" timestamp from `session_participants.attended_at` (we'll add this column).
+- `StepShell` — header, progress, sticky action bar
+- `SettingsSection` — card style, padding, hairline border, glow
+- `SettingPill` / `SettingToggle` / `SettingStepper` — uniform chip height + motion
+- `SportAccent` — only accent color + icon + motion signature change per sport
+- Reduced-motion aware via existing `useMotionPreference()`
 
-## 6. Attendance history panel on session detail
+Tokens already in `src/styles.css` (emerald, gold, depth shadows). No new colors — only per-sport accent mapping already in `SPORT_META.tone`.
 
-- Add column `session_participants.attended_at timestamptz` (set when status transitions to attended in `scanAttendance`).
-- New server fn `listAttendance(session_id)` returning rows of `{ participant_id, user_id, display_name, username, avatar_url, attended_at, reference_id }` ordered by `attended_at desc`. Host-only.
-- New component `<AttendancePanel />` on `src/routes/sessions.$sessionId.tsx` (host-only block) showing count, list with avatar + name + time + ref, refresh button. Realtime-subscribed.
+## Premium Review (Step 5)
 
-## 7. CSV export
+New `ReviewScene` component:
+- Glass panel stack with emerald → gold gradient frame
+- Animated sport icon using the sport's motionProfile
+- Energy meter (capacity fill + intensity)
+- AI-generated encouragement line (deterministic hash, no flicker)
+- Five Pillars reminder strip
+- Venue mini-map, player capacity preview, payment summary
 
-- Server fn `exportAttendanceCsv(session_id)` returns `{ filename, csv }` for host only.
-- CSV columns: `reference_id,display_name,username,user_id,attended_at_iso,status`.
-- Client triggers a Blob download.
-- "Export CSV" button in the AttendancePanel.
+## File Plan
 
-## 8. Bulk check-in
+New:
+- `src/components/sessions/create/StepShell.tsx`
+- `src/components/sessions/create/SettingsSection.tsx` (+ Pill/Toggle/Stepper primitives)
+- `src/components/sessions/create/BasicsStep.tsx`
+- `src/components/sessions/create/FormatStep.tsx`
+- `src/components/sessions/create/SportSettingsStep.tsx` (wraps existing `SportSettingsPanel`)
+- `src/components/sessions/create/CommunityStep.tsx`
+- `src/components/sessions/create/ReviewStep.tsx`
+- `src/components/sessions/create/SportAccent.tsx` (motion signatures)
+- `src/lib/sport-motion.ts` (motion profile registry)
 
-- New section in the scan page below manual entry: "Bulk paste" textarea.
-- Accept newline/comma/semicolon-separated payloads (URLs or UUIDs).
-- New server fn `scanAttendanceBulk(session_id, payloads[])` — array max 200, dedupes, calls same internal logic per item, returns array of `{payload, reason, name?}`.
-- UI shows progress, summary chips (ok / already / failed counts), per-row results, and pushes each into history.
+Edited:
+- `src/lib/sport-settings.ts` — add `formatGroups`, `hostTips`; expand per-sport coverage to match the brief (basketball foul tracking, badminton rotation queue, hiking weather warning, etc.)
+- `src/components/sessions/SportSettingsPanel.tsx` — strip duplicate universal controls if any remain; keep visual shell
+- `src/routes/sessions.new.tsx` — replace the current mixed wizard body with the new 5-step orchestrator; keep all existing server-side wiring (`createSession`, sanitizers, QR validators, sport_settings persistence)
+- `src/routes/sessions_.$sessionId.settings.tsx` — reuse the new `SportSettingsStep` so edit flow matches create flow
 
-## 9. Improved error / permission UX & decode timeout
+Untouched: server functions, DB schema, sport_settings jsonb column, validators, venue picker (already premium), Lovable Cloud wiring.
 
-- Already classified `permission_denied` / `camera_unavailable`. Add:
-  - `decode_timeout` reason: if no successful decode within 20s of `start()` and at least one frame seen, show a banner "Having trouble reading the code — try moving closer or use manual entry". Reset timer on every decode.
-  - Replace `e?.message` raw fallback with friendly copy.
-  - Add a "How to enable camera" expandable hint inside the permission_denied banner (Chrome/Safari/Firefox quick steps).
-  - Log `permission_denied`, `camera_unavailable`, `decode_timeout` to scan_audit_log via `logScanAttempt`.
+## Non-goals
 
-## Technical notes
+- No DB migration (schema already supports `sport_settings` jsonb)
+- No changes to venue search (already shipped)
+- No changes to auth, payments, QR backend
+- No new dependencies
 
-- All new server fns use `requireSupabaseAuth` and host-ownership check.
-- Realtime: add tables to `supabase_realtime` publication: `sessions`, `session_participants`.
-- Migrations:
-  1. `create table public.scan_audit_log` with RLS + indexes on `(session_id, created_at desc)`.
-  2. `alter table public.session_participants add column attended_at timestamptz;` + backfill where `status='attended'` to `updated_at`.
-  3. `alter publication supabase_realtime add table public.sessions, public.session_participants;` (idempotent — wrap in DO block to ignore "already member").
-- `scanAttendance` sets `attended_at = now()` when transitioning.
-- CSV escaping: wrap fields with `"` and double internal `"`.
-- Bulk endpoint enforces per-item validation reusing `scanAttendance` internals (extract into private helper to avoid double-logging audit rows for ok cases).
-- Files touched:
-  - `src/lib/attendance.functions.ts` (extend + new fns)
-  - `src/routes/sessions_.$sessionId.scan.tsx` (realtime, bulk, decode timeout, hints)
-  - `src/routes/sessions.$sessionId.tsx` (mount AttendancePanel for host)
-  - `src/components/sessions/AttendancePanel.tsx` (new)
-  - `src/components/sessions/ScanAuditPanel.tsx` (new — admin/host view; mounted below AttendancePanel for host)
-  - Migration file under `supabase/migrations/`.
+## Risks & mitigations
 
-## Out of scope
-
-- Sending notifications to checked-in users (already happens elsewhere).
-- Offline-queue support for the scanner.
-- Multi-host moderator support (still single host).
-
-Reply "go" to proceed, or call out which sections to drop/reorder.
+- Big diff to `sessions.new.tsx` (1774 lines): break into the smaller step components above so the route file shrinks to an orchestrator.
+- Sport accent motion must respect `useMotionPreference()` — every new animated surface goes through that hook.
+- Football/Futsal advanced features stay in their existing schema entries; only additive groups are appended.
