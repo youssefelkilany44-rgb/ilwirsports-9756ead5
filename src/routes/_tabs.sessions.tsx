@@ -757,6 +757,8 @@ function SessionsPage() {
       </div>
 
       <SessionsCreateFab hidden={filterSheetOpen || displayList.length === 0} />
+
+      <SponsorDock variant="compact" />
     </div>
   );
 }
