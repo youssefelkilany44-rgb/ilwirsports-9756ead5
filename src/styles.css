@@ -78,6 +78,11 @@
   );
   --fab-clearance: calc(var(--fab-size) + var(--fab-gap) + var(--fab-content-gap));
 
+  /* On-screen keyboard height in CSS px. Updated at runtime by
+     useKeyboardInset (mounted in __root). Sticky bars, FABs, and
+     SafeScrollPadding all add this so focused inputs are never covered. */
+  --kb-inset: 0px;
+
   /* Soft top shadow used by sticky action bars so they float above the
      tabs without looking heavy. Tuned for both light and dark backgrounds. */
   --action-bar-shadow: 0 -8px 24px -16px color-mix(in oklab, black 70%, transparent),
