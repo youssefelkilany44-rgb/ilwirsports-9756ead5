@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
+import { useIsScrolling } from "@/hooks/use-is-scrolling";
 
 /**
  * 5 Pillars of ILWIR — cinematic 3D metallic typography that floats
