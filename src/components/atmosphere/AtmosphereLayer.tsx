@@ -84,7 +84,7 @@ export function AtmosphereLayer() {
         className="absolute -bottom-[12%] -right-[10%] h-[50vmin] w-[50vmin] rounded-full"
         style={{
           background: `radial-gradient(circle at center, ${accentB}, transparent 70%)`,
-          filter: "blur(50px)",
+          filter: "blur(28px)",
           willChange: "transform, opacity",
         }}
         animate={{ x: [0, -30, 20, 0], y: [0, -20, 10, 0], opacity: [0.5, 0.8, 0.55, 0.5] }}
