@@ -559,6 +559,36 @@ export function VenuePickerSheet({
 
           {sportId && !isLoading && (
             <>
+              {idleMode && favoriteVenues.length > 0 && (
+                <Section title="Favourites" accentIcon={<Star className="h-3 w-3 text-amber-300 fill-amber-300" />}>
+                  {favoriteVenues.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
+              {idleMode && myVenues.length > 0 && (
+                <Section title="My places" accentIcon={<Pin className="h-3 w-3 text-emerald-glow" />}>
+                  {myVenues.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
               {recentsForSport.length > 0 && (
                 <Section title="Recent">
                   {recentsForSport.map((r) => (
@@ -591,6 +621,8 @@ export function VenuePickerSheet({
                       key={v.id}
                       v={v}
                       selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
                       onClick={() => pickRow(v)}
                     />
                   ))}
