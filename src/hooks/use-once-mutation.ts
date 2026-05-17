@@ -32,7 +32,7 @@ export function useOnceMutation<TData, TError, TVariables, TContext>(
   const wrappedFn = React.useCallback(
     async (vars: TVariables) => {
       if (!mutationFn) throw new Error("useOnceMutation: mutationFn required");
-      return mutationFn(vars);
+      return (mutationFn as (v: TVariables) => Promise<TData>)(vars);
     },
     [mutationFn],
   );
@@ -42,7 +42,7 @@ export function useOnceMutation<TData, TError, TVariables, TContext>(
     mutationFn: wrappedFn,
     onSettled: (data, err, vars, ctx) => {
       inflight.delete(key);
-      onSettled?.(data, err, vars, ctx);
+      (onSettled as ((d: TData | undefined, e: TError | null, v: TVariables, c: TContext | undefined) => unknown) | undefined)?.(data, err, vars, ctx);
     },
   });
 
