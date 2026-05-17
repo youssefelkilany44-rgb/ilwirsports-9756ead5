@@ -193,7 +193,8 @@ function SoloSponsor({ sponsor, animate }: { sponsor: SponsorDTO; animate: boole
 
 /* ───────────────────── Marquee (2+ sponsors) ───────────────────── */
 
-const ROTATE_MS = 5200;
+const ROTATE_MS = 6400;
+const FADE_EASE = [0.16, 0.84, 0.32, 1] as const;
 
 function SponsorMarquee({ sponsors, animate }: { sponsors: SponsorDTO[]; animate: boolean }) {
   const [idx, setIdx] = useState(0);
@@ -215,10 +216,10 @@ function SponsorMarquee({ sponsors, animate }: { sponsors: SponsorDTO[]; animate
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={current.id}
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -18 }}
-            transition={{ duration: 0.9, ease: [0.22, 0.61, 0.36, 1] }}
+            initial={{ opacity: 0, y: 14, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -14, scale: 0.985 }}
+            transition={{ duration: 1.1, ease: FADE_EASE }}
             className="flex flex-col items-center"
           >
             <SponsorPlate sponsor={current} size="hero" />
@@ -251,10 +252,13 @@ function SponsorMarquee({ sponsors, animate }: { sponsors: SponsorDTO[]; animate
 
 type PlateSize = "md" | "hero";
 
-// Logo fills ~90% of plate for a commanding, premium presence.
-const plateDims: Record<PlateSize, { wrap: string; logoH: number; pad: string }> = {
-  md: { wrap: "h-[110px] w-[280px]", logoH: 98, pad: "px-2 py-1" },
-  hero: { wrap: "h-[168px] w-[300px]", logoH: 150, pad: "px-2 py-1" },
+// Logo targets ~90% fill. Padding tuned per-variant so non-square logos
+// (wordmarks, tall badges) letterbox cleanly without touching the frame.
+const plateDims: Record<PlateSize, { wrap: string; logoH: number; logoMaxWPct: number; pad: string }> = {
+  // md: slightly tighter side padding, more vertical breathing for wordmarks
+  md: { wrap: "h-[110px] w-full max-w-[280px]", logoH: 96, logoMaxWPct: 92, pad: "px-3 py-2" },
+  // hero: generous side padding so wide wordmarks never kiss the gold ring
+  hero: { wrap: "h-[168px] w-full max-w-[300px]", logoH: 148, logoMaxWPct: 90, pad: "px-5 py-3" },
 };
 
 function SponsorPlate({ sponsor, size }: { sponsor: SponsorDTO; size: PlateSize }) {
@@ -305,10 +309,11 @@ function SponsorPlate({ sponsor, size }: { sponsor: SponsorDTO; size: PlateSize 
           loading="lazy"
           surface="sponsor-dock"
           onError={() => setBroken(true)}
-          className="relative h-auto max-h-full w-auto max-w-full object-contain"
+          className="relative block h-auto w-auto object-contain"
           style={{
             backgroundColor: "transparent",
             maxHeight: dims.logoH,
+            maxWidth: `${dims.logoMaxWPct}%`,
             filter:
               "drop-shadow(0 6px 22px rgba(0,0,0,0.6)) drop-shadow(0 0 14px color-mix(in oklab, var(--gold,#d4af37) 18%, transparent)) brightness(1.06) contrast(1.04)",
           }}
