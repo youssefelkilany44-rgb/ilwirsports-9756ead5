@@ -375,14 +375,47 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {recentsForSport.length === 0 && popular.length === 0 && all.length === 0 && (
+              {recentsForSport.length === 0 && popular.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && (
                 <EmptyState
                   icon={<MapPin className="h-5 w-5 text-emerald-core" />}
                   title="No venues match that yet"
-                  hint="Try a different city, or add the venue manually below."
+                  hint={debouncedQ.length >= 2 ? "Searching the web…" : "Try typing a venue name, city, or area."}
                 />
               )}
             </>
+          )}
+
+          {/* Web results — Google-style search beyond our DB */}
+          {sportId && shouldSearchWeb && (
+            <div className="mt-4">
+              <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
+                <Globe className="h-3 w-3 text-sky-300" />
+                From the web
+                {webLoading && <Loader2 className="h-3 w-3 animate-spin ml-1" />}
+              </div>
+              {webLoading && webResults.length === 0 ? (
+                <div className="space-y-1.5 px-1">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} className="h-[68px] rounded-2xl bg-white/[0.03] border border-white/5 animate-pulse" />
+                  ))}
+                </div>
+              ) : webResults.length > 0 ? (
+                <div className="space-y-1.5">
+                  {webResults.map((w) => (
+                    <WebResultRow
+                      key={w.place_id}
+                      w={w}
+                      saving={webSaving === w.place_id}
+                      onClick={() => pickWebResult(w)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="px-3 py-2 text-xs text-muted-foreground">
+                  No web matches. Add manually below.
+                </div>
+              )}
+            </div>
           )}
 
           {/* Manual entry */}
