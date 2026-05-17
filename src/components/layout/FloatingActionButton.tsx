@@ -254,6 +254,21 @@ export function FloatingActionButton({
                   // the chunk + loader are already running before the click.
                   router.preloadRoute({ to: to as any }).catch(() => {});
                 }}
+                onClick={(e) => {
+                  // Tap-lock against rapid double-tap navigation. The first
+                  // click navigates normally; further clicks within 800ms are
+                  // swallowed so the host flow can never be opened twice in a
+                  // row and we never queue a duplicate navigation.
+                  const w = window as any;
+                  const last = w.__ilwirFabLastNav ?? 0;
+                  const now = performance.now();
+                  if (now - last < 800) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                  }
+                  w.__ilwirFabLastNav = now;
+                }}
                 aria-label={ariaLabel ?? label}
                 title={ariaLabel ?? label}
                 className="group relative inline-flex items-center overflow-hidden rounded-full bg-gradient-emerald font-display font-bold text-primary-foreground tracking-tight shadow-[0_18px_46px_-14px_color-mix(in_oklab,var(--emerald-core)_70%,transparent),0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_40%,transparent)] transition-[padding,box-shadow] duration-300 ease-[var(--ease-spring)] focus-visible:ring-2 focus-visible:ring-pearl focus-visible:outline-none"
