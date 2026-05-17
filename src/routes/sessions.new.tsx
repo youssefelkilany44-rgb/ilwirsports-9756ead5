@@ -54,6 +54,7 @@ import {
   isSportSettingsValid,
   validateSportSettings,
 } from "@/lib/sport-settings";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 export const Route = createFileRoute("/sessions/new")({
   beforeLoad: async () => {
@@ -161,6 +162,11 @@ function NewSessionPage() {
   const [draftRestored, setDraftRestored] = useState(false);
   const hydratedRef = useRef(false);
   const [form, setForm] = useState<any>(DEFAULT_FORM);
+  // NOTE: `form` is the single source of truth for every step. Step
+  // sub-components are stateless consumers of `form`/`update`, so going
+  // back/forward between steps cannot drop title, venue, sport_settings,
+  // payment QR, etc. Each step remounts on transition for animation, but
+  // its inputs read straight from this parent state.
   const update = (p: Partial<typeof form>) => setForm((f: any) => ({ ...f, ...p }));
 
   // Restore draft on mount
@@ -486,6 +492,19 @@ function NewSessionPage() {
   };
   const back = () => setStep((s) => Math.max(0, s - 1));
 
+  // Premium motion + a11y polish for step transitions.
+  const { reduced } = useMotionPreference();
+  const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  useEffect(() => {
+    // Move keyboard focus to the new step's heading so screen readers
+    // announce the change and tab order restarts at the top of the step.
+    // `preventScroll` keeps the sticky header in place.
+    const id = window.setTimeout(() => {
+      stepHeadingRef.current?.focus({ preventScroll: true });
+    }, reduced ? 0 : 220);
+    return () => window.clearTimeout(id);
+  }, [step, reduced]);
+
   // Prefetch the session detail route as soon as the wizard is ready to submit.
   useEffect(() => {
     if (step === STEPS.length - 1) {
@@ -529,7 +548,14 @@ function NewSessionPage() {
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
             Step {step + 1} of {STEPS.length}
           </p>
-          <h1 className="font-display text-lg font-bold text-pearl">{STEPS[step]}</h1>
+          <h1
+            ref={stepHeadingRef}
+            tabIndex={-1}
+            aria-live="polite"
+            className="font-display text-lg font-bold text-pearl outline-none"
+          >
+            {STEPS[step]}
+          </h1>
         </div>
         {sportMeta && (
           <motion.span
@@ -646,30 +672,49 @@ function NewSessionPage() {
       )}
 
       <div className="relative z-10 px-5 pt-6">
-        <AnimatePresence mode="wait">
-          <motion.div
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.section
             key={step}
-            initial={{ opacity: 0, x: 16 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -16 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="space-y-5"
+            // Disable enter/exit motion entirely under reduced-motion so
+            // there is no flash, slide, or fade — content just appears.
+            initial={reduced ? false : { opacity: 0, y: 10 }}
+            animate={reduced ? undefined : { opacity: 1, y: 0 }}
+            exit={reduced ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+            aria-labelledby={undefined}
+            className={cn(
+              // Consistent dark glass shell shared across every step so
+              // Basics / Format / Sport / Community / Review feel like
+              // one unified surface instead of five separate screens.
+              "relative space-y-5 rounded-3xl border border-border/70 bg-card/55 p-4 backdrop-blur-xl",
+              "shadow-[0_24px_60px_-40px_rgba(0,0,0,0.65)]",
+            )}
           >
-            {step === 0 && (
-              <BasicsStep form={form} update={update} sports={sports ?? []} sportMeta={sportMeta} />
-            )}
-            {step === 1 && <FormatStep form={form} update={update} sportMeta={sportMeta} />}
-            {step === 2 && <SportStep form={form} update={update} />}
-            {step === 3 && <CommunityStep form={form} update={update} />}
-            {step === 4 && (
-              <ReviewStep
-                form={form}
-                sportMeta={sportMeta}
-                tagline={tagline}
-                liveSessionId={liveSessionId}
-              />
-            )}
-          </motion.div>
+            {/* Soft emerald edge glow — steady under reduced-motion. */}
+            <div
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute -inset-px rounded-3xl bg-gradient-to-br from-emerald-core/15 via-transparent to-transparent",
+                reduced ? "opacity-40" : "opacity-60",
+              )}
+            />
+            <div className="relative space-y-5">
+              {step === 0 && (
+                <BasicsStep form={form} update={update} sports={sports ?? []} sportMeta={sportMeta} />
+              )}
+              {step === 1 && <FormatStep form={form} update={update} sportMeta={sportMeta} />}
+              {step === 2 && <SportStep form={form} update={update} />}
+              {step === 3 && <CommunityStep form={form} update={update} />}
+              {step === 4 && (
+                <ReviewStep
+                  form={form}
+                  sportMeta={sportMeta}
+                  tagline={tagline}
+                  liveSessionId={liveSessionId}
+                />
+              )}
+            </div>
+          </motion.section>
         </AnimatePresence>
       </div>
 
