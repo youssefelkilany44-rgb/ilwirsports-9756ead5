@@ -315,7 +315,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       let q = supabase
         .from("sessions")
         .select(
-          "id,title,description,sport_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,qr_token,game_template,min_games_per_team,include_host,gender,play_format,photographer,sports(name,slug)",
+          "id,title,description,sport_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,qr_token,game_template,min_games_per_team,include_host,gender,play_format,photographer,sport_settings,sports(name,slug)",
         )
         .gte("start_at", new Date().toISOString())
         .neq("status", "cancelled")
