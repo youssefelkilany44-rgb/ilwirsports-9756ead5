@@ -519,6 +519,27 @@ function truncate(s: string, n: number) {
 function capitalize(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+/* Trim text by character with ellipsis until it fits the given pixel width. */
+function fitText(
+  g: CanvasRenderingContext2D,
+  text: string,
+  maxW: number,
+  _fallbackPx: number,
+  font: string,
+): string {
+  const prev = g.font;
+  g.font = font;
+  let s = text;
+  if (g.measureText(s).width <= maxW) {
+    g.font = prev;
+    return s;
+  }
+  while (s.length > 1 && g.measureText(s + "…").width > maxW) {
+    s = s.slice(0, -1);
+  }
+  g.font = prev;
+  return s + "…";
+}
 
 /* ── Canvas helpers ────────────────────────────────────────────────── */
 function hexA(hex: string, a: number) {
