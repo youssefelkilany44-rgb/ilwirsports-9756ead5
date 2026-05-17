@@ -66,6 +66,7 @@ export const Route = createFileRoute("/sessions/new")({
 });
 
 const STEPS = ["Basics", "Format", "Sport", "Community", "Review"] as const;
+const STEP_ICONS = [Type, LayoutGrid, Sliders, UsersRound, CheckCircle2] as const;
 const SKILL = ["any", "beginner", "intermediate", "advanced", "pro"] as const;
 const VIS = [
   { v: "public", l: "Public", icon: Globe2, hint: "Anyone can find" },
