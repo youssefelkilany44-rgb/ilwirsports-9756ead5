@@ -75,7 +75,7 @@ export function HostMvpPicker({
     mutationFn: (vars: { user_id: string; reason?: string; ai_suggested?: boolean }) =>
       award({ data: { session_id: sessionId, category, ...vars } }),
     onSuccess: () => {
-      haptic("success");
+      haptic([12, 40, 18]);
       setCelebrate(category);
       window.setTimeout(() => setCelebrate(null), 1800);
       qc.invalidateQueries({ queryKey: ["mvp-awards", sessionId] });
