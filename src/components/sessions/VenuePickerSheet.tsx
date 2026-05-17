@@ -9,20 +9,29 @@ import {
   Globe,
   Loader2,
   MapPin,
+  Pin,
   Plus,
   Search,
   Sparkles,
+  Wand2,
   X,
 } from "lucide-react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
-import { searchVenuesFn, addHostVenueFn, searchWebVenuesFn, type WebVenueResult } from "@/lib/venues.functions";
+import {
+  searchVenuesFn,
+  addHostVenueFn,
+  searchWebVenuesFn,
+  aiSuggestVenuesFn,
+  geocodeQueryFn,
+  type WebVenueResult,
+  type AiVenueSuggestion,
+} from "@/lib/venues.functions";
 import {
   filterVenuesForSport,
   formatDistance,
   getRecentsForSport,
-  haversineKm,
   loadRecentVenues,
   pushRecentVenue,
   rankVenues,
