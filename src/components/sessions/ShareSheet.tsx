@@ -820,8 +820,9 @@ export function ShareSheet({
         });
         toast.success(isHost ? "Host invite shared" : "Invite shared");
       } else {
-        // Desktop fallback: download poster + open WhatsApp web with rich caption.
-        // Use wa.me (canonical short link) — never api.whatsapp.com.
+        // Desktop fallback: download poster + open WhatsApp Web directly.
+        // Avoid wa.me — on desktop it redirects to api.whatsapp.com which is
+        // blocked inside many sandboxed/preview iframes (ERR_BLOCKED_BY_RESPONSE).
         const dlUrl = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = dlUrl;
@@ -833,7 +834,7 @@ export function ShareSheet({
           posterAttached: true,
         });
         window.open(
-          `https://wa.me/?text=${encodeURIComponent(caption)}`,
+          `https://web.whatsapp.com/send?text=${encodeURIComponent(caption)}`,
           "_blank",
           "noopener,noreferrer",
         );
