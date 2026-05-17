@@ -1104,28 +1104,28 @@ function SharePreviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+      <DialogContent className="max-h-[92vh] w-[calc(100vw-1rem)] max-w-3xl gap-3 overflow-y-auto p-4 sm:w-full sm:gap-4 sm:p-6">
+        <DialogHeader className="pr-8">
+          <DialogTitle className="flex items-center gap-2 text-base">
             <Eye className="h-4 w-4 text-emerald" /> Share preview
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-[12px] leading-snug">
             See exactly what gets copied, captioned, and posted — for any
             session lifecycle state.
           </DialogDescription>
         </DialogHeader>
 
         {/* State selector */}
-        <div className="flex items-center gap-2 text-[11px]">
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
           <span className="font-semibold uppercase tracking-[0.18em] text-mist">
             Preview as
           </span>
-          <div className="flex gap-1 rounded-full border border-[var(--hairline-soft)] bg-card/60 p-1">
+          <div className="flex flex-wrap gap-1 rounded-full border border-[var(--hairline-soft)] bg-card/60 p-1">
             {states.map((s) => (
               <button
                 key={s}
                 onClick={() => setPreviewState(s)}
-                className={`rounded-full px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.16em] transition-colors ${
+                className={`rounded-full px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] transition-colors ${
                   previewState === s
                     ? "bg-emerald/15 text-emerald"
                     : "text-mist hover:text-pearl"
@@ -1142,13 +1142,13 @@ function SharePreviewDialog({
           <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-mist">
             Deep link
           </h3>
-          <div className="flex items-center gap-2 overflow-hidden rounded-xl border border-[var(--hairline-soft)] bg-card/60 px-3 py-2">
-            <code className="flex-1 truncate text-xs text-pearl">{url}</code>
+          <div className="flex min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-[var(--hairline-soft)] bg-card/60 px-3 py-2">
+            <code className="min-w-0 flex-1 truncate text-xs text-pearl">{url}</code>
             <button
               onClick={() => handleCopyText("copy", url)}
-              className="rounded-md border border-[var(--hairline-soft)] px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-mist hover:text-pearl"
+              className="shrink-0 rounded-md border border-[var(--hairline-soft)] px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-mist hover:text-pearl"
             >
-              Copy URL
+              Copy
             </button>
           </div>
         </section>
@@ -1251,7 +1251,7 @@ function PreviewBlock({
           )}
         </button>
       </div>
-      <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border border-[var(--hairline-soft)] bg-card/60 p-3 text-[12.5px] leading-relaxed text-pearl">
+      <pre className="max-h-72 w-full overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[var(--hairline-soft)] bg-card/60 p-3 text-[12px] leading-relaxed text-pearl">
         {text}
       </pre>
       {footer && <p className="text-[10.5px] text-mist">{footer}</p>}
