@@ -869,7 +869,11 @@ function BottomSheet({
         ) : (
           <ul className="space-y-2">
             {sessions.map((s) => (
-              <li key={s.id} className="relative">
+              <li
+                key={s.id}
+                className="relative"
+                style={{ contentVisibility: "auto", containIntrinsicSize: "78px" }}
+              >
                 <Link
                   to="/sessions/$sessionId"
                   params={{ sessionId: s.id }}
