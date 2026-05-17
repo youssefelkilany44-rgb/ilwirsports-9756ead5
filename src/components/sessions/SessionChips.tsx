@@ -353,12 +353,14 @@ function ChipList({
                 transition: { duration: 0.22, delay: Math.min(i, 8) * 0.025 },
               }
             : {};
+        const isFmtChip = c.group === "format" && /^\d+v\d+$/i.test(c.label);
         return (
           <Tag
             key={c.key}
             role="listitem"
             data-chip-group={c.group}
             data-chip-key={c.key}
+            data-testid={isFmtChip ? "card-play-format" : undefined}
             className={cn(
               "inline-flex max-w-[180px] items-center gap-1 rounded-full border font-semibold uppercase tracking-[0.18em]",
               pad,
