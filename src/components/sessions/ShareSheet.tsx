@@ -746,7 +746,6 @@ export function ShareSheet({
 
   const handleWhatsApp = async () => {
     setCrafting(true);
-    let posterAttached = false;
     try {
       const blob = await renderPoster(session, url, joinedCount);
       const file = new File([blob], `ilwir-${session.id}.png`, {
