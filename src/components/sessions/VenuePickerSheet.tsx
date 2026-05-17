@@ -139,8 +139,53 @@ export function VenuePickerSheet({
   const search = useServerFn(searchVenuesFn);
   const addHost = useServerFn(addHostVenueFn);
   const searchWeb = useServerFn(searchWebVenuesFn);
+  const listMyVenues = useServerFn(listMyVenuesFn);
+  const listFavoriteVenues = useServerFn(listFavoriteVenuesFn);
+  const toggleFavorite = useServerFn(toggleFavoriteVenueFn);
   const [webSaving, setWebSaving] = useState(false);
   const [editingWeb, setEditingWeb] = useState<WebVenueResultWithDistance | null>(null);
+  const [favIds, setFavIds] = useState<Set<string>>(new Set());
+
+  const { data: myVenuesData } = useQuery({
+    queryKey: ["venues-mine"],
+    queryFn: () => listMyVenues({ data: undefined as any }),
+    enabled: open,
+    staleTime: 60 * 1000,
+  });
+  const { data: favVenuesData, refetch: refetchFavs } = useQuery({
+    queryKey: ["venues-favs"],
+    queryFn: () => listFavoriteVenues({ data: undefined as any }),
+    enabled: open,
+    staleTime: 60 * 1000,
+  });
+  useEffect(() => {
+    const ids = new Set<string>((favVenuesData?.venues ?? []).map((v) => v.id));
+    setFavIds(ids);
+  }, [favVenuesData]);
+
+  async function handleToggleFavorite(v: VenueRow, e: React.MouseEvent) {
+    e.stopPropagation();
+    const isFav = favIds.has(v.id);
+    // optimistic
+    setFavIds((prev) => {
+      const next = new Set(prev);
+      if (isFav) next.delete(v.id); else next.add(v.id);
+      return next;
+    });
+    try {
+      await toggleFavorite({ data: { venueId: v.id, favorite: !isFav } });
+      refetchFavs();
+      track("venues.favorite_toggle", { venue_id: v.id, favorite: !isFav });
+    } catch (err: any) {
+      // rollback
+      setFavIds((prev) => {
+        const next = new Set(prev);
+        if (isFav) next.add(v.id); else next.delete(v.id);
+        return next;
+      });
+      toast.error(err?.message || "Couldn't update favourite");
+    }
+  }
   const { data, isLoading } = useQuery({
     queryKey: ["venues", sportId, debouncedQ, geo?.lat ?? null, geo?.lng ?? null, country ?? null, city ?? null],
     queryFn: () =>
