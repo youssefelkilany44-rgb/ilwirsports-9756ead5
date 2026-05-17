@@ -1145,7 +1145,11 @@ function SessionsList({
               data-index={vi.index}
               ref={rowVirtualizer.measureElement}
               className="absolute inset-x-0 pb-3"
-              style={{ transform: `translateY(${vi.start}px)` }}
+              style={{
+                transform: `translateY(${vi.start}px)`,
+                contentVisibility: "auto",
+                containIntrinsicSize: "240px",
+              }}
             >
               <SessionRow
                 s={s}
