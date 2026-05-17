@@ -138,10 +138,8 @@ const SPORT_MOTION: Record<string, Variants> = {
   "Table Tennis":  { idle: { x: 0 },       hover: { x: [0, -6, 6, -3, 3, 0], transition: { duration: 0.6 } } },
   Running:         { idle: { x: 0 },       hover: { x: [0, 4, 0], transition: { duration: 0.5, repeat: 1 } } },
   Cycling:         { idle: { rotate: 0 },  hover: { rotate: 360, transition: { duration: 1.0, ease: "linear" } } },
-  Swimming:        { idle: { y: 0 },       hover: { y: [0, -3, 3, -2, 0], transition: { duration: 0.9 } } },
   Hiking:          { idle: { rotate: 0 },  hover: { rotate: [0, -10, 10, 0], transition: { duration: 0.8 } } },
   "Gym/Fitness":   { idle: { scale: 1 },   hover: { scale: [1, 1.18, 1], transition: { duration: 0.5, repeat: 1 } } },
-  Esports:         { idle: { rotate: 0 },  hover: { rotate: [0, -8, 8, -4, 0], transition: { duration: 0.6 } } },
 };
 
 import {
