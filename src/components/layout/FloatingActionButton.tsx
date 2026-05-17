@@ -78,14 +78,15 @@ export function FloatingActionButton({
       router.preloadRoute({ to: to as any }).catch(() => {});
     });
     return () => {
-      if ("cancelIdleCallback" in window) {
+      const w = window as any;
+      if (typeof w.cancelIdleCallback === "function") {
         try {
-          (window as any).cancelIdleCallback(id);
+          w.cancelIdleCallback(id);
         } catch {
           /* noop */
         }
       } else {
-        window.clearTimeout(id);
+        w.clearTimeout(id);
       }
     };
   }, [router, to, hidden]);
