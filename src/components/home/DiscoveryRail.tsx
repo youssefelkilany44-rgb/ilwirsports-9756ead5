@@ -39,6 +39,7 @@ export function DiscoveryRail({
 }) {
   const tone = TONE[rail.tone];
   const { reduced } = useMotionPreference();
+  const scrollRef = useHorizontalDragScroll<HTMLDivElement>();
   const count = rail.sessions.length;
 
   return (
