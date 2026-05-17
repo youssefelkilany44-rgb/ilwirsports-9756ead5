@@ -20,14 +20,25 @@ type RawVenue = {
   address: string | null;
   city: string | null;
   state: string | null;
+  country?: string | null;
   lat: number | null;
   lng: number | null;
   indoor: boolean;
   popularity_score: number;
   image_url: string | null;
   source: "seed" | "host";
+  nickname?: string | null;
+  is_private?: boolean | null;
+  photo_url?: string | null;
+  precision?: string | null;
+  area_label?: string | null;
+  created_by?: string | null;
   venue_sports: { sports: { slug: string } | null }[] | null;
 };
+
+const VENUE_COLS =
+  "id,name,slug,address,city,state,country,lat,lng,indoor,popularity_score,image_url,source," +
+  "nickname,is_private,photo_url,precision,area_label,created_by";
 
 function mapVenue(v: RawVenue): VenueRow {
   return {
@@ -37,12 +48,19 @@ function mapVenue(v: RawVenue): VenueRow {
     address: v.address,
     city: v.city,
     state: v.state,
+    country: v.country ?? null,
     lat: v.lat,
     lng: v.lng,
     indoor: v.indoor,
     popularity_score: v.popularity_score ?? 0,
     image_url: v.image_url,
     source: v.source,
+    nickname: v.nickname ?? null,
+    is_private: v.is_private ?? false,
+    photo_url: v.photo_url ?? null,
+    precision: (v.precision as any) ?? "exact",
+    area_label: v.area_label ?? null,
+    created_by: v.created_by ?? null,
     sport_slugs: (v.venue_sports ?? [])
       .map((vs) => vs.sports?.slug)
       .filter((s): s is string => !!s),
