@@ -2886,11 +2886,13 @@ export type Database = {
           created_at: string
           description: string | null
           featured: boolean
+          glow_color: string | null
           homepage_visible: boolean
           id: string
           logo_url: string | null
           name: string
           sort_order: number
+          tagline: string | null
           tier: string | null
           website: string | null
         }
@@ -2900,11 +2902,13 @@ export type Database = {
           created_at?: string
           description?: string | null
           featured?: boolean
+          glow_color?: string | null
           homepage_visible?: boolean
           id?: string
           logo_url?: string | null
           name: string
           sort_order?: number
+          tagline?: string | null
           tier?: string | null
           website?: string | null
         }
@@ -2914,11 +2918,13 @@ export type Database = {
           created_at?: string
           description?: string | null
           featured?: boolean
+          glow_color?: string | null
           homepage_visible?: boolean
           id?: string
           logo_url?: string | null
           name?: string
           sort_order?: number
+          tagline?: string | null
           tier?: string | null
           website?: string | null
         }

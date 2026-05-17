@@ -33,10 +33,12 @@ type SponsorForm = {
   id?: string;
   name: string;
   description?: string | null;
+  tagline?: string | null;
   logo_url?: string | null;
   banner_url?: string | null;
   website?: string | null;
   tier?: string | null;
+  glow_color?: string | null;
   active: boolean;
   featured: boolean;
   homepage_visible: boolean;
@@ -46,10 +48,12 @@ type SponsorForm = {
 const blank: SponsorForm = {
   name: "",
   description: "",
+  tagline: "",
   logo_url: "",
   banner_url: "",
   website: "",
   tier: "",
+  glow_color: "",
   active: true,
   featured: false,
   homepage_visible: true,
@@ -597,6 +601,31 @@ function SponsorsPage() {
                   onChange={(e) => setEditing({ ...editing, sort_order: Number(e.target.value) || 0 })}
                   className={inputCls}
                 />
+              </Field>
+              <Field label="Tagline" full>
+                <input
+                  value={editing.tagline ?? ""}
+                  onChange={(e) => setEditing({ ...editing, tagline: e.target.value })}
+                  placeholder="A short line shown under the logo (max 140 chars)"
+                  maxLength={140}
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="Glow color">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={editing.glow_color && /^#[0-9a-fA-F]{6}$/.test(editing.glow_color) ? editing.glow_color : "#10b981"}
+                    onChange={(e) => setEditing({ ...editing, glow_color: e.target.value })}
+                    className="h-9 w-12 cursor-pointer rounded border border-emerald-900/40 bg-black/40"
+                  />
+                  <input
+                    value={editing.glow_color ?? ""}
+                    onChange={(e) => setEditing({ ...editing, glow_color: e.target.value })}
+                    placeholder="#10b981"
+                    className={inputCls}
+                  />
+                </div>
               </Field>
               <Field label="Description" full>
                 <textarea

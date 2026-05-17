@@ -20,6 +20,7 @@ import { useAuth } from "@/lib/auth";
 import { isAuthError } from "@/lib/query-client";
 import { logQueryError } from "@/lib/query-logger";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
+import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { DiscoveryRail } from "@/components/home/DiscoveryRail";
 import { AiRecommendedRail } from "@/components/home/AiRecommendedRail";
@@ -392,7 +393,7 @@ function HomePage() {
 
   const feed: HomeFeed = normalizeHomeFeed(data);
   const greetingName = feed.profile?.display_name?.split(" ")[0] ?? "akhi";
-  const { sessions, joinedCounts, preferredDistanceKm, liveCount, liveSessionId, clubs, products, sponsors, whatsapp, stats, featuredTournament } = feed;
+  const { sessions, joinedCounts, preferredDistanceKm, liveCount, liveSessionId, clubs, products, whatsapp, stats, featuredTournament } = feed;
 
   return (
     <div>
@@ -642,33 +643,8 @@ function HomePage() {
         </Link>
       )}
 
-      {/* Sponsors strip */}
-      {sponsors.length > 0 && (
-        <section className="mx-5 mt-8 mb-2 rounded-2xl border border-border bg-card/60 p-4">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
-            Powered by
-          </p>
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
-            {sponsors.map((s: any) =>
-              s.website ? (
-                <a
-                  key={s.id}
-                  href={s.website}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="font-display text-[11px] font-bold uppercase tracking-[0.25em] text-pearl/70 hover:text-gold"
-                >
-                  {s.name}
-                </a>
-              ) : (
-                <span key={s.id} className="font-display text-[11px] font-bold uppercase tracking-[0.25em] text-pearl/70">
-                  {s.name}
-                </span>
-              )
-            )}
-          </div>
-        </section>
-      )}
+      {/* Sponsor dock — premium "Powered by" surface */}
+      <SponsorDock variant="full" />
 
       <p className="mt-6 px-5 text-center text-[10px] uppercase tracking-[0.3em] text-mist">
         Iman · Leadership · Workrate · Ikhlas · Respect
