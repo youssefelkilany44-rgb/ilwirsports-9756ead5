@@ -492,6 +492,19 @@ function NewSessionPage() {
   };
   const back = () => setStep((s) => Math.max(0, s - 1));
 
+  // Premium motion + a11y polish for step transitions.
+  const { reduced } = useMotionPreference();
+  const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  useEffect(() => {
+    // Move keyboard focus to the new step's heading so screen readers
+    // announce the change and tab order restarts at the top of the step.
+    // `preventScroll` keeps the sticky header in place.
+    const id = window.setTimeout(() => {
+      stepHeadingRef.current?.focus({ preventScroll: true });
+    }, reduced ? 0 : 220);
+    return () => window.clearTimeout(id);
+  }, [step, reduced]);
+
   // Prefetch the session detail route as soon as the wizard is ready to submit.
   useEffect(() => {
     if (step === STEPS.length - 1) {
