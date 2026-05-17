@@ -200,7 +200,7 @@ export function FloatingActionButton({
   return (
     <div
       className={cn(
-        "pointer-events-none fixed inset-x-0 z-40 flex justify-end px-[var(--fab-edge-gutter)]",
+        "pointer-events-none fixed inset-x-0 z-40 flex justify-end px-[var(--fab-edge-gutter)] transition-[bottom] duration-300 ease-[var(--ease-spring)]",
         className,
       )}
       style={{ bottom: bottomOffset }}
