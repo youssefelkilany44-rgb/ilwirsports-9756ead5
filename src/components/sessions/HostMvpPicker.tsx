@@ -82,6 +82,10 @@ export function HostMvpPicker({
       window.setTimeout(() => setCelebrate(null), 1800);
       qc.invalidateQueries({ queryKey: ["mvp-awards", sessionId] });
       qc.invalidateQueries({ queryKey: ["mvp-suggestions", sessionId] });
+      qc.invalidateQueries({ queryKey: ["rewards"] });
+      qc.invalidateQueries({ queryKey: ["achievements-rewards"] });
+      qc.invalidateQueries({ queryKey: ["xp-feed"] });
+      qc.invalidateQueries({ queryKey: ["mvp-history"] });
       toast.success(`${CATEGORY_META[category].label} awarded`);
     },
     onError: (e: any) => toast.error(e?.message ?? "Could not award"),
@@ -89,12 +93,27 @@ export function HostMvpPicker({
 
   const revokeMut = useMutation({
     mutationFn: (award_id: string) => revoke({ data: { award_id } }),
-    onSuccess: () => {
+    onSuccess: (res: any) => {
       qc.invalidateQueries({ queryKey: ["mvp-awards", sessionId] });
       qc.invalidateQueries({ queryKey: ["mvp-suggestions", sessionId] });
-      toast.success("Award revoked");
+      qc.invalidateQueries({ queryKey: ["rewards"] });
+      qc.invalidateQueries({ queryKey: ["achievements-rewards"] });
+      qc.invalidateQueries({ queryKey: ["xp-feed"] });
+      qc.invalidateQueries({ queryKey: ["mvp-history"] });
+      if (res?.ok === false) {
+        toast.message("Already revoked", { description: "This award was already removed." });
+      } else {
+        toast.success("Award revoked");
+      }
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not revoke"),
+    onError: (e: any) => {
+      const msg = e?.message ?? "Could not revoke";
+      if (/24 hours/i.test(msg)) {
+        toast.error("Revoke window expired", { description: "Awards can only be revoked within 24 hours." });
+      } else {
+        toast.error(msg);
+      }
+    },
   });
 
   if (!isReady) {
