@@ -10,6 +10,7 @@ import { TunedFiltersChips } from "@/components/home/TunedFiltersChips";
 import { LiveNearYou } from "@/components/LiveNearYou";
 import { RegionPicker } from "@/components/location/RegionPicker";
 import { LocationConfirmPrompt } from "@/components/location/LocationConfirmPrompt";
+import { SmartRegionSuggestion } from "@/components/location/SmartRegionSuggestion";
 import { LuxuryClubIcon } from "@/components/LuxuryClubIcon";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
@@ -431,6 +432,7 @@ function HomePage() {
       </section>
 
       <LocationConfirmPrompt className="mx-5 mt-4" />
+      <SmartRegionSuggestion className="mx-5 mt-4" />
       <PersonalMotivation surface="home" className="mx-5 mt-4" />
 
       <LiveNearYou
