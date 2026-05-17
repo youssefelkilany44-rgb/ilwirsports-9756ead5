@@ -354,13 +354,19 @@ function ChipList({
               }
             : {};
         const isFmtChip = c.group === "format" && /^\d+v\d+$/i.test(c.label);
+        const testIdForChip =
+          c.group === "format" && /^\d+v\d+$/i.test(c.label)
+            ? "card-play-format"
+            : c.group === "gender"
+              ? "detail-gender-chip"
+              : undefined;
         return (
           <Tag
             key={c.key}
             role="listitem"
             data-chip-group={c.group}
             data-chip-key={c.key}
-            data-testid={isFmtChip ? "card-play-format" : undefined}
+            data-testid={testIdForChip}
             className={cn(
               "inline-flex max-w-[180px] items-center gap-1 rounded-full border font-semibold uppercase tracking-[0.18em]",
               pad,
