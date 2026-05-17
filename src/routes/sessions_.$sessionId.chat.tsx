@@ -1316,7 +1316,10 @@ function ChatPage() {
           </AnimatePresence>
 
           {failedUploads.length > 0 && (
-            <div className="fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+72px)] z-30 mx-3 space-y-1.5">
+            <div
+              className="fixed inset-x-0 z-30 mx-3 space-y-1.5 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+              style={{ bottom: "calc(var(--composer-offset) + 4rem)" }}
+            >
               {failedUploads.map((u) => (
                 <div
                   key={u.id}
