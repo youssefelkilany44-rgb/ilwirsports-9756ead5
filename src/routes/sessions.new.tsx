@@ -137,6 +137,7 @@ const DEFAULT_FORM = {
   photographer: false,
   payment_qr_url: null as string | null,
   payment_qr_verified: false,
+  sport_settings: {} as Record<string, string | string[] | boolean>,
 };
 
 function NewSessionPage() {
