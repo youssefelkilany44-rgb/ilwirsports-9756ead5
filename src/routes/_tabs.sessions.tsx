@@ -595,7 +595,7 @@ function SessionsPage() {
 
         {/* Premium glass search + map button */}
         <div className="mt-5 flex items-center gap-2.5">
-          <div className="group relative flex flex-1 items-center gap-2.5 rounded-full bg-[var(--surface-glass)] px-4 py-3 backdrop-blur-xl hairline-soft transition-shadow duration-300 focus-within:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent),0_0_28px_-6px_color-mix(in_oklab,var(--emerald-glow)_45%,transparent)]">
+          <div className="group relative flex flex-1 items-center gap-2.5 rounded-full bg-[var(--surface-glass)] px-4 py-3 backdrop-blur-md hairline-soft transition-shadow duration-300 focus-within:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent),0_0_28px_-6px_color-mix(in_oklab,var(--emerald-glow)_45%,transparent)]">
             <Search className="h-4 w-4 text-mist transition-colors group-focus-within:text-emerald-glow" aria-hidden="true" />
             <input
               value={query}
@@ -624,7 +624,7 @@ function SessionsPage() {
               radius: radiusKm,
             } as any}
             aria-label={isMineTab ? "Open Discovery Map (hosting mode)" : "Open Discovery Map"}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl/85 backdrop-blur-xl hairline-soft transition active:scale-[0.94] hover:text-emerald-glow hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl/85 backdrop-blur-md hairline-soft transition active:scale-[0.94] hover:text-emerald-glow hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
           >
             <MapPinned className="h-[18px] w-[18px]" />
           </Link>
