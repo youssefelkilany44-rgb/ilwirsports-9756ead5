@@ -54,6 +54,7 @@ export function HostMvpPicker({
   const suggestFn = useServerFn(getMvpSuggestions);
   const award = useServerFn(awardSessionMvp);
   const revoke = useServerFn(revokeSessionMvp);
+  const logView = useServerFn(logMvpSuggestionView);
 
   const isReady =
     sessionStatus === "completed" ||
