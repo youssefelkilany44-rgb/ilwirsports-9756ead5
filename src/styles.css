@@ -78,6 +78,16 @@
   );
   --fab-clearance: calc(var(--fab-size) + var(--fab-gap) + var(--fab-content-gap));
 
+  /* Minimum visual breathing room between any sticky bottom UI
+     (composer, sticky CTAs, toasts) and the persistent tab bar. */
+  --bottom-safe-gap: 1.125rem; /* 18px */
+
+  /* Composer offset = sits above tabs + safe gap + keyboard (when open). */
+  --composer-offset: calc(var(--bottom-nav-h) + var(--bottom-safe-gap) + var(--kb-inset, 0px));
+  /* Total clearance any scrollable list needs so last item isn't hidden
+     under the composer. Composer block is ~64px tall. */
+  --composer-clearance: calc(var(--composer-offset) + 4.5rem);
+
   /* On-screen keyboard height in CSS px. Updated at runtime by
      useKeyboardInset (mounted in __root). Sticky bars, FABs, and
      SafeScrollPadding all add this so focused inputs are never covered. */
