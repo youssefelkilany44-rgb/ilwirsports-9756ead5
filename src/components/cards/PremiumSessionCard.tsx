@@ -150,7 +150,7 @@ import {
 } from "@/lib/format-datetime";
 
 
-export function PremiumSessionCard({
+function PremiumSessionCardImpl({
   s,
   highlighted = false,
   variant = "list",
@@ -983,6 +983,12 @@ export function PremiumSessionCard({
     </motion.div>
   );
 }
+
+/**
+ * Memoized so list/grid parents don't re-render every card on unrelated
+ * state changes. Session objects are treated as immutable upstream.
+ */
+export const PremiumSessionCard = React.memo(PremiumSessionCardImpl);
 
 function cap(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);

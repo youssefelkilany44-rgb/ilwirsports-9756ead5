@@ -1,3 +1,4 @@
+import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { tap, transitions } from "@/lib/motion";
@@ -12,7 +13,7 @@ type Club = {
   city: string;
 };
 
-export function ClubCard({ c }: { c: Club }) {
+function ClubCardImpl({ c }: { c: Club }) {
   return (
     <motion.div whileTap={tap} transition={transitions.spring} className="min-w-[220px]">
       <Link
@@ -47,3 +48,5 @@ export function ClubCard({ c }: { c: Club }) {
     </motion.div>
   );
 }
+
+export const ClubCard = React.memo(ClubCardImpl);

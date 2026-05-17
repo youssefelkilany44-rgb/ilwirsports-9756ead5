@@ -10,7 +10,7 @@ import { useMotionPreference } from "@/hooks/use-motion-preference";
  *  - "Friends playing" chip listing up to 3 followed users
  *  - Realtime "+1 just joined" flash when session_participants count rises
  */
-export function SmartSessionCard({
+function SmartSessionCardImpl({
   session,
   friends = [],
   initialJoined,
@@ -90,3 +90,5 @@ export function SmartSessionCard({
     </div>
   );
 }
+
+export const SmartSessionCard = React.memo(SmartSessionCardImpl);

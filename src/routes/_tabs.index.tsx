@@ -422,7 +422,7 @@ function HomePage() {
         <Link
           to="/sessions/map"
           aria-label="Open Discovery Map"
-          className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--surface-glass)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl backdrop-blur-xl hairline-soft transition hover:text-emerald-glow hover:shadow-[0_0_24px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)] active:scale-[0.97]"
+          className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--surface-glass)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl backdrop-blur-md hairline-soft transition hover:text-emerald-glow hover:shadow-[0_0_24px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)] active:scale-[0.97]"
         >
           <Radar className="h-3.5 w-3.5 text-emerald-glow" />
           Open Discovery Map
@@ -449,7 +449,7 @@ function HomePage() {
           <div
             key={s.label}
             className={
-              "rounded-2xl border bg-[var(--surface-glass)] p-3 text-center backdrop-blur-xl shadow-depth-1 transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] " +
+              "rounded-2xl border bg-[var(--surface-glass)] p-3 text-center backdrop-blur-md shadow-depth-1 transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] " +
               (s.tone === "gold"
                 ? "border-[var(--border-active-gold)] glow-gold-sm"
                 : "border-[var(--border-active-emerald)] glow-emerald-sm")
