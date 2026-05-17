@@ -392,6 +392,7 @@ export function PremiumSessionMap(props: Props) {
   const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
   const [current, setCurrent] = useState<CurrentWx | null>(null);
   const [hourly, setHourly] = useState<HourlyForecast | null>(null);
+  const [wxStatus, setWxStatus] = useState<"loading" | "ready" | "error">("loading");
   const [timings, setTimings] = useState<Record<string, string> | null>(null);
   const [prayerTz, setPrayerTz] = useState<string | null>(null);
   const [mosque, setMosque] = useState<{ name: string; lat: number; lng: number; km: number } | null>(null);
@@ -463,6 +464,7 @@ export function PremiumSessionMap(props: Props) {
   // Weather — current + hourly forecast over next 24h
   useEffect(() => {
     const ctrl = new AbortController();
+    setWxStatus("loading");
     (async () => {
       try {
         const url =
@@ -471,7 +473,7 @@ export function PremiumSessionMap(props: Props) {
           `&hourly=precipitation_probability,weather_code,wind_speed_10m,uv_index,apparent_temperature,relative_humidity_2m` +
           `&daily=sunrise,sunset&forecast_days=2&timezone=auto`;
         const r = await fetch(url, { signal: ctrl.signal });
-        if (!r.ok) return;
+        if (!r.ok) throw new Error("forecast fetch failed");
         const j = await r.json();
         setCurrent({
           temp: Math.round(j.current?.temperature_2m ?? 0),
@@ -492,7 +494,11 @@ export function PremiumSessionMap(props: Props) {
           apparent_temperature: j.hourly?.apparent_temperature ?? [],
           relative_humidity_2m: j.hourly?.relative_humidity_2m ?? [],
         });
-      } catch { /* silent */ }
+        setWxStatus("ready");
+      } catch (e: any) {
+        if (e?.name === "AbortError") return;
+        setWxStatus("error");
+      }
     })();
     return () => ctrl.abort();
   }, [lat, lng]);
@@ -907,6 +913,29 @@ export function PremiumSessionMap(props: Props) {
       </div>
 
       {/* ─── Outdoor Session Intelligence ─── */}
+      {!risk && wxStatus === "loading" && (
+        <div className="mt-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-card/60 p-3.5">
+          <span className="grid h-7 w-7 place-items-center rounded-full border border-emerald-core/30 bg-emerald-core/10">
+            <Sparkles className="h-3.5 w-3.5 animate-pulse text-emerald-glow" />
+          </span>
+          <div>
+            <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">Outdoor session intelligence</div>
+            <div className="text-[12px] font-semibold text-pearl/90">Fetching forecast…</div>
+          </div>
+        </div>
+      )}
+      {!risk && wxStatus === "error" && (
+        <div className="mt-3 flex items-center gap-3 rounded-2xl border border-amber-400/20 bg-amber-400/5 p-3.5">
+          <span className="grid h-7 w-7 place-items-center rounded-full border border-amber-400/30 bg-amber-400/10">
+            <ShieldAlert className="h-3.5 w-3.5 text-amber-300" />
+          </span>
+          <div>
+            <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">Outdoor session intelligence</div>
+            <div className="text-[12px] font-semibold text-pearl/90">Weather forecast unavailable</div>
+            <div className="text-[10.5px] text-mist">We'll retry automatically — check again shortly.</div>
+          </div>
+        </div>
+      )}
       {showOutdoorIntel && risk && (
         <div className={`mt-3 overflow-hidden rounded-2xl border ${t.ring} bg-gradient-to-br from-black/40 via-card to-card p-3.5 shadow-[0_20px_50px_-30px_rgba(16,185,129,0.4)]`}>
           <div className="flex items-center justify-between gap-2">
