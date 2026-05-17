@@ -158,6 +158,40 @@ function buildCopyMessage(
  * Pure 2D canvas. No deps. Produces a 1080×1350 PNG (story aspect) —
  * ideal for WhatsApp status and IG-style sharing.
  */
+/* Required-fields validator: produces a poster-ready, fully-typed view of
+ * the session where every visible field has a safe fallback. Guarantees the
+ * canvas can render without conditional gaps. */
+function validateForPoster(session: SessionLite, joinedCount: number) {
+  const sport = (session.sports?.name ?? "Session").trim() || "Session";
+  const title = (session.title ?? "").trim() || "ILWIR Session";
+  const venueName = session.venue_name?.trim() || null;
+  const venueAddr = session.venue_address?.trim() || null;
+  const venueLine = venueName ?? venueAddr ?? "Venue TBA";
+  const capacity = Math.max(0, session.capacity ?? 0);
+  const joined = Math.max(0, joinedCount);
+  const slotsLeft = capacity > 0 ? Math.max(0, capacity - joined) : 0;
+  const hostName = session.host?.display_name?.trim() || "ILWIR Host";
+  const skill = (session.skill_level ?? session.min_skill)?.toString().trim() || null;
+  const tags = (session.tags ?? [])
+    .filter((t): t is string => !!t && typeof t === "string")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  return {
+    title,
+    sport,
+    venueName,
+    venueAddr,
+    venueLine,
+    capacity,
+    joined,
+    slotsLeft,
+    hostName,
+    skill,
+    tags,
+    photographer: !!session.photographer,
+  };
+}
+
 async function renderPoster(
   session: SessionLite,
   url: string,
@@ -172,16 +206,8 @@ async function renderPoster(
   const palette = sportPalette(session.sports?.name);
   const when = fmtWhen(session.start_at);
   const emoji = sportEmoji(session.sports?.name);
-  const venueName = session.venue_name ?? null;
-  const venueAddr = session.venue_address ?? null;
-  const venueLine = venueName ?? venueAddr ?? "Venue TBA";
-  const sport = session.sports?.name ?? "Session";
-  const capacity = session.capacity ?? 0;
-  const slotsLeft = Math.max(0, capacity - joinedCount);
-  const hostName = session.host?.display_name ?? "ILWIR Host";
-  const skill = session.skill_level ?? session.min_skill ?? null;
-  const tags = (session.tags ?? []).filter(Boolean).slice(0, 4);
-  const photographer = !!session.photographer;
+  const v = validateForPoster(session, joinedCount);
+  const { title, sport, venueName, venueAddr, venueLine, capacity, joined, slotsLeft, hostName, skill, tags, photographer } = v;
   const tagline = pick(SPORT_TAGLINES[palette.mood]);
   const pillars = pick(PILLARS);
 
