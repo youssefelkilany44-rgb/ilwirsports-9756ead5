@@ -113,12 +113,19 @@ function writeJson(key: string, value: unknown) {
   }
 }
 
-/** Detect country purely from device signals (no cache, no user pref). */
-function autoDetectRegion(ipCountry: string | null): Region {
+/**
+ * Detect country purely from device signals (no cache, no user pref).
+ * Returns the best-guess region PLUS the raw per-signal countries so we
+ * can compute multi-signal agreement before nudging the user.
+ */
+function autoDetectRegion(ipCountry: string | null): {
+  region: Region;
+  signals: { locale: string | null; timezone: string | null; ip: string | null };
+  agreement: number; // how many of {locale,timezone,ip} agree on `region.country`
+} {
   const locale =
     typeof navigator !== "undefined" ? navigator.language : null;
   const lc = detectFromLocale(locale);
-  if (lc) return buildRegion(lc, "locale");
   let tz: string | null = null;
   try {
     tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? null;
@@ -126,9 +133,22 @@ function autoDetectRegion(ipCountry: string | null): Region {
     /* ignore */
   }
   const tc = detectFromTimezone(tz);
-  if (tc) return buildRegion(tc, "timezone");
-  if (ipCountry) return buildRegion(ipCountry, "ip");
-  return DEFAULT_REGION;
+
+  // Priority for the "winning" signal: IP > timezone > locale.
+  // IP is the most physically grounded; locale is the noisiest (English
+  // speakers in MY often have en-US set, etc.).
+  let region: Region;
+  if (ipCountry) region = buildRegion(ipCountry, "ip");
+  else if (tc) region = buildRegion(tc, "timezone");
+  else if (lc) region = buildRegion(lc, "locale");
+  else region = DEFAULT_REGION;
+
+  const signals = { locale: lc, timezone: tc, ip: ipCountry };
+  const agreement = [lc, tc, ipCountry].filter(
+    (c) => c && c === region.country,
+  ).length;
+
+  return { region, signals, agreement };
 }
 
 export function RegionProvider({ children }: { children: ReactNode }) {
