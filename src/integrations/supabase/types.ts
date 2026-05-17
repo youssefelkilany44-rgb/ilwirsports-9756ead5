@@ -940,6 +940,56 @@ export type Database = {
           },
         ]
       }
+      mvp_audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          ai_suggested: boolean
+          award_id: string | null
+          category: Database["public"]["Enums"]["mvp_category"] | null
+          created_at: string
+          id: string
+          metadata: Json
+          reason: string | null
+          session_id: string | null
+          target_user_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          ai_suggested?: boolean
+          award_id?: string | null
+          category?: Database["public"]["Enums"]["mvp_category"] | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          reason?: string | null
+          session_id?: string | null
+          target_user_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          ai_suggested?: boolean
+          award_id?: string | null
+          category?: Database["public"]["Enums"]["mvp_category"] | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          reason?: string | null
+          session_id?: string | null
+          target_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mvp_audit_log_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           body: string | null
@@ -4061,6 +4111,10 @@ export type Database = {
       join_session: {
         Args: { _session_id: string }
         Returns: Database["public"]["Enums"]["participant_status"]
+      }
+      log_mvp_suggestion_view: {
+        Args: { _candidate_ids: string[]; _session_id: string }
+        Returns: undefined
       }
       log_verification_event: {
         Args: {
