@@ -179,10 +179,9 @@ export function VenuePickerSheet({
     [venues, sportSlug, geo, popular, recentsForSport],
   );
 
-  // Web (Nominatim) search — fires when user is actively searching and
-  // local results are sparse, so we can suggest off-platform places.
-  const localResultCount = recentsForSport.length + popular.length + all.length;
-  const shouldSearchWeb = debouncedQ.trim().length >= 2 && localResultCount < 5;
+  // Web (Photon + Nominatim) — fires for any non-trivial query so we feel
+  // Google-Maps-instant, not gated on local DB hits.
+  const shouldSearchWeb = debouncedQ.trim().length >= 2;
   const { data: webData, isFetching: webLoading } = useQuery({
     queryKey: ["venues-web", debouncedQ, geo?.lat ?? null, geo?.lng ?? null, country ?? null],
     queryFn: () =>
@@ -199,7 +198,7 @@ export function VenuePickerSheet({
     staleTime: 60 * 1000,
   });
   const webResults: WebVenueResultWithDistance[] = useMemo(() => {
-    const filtered = (webData?.results ?? []).filter(
+    const list = (webData?.results ?? []).filter(
       (w) =>
         !venues.some(
           (v) =>
@@ -209,17 +208,83 @@ export function VenuePickerSheet({
             Math.abs(v.lng - w.lng) < 0.0005,
         ),
     );
-    const withDistance: WebVenueResultWithDistance[] = filtered.map((w) => ({
-      ...w,
-      distance_km: geo ? haversineKm(geo, { lat: w.lat, lng: w.lng }) : null,
-    }));
-    if (geo) {
-      withDistance.sort(
-        (a, b) => (a.distance_km ?? Infinity) - (b.distance_km ?? Infinity),
-      );
+    return list;
+  }, [webData, venues]);
+
+  // AI fuzzy fallback: only when geocoders + DB returned nothing for a real query.
+  const aiSuggest = useServerFn(aiSuggestVenuesFn);
+  const geocode = useServerFn(geocodeQueryFn);
+  const noResults =
+    !isLoading && !webLoading && venues.length === 0 && webResults.length === 0;
+  const shouldAskAi = noResults && debouncedQ.trim().length >= 3 && !!sportId;
+  const { data: aiData, isFetching: aiLoading } = useQuery({
+    queryKey: ["venues-ai", debouncedQ, sportLabel ?? null, country ?? null, city ?? null],
+    queryFn: () =>
+      aiSuggest({
+        data: {
+          q: debouncedQ,
+          sportLabel: sportLabel ?? null,
+          country: country ?? null,
+          city: city ?? null,
+        },
+      }),
+    enabled: open && shouldAskAi,
+    staleTime: 5 * 60 * 1000,
+  });
+  const aiSuggestions: AiVenueSuggestion[] = aiData?.suggestions ?? [];
+  const [resolvingAi, setResolvingAi] = useState<string | null>(null);
+
+  async function pickAiSuggestion(s: AiVenueSuggestion) {
+    setResolvingAi(s.name);
+    try {
+      const q = [s.name, s.hint, city, country].filter(Boolean).join(", ");
+      const res = await geocode({
+        data: {
+          q,
+          lat: geo?.lat ?? null,
+          lng: geo?.lng ?? null,
+          country: country ?? null,
+        },
+      });
+      if (res.result) {
+        setEditingWeb({ ...res.result, name: s.name });
+      } else {
+        toast.error("Couldn't pinpoint that place. Try the manual form.");
+        setShowManual(true);
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "Lookup failed");
+    } finally {
+      setResolvingAi(null);
     }
-    return withDistance;
-  }, [webData, venues, geo]);
+  }
+
+  async function useQueryAsCustom() {
+    if (debouncedQ.trim().length < 3) return;
+    setResolvingAi("__custom__");
+    try {
+      const res = await geocode({
+        data: {
+          q: debouncedQ,
+          lat: geo?.lat ?? null,
+          lng: geo?.lng ?? null,
+          country: country ?? null,
+        },
+      });
+      if (res.result) {
+        setEditingWeb({ ...res.result, name: debouncedQ.trim() });
+      } else {
+        // No coordinates anywhere — drop user into the manual pin form
+        // with the name prefilled, so we never hard-fail.
+        setShowManual(true);
+      }
+    } catch {
+      setShowManual(true);
+    } finally {
+      setResolvingAi(null);
+    }
+  }
+
 
   function commit(v: SelectedVenue) {
     onSelect(v);
