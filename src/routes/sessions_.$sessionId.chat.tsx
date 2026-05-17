@@ -1,6 +1,8 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { motion, AnimatePresence } from "framer-motion";
+import { SmartImage } from "@/components/SmartImage";
 import {
   ArrowLeft,
   Send,
@@ -448,10 +450,31 @@ function ChatPage() {
   const [atBottom, setAtBottom] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
 
+  // ---- Virtualized message list (keeps long histories smooth) -----------
+  // Uses dynamic measurement so each row reports its real height back to the
+  // virtualizer, which is essential for varied content (text, images, voice).
+  const rowVirtualizer = useVirtualizer({
+    count: messages.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 84,
+    overscan: 8,
+    getItemKey: (index) => messages[index]?.id ?? index,
+    measureElement:
+      typeof ResizeObserver !== "undefined"
+        ? (el) => el.getBoundingClientRect().height
+        : undefined,
+  });
+
   function scrollToBottom(behavior: ScrollBehavior = "smooth") {
     const el = scrollRef.current;
     if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior });
+    // Prefer the virtualizer when there are rows so dynamic heights settle
+    // correctly; fall back to raw scrollTo for the empty state.
+    if (messages.length > 0) {
+      rowVirtualizer.scrollToIndex(messages.length - 1, { align: "end", behavior });
+    } else {
+      el.scrollTo({ top: el.scrollHeight, behavior });
+    }
     setUnreadCount(0);
   }
 
@@ -477,14 +500,22 @@ function ChatPage() {
     const el = scrollRef.current;
     if (!el) return;
 
-    if (!didInitialScrollRef.current) {
+    if (!didInitialScrollRef.current && messages.length > 0) {
       // Treat cached messages as the baseline so reopening the chat (or an
       // immediate refetch that replays the same rows) doesn't inflate unread.
       seedSeen(seenIdsRef.current, messages);
       setUnreadCount(0);
+      // Snap to the last virtualized row. Run twice across rAFs so dynamic
+      // row measurements (images, multi-line text) settle before we lock in
+      // the bottom position.
+      const snap = () =>
+        rowVirtualizer.scrollToIndex(messages.length - 1, { align: "end", behavior: "auto" });
       requestAnimationFrame(() => {
-        el.scrollTo({ top: el.scrollHeight, behavior: "auto" });
-        didInitialScrollRef.current = true;
+        snap();
+        requestAnimationFrame(() => {
+          snap();
+          didInitialScrollRef.current = true;
+        });
       });
       return;
     }
@@ -500,14 +531,14 @@ function ChatPage() {
     const mine = newest.user_id === meId;
 
     if (mine || atBottomRef.current) {
-      requestAnimationFrame(() =>
-        el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }),
-      );
+      requestAnimationFrame(() => {
+        rowVirtualizer.scrollToIndex(messages.length - 1, { align: "end", behavior: "smooth" });
+      });
       setUnreadCount(0);
     } else if (unreadDelta > 0) {
       setUnreadCount((n) => n + unreadDelta);
     }
-  }, [loading, messages, meId]);
+  }, [loading, messages, meId, rowVirtualizer]);
 
   // Mark read when window regains focus
   useEffect(() => {
@@ -910,9 +941,12 @@ function ChatPage() {
                     )}
                   >
                     {p.avatar_url ? (
-                      <img
+                      <SmartImage
                         src={p.avatar_url}
                         alt=""
+                        width={28}
+                        height={28}
+                        quality={70}
                         loading="lazy"
                         className="h-full w-full object-cover"
                       />
@@ -1089,25 +1123,54 @@ function ChatPage() {
                 </p>
               </div>
             ) : (
-              <ul className="space-y-3">
-                {messages.map((m, i) => {
+              <div
+                style={{
+                  height: `${rowVirtualizer.getTotalSize()}px`,
+                  width: "100%",
+                  position: "relative",
+                }}
+              >
+                {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                  const m = messages[virtualRow.index];
+                  if (!m) return null;
                   const mine = m.user_id === meId;
-                  const prev = messages[i - 1];
+                  const prev = messages[virtualRow.index - 1];
                   const showHeader = !prev || prev.user_id !== m.user_id;
                   const rx = reactionsByMsg.get(m.id) ?? [];
                   const readers = readersByMsg.get(m.id) ?? [];
                   const deleted = !!m.deleted_at;
                   return (
-                    <li
-                      key={m.id}
-                      className={`group flex ${mine ? "justify-end" : "justify-start"}`}
+                    <div
+                      key={virtualRow.key}
+                      data-index={virtualRow.index}
+                      ref={rowVirtualizer.measureElement}
+                      className={`group flex pb-3 ${mine ? "justify-end" : "justify-start"}`}
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        width: "100%",
+                        transform: `translateY(${virtualRow.start}px)`,
+                      }}
                     >
                       <div
                         className={`flex max-w-[80%] gap-2 ${mine ? "flex-row-reverse" : ""}`}
                       >
                         {!mine && (
-                          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-core/20 text-[11px] font-bold text-emerald-glow">
-                            {m.profiles?.display_name?.[0]?.toUpperCase() ?? "?"}
+                          <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/20 text-[11px] font-bold text-emerald-glow">
+                            {m.profiles?.avatar_url ? (
+                              <SmartImage
+                                src={m.profiles.avatar_url}
+                                alt=""
+                                width={32}
+                                height={32}
+                                quality={70}
+                                loading="lazy"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              (m.profiles?.display_name?.[0]?.toUpperCase() ?? "?")
+                            )}
                           </div>
                         )}
                         <div className="relative">
@@ -1133,12 +1196,14 @@ function ChatPage() {
                                 rel="noreferrer"
                                 className="block overflow-hidden rounded-2xl border border-border"
                               >
-                                <img
+                                <SmartImage
                                   src={m.media_url}
-                                  width={m.media_width ?? undefined}
+                                  width={m.media_width ?? 260}
                                   height={m.media_height ?? undefined}
+                                  quality={70}
                                   loading="lazy"
                                   alt=""
+                                  surface="chat-media"
                                   className="max-h-72 w-auto max-w-[260px] object-cover"
                                 />
                               </a>
@@ -1215,10 +1280,10 @@ function ChatPage() {
                           )}
                         </div>
                       </div>
-                    </li>
+                    </div>
                   );
                 })}
-              </ul>
+              </div>
             )}
             <TypingDots names={typingNow} />
           </div>
