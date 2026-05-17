@@ -642,7 +642,7 @@ function NewSessionPage() {
   );
 }
 
-/* ───────────────────────── Step 1 — Basics ───────────────────────── */
+/* ───────────────────────── Step 1 — Basics (sport + when + venue) ───── */
 function BasicsStep({
   form,
   update,
@@ -651,7 +651,7 @@ function BasicsStep({
 }: {
   form: any;
   update: (p: any) => void;
-  sports: { id: string; name: string }[];
+  sports: { id: string; name: string; slug?: string | null }[];
   sportMeta: ReturnType<typeof getSportMeta>;
 }) {
   const titleSuggestions = sportMeta?.titleSeeds ?? [];
@@ -778,11 +778,19 @@ function BasicsStep({
           Auto-set to {sportMeta.defaultDurationMin} min based on {sportMeta.name}.
         </p>
       )}
+
+      {/* Venue picker lives inside Basics so a session is anchored to a place from step 1 */}
+      <div className="pt-1">
+        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+          Venue
+        </p>
+        <VenueStep form={form} update={update} sports={sports} />
+      </div>
     </div>
   );
 }
 
-/* ───────────────────────── Step 2 — Venue ───────────────────────── */
+/* ───────────────────────── Venue (sub-component of Basics) ───────────── */
 function VenueStep({
   form,
   update,
@@ -807,7 +815,6 @@ function VenueStep({
     );
   }, [geo]);
 
-  // Clear venue if it's not compatible with newly chosen sport.
   useEffect(() => {
     if (!form.venue_id || !sportSlug) return;
     const compatible = isVenueCompatibleWithSport(
@@ -828,6 +835,14 @@ function VenueStep({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sportSlug]);
+
+  if (!form.sport_id) {
+    return (
+      <div className="rounded-2xl border border-dashed border-border bg-card/40 p-4 text-center text-[11px] text-mist">
+        Pick a sport above to surface compatible venues.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -882,8 +897,8 @@ function VenueStep({
   );
 }
 
-/* ───────────────────────── Step 3 — Settings ───────────────────────── */
-function SettingsStep({
+/* ───────────────────────── Step 2 — Format (universal shell, sport-aware) ─ */
+function FormatStep({
   form,
   update,
   sportMeta,
@@ -895,6 +910,8 @@ function SettingsStep({
   const [min, max] = sportMeta?.capacityRange ?? [2, 200];
   const tooFew = sportMeta && form.capacity < min;
   const tooMany = sportMeta && form.capacity > max;
+  const isFootballish = form.sport_name === "Football" || form.sport_name === "Futsal";
+
   return (
     <div className="space-y-5">
       <Field label="Capacity" hint={sportMeta ? `Recommended: ${sportMeta.recommendedCapacity}` : undefined}>
@@ -934,13 +951,7 @@ function SettingsStep({
         )}
       </Field>
 
-      <SportSettingsPanel
-        sportName={form.sport_name}
-        value={form.sport_settings ?? {}}
-        onChange={(next) => update({ sport_settings: next })}
-      />
-
-      {(form.sport_name === "Football" || form.sport_name === "Futsal") && (
+      {isFootballish && (
         <Field
           label="Play format *"
           hint={
@@ -1046,7 +1057,14 @@ function SettingsStep({
         );
       })()}
 
-      <Field label="Player setup" hint={form.include_host ? `Host counts as 1. Total spots: ${form.capacity}` : `Host is excluded. Total with host: ${Number(form.capacity) + 1}`}>
+      <Field
+        label="Player setup"
+        hint={
+          form.include_host
+            ? `Host counts as 1. Total spots: ${form.capacity}`
+            : `Host is excluded. Total with host: ${Number(form.capacity) + 1}`
+        }
+      >
         <div className="grid grid-cols-2 gap-1.5">
           <Pill active={form.include_host} onClick={() => update({ include_host: true })}>
             Include host
@@ -1056,10 +1074,64 @@ function SettingsStep({
           </Pill>
         </div>
       </Field>
+    </div>
+  );
+}
 
-      <Field label="Photographer" hint={form.photographer ? "A photographer will capture moments at this session." : "No photographer for this session."}>
+/* ───────────────────────── Step 3 — Sport-specific settings ─────────── */
+function SportStep({
+  form,
+  update,
+}: {
+  form: any;
+  update: (p: any) => void;
+}) {
+  if (!form.sport_name) {
+    return (
+      <div className="rounded-2xl border border-dashed border-border bg-card/40 p-6 text-center text-[12px] text-mist">
+        Pick a sport in step 1 to unlock its tailored settings.
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-5">
+      <SportSettingsPanel
+        sportName={form.sport_name}
+        value={form.sport_settings ?? {}}
+        onChange={(next) => update({ sport_settings: next })}
+      />
+      <p className="px-1 text-[11px] leading-relaxed text-mist">
+        These choices shape your session's character — surface, intensity, extras and
+        sport-specific touches. Universal access &amp; payment settings live in the next step.
+      </p>
+    </div>
+  );
+}
+
+/* ───────────────────────── Step 4 — Community &amp; Access ──────────── */
+function CommunityStep({
+  form,
+  update,
+}: {
+  form: any;
+  update: (p: any) => void;
+}) {
+  return (
+    <div className="space-y-5">
+      <Field
+        label="Photographer"
+        hint={
+          form.photographer
+            ? "A photographer will capture moments at this session."
+            : "No photographer for this session."
+        }
+      >
         <div className="grid grid-cols-2 gap-1.5">
-          <Pill active={form.photographer} onClick={() => update({ photographer: true })} icon={<Camera className="h-3.5 w-3.5" />}>
+          <Pill
+            active={form.photographer}
+            onClick={() => update({ photographer: true })}
+            icon={<Camera className="h-3.5 w-3.5" />}
+          >
             Yes
           </Pill>
           <Pill active={!form.photographer} onClick={() => update({ photographer: false })}>
@@ -1074,7 +1146,13 @@ function SettingsStep({
             <Pill
               key={m.v}
               active={form.fee_mode === m.v}
-              onClick={() => update({ fee_mode: m.v, fee_cents: m.v === "free" ? 0 : form.fee_cents, payment_qr_url: m.v === "free" ? null : form.payment_qr_url })}
+              onClick={() =>
+                update({
+                  fee_mode: m.v,
+                  fee_cents: m.v === "free" ? 0 : form.fee_cents,
+                  payment_qr_url: m.v === "free" ? null : form.payment_qr_url,
+                })
+              }
             >
               {m.l}
             </Pill>
@@ -1107,7 +1185,7 @@ function SettingsStep({
                       "border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60",
                       form.access === "open"
                         ? "border-emerald-core/60 bg-emerald-core/15 text-emerald-glow shadow-[0_0_24px_-6px_rgba(16,185,129,0.55)]"
-                        : "border-border/70 bg-card/50 text-pearl hover:border-emerald-core/40"
+                        : "border-border/70 bg-card/50 text-pearl hover:border-emerald-core/40",
                     )}
                   >
                     Open to everyone
@@ -1121,7 +1199,7 @@ function SettingsStep({
                       "border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/60",
                       form.access === "private"
                         ? "border-gold/60 bg-gold/15 text-gold shadow-[0_0_24px_-6px_rgba(212,175,55,0.6)]"
-                        : "border-border/70 bg-card/50 text-pearl hover:border-gold/40"
+                        : "border-border/70 bg-card/50 text-pearl hover:border-gold/40",
                     )}
                   >
                     Request approval
@@ -1231,7 +1309,12 @@ function SettingsStep({
       <Field label="Gender">
         <div className="grid grid-cols-3 gap-1.5">
           {GENDER.map((g) => (
-            <Pill key={g.v} active={form.gender === g.v} onClick={() => update({ gender: g.v })} icon={<UsersRound className="h-3.5 w-3.5" />}>
+            <Pill
+              key={g.v}
+              active={form.gender === g.v}
+              onClick={() => update({ gender: g.v })}
+              icon={<UsersRound className="h-3.5 w-3.5" />}
+            >
               {g.l}
             </Pill>
           ))}
