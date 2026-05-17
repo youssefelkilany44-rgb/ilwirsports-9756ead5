@@ -77,8 +77,20 @@ const SessionInput = z.object({
   payment_qr_url: z.string().url().max(2048).optional().nullable(),
   // Set true client-side only after a QR was actually decoded from the upload.
   payment_qr_verified: z.boolean().optional().default(false),
-  // Per-sport dynamic settings — sanitized server-side against SPORT_SETTINGS.
-  sport_settings: z.record(z.string(), z.any()).optional().nullable(),
+  // Per-sport dynamic settings — value is { [groupId]: string | string[] | boolean }.
+  // We accept loose JSON here, then sanitize + validate against the SPORT_SETTINGS
+  // registry inside the handler so callers can't sneak in arbitrary keys.
+  sport_settings: z
+    .record(
+      z.string().min(1).max(48).regex(/^[a-z0-9_]+$/i),
+      z.union([
+        z.string().max(48),
+        z.boolean(),
+        z.array(z.string().max(48)).max(16),
+      ]),
+    )
+    .optional()
+    .nullable(),
 });
 
 export const createSession = createServerFn({ method: "POST" })
