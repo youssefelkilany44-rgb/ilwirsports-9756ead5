@@ -257,6 +257,19 @@
     font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    /* Kill the 300ms tap delay + grey flash on iOS / Android so every
+       pressable feels instant. Components can opt back in to pinch-zoom
+       when they need it (maps, image lightbox). */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Every interactive primitive should respond to touch immediately and
+     never show the platform's grey/blue tap flash — we provide our own
+     pressed states via framer-motion. */
+  button, a, [role="button"], [data-pressable] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 
   h1, h2, h3, h4, .font-display {
