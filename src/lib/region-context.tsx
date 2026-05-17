@@ -46,6 +46,33 @@ const MANUAL_KEY = "ilwir.region.manual.v1";
 const SUGGEST_DISMISS_KEY = "ilwir.region.suggest.dismissed.v1";
 const SUGGEST_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000; // 14 days per country
 
+// Coarse continent map — used to decide whether a region mismatch is
+// "major" (different continent) vs minor (same region, e.g. SG↔MY). Only
+// major mismatches surface a suggestion banner; minor ones stay silent.
+const CONTINENT: Record<string, string> = {
+  // SE Asia / APAC
+  MY: "APAC", SG: "APAC", ID: "APAC", TH: "APAC", VN: "APAC", PH: "APAC",
+  BN: "APAC", KH: "APAC", LA: "APAC", MM: "APAC",
+  JP: "APAC", KR: "APAC", CN: "APAC", HK: "APAC", TW: "APAC", MO: "APAC",
+  AU: "APAC", NZ: "APAC", IN: "APAC", PK: "APAC", BD: "APAC", LK: "APAC",
+  // MENA
+  AE: "MENA", SA: "MENA", QA: "MENA", KW: "MENA", BH: "MENA", OM: "MENA",
+  EG: "MENA", JO: "MENA", LB: "MENA", IQ: "MENA", SY: "MENA", YE: "MENA",
+  MA: "MENA", DZ: "MENA", TN: "MENA", LY: "MENA", PS: "MENA", IR: "MENA",
+  TR: "MENA",
+  // Europe
+  GB: "EU", IE: "EU", FR: "EU", DE: "EU", ES: "EU", IT: "EU", PT: "EU",
+  NL: "EU", BE: "EU", CH: "EU", AT: "EU", SE: "EU", NO: "EU", DK: "EU",
+  FI: "EU", PL: "EU", CZ: "EU", GR: "EU", RO: "EU", HU: "EU", RU: "EU",
+  UA: "EU",
+  // Americas
+  US: "AM", CA: "AM", MX: "AM", BR: "AM", AR: "AM", CL: "AM", CO: "AM",
+  PE: "AM", VE: "AM",
+  // Africa (sub-Saharan)
+  NG: "AF", KE: "AF", ZA: "AF", GH: "AF", ET: "AF", TZ: "AF", UG: "AF",
+  SN: "AF",
+};
+
 type RegionCtx = {
   region: Region;
   setRegion: (country: string, city?: string | null) => void;
@@ -240,16 +267,34 @@ export function RegionProvider({ children }: { children: ReactNode }) {
   const [suggestDismissed, setSuggestDismissed] = useState<
     Record<string, number>
   >(() => readJson<Record<string, number>>(SUGGEST_DISMISS_KEY, {}));
+  // Session-level instant hide — clears the banner the moment the user
+  // accepts or dismisses, without waiting for cross-state re-renders.
+  const [sessionHidden, setSessionHidden] = useState(false);
 
   const suggestion = useMemo<Region | null>(() => {
+    if (sessionHidden) return null;
     if (!autoDetected || autoDetected.source === "default") return null;
     if (autoDetected.country === region.country) return null;
-    // Only suggest if at least 2 signals agree, OR the user has never picked
-    // manually (first launch). Otherwise we'd nag travellers constantly.
     const ts = suggestDismissed[autoDetected.country] ?? 0;
     if (Date.now() - ts < SUGGEST_COOLDOWN_MS) return null;
+
+    // Only surface when it actually matters:
+    //  1) First launch  — user has never manually picked a region
+    //  2) Major mismatch — detected country is on a different continent
+    //  3) Major travel   — manual user, IP says they're on another continent
+    const sameContinent =
+      !!CONTINENT[autoDetected.country] &&
+      !!CONTINENT[region.country] &&
+      CONTINENT[autoDetected.country] === CONTINENT[region.country];
+
+    const firstLaunch = !manualOverride;
+    const majorMismatch = !sameContinent;
+    const majorTravel =
+      manualOverride && autoDetected.source === "ip" && !sameContinent;
+
+    if (!(firstLaunch || majorMismatch || majorTravel)) return null;
     return autoDetected;
-  }, [autoDetected, region.country, suggestDismissed]);
+  }, [autoDetected, region.country, suggestDismissed, sessionHidden, manualOverride]);
 
   const acceptSuggestion = useCallback(() => {
     if (!suggestion) return;
@@ -258,6 +303,7 @@ export function RegionProvider({ children }: { children: ReactNode }) {
       to: suggestion.country,
       source: suggestion.source,
     });
+    setSessionHidden(true);
     setRegion(suggestion.country);
   }, [suggestion, region.country, setRegion]);
 
@@ -266,6 +312,7 @@ export function RegionProvider({ children }: { children: ReactNode }) {
     const next = { ...suggestDismissed, [suggestion.country]: Date.now() };
     setSuggestDismissed(next);
     writeJson(SUGGEST_DISMISS_KEY, next);
+    setSessionHidden(true);
     track("location.suggestion_dismissed", {
       from: region.country,
       to: suggestion.country,
