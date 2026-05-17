@@ -1,3 +1,4 @@
+import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { MapPin, Users, Clock, Flame } from "lucide-react";
 import { cn } from "@/lib/utils";
