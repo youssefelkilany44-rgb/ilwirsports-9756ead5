@@ -22,6 +22,7 @@ export const StickyActionBar = React.forwardRef<HTMLDivElement, StickyActionBarP
     return (
       <div
         ref={ref}
+        data-sticky-action-bar
         className={cn(
           "fixed inset-x-0 z-30 border-t border-border/60 bg-background/85 px-4 pt-3 pb-3 backdrop-blur-xl transition-[bottom] duration-300 ease-[var(--ease-spring)]",
           className,

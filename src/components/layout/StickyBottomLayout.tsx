@@ -1,0 +1,108 @@
+/**
+ * StickyBottomLayout — the single reusable container for ANY element that
+ * sticks to the bottom of the viewport (sticky CTAs, chat composers, sticky
+ * inputs, share panels, inline confirmations).
+ *
+ * It centralizes:
+ *   - bottom-nav clearance         (--bottom-nav-h)
+ *   - safe-area / breathing gap    (--bottom-safe-gap / --action-bar-gap)
+ *   - on-screen keyboard offset    (--kb-inset, set by useKeyboardInset)
+ *   - glass separation layer       (gradient fade + emerald hairline)
+ *   - spring transition            so the layer lifts smoothly with keyboard
+ *
+ * Use this everywhere instead of hand-rolling `fixed inset-x-0 bottom-X`
+ * styles. Per-screen styling lives in the children, never in positioning.
+ */
+import * as React from "react";
+import { cn } from "@/lib/utils";
+
+export type StickyBottomVariant = "cta" | "composer" | "glass" | "raw";
+
+export interface StickyBottomLayoutProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** Visual treatment. `cta` matches StickyActionBar; `composer` matches the
+   *  chat composer; `glass` is a translucent shell; `raw` strips all chrome. */
+  variant?: StickyBottomVariant;
+  /** Show the soft gradient fade above the bar (default true). */
+  withFade?: boolean;
+  /** Show the emerald hairline glow on the top edge (default true). */
+  withEdgeGlow?: boolean;
+  /** Override the bottom offset expression. Defaults to action-bar-offset
+   *  plus keyboard inset. */
+  bottomOffset?: string;
+  /** Tailwind classes for the inner content row. */
+  innerClassName?: string;
+  /** Z-index. Defaults to 30. Use higher for above modals. */
+  z?: number;
+}
+
+const variantShell: Record<StickyBottomVariant, string> = {
+  cta: "border-t border-border/60 bg-background/85 px-4 pt-3 pb-3 backdrop-blur-xl",
+  composer:
+    "border-t border-emerald-glow/15 bg-onyx/70 px-3 pt-2.5 pb-2.5 backdrop-blur-2xl",
+  glass: "bg-background/60 px-4 py-3 backdrop-blur-xl",
+  raw: "",
+};
+
+export const StickyBottomLayout = React.forwardRef<HTMLDivElement, StickyBottomLayoutProps>(
+  (
+    {
+      className,
+      innerClassName,
+      variant = "cta",
+      withFade = true,
+      withEdgeGlow = true,
+      bottomOffset,
+      z = 30,
+      style,
+      children,
+      ...rest
+    },
+    ref,
+  ) => {
+    const offset =
+      bottomOffset ?? "calc(var(--action-bar-offset) + var(--kb-inset, 0px))";
+    return (
+      <div
+        ref={ref}
+        data-sticky-bottom-layout={variant}
+        className={cn(
+          "fixed inset-x-0 transition-[bottom] duration-300 ease-[var(--ease-spring)]",
+          variantShell[variant],
+          className,
+        )}
+        style={{
+          bottom: offset,
+          zIndex: z,
+          boxShadow: variant === "raw" ? undefined : "var(--action-bar-shadow)",
+          ...style,
+        }}
+        {...rest}
+      >
+        {withFade && variant !== "raw" && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 -top-8 h-8"
+            style={{
+              background:
+                "linear-gradient(to top, color-mix(in oklab, var(--background) 85%, transparent), transparent)",
+            }}
+          />
+        )}
+        {withEdgeGlow && variant !== "raw" && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 -top-px h-px"
+            style={{
+              background:
+                "linear-gradient(90deg, transparent, color-mix(in oklab, var(--emerald-glow) 55%, transparent), transparent)",
+            }}
+          />
+        )}
+        <div className={cn("mx-auto w-full max-w-screen-sm", innerClassName)}>
+          {children}
+        </div>
+      </div>
+    );
+  },
+);
+StickyBottomLayout.displayName = "StickyBottomLayout";
