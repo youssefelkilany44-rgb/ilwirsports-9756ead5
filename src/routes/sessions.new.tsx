@@ -901,6 +901,12 @@ function SettingsStep({
         )}
       </Field>
 
+      <SportSettingsPanel
+        sportName={form.sport_name}
+        value={form.sport_settings ?? {}}
+        onChange={(next) => update({ sport_settings: next })}
+      />
+
       {(form.sport_name === "Football" || form.sport_name === "Futsal") && (
         <Field
           label="Play format *"
