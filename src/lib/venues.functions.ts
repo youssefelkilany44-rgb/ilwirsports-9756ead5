@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { rankVenues, searchVenues, type VenueRow } from "@/lib/venues-utils";
+import { haversineKm, rankVenues, searchVenues, type VenueRow } from "@/lib/venues-utils";
 
 const SearchInput = z.object({
   sportId: z.string().uuid().nullish(),
@@ -55,18 +55,12 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { supabase } = context as any;
 
-    // Strict sport-aware filtering at DB layer when sportId provided.
     const baseSelect = data.sportId
       ? "id,name,slug,address,city,state,lat,lng,indoor,popularity_score,image_url,source,venue_sports!inner(sports!inner(slug))"
       : "id,name,slug,address,city,state,lat,lng,indoor,popularity_score,image_url,source,venue_sports(sports(slug))";
 
-    let query = supabase
-      .from("venues")
-      .select(baseSelect)
-      .eq("is_active", true);
-
+    let query = supabase.from("venues").select(baseSelect).eq("is_active", true);
     if (data.sportId) query = query.eq("venue_sports.sport_id", data.sportId);
-    // Region-scoped filtering: prefer venues in the user's country.
     if (data.country) query = query.eq("country", data.country);
 
     let { data: rows, error } = await query.limit(200);
@@ -89,8 +83,6 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
     let regionFallback = false;
     let fallbackCount = 0;
 
-    // Country fallback: if no venues exist in the user's country yet, drop
-    // the country filter so the picker is never empty.
     if (data.country && primaryCount === 0) {
       let fb = supabase.from("venues").select(baseSelect).eq("is_active", true);
       if (data.sportId) fb = fb.eq("venue_sports.sport_id", data.sportId);
@@ -107,7 +99,6 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
         ? { lat: data.lat, lng: data.lng }
         : null;
     let ranked = rankVenues(mapped, geo);
-    // City boost: when no GPS, push exact-city matches to the top.
     if (!geo && data.city) {
       const c = data.city.toLowerCase();
       ranked = ranked.sort((a, b) => {
@@ -129,14 +120,14 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
     };
   });
 
-/* ───── Web (Nominatim) search for venues not in our DB ───── */
+/* ───── Hybrid web venue search (Photon → Nominatim) ───── */
 
 const WebSearchInput = z.object({
-  q: z.string().min(2).max(120),
+  q: z.string().min(1).max(120),
   lat: z.number().nullish(),
   lng: z.number().nullish(),
   country: z.string().regex(/^[A-Z]{2}$/).nullish(),
-  limit: z.number().int().min(1).max(10).optional().default(8),
+  limit: z.number().int().min(1).max(12).optional().default(8),
 });
 
 export type WebVenueResult = {
@@ -149,48 +140,115 @@ export type WebVenueResult = {
   lat: number;
   lng: number;
   category: string | null;
+  /** Pre-computed when caller passed lat/lng — saves a client roundtrip. */
+  distance_km: number | null;
+  /** "photon" | "nominatim" — useful for analytics/dedup. */
+  source: "photon" | "nominatim";
 };
 
-export const searchWebVenuesFn = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => WebSearchInput.parse(d))
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ data }) => {
-    const url = new URL("https://nominatim.openstreetmap.org/search");
-    url.searchParams.set("q", data.q);
-    url.searchParams.set("format", "jsonv2");
-    url.searchParams.set("addressdetails", "1");
-    url.searchParams.set("limit", String(data.limit));
-    if (data.country) url.searchParams.set("countrycodes", data.country.toLowerCase());
-    // Bias around user location if available
-    if (typeof data.lat === "number" && typeof data.lng === "number") {
-      const d = 0.5; // ~50km box
-      url.searchParams.set(
-        "viewbox",
-        `${data.lng - d},${data.lat + d},${data.lng + d},${data.lat - d}`,
-      );
-      url.searchParams.set("bounded", "0");
-    }
+/** Photon = Komoot's OSM autocomplete: tolerant of partial input + typos. */
+async function searchPhoton(args: {
+  q: string;
+  lat?: number | null;
+  lng?: number | null;
+  country?: string | null;
+  limit: number;
+}): Promise<WebVenueResult[]> {
+  const url = new URL("https://photon.komoot.io/api");
+  url.searchParams.set("q", args.q);
+  url.searchParams.set("limit", String(args.limit));
+  url.searchParams.set("lang", "en");
+  if (typeof args.lat === "number" && typeof args.lng === "number") {
+    url.searchParams.set("lat", String(args.lat));
+    url.searchParams.set("lon", String(args.lng));
+    url.searchParams.set("location_bias_scale", "0.3");
+  }
+  if (args.country) url.searchParams.set("osm_tag", "place,amenity,leisure,building");
+  try {
+    const res = await fetch(url.toString(), {
+      headers: { "User-Agent": "ILWIR/1.0 (https://ilwir.app)", Accept: "application/json" },
+    });
+    if (!res.ok) return [];
+    const json: any = await res.json();
+    const features: any[] = Array.isArray(json?.features) ? json.features : [];
+    const geo =
+      typeof args.lat === "number" && typeof args.lng === "number"
+        ? { lat: args.lat, lng: args.lng }
+        : null;
+    return features
+      .map((f): WebVenueResult | null => {
+        const coords = f?.geometry?.coordinates;
+        if (!Array.isArray(coords) || coords.length < 2) return null;
+        const lng = Number(coords[0]);
+        const lat = Number(coords[1]);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+        const p = f.properties ?? {};
+        if (args.country && p.countrycode && String(p.countrycode).toUpperCase() !== args.country) {
+          // Soft-filter: include but rank lower handled by caller
+        }
+        const name: string =
+          p.name ||
+          [p.street, p.housenumber].filter(Boolean).join(" ") ||
+          p.city ||
+          p.country ||
+          "Unnamed place";
+        const addressParts = [p.street, p.housenumber, p.district, p.suburb].filter(Boolean).join(" ");
+        return {
+          place_id: `photon:${p.osm_type ?? "x"}:${p.osm_id ?? `${lat},${lng}`}`,
+          name: String(name).slice(0, 120),
+          address: addressParts || null,
+          city: p.city || p.town || p.village || p.locality || null,
+          state: p.state || null,
+          country: p.countrycode ? String(p.countrycode).toUpperCase() : null,
+          lat,
+          lng,
+          category: p.osm_value || p.osm_key || null,
+          distance_km: geo ? haversineKm(geo, { lat, lng }) : null,
+          source: "photon",
+        };
+      })
+      .filter((x): x is WebVenueResult => x !== null);
+  } catch (e) {
+    console.warn("[searchPhoton] failed", e);
+    return [];
+  }
+}
 
-    let raw: any[] = [];
-    try {
-      const res = await fetch(url.toString(), {
-        headers: {
-          "User-Agent": "ILWIR/1.0 (https://ilwir.app)",
-          "Accept-Language": "en",
-        },
-      });
-      if (!res.ok) {
-        console.warn("[searchWebVenuesFn] non-ok", res.status);
-        return { results: [] as WebVenueResult[] };
-      }
-      raw = await res.json();
-    } catch (e) {
-      console.warn("[searchWebVenuesFn] fetch failed", e);
-      return { results: [] as WebVenueResult[] };
-    }
-
-    const results: WebVenueResult[] = (Array.isArray(raw) ? raw : [])
-      .map((r: any) => {
+/** Nominatim fallback — broader, handles full addresses better than Photon. */
+async function searchNominatim(args: {
+  q: string;
+  lat?: number | null;
+  lng?: number | null;
+  country?: string | null;
+  limit: number;
+}): Promise<WebVenueResult[]> {
+  const url = new URL("https://nominatim.openstreetmap.org/search");
+  url.searchParams.set("q", args.q);
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("addressdetails", "1");
+  url.searchParams.set("namedetails", "1");
+  url.searchParams.set("limit", String(args.limit));
+  if (args.country) url.searchParams.set("countrycodes", args.country.toLowerCase());
+  if (typeof args.lat === "number" && typeof args.lng === "number") {
+    const d = 0.5;
+    url.searchParams.set(
+      "viewbox",
+      `${args.lng - d},${args.lat + d},${args.lng + d},${args.lat - d}`,
+    );
+    url.searchParams.set("bounded", "0");
+  }
+  try {
+    const res = await fetch(url.toString(), {
+      headers: { "User-Agent": "ILWIR/1.0 (https://ilwir.app)", "Accept-Language": "en" },
+    });
+    if (!res.ok) return [];
+    const raw: any[] = await res.json();
+    const geo =
+      typeof args.lat === "number" && typeof args.lng === "number"
+        ? { lat: args.lat, lng: args.lng }
+        : null;
+    return (Array.isArray(raw) ? raw : [])
+      .map((r): WebVenueResult | null => {
         const lat = Number(r.lat);
         const lng = Number(r.lon);
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
@@ -199,27 +257,195 @@ export const searchWebVenuesFn = createServerFn({ method: "POST" })
           r.namedetails?.name ||
           r.name ||
           (r.display_name ? String(r.display_name).split(",")[0] : "Unnamed");
-        const city =
-          a.city || a.town || a.village || a.suburb || a.municipality || null;
         const addressParts = [a.road, a.house_number, a.neighbourhood, a.suburb]
           .filter(Boolean)
           .join(" ");
         return {
-          place_id: String(r.place_id ?? `${lat},${lng}`),
+          place_id: `nom:${String(r.place_id ?? `${lat},${lng}`)}`,
           name: String(name).slice(0, 120),
           address: addressParts || r.display_name || null,
-          city,
+          city: a.city || a.town || a.village || a.suburb || a.municipality || null,
           state: a.state || a.region || null,
           country: a.country_code ? String(a.country_code).toUpperCase() : null,
           lat,
           lng,
           category: r.category || r.type || null,
-        } as WebVenueResult;
+          distance_km: geo ? haversineKm(geo, { lat, lng }) : null,
+          source: "nominatim",
+        };
       })
       .filter((x): x is WebVenueResult => x !== null);
+  } catch (e) {
+    console.warn("[searchNominatim] failed", e);
+    return [];
+  }
+}
 
-    return { results };
+export const searchWebVenuesFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => WebSearchInput.parse(d))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ data }) => {
+    // Fire Photon first (autocomplete-quality). If thin, merge Nominatim.
+    const photon = await searchPhoton({
+      q: data.q,
+      lat: data.lat,
+      lng: data.lng,
+      country: data.country,
+      limit: data.limit,
+    });
+
+    let merged = photon;
+    if (photon.length < Math.min(4, data.limit)) {
+      const nom = await searchNominatim({
+        q: data.q,
+        lat: data.lat,
+        lng: data.lng,
+        country: data.country,
+        limit: data.limit,
+      });
+      // De-dup by ~50m proximity
+      const seen = new Set<string>();
+      const key = (r: WebVenueResult) =>
+        `${r.lat.toFixed(3)},${r.lng.toFixed(3)},${r.name.toLowerCase().slice(0, 16)}`;
+      merged = [...photon, ...nom].filter((r) => {
+        const k = key(r);
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    }
+
+    // Soft country bias: same-country first when caller hinted one
+    if (data.country) {
+      merged.sort((a, b) => {
+        const ac = a.country === data.country ? 0 : 1;
+        const bc = b.country === data.country ? 0 : 1;
+        if (ac !== bc) return ac - bc;
+        const ad = a.distance_km ?? Number.POSITIVE_INFINITY;
+        const bd = b.distance_km ?? Number.POSITIVE_INFINITY;
+        return ad - bd;
+      });
+    } else if (typeof data.lat === "number") {
+      merged.sort(
+        (a, b) =>
+          (a.distance_km ?? Number.POSITIVE_INFINITY) -
+          (b.distance_km ?? Number.POSITIVE_INFINITY),
+      );
+    }
+
+    return { results: merged.slice(0, data.limit) };
   });
+
+/* ───── AI fuzzy fallback (Lovable AI Gateway) ───── */
+
+const AiSuggestInput = z.object({
+  q: z.string().min(1).max(120),
+  sportLabel: z.string().max(60).nullish(),
+  country: z.string().regex(/^[A-Z]{2}$/).nullish(),
+  city: z.string().max(80).nullish(),
+});
+
+export type AiVenueSuggestion = {
+  name: string;
+  hint: string;
+};
+
+export const aiSuggestVenuesFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => AiSuggestInput.parse(d))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ data }) => {
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) return { suggestions: [] as AiVenueSuggestion[] };
+
+    const sys =
+      "You suggest real-world venues/landmarks for sports meetups. Output STRICT JSON only.";
+    const where = [data.city, data.country].filter(Boolean).join(", ");
+    const user = [
+      `User typed: "${data.q}".`,
+      data.sportLabel ? `Sport: ${data.sportLabel}.` : "",
+      where ? `Area: ${where}.` : "",
+      `Return 4 plausible real venues, landmarks, parks, courts, halls, or neighbourhoods that match the typed text in that area. Each item: { "name": short specific place name, "hint": one short line with district/area to disambiguate (max 60 chars) }.`,
+      `JSON shape: { "suggestions": [{ "name": "...", "hint": "..." }] }. No prose.`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    try {
+      const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "google/gemini-3-flash-preview",
+          messages: [
+            { role: "system", content: sys },
+            { role: "user", content: user },
+          ],
+          response_format: { type: "json_object" },
+        }),
+      });
+      if (!res.ok) {
+        console.warn("[aiSuggestVenuesFn] non-ok", res.status);
+        return { suggestions: [] as AiVenueSuggestion[] };
+      }
+      const json: any = await res.json();
+      const content = json?.choices?.[0]?.message?.content;
+      if (!content) return { suggestions: [] };
+      let parsed: any;
+      try {
+        parsed = typeof content === "string" ? JSON.parse(content) : content;
+      } catch {
+        return { suggestions: [] };
+      }
+      const arr = Array.isArray(parsed?.suggestions) ? parsed.suggestions : [];
+      const suggestions: AiVenueSuggestion[] = arr
+        .map((s: any) => ({
+          name: String(s?.name ?? "").slice(0, 80),
+          hint: String(s?.hint ?? "").slice(0, 80),
+        }))
+        .filter((s: AiVenueSuggestion) => s.name.length >= 2)
+        .slice(0, 4);
+      return { suggestions };
+    } catch (e) {
+      console.warn("[aiSuggestVenuesFn] failed", e);
+      return { suggestions: [] as AiVenueSuggestion[] };
+    }
+  });
+
+/* ───── Single-shot geocoder for AI suggestions / custom strings ───── */
+
+const GeocodeInput = z.object({
+  q: z.string().min(1).max(160),
+  lat: z.number().nullish(),
+  lng: z.number().nullish(),
+  country: z.string().regex(/^[A-Z]{2}$/).nullish(),
+});
+
+export const geocodeQueryFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => GeocodeInput.parse(d))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ data }) => {
+    const photon = await searchPhoton({
+      q: data.q,
+      lat: data.lat,
+      lng: data.lng,
+      country: data.country,
+      limit: 1,
+    });
+    if (photon[0]) return { result: photon[0] };
+    const nom = await searchNominatim({
+      q: data.q,
+      lat: data.lat,
+      lng: data.lng,
+      country: data.country,
+      limit: 1,
+    });
+    return { result: nom[0] ?? null };
+  });
+
+/* ───── Save host venue ───── */
 
 const AddInput = z.object({
   name: z.string().min(2).max(120),
@@ -281,7 +507,6 @@ export const addHostVenueFn = createServerFn({ method: "POST" })
       sport_slugs: [],
     };
 
-    // Re-fetch sport slug for the response so the row is immediately usable.
     const { data: sport } = await supabase
       .from("sports")
       .select("slug")

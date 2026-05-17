@@ -9,20 +9,29 @@ import {
   Globe,
   Loader2,
   MapPin,
+  Pin,
   Plus,
   Search,
   Sparkles,
+  Wand2,
   X,
 } from "lucide-react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
-import { searchVenuesFn, addHostVenueFn, searchWebVenuesFn, type WebVenueResult } from "@/lib/venues.functions";
+import {
+  searchVenuesFn,
+  addHostVenueFn,
+  searchWebVenuesFn,
+  aiSuggestVenuesFn,
+  geocodeQueryFn,
+  type WebVenueResult,
+  type AiVenueSuggestion,
+} from "@/lib/venues.functions";
 import {
   filterVenuesForSport,
   formatDistance,
   getRecentsForSport,
-  haversineKm,
   loadRecentVenues,
   pushRecentVenue,
   rankVenues,
@@ -42,8 +51,8 @@ function buildOsmLink(lat: number, lng: number) {
   return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=18/${lat}/${lng}`;
 }
 
-/** Web result with optional distance computed client-side. */
-type WebVenueResultWithDistance = WebVenueResult & { distance_km: number | null };
+/** Server already pre-computes distance — alias for readability. */
+type WebVenueResultWithDistance = WebVenueResult;
 
 export type SelectedVenue = {
   id: string | null; // null when manually entered without server insert
@@ -170,10 +179,9 @@ export function VenuePickerSheet({
     [venues, sportSlug, geo, popular, recentsForSport],
   );
 
-  // Web (Nominatim) search — fires when user is actively searching and
-  // local results are sparse, so we can suggest off-platform places.
-  const localResultCount = recentsForSport.length + popular.length + all.length;
-  const shouldSearchWeb = debouncedQ.trim().length >= 2 && localResultCount < 5;
+  // Web (Photon + Nominatim) — fires for any non-trivial query so we feel
+  // Google-Maps-instant, not gated on local DB hits.
+  const shouldSearchWeb = debouncedQ.trim().length >= 2;
   const { data: webData, isFetching: webLoading } = useQuery({
     queryKey: ["venues-web", debouncedQ, geo?.lat ?? null, geo?.lng ?? null, country ?? null],
     queryFn: () =>
@@ -190,7 +198,7 @@ export function VenuePickerSheet({
     staleTime: 60 * 1000,
   });
   const webResults: WebVenueResultWithDistance[] = useMemo(() => {
-    const filtered = (webData?.results ?? []).filter(
+    const list = (webData?.results ?? []).filter(
       (w) =>
         !venues.some(
           (v) =>
@@ -200,17 +208,83 @@ export function VenuePickerSheet({
             Math.abs(v.lng - w.lng) < 0.0005,
         ),
     );
-    const withDistance: WebVenueResultWithDistance[] = filtered.map((w) => ({
-      ...w,
-      distance_km: geo ? haversineKm(geo, { lat: w.lat, lng: w.lng }) : null,
-    }));
-    if (geo) {
-      withDistance.sort(
-        (a, b) => (a.distance_km ?? Infinity) - (b.distance_km ?? Infinity),
-      );
+    return list;
+  }, [webData, venues]);
+
+  // AI fuzzy fallback: only when geocoders + DB returned nothing for a real query.
+  const aiSuggest = useServerFn(aiSuggestVenuesFn);
+  const geocode = useServerFn(geocodeQueryFn);
+  const noResults =
+    !isLoading && !webLoading && venues.length === 0 && webResults.length === 0;
+  const shouldAskAi = noResults && debouncedQ.trim().length >= 3 && !!sportId;
+  const { data: aiData, isFetching: aiLoading } = useQuery({
+    queryKey: ["venues-ai", debouncedQ, sportLabel ?? null, country ?? null, city ?? null],
+    queryFn: () =>
+      aiSuggest({
+        data: {
+          q: debouncedQ,
+          sportLabel: sportLabel ?? null,
+          country: country ?? null,
+          city: city ?? null,
+        },
+      }),
+    enabled: open && shouldAskAi,
+    staleTime: 5 * 60 * 1000,
+  });
+  const aiSuggestions: AiVenueSuggestion[] = aiData?.suggestions ?? [];
+  const [resolvingAi, setResolvingAi] = useState<string | null>(null);
+
+  async function pickAiSuggestion(s: AiVenueSuggestion) {
+    setResolvingAi(s.name);
+    try {
+      const q = [s.name, s.hint, city, country].filter(Boolean).join(", ");
+      const res = await geocode({
+        data: {
+          q,
+          lat: geo?.lat ?? null,
+          lng: geo?.lng ?? null,
+          country: country ?? null,
+        },
+      });
+      if (res.result) {
+        setEditingWeb({ ...res.result, name: s.name });
+      } else {
+        toast.error("Couldn't pinpoint that place. Try the manual form.");
+        setShowManual(true);
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "Lookup failed");
+    } finally {
+      setResolvingAi(null);
     }
-    return withDistance;
-  }, [webData, venues, geo]);
+  }
+
+  async function useQueryAsCustom() {
+    if (debouncedQ.trim().length < 3) return;
+    setResolvingAi("__custom__");
+    try {
+      const res = await geocode({
+        data: {
+          q: debouncedQ,
+          lat: geo?.lat ?? null,
+          lng: geo?.lng ?? null,
+          country: country ?? null,
+        },
+      });
+      if (res.result) {
+        setEditingWeb({ ...res.result, name: debouncedQ.trim() });
+      } else {
+        // No coordinates anywhere — drop user into the manual pin form
+        // with the name prefilled, so we never hard-fail.
+        setShowManual(true);
+      }
+    } catch {
+      setShowManual(true);
+    } finally {
+      setResolvingAi(null);
+    }
+  }
+
 
   function commit(v: SelectedVenue) {
     onSelect(v);
@@ -418,22 +492,22 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {recentsForSport.length === 0 && popular.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && (
+              {recentsForSport.length === 0 && popular.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
                 <EmptyState
                   icon={<MapPin className="h-5 w-5 text-emerald-core" />}
-                  title="No venues match that yet"
-                  hint={debouncedQ.length >= 2 ? "Searching the web…" : "Try typing a venue name, city, or area."}
+                  title={debouncedQ.length >= 2 ? "Nothing found yet" : "Start typing to search globally"}
+                  hint={debouncedQ.length >= 2 ? "Tap the pin below to use your search as a custom location." : "Type a venue, street, mall, park or area — we search across the whole world."}
                 />
               )}
             </>
           )}
 
-          {/* Web results — Google-style search beyond our DB */}
+          {/* Web results — Photon + Nominatim, Google-style */}
           {sportId && shouldSearchWeb && (
             <div className="mt-4">
               <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
                 <Globe className="h-3 w-3 text-sky-300" />
-                From the web
+                From the world
                 {webLoading && <Loader2 className="h-3 w-3 animate-spin ml-1" />}
               </div>
               {webLoading && webResults.length === 0 ? (
@@ -453,11 +527,7 @@ export function VenuePickerSheet({
                     />
                   ))}
                 </div>
-              ) : (
-                <div className="px-3 py-2 text-xs text-muted-foreground">
-                  No web matches. Add manually below.
-                </div>
-              )}
+              ) : null}
 
               {editingWeb && (
                 <WebConfirmForm
@@ -470,6 +540,73 @@ export function VenuePickerSheet({
               )}
             </div>
           )}
+
+          {/* AI fuzzy fallback — only when geocoders + DB returned nothing */}
+          {sportId && shouldAskAi && (aiLoading || aiSuggestions.length > 0) && (
+            <div className="mt-4">
+              <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
+                <Wand2 className="h-3 w-3 text-amber-300" />
+                Did you mean
+                {aiLoading && <Loader2 className="h-3 w-3 animate-spin ml-1" />}
+              </div>
+              {aiLoading && aiSuggestions.length === 0 ? (
+                <div className="space-y-1.5 px-1">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} className="h-[54px] rounded-2xl bg-white/[0.03] border border-white/5 animate-pulse" />
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {aiSuggestions.map((s) => (
+                    <button
+                      key={s.name}
+                      onClick={() => pickAiSuggestion(s)}
+                      disabled={resolvingAi !== null}
+                      className={cn(
+                        "w-full text-left flex items-center gap-3 rounded-2xl px-3 py-3 transition",
+                        "bg-amber-300/[0.04] hover:bg-amber-300/[0.08] border border-amber-300/15",
+                        "disabled:opacity-60",
+                      )}
+                    >
+                      <div className="h-10 w-10 rounded-xl grid place-items-center shrink-0 bg-amber-300/10 text-amber-300">
+                        {resolvingAi === s.name ? (
+                          <Loader2 className="h-5 w-5 animate-spin" />
+                        ) : (
+                          <Sparkles className="h-5 w-5" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium text-foreground truncate">{s.name}</div>
+                        <div className="text-[12px] text-muted-foreground truncate">{s.hint || "Tap to locate"}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Always-on "Use as custom location" — guarantees no dead ends */}
+          {sportId && debouncedQ.trim().length >= 3 && !editingWeb && (
+            <div className="mt-3 mx-2">
+              <button
+                onClick={useQueryAsCustom}
+                disabled={resolvingAi !== null}
+                className={cn(
+                  "w-full rounded-2xl border border-emerald-core/40 bg-emerald-core/5 px-4 py-3 text-sm text-emerald-core",
+                  "hover:bg-emerald-core/10 transition flex items-center justify-center gap-2 disabled:opacity-60",
+                )}
+              >
+                {resolvingAi === "__custom__" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Pin className="h-4 w-4" />
+                )}
+                Use “{debouncedQ.trim().slice(0, 32)}” as a custom location
+              </button>
+            </div>
+          )}
+
 
           {/* Manual entry */}
           <div className="mt-4 mx-2">
