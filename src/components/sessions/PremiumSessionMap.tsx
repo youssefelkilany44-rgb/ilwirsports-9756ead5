@@ -1078,10 +1078,14 @@ export function PremiumSessionMap(props: Props) {
             <div className="min-w-0">
               <div className="text-[12px] font-semibold text-pearl">{guidance}</div>
               <div className="mt-0.5 text-[10.5px] text-mist">
-                {heading != null ? `Bearing ${qiblaRound}° · heading ${Math.round(heading)}°` : `${qiblaRound}° from true north`}
+                {heading != null
+                  ? `Bearing ${qiblaRound}° · heading ${Math.round(heading)}°`
+                  : `${qiblaRound}° from true north · ${cardinal}`}
               </div>
               {!orientReady && (
-                <div className="mt-1 text-[10px] text-mist/80">Tap Enable for live compass.</div>
+                <div className="mt-1 text-[10px] text-mist/80">
+                  No compass — face {cardinal}, or tap Enable for live guidance.
+                </div>
               )}
             </div>
           </div>
