@@ -48,8 +48,8 @@ export function AtmosphereLayer() {
       ? "color-mix(in oklab, var(--gold-soft) 24%, transparent)"
       : "color-mix(in oklab, var(--emerald-deep) 28%, transparent)";
 
-  // Reduced-motion: render a calm static gradient only.
-  if (reduced) {
+  // Reduced-motion (user pref OR active scroll): render a calm static gradient only.
+  if (reduced || isScrolling) {
     return (
       <div
         aria-hidden
