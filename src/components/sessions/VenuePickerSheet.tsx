@@ -228,19 +228,43 @@ export function VenuePickerSheet({
     () => getRecentsForSport(recents, sportSlug).slice(0, 5),
     [recents, sportSlug],
   );
+
+  // Favorites + My Places (filtered by sport when known) — surface only when
+  // the user is browsing, not actively typing a query.
+  const idleMode = debouncedQ.trim().length === 0;
+  const favoriteVenues = useMemo(
+    () =>
+      rankVenues(filterVenuesForSport(favVenuesData?.venues ?? [], sportSlug), geo).slice(0, 6),
+    [favVenuesData, sportSlug, geo],
+  );
+  const myVenues = useMemo(
+    () =>
+      rankVenues(filterVenuesForSport(myVenuesData?.venues ?? [], sportSlug), geo)
+        .filter((v) => !favoriteVenues.find((f) => f.id === v.id))
+        .slice(0, 6),
+    [myVenuesData, sportSlug, geo, favoriteVenues],
+  );
+  const personalIds = useMemo(
+    () => new Set([...favoriteVenues.map((v) => v.id), ...myVenues.map((v) => v.id)]),
+    [favoriteVenues, myVenues],
+  );
+
   const popular = useMemo(
     () =>
       rankVenues(filterVenuesForSport(venues, sportSlug), geo)
-        .filter((v) => !recentsForSport.find((r) => r.id === v.id))
+        .filter((v) => !recentsForSport.find((r) => r.id === v.id) && !personalIds.has(v.id))
         .slice(0, 4),
-    [venues, sportSlug, geo, recentsForSport],
+    [venues, sportSlug, geo, recentsForSport, personalIds],
   );
   const all = useMemo(
     () =>
       rankVenues(filterVenuesForSport(venues, sportSlug), geo).filter(
-        (v) => !popular.find((p) => p.id === v.id) && !recentsForSport.find((r) => r.id === v.id),
+        (v) =>
+          !popular.find((p) => p.id === v.id) &&
+          !recentsForSport.find((r) => r.id === v.id) &&
+          !personalIds.has(v.id),
       ),
-    [venues, sportSlug, geo, popular, recentsForSport],
+    [venues, sportSlug, geo, popular, recentsForSport, personalIds],
   );
 
   // Web (Photon + Nominatim) — fires for any non-trivial query so we feel
