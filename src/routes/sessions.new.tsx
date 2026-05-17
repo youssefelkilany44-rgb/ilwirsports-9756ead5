@@ -44,6 +44,8 @@ import { isAllowedImage } from "@/lib/payment-image-utils";
 import { validatePaymentQr, type QrErrorCode } from "@/lib/qr-validator";
 import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
 import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
+import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
+import { sanitizeSportSettings } from "@/lib/sport-settings";
 
 export const Route = createFileRoute("/sessions/new")({
   beforeLoad: async () => {
