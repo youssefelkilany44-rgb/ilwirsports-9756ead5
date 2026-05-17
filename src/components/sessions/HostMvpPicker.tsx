@@ -112,6 +112,18 @@ export function HostMvpPicker({
   const awardedUserIds = new Set(awards.map((a: any) => a.user_id));
   const topReason = candidates[0]?.reason as string | undefined;
 
+  // Log suggestion view (fairness audit) whenever new candidates list arrives
+  const lastLoggedRef = React.useRef<string>("");
+  React.useEffect(() => {
+    if (!candidates.length) return;
+    const ids = candidates.map((c: any) => c.user_id).filter(Boolean) as string[];
+    const key = ids.join(",");
+    if (key && key !== lastLoggedRef.current) {
+      lastLoggedRef.current = key;
+      logView({ data: { session_id: sessionId, candidate_ids: ids } }).catch(() => {});
+    }
+  }, [candidates, logView, sessionId]);
+
   return (
     <section className="relative space-y-4">
       {/* Header */}
