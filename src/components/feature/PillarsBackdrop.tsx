@@ -46,7 +46,11 @@ function makePath(seed: number) {
 
 export function PillarsBackdrop() {
   const [mounted, setMounted] = useState(false);
-  const reduce = useReducedMotion();
+  const reduceOs = useReducedMotion();
+  const isScrolling = useIsScrolling();
+  // Freeze the ambient pillar drift during active scroll to eliminate
+  // compositor contention with the scrolling content.
+  const reduce = reduceOs || isScrolling;
   useEffect(() => setMounted(true), []);
 
   const paths = useMemo(() => PILLARS.map((_, i) => makePath(i + 1)), []);
