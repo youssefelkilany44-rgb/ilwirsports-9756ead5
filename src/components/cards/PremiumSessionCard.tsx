@@ -150,7 +150,7 @@ import {
 } from "@/lib/format-datetime";
 
 
-export function PremiumSessionCard({
+function PremiumSessionCardImpl({
   s,
   highlighted = false,
   variant = "list",
