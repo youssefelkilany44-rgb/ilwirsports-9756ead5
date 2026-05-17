@@ -511,6 +511,7 @@ export function PremiumSessionMap(props: Props) {
         if (!r.ok) return;
         const j = await r.json();
         setTimings(j?.data?.timings ?? null);
+        setPrayerTz(j?.data?.meta?.timezone ?? null);
       } catch { /* silent */ }
     })();
     return () => ctrl.abort();
