@@ -706,6 +706,21 @@ function SessionDetailPageInner() {
         </div>
       </section>
 
+      <section className="mt-4 px-5">
+        <div className="rounded-3xl border border-border bg-card/60 p-5 shadow-elegant">
+          <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+            Session details
+          </p>
+          <SessionChipsGrouped
+            session={s}
+            input={{
+              ...toSessionChipInput(s),
+              is_completed: s.status === "completed",
+            }}
+          />
+        </div>
+      </section>
+
       {s.lat != null && s.lng != null && (
         <section className="mt-4 px-5">
           <PremiumSessionMap
