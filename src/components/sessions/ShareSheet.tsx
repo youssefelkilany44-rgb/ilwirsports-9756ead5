@@ -449,44 +449,7 @@ export function ShareSheet({
     });
   };
 
-  /* ── HOST: calendar only ── */
-  if (isHost) {
-    return (
-      <motion.button
-        whileTap={tap}
-        transition={transitions.spring}
-        onClick={handleCalendar}
-        className="group relative flex w-full items-center justify-between overflow-hidden rounded-2xl border border-[var(--border-active-gold)] bg-gradient-to-br from-card to-card/60 px-5 py-4 text-left shadow-depth-1 transition-[box-shadow] duration-300 hover:glow-gold-sm"
-      >
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 opacity-60"
-          style={{
-            background:
-              "radial-gradient(70% 100% at 100% 0%, color-mix(in oklab, #D4AF37 18%, transparent), transparent 60%)",
-          }}
-        />
-        <div className="flex items-center gap-3">
-          <div className="grid h-11 w-11 place-items-center rounded-xl bg-gold/12 text-gold">
-            <Calendar className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-gold">
-              Add to Calendar
-            </p>
-            <p className="mt-0.5 text-[12px] text-mist">
-              Timezone, venue address, reminders included.
-            </p>
-          </div>
-        </div>
-        <span className="text-[18px] text-gold/80 transition-transform group-hover:translate-x-0.5">
-          →
-        </span>
-      </motion.button>
-    );
-  }
-
-  /* ── PLAYER: copy / whatsapp(poster) / calendar ── */
+  /* Host and player both get Copy / WhatsApp / Calendar. */
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(buildCopyMessage(session, url));
