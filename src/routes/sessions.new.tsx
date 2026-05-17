@@ -543,26 +543,86 @@ function NewSessionPage() {
         )}
       </header>
 
-      <div className="mx-5 mt-3 flex gap-1.5">
-        {STEPS.map((label, i) => (
-          <div key={label} className="flex-1">
-            <div
-              className={cn(
-                "h-1 rounded-full transition-all duration-500",
-                i <= step ? "bg-gradient-emerald shadow-emerald-soft" : "bg-muted",
-              )}
-            />
-            <p
-              className={cn(
-                "mt-1.5 text-[9px] font-bold uppercase tracking-[0.2em] transition-colors",
-                i === step ? "text-emerald-glow" : "text-mist/60",
-              )}
-            >
-              {label}
-            </p>
-          </div>
-        ))}
-      </div>
+      <nav
+        aria-label="Session creation progress"
+        className="mx-5 mt-4"
+      >
+        <ol className="relative flex items-start justify-between gap-1">
+          {STEPS.map((label, i) => {
+            const Icon = STEP_ICONS[i];
+            const isCurrent = i === step;
+            const isComplete = i < step && canAdvance(i);
+            const isInvalidPast = i < step && !canAdvance(i);
+            const isUpcoming = i > step;
+            const reachedLine = i < step;
+            return (
+              <li
+                key={label}
+                className="relative flex flex-1 flex-col items-center"
+                aria-current={isCurrent ? "step" : undefined}
+              >
+                {/* connector to next */}
+                {i < STEPS.length - 1 && (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute left-1/2 top-4 h-0.5 w-full transition-colors duration-500",
+                      reachedLine ? "bg-gradient-emerald" : "bg-border/60",
+                    )}
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    // allow jumping back to any prior step; forward only if path is valid
+                    if (i <= step) setStep(i);
+                  }}
+                  disabled={i > step}
+                  className={cn(
+                    "relative z-10 grid h-8 w-8 place-items-center rounded-full border text-[11px] font-bold transition-all duration-300",
+                    isComplete &&
+                      "border-emerald-core/60 bg-emerald-core/20 text-emerald-glow shadow-[0_0_14px_-4px_rgba(16,185,129,0.55)]",
+                    isInvalidPast &&
+                      "border-amber-400/60 bg-amber-400/15 text-amber-300",
+                    isCurrent &&
+                      "border-emerald-glow bg-background text-emerald-glow shadow-[0_0_0_3px_rgba(16,185,129,0.18),0_0_18px_-4px_rgba(16,185,129,0.65)] scale-110",
+                    isUpcoming &&
+                      "border-border/70 bg-card/60 text-mist/70",
+                  )}
+                  aria-label={`${label} — ${
+                    isComplete
+                      ? "completed"
+                      : isInvalidPast
+                        ? "needs attention"
+                        : isCurrent
+                          ? "current step"
+                          : "upcoming"
+                  }`}
+                >
+                  {isComplete ? (
+                    <Check className="h-4 w-4" strokeWidth={3} />
+                  ) : isInvalidPast ? (
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                  ) : (
+                    <Icon className="h-3.5 w-3.5" />
+                  )}
+                </button>
+                <p
+                  className={cn(
+                    "mt-2 text-center text-[9px] font-bold uppercase tracking-[0.16em] transition-colors",
+                    isCurrent && "text-emerald-glow",
+                    isComplete && "text-pearl",
+                    isInvalidPast && "text-amber-300",
+                    isUpcoming && "text-mist/60",
+                  )}
+                >
+                  {label}
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
 
       {draftRestored && (
         <motion.div
