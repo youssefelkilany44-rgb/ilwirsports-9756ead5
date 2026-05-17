@@ -489,14 +489,7 @@ export function SessionChipsGrouped({
             <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">
               {GROUP_LABEL[g]}
             </p>
-            <SessionChips
-              input={{} as SessionChipInput}
-              session={undefined}
-              animate
-              // Render directly via a pre-built sublist:
-              // we cheat by passing pre-built chips through a custom prop pattern
-              {...({ _prebuilt: list } as any)}
-            />
+            <ChipList chips={list} density="default" animate />
           </div>
         );
       })}
