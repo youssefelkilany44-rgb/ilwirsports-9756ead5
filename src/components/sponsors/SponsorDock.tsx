@@ -299,16 +299,18 @@ function SponsorPlate({ sponsor, size }: { sponsor: SponsorDTO; size: PlateSize 
         <SmartImage
           src={sponsor.logo_url!}
           alt={sponsor.name}
+          width={size === "hero" ? 560 : 420}
           height={dims.logoH}
+          quality={88}
           loading="lazy"
           surface="sponsor-dock"
           onError={() => setBroken(true)}
-          className="relative max-h-full w-auto max-w-full object-contain"
+          className="relative h-auto max-h-full w-auto max-w-full object-contain"
           style={{
             backgroundColor: "transparent",
             maxHeight: dims.logoH,
             filter:
-              "drop-shadow(0 4px 14px rgba(0,0,0,0.55)) brightness(1.05) contrast(1.02)",
+              "drop-shadow(0 6px 22px rgba(0,0,0,0.6)) drop-shadow(0 0 14px color-mix(in oklab, var(--gold,#d4af37) 18%, transparent)) brightness(1.06) contrast(1.04)",
           }}
         />
       ) : (
