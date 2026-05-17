@@ -456,9 +456,39 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
 
 const ALLOWED_NAMES = new Set<string>(ALLOWED_SPORTS as readonly string[]);
 
+export type SportSettingsValue = Record<string, string | string[] | boolean>;
+
 export function getSportSchema(sportName?: string | null): SportSettingsSchema | null {
   if (!sportName) return null;
   return SPORT_SETTINGS[sportName] ?? null;
+}
+
+/**
+ * Sensible per-sport defaults so the panel never starts empty.
+ * - single: pick the middle option (balanced) when present, else first.
+ * - multi: empty (opt-in).
+ * - toggle: false.
+ * Stable & pure so client + server agree.
+ */
+export function getDefaultSportSettings(
+  sportName?: string | null,
+): SportSettingsValue {
+  const schema = getSportSchema(sportName);
+  if (!schema) return {};
+  const out: SportSettingsValue = {};
+  for (const g of schema.groups) {
+    if (g.kind === "single" && g.options?.length) {
+      // Prefer "balanced", "medium", "standard", "moderate" if available,
+      // otherwise pick the middle option for a neutral starting point.
+      const preferred = ["balanced", "medium", "standard", "moderate", "casual"];
+      const found = g.options.find((o) => preferred.includes(o.v));
+      out[g.id] = (found ?? g.options[Math.floor(g.options.length / 2)]).v;
+    } else if (g.kind === "toggle") {
+      out[g.id] = false;
+    }
+    // multi → leave unset (no defaults)
+  }
+  return out;
 }
 
 /**
@@ -468,12 +498,12 @@ export function getSportSchema(sportName?: string | null): SportSettingsSchema |
 export function sanitizeSportSettings(
   sportName: string | null | undefined,
   input: unknown,
-): Record<string, string | string[] | boolean> {
+): SportSettingsValue {
   if (!sportName || !ALLOWED_NAMES.has(sportName)) return {};
   const schema = SPORT_SETTINGS[sportName];
   if (!schema) return {};
   const src = (input && typeof input === "object" ? (input as Record<string, unknown>) : {}) ?? {};
-  const out: Record<string, string | string[] | boolean> = {};
+  const out: SportSettingsValue = {};
   for (const group of schema.groups) {
     const raw = src[group.id];
     if (raw == null) continue;
@@ -485,11 +515,125 @@ export function sanitizeSportSettings(
     } else if (group.kind === "multi") {
       if (!Array.isArray(raw)) continue;
       const valid = new Set(group.options?.map((o) => o.v) ?? []);
-      const cleaned = raw
-        .filter((v): v is string => typeof v === "string" && valid.has(v))
-        .slice(0, 16);
+      const cleaned = Array.from(
+        new Set(
+          raw.filter((v): v is string => typeof v === "string" && valid.has(v)),
+        ),
+      ).slice(0, 16);
       if (cleaned.length) out[group.id] = cleaned;
     }
   }
   return out;
+}
+
+/**
+ * Returns a record of { groupId: humanError } for invalid combinations so
+ * the UI can block submit BEFORE we round-trip. Empty object = valid.
+ *
+ * Rules enforced here (in addition to schema-level type/shape checks):
+ *  - keys/values must match the registry (unknown ones are flagged)
+ *  - multi-select must contain at most 16 items
+ *  - mutually exclusive Football extras: `gk_required` requires not also
+ *    selecting `tactical` (a tactics-only drill shouldn't demand a GK).
+ *  - Futsal: `fly_keeper` + `shoes_req` is fine, but `press` requires
+ *    `rotation` (pressing styles need a defined rotation).
+ *  - Cricket: `t10` format + `leather` ball combo is rejected — leather T10
+ *    isn't a real format. Friendly only allows tape/tennis balls.
+ */
+export function validateSportSettings(
+  sportName: string | null | undefined,
+  input: unknown,
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!sportName) return errors;
+  const schema = getSportSchema(sportName);
+  if (!schema) return errors;
+  const src =
+    input && typeof input === "object"
+      ? (input as Record<string, unknown>)
+      : {};
+
+  // Generic schema validation
+  for (const group of schema.groups) {
+    const raw = src[group.id];
+    if (raw == null) continue;
+    if (group.kind === "single") {
+      if (typeof raw !== "string") {
+        errors[group.id] = `${group.label}: invalid value`;
+      } else if (!group.options?.some((o) => o.v === raw)) {
+        errors[group.id] = `${group.label}: "${raw}" is not allowed`;
+      }
+    } else if (group.kind === "multi") {
+      if (!Array.isArray(raw)) {
+        errors[group.id] = `${group.label}: expected a list`;
+      } else {
+        const valid = new Set(group.options?.map((o) => o.v) ?? []);
+        const bad = raw.filter(
+          (v) => typeof v !== "string" || !valid.has(v as string),
+        );
+        if (bad.length) errors[group.id] = `${group.label}: invalid option(s)`;
+        if (raw.length > 16) errors[group.id] = `${group.label}: too many selected (max 16)`;
+      }
+    } else if (group.kind === "toggle") {
+      if (typeof raw !== "boolean") errors[group.id] = `${group.label}: must be yes/no`;
+    }
+  }
+
+  // Sport-specific cross-field rules
+  const arr = (k: string) =>
+    Array.isArray(src[k]) ? (src[k] as unknown[]).filter((v) => typeof v === "string") as string[] : [];
+  const str = (k: string) => (typeof src[k] === "string" ? (src[k] as string) : null);
+
+  if (sportName === "Football") {
+    const extras = arr("extras");
+    if (extras.includes("gk_required") && extras.includes("tactical")) {
+      errors.extras = "Tactical sessions don't require a dedicated GK — pick one.";
+    }
+  }
+  if (sportName === "Futsal") {
+    const extras = arr("extras");
+    if (extras.includes("press") && !extras.includes("rotation")) {
+      errors.extras = "Pressing style needs a rotation system — enable rotation.";
+    }
+  }
+  if (sportName === "Cricket") {
+    const format = str("format");
+    const ball = str("ball");
+    if (format === "t10" && ball === "leather") {
+      errors.ball = "Leather T10 isn't supported — pick tape or tennis ball.";
+    }
+    if (format === "friendly" && ball === "leather") {
+      errors.ball = "Friendly games use tape or tennis ball.";
+    }
+  }
+  if (sportName === "Cycling") {
+    const time = str("time");
+    const extras = arr("extras");
+    if (time === "night" && !extras.includes("lights_req")) {
+      errors.extras = "Night rides require lights — enable Lights required.";
+    }
+  }
+  if (sportName === "Hiking") {
+    const diff = str("difficulty");
+    const extras = arr("extras");
+    if (diff === "hard" && extras.includes("family")) {
+      errors.extras = "Hard hikes can't be marked family-friendly.";
+    }
+  }
+  if (sportName === "Volleyball") {
+    const venue = str("venue");
+    const spike = str("spike");
+    if (venue === "beach" && spike === "powerful") {
+      errors.spike = "Beach volleyball can't run powerful spike intensity safely.";
+    }
+  }
+
+  return errors;
+}
+
+export function isSportSettingsValid(
+  sportName: string | null | undefined,
+  input: unknown,
+): boolean {
+  return Object.keys(validateSportSettings(sportName, input)).length === 0;
 }

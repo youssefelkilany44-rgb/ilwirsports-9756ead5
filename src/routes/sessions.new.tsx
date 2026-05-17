@@ -45,7 +45,12 @@ import { validatePaymentQr, type QrErrorCode } from "@/lib/qr-validator";
 import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
 import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
 import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
-import { sanitizeSportSettings } from "@/lib/sport-settings";
+import {
+  sanitizeSportSettings,
+  getDefaultSportSettings,
+  isSportSettingsValid,
+  validateSportSettings,
+} from "@/lib/sport-settings";
 
 export const Route = createFileRoute("/sessions/new")({
   beforeLoad: async () => {
@@ -219,7 +224,8 @@ function NewSessionPage() {
 
   const sportMeta = getSportMeta(form.sport_name);
 
-  // AI suggestions: when sport changes, gently nudge capacity & duration & title.
+  // AI suggestions: when sport changes, gently nudge capacity & duration & title,
+  // and seed the per-sport defaults so the SportSettingsPanel never starts empty.
   useEffect(() => {
     if (!sportMeta) return;
     setForm((f: any) => {
@@ -244,6 +250,15 @@ function NewSessionPage() {
           next.end_at = toLocalInput(end);
         }
       }
+      // Seed sport_settings defaults only when empty so user choices survive
+      // when they bounce between steps. Sanitize what they had so any value
+      // that no longer fits the new sport's schema gets dropped.
+      const current = f.sport_settings ?? {};
+      const sanitized = sanitizeSportSettings(sportMeta.name, current);
+      next.sport_settings =
+        Object.keys(sanitized).length === 0
+          ? getDefaultSportSettings(sportMeta.name)
+          : sanitized;
       return next;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -291,7 +306,13 @@ function NewSessionPage() {
   function canAdvance(s: number) {
     if (s === 0) return !!form.title && !!form.sport_id && !!form.start_at;
     if (s === 1) return !!form.lat && !!form.lng;
-    if (s === 2) return form.capacity >= 2 && minGamesValid() && playFormatValid();
+    if (s === 2)
+      return (
+        form.capacity >= 2 &&
+        minGamesValid() &&
+        playFormatValid() &&
+        isSportSettingsValid(form.sport_name, form.sport_settings)
+      );
     return true;
   }
 
@@ -303,6 +324,10 @@ function NewSessionPage() {
       return toast.error(
         `Pick a play format for your ${form.sport_name} session`,
       );
+    const settingsErrors = validateSportSettings(form.sport_name, form.sport_settings);
+    if (Object.keys(settingsErrors).length) {
+      return toast.error(Object.values(settingsErrors)[0]!);
+    }
     setSubmitting(true);
 
     // Build optimistic row used to inject into list caches before the server responds.

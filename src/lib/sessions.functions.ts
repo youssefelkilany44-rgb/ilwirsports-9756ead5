@@ -2,8 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { sanitizePlayFormat } from "@/lib/play-format";
-import { sanitizeSportSettings } from "@/lib/sport-settings";
+import {
+  sanitizeSportSettings,
+  validateSportSettings,
+  getDefaultSportSettings,
+} from "@/lib/sport-settings";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
+
 
 type CallerSupabaseResult =
   | { supabase: any; userId: string }
@@ -72,8 +77,20 @@ const SessionInput = z.object({
   payment_qr_url: z.string().url().max(2048).optional().nullable(),
   // Set true client-side only after a QR was actually decoded from the upload.
   payment_qr_verified: z.boolean().optional().default(false),
-  // Per-sport dynamic settings — sanitized server-side against SPORT_SETTINGS.
-  sport_settings: z.record(z.string(), z.any()).optional().nullable(),
+  // Per-sport dynamic settings — value is { [groupId]: string | string[] | boolean }.
+  // We accept loose JSON here, then sanitize + validate against the SPORT_SETTINGS
+  // registry inside the handler so callers can't sneak in arbitrary keys.
+  sport_settings: z
+    .record(
+      z.string().min(1).max(48).regex(/^[a-z0-9_]+$/i),
+      z.union([
+        z.string().max(48),
+        z.boolean(),
+        z.array(z.string().max(48)).max(16),
+      ]),
+    )
+    .optional()
+    .nullable(),
 });
 
 export const createSession = createServerFn({ method: "POST" })
@@ -92,10 +109,28 @@ export const createSession = createServerFn({ method: "POST" })
         .maybeSingle();
       sportName = sportRow?.name ?? null;
     }
+    // Server-side validation: reject invalid cross-field combinations so we
+    // never persist a known-bad state (e.g. Cricket T10 + leather ball).
+    const settingsErrors = validateSportSettings(sportName, data.sport_settings);
+    if (Object.keys(settingsErrors).length) {
+      throw new Error(
+        "Invalid sport settings: " + Object.values(settingsErrors).join("; "),
+      );
+    }
+    // Backfill defaults when the caller didn't send anything — guarantees the
+    // panel & downstream cards always have a meaningful starting point.
+    const incomingSettings = data.sport_settings ?? null;
+    const hasAnySetting =
+      incomingSettings &&
+      typeof incomingSettings === "object" &&
+      Object.keys(incomingSettings).length > 0;
+    const mergedSettings = hasAnySetting
+      ? sanitizeSportSettings(sportName, incomingSettings)
+      : getDefaultSportSettings(sportName);
     const cleaned = {
       ...data,
       play_format: sanitizePlayFormat(sportName, data.play_format),
-      sport_settings: sanitizeSportSettings(sportName, data.sport_settings),
+      sport_settings: mergedSettings,
     };
     const { data: row, error } = await supabase
       .from("sessions")
@@ -280,7 +315,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       let q = supabase
         .from("sessions")
         .select(
-          "id,title,description,sport_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,qr_token,game_template,min_games_per_team,include_host,gender,play_format,photographer,sports(name,slug)",
+          "id,title,description,sport_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,qr_token,game_template,min_games_per_team,include_host,gender,play_format,photographer,sport_settings,sports(name,slug)",
         )
         .gte("start_at", new Date().toISOString())
         .neq("status", "cancelled")
@@ -495,6 +530,69 @@ function haversine(lat1: number, lng1: number, lat2: number, lng2: number) {
       Math.sin(dLng / 2) ** 2;
   return Math.round(2 * R * Math.asin(Math.sqrt(a)) * 10) / 10;
 }
+
+// ===== Sport-specific settings (host-editable) =====
+
+const SportSettingsInput = z.object({
+  id: z.string().uuid(),
+  sport_settings: z
+    .record(
+      z.string().min(1).max(48).regex(/^[a-z0-9_]+$/i),
+      z.union([
+        z.string().max(48),
+        z.boolean(),
+        z.array(z.string().max(48)).max(16),
+      ]),
+    )
+    .default({}),
+});
+
+/**
+ * Host-only: replace the session's sport_settings jsonb. Sanitized + validated
+ * against SPORT_SETTINGS so we never persist invalid combinations. Used by
+ * the Settings edit screen at /sessions_/$sessionId/settings.
+ */
+export const updateSessionSportSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof SportSettingsInput>) => SportSettingsInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+
+    const { data: sess, error: sErr } = await supabase
+      .from("sessions")
+      .select("id, host_id, sport_id")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (sErr) throw new Error(sErr.message);
+    if (!sess) throw new Error("Session not found");
+    if (sess.host_id !== userId) throw new Error("Only the host can edit settings");
+
+    let sportName: string | null = null;
+    if (sess.sport_id) {
+      const { data: sportRow } = await supabase
+        .from("sports")
+        .select("name")
+        .eq("id", sess.sport_id)
+        .maybeSingle();
+      sportName = sportRow?.name ?? null;
+    }
+
+    const errors = validateSportSettings(sportName, data.sport_settings);
+    if (Object.keys(errors).length) {
+      throw new Error(
+        "Invalid sport settings: " + Object.values(errors).join("; "),
+      );
+    }
+    const cleaned = sanitizeSportSettings(sportName, data.sport_settings);
+
+    const { error } = await supabase
+      .from("sessions")
+      .update({ sport_settings: cleaned })
+      .eq("id", data.id)
+      .eq("host_id", userId);
+    if (error) throw new Error(error.message);
+    return { ok: true, sport_settings: cleaned };
+  });
 
 // ===== Privacy & Invite management =====
 
