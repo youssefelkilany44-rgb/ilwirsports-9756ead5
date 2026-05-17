@@ -314,30 +314,22 @@ export type SessionChipsProps = {
   "data-testid"?: string;
 };
 
-export function SessionChips({
-  session,
-  input,
-  max = 0,
-  density = "default",
-  animate = true,
-  hideGroups,
+function ChipList({
+  chips,
+  density,
+  animate,
   className,
-  ...rest
-}: SessionChipsProps) {
+  testId,
+  overflowChips,
+}: {
+  chips: Chip[];
+  density: "default" | "compact";
+  animate: boolean;
+  className?: string;
+  testId?: string;
+  overflowChips?: Chip[];
+}) {
   const reduce = useReducedMotion();
-  const built = React.useMemo(() => {
-    const src = input ?? toSessionChipInput(session);
-    let chips = buildSessionChips(src);
-    if (hideGroups?.length) {
-      const hide = new Set(hideGroups);
-      chips = chips.filter((c) => !hide.has(c.group));
-    }
-    return chips;
-  }, [session, input, hideGroups]);
-
-  const visible = max > 0 && built.length > max ? built.slice(0, max) : built;
-  const overflow = max > 0 ? built.length - visible.length : 0;
-
   const pad =
     density === "compact" ? "px-1.5 py-0.5 text-[9px]" : "px-2 py-0.5 text-[10px]";
   const gap = density === "compact" ? "gap-1" : "gap-1.5";
@@ -346,11 +338,11 @@ export function SessionChips({
   return (
     <div
       className={cn("flex flex-wrap items-center", gap, className)}
-      data-testid={rest["data-testid"] ?? "session-chips"}
+      data-testid={testId ?? "session-chips"}
       role="list"
       aria-label="Session details"
     >
-      {visible.map((c, i) => {
+      {chips.map((c, i) => {
         const Icon = c.icon;
         const Tag: any = animate && !reduce ? motion.span : "span";
         const animProps =
@@ -386,23 +378,55 @@ export function SessionChips({
           </Tag>
         );
       })}
-      {overflow > 0 && (
+      {overflowChips && overflowChips.length > 0 && (
         <span
           className={cn(
             "inline-flex items-center rounded-full border font-semibold uppercase tracking-[0.18em]",
             pad,
             TONE_CLS.muted,
           )}
-          aria-label={`${overflow} more details`}
-          title={built
-            .slice(visible.length)
-            .map((c) => c.label)
-            .join(" · ")}
+          aria-label={`${overflowChips.length} more details`}
+          title={overflowChips.map((c) => c.label).join(" · ")}
         >
-          +{overflow} more
+          +{overflowChips.length} more
         </span>
       )}
     </div>
+  );
+}
+
+export function SessionChips({
+  session,
+  input,
+  max = 0,
+  density = "default",
+  animate = true,
+  hideGroups,
+  className,
+  ...rest
+}: SessionChipsProps) {
+  const built = React.useMemo(() => {
+    const src = input ?? toSessionChipInput(session);
+    let chips = buildSessionChips(src);
+    if (hideGroups?.length) {
+      const hide = new Set(hideGroups);
+      chips = chips.filter((c) => !hide.has(c.group));
+    }
+    return chips;
+  }, [session, input, hideGroups]);
+
+  const visible = max > 0 && built.length > max ? built.slice(0, max) : built;
+  const overflow = max > 0 ? built.slice(visible.length) : [];
+
+  return (
+    <ChipList
+      chips={visible}
+      overflowChips={overflow}
+      density={density}
+      animate={animate}
+      className={className}
+      testId={rest["data-testid"]}
+    />
   );
 }
 
