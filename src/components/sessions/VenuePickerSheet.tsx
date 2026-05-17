@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   CheckCircle2,
+  ExternalLink,
   Flame,
   Globe,
   Loader2,
@@ -21,6 +22,7 @@ import {
   filterVenuesForSport,
   formatDistance,
   getRecentsForSport,
+  haversineKm,
   loadRecentVenues,
   pushRecentVenue,
   rankVenues,
@@ -29,6 +31,19 @@ import {
 } from "@/lib/venues-utils";
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
+
+/** Build a Google Maps link for a coordinate (and optional label). */
+function buildMapsLink(lat: number, lng: number, name?: string | null) {
+  const q = name ? `${name} @${lat},${lng}` : `${lat},${lng}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+}
+/** Build an OpenStreetMap link for a coordinate. */
+function buildOsmLink(lat: number, lng: number) {
+  return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=18/${lat}/${lng}`;
+}
+
+/** Web result with optional distance computed client-side. */
+type WebVenueResultWithDistance = WebVenueResult & { distance_km: number | null };
 
 export type SelectedVenue = {
   id: string | null; // null when manually entered without server insert
