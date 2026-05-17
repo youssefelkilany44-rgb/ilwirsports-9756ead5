@@ -633,12 +633,18 @@ function DarkLeafletMap({
       if (!ref.current) return;
       const L = (await import("leaflet")).default;
       await import("leaflet/dist/leaflet.css");
+      // Marker clustering keeps the map responsive even with hundreds of
+      // nearby pins by collapsing dense clusters into a single circle.
+      await import("leaflet.markercluster");
+      await import("leaflet.markercluster/dist/MarkerCluster.css");
+      await import("leaflet.markercluster/dist/MarkerCluster.Default.css");
       if (cancelled || !ref.current) return;
       if (!mapRef.current) {
-        mapRef.current = L.map(ref.current, { zoomControl: false }).setView(
-          [center.lat, center.lng],
-          13,
-        );
+        mapRef.current = L.map(ref.current, {
+          zoomControl: false,
+          // Cheaper compositor — Leaflet uses transform-only panning when on.
+          preferCanvas: true,
+        }).setView([center.lat, center.lng], 13);
         L.tileLayer(
           "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
           {
@@ -650,8 +656,35 @@ function DarkLeafletMap({
       } else {
         mapRef.current.setView([center.lat, center.lng], mapRef.current.getZoom());
       }
-      if (layerRef.current) layerRef.current.clearLayers();
-      layerRef.current = L.layerGroup().addTo(mapRef.current);
+      if (layerRef.current) {
+        mapRef.current.removeLayer(layerRef.current);
+        layerRef.current = null;
+      }
+      const cluster = (L as any).markerClusterGroup({
+        showCoverageOnHover: false,
+        spiderfyOnMaxZoom: true,
+        disableClusteringAtZoom: 17,
+        maxClusterRadius: 56,
+        chunkedLoading: true,
+        chunkInterval: 32,
+        chunkDelay: 16,
+        iconCreateFunction: (c: any) => {
+          const count = c.getChildCount();
+          const size = count >= 50 ? 52 : count >= 10 ? 44 : 36;
+          return L.divIcon({
+            html: `<div style="
+              display:grid;place-items:center;
+              width:${size}px;height:${size}px;border-radius:9999px;
+              background:radial-gradient(circle at 35% 30%, oklch(0.82 0.15 156 / 0.95), oklch(0.55 0.16 156 / 0.85));
+              color:#0a0a0a;font-weight:800;font-size:${size >= 44 ? 13 : 12}px;
+              box-shadow:0 0 0 2px oklch(0.95 0.04 156 / 0.85), 0 6px 16px -4px oklch(0.55 0.16 156 / 0.6);
+              ">${count}</div>`,
+            className: "ilwir-cluster",
+            iconSize: [size, size],
+          });
+        },
+      });
+      layerRef.current = cluster;
       // Tone palette: open=emerald, filling=gold, last=rose, mine=cyan.
       const TONE: Record<string, { fill: string; ring: string }> = {
         open: { fill: "oklch(0.78 0.16 156)", ring: "oklch(0.95 0.04 156)" },
@@ -670,8 +703,9 @@ function DarkLeafletMap({
         });
         mk.on("click", () => onSelect(m.id));
         mk.bindTooltip(m.title, { direction: "top", offset: [0, -8] });
-        mk.addTo(layerRef.current);
+        cluster.addLayer(mk);
       });
+      cluster.addTo(mapRef.current);
       const invalidate = createInvalidator(() => mapRef.current);
       const detachResize = attachResizeListeners(ref.current, invalidate);
       const detachLock = installModalLock(() => mapRef.current);
@@ -835,7 +869,11 @@ function BottomSheet({
         ) : (
           <ul className="space-y-2">
             {sessions.map((s) => (
-              <li key={s.id} className="relative">
+              <li
+                key={s.id}
+                className="relative"
+                style={{ contentVisibility: "auto", containIntrinsicSize: "78px" }}
+              >
                 <Link
                   to="/sessions/$sessionId"
                   params={{ sessionId: s.id }}

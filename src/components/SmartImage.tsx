@@ -1,4 +1,4 @@
-import { forwardRef, useRef } from "react";
+import { forwardRef, memo, useRef } from "react";
 import { imgProps, type ImgPropsOptions } from "@/lib/img";
 import { logImageLoad } from "@/lib/perf";
 
@@ -19,12 +19,13 @@ type Props = Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src" | "srcSet" | 
 /**
  * Drop-in <img> replacement that:
  *  - Generates Supabase render URL (returns WebP/AVIF when supported)
- *  - Emits a 1x/2x srcSet
- *  - Sets loading="lazy" + decoding="async" by default
+ *  - Emits a 1x/2x srcSet so the browser HTTP cache key is stable
+ *  - Sets loading="lazy" + decoding="async" by default (browser caches reuse)
+ *  - Memoized to prevent parent re-renders from causing src/srcset reset flicker
  *  - Logs decode time via `logImageLoad` (sampled)
  */
-export const SmartImage = forwardRef<HTMLImageElement, Props>(function SmartImage(
-  { src, alt, width, height, quality, sizes, loading, fetchPriority, surface, onLoad, ...rest },
+const SmartImageInner = forwardRef<HTMLImageElement, Props>(function SmartImageInner(
+  { src, alt, width, height, quality, sizes, loading, fetchPriority, surface, onLoad, style, ...rest },
   ref,
 ) {
   const tRef = useRef<number>(typeof performance !== "undefined" ? performance.now() : 0);
@@ -43,14 +44,14 @@ export const SmartImage = forwardRef<HTMLImageElement, Props>(function SmartImag
       alt={alt}
       {...props}
       {...rest}
+      // Reserve space with a neutral surface so a slow decode doesn't flash
+      // the parent background through. Cheap, no extra DOM.
+      style={{ backgroundColor: "var(--surface-muted, rgba(255,255,255,0.04))", ...style }}
       onLoad={(e) => {
         try {
           if (src && tRef.current) {
             const ms = performance.now() - tRef.current;
-            // `complete` + duration ~0 means it was already decoded from cache.
             const cached = ms < 8;
-            // Pass the actual rendered URL (post Supabase transform) so the
-            // PerformanceResourceTiming lookup matches what the network saw.
             const renderedUrl = (e.currentTarget as HTMLImageElement).currentSrc || props.src || src;
             logImageLoad({ url: renderedUrl, ms, width, cached, surface });
           }
@@ -62,3 +63,24 @@ export const SmartImage = forwardRef<HTMLImageElement, Props>(function SmartImag
     />
   );
 });
+
+/**
+ * Memo guard: SmartImage only needs to re-render when src / dimensions /
+ * loading hints change. Parent list re-renders (which are common during
+ * scroll, realtime updates, etc.) no longer reset the underlying <img>,
+ * which is the main cause of perceived image flicker.
+ */
+export const SmartImage = memo(SmartImageInner, (prev, next) => {
+  return (
+    prev.src === next.src &&
+    prev.width === next.width &&
+    prev.height === next.height &&
+    prev.quality === next.quality &&
+    prev.sizes === next.sizes &&
+    prev.loading === next.loading &&
+    prev.fetchPriority === next.fetchPriority &&
+    prev.alt === next.alt &&
+    prev.className === next.className
+  );
+});
+

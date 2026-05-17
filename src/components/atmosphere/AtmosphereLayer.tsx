@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { useRouterState } from "@tanstack/react-router";
 import { usePersonalMotivation } from "@/hooks/use-personal-motivation";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { useIsScrolling } from "@/hooks/use-is-scrolling";
 
 /**
  * Personalized sports-energy atmosphere layer.
@@ -15,6 +16,7 @@ import { useMotionPreference } from "@/hooks/use-motion-preference";
  */
 export function AtmosphereLayer() {
   const { reduced } = useMotionPreference();
+  const isScrolling = useIsScrolling();
   const path = useRouterState({ select: (s) => s.location.pathname });
   // Hide on admin / onboarding / auth surfaces.
   if (
@@ -46,8 +48,8 @@ export function AtmosphereLayer() {
       ? "color-mix(in oklab, var(--gold-soft) 24%, transparent)"
       : "color-mix(in oklab, var(--emerald-deep) 28%, transparent)";
 
-  // Reduced-motion: render a calm static gradient only.
-  if (reduced) {
+  // Reduced-motion (user pref OR active scroll): render a calm static gradient only.
+  if (reduced || isScrolling) {
     return (
       <div
         aria-hidden
