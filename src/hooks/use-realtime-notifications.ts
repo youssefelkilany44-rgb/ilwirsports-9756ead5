@@ -50,16 +50,25 @@ export function useRealtimeNotifications() {
             seen.current.add(n.id);
 
             const isMvp = n.type === "mvp_award" || n.type === "mvp_revoked";
+            const isWeather = n.type === "weather_alert";
             const flavor =
               n.type === "mvp_award"
                 ? toast.success
                 : n.type === "mvp_revoked"
                   ? toast.warning
-                  : toast;
+                  : isWeather
+                    ? toast.warning
+                    : toast;
 
-            flavor(n.title, {
+            // Strip internal dedup prefix from weather alerts before display
+            // (titles are stored as `weather:<sessionId>:<tone> · <visible>`).
+            const displayTitle = isWeather
+              ? n.title.replace(/^weather:[^·]*·\s*/, "")
+              : n.title;
+
+            flavor(displayTitle, {
               description: n.body ?? undefined,
-              duration: isMvp ? 8000 : 5000,
+              duration: isMvp || isWeather ? 8000 : 5000,
               action: n.link
                 ? {
                     label: "View",
