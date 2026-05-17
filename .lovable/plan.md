@@ -1,85 +1,77 @@
-# Create Session — Full Architecture Rebuild
+# ILWIR Premium MVP System — Build Plan
 
-Rebuild `/sessions/new` into a single premium 5-step flow where every sport shares the same chassis and only the Step 3 module swaps. Football/Futsal logic stays as the gold standard and gets adapted (not removed).
+This is a large multi-surface system. To ship it without breaking the existing session/XP/chat flows, I'll deliver it in 4 phases. Each phase is independently shippable and visually complete on its own.
 
-## The 5 Universal Steps
+---
 
-```
-1. Basics            sport · title · description · cover · region · host visibility
-2. Format            player count · match format · team style · scoring · rounds
-3. Sport Settings    ONLY this step varies per sport (modular renderer)
-4. Community & Access  payment · visibility · skill · gender · recurrence · QR · approval · photographer · attendance
-5. Review            cinematic glass summary + AI encouragement + Five Pillars
-```
+## Phase 1 — MVP Core (Host selection + DB foundation)
 
-Venue moves up into Basics. All universal toggles (visibility, payment, QR, gender, skill, recurrence, approval, photographer, attendance) move out of sport panels into Step 4 — no duplicates anywhere.
+**Backend (Lovable Cloud)**
+- New table `session_mvp_awards` — fields: session, awarded_user, category (`mvp` | `leadership` | `workrate` | `respect` | `most_improved` | `brotherhood`), awarded_by, reason, ai_suggested, created_at. Unique per (session, category).
+- RPC `award_session_mvp(_session_id, _user_id, _category, _reason)` — host-only, verifies:
+  - caller is session host
+  - session status = `completed`
+  - target has `attended` participant status AND a verified QR scan
+  - target ≠ host (anti-self-award)
+  - no duplicate category for the session
+- RPC `ai_suggest_mvp_candidates(_session_id)` — returns ranked attendees using existing signals (attendance time, reactions, chemistry, prior consistency) with fairness rotation (suppress users awarded in last 3 sessions by same host).
+- XP hook: award category-specific XP via existing `award_xp` (mvp=120, leadership=80, workrate=80, respect=60, most_improved=50, brotherhood=40).
 
-## Sport Settings Engine (Step 3)
+**Host UI** — new component `HostMvpPicker` rendered in `sessions_.$sessionId.host.tsx`:
+- Appears when session is `completed` and no MVP awarded yet
+- Status pill on the session header flips to "Awaiting MVP" (gold pulse)
+- Eligible attendees as premium glass cards (avatar, sport icon, attendance ✓, XP earned, workrate glow meter)
+- AI suggestion banner at top with rotating reasons
+- 6 category tabs (MVP required, others optional)
+- Selection → emerald + gold crown reveal animation, haptics, particle burst (respect `useMotionPreference`)
 
-Extend `src/lib/sport-settings.ts` so each sport entry contains:
+---
 
-- `groups` (already exists) — chips/toggles schema
-- `formatGroups` — Step 2 sport-specific format fields (player count range, match format, team style, scoring, rounds)
-- `motionProfile` — `{ accent, glow, signature }` (football=speed glow, cycling=trails, badminton=shuttle streak, basketball=pulse, hiking=mist, tennis=impact flash, …)
-- `atmosphereProfile` — backdrop tone
-- `aiHelper` — smart defaults + suggestion text
-- `hostTips` — beginner guidance strings
-- `encouragement` — pillar quotes (already exists)
+## Phase 2 — User Session Detail + Live Status Chips
 
-Football/Futsal additions (kept advanced): AI balancing, substitute management, prayer break, hydration reminder, fair-play tracking, team chemistry indicator. Each sport gets its full settings list from the request (badminton shuttle type, basketball shot clock, cycling hydration stops, hiking weather warnings, etc.).
+**`sessions.$sessionId.tsx`**
+- New `SessionStatusStrip` component above the hero showing dynamic chips: sport, visibility, skill, gender, format, fee tier, photographer, host-playing, spots-left.
+- New `SessionEnergyBlock`: atmosphere meter, chemistry %, top performer (if awarded), host reputation, fair-play rating, sportsmanship level.
+- If current user won an MVP category → luxury crown banner + XP burst + "Session MVP" badge unlock toast.
+- Live signals: spots left, attendance verified ✓, payment approved ✓.
 
-## Visual System (shared by every sport)
+---
 
-One set of primitives so no sport feels "separate":
+## Phase 3 — Post-Session Recap
 
-- `StepShell` — header, progress, sticky action bar
-- `SettingsSection` — card style, padding, hairline border, glow
-- `SettingPill` / `SettingToggle` / `SettingStepper` — uniform chip height + motion
-- `SportAccent` — only accent color + icon + motion signature change per sport
-- Reduced-motion aware via existing `useMotionPreference()`
+**New route `sessions_.$sessionId.recap.tsx`** — cinematic full-screen experience for any participant after session end:
+- Slide 1: MVP reveal (gold trophy shimmer, emerald particles)
+- Slide 2: Your stats (attendance, XP gained, reactions received)
+- Slide 3: Session highlights (photos if any + top moments)
+- Slide 4: Player reactions panel — tap to give Respect / Workrate / Leadership / Discipline / Positive Energy to other attendees (1 per attendee, writes to new `session_player_reactions` table)
+- Slide 5: Next recommended session CTA
+- Auto-opens via toast after session ends; accessible from session detail.
 
-Tokens already in `src/styles.css` (emerald, gold, depth shadows). No new colors — only per-sport accent mapping already in `SPORT_META.tone`.
+---
 
-## Premium Review (Step 5)
+## Phase 4 — Profile + Achievements
 
-New `ReviewScene` component:
-- Glass panel stack with emerald → gold gradient frame
-- Animated sport icon using the sport's motionProfile
-- Energy meter (capacity fill + intensity)
-- AI-generated encouragement line (deterministic hash, no flicker)
-- Five Pillars reminder strip
-- Venue mini-map, player capacity preview, payment summary
+**`_tabs.profile.tsx` + `PlayerCard.tsx`**
+- New prestige row: MVP count, Leadership, Workrate, Respect awards
+- Premium badges: Reliable Player, Elite Workrate, Brotherhood Leader, Respect Icon, Session General (derived from award counts + streaks)
+- Chemistry rating + attendance consistency meter
+- Pillar tags (Iman, Leadership, Workrate, Ikhlas, Respect) with award-mapped XP categories
 
-## File Plan
+---
 
-New:
-- `src/components/sessions/create/StepShell.tsx`
-- `src/components/sessions/create/SettingsSection.tsx` (+ Pill/Toggle/Stepper primitives)
-- `src/components/sessions/create/BasicsStep.tsx`
-- `src/components/sessions/create/FormatStep.tsx`
-- `src/components/sessions/create/SportSettingsStep.tsx` (wraps existing `SportSettingsPanel`)
-- `src/components/sessions/create/CommunityStep.tsx`
-- `src/components/sessions/create/ReviewStep.tsx`
-- `src/components/sessions/create/SportAccent.tsx` (motion signatures)
-- `src/lib/sport-motion.ts` (motion profile registry)
+## Technical Section
 
-Edited:
-- `src/lib/sport-settings.ts` — add `formatGroups`, `hostTips`; expand per-sport coverage to match the brief (basketball foul tracking, badminton rotation queue, hiking weather warning, etc.)
-- `src/components/sessions/SportSettingsPanel.tsx` — strip duplicate universal controls if any remain; keep visual shell
-- `src/routes/sessions.new.tsx` — replace the current mixed wizard body with the new 5-step orchestrator; keep all existing server-side wiring (`createSession`, sanitizers, QR validators, sport_settings persistence)
-- `src/routes/sessions_.$sessionId.settings.tsx` — reuse the new `SportSettingsStep` so edit flow matches create flow
+- Tables: `session_mvp_awards`, `session_player_reactions` — both RLS-locked (host writes awards, attendees write reactions, public read for awards on completed sessions).
+- RPCs: `award_session_mvp`, `revoke_session_mvp` (host-only, 24h window), `ai_suggest_mvp_candidates`, `give_session_reaction`.
+- New server fns: `src/lib/mvp.functions.ts` (getMvpForSession, awardMvp, getSuggestedCandidates, getRecapData).
+- Reuse existing `award_xp` + `xp_reason` enum (add reasons: `mvp_award`, `leadership_award`, `workrate_award`, `respect_award`, `most_improved_award`, `brotherhood_award`).
+- All animations gated by `useMotionPreference()` for reduced-motion users.
+- Design tokens only (`--emerald-core`, `--emerald-glow`, `--gold`) — no hardcoded colors.
 
-Untouched: server functions, DB schema, sport_settings jsonb column, validators, venue picker (already premium), Lovable Cloud wiring.
+---
 
-## Non-goals
+## What ships first
 
-- No DB migration (schema already supports `sport_settings` jsonb)
-- No changes to venue search (already shipped)
-- No changes to auth, payments, QR backend
-- No new dependencies
+I'll start with **Phase 1** (foundation + host picker) since every other phase depends on the awards table existing. Phases 2–4 follow in subsequent turns.
 
-## Risks & mitigations
-
-- Big diff to `sessions.new.tsx` (1774 lines): break into the smaller step components above so the route file shrinks to an orchestrator.
-- Sport accent motion must respect `useMotionPreference()` — every new animated surface goes through that hook.
-- Football/Futsal advanced features stay in their existing schema entries; only additive groups are appended.
+Approve to proceed, or tell me which phase to prioritize / skip.

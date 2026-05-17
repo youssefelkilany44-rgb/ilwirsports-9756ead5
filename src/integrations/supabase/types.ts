@@ -2462,6 +2462,47 @@ export type Database = {
           },
         ]
       }
+      session_mvp_awards: {
+        Row: {
+          ai_suggested: boolean
+          awarded_by: string
+          category: Database["public"]["Enums"]["mvp_category"]
+          created_at: string
+          id: string
+          reason: string | null
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          ai_suggested?: boolean
+          awarded_by: string
+          category: Database["public"]["Enums"]["mvp_category"]
+          created_at?: string
+          id?: string
+          reason?: string | null
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          ai_suggested?: boolean
+          awarded_by?: string
+          category?: Database["public"]["Enums"]["mvp_category"]
+          created_at?: string
+          id?: string
+          reason?: string | null
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_mvp_awards_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_participants: {
         Row: {
           attended_at: string | null
@@ -3878,6 +3919,16 @@ export type Database = {
         Args: { _body: string; _link?: string; _title: string }
         Returns: number
       }
+      award_session_mvp: {
+        Args: {
+          _ai_suggested?: boolean
+          _category: Database["public"]["Enums"]["mvp_category"]
+          _reason?: string
+          _session_id: string
+          _user_id: string
+        }
+        Returns: string
+      }
       award_xp: {
         Args: {
           _amount: number
@@ -4038,11 +4089,23 @@ export type Database = {
         }
         Returns: string
       }
+      revoke_session_mvp: { Args: { _award_id: string }; Returns: boolean }
       rollback_store_version: { Args: { _version_id: string }; Returns: Json }
       send_weekly_plan_reminders: { Args: never; Returns: undefined }
       session_chat_auto_lock_at: {
         Args: { _session_id: string }
         Returns: string
+      }
+      suggest_mvp_candidates: {
+        Args: { _session_id: string }
+        Returns: {
+          attended_at: string
+          avatar_url: string
+          display_name: string
+          reason: string
+          score: number
+          user_id: string
+        }[]
       }
       verification_stats: {
         Args: { _since: string }
@@ -4069,6 +4132,13 @@ export type Database = {
       chat_kind: "text" | "image" | "voice" | "system"
       club_role: "owner" | "admin" | "member"
       discount_kind: "percent" | "amount" | "xp_redeem" | "free_shipping"
+      mvp_category:
+        | "mvp"
+        | "leadership"
+        | "workrate"
+        | "respect"
+        | "most_improved"
+        | "brotherhood"
       order_status:
         | "pending"
         | "paid"
@@ -4146,6 +4216,12 @@ export type Database = {
         | "punctuality"
         | "club_activity"
         | "goal_logged"
+        | "mvp_award"
+        | "leadership_award"
+        | "workrate_award"
+        | "respect_award"
+        | "most_improved_award"
+        | "brotherhood_award"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -4284,6 +4360,14 @@ export const Constants = {
       chat_kind: ["text", "image", "voice", "system"],
       club_role: ["owner", "admin", "member"],
       discount_kind: ["percent", "amount", "xp_redeem", "free_shipping"],
+      mvp_category: [
+        "mvp",
+        "leadership",
+        "workrate",
+        "respect",
+        "most_improved",
+        "brotherhood",
+      ],
       order_status: [
         "pending",
         "paid",
@@ -4367,6 +4451,12 @@ export const Constants = {
         "punctuality",
         "club_activity",
         "goal_logged",
+        "mvp_award",
+        "leadership_award",
+        "workrate_award",
+        "respect_award",
+        "most_improved_award",
+        "brotherhood_award",
       ],
     },
   },
