@@ -222,7 +222,10 @@ function ClubRoomPage() {
       </section>
 
       {/* Composer */}
-      <div className="fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+0.5rem)] z-30 px-4">
+      <div
+        className="fixed inset-x-0 z-30 px-4 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+        style={{ bottom: "var(--composer-offset)" }}
+      >
         <div className="mx-auto max-w-screen-md rounded-2xl border border-white/10 bg-onyx/70 p-2 backdrop-blur-2xl">
           <div className="flex items-center gap-2">
             <input
