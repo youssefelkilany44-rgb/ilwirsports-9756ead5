@@ -12,7 +12,7 @@
  * so positioning + behavior stay consistent.
  */
 import * as React from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { tap, transitions } from "@/lib/motion";
 import { cn } from "@/lib/utils";
