@@ -662,6 +662,10 @@ function SessionDetailPageInner() {
       />
 
       <section className="px-5 pt-4">
+        <SessionMvpBanner sessionId={sessionId} currentUserId={me?.id ?? null} />
+      </section>
+
+      <section className="px-5 pt-4">
         <div className="rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant">
           <SessionChips
             session={s}
