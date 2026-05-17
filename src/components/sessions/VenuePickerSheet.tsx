@@ -374,6 +374,8 @@ export function VenuePickerSheet({
   }
 
 
+  const queryClient = useQueryClient();
+
   function commit(v: SelectedVenue) {
     onSelect(v);
     if (v.id) {
@@ -388,6 +390,10 @@ export function VenuePickerSheet({
         saved_at: Date.now(),
       });
       setRecents(next);
+      // Newly-created or just-picked venues should appear in "My places"
+      // and search results the next time the sheet opens.
+      queryClient.invalidateQueries({ queryKey: ["venues-mine"] });
+      queryClient.invalidateQueries({ queryKey: ["venues"] });
     }
     if (debouncedQ.trim().length >= 2) {
       setRecentQueries(pushRecentQuery(debouncedQ));
