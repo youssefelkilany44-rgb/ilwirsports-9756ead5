@@ -129,6 +129,14 @@ export function SessionMvpBanner({
           );
         })}
       </div>
+
+      <Link
+        to="/sessions_/$sessionId/recap"
+        params={{ sessionId }}
+        className="inline-flex items-center gap-1.5 self-start rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+      >
+        View recap <ArrowRight className="h-3 w-3" />
+      </Link>
     </div>
   );
 }
