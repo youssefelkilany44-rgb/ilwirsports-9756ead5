@@ -309,10 +309,11 @@ function SponsorPlate({ sponsor, size }: { sponsor: SponsorDTO; size: PlateSize 
           loading="lazy"
           surface="sponsor-dock"
           onError={() => setBroken(true)}
-          className="relative h-auto max-h-full w-auto max-w-full object-contain"
+          className="relative block h-auto w-auto object-contain"
           style={{
             backgroundColor: "transparent",
             maxHeight: dims.logoH,
+            maxWidth: `${dims.logoMaxWPct}%`,
             filter:
               "drop-shadow(0 6px 22px rgba(0,0,0,0.6)) drop-shadow(0 0 14px color-mix(in oklab, var(--gold,#d4af37) 18%, transparent)) brightness(1.06) contrast(1.04)",
           }}
