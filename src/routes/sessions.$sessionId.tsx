@@ -661,28 +661,20 @@ function SessionDetailPageInner() {
 
       <section className="px-5 pt-4">
         <div className="rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-emerald-core/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-              {s.sports?.name ?? "Sport"}
+          <SessionChips
+            session={s}
+            input={{
+              ...toSessionChipInput(s),
+              is_completed: s.status === "completed",
+            }}
+            max={10}
+            density="default"
+          />
+          {s.status === "cancelled" && (
+            <span className="ml-2 inline-block rounded-full bg-destructive/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-destructive">
+              Cancelled
             </span>
-            <PrivacyBadge visibility={s.visibility} />
-            <AccessBadge visibility={s.visibility} />
-            <AccessChip access={(s as any).access} />
-            {s.fee_cents > 0 ? (
-              <span className="rounded-full bg-gold/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
-                {s.currency} {(s.fee_cents / 100).toFixed(2)} · pay at venue
-              </span>
-            ) : (
-              <span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                Free
-              </span>
-            )}
-            {s.status === "cancelled" && (
-              <span className="rounded-full bg-destructive/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-destructive">
-                Cancelled
-              </span>
-            )}
-          </div>
+          )}
 
           <h2 className="mt-3 font-display text-2xl font-bold text-pearl">{s.title}</h2>
           {heroMotivation && (
