@@ -124,10 +124,10 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
               <span
                 className={
                   "ml-0.5 rounded-full border border-border/60 bg-card/40 px-1.5 py-[1px] text-[8.5px] uppercase tracking-[0.18em] " +
-                  confidenceTone(region.confidence)
+                  badgeTone
                 }
               >
-                {SOURCE_BADGE[region.source]}
+                {badgeLabel}
               </span>
               <Info className="h-3 w-3 text-mist" aria-hidden />
             </motion.button>
