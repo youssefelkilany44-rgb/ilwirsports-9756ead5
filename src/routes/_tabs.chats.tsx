@@ -160,7 +160,6 @@ function ChatsPage() {
           </ul>
         )}
       </main>
-      <SponsorDock variant="minimal" />
     </div>
   );
 }
