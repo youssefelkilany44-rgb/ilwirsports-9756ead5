@@ -73,7 +73,7 @@ export const notifyOutdoorWeatherRisk = createServerFn({ method: "POST" })
     const recipients = new Set<string>([session.host_id]);
     for (const p of parts ?? []) {
       if (p.moderation_status && p.moderation_status !== "active") continue;
-      if (p.status !== "joined" && p.status !== "confirmed") continue;
+      if (p.status !== "joined" && p.status !== "attended") continue;
       if (p.user_id) recipients.add(p.user_id);
     }
 
