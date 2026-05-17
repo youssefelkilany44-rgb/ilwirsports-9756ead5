@@ -206,10 +206,15 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
           return failureCount < 2;
         },
         retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
-        staleTime: 60_000,
-        gcTime: 10 * 60_000,
+        // Aggressive cache: treat data as fresh for 2 minutes and keep
+        // unused cache for 30 minutes. Switching tabs / returning to a screen
+        // within this window paints instantly from cache while a quiet
+        // background refetch keeps things up to date — no spinner flashes.
+        staleTime: 2 * 60_000,
+        gcTime: 30 * 60_000,
         refetchOnWindowFocus: false,
         refetchOnReconnect: true,
+        refetchOnMount: false,
         placeholderData: (prev: unknown) => prev,
         // Auth lapses (401/403) should NEVER propagate to React error
         // boundaries — that's what triggers the catastrophic SSR error-page
