@@ -856,7 +856,7 @@ function BasicsStep({
           rows={3}
           value={form.description}
           onChange={(e) => update({ description: e.target.value })}
-          placeholder="What's the vibe? Casual? Competitive? Bring water 💦"
+          placeholder="What's the vibe? Casual? Competitive? Bring refreshments 🥤"
           className="premium-input resize-none"
         />
       </Field>
