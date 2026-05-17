@@ -439,6 +439,8 @@ function PremiumSessionCardImpl({
       }}
       data-testid="premium-session-card"
       data-sport-accent={persona.accent ?? "calm"}
+      onPointerEnter={preloadDetail}
+      onPointerDown={preloadDetail}
       drag={!isPast && !reduce ? "x" : false}
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={{ left: 0, right: 0.45, top: 0, bottom: 0 }}
