@@ -195,8 +195,11 @@ export async function renderSharePoster(
   const emoji = sportEmoji(session.sports?.name);
   const v = validateForPoster(session, joinedCount);
   const { title, sport, venueName, venueAddr, venueLine, capacity, joined, slotsLeft, hostName, skill, tags, photographer } = v;
-  const tagline = pick(SPORT_TAGLINES[palette.mood]);
-  const pillars = pick(PILLARS);
+  /* Deterministic seed from session + mood so identical inputs render byte-
+   * stable across environments. CI diff hashes rely on this. */
+  const seed = hashString(`${session.id ?? ""}|${palette.mood}|${title}`);
+  const tagline = pickDet(SPORT_TAGLINES[palette.mood], seed);
+  const pillars = pickDet(PILLARS, seed ^ 0x9e3779b9);
 
   /* ── Background: matte carbon black ───────────────────────────────── */
   const bg = g.createLinearGradient(0, 0, 0, H);
