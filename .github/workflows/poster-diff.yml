@@ -1,0 +1,46 @@
+name: Poster Parity QA
+
+on:
+  pull_request:
+    paths:
+      - "src/lib/share-poster.ts"
+      - "src/lib/invite-image.ts"
+      - "src/components/sessions/ShareSheet.tsx"
+      - "src/components/sessions/InviteSharePreviewModal.tsx"
+      - "src/routes/poster-diff.tsx"
+      - "scripts/poster-diff-ci.mjs"
+      - ".github/workflows/poster-diff.yml"
+  workflow_dispatch:
+
+jobs:
+  poster-diff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Install Playwright
+        run: bunx playwright install --with-deps chromium
+      - name: Start dev server
+        run: |
+          bun run dev > /tmp/dev.log 2>&1 &
+          echo $! > /tmp/dev.pid
+          # Wait for server to respond
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:5173/poster-diff > /dev/null && break || sleep 2
+          done
+      - name: Run poster parity check
+        env:
+          POSTER_DIFF_URL: http://localhost:5173/poster-diff
+        run: node scripts/poster-diff-ci.mjs
+      - name: Stop dev server
+        if: always()
+        run: kill $(cat /tmp/dev.pid) || true
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: poster-diff
+          path: artifacts/poster-diff/

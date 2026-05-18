@@ -392,10 +392,12 @@ export function SessionInvitesSection({
         toast.success("Invite copied — ready to share", {
           description: "AI caption + deep link are on your clipboard.",
         });
+        void trackShareEvent(inv.id, "new_link", false, "completed", { kind: "invite_link_created" });
       } else {
         toast.success("Invite created", {
           description: "Tap Copy to retry copying the invitation text.",
         });
+        void trackShareEvent(inv.id, "new_link", false, "completed", { kind: "invite_link_created", copy_blocked: true });
       }
       flashPulse(inv.id);
       refetch();
@@ -415,11 +417,13 @@ export function SessionInvitesSection({
         description: "AI caption + deep link copied to clipboard.",
       });
       flashPulse(inv.id);
+      void trackShareEvent(inv.id, "copy", false, "completed", { kind: "invite_copied" });
     } else {
       toast.error("Clipboard blocked — long-press the link to copy manually", {
         description: full.split("\n").slice(-1)[0],
         duration: 8000,
       });
+      void trackShareEvent(inv.id, "copy", false, "completed", { kind: "invite_copied", copy_blocked: true });
     }
   }
 
@@ -561,12 +565,15 @@ export function SessionInvitesSection({
         const ok = await copyTextWithFallback(full);
         toast.success(ok ? "Fresh invite copied" : "Invite refreshed", {
           description: ok
-            ? "New deep link is on your clipboard."
-            : "Tap Copy on the new link if your browser blocked clipboard access.",
+            ? "New deep link is on your clipboard. The old link is now invalidated — anyone who already had it will be turned away."
+            : "A new link is live. The old one is now invalidated — anyone who already had it will be turned away. Tap Copy on the new link if your browser blocked clipboard access.",
         });
         flashPulse(fresh.id);
+        void trackShareEvent(fresh.id, "refresh", false, "completed", { kind: "invite_refreshed", previous_invite_id: inv.id });
       } else {
-        toast.success("Invite refreshed");
+        toast.success("Invite refreshed", {
+          description: "A new link is live. The old one is now invalidated.",
+        });
       }
       refetch();
       qc.invalidateQueries({ queryKey: ["session-access-state", sessionId] });
