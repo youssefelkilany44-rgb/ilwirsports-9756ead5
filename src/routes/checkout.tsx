@@ -148,6 +148,11 @@ function CheckoutPage() {
     onError: (e: any) => toast.error(e.message ?? "Could not submit"),
   });
 
+  // Tap-lock the high-traffic mutation buttons so a rapid double-tap
+  // can never fire the same RPC twice before isPending lands.
+  const onStartHitpay = useOnceAction(() => startHitpayMut.mutate(), 900);
+  const onSubmitProof = useOnceAction(() => submitProofMut.mutate(), 900);
+
   if (!cart.data || cart.data.items.length === 0) {
     return (
       <div className="p-8 text-center">
