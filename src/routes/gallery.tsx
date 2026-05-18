@@ -764,6 +764,32 @@ function CreateAlbumSheet({
             />
           </label>
 
+          {/* Direct camera capture (mobile) */}
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              onClick={() => cameraInputRef.current?.click()}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-emerald-core/40 bg-card/60 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-pearl transition active:scale-[0.98]"
+            >
+              <Camera className="h-3.5 w-3.5 text-emerald-glow" />
+              Capture now
+            </button>
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={(e) => {
+                addFiles(e.target.files);
+                e.target.value = "";
+                track("gallery_camera_capture", { source: "create_sheet" });
+              }}
+              className="hidden"
+              aria-hidden
+            />
+          </div>
+
+
           {/* Preview strip */}
           {previews.length > 0 && !success && (
             <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">
