@@ -494,14 +494,22 @@ export function SessionInvitesSection({
       copy_variant: copyVariant,
       copy_variant_index: copyVariantIndex,
     });
+    const invForToast = (list as any[]).find((x) => x.id === inviteId);
+    const joins = invForToast?.used_count ?? 0;
+    const perfDesc =
+      joins >= 5
+        ? `${joins} players already joined through this invite — performing well ⚡`
+        : joins > 0
+          ? `${joins} player${joins === 1 ? "" : "s"} joined through this invite`
+          : "Brotherhood is one share closer.";
     if (result.method === "desktop-web-fallback") {
-      toast.success("WhatsApp Web opened — attach the saved invite image");
+      toast.success("WhatsApp Web opened", { description: `Attach the saved invite image. ${perfDesc}` });
     } else if (result.method === "mobile-download-fallback") {
-      toast.success("Invite image downloaded — attach it in WhatsApp");
+      toast.success("Invite image downloaded", { description: `Attach it in WhatsApp. ${perfDesc}` });
     } else if (result.method === "web-share-image") {
-      toast.success("Shared with image");
+      toast.success("Shared with image", { description: perfDesc });
     } else if (result.method === "web-share-text") {
-      toast.success("WhatsApp opened with caption");
+      toast.success("WhatsApp opened with caption", { description: perfDesc });
     }
   }
 
