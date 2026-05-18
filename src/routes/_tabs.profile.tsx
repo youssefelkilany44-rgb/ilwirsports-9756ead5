@@ -745,7 +745,7 @@ function CheckBox({ checked, tone }: { checked: boolean; tone: "emerald" | "gold
 }
 
 function PlanColumn({
-  title, icon: Icon, tone, category, items, doneSet, onMissionClick, reduced,
+  title, icon: Icon, tone, category, items, doneSet, pendingKeys, onMissionClick, reduced,
 }: {
   title: string;
   icon: any;
@@ -753,6 +753,7 @@ function PlanColumn({
   category: "sport" | "deen";
   items: Array<{ title: string; detail: string; xp?: number; pillar?: string }>;
   doneSet: Set<string>;
+  pendingKeys: Set<string>;
   onMissionClick: (
     e: React.MouseEvent<HTMLButtonElement>,
     category: "sport" | "deen",
@@ -773,15 +774,18 @@ function PlanColumn({
       <ul className="space-y-2">
         {items.map((it, i) => {
           const done = doneSet.has(`${category}:${it.title}`);
+          const pending = pendingKeys.has(`${category}:${it.title}`);
+          const locked = done || pending;
           const xp = Math.max(15, Math.min(25, Math.round(it.xp ?? 20)));
           return (
             <li key={i}>
               <motion.button
                 type="button"
                 onClick={(e) => onMissionClick(e, category, it.title, xp, done)}
-                disabled={done}
-                aria-disabled={done}
-                whileTap={reduced || done ? undefined : { scale: 0.97 }}
+                disabled={locked}
+                aria-disabled={locked}
+                aria-busy={pending}
+                whileTap={reduced || locked ? undefined : { scale: 0.97 }}
                 className={cn(
                   "group relative flex w-full items-start gap-2 overflow-hidden rounded-xl p-2.5 text-left transition",
                   done
