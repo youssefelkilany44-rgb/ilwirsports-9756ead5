@@ -921,3 +921,103 @@ function ActionRow({
     </button>
   );
 }
+
+function ChangeCoverSheet({
+  open,
+  busy,
+  hasCover,
+  onClose,
+  onUpload,
+  onRegenerate,
+}: {
+  open: boolean;
+  busy: boolean;
+  hasCover: boolean;
+  onClose: () => void;
+  onUpload: (file: File) => void | Promise<void>;
+  onRegenerate: () => void | Promise<void>;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="cc-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          onClick={onClose}
+          className="fixed inset-0 z-[120] bg-onyx/75 backdrop-blur-md"
+        >
+          <motion.div
+            key="cc-sheet"
+            initial={{ y: 32, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 32, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 320, damping: 32 }}
+            onClick={(e) => e.stopPropagation()}
+            className="absolute inset-x-3 bottom-3 rounded-3xl border border-emerald-core/30 bg-card/95 p-4 shadow-[0_28px_60px_-20px_rgba(16,185,129,0.45)] backdrop-blur-xl"
+            style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                  Album cover
+                </p>
+                <h3 className="font-display text-base font-bold text-pearl">
+                  Choose the face of this memory
+                </h3>
+                <p className="mt-0.5 text-[11px] text-mist">
+                  Your cover sets the energy. Make this album unforgettable.
+                </p>
+              </div>
+              <button
+                onClick={onClose}
+                className="grid h-8 w-8 place-items-center rounded-full bg-card/80 text-mist"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <button
+                onClick={() => inputRef.current?.click()}
+                disabled={busy}
+                className="flex items-center gap-3 rounded-2xl border border-emerald-core/40 bg-emerald-core/10 px-4 py-3 text-left text-sm font-semibold text-pearl transition active:scale-[0.99] disabled:opacity-50"
+              >
+                <ImagePlus className="h-4 w-4 text-emerald-glow" />
+                Upload new cover
+              </button>
+              <p className="-mt-1 ml-1 text-[10px] uppercase tracking-[0.18em] text-mist">
+                Or long-press any memory in the grid → "Set as album cover"
+              </p>
+              <button
+                onClick={() => void onRegenerate()}
+                disabled={busy}
+                className="flex items-center gap-3 rounded-2xl border border-gold-core/30 bg-gold-core/5 px-4 py-3 text-left text-sm font-semibold text-pearl transition active:scale-[0.99] disabled:opacity-50"
+              >
+                <RefreshCw className={`h-4 w-4 text-gold-core ${busy ? "animate-spin" : ""}`} />
+                {hasCover ? "Use auto-generated cover" : "Regenerate auto cover"}
+              </button>
+            </div>
+
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void onUpload(f);
+              }}
+              className="hidden"
+            />
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
