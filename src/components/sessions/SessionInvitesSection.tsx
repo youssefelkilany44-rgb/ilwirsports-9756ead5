@@ -27,6 +27,7 @@ import {
   TrendingUp,
   EyeOff,
   Zap,
+  AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
