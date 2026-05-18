@@ -174,9 +174,12 @@ function RewardsPage() {
 
       <PersonalMotivation surface="rewards" className="mt-4" />
 
+      <RewardsIntelligencePanel />
+
       <EtaAccuracyChart />
       <EtaToastSettings />
       <MotionPreferenceSettings />
+
 
       {/* aria-live region announces newly-expired rewards to screen readers. */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
