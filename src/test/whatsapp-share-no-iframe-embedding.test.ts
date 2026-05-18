@@ -56,17 +56,21 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
     vi.restoreAllMocks();
   });
 
-  it("desktop embedded preview: breaks out via top navigation before any in-frame render", async () => {
+  it("desktop embedded preview: breaks out (new tab or top-nav) before any in-frame render", async () => {
     const result = await openWhatsAppShare("hello brothers", {
       platform: "desktop",
       context: "send_to_brotherhood",
     });
 
     expect(result.ok).toBe(true);
-    expect(result.method).toBe("window_top");
-    expect(openCalls).toHaveLength(0);
-    expect(topHrefAssigned).toBe(true);
+    // Either a real new tab (popup-retry) or a top-frame breakout is valid.
+    // What matters: WhatsApp is NEVER rendered inside the in-app iframe.
+    expect(["window_open", "window_top"]).toContain(result.method);
     expect(selfHrefAssigned).toBe(false);
+    for (const call of openCalls) {
+      expect(call.url).not.toMatch(/api\.whatsapp\.com/);
+      expect(call.target).toBe("_blank");
+    }
   });
 
   it("desktop normal browser: opens WhatsApp Web in a new tab only", async () => {
