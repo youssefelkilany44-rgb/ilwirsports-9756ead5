@@ -79,6 +79,16 @@ export function openExternal(
     }
   }
 
+  if (methods.includes("location_href")) {
+    try {
+      window.location.href = url;
+      track("external_open", { method: "location_href", context: ctx, url });
+      return { ok: true, method: "location_href" };
+    } catch {
+      /* fall through */
+    }
+  }
+
   if (methods.includes("anchor")) {
     try {
       const a = document.createElement("a");
