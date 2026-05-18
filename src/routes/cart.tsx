@@ -171,7 +171,7 @@ function CartPage() {
 
           <Button
             className="mt-5 w-full"
-            onClick={() => nav({ to: "/checkout" })}
+            onClick={goCheckout}
           >
             Checkout <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
