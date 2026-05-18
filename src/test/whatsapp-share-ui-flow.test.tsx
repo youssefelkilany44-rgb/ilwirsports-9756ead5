@@ -2,17 +2,19 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { useState } from "react";
 
-const toastMessage = vi.fn();
+const { toastMessage, openWhatsAppShare } = vi.hoisted(() => ({
+  toastMessage: vi.fn(),
+  openWhatsAppShare: vi.fn(async () => {
+    await new Promise((r) => setTimeout(r, 10));
+    return { ok: true, method: "window_open" as const };
+  }),
+}));
+
 vi.mock("sonner", () => ({
   toast: { message: toastMessage, error: vi.fn(), success: vi.fn() },
 }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-
-const openWhatsAppShare = vi.fn(async () => {
-  await new Promise((r) => setTimeout(r, 10));
-  return { ok: true, method: "window_open" as const };
-});
 vi.mock("@/lib/external-open", () => ({ openWhatsAppShare }));
 
 import { toast } from "sonner";
