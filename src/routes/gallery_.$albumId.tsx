@@ -137,6 +137,7 @@ function AlbumPage() {
     );
     const t0 = performance.now();
     try {
+      const hadCover = Boolean(album?.cover_url);
       const added = await uploadItems(albumId, ok, {
         onProgress: (done, total) => setProgress({ done, total }),
       });
@@ -145,6 +146,18 @@ function AlbumPage() {
       haptic([12, 60, 24]);
       setPulse(true);
       window.setTimeout(() => setPulse(false), 1400);
+      // If we had no cover, uploadItems just auto-set one. Refresh + invite to change.
+      if (!hadCover) {
+        getAlbum(albumId).then((a) => {
+          setAlbum(a);
+          if (a.cover_url) {
+            toast("We set this as your album cover", {
+              description: "Tap Change Cover anytime to pick another.",
+              icon: <Sparkles className="h-4 w-4 text-emerald-glow" />,
+            });
+          }
+        }).catch(() => {});
+      }
       ok.forEach((f) => {
         track("gallery_upload_outcome", {
           album_id: albumId,
