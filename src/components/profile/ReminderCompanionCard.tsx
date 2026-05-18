@@ -492,8 +492,28 @@ export function ReminderCompanionCard({
                       onChange={(e) => setTz(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-border bg-background/60 px-2 py-2 text-sm text-pearl disabled:opacity-50"
                     >
-                      {tzOptions.map((z) => <option key={z} value={z}>{z}</option>)}
+                    {tzOptions.map((z) => <option key={z} value={z}>{z}</option>)}
                     </select>
+                  </label>
+
+                  {/* Inactivity pause threshold */}
+                  <label className="block">
+                    <span className="block text-[10px] uppercase tracking-[0.22em] text-mist">
+                      Soften wording after inactivity
+                    </span>
+                    <div className="mt-1 flex items-center gap-2">
+                      <input
+                        type="number" min={1} max={90}
+                        value={inactivityDays}
+                        disabled={!enabled}
+                        onChange={(e) => setInactivityDays(Math.max(1, Math.min(90, +e.target.value || 14)))}
+                        className="w-full rounded-xl border border-border bg-background/60 px-3 py-2 font-mono text-sm text-pearl disabled:opacity-50"
+                      />
+                      <span className="text-[11px] text-mist whitespace-nowrap">days quiet</span>
+                    </div>
+                    <p className="mt-1 text-[10px] text-mist/70">
+                      After this many days without activity, nudges become calmer — no streak pressure.
+                    </p>
                   </label>
 
                   {/* XP reward reminder */}
