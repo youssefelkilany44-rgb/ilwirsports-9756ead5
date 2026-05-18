@@ -482,43 +482,89 @@ async function renderPoster(
     }
   }
 
-  /* ── STRICT RESPONSIVE GRID — reserved bottom safe zone ─────────────
-   * Bottom reservation (measured up from card bottom edge):
-   *   sponsors band        ~26px   → y = cardY+cardH-22
-   *   pillar strip         52px    → top = bottom-22 - 20 - 52
-   *   CTA pill             70px    → bottom = pillars.top - 20
-   *   QR + host row        290px   → bottom = CTA.top - 28
-   * Content zone ends 20px above this row to prevent any overlap.
-   */
+  /* ── BREAKPOINT-DRIVEN BOTTOM LAYOUT ─────────────────────────────────
+   * Three modes selected by available vertical headroom between the info
+   * block and the bottom-anchored zones:
+   *
+   *   wide    — host (left) + QR (right) row · CTA · pillars · sponsors
+   *   compact — same hierarchy, gaps/rowH/QR shrunk to fit
+   *   stack   — QR drops below CTA (centered, smaller); host collapses to
+   *             a single eyebrow+name line above the CTA
+   *
+   * Stage 1 picks rowH/qrSize/gaps. Stage 2 anchors zones bottom-up.
+   * No absolute positioning of major blocks — every y is derived from
+   * sponsorBaseline upward so the chain reflows together. */
   const sponsorBaseline = cardY + cardH - 22;
   const pillarH = 52;
-  const pillarY = sponsorBaseline - 20 - pillarH;       // top of pillar strip
   const ctaH = 70;
-  const ctaY = pillarY - 20 - ctaH;                     // top of CTA
   const ctaW = cardW - 88;
   const ctaCX = cardX + 44;
   const qrPad = 26;
-  const qrSize = 200;
-  const labelBand = 38;
-  const panelW = qrSize + qrPad * 2;                    // 252
-  const panelH = qrSize + qrPad * 2 + labelBand;        // 290
-  const panelX = cardX + cardW - 44 - panelW;
-  const panelY = ctaY - 28 - panelH;                    // bottomTop
-  const bottomTop = panelY;
+  const iconCol = 60;
+  const venueMaxW = cardW - 88 - iconCol;
+  const showAddr = !!(venueName && venueAddr && venueAddr !== venueName);
+  const infoStart = cardY + 600;
+
+  // ── STAGE 1: measure what info needs, choose mode ───────────────────
+  // Bottom zone height needed by each mode (above the sponsorBaseline+pillar):
+  //   wide/compact bottom block = QR/host row + gap + CTA
+  //   stack bottom block        = single-line host + CTA + QR mini + gap
+  function infoNeeded(rowH: number) {
+    return rowH /*date*/ + rowH /*venue*/ + (showAddr ? 18 : 0) + rowH /*combined*/;
+  }
+  // Headroom available between infoStart and the pillar strip top, minus a
+  // 28px breathing band that the bottom block always consumes.
+  const pillarTopWide = sponsorBaseline - 20 - pillarH;
+  // Wide mode bottom block: QR panel (290) + 28 gap + CTA (70) = 388 above pillarY
+  const wideBottomBlock = 290 + 28 + 70 + 20; // +20 inter-row gap to info
+  const compactBottomBlock = 232 + 16 + 70 + 14; // smaller QR panel (180 qr + pad+label)
+  const stackBottomBlock = 56 + 14 + 70 + 14 + 180 + 16; // host line + CTA + mini QR
+
+  const available = pillarTopWide - infoStart;
+  let mode: "wide" | "compact" | "stack";
+  let rowH: number;
+  let qrSize: number;
+  let labelBand: number;
+  let topGap: number; // gap between info block and bottom block
+  if (available - infoNeeded(52) >= wideBottomBlock) {
+    mode = "wide"; rowH = 52; qrSize = 200; labelBand = 38; topGap = 28;
+  } else if (available - infoNeeded(44) >= compactBottomBlock) {
+    mode = "compact"; rowH = 44; qrSize = 180; labelBand = 32; topGap = 18;
+  } else {
+    mode = "stack"; rowH = 42; qrSize = 160; labelBand = 28; topGap = 14;
+  }
+
+  // ── STAGE 2: anchor zones bottom-up based on mode ───────────────────
+  const pillarY = pillarTopWide;
+  const panelW = qrSize + qrPad * 2;
+  const panelH = qrSize + qrPad * 2 + labelBand;
+  let ctaY: number;
+  let panelX: number;
+  let panelY: number;
+  let hostRowTop: number;        // top of host strip (wide/compact) or single-line (stack)
+  let bottomTop: number;         // hard ceiling for the info zone
+  if (mode === "stack") {
+    // host single-line → CTA → QR mini (centered) → pillars
+    panelX = cardX + (cardW - panelW) / 2;
+    panelY = pillarY - topGap - panelH;
+    ctaY = panelY - topGap - ctaH;
+    hostRowTop = ctaY - 14 - 56; // 56px single-line host band
+    bottomTop = hostRowTop - 20;
+  } else {
+    ctaY = pillarY - (mode === "wide" ? 20 : 14) - ctaH;
+    panelX = cardX + cardW - 44 - panelW;
+    panelY = ctaY - topGap - panelH;
+    hostRowTop = panelY;
+    bottomTop = panelY;
+  }
   const qrX = panelX + qrPad;
   const qrY = panelY + qrPad;
-  // Safe ceiling for info content — nothing may render below this y.
-  const contentMaxY = bottomTop - 28;
+  const contentMaxY = bottomTop - 20;
 
-  /* ── Info rows — compact, every field, fits inside contentMaxY ─────── */
-  const iconCol = 60;
-  const rowH = 52;
-  let rowY = cardY + 600;
-  // Combined date + time row (saves vertical space)
+  /* ── Info rows — every row guarded against overflow ───────────────── */
+  let rowY = infoStart;
   drawInfoRow(g, "📅", `${when.day} • ${when.date} · ${when.time}`, cardX + 44, rowY, palette);
   rowY += rowH;
-  // Venue: name fits to width, optional address wraps under (max 1 line, small)
-  const venueMaxW = cardW - 88 - iconCol;
   drawInfoRow(
     g,
     "📍",
@@ -527,37 +573,38 @@ async function renderPoster(
     rowY,
     palette,
   );
-  if (venueName && venueAddr && venueAddr !== venueName) {
+  if (showAddr && rowY + 24 < contentMaxY) {
     g.fillStyle = "rgba(255,255,255,0.55)";
     g.font = "500 18px 'Space Grotesk', sans-serif";
     g.fillText(
-      fitText(g, venueAddr, venueMaxW, 18, "500 18px 'Space Grotesk', sans-serif"),
+      fitText(g, venueAddr!, venueMaxW, 18, "500 18px 'Space Grotesk', sans-serif"),
       cardX + 44 + iconCol,
       rowY + 24,
     );
     rowY += 18;
   }
   rowY += rowH;
-  // Capacity + skill on one line (truncated to fit) — premium balance
   const capText = capacity > 0
     ? `${slotsLeft} slots left • ${joinedCount}/${capacity}`
     : "Open session";
   const skillText = skill ? `${capitalize(skill)} skill` : "All levels";
   const combined = `${capText}  ·  ${skillText}`;
-  drawInfoRow(
-    g,
-    "👥",
-    fitText(g, combined, cardW - 88 - iconCol, 30, "500 30px 'Space Grotesk', sans-serif"),
-    cardX + 44,
-    rowY,
-    palette,
-  );
-  rowY += rowH;
-  // Hard guard — if anything pushed past the safe zone, log a no-op (poster
-  // dimensions are deterministic so this is defensive only).
+  // Final row only renders if it fits; otherwise we drop it silently to
+  // respect the QR/CTA safe zone (no overlap, ever).
+  if (rowY + rowH <= contentMaxY) {
+    drawInfoRow(
+      g,
+      "👥",
+      fitText(g, combined, cardW - 88 - iconCol, 30, "500 30px 'Space Grotesk', sans-serif"),
+      cardX + 44,
+      rowY,
+      palette,
+    );
+    rowY += rowH;
+  }
   if (rowY > contentMaxY) {
     // eslint-disable-next-line no-console
-    console.warn("[ShareSheet] info zone exceeded safe ceiling", rowY, contentMaxY);
+    console.warn("[ShareSheet] info zone exceeded safe ceiling", rowY, contentMaxY, mode);
   }
 
   /* ── Bottom composition — strict zones, QR isolated in its own card ──
@@ -611,42 +658,53 @@ async function renderPoster(
   g.fillText("SCAN TO JOIN", panelX + panelW / 2, panelY + panelH - 14);
   g.textAlign = "left";
 
-  // ── Host block (left column) — strict right gutter from QR safe zone ─
-  // Hierarchy: eyebrow label → host display name → branded link → motto.
-  const hostColX = cardX + 44;
-  const hostGutter = 44; // extra breathing room from QR safe-zone scrim
-  const hostMaxW = Math.max(160, panelX - 18 - hostGutter - hostColX);
-  // Eyebrow label per spec ("ILWIR SPORTS HOST BY")
-  g.fillStyle = hexA(palette.accent, 0.85);
-  g.font = "700 16px 'Space Grotesk', sans-serif";
-  g.fillText("ILWIR SPORTS HOST BY", hostColX, bottomTop + 24);
-  // Dynamic host display name (from session.host.display_name via validateForPoster)
-  g.fillStyle = "#FFFFFF";
-  g.font = "800 36px 'Space Grotesk', sans-serif";
-  g.fillText(
-    fitText(g, hostName, hostMaxW, 36, "800 36px 'Space Grotesk', sans-serif"),
-    hostColX,
-    bottomTop + 70,
-  );
-  // Thin gold underline accent under the host name
-  g.fillStyle = hexA(palette.accent, 0.6);
-  g.fillRect(hostColX, bottomTop + 84, Math.min(120, hostMaxW), 2);
-  // Branded link
-  g.fillStyle = hexA(palette.glow, 0.85);
-  g.font = "600 16px 'Space Grotesk', sans-serif";
-  g.fillText(
-    fitText(g, brandedLinkLabel(url, title), hostMaxW, 16, "600 16px 'Space Grotesk', sans-serif"),
-    hostColX,
-    bottomTop + 116,
-  );
-  // Motto
-  g.fillStyle = "rgba(255,255,255,0.45)";
-  g.font = "500 14px 'Space Grotesk', sans-serif";
-  g.fillText(
-    fitText(g, "ILWIR · NO EGO. JUST ILWIR.", hostMaxW, 14, "500 14px 'Space Grotesk', sans-serif"),
-    hostColX,
-    bottomTop + 144,
-  );
+  // ── Host block ─────────────────────────────────────────────────────
+  // In wide/compact: left column beside QR, reflows under hostMaxW.
+  // In stack: single-line eyebrow + name + link, full card width.
+  if (mode === "stack") {
+    const hostColX = cardX + 44;
+    const hostMaxW = cardW - 88;
+    g.fillStyle = hexA(palette.accent, 0.85);
+    g.font = "700 14px 'Space Grotesk', sans-serif";
+    g.fillText("ILWIR SPORTS HOST BY", hostColX, hostRowTop + 18);
+    g.fillStyle = "#FFFFFF";
+    g.font = "800 26px 'Space Grotesk', sans-serif";
+    g.fillText(
+      fitText(g, hostName, hostMaxW, 26, "800 26px 'Space Grotesk', sans-serif"),
+      hostColX,
+      hostRowTop + 48,
+    );
+  } else {
+    const hostColX = cardX + 44;
+    const hostGutter = 44; // extra breathing room from QR safe-zone scrim
+    const hostMaxW = Math.max(160, panelX - 18 - hostGutter - hostColX);
+    g.fillStyle = hexA(palette.accent, 0.85);
+    g.font = "700 16px 'Space Grotesk', sans-serif";
+    g.fillText("ILWIR SPORTS HOST BY", hostColX, hostRowTop + 24);
+    g.fillStyle = "#FFFFFF";
+    g.font = "800 36px 'Space Grotesk', sans-serif";
+    g.fillText(
+      fitText(g, hostName, hostMaxW, 36, "800 36px 'Space Grotesk', sans-serif"),
+      hostColX,
+      hostRowTop + 70,
+    );
+    g.fillStyle = hexA(palette.accent, 0.6);
+    g.fillRect(hostColX, hostRowTop + 84, Math.min(120, hostMaxW), 2);
+    g.fillStyle = hexA(palette.glow, 0.85);
+    g.font = "600 16px 'Space Grotesk', sans-serif";
+    g.fillText(
+      fitText(g, brandedLinkLabel(url, title), hostMaxW, 16, "600 16px 'Space Grotesk', sans-serif"),
+      hostColX,
+      hostRowTop + 116,
+    );
+    g.fillStyle = "rgba(255,255,255,0.45)";
+    g.font = "500 14px 'Space Grotesk', sans-serif";
+    g.fillText(
+      fitText(g, "ILWIR · NO EGO. JUST ILWIR.", hostMaxW, 14, "500 14px 'Space Grotesk', sans-serif"),
+      hostColX,
+      hostRowTop + 144,
+    );
+  }
 
   // CTA pill — full width below both columns, never touches QR area
   // Outer gold halo
