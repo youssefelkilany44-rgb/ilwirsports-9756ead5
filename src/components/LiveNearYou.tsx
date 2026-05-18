@@ -228,6 +228,45 @@ export function LiveNearYou({
     );
   }
 
+  // Locating state — geo not yet resolved AND we're actively trying / haven't tried.
+  // Distinct from generic skeleton: tells the user we're detecting their location.
+  if (!geo && (status === "loading" || status === "idle")) {
+    return (
+      <div
+        aria-busy="true"
+        aria-live="polite"
+        className="relative mx-5 mt-5 block min-h-[160px] overflow-hidden rounded-[28px] border border-border bg-gradient-onyx p-5 shadow-elegant"
+      >
+        <div className="flex items-center gap-3">
+          <div className="relative grid h-11 w-11 place-items-center rounded-2xl bg-emerald-core/10">
+            <Radar className="h-5 w-5 animate-pulse text-emerald-glow" />
+            {!reduced && (
+              <motion.span
+                aria-hidden
+                className="absolute inset-0 rounded-2xl border border-emerald-glow/40"
+                animate={{ scale: [1, 1.4, 1.7], opacity: [0.6, 0.1, 0] }}
+                transition={{ duration: 2, repeat: Infinity, ease: "easeOut" }}
+              />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+              Live near you
+            </p>
+            <p className="mt-0.5 font-display text-[16px] font-bold leading-tight text-pearl">
+              Detecting your location…
+            </p>
+            <p className="mt-1 text-[11px] leading-snug text-mist">
+              We&rsquo;ll show live sessions within {radiusKm} km once we know
+              where you are.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+
   const headline = pickHeadline(facts, cityLabel);
   const insight = pickInsight(facts, cityLabel);
 
