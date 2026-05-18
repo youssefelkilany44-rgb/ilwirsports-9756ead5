@@ -696,6 +696,20 @@ async function renderPoster(
   g.fillText("JOIN THE SESSION ›", ctaCX + ctaW / 2, ctaY + 46);
   g.textAlign = "left";
 
+  // ── FOOTER container — protected row holding pillars + sponsors ─────
+  // Drawn as a subtle glass strip so pillars and sponsors can never be
+  // visually confused with content above; reserves its own vertical band.
+  const footerTop = pillarY - 12;
+  const footerBot = sponsorBaseline + 10;
+  g.save();
+  roundRect(g, cardX + 32, footerTop, cardW - 64, footerBot - footerTop, 20);
+  g.fillStyle = "rgba(255,255,255,0.035)";
+  g.fill();
+  g.strokeStyle = hexA(palette.accent, 0.22);
+  g.lineWidth = 1;
+  g.stroke();
+  g.restore();
+
   // Five-pillar strip — pinned to reserved zone (never collides with CTA/sponsors)
   drawPillarStrip(g, ctaCX, pillarY, ctaW, palette);
   void pillars; void tagline;
