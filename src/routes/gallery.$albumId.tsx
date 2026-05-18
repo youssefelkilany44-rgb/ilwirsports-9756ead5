@@ -1,12 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2, Camera, Video } from "lucide-react";
+import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2, Camera, Video, Share2, Trash2, Copy, CheckCircle2, X } from "lucide-react";
 import { requestCameraAccess } from "@/lib/camera-permission";
 import { validateMedia } from "@/lib/media-validation";
 import {
   getAlbum,
   listItems,
   uploadItems,
+  deleteItem,
   getAlbumLinkContext,
   type Album,
   type GalleryItem,
@@ -14,9 +15,12 @@ import {
 } from "@/lib/gallery";
 import { GalleryLightbox } from "@/components/gallery/GalleryLightbox";
 import { SmartImage } from "@/components/SmartImage";
+import { useLongPress } from "@/hooks/use-long-press";
+import { haptic } from "@/lib/haptics";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { track } from "@/lib/analytics";
+import { motion, AnimatePresence } from "framer-motion";
 
 export const Route = createFileRoute("/gallery/$albumId")({
   head: () => ({ meta: [{ title: "Album — ILWIR Gallery" }] }),
