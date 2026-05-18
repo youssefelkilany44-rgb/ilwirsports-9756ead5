@@ -194,7 +194,7 @@ export function InviteSharePreviewModal({
                 <img
                   src={previewUrl}
                   alt="Invite preview"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-contain"
                   onError={() =>
                     setError("Preview image dropped — tap retry")
                   }
