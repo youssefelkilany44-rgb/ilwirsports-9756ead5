@@ -405,7 +405,7 @@ function SessionInfoPage() {
           <motion.button
             whileTap={tapStrong}
             transition={transitions.spring}
-            onClick={handleShare}
+            onClick={onShare}
             className="grid h-10 w-10 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl backdrop-blur-xl"
             aria-label="Share session"
           >
@@ -705,7 +705,7 @@ function SessionInfoPage() {
             <motion.button
               whileTap={tapStrong}
               transition={transitions.spring}
-              onClick={handleShare}
+              onClick={onShare}
               className="grid h-12 w-12 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl"
               aria-label="Share"
             >
@@ -730,7 +730,7 @@ function SessionInfoPage() {
               <motion.button
                 whileTap={tapStrong}
                 transition={transitions.spring}
-                onClick={handleJoin}
+                onClick={onJoin}
                 disabled={busy || isFull}
                 className={cn(
                   "flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-onyx disabled:opacity-60",
