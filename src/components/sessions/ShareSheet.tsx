@@ -642,6 +642,21 @@ function wrapText(
       line = words[i];
       cy += lh;
       lines++;
+    } else if (w > maxW && !line) {
+      // Single word too long — break it character by character across lines
+      let chunk = "";
+      for (let j = 0; j < words[i].length && lines < maxLines; j++) {
+        const testChunk = chunk + words[i][j];
+        if (g.measureText(testChunk).width > maxW && chunk) {
+          g.fillText(chunk, x, cy);
+          chunk = words[i][j];
+          cy += lh;
+          lines++;
+        } else {
+          chunk = testChunk;
+        }
+      }
+      line = chunk;
     } else {
       line = test;
     }
