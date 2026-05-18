@@ -14,6 +14,7 @@ import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { getIdentity, getAiIdentityPlan, getPlanCompletions, togglePlanItem, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
+import { getCommunityBuilderStats } from "@/lib/player-share.functions";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { cn } from "@/lib/utils";
 import { PlayerCard } from "@/components/profile/PlayerCard";
@@ -84,6 +85,14 @@ function ProfilePage() {
       .toUpperCase();
 
   const pct = id ? Math.min(100, Math.round((id.xpIntoLevel / id.xpForNext) * 100)) : 0;
+
+  const fetchBuilderStats = useServerFn(getCommunityBuilderStats);
+  const { data: builder } = useQuery({
+    queryKey: ["community-builder-stats", user?.id],
+    queryFn: () => fetchBuilderStats({ data: undefined as unknown as never }),
+    enabled: !!user?.id,
+    staleTime: 60_000,
+  });
 
   return (
     <div className="pb-12">
@@ -248,6 +257,36 @@ function ProfilePage() {
             <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{l}</p>
           </div>
         ))}
+      </section>
+
+      {/* ============ Community Builder ============ */}
+      <section className="mx-5 mt-4">
+        <div className="relative overflow-hidden rounded-2xl border border-[var(--border-active-emerald)] bg-gradient-onyx p-4 shadow-depth-1">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full blur-3xl"
+            style={{ background: "oklch(0.68 0.16 158 / 0.25)" }}
+          />
+          <div className="relative flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border-active-emerald)] bg-card text-emerald-glow">
+              <Users className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+                Community Builder · Lv {builder?.level ?? 1}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] text-mist">
+                {(builder?.referrals ?? 0)} brothers joined through your shares
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="font-display text-base font-bold text-pearl leading-none">
+                {builder?.shares ?? 0}
+              </p>
+              <p className="text-[9px] uppercase tracking-[0.22em] text-mist">Shares</p>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* ============ MVP History ============ */}
