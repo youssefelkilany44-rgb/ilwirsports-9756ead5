@@ -13,7 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
-import { getIdentity, getAiIdentityPlan, getPlanCompletions, togglePlanItem, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
+import { getIdentity, getAiIdentityPlan, getPlanCompletions, completeMission, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
 import {
   getCommunityBuilderStats,
   getPlayerShareBreakdown,
@@ -431,7 +431,7 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
   const qc = useQueryClient();
   const fn = useServerFn(getAiIdentityPlan);
   const completionsFn = useServerFn(getPlanCompletions);
-  const toggleFn = useServerFn(togglePlanItem);
+  const completeFn = useServerFn(completeMission);
 
   const { data, isFetching, refetch } = useQuery({
     queryKey: ["ai-plan", user?.id],
@@ -453,13 +453,15 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
   }, [completions]);
 
   const mutate = useMutation({
-    mutationFn: (vars: { category: "sport" | "deen" | "challenge"; title: string; done: boolean }) =>
-      toggleFn({ data: vars }),
+    mutationFn: (vars: { category: "sport" | "deen"; title: string; xp: number }) =>
+      completeFn({ data: vars }),
     onMutate: async (vars) => {
       await qc.cancelQueries({ queryKey: ["plan-completions", user?.id] });
       const prev = qc.getQueryData<any>(["plan-completions", user?.id]);
-      const items = (prev?.items ?? []).filter((it: any) => !(it.category === vars.category && it.title === vars.title));
-      if (vars.done) items.push({ category: vars.category, title: vars.title, completed_at: new Date().toISOString() });
+      const items = [
+        ...(prev?.items ?? []),
+        { category: vars.category, title: vars.title, completed_at: new Date().toISOString() },
+      ];
       qc.setQueryData(["plan-completions", user?.id], { ...(prev ?? { weekStart: "" }), items });
       return { prev };
     },
@@ -467,24 +469,33 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
       if (ctx?.prev) qc.setQueryData(["plan-completions", user?.id], ctx.prev);
       toast.error("Could not save");
     },
-    onSuccess: (_d, vars) => {
-      if (vars.done) toast.success("Logged. XP added.");
+    onSuccess: (res: any) => {
+      if (res?.milestoneUnlocked) {
+        toast.success(`Weekly milestone — +${res.xpAwarded} XP. MashaAllah.`);
+      } else if (res?.xpAwarded > 0) {
+        toast.success(`Discipline logged. +${res.xpAwarded} XP.`);
+      } else if (res?.alreadyDone) {
+        // silent — UI already shows locked state
+      }
       qc.invalidateQueries({ queryKey: ["identity", user?.id] });
+      qc.invalidateQueries({ queryKey: ["plan-completions", user?.id] });
     },
   });
 
   const plan = data?.plan as any;
-  const sport = (plan?.sport ?? []) as Array<{ title: string; detail: string }>;
-  const deen = (plan?.deen ?? []) as Array<{ title: string; detail: string }>;
-  const totalItems = sport.length + deen.length + (plan?.challenge ? 1 : 0);
+  const sport = (plan?.sport ?? []) as Array<{ title: string; detail: string; xp?: number; pillar?: string }>;
+  const deen = (plan?.deen ?? []) as Array<{ title: string; detail: string; xp?: number; pillar?: string }>;
+  const totalItems = sport.length + deen.length;
   const doneItems =
     sport.filter((it) => doneSet.has(`sport:${it.title}`)).length +
-    deen.filter((it) => doneSet.has(`deen:${it.title}`)).length +
-    (plan?.challenge && doneSet.has(`challenge:${plan.challenge.title}`) ? 1 : 0);
+    deen.filter((it) => doneSet.has(`deen:${it.title}`)).length;
   const progressPct = totalItems ? Math.round((doneItems / totalItems) * 100) : 0;
+  const planLocked = !!data?.plan; // already exists this week → refresh disabled
+  const capped = data?.source === "capped";
 
-  const onToggle = (category: "sport" | "deen" | "challenge", title: string, currentlyDone: boolean) => {
-    mutate.mutate({ category, title, done: !currentlyDone });
+  const onMissionClick = (category: "sport" | "deen", title: string, xp: number, currentlyDone: boolean) => {
+    if (currentlyDone) return; // locked — no-op
+    mutate.mutate({ category, title, xp });
   };
 
   return (
@@ -496,15 +507,21 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
         </div>
         <button
           onClick={() => {
+            if (planLocked) {
+              toast("Your plan is locked for the week.", {
+                description: "A new plan unlocks next week — consistency returns with intention.",
+              });
+              return;
+            }
             refetch();
-            toast.success("Regenerating your weekly plan…");
           }}
-          disabled={isFetching}
+          disabled={isFetching || planLocked || capped}
+          title={planLocked ? "New plan unlocks next week" : capped ? "Monthly plan limit reached" : "Refresh plan"}
           className="flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/25 disabled:opacity-50"
           aria-label="Refresh plan"
         >
           {isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          {isFetching ? "Refreshing" : "Refresh plan"}
+          {isFetching ? "Refreshing" : planLocked ? "Locked" : "Refresh plan"}
         </button>
       </div>
 
@@ -564,29 +581,19 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
 
         {plan && (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <PlanColumn title="Sport" icon={Dumbbell} tone="emerald" category="sport" items={sport} doneSet={doneSet} onToggle={onToggle} />
-            <PlanColumn title="Deen" icon={Moon} tone="gold" category="deen" items={deen} doneSet={doneSet} onToggle={onToggle} />
+            <PlanColumn title="Sport" icon={Dumbbell} tone="emerald" category="sport" items={sport} doneSet={doneSet} onMissionClick={onMissionClick} />
+            <PlanColumn title="Deen" icon={Moon} tone="gold" category="deen" items={deen} doneSet={doneSet} onMissionClick={onMissionClick} />
           </div>
         )}
 
-        {plan?.challenge && (
-          <button
-            type="button"
-            onClick={() => onToggle("challenge", plan.challenge.title, doneSet.has(`challenge:${plan.challenge.title}`))}
-            className={cn(
-              "mt-4 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition",
-              doneSet.has(`challenge:${plan.challenge.title}`)
-                ? "border-gold bg-gold/20"
-                : "border-gold/40 bg-gold/10 hover:bg-gold/15",
-            )}
-          >
-            <CheckBox checked={doneSet.has(`challenge:${plan.challenge.title}`)} tone="gold" />
+        {plan && doneItems >= totalItems && totalItems > 0 && (
+          <div className="mt-4 flex items-center gap-3 rounded-2xl border border-gold/40 bg-gradient-to-r from-gold/10 to-emerald-core/10 p-3">
             <Trophy className="h-5 w-5 text-gold" />
             <div className="flex-1 min-w-0">
-              <p className="font-display text-sm font-bold text-pearl">{plan.challenge.title}</p>
-              <p className="text-[11px] text-mist">Reward: <span className="text-gold font-semibold">+{plan.challenge.xp_target} XP</span></p>
+              <p className="font-display text-sm font-bold text-pearl">Weekly milestone unlocked</p>
+              <p className="text-[11px] text-mist">All six missions complete · <span className="text-gold font-semibold">+150 XP</span></p>
             </div>
-          </button>
+          </div>
         )}
       </motion.div>
     </section>
@@ -612,15 +619,15 @@ function CheckBox({ checked, tone }: { checked: boolean; tone: "emerald" | "gold
 }
 
 function PlanColumn({
-  title, icon: Icon, tone, category, items, doneSet, onToggle,
+  title, icon: Icon, tone, category, items, doneSet, onMissionClick,
 }: {
   title: string;
   icon: any;
   tone: "emerald" | "gold";
   category: "sport" | "deen";
-  items: Array<{ title: string; detail: string }>;
+  items: Array<{ title: string; detail: string; xp?: number; pillar?: string }>;
   doneSet: Set<string>;
-  onToggle: (category: "sport" | "deen" | "challenge", title: string, currentlyDone: boolean) => void;
+  onMissionClick: (category: "sport" | "deen", title: string, xp: number, currentlyDone: boolean) => void;
 }) {
   return (
     <div className="rounded-2xl border border-border/70 bg-background/40 p-3">
@@ -633,20 +640,31 @@ function PlanColumn({
       <ul className="space-y-2">
         {items.map((it, i) => {
           const done = doneSet.has(`${category}:${it.title}`);
+          const xp = Math.max(15, Math.min(25, Math.round(it.xp ?? 20)));
           return (
             <li key={i}>
               <button
                 type="button"
-                onClick={() => onToggle(category, it.title, done)}
+                onClick={() => onMissionClick(category, it.title, xp, done)}
+                disabled={done}
+                aria-disabled={done}
                 className={cn(
                   "flex w-full items-start gap-2 rounded-xl p-2.5 text-left transition",
-                  done ? "bg-emerald-core/15" : "bg-card/60 hover:bg-card",
+                  done ? "bg-emerald-core/15 cursor-default" : "bg-card/60 hover:bg-card",
                 )}
               >
                 <CheckBox checked={done} tone={tone} />
                 <div className="min-w-0 flex-1">
-                  <p className={cn("font-display text-[12px] font-semibold", done ? "text-pearl/60 line-through" : "text-pearl")}>{it.title}</p>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className={cn("font-display text-[12px] font-semibold", done ? "text-pearl/60 line-through" : "text-pearl")}>{it.title}</p>
+                    <span className={cn("shrink-0 font-mono text-[10px]", done ? "text-mist/60" : tone === "gold" ? "text-gold" : "text-emerald-glow")}>
+                      {done ? <Lock className="h-3 w-3 inline" /> : `+${xp}`}
+                    </span>
+                  </div>
                   <p className={cn("text-[11px] leading-relaxed", done ? "text-mist/60" : "text-mist")}>{it.detail}</p>
+                  {it.pillar && !done && (
+                    <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.22em] text-mist/70">{it.pillar}</p>
+                  )}
                 </div>
               </button>
             </li>

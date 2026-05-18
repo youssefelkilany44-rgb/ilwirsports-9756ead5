@@ -158,112 +158,320 @@ export const getRewards = createServerFn({ method: "GET" })
     return { xp, level, xpIntoLevel, xpForNext, tier: tierFromLevel(level), rewards, next, history: history ?? [] };
   });
 
+// ---------- Weekly Mission Engine ----------
+// XP awarded per single mission (clamped server-side so the AI can't inflate).
+const MISSION_XP_MIN = 15;
+const MISSION_XP_MAX = 25;
+const MILESTONE_XP = 150;
+const MAX_PLANS_PER_MONTH = 4;
+const PILLARS = ["Iman", "Leadership", "Workrate", "Ikhlas", "Respect"] as const;
+
+function monthStartIso(d = new Date()) {
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
+}
+function nextWeekStartIso(d = new Date()) {
+  const day = (d.getUTCDay() + 6) % 7;
+  const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day + 7));
+  return start.toISOString();
+}
+function clampXp(n: any): number {
+  const v = Math.round(Number(n));
+  if (!Number.isFinite(v)) return MISSION_XP_MIN;
+  return Math.max(MISSION_XP_MIN, Math.min(MISSION_XP_MAX, v));
+}
+
+// Normalize whatever the model returns into a stable 6-mission shape.
+function normalizePlan(raw: any) {
+  const headline = String(raw?.headline ?? "Your week of intention").slice(0, 80);
+  const summary = String(raw?.summary ?? "").slice(0, 240);
+  const why = String(raw?.why ?? raw?.why_text ?? "").slice(0, 320);
+  const sportIn = Array.isArray(raw?.sport) ? raw.sport.slice(0, 3) : [];
+  const deenIn = Array.isArray(raw?.deen) ? raw.deen.slice(0, 3) : [];
+
+  const sport = sportIn.map((it: any, i: number) => ({
+    title: String(it?.title ?? `Sport mission ${i + 1}`).slice(0, 120),
+    detail: String(it?.detail ?? "").slice(0, 240),
+    xp: clampXp(it?.xp ?? 20),
+    pillar: PILLARS.includes(it?.pillar) ? it.pillar : (["Workrate","Leadership","Respect"][i] ?? "Workrate"),
+  }));
+  const deen = deenIn.map((it: any, i: number) => ({
+    title: String(it?.title ?? `Deen mission ${i + 1}`).slice(0, 120),
+    detail: String(it?.detail ?? "").slice(0, 240),
+    xp: clampXp(it?.xp ?? 20),
+    pillar: PILLARS.includes(it?.pillar) ? it.pillar : (["Iman","Ikhlas","Iman"][i] ?? "Iman"),
+  }));
+  return { headline, summary, why, sport, deen };
+}
+
+// Build a deterministic fallback when AI is unavailable / over budget.
+function fallbackPlan() {
+  return normalizePlan({
+    headline: "Quiet discipline week",
+    summary: "Six small, focused missions. Show up, log it, move on.",
+    why: "Default plan — AI was unavailable when this week opened.",
+    sport: [
+      { title: "100 focused touches after Maghrib.", detail: "Quality over volume. Track them honestly.", xp: 20, pillar: "Workrate" },
+      { title: "One full warm-up, no shortcuts.", detail: "Mobility, activation, breath.", xp: 15, pillar: "Respect" },
+      { title: "Train precision over power today.", detail: "Slow it down. Clean reps.", xp: 25, pillar: "Leadership" },
+    ],
+    deen: [
+      { title: "2-minute silent gratitude after training.", detail: "Hands lowered. Just dhikr.", xp: 15, pillar: "Ikhlas" },
+      { title: "Read one ayah before sleep.", detail: "One ayah, with translation.", xp: 20, pillar: "Iman" },
+      { title: "Pray Fajr on time once this week.", detail: "Just once. Build the muscle.", xp: 25, pillar: "Iman" },
+    ],
+  });
+}
+
+async function generatePlanJson(core: Awaited<ReturnType<typeof fetchIdentityCore>>) {
+  const apiKey = process.env.LOVABLE_API_KEY;
+  if (!apiKey) return { plan: fallbackPlan(), source: "fallback" as const };
+
+  const recentDeen = core.deenRecent.length
+    ? core.deenRecent.map((d: any) => `- ${d.title}${d.category ? ` (${d.category})` : ""}`).join("\n")
+    : "- (none logged yet)";
+
+  const streakNote =
+    core.stats.streak >= 14 ? "Strong streak — push depth (Quran reflection, longer dhikr blocks)."
+    : core.stats.streak >= 5 ? "Solid streak — protect it. Add one new dhikr habit."
+    : core.stats.streak >= 1 ? "Streak just started — focus on rebuilding all 5 daily prayers."
+    : "Streak broken — gentle restart, one prayer at a time, no guilt.";
+
+  const prompt = `You are ILWIR's weekly mission engine for a Muslim athlete. Tone: brotherly, brief, premium, calm, never shaming. No emojis. Output strict JSON.
+
+User snapshot:
+- Tier: ${core.identity.tier.name} (Lv ${core.identity.level}, ${core.identity.xp} XP)
+- Sessions joined: ${core.stats.sessions}, hosted: ${core.stats.hosted}, MVPs: ${core.stats.mvps}
+- Prayer streak: ${core.stats.streak} days (${core.stats.prayerDays30}/30 this month)
+- Consistency: ${core.identity.consistency}%
+- Coaching cue: ${streakNote}
+- Recent deen behavior:
+${recentDeen}
+
+Generate ONE week of 6 missions: exactly 3 sport + 3 deen. Each grants 15-25 XP. Tag each with one of the ILWIR pillars: Iman, Leadership, Workrate, Ikhlas, Respect.
+
+Also output "why": one short sentence explaining why THIS plan was generated for this user (reference their streak, recent deen, or consistency). Premium calm voice. Max 28 words.
+
+Strict JSON schema:
+{
+  "headline": string (max 8 words),
+  "summary": string (max 28 words, second person),
+  "why": string (max 28 words),
+  "sport": [ { "title": string, "detail": string, "xp": 15-25, "pillar": one of Iman/Leadership/Workrate/Ikhlas/Respect } x3 ],
+  "deen":  [ { "title": string, "detail": string, "xp": 15-25, "pillar": one of Iman/Leadership/Workrate/Ikhlas/Respect } x3 ]
+}`;
+
+  try {
+    const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash",
+        messages: [
+          { role: "system", content: "You return ONLY valid JSON, no prose, no code fences." },
+          { role: "user", content: prompt },
+        ],
+      }),
+    });
+    if (!r.ok) return { plan: fallbackPlan(), source: "fallback" as const };
+    const j = await r.json();
+    const content = j?.choices?.[0]?.message?.content ?? "";
+    const cleaned = content.replace(/^```json\s*|\s*```$/g, "").trim();
+    const parsed = JSON.parse(cleaned);
+    return { plan: normalizePlan(parsed), source: "ai" as const };
+  } catch (e) {
+    console.error("AI plan failed", e);
+    return { plan: fallbackPlan(), source: "fallback" as const };
+  }
+}
+
+// Returns the persisted weekly plan for the current week, generating + saving
+// it on first call. Enforces max 4 plans / calendar month. Idempotent.
 export const getAiIdentityPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
-    const core = await fetchIdentityCore(supabase, userId);
-
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) {
-      return { plan: null, error: "AI gateway not configured", weekStart: weekStartIso() };
-    }
-
-    const recentDeen = core.deenRecent.length
-      ? core.deenRecent.map((d: any) => `- ${d.title}${d.category ? ` (${d.category})` : ""}`).join("\n")
-      : "- (none logged yet)";
-
-    const streakNote =
-      core.stats.streak >= 14
-        ? "Strong streak — push depth (Quran reflection, longer dhikr blocks)."
-        : core.stats.streak >= 5
-        ? "Solid streak — protect it. Add one new dhikr habit."
-        : core.stats.streak >= 1
-        ? "Streak just started — focus on rebuilding all 5 daily prayers."
-        : "Streak broken — gentle restart, one prayer at a time, no guilt.";
-
-    const prompt = `You are ILWIR's identity coach for a Muslim athlete. Tone: brotherly, brief, premium, no clichés. No emojis except sparingly. Output strict JSON.
-
-User snapshot:
-- Tier: ${core.identity.tier.name} (Lv ${core.identity.level}, ${core.identity.xp} XP)
-- Sessions joined: ${core.stats.sessions}, hosted: ${core.stats.hosted}, MVPs: ${core.stats.mvps}, wins: ${core.stats.wins}
-- Prayer streak: ${core.stats.streak} days, prayer days this month: ${core.stats.prayerDays30}/30
-- Consistency: ${core.identity.consistency}%
-- Clubs: ${core.clubs.length}
-
-Deen behavior:
-- Last bookmarked duas/dhikr:
-${recentDeen}
-- Coaching cue based on streak: ${streakNote}
-
-Tailor the "deen" items to this real behavior:
-- If duas were recently bookmarked, reinforce one of those titles or its theme.
-- If none, suggest a foundational starter dhikr/dua relevant to athletes.
-- Always match intensity to the streak cue above.
-
-Generate a one-week identity plan. Schema:
-{
-  "headline": string (max 8 words, sporty, motivational),
-  "summary": string (max 30 words, second person),
-  "sport": [ { "title": string, "detail": string } x3 ],
-  "deen": [ { "title": string, "detail": string } x3 ],
-  "challenge": { "title": string, "xp_target": number }
-}`;
-
-    try {
-      const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "google/gemini-2.5-flash",
-          messages: [
-            { role: "system", content: "You return ONLY valid JSON, no prose, no code fences." },
-            { role: "user", content: prompt },
-          ],
-        }),
-      });
-      if (!r.ok) {
-        if (r.status === 429) return { plan: null, error: "AI is busy, try again in a moment.", weekStart: weekStartIso() };
-        if (r.status === 402) return { plan: null, error: "AI credits exhausted.", weekStart: weekStartIso() };
-        return { plan: null, error: `AI error ${r.status}`, weekStart: weekStartIso() };
-      }
-      const j = await r.json();
-      const content = j?.choices?.[0]?.message?.content ?? "";
-      const cleaned = content.replace(/^```json\s*|\s*```$/g, "").trim();
-      const plan = JSON.parse(cleaned);
-      return { plan, error: null, weekStart: weekStartIso() };
-    } catch (e) {
-      console.error("AI plan failed", e);
-      return { plan: null, error: "Could not generate plan.", weekStart: weekStartIso() };
-    }
-  });
-
-// ============== Plan completions ==============
-
-export const getPlanCompletions = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
     const ws = weekStartIso();
-    const { data } = await supabase
-      .from("plan_item_completions")
-      .select("category,title,completed_at")
+
+    // 1. Try cached weekly plan first (idempotent — no AI call, no XP, no cap hit)
+    const { data: existing } = await supabase
+      .from("weekly_plans")
+      .select("plan,why_text,generation_source,created_at")
       .eq("user_id", userId)
-      .eq("week_start", ws);
-    return { weekStart: ws, items: data ?? [] };
+      .eq("week_start", ws)
+      .maybeSingle();
+
+    if (existing?.plan) {
+      return {
+        plan: existing.plan,
+        why: existing.why_text ?? null,
+        source: existing.generation_source ?? "auto",
+        weekStart: ws,
+        nextRefreshAt: nextWeekStartIso(),
+        error: null,
+      };
+    }
+
+    // 2. Monthly cap check
+    const monthStart = monthStartIso();
+    const { count: monthCount } = await supabase
+      .from("weekly_plans")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .gte("created_at", monthStart);
+
+    if ((monthCount ?? 0) >= MAX_PLANS_PER_MONTH) {
+      return {
+        plan: null, why: null, source: "capped",
+        weekStart: ws, nextRefreshAt: nextWeekStartIso(),
+        error: "Monthly plan limit reached. Your next plan unlocks next month.",
+      };
+    }
+
+    // 3. Generate + persist (best-effort — race-safe via unique constraint)
+    const core = await fetchIdentityCore(supabase, userId);
+    const { plan, source } = await generatePlanJson(core);
+    const { error: insErr } = await supabase
+      .from("weekly_plans")
+      .insert({
+        user_id: userId,
+        week_start: ws,
+        plan,
+        generation_source: source,
+        why_text: plan.why || null,
+      });
+    if (insErr && !/duplicate key/i.test(insErr.message)) {
+      console.error("weekly_plans insert failed", insErr);
+    }
+    // Re-read so we always return the row that "won" the race
+    const { data: row } = await supabase
+      .from("weekly_plans")
+      .select("plan,why_text,generation_source")
+      .eq("user_id", userId).eq("week_start", ws).maybeSingle();
+
+    return {
+      plan: row?.plan ?? plan,
+      why: row?.why_text ?? plan.why ?? null,
+      source: row?.generation_source ?? source,
+      weekStart: ws,
+      nextRefreshAt: nextWeekStartIso(),
+      error: null,
+    };
   });
 
-export const togglePlanItem = createServerFn({ method: "POST" })
+// Locked-once mission completion. Awards XP exactly once via the existing
+// award_xp RPC (which has ON CONFLICT DO NOTHING via xp_events idempotency).
+// When all 6 missions done, awards the weekly milestone XP exactly once.
+export const completeMission = createServerFn({ method: "POST" })
   .inputValidator(z.object({
-    category: z.enum(["sport", "deen", "challenge"]),
+    category: z.enum(["sport", "deen"]),
     title: z.string().min(1).max(200),
-    done: z.boolean(),
+    xp: z.number().int().min(MISSION_XP_MIN).max(MISSION_XP_MAX),
   }))
   .middleware([requireSupabaseAuth])
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const ws = weekStartIso();
-    if (data.done) {
+
+    // Insert completion; if it already exists, do NOT re-award XP.
+    const { data: inserted, error: insErr } = await supabase
+      .from("plan_item_completions")
+      .insert({ user_id: userId, week_start: ws, category: data.category, title: data.title })
+      .select("id")
+      .maybeSingle();
+
+    const alreadyDone = !inserted && (insErr?.code === "23505" || /duplicate key/i.test(insErr?.message ?? ""));
+    if (insErr && !alreadyDone) {
+      return { ok: false, alreadyDone: false, xpAwarded: 0, milestoneUnlocked: false, error: insErr.message };
+    }
+
+    let xpAwarded = 0;
+    let milestoneUnlocked = false;
+
+    if (!alreadyDone) {
+      // Award the mission XP via admin (so RLS-free, idempotent via xp_events).
+      await supabaseAdmin.rpc("award_xp", {
+        _user_id: userId,
+        _amount: data.xp,
+        _reason: "weekly_mission",
+        _ref_type: "weekly_mission",
+        _ref_id: undefined,
+        _meta: { week_start: ws, category: data.category, title: data.title },
+      });
+      xpAwarded = data.xp;
+
+      // Check milestone: 6 distinct completions this week
+      const { count } = await supabase
+        .from("plan_item_completions")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("week_start", ws)
+        .in("category", ["sport", "deen"]);
+
+      if ((count ?? 0) >= 6) {
+        const { data: mile, error: mileErr } = await supabase
+          .from("weekly_milestone_unlocks")
+          .insert({ user_id: userId, week_start: ws, xp_awarded: MILESTONE_XP })
+          .select("id")
+          .maybeSingle();
+        if (mile && !mileErr) {
+          await supabaseAdmin.rpc("award_xp", {
+            _user_id: userId,
+            _amount: MILESTONE_XP,
+            _reason: "weekly_milestone",
+            _ref_type: "weekly_milestone",
+            _ref_id: undefined,
+            _meta: { week_start: ws },
+          });
+          milestoneUnlocked = true;
+          xpAwarded += MILESTONE_XP;
+        }
+      }
+    }
+
+    return { ok: true, alreadyDone, xpAwarded, milestoneUnlocked, error: null };
+  });
+
+// Read all mission completions for the current week (used by the UI to lock cards).
+export const getPlanCompletions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const ws = weekStartIso();
+    const [{ data: items }, { data: milestone }] = await Promise.all([
+      supabase
+        .from("plan_item_completions")
+        .select("category,title,completed_at")
+        .eq("user_id", userId)
+        .eq("week_start", ws),
+      supabase
+        .from("weekly_milestone_unlocks")
+        .select("unlocked_at,xp_awarded")
+        .eq("user_id", userId)
+        .eq("week_start", ws)
+        .maybeSingle(),
+    ]);
+    return { weekStart: ws, items: items ?? [], milestone: milestone ?? null };
+  });
+
+// ----- Deprecated: kept for backward compatibility with the old UI -----
+// Unticking is no longer allowed. `done: false` is a no-op.
+export const togglePlanItem = createServerFn({ method: "POST" })
+  .inputValidator(z.object({
+    category: z.enum(["sport", "deen", "challenge"]),
+    title: z.string().min(1).max(200),
+    done: z.boolean(),
+    xp: z.number().int().min(MISSION_XP_MIN).max(MISSION_XP_MAX).optional(),
+  }))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ data, context }) => {
+    if (!data.done) {
+      // Anti-exploit: completed missions are permanently locked.
+      return { ok: false, error: "Missions cannot be unticked once completed." };
+    }
+    if (data.category === "challenge") {
+      // Legacy challenge path — no XP, just record completion for backward compat.
+      const { supabase, userId } = context as any;
+      const ws = weekStartIso();
       const { error } = await supabase
         .from("plan_item_completions")
         .upsert(
@@ -271,15 +479,24 @@ export const togglePlanItem = createServerFn({ method: "POST" })
           { onConflict: "user_id,week_start,category,title", ignoreDuplicates: true },
         );
       if (error) return { ok: false, error: error.message };
-    } else {
-      const { error } = await supabase
-        .from("plan_item_completions")
-        .delete()
-        .eq("user_id", userId)
-        .eq("week_start", ws)
-        .eq("category", data.category)
-        .eq("title", data.title);
-      if (error) return { ok: false, error: error.message };
+      return { ok: true, error: null };
+    }
+    // Delegate to the new locked, XP-aware path.
+    const xp = data.xp ?? MISSION_XP_MIN;
+    const { supabase, userId } = context as any;
+    const ws = weekStartIso();
+    const { data: inserted, error: insErr } = await supabase
+      .from("plan_item_completions")
+      .insert({ user_id: userId, week_start: ws, category: data.category, title: data.title })
+      .select("id").maybeSingle();
+    const dupe = !inserted && (insErr?.code === "23505" || /duplicate key/i.test(insErr?.message ?? ""));
+    if (insErr && !dupe) return { ok: false, error: insErr.message };
+    if (!dupe) {
+      await supabaseAdmin.rpc("award_xp", {
+        _user_id: userId, _amount: xp, _reason: "weekly_mission",
+        _ref_type: "weekly_mission", _ref_id: undefined,
+        _meta: { week_start: ws, category: data.category, title: data.title },
+      });
     }
     return { ok: true, error: null };
   });
