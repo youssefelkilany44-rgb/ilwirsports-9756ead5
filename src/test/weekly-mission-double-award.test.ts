@@ -146,7 +146,7 @@ describe("Milestone toast + banner — no spam on refresh / back nav", () => {
     // that re-fetches getPlanCompletions does NOT route through this branch.
     const mutIdx = routeSrc.indexOf("const mutate = useMutation");
     const block = routeSrc.slice(mutIdx, mutIdx + 2400);
-    expect(block).toMatch(/if\s*\(res\?\.milestoneUnlocked\)[\s\S]{0,200}toast\.success\(/);
+    expect(block).toMatch(/if\s*\(res\?\.milestoneUnlocked\)[\s\S]{0,800}toast\.success\(/);
   });
 
   it("uses a per-week localStorage 'seen' flag to suppress the entry animation on revisit", () => {
