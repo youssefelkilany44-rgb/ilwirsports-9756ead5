@@ -680,19 +680,19 @@ async function renderPoster(
   g.fillText("JOIN THE SESSION ›", ctaCX + ctaW / 2, ctaY + 46);
   g.textAlign = "left";
 
-  // Five-pillar strip — premium mini-chips, evenly spaced
-  drawPillarStrip(g, ctaCX, ctaY + ctaH + 20, ctaW, palette);
-  // Tagline kept in caption flow; mark `pillars`/`tagline` referenced
+  // Five-pillar strip — pinned to reserved zone (never collides with CTA/sponsors)
+  drawPillarStrip(g, ctaCX, pillarY, ctaW, palette);
   void pillars; void tagline;
 
-
-  // Sponsors (bottom anchor)
+  // Sponsors (bottom anchor — centered, fits within card width)
   g.fillStyle = "rgba(255,255,255,0.42)";
   g.font = "600 13px 'Space Grotesk', sans-serif";
+  g.textAlign = "center";
+  const sponsorLine = `POWERED BY  ·  ${SPONSORS.join("  ·  ")}`;
   g.fillText(
-    `POWERED BY  ·  ${SPONSORS.join("  ·  ")}`,
-    W / 2,
-    cardY + cardH - 22,
+    fitText(g, sponsorLine, cardW - 88, 13, "600 13px 'Space Grotesk', sans-serif"),
+    cardX + cardW / 2,
+    sponsorBaseline,
   );
   g.textAlign = "left";
 
