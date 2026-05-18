@@ -40,6 +40,7 @@ import { DynamicCover } from "@/components/gallery/DynamicCover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { haptic } from "@/lib/haptics";
+import { validateMedia, formatDuration, type MediaMeta } from "@/lib/media-validation";
 
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
@@ -521,6 +522,7 @@ function CreateAlbumSheet({
   const [clubs, setClubs] = useState<LinkOption[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
+  const [metas, setMetas] = useState<(MediaMeta | undefined)[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
   const [phase, setPhase] = useState<
@@ -554,15 +556,60 @@ function CreateAlbumSheet({
   }, [visOptions, visibility]);
 
 
-  const addFiles = (incoming: FileList | File[] | null) => {
+  const addFiles = async (
+    incoming: FileList | File[] | null,
+    source: "drop" | "picker" | "camera_photo" | "camera_video" = "picker",
+  ) => {
     if (!incoming) return;
     const arr = Array.from(incoming).slice(0, 20 - files.length);
     if (!arr.length) return;
-    setFiles((prev) => [...prev, ...arr]);
-    setPreviews((prev) => [
-      ...prev,
-      ...arr.map((f) => (f.type.startsWith("image/") ? URL.createObjectURL(f) : "")),
-    ]);
+
+    const accepted: File[] = [];
+    const acceptedPreviews: string[] = [];
+    const acceptedMetas: (MediaMeta | undefined)[] = [];
+
+    for (const f of arr) {
+      const res = await validateMedia(f);
+      if (!res.ok) {
+        toast.error(res.reason);
+        track("gallery_media_rejected", {
+          source,
+          reason: res.code,
+          message: res.reason,
+          size: f.size,
+          mime: f.type || "unknown",
+        });
+        continue;
+      }
+      accepted.push(f);
+      if (res.kind === "photo") {
+        acceptedPreviews.push(URL.createObjectURL(f));
+        acceptedMetas.push(undefined);
+        track("gallery_media_accepted", {
+          source,
+          kind: "photo",
+          size: f.size,
+          mime: f.type,
+        });
+      } else {
+        acceptedPreviews.push(res.meta?.thumbnailUrl ?? "");
+        acceptedMetas.push(res.meta);
+        track("gallery_media_accepted", {
+          source,
+          kind: "video",
+          size: f.size,
+          mime: f.type,
+          duration_s: Math.round(res.meta?.duration ?? 0),
+          width: res.meta?.width,
+          height: res.meta?.height,
+        });
+      }
+    }
+
+    if (!accepted.length) return;
+    setFiles((prev) => [...prev, ...accepted]);
+    setPreviews((prev) => [...prev, ...acceptedPreviews]);
+    setMetas((prev) => [...prev, ...acceptedMetas]);
   };
 
   const removeFile = (i: number) => {
@@ -571,24 +618,23 @@ function CreateAlbumSheet({
       if (prev[i]) URL.revokeObjectURL(prev[i]);
       return prev.filter((_, idx) => idx !== i);
     });
+    setMetas((prev) => prev.filter((_, idx) => idx !== i));
   };
 
   const moveFile = (from: number, dir: -1 | 1) => {
     const to = from + dir;
     if (to < 0 || to >= files.length) return;
-    setFiles((prev) => {
-      const next = prev.slice();
+    const reorder = <T,>(arr: T[]) => {
+      const next = arr.slice();
       const [m] = next.splice(from, 1);
       next.splice(to, 0, m);
       return next;
-    });
-    setPreviews((prev) => {
-      const next = prev.slice();
-      const [m] = next.splice(from, 1);
-      next.splice(to, 0, m);
-      return next;
-    });
+    };
+    setFiles(reorder);
+    setPreviews(reorder);
+    setMetas(reorder);
   };
+
 
   // Cleanup object URLs on unmount
   useEffect(() => {
@@ -625,13 +671,37 @@ function CreateAlbumSheet({
 
       if (files.length) {
         setPhase("uploading");
-        await uploadItems(a.id, files, {
-          onProgress: (done, total) => {
-            const pct = Math.round((done / Math.max(total, 1)) * 100);
-            setUploadPct(pct);
-            if (pct >= 100) setPhase("processing");
-          },
-        });
+        const t0 = performance.now();
+        try {
+          await uploadItems(a.id, files, {
+            onProgress: (done, total) => {
+              const pct = Math.round((done / Math.max(total, 1)) * 100);
+              setUploadPct(pct);
+              if (pct >= 100) setPhase("processing");
+            },
+          });
+          files.forEach((f, i) => {
+            const isVid = f.type.startsWith("video/");
+            track("gallery_upload_outcome", {
+              album_id: a.id,
+              outcome: "success",
+              kind: isVid ? "video" : "photo",
+              size: f.size,
+              mime: f.type,
+              duration_s: isVid ? Math.round(metas[i]?.duration ?? 0) : undefined,
+              total_ms: Math.round(performance.now() - t0),
+            });
+          });
+        } catch (uploadErr) {
+          track("gallery_upload_outcome", {
+            album_id: a.id,
+            outcome: "error",
+            count: files.length,
+            message: (uploadErr as Error).message,
+            total_ms: Math.round(performance.now() - t0),
+          });
+          throw uploadErr;
+        }
       }
 
       setPhase("success");
@@ -750,7 +820,7 @@ function CreateAlbumSheet({
             onDrop={(e) => {
               e.preventDefault();
               setDragOver(false);
-              addFiles(e.dataTransfer.files);
+              addFiles(e.dataTransfer.files, "drop");
             }}
             className={`relative block cursor-pointer overflow-hidden rounded-[24px] border bg-gradient-to-br from-emerald-deep/40 via-onyx to-onyx p-5 backdrop-blur transition ${
               dragOver
@@ -897,7 +967,7 @@ function CreateAlbumSheet({
                 accept="image/*,video/*"
                 multiple
                 onChange={(e) => {
-                  addFiles(e.target.files);
+                  addFiles(e.target.files, "picker");
                   e.target.value = "";
                 }}
                 className="absolute inset-0 cursor-pointer opacity-0"
@@ -932,8 +1002,14 @@ function CreateAlbumSheet({
                 capture="environment"
                 onChange={(e) => {
                   if (e.target.files?.length) {
-                    addFiles(e.target.files);
-                    track("gallery_camera_capture", { source: "create_sheet", kind: "photo" });
+                    const f = e.target.files[0];
+                    track("gallery_camera_capture", {
+                      source: "create_sheet",
+                      kind: "photo",
+                      size: f.size,
+                      mime: f.type,
+                    });
+                    addFiles(e.target.files, "camera_photo");
                   }
                   e.target.value = "";
                 }}
@@ -947,8 +1023,14 @@ function CreateAlbumSheet({
                 capture="environment"
                 onChange={(e) => {
                   if (e.target.files?.length) {
-                    addFiles(e.target.files);
-                    track("gallery_camera_capture", { source: "create_sheet", kind: "video" });
+                    const f = e.target.files[0];
+                    track("gallery_camera_capture", {
+                      source: "create_sheet",
+                      kind: "video",
+                      size: f.size,
+                      mime: f.type,
+                    });
+                    addFiles(e.target.files, "camera_video");
                   }
                   e.target.value = "";
                 }}
@@ -972,10 +1054,14 @@ function CreateAlbumSheet({
               <div className="grid grid-cols-4 gap-2">
                 <AnimatePresence initial={false}>
                   {previews.map((p, i) => {
-                    const isVideo = !p;
+                    const file = files[i];
+                    const isVideo = file?.type.startsWith("video/") ?? false;
+                    const meta = metas[i];
+                    const hasThumb = Boolean(p);
+                    const dur = formatDuration(meta?.duration);
                     return (
                       <motion.div
-                        key={`${i}-${files[i]?.name}-${files[i]?.size}`}
+                        key={`${i}-${file?.name}-${file?.size}`}
                         layout
                         initial={{ opacity: 0, scale: 0.85 }}
                         animate={{ opacity: 1, scale: 1 }}
@@ -993,7 +1079,7 @@ function CreateAlbumSheet({
                             mixBlendMode: "screen",
                           }}
                         />
-                        {!isVideo ? (
+                        {hasThumb ? (
                           <img
                             src={p}
                             alt=""
@@ -1006,9 +1092,16 @@ function CreateAlbumSheet({
                             <Film className="h-6 w-6 text-emerald-glow" />
                           </div>
                         )}
+                        {isVideo && (
+                          <div className="pointer-events-none absolute inset-0 grid place-items-center">
+                            <div className="grid h-7 w-7 place-items-center rounded-full bg-black/55 backdrop-blur">
+                              <Film className="h-3.5 w-3.5 text-pearl" />
+                            </div>
+                          </div>
+                        )}
                         {/* media type chip */}
                         <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-full border border-white/15 bg-black/60 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-[0.14em] text-pearl backdrop-blur">
-                          {isVideo ? "Clip" : `#${i + 1}`}
+                          {isVideo ? (dur || "Clip") : `#${i + 1}`}
                         </span>
                         {/* remove */}
                         <button
@@ -1064,7 +1157,7 @@ function CreateAlbumSheet({
                         accept="image/*,video/*"
                         multiple
                         onChange={(e) => {
-                          addFiles(e.target.files);
+                          addFiles(e.target.files, "picker");
                           e.target.value = "";
                         }}
                         className="hidden"
