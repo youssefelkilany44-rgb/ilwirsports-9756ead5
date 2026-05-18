@@ -40,6 +40,7 @@ import { shareInviteToWhatsApp, type InviteImageInput } from "@/lib/invite-image
 import { InviteQrTile } from "@/components/sessions/InviteQrTile";
 import { InviteSharePreviewModal } from "@/components/sessions/InviteSharePreviewModal";
 import { InviteActivityFeed } from "@/components/sessions/InviteActivityFeed";
+import { InviteJoinTimeline } from "@/components/sessions/InviteJoinTimeline";
 import { supabase } from "@/integrations/supabase/client";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import {
