@@ -1146,7 +1146,7 @@ function CreateAlbumSheet({
                         accept="image/*,video/*"
                         multiple
                         onChange={(e) => {
-                          addFiles(e.target.files);
+                          addFiles(e.target.files, "picker");
                           e.target.value = "";
                         }}
                         className="hidden"
