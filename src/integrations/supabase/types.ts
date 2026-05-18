@@ -2020,7 +2020,9 @@ export type Database = {
           expiry_alert_channel: string
           expiry_alert_days: number
           id: string
+          inactivity_pause_days: number
           jersey_size: string | null
+          last_activity_at: string | null
           last_reminder_week: string | null
           location: string | null
           location_source: string | null
@@ -2032,6 +2034,7 @@ export type Database = {
           preferred_currency: string | null
           privacy_accepted_at: string | null
           reminder_frequency: string
+          reminder_personality: string
           reminder_time: string
           reminder_timezone: string
           reminders_enabled: boolean
@@ -2044,7 +2047,9 @@ export type Database = {
           expiry_alert_channel?: string
           expiry_alert_days?: number
           id: string
+          inactivity_pause_days?: number
           jersey_size?: string | null
+          last_activity_at?: string | null
           last_reminder_week?: string | null
           location?: string | null
           location_source?: string | null
@@ -2056,6 +2061,7 @@ export type Database = {
           preferred_currency?: string | null
           privacy_accepted_at?: string | null
           reminder_frequency?: string
+          reminder_personality?: string
           reminder_time?: string
           reminder_timezone?: string
           reminders_enabled?: boolean
@@ -2068,7 +2074,9 @@ export type Database = {
           expiry_alert_channel?: string
           expiry_alert_days?: number
           id?: string
+          inactivity_pause_days?: number
           jersey_size?: string | null
+          last_activity_at?: string | null
           last_reminder_week?: string | null
           location?: string | null
           location_source?: string | null
@@ -2080,6 +2088,7 @@ export type Database = {
           preferred_currency?: string | null
           privacy_accepted_at?: string | null
           reminder_frequency?: string
+          reminder_personality?: string
           reminder_time?: string
           reminder_timezone?: string
           reminders_enabled?: boolean

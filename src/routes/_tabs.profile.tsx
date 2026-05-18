@@ -582,14 +582,18 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
   // Live "Next AI Surge unlocks in Xd Yh" countdown — days+hours, ticks
   // every minute. Always renders the label; the button is disabled while
   // `planLocked` is true, so users see exactly when the next plan opens.
-  const [now, setNow] = useState(() => Date.now());
+  // Start at 0 to keep SSR and first client render aligned; the ticker then
+  // populates real time post-mount so the countdown UI doesn't trigger a
+  // hydration mismatch on the disabled/className branch.
+  const [now, setNow] = useState(0);
   useEffect(() => {
+    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(id);
   }, []);
   const refreshCountdown = useMemo(() => {
     const next = (data as any)?.nextRefreshAt as string | undefined;
-    if (!next) return null;
+    if (!next || !now) return null;
     const t = Date.parse(next);
     if (Number.isNaN(t)) return null;
     const diff = t - now;
