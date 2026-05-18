@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { listMyAccessRequests } from "@/lib/sessions.functions";
 import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionAccessRequestsSection";
 import { NotificationListSkeleton } from "@/components/notifications/NotificationListSkeleton";
+import { useIsAuthLapsed } from "@/lib/auth-lapse";
+import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 
 export const Route = createFileRoute("/notifications")({
   beforeLoad: async () => {
@@ -20,6 +22,7 @@ export const Route = createFileRoute("/notifications")({
 function NotificationsPage() {
   const qc = useQueryClient();
   const listFn = useServerFn(listMyAccessRequests);
+  const lapsed = useIsAuthLapsed();
   const { data, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ["my-access-requests"],
     queryFn: async () => {
@@ -30,6 +33,9 @@ function NotificationsPage() {
         return [];
       }
     },
+    // Skip the fetch while auth is lapsed so the skeleton doesn't flash
+    // before <AuthLapseEmpty /> takes over.
+    enabled: !lapsed,
   });
   const rows = (data ?? []) as unknown[];
 
@@ -42,7 +48,9 @@ function NotificationsPage() {
         <h1 className="font-display text-lg font-semibold tracking-tight">Notifications</h1>
       </header>
 
-      {isLoading ? (
+      {lapsed ? (
+        <AuthLapseEmpty />
+      ) : isLoading ? (
         <NotificationListSkeleton />
       ) : rows.length === 0 ? (
         <div className="mt-16 flex flex-col items-center gap-3 px-6 text-center">
