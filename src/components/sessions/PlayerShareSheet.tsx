@@ -33,6 +33,7 @@ import {
   type PlayerShareMood,
   type PlayerShareChannel,
 } from "@/lib/player-share.functions";
+import { trackShareEvent } from "@/lib/share-analytics";
 
 type SessionLite = {
   id: string;
@@ -143,8 +144,21 @@ export function PlayerShareSheet({
   );
   const [mood, setMood] = useState<PlayerShareMood>(autoMood);
   useEffect(() => {
-    if (open) setMood(autoMood);
-  }, [open, autoMood]);
+    if (open) {
+      setMood(autoMood);
+      trackShareEvent("share_opened", {
+        source: "player",
+        sessionId: session.id,
+        mood: autoMood,
+      });
+    }
+  }, [open, autoMood, session.id]);
+  useEffect(() => {
+    if (open) {
+      trackShareEvent("share_mood_changed", { source: "player", sessionId: session.id, mood });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mood]);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [posterBlob, setPosterBlob] = useState<Blob | null>(null);
@@ -202,6 +216,13 @@ export function PlayerShareSheet({
         },
       });
       tokenRef.current = res.token;
+      trackShareEvent("share_clicked", {
+        source: "player",
+        sessionId: session.id,
+        mood,
+        channel,
+        captionSource: captionQ.data?.source ?? null,
+      });
       return res;
     },
   });
@@ -212,6 +233,7 @@ export function PlayerShareSheet({
     let cancelled = false;
     setRendering(true);
     (async () => {
+      const t0 = performance.now();
       const blob = await renderPoster({
         session,
         mood,
@@ -221,8 +243,6 @@ export function PlayerShareSheet({
         joinedCount,
         spotsLeft,
         capacity,
-        // Token is only created on share — use a placeholder QR pointing to
-        // the bare session URL so the preview always renders something real.
         deepLink: tokenRef.current
           ? buildDeepLink(session.id, tokenRef.current)
           : `${typeof window !== "undefined" ? window.location.origin : ""}/sessions/${session.id}`,
@@ -235,6 +255,13 @@ export function PlayerShareSheet({
         return u;
       });
       setRendering(false);
+      trackShareEvent("poster_generated", {
+        source: "player",
+        sessionId: session.id,
+        mood,
+        durationMs: Math.round(performance.now() - t0),
+        captionSource: captionQ.data?.source ?? null,
+      });
     })();
     return () => {
       cancelled = true;
@@ -470,6 +497,10 @@ type RenderArgs = {
   capacity: number;
   deepLink: string;
 };
+
+export async function renderPlayerSharePoster(args: RenderArgs): Promise<Blob> {
+  return renderPoster(args);
+}
 
 async function renderPoster(args: RenderArgs): Promise<Blob> {
   const W = 1080;

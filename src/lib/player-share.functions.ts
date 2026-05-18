@@ -213,12 +213,141 @@ export const getCommunityBuilderStats = createServerFn({ method: "POST" })
       .select("shares_count, referrals_count, builder_level")
       .eq("user_id", userId)
       .maybeSingle();
-    if (error) {
-      return { shares: 0, referrals: 0, level: 1 };
-    }
+    if (error) throw new Error(error.message);
     return {
       shares: (data?.shares_count as number) ?? 0,
       referrals: (data?.referrals_count as number) ?? 0,
       level: (data?.builder_level as number) ?? 1,
+    };
+  });
+
+// ─────────────────────────────────────────────────────────────────────────
+// 5. Per-mood breakdown — shares, conversions, XP earned
+// ─────────────────────────────────────────────────────────────────────────
+const MOODS: PlayerShareMood[] = ["joined", "squad_needed", "last_spots", "live", "mvp_completed"];
+
+export const getPlayerShareBreakdown = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const [sharesRes, refsRes] = await Promise.all([
+      supabase.from("player_shares").select("id, mood").eq("sharer_user_id", userId),
+      supabase
+        .from("share_referral_joins")
+        .select("share_id, player_shares!inner(mood)")
+        .eq("sharer_user_id", userId),
+    ]);
+    if (sharesRes.error) throw new Error(sharesRes.error.message);
+    if (refsRes.error) throw new Error(refsRes.error.message);
+
+    const byMood: Record<string, { shares: number; referrals: number; xp: number }> = {};
+    for (const m of MOODS) byMood[m] = { shares: 0, referrals: 0, xp: 0 };
+
+    for (const row of (sharesRes.data ?? []) as Array<{ mood: string }>) {
+      if (byMood[row.mood]) byMood[row.mood].shares += 1;
+    }
+    for (const row of (refsRes.data ?? []) as Array<{ player_shares?: { mood?: string } }>) {
+      const m = row.player_shares?.mood;
+      if (m && byMood[m]) byMood[m].referrals += 1;
+    }
+    // XP per mood = shares*1 + referrals*5 (matches award_xp in record_player_share + record_share_referral)
+    let totalXp = 0;
+    for (const m of MOODS) {
+      byMood[m].xp = byMood[m].shares * 1 + byMood[m].referrals * 5;
+      totalXp += byMood[m].xp;
+    }
+    // Community-builder bonus: +10 per builder level above 1 (every 3 referrals)
+    const totalRefs = MOODS.reduce((n, m) => n + byMood[m].referrals, 0);
+    const builderBonus = Math.floor(totalRefs / 3) * 10;
+    return {
+      byMood: MOODS.map((m) => ({ mood: m, ...byMood[m] })),
+      totals: {
+        shares: MOODS.reduce((n, m) => n + byMood[m].shares, 0),
+        referrals: totalRefs,
+        xp: totalXp + builderBonus,
+        builderBonus,
+      },
+    };
+  });
+
+// ─────────────────────────────────────────────────────────────────────────
+// 6. Activity timeline — recent shares + referrals merged
+// ─────────────────────────────────────────────────────────────────────────
+export const getShareActivityTimeline = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const [sharesRes, refsRes] = await Promise.all([
+      supabase
+        .from("player_shares")
+        .select("id, mood, channel, created_at, session_id, sessions(title)")
+        .eq("sharer_user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(20),
+      supabase
+        .from("share_referral_joins")
+        .select("id, created_at, session_id, share_id, player_shares!inner(mood, sessions(title))")
+        .eq("sharer_user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(20),
+    ]);
+    if (sharesRes.error) throw new Error(sharesRes.error.message);
+    if (refsRes.error) throw new Error(refsRes.error.message);
+
+    type Item = {
+      kind: "share" | "referral";
+      id: string;
+      mood: string;
+      createdAt: string;
+      channel?: string;
+      sessionId: string;
+      sessionTitle: string;
+    };
+    const items: Item[] = [];
+    for (const r of (sharesRes.data ?? []) as Array<any>) {
+      items.push({
+        kind: "share",
+        id: r.id,
+        mood: r.mood,
+        channel: r.channel,
+        createdAt: r.created_at,
+        sessionId: r.session_id,
+        sessionTitle: r.sessions?.title ?? "Session",
+      });
+    }
+    for (const r of (refsRes.data ?? []) as Array<any>) {
+      items.push({
+        kind: "referral",
+        id: r.id,
+        mood: r.player_shares?.mood ?? "joined",
+        createdAt: r.created_at,
+        sessionId: r.session_id,
+        sessionTitle: r.player_shares?.sessions?.title ?? "Session",
+      });
+    }
+    items.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+    return { items: items.slice(0, 25) };
+  });
+
+// ─────────────────────────────────────────────────────────────────────────
+// 7. Latest referral link — for one-tap copy on profile
+// ─────────────────────────────────────────────────────────────────────────
+export const getLatestReferralLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { data, error } = await supabase
+      .from("player_shares")
+      .select("token, session_id, mood, created_at")
+      .eq("sharer_user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) return { token: null, sessionId: null, mood: null };
+    return {
+      token: data.token as string,
+      sessionId: data.session_id as string,
+      mood: data.mood as string,
     };
   });

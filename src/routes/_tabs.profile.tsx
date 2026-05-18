@@ -14,7 +14,13 @@ import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { getIdentity, getAiIdentityPlan, getPlanCompletions, togglePlanItem, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
-import { getCommunityBuilderStats } from "@/lib/player-share.functions";
+import {
+  getCommunityBuilderStats,
+  getPlayerShareBreakdown,
+  getShareActivityTimeline,
+  getLatestReferralLink,
+} from "@/lib/player-share.functions";
+import { Copy, Check as CheckIcon, AlertTriangle, Share2 } from "lucide-react";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { cn } from "@/lib/utils";
 import { PlayerCard } from "@/components/profile/PlayerCard";
@@ -87,9 +93,30 @@ function ProfilePage() {
   const pct = id ? Math.min(100, Math.round((id.xpIntoLevel / id.xpForNext) * 100)) : 0;
 
   const fetchBuilderStats = useServerFn(getCommunityBuilderStats);
-  const { data: builder } = useQuery({
+  const fetchBreakdown = useServerFn(getPlayerShareBreakdown);
+  const fetchTimeline = useServerFn(getShareActivityTimeline);
+  const fetchLatestLink = useServerFn(getLatestReferralLink);
+  const builderQ = useQuery({
     queryKey: ["community-builder-stats", user?.id],
     queryFn: () => fetchBuilderStats({ data: undefined as unknown as never }),
+    enabled: !!user?.id,
+    staleTime: 60_000,
+  });
+  const breakdownQ = useQuery({
+    queryKey: ["community-builder-breakdown", user?.id],
+    queryFn: () => fetchBreakdown({ data: undefined as unknown as never }),
+    enabled: !!user?.id,
+    staleTime: 60_000,
+  });
+  const timelineQ = useQuery({
+    queryKey: ["community-builder-timeline", user?.id],
+    queryFn: () => fetchTimeline({ data: undefined as unknown as never }),
+    enabled: !!user?.id,
+    staleTime: 30_000,
+  });
+  const latestLinkQ = useQuery({
+    queryKey: ["community-builder-latest-link", user?.id],
+    queryFn: () => fetchLatestLink({ data: undefined as unknown as never }),
     enabled: !!user?.id,
     staleTime: 60_000,
   });
@@ -158,6 +185,11 @@ function ProfilePage() {
                 <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/40 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
                   <Sparkles className="h-3 w-3" /> {id?.tier.name ?? "Rookie"}
                 </p>
+                {builderQ.data && builderQ.data.referrals > 0 && (
+                  <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-gold">
+                    <Users className="h-3 w-3" /> Builder Lv {builderQ.data.level} · +{Math.floor(builderQ.data.referrals / 3) * 10} XP
+                  </p>
+                )}
               </div>
             </div>
             <Link
@@ -260,34 +292,12 @@ function ProfilePage() {
       </section>
 
       {/* ============ Community Builder ============ */}
-      <section className="mx-5 mt-4">
-        <div className="relative overflow-hidden rounded-2xl border border-[var(--border-active-emerald)] bg-gradient-onyx p-4 shadow-depth-1">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full blur-3xl"
-            style={{ background: "oklch(0.68 0.16 158 / 0.25)" }}
-          />
-          <div className="relative flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border-active-emerald)] bg-card text-emerald-glow">
-              <Users className="h-4 w-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-                Community Builder · Lv {builder?.level ?? 1}
-              </p>
-              <p className="mt-0.5 truncate text-[11px] text-mist">
-                {(builder?.referrals ?? 0)} brothers joined through your shares
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="font-display text-base font-bold text-pearl leading-none">
-                {builder?.shares ?? 0}
-              </p>
-              <p className="text-[9px] uppercase tracking-[0.22em] text-mist">Shares</p>
-            </div>
-          </div>
-        </div>
-      </section>
+      <CommunityBuilderSection
+        builderQ={builderQ}
+        breakdownQ={breakdownQ}
+        timelineQ={timelineQ}
+        latestLinkQ={latestLinkQ}
+      />
 
       {/* ============ MVP History ============ */}
       <MvpHistorySection userId={user?.id ?? null} />
@@ -1257,5 +1267,256 @@ function LegalAcceptanceCard({ profile }: { profile: any }) {
         </div>
       )}
     </section>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Community Builder section — chip, breakdown, copy link, activity timeline
+// ─────────────────────────────────────────────────────────────────────────
+const MOOD_TAG: Record<string, { label: string; tone: "emerald" | "gold" }> = {
+  joined:        { label: "Joined",      tone: "emerald" },
+  squad_needed:  { label: "Squad",       tone: "emerald" },
+  last_spots:    { label: "Last spots",  tone: "gold" },
+  live:          { label: "Live",        tone: "gold" },
+  mvp_completed: { label: "MVP",         tone: "gold" },
+};
+
+function CommunityBuilderSection({
+  builderQ, breakdownQ, timelineQ, latestLinkQ,
+}: {
+  builderQ: any; breakdownQ: any; timelineQ: any; latestLinkQ: any;
+}) {
+  const [copied, setCopied] = useState(false);
+  const builder = builderQ.data;
+  const hasError = builderQ.isError || breakdownQ.isError || timelineQ.isError;
+
+  const copyLink = async () => {
+    const d = latestLinkQ.data;
+    if (!d?.token || !d?.sessionId) {
+      toast.error("Share a session first to generate your invite link");
+      return;
+    }
+    const base = typeof window !== "undefined" ? window.location.origin : "";
+    const url = `${base}/sessions/${d.sessionId}?r=${d.token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      toast.success("Invite link copied");
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      toast.error("Couldn't copy");
+    }
+  };
+
+  return (
+    <>
+      <section className="mx-5 mt-4">
+        <div className="relative overflow-hidden rounded-2xl border border-[var(--border-active-emerald)] bg-gradient-onyx p-4 shadow-depth-1">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full blur-3xl"
+            style={{ background: "oklch(0.68 0.16 158 / 0.25)" }}
+          />
+          {/* Header */}
+          <div className="relative flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border-active-emerald)] bg-card text-emerald-glow">
+              <Users className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+                Community Builder · Lv {builder?.level ?? 1}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] text-mist">
+                {builderQ.isLoading
+                  ? "Loading your impact…"
+                  : hasError
+                  ? "Couldn't load stats"
+                  : (builder?.referrals ?? 0) === 0
+                  ? "Share a session to bring brothers in"
+                  : `${builder!.referrals} brothers joined through your shares`}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="font-display text-base font-bold text-pearl leading-none">
+                {builderQ.isLoading ? "·" : builder?.shares ?? 0}
+              </p>
+              <p className="text-[9px] uppercase tracking-[0.22em] text-mist">Shares</p>
+            </div>
+          </div>
+
+          {/* States */}
+          {builderQ.isLoading && (
+            <div className="relative mt-4 flex items-center gap-2 text-[11px] text-mist">
+              <Loader2 className="h-3 w-3 animate-spin" /> Loading Community Builder…
+            </div>
+          )}
+          {!builderQ.isLoading && hasError && (
+            <div className="relative mt-4 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/5 p-3 text-[11px] text-rose-200">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <div className="flex-1">
+                <p className="font-semibold">We couldn't load your builder stats.</p>
+                <button
+                  onClick={() => { builderQ.refetch(); breakdownQ.refetch(); timelineQ.refetch(); latestLinkQ.refetch(); }}
+                  className="mt-1 inline-flex items-center gap-1 text-rose-100 underline-offset-2 hover:underline"
+                >
+                  <RefreshCw className="h-3 w-3" /> Retry
+                </button>
+              </div>
+            </div>
+          )}
+          {!builderQ.isLoading && !hasError && (builder?.shares ?? 0) === 0 && (
+            <div className="relative mt-4 rounded-xl border border-emerald-core/30 bg-emerald-core/5 p-3">
+              <p className="text-[11px] font-semibold text-pearl">No shares yet.</p>
+              <p className="mt-0.5 text-[10px] text-mist">Open a session and tap Share to drop your first premium poster. Brothers who join through your link earn you XP.</p>
+            </div>
+          )}
+
+          {/* Copy invite link */}
+          {!builderQ.isLoading && !hasError && (
+            <div className="relative mt-3 flex items-center gap-2 rounded-xl border border-border bg-background/40 p-2.5">
+              <Share2 className="h-3.5 w-3.5 text-emerald-glow" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[9px] uppercase tracking-[0.22em] text-mist">Your invite link</p>
+                <p className="truncate font-mono text-[11px] text-pearl">
+                  {latestLinkQ.isLoading
+                    ? "Loading…"
+                    : latestLinkQ.data?.token
+                    ? `${typeof window !== "undefined" ? window.location.origin : ""}/sessions/${latestLinkQ.data.sessionId}?r=${latestLinkQ.data.token}`
+                    : "— share a session to generate one —"}
+                </p>
+              </div>
+              <button
+                onClick={copyLink}
+                disabled={!latestLinkQ.data?.token}
+                className="grid h-8 w-8 place-items-center rounded-lg border border-emerald-core/40 bg-emerald-core/10 text-emerald-glow transition hover:bg-emerald-core/20 disabled:opacity-40"
+                aria-label="Copy invite link"
+              >
+                {copied ? <CheckIcon className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+          )}
+
+          {/* Per-mood breakdown */}
+          {!builderQ.isLoading && !hasError && (builder?.shares ?? 0) > 0 && (
+            <div className="relative mt-3">
+              <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">By mood</p>
+              <div className="overflow-hidden rounded-xl border border-border/60">
+                <table className="w-full text-[11px]">
+                  <thead className="bg-background/40 text-[9px] uppercase tracking-[0.18em] text-mist">
+                    <tr>
+                      <th className="px-2 py-1.5 text-left font-semibold">Mood</th>
+                      <th className="px-2 py-1.5 text-right font-semibold">Shares</th>
+                      <th className="px-2 py-1.5 text-right font-semibold">Joined</th>
+                      <th className="px-2 py-1.5 text-right font-semibold">XP</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {breakdownQ.isLoading ? (
+                      <tr><td colSpan={4} className="px-2 py-3 text-center text-mist">
+                        <Loader2 className="mx-auto h-3 w-3 animate-spin" />
+                      </td></tr>
+                    ) : (
+                      (breakdownQ.data?.byMood ?? []).map((row: any) => {
+                        const tag = MOOD_TAG[row.mood];
+                        return (
+                          <tr key={row.mood} className="border-t border-border/40">
+                            <td className="px-2 py-1.5">
+                              <span className={cn(
+                                "rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em]",
+                                tag?.tone === "gold" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
+                              )}>
+                                {tag?.label ?? row.mood}
+                              </span>
+                            </td>
+                            <td className="px-2 py-1.5 text-right font-mono text-pearl">{row.shares}</td>
+                            <td className="px-2 py-1.5 text-right font-mono text-pearl">{row.referrals}</td>
+                            <td className="px-2 py-1.5 text-right font-mono text-gold">+{row.xp}</td>
+                          </tr>
+                        );
+                      })
+                    )}
+                    {breakdownQ.data && (
+                      <tr className="border-t border-border bg-background/30">
+                        <td className="px-2 py-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-mist">Total</td>
+                        <td className="px-2 py-1.5 text-right font-mono text-pearl">{breakdownQ.data.totals.shares}</td>
+                        <td className="px-2 py-1.5 text-right font-mono text-pearl">{breakdownQ.data.totals.referrals}</td>
+                        <td className="px-2 py-1.5 text-right font-mono font-bold text-gold">+{breakdownQ.data.totals.xp}</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {breakdownQ.data && breakdownQ.data.totals.builderBonus > 0 && (
+                <p className="mt-1 text-[9px] uppercase tracking-[0.18em] text-gold">
+                  Includes +{breakdownQ.data.totals.builderBonus} XP Community Builder bonus
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Activity timeline */}
+      <section className="mx-5 mt-3">
+        <p className="mb-2 px-1 text-[9px] font-bold uppercase tracking-[0.28em] text-mist">
+          Share & referral activity
+        </p>
+        <div className="overflow-hidden rounded-2xl border border-border bg-card/60 backdrop-blur-xl">
+          {timelineQ.isLoading ? (
+            <div className="flex items-center gap-2 p-4 text-[11px] text-mist">
+              <Loader2 className="h-3 w-3 animate-spin" /> Loading activity…
+            </div>
+          ) : timelineQ.isError ? (
+            <div className="flex items-center gap-2 p-4 text-[11px] text-rose-200">
+              <AlertTriangle className="h-3 w-3" /> Couldn't load activity
+            </div>
+          ) : (timelineQ.data?.items?.length ?? 0) === 0 ? (
+            <div className="p-4 text-[11px] text-mist">
+              No share activity yet. Your shares and referral joins appear here with timestamps.
+            </div>
+          ) : (
+            <ul className="divide-y divide-border/60">
+              {(timelineQ.data!.items as any[]).map((it) => {
+                const tag = MOOD_TAG[it.mood];
+                return (
+                  <li key={`${it.kind}-${it.id}`} className="flex items-center gap-2.5 px-3 py-2.5">
+                    <div className={cn(
+                      "grid h-7 w-7 shrink-0 place-items-center rounded-lg",
+                      it.kind === "referral" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
+                    )}>
+                      {it.kind === "referral" ? <Users className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[11px] text-pearl">
+                        <span className="font-semibold">
+                          {it.kind === "referral" ? "Brother joined" : "You shared"}
+                        </span>
+                        <span className="text-mist"> · {it.sessionTitle}</span>
+                      </p>
+                      <div className="mt-0.5 flex items-center gap-1.5">
+                        {tag && (
+                          <span className={cn(
+                            "rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.16em]",
+                            tag.tone === "gold" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
+                          )}>
+                            {tag.label}
+                          </span>
+                        )}
+                        {it.channel && (
+                          <span className="rounded-full border border-border px-1.5 py-0.5 text-[8px] uppercase tracking-[0.16em] text-mist">
+                            {it.channel}
+                          </span>
+                        )}
+                        <span className="text-[9px] text-mist">{timeAgo(it.createdAt)}</span>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </section>
+    </>
   );
 }
