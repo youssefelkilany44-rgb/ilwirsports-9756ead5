@@ -30,6 +30,7 @@ function AlbumPage() {
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [captureKind, setCaptureKind] = useState<"photo" | "video" | "mixed" | null>(null);
   const [query, setQuery] = useState("");
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [me, setMe] = useState<string | null>(null);
@@ -107,6 +108,19 @@ function AlbumPage() {
 
     setUploading(true);
     setProgress({ done: 0, total: ok.length });
+    const hasVideo = ok.some((f) => f.type.startsWith("video/"));
+    const hasPhoto = ok.some((f) => !f.type.startsWith("video/"));
+    setCaptureKind(
+      source === "camera_photo"
+        ? "photo"
+        : source === "camera_video"
+          ? "video"
+          : hasVideo && hasPhoto
+            ? "mixed"
+            : hasVideo
+              ? "video"
+              : "photo",
+    );
     const t0 = performance.now();
     try {
       const added = await uploadItems(albumId, ok, {
@@ -138,6 +152,7 @@ function AlbumPage() {
       });
     } finally {
       setUploading(false);
+      setCaptureKind(null);
     }
   };
 
@@ -257,11 +272,34 @@ function AlbumPage() {
             </div>
           )}
         </div>
-        {uploading && (
-          <div className="border-t border-border/50 bg-emerald-core/10 px-4 py-2 text-[11px] uppercase tracking-[0.18em] text-emerald-glow">
-            Uploading {progress.done}/{progress.total}…
-          </div>
-        )}
+        {uploading && (() => {
+          const isVideo = captureKind === "video";
+          const isPhoto = captureKind === "photo";
+          const isMixed = captureKind === "mixed";
+          const Icon = isVideo ? Video : isMixed ? Upload : Camera;
+          const label = isVideo ? "Capturing video" : isPhoto ? "Capturing photo" : isMixed ? "Uploading media" : "Uploading";
+          const tone = isVideo
+            ? { ring: "border-gold-core/40", bg: "bg-gold-core/10", text: "text-gold-core", bar: "bg-gradient-to-r from-gold-core to-amber-300" }
+            : { ring: "border-emerald-core/40", bg: "bg-emerald-core/10", text: "text-emerald-glow", bar: "bg-gradient-emerald" };
+          const pct = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
+          return (
+            <div className={`border-t ${tone.ring} ${tone.bg} px-4 py-2.5`} role="status" aria-live="polite">
+              <div className={`flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.18em] ${tone.text}`}>
+                <span className="inline-flex items-center gap-2">
+                  <Icon className="h-3.5 w-3.5" />
+                  {label} {progress.done}/{progress.total}
+                </span>
+                <span className="tabular-nums">{pct}%</span>
+              </div>
+              <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-black/30">
+                <div
+                  className={`h-full ${tone.bar} transition-[width] duration-300 ease-out`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+          );
+        })()}
       </header>
 
       {album && (
