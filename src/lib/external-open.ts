@@ -373,7 +373,7 @@ function blockedWhatsAppFallback(
   toast.error("WhatsApp couldn't open here", {
     description: finalUrl ? `Copy/paste manually: ${finalUrl}` : "Caption copied — paste it into WhatsApp manually.",
     action: {
-      label: "Copy link",
+      label: finalUrl ? "Copy link" : "Copy caption",
       onClick: () => {
         copyWhatsAppText(text, finalUrl);
       },
