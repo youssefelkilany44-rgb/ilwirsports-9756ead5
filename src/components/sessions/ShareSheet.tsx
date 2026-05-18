@@ -21,7 +21,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { buildIcs, downloadIcs } from "@/lib/ics";
-import { openWhatsAppShare, reserveExternalWindow } from "@/lib/external-open";
+import { detectWhatsAppPlatform, openWhatsAppShare, reserveExternalWindow } from "@/lib/external-open";
 import { tap, transitions } from "@/lib/motion";
 import {
   Dialog,
@@ -344,7 +344,7 @@ export function ShareSheet({
   };
 
   const handleWhatsApp = async () => {
-    const externalWindow = reserveExternalWindow("share_sheet");
+    const externalWindow = detectWhatsAppPlatform() === "desktop" ? reserveExternalWindow("share_sheet") : null;
     setCraftingStage("preparing");
     setCrafting(true);
     toast.message("Preparing your ILWIR premium share ⚡");
