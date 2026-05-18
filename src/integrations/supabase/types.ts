@@ -878,6 +878,8 @@ export type Database = {
           album_id: string
           caption: string | null
           created_at: string
+          focal_x: number | null
+          focal_y: number | null
           height: number | null
           id: string
           is_video: boolean
@@ -891,6 +893,8 @@ export type Database = {
           album_id: string
           caption?: string | null
           created_at?: string
+          focal_x?: number | null
+          focal_y?: number | null
           height?: number | null
           id?: string
           is_video?: boolean
@@ -904,6 +908,8 @@ export type Database = {
           album_id?: string
           caption?: string | null
           created_at?: string
+          focal_x?: number | null
+          focal_y?: number | null
           height?: number | null
           id?: string
           is_video?: boolean
