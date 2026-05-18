@@ -38,6 +38,7 @@ import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingMod
 import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { PlayerShareSheet } from "@/components/sessions/PlayerShareSheet";
 import { recordShareReferral } from "@/lib/player-share.functions";
+import { trackShareEvent } from "@/lib/share-analytics";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
 import { StickyBottomLayout } from "@/components/layout/StickyBottomLayout";
@@ -211,9 +212,22 @@ function SessionDetailPageInner() {
     referralHandledRef.current = token;
     (async () => {
       try {
-        await recordReferralFn({ data: { token } });
-      } catch {
-        // idempotent server-side; ignore failures
+        const res = await recordReferralFn({ data: { token } });
+        trackShareEvent("referral_joined", {
+          source: "player",
+          sessionId: s?.id,
+          ok: Boolean(res?.ok),
+          recorded: Boolean((res as { recorded?: boolean })?.recorded),
+          self: Boolean((res as { self?: boolean })?.self),
+          reason: (res as { reason?: string })?.reason,
+        });
+      } catch (e) {
+        trackShareEvent("referral_joined", {
+          source: "player",
+          sessionId: s?.id,
+          ok: false,
+          reason: (e as Error)?.message ?? "error",
+        });
       } finally {
         params.delete("r");
         const qs = params.toString();
