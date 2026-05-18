@@ -22,12 +22,20 @@ describe("WhatsApp share — uses openWhatsAppShare, never raw iframe navigation
     it(`${rel} routes WhatsApp through external-open helpers`, () => {
       const src = readFileSync(join(process.cwd(), rel), "utf8");
 
-      // Forbidden: hard-framed WhatsApp host anywhere in code (comments OK).
+      // Forbidden: hard-framed WhatsApp hosts anywhere in code (comments OK).
+      // Both web.whatsapp.com and api.whatsapp.com send X-Frame-Options: DENY
+      // and cause ERR_BLOCKED_BY_RESPONSE when rendered inside the preview
+      // iframe / in-app webview. Call sites must hand off via openWhatsAppShare,
+      // which routes through whatsapp:// / wa.me / a fresh tab only.
       const codeOnly = src.replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
       expect(
         codeOnly,
-        `${rel} must not reference web.whatsapp.com (use api.whatsapp.com via whatsappShareUrl)`,
+        `${rel} must not reference web.whatsapp.com directly — use openWhatsAppShare`,
       ).not.toMatch(/web\.whatsapp\.com/);
+      expect(
+        codeOnly,
+        `${rel} must not reference api.whatsapp.com — it is X-Frame-Options: DENY and blocks in-app`,
+      ).not.toMatch(/api\.whatsapp\.com/);
 
       // Forbidden: window.open(... whatsapp ...) or location.href = whatsapp URL.
       // (Skips checkout.tsx — that's a different vendor flow not covered here.)
