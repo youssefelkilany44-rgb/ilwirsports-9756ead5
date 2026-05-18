@@ -590,20 +590,7 @@ const STATE_COPY: Record<SessionState, { label: string; tone: string; dot: strin
   },
 };
 
-function brandedLinkLabel(url: string, title: string): string {
-  try {
-    new URL(url);
-    const slug =
-      title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 28) || "session";
-    return `ilwir.app/${slug}`;
-  } catch {
-    return url;
-  }
-}
+// brandedLinkLabel now imported from @/lib/share-poster
 
 function SharePreviewDialog({
   open,
