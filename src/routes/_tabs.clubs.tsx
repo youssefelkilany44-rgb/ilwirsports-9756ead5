@@ -103,8 +103,15 @@ function ClubsPage() {
           Discover
         </h2>
         {isLoading ? (
-          <div className="flex justify-center py-8 text-mist">
-            <Loader2 className="h-5 w-5 animate-spin" />
+          <div
+            role="status"
+            aria-label="Loading clubs"
+            className="grid grid-cols-2 gap-3"
+            data-clubs-skeleton
+          >
+            {Array.from({ length: 6 }).map((_, i) => (
+              <ClubCardSkeleton key={i} delay={i * 0.1} />
+            ))}
           </div>
         ) : lapsed && (all?.length ?? 0) === 0 ? (
           <AuthLapseEmpty />
