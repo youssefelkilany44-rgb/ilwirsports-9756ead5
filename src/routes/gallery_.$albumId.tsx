@@ -48,6 +48,7 @@ function AlbumPage() {
   const [quickActions, setQuickActions] = useState<GalleryItem | null>(null);
   const [changeCoverOpen, setChangeCoverOpen] = useState(false);
   const [coverSavingBusy, setCoverSavingBusy] = useState(false);
+  const [pendingCapture, setPendingCapture] = useState<{ file: File; url: string; kind: "photo" | "video" } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const photoCaptureRef = useRef<HTMLInputElement>(null);
   const videoCaptureRef = useRef<HTMLInputElement>(null);
@@ -192,7 +193,7 @@ function AlbumPage() {
     await uploadFiles(files, "picker");
   };
 
-  const onCameraCapture = async (
+  const onCameraCapture = (
     e: React.ChangeEvent<HTMLInputElement>,
     kind: "photo" | "video",
   ) => {
@@ -207,7 +208,33 @@ function AlbumPage() {
       mime: f.type,
       album_id: albumId,
     });
-    await uploadFiles(files, kind === "photo" ? "camera_photo" : "camera_video");
+    if (pendingCapture) URL.revokeObjectURL(pendingCapture.url);
+    setPendingCapture({ file: f, url: URL.createObjectURL(f), kind });
+  };
+
+  const confirmPendingCapture = async () => {
+    if (!pendingCapture) return;
+    const { file, kind, url } = pendingCapture;
+    setPendingCapture(null);
+    URL.revokeObjectURL(url);
+    await uploadFiles([file], kind === "photo" ? "camera_photo" : "camera_video");
+  };
+
+  const retakePendingCapture = () => {
+    if (!pendingCapture) return;
+    const kind = pendingCapture.kind;
+    URL.revokeObjectURL(pendingCapture.url);
+    setPendingCapture(null);
+    setTimeout(() => {
+      if (kind === "photo") photoCaptureRef.current?.click();
+      else videoCaptureRef.current?.click();
+    }, 50);
+  };
+
+  const cancelPendingCapture = () => {
+    if (!pendingCapture) return;
+    URL.revokeObjectURL(pendingCapture.url);
+    setPendingCapture(null);
   };
 
   return (
@@ -632,6 +659,97 @@ function AlbumPage() {
             <div className="flex items-center gap-2 rounded-full border border-emerald-core/50 bg-emerald-deep/70 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-pearl shadow-[0_18px_50px_-12px_rgba(16,185,129,0.6)] backdrop-blur-xl">
               <CheckCircle2 className="h-4 w-4 text-emerald-glow" />
               Memory secured
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Camera capture preview — confirm/retake before upload */}
+      <AnimatePresence>
+        {pendingCapture && (
+          <motion.div
+            key="capture-preview"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-[120] bg-black/85 backdrop-blur-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Review capture"
+          >
+            <div className="absolute inset-0 flex flex-col">
+              <div
+                className="flex items-center justify-between px-4"
+                style={{ paddingTop: "calc(env(safe-area-inset-top) + 1rem)" }}
+              >
+                <button
+                  onClick={cancelPendingCapture}
+                  className="grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-white/5 text-pearl backdrop-blur active:scale-95 transition"
+                  aria-label="Discard"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+                <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                  Review {pendingCapture.kind}
+                </span>
+                <div className="h-10 w-10" />
+              </div>
+
+              <div className="flex-1 grid place-items-center px-4 py-4 min-h-0">
+                <motion.div
+                  initial={{ scale: 0.94, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: "spring", stiffness: 280, damping: 24 }}
+                  className="relative max-h-full max-w-full overflow-hidden rounded-[24px] border border-emerald-core/30 shadow-[0_30px_80px_-20px_rgba(16,185,129,0.55)]"
+                >
+                  {pendingCapture.kind === "video" ? (
+                    <video
+                      src={pendingCapture.url}
+                      controls
+                      playsInline
+                      className="max-h-[60vh] max-w-full object-contain bg-black"
+                    />
+                  ) : (
+                    <img
+                      src={pendingCapture.url}
+                      alt="Captured preview"
+                      className="max-h-[60vh] max-w-full object-contain bg-black"
+                    />
+                  )}
+                </motion.div>
+              </div>
+
+              <div
+                className="px-4 pt-2"
+                style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1.5rem)" }}
+              >
+                <div className="flex gap-3">
+                  <button
+                    onClick={retakePendingCapture}
+                    disabled={uploading}
+                    className="flex-1 flex items-center justify-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-3.5 text-sm font-bold uppercase tracking-[0.16em] text-pearl backdrop-blur active:scale-[0.98] transition disabled:opacity-50"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    Retake
+                  </button>
+                  <button
+                    onClick={confirmPendingCapture}
+                    disabled={uploading}
+                    className="flex-[1.4] flex items-center justify-center gap-2 rounded-full bg-gradient-emerald px-4 py-3.5 text-sm font-bold uppercase tracking-[0.16em] text-onyx shadow-emerald-soft active:scale-[0.98] transition disabled:opacity-50"
+                  >
+                    {uploading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4" />
+                    )}
+                    Upload
+                  </button>
+                </div>
+                <p className="mt-3 text-center text-[10px] uppercase tracking-[0.18em] text-mist/70">
+                  Tap retake to shoot again
+                </p>
+              </div>
             </div>
           </motion.div>
         )}
