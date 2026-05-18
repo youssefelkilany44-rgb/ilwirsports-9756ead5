@@ -777,7 +777,9 @@ export type Database = {
       }
       gallery_albums: {
         Row: {
+          album_type: string
           club_id: string | null
+          cover_seed: string | null
           cover_url: string | null
           created_at: string
           created_by: string
@@ -786,10 +788,13 @@ export type Database = {
           is_public: boolean
           session_id: string | null
           sponsor_id: string | null
+          sport: string | null
           title: string
         }
         Insert: {
+          album_type?: string
           club_id?: string | null
+          cover_seed?: string | null
           cover_url?: string | null
           created_at?: string
           created_by: string
@@ -798,10 +803,13 @@ export type Database = {
           is_public?: boolean
           session_id?: string | null
           sponsor_id?: string | null
+          sport?: string | null
           title: string
         }
         Update: {
+          album_type?: string
           club_id?: string | null
+          cover_seed?: string | null
           cover_url?: string | null
           created_at?: string
           created_by?: string
@@ -810,6 +818,7 @@ export type Database = {
           is_public?: boolean
           session_id?: string | null
           sponsor_id?: string | null
+          sport?: string | null
           title?: string
         }
         Relationships: [
