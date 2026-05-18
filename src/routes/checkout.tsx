@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Download, Upload, CheckCircle2, QrCode } from "lucide-react";
+import { openWhatsAppShare } from "@/lib/external-open";
 
 export const Route = createFileRoute("/checkout")({
   head: () => ({ meta: [{ title: "Checkout — ILWIR" }] }),
@@ -134,13 +135,12 @@ function CheckoutPage() {
     onSuccess: (res: any) => {
       const wa = res?.whatsapp_number;
       if (wa) {
-        const msg = encodeURIComponent(
+        const msg =
           `Salam, I just submitted a DuitNow payment for order ${order.id.slice(0, 8)} (${fmt(
             order.total_cents,
             order.currency,
           )}). Receipt uploaded in app.`,
-        );
-        window.open(`https://wa.me/${wa.replace(/\D/g, "")}?text=${msg}`, "_blank");
+        openWhatsAppShare(msg, { context: "duitnow_proof" });
       }
       nav({ to: "/checkout/success", search: { order_id: order.id } as any });
     },
