@@ -800,9 +800,9 @@ function SessionInfoPage() {
               Stay in
             </AlertDialogCancel>
             <AlertDialogAction
-              onClick={async () => {
+              onClick={() => {
                 setConfirmLeaveOpen(false);
-                await handleLeave();
+                onLeave();
               }}
               className="bg-gradient-to-r from-[var(--gold)] to-[var(--gold)]/80 text-onyx hover:opacity-90"
             >
