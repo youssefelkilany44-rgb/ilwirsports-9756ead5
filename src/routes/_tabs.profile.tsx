@@ -124,7 +124,7 @@ function ProfilePage() {
   });
 
   return (
-    <div className="pb-12">
+    <div className="pb-[calc(env(safe-area-inset-bottom)+6rem)]">
       {/* ============ Identity Hero ============ */}
       <section className="relative px-5 pt-5">
         {/* ambient aura */}
