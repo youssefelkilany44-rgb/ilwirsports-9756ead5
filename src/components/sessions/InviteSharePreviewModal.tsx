@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { toast } from "sonner";
 import {
   Loader2,
   Share2,
@@ -96,8 +97,11 @@ export function InviteSharePreviewModal({
     try {
       await navigator.clipboard.writeText(editedCaption);
       setCopied(true);
+      toast.success("Caption copied");
       setTimeout(() => setCopied(false), 1400);
-    } catch {}
+    } catch {
+      toast.error("Couldn't copy caption");
+    }
   }
 
   function downloadImage() {
