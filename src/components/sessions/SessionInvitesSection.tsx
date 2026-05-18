@@ -314,10 +314,11 @@ export function SessionInvitesSection({
   const now = useNow(30_000);
   const tip = useRotatingTip();
 
-  const { data: invites = [], isLoading, refetch } = useQuery({
+  const { data: invites = [], isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ["session-invites", sessionId],
     queryFn: () => listFn({ data: { session_id: sessionId } }),
     enabled: isHost,
+    retry: 1,
   });
 
   const linkOrigin = useMemo(
