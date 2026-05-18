@@ -493,6 +493,11 @@ function NewSessionPage() {
   };
   const back = () => setStep((s) => Math.max(0, s - 1));
 
+  // Tap-lock the wizard's high-traffic buttons so a rapid double-tap never
+  // advances two steps or fires `submit` twice before `submitting` flips.
+  const onNext = useOnceAction(next, 500);
+  const onSubmit = useOnceAction(submit, 1200);
+
   // Premium motion + a11y polish for step transitions.
   const { reduced } = useMotionPreference();
   const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
