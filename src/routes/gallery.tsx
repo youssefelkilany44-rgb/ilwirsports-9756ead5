@@ -682,6 +682,7 @@ function CreateAlbumSheet({
   useEffect(() => {
     return () => {
       previews.forEach((p) => p && URL.revokeObjectURL(p));
+      if (coverPreview) URL.revokeObjectURL(coverPreview);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
