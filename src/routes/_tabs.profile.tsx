@@ -581,29 +581,19 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
 
         {plan && (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <PlanColumn title="Sport" icon={Dumbbell} tone="emerald" category="sport" items={sport} doneSet={doneSet} onToggle={onToggle} />
-            <PlanColumn title="Deen" icon={Moon} tone="gold" category="deen" items={deen} doneSet={doneSet} onToggle={onToggle} />
+            <PlanColumn title="Sport" icon={Dumbbell} tone="emerald" category="sport" items={sport} doneSet={doneSet} onMissionClick={onMissionClick} />
+            <PlanColumn title="Deen" icon={Moon} tone="gold" category="deen" items={deen} doneSet={doneSet} onMissionClick={onMissionClick} />
           </div>
         )}
 
-        {plan?.challenge && (
-          <button
-            type="button"
-            onClick={() => onToggle("challenge", plan.challenge.title, doneSet.has(`challenge:${plan.challenge.title}`))}
-            className={cn(
-              "mt-4 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition",
-              doneSet.has(`challenge:${plan.challenge.title}`)
-                ? "border-gold bg-gold/20"
-                : "border-gold/40 bg-gold/10 hover:bg-gold/15",
-            )}
-          >
-            <CheckBox checked={doneSet.has(`challenge:${plan.challenge.title}`)} tone="gold" />
+        {plan && doneItems >= totalItems && totalItems > 0 && (
+          <div className="mt-4 flex items-center gap-3 rounded-2xl border border-gold/40 bg-gradient-to-r from-gold/10 to-emerald-core/10 p-3">
             <Trophy className="h-5 w-5 text-gold" />
             <div className="flex-1 min-w-0">
-              <p className="font-display text-sm font-bold text-pearl">{plan.challenge.title}</p>
-              <p className="text-[11px] text-mist">Reward: <span className="text-gold font-semibold">+{plan.challenge.xp_target} XP</span></p>
+              <p className="font-display text-sm font-bold text-pearl">Weekly milestone unlocked</p>
+              <p className="text-[11px] text-mist">All six missions complete · <span className="text-gold font-semibold">+150 XP</span></p>
             </div>
-          </button>
+          </div>
         )}
       </motion.div>
     </section>
