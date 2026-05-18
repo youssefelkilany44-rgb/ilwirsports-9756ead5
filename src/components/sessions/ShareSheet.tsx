@@ -456,7 +456,7 @@ async function renderPoster(
   }
 
   /* ── Info rows — always render every required field ──────────────── */
-  const rowY = cardY + 610;
+  const rowY = cardY + 580;
   const rowH = 64;
   drawInfoRow(g, "📅", `${when.day} • ${when.date}`, cardX + 44, rowY + rowH * 0, palette);
   drawInfoRow(g, "🕒", when.time, cardX + 44, rowY + rowH * 1, palette);
