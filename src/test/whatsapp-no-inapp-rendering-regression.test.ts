@@ -24,11 +24,6 @@ describe("project-wide WhatsApp embedding regression", () => {
       .filter((p) => /\.(ts|tsx|js|jsx)$/.test(p));
   };
 
-  const ALLOWED_REFERENCES = new Set<string>([
-    // Canonical external-launch helper — owns the only whatsapp.com URLs.
-    "src/lib/external-open.ts",
-  ]);
-
   const FORBIDDEN_RENDER_PATTERNS: Array<{ name: string; re: RegExp }> = [
     { name: "<iframe src=… whatsapp", re: /<iframe[^>]*src\s*=\s*[^>]*whatsapp/i },
     { name: "iframe.src = whatsapp", re: /iframe[^=\n]*\.src\s*=\s*[^;]*whatsapp/i },
@@ -36,15 +31,15 @@ describe("project-wide WhatsApp embedding regression", () => {
     { name: "Link to= whatsapp", re: /<Link[^>]*to\s*=\s*[^>]*whatsapp/i },
   ];
 
-  it("no source file references api.whatsapp.com or web.whatsapp.com (except external-open.ts)", () => {
+  it("no source file references api.whatsapp.com, web.whatsapp.com, or wa.me", () => {
     const offenders: string[] = [];
     for (const rel of listTrackedSourceFiles()) {
-      if (ALLOWED_REFERENCES.has(rel)) continue;
       if (rel.startsWith("src/test/")) continue; // tests assert the contract
       const src = readFileSync(join(root, rel), "utf8");
       const code = src.replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
       if (/api\.whatsapp\.com/.test(code)) offenders.push(`${rel}: references api.whatsapp.com`);
       if (/web\.whatsapp\.com/.test(code)) offenders.push(`${rel}: references web.whatsapp.com`);
+      if (/wa\.me/.test(code)) offenders.push(`${rel}: references wa.me, which can redirect to api.whatsapp.com`);
     }
     expect(offenders, offenders.join("\n")).toEqual([]);
   });
