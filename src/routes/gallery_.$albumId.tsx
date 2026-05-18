@@ -712,11 +712,15 @@ function GridItem({
 function QuickActionsSheet({
   item,
   canDelete,
+  canSetCover,
+  onSetCover,
   onClose,
   onDeleted,
 }: {
   item: GalleryItem | null;
   canDelete: boolean;
+  canSetCover?: boolean;
+  onSetCover?: () => void | Promise<void>;
   onClose: () => void;
   onDeleted: (id: string) => void;
 }) {
