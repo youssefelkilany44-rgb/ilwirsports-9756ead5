@@ -4,7 +4,7 @@ vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), message: vi.fn(), success: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { openWhatsAppShare, whatsappWaMeUrl } from "@/lib/external-open";
+import { openWhatsAppShare, whatsappNativeUrl } from "@/lib/external-open";
 import { toast } from "sonner";
 
 describe("WhatsApp share — synchronous click contract", () => {
@@ -15,7 +15,7 @@ describe("WhatsApp share — synchronous click contract", () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it("desktop: immediately opens wa.me in a new tab before background poster work completes", async () => {
+  it("desktop: immediately opens native WhatsApp handoff before background poster work completes", async () => {
     const posterDone = vi.fn();
     const posterPromise = new Promise<void>((resolve) => {
       queueMicrotask(() => {
@@ -29,7 +29,7 @@ describe("WhatsApp share — synchronous click contract", () => {
 
     expect(result).toEqual({ ok: true, method: "window_open" });
     expect(window.open).toHaveBeenCalledWith(
-      whatsappWaMeUrl("hello brothers"),
+      whatsappNativeUrl("hello brothers"),
       "_blank",
       "noopener,noreferrer",
     );
@@ -39,17 +39,17 @@ describe("WhatsApp share — synchronous click contract", () => {
     expect(posterDone).toHaveBeenCalledTimes(1);
   });
 
-  it("iOS and Android: use stable wa.me external handoff, never web/api WhatsApp hosts", () => {
+  it("iOS and Android: use native WhatsApp handoff, never web/api WhatsApp hosts", () => {
     for (const platform of ["ios", "android"] as const) {
       window.open = vi.fn(() => ({}) as Window) as unknown as typeof window.open;
 
       const result = openWhatsAppShare("yo akhi", { platform, context: "send_to_brotherhood" });
 
       expect(result.ok).toBe(true);
-      expect(window.open).toHaveBeenCalledWith(whatsappWaMeUrl("yo akhi"), "_blank", "noopener,noreferrer");
+      expect(window.open).toHaveBeenCalledWith(whatsappNativeUrl("yo akhi"), "_blank", "noopener,noreferrer");
       const openedUrl = String((window.open as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0]);
-      expect(openedUrl).toMatch(/^https:\/\/wa\.me\//);
-      expect(openedUrl).not.toMatch(/api\.whatsapp\.com|web\.whatsapp\.com/);
+      expect(openedUrl).toMatch(/^whatsapp:\/\/send\?text=/);
+      expect(openedUrl).not.toMatch(/api\.whatsapp\.com|web\.whatsapp\.com|wa\.me/);
     }
   });
 
