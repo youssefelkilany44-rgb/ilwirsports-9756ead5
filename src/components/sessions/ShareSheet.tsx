@@ -761,7 +761,7 @@ function drawPillarStrip(
 ) {
   const n = FIVE_PILLARS.length;
   const chipW = (w - 12 * (n - 1)) / n;
-  const chipH = 56;
+  const chipH = 52;
   for (let i = 0; i < n; i++) {
     const cx = x + i * (chipW + 12);
     roundRect(g, cx, y, chipW, chipH, 14);
