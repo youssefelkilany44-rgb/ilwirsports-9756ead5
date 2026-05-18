@@ -29,6 +29,7 @@ type WhatsAppShareOptions = {
   title?: string;
   files?: File[];
   platform?: WhatsAppPlatform;
+  externalWindow?: Window | null;
 };
 
 type OpenExternalOptions = {
@@ -53,6 +54,17 @@ export function isEmbeddedPreviewContext(): boolean {
     return window.self !== window.top;
   } catch {
     return true;
+  }
+}
+
+export function reserveExternalWindow(context = "whatsapp"): Window | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const w = window.open("about:blank", "_blank", "noopener,noreferrer");
+    if (w) track("external_open_reserved", { context, method: "window_open" });
+    return w;
+  } catch {
+    return null;
   }
 }
 
