@@ -664,6 +664,7 @@ function DiscoveryFeed() {
   const lat = useGeoStore((s) => s.lat);
   const lng = useGeoStore((s) => s.lng);
   const area = useGeoStore((s) => s.area);
+  const geoStatus = useGeoStore((s) => s.status);
   const TUNE_OPEN_KEY = "ilwir.tuneSheet.open";
   const [prefsOpen, setPrefsOpenRaw] = useState(() => {
     if (typeof window === "undefined") return false;
