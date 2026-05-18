@@ -893,8 +893,7 @@ function People({ data }: { data: any }) {
   }
 
   function confirmWhatsApp() {
-    const url = `https://wa.me/?text=${encodeURIComponent(buildExportText())}`;
-    window.open(url, "_blank", "noopener,noreferrer");
+    openExternal(whatsappShareUrl(buildExportText()));
     setPreviewOpen(false);
   }
 
