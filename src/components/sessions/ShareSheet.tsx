@@ -511,10 +511,12 @@ export function ShareSheet({
                 <Sparkles className="h-6 w-6" />
               </motion.div>
               <p className="mt-4 text-[15px] font-bold tracking-tight text-pearl">
-                Crafting your session invite…
+                {craftingStage === "opening" ? "Opening WhatsApp…" : "Preparing your ILWIR share ⚡"}
               </p>
               <p className="mt-1 text-[11.5px] text-mist">
-                Stadium lighting · emerald glow · gold accents
+                {craftingStage === "opening"
+                  ? "Handing off to your device"
+                  : "Poster · caption · session link · QR"}
               </p>
               <div className="mx-auto mt-4 h-[3px] w-40 overflow-hidden rounded-full bg-white/5">
                 <motion.div
