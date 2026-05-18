@@ -1115,6 +1115,47 @@ export const listMyAccessRequests = createServerFn({ method: "POST" })
   });
 
 
+export const listInviteJoins = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { invite_id: string }) =>
+    z.object({ invite_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { data: rows, error } = await supabase
+      .from("session_invite_joins")
+      .select("id, user_id, joined_at, session_id")
+      .eq("invite_id", data.invite_id)
+      .order("joined_at", { ascending: false })
+      .limit(50);
+    if (error) throw new Error(error.message);
+    const userIds = Array.from(new Set((rows ?? []).map((r: any) => r.user_id)));
+    let profilesById: Record<string, any> = {};
+    if (userIds.length) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id, display_name, username, avatar_url")
+        .in("id", userIds);
+      profilesById = Object.fromEntries((profs ?? []).map((p: any) => [p.id, p]));
+    }
+    const sessionIds = Array.from(new Set((rows ?? []).map((r: any) => r.session_id)));
+    let sessionsById: Record<string, any> = {};
+    if (sessionIds.length) {
+      const { data: sess } = await supabase
+        .from("sessions")
+        .select("id, sport, title, mood")
+        .in("id", sessionIds);
+      sessionsById = Object.fromEntries((sess ?? []).map((s: any) => [s.id, s]));
+    }
+    return (rows ?? []).map((r: any) => ({
+      id: r.id,
+      user_id: r.user_id,
+      joined_at: r.joined_at,
+      profile: profilesById[r.user_id] ?? null,
+      session: sessionsById[r.session_id] ?? null,
+    }));
+  });
+
 /**
  * Resolve the current viewer's access state for a session so the join UI can
  * render an honest CTA (Join / Invite required / Request access) without
