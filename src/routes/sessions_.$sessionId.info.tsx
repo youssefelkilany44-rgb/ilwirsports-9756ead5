@@ -38,6 +38,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { useOnceAction } from "@/hooks/use-once-action";
 
 export const Route = createFileRoute("/sessions_/$sessionId/info")({
   beforeLoad: async () => {
@@ -275,6 +276,13 @@ function SessionInfoPage() {
     }
   }
 
+  // Tap-locked wrappers — swallow rapid double-taps that would otherwise
+  // race the `busy` state guard (React state updates are async, so two
+  // taps in the same frame both see busy=false and fire twice).
+  const onJoin = useOnceAction(handleJoin, 900);
+  const onLeave = useOnceAction(handleLeave, 900);
+  const onShare = useOnceAction(handleShare, 600);
+
   function openInMaps() {
     const q = encodeURIComponent(session?.venue_address ?? session?.venue_name ?? "");
     if (!q) return;
@@ -397,7 +405,7 @@ function SessionInfoPage() {
           <motion.button
             whileTap={tapStrong}
             transition={transitions.spring}
-            onClick={handleShare}
+            onClick={onShare}
             className="grid h-10 w-10 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl backdrop-blur-xl"
             aria-label="Share session"
           >
@@ -697,7 +705,7 @@ function SessionInfoPage() {
             <motion.button
               whileTap={tapStrong}
               transition={transitions.spring}
-              onClick={handleShare}
+              onClick={onShare}
               className="grid h-12 w-12 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl"
               aria-label="Share"
             >
@@ -722,7 +730,7 @@ function SessionInfoPage() {
               <motion.button
                 whileTap={tapStrong}
                 transition={transitions.spring}
-                onClick={handleJoin}
+                onClick={onJoin}
                 disabled={busy || isFull}
                 className={cn(
                   "flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-onyx disabled:opacity-60",
@@ -792,9 +800,9 @@ function SessionInfoPage() {
               Stay in
             </AlertDialogCancel>
             <AlertDialogAction
-              onClick={async () => {
+              onClick={() => {
                 setConfirmLeaveOpen(false);
-                await handleLeave();
+                onLeave();
               }}
               className="bg-gradient-to-r from-[var(--gold)] to-[var(--gold)]/80 text-onyx hover:opacity-90"
             >
