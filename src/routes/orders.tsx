@@ -5,6 +5,7 @@ import { getMyOrders } from "@/lib/orders.functions";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
+import { OrderListSkeleton } from "@/components/orders/OrderListSkeleton";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
@@ -33,7 +34,7 @@ function OrdersPage() {
     queryFn: withAuthFallbackArray<any>(() => fn() as any),
   });
 
-  if (isLoading) return <div className="p-8 text-mist">Loading…</div>;
+  if (isLoading) return <OrderListSkeleton />;
   const orders = data ?? [];
 
   return (

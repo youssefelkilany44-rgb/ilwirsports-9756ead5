@@ -5,6 +5,7 @@ import { ArrowLeft, BellOff, Inbox, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { listMyAccessRequests } from "@/lib/sessions.functions";
 import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionAccessRequestsSection";
+import { NotificationListSkeleton } from "@/components/notifications/NotificationListSkeleton";
 
 export const Route = createFileRoute("/notifications")({
   beforeLoad: async () => {
@@ -42,7 +43,7 @@ function NotificationsPage() {
       </header>
 
       {isLoading ? (
-        <div className="px-5 py-10 text-center text-sm text-mist">Loading…</div>
+        <NotificationListSkeleton />
       ) : rows.length === 0 ? (
         <div className="mt-16 flex flex-col items-center gap-3 px-6 text-center">
           <div className="grid h-14 w-14 place-items-center rounded-full bg-card text-mist">
