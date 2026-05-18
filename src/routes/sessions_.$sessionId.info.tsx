@@ -276,6 +276,13 @@ function SessionInfoPage() {
     }
   }
 
+  // Tap-locked wrappers — swallow rapid double-taps that would otherwise
+  // race the `busy` state guard (React state updates are async, so two
+  // taps in the same frame both see busy=false and fire twice).
+  const onJoin = useOnceAction(handleJoin, 900);
+  const onLeave = useOnceAction(handleLeave, 900);
+  const onShare = useOnceAction(handleShare, 600);
+
   function openInMaps() {
     const q = encodeURIComponent(session?.venue_address ?? session?.venue_name ?? "");
     if (!q) return;
