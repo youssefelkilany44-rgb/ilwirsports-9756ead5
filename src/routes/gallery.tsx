@@ -982,7 +982,10 @@ function CreateAlbumSheet({
             <div className="mt-2 flex gap-2">
               <button
                 type="button"
-                onClick={() => cameraInputRef.current?.click()}
+                onClick={async () => {
+                  const ok = await requestCameraAccess();
+                  if (ok) cameraInputRef.current?.click();
+                }}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-emerald-core/40 bg-card/60 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-pearl transition active:scale-[0.98]"
               >
                 <Camera className="h-3.5 w-3.5 text-emerald-glow" />
@@ -990,7 +993,10 @@ function CreateAlbumSheet({
               </button>
               <button
                 type="button"
-                onClick={() => cameraVideoRef.current?.click()}
+                onClick={async () => {
+                  const ok = await requestCameraAccess();
+                  if (ok) cameraVideoRef.current?.click();
+                }}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-gold-core/40 bg-card/60 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-pearl transition active:scale-[0.98]"
               >
                 <Camera className="h-3.5 w-3.5 text-gold-core" />
