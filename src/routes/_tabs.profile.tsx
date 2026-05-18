@@ -93,12 +93,34 @@ function ProfilePage() {
   const pct = id ? Math.min(100, Math.round((id.xpIntoLevel / id.xpForNext) * 100)) : 0;
 
   const fetchBuilderStats = useServerFn(getCommunityBuilderStats);
-  const { data: builder } = useQuery({
+  const fetchBreakdown = useServerFn(getPlayerShareBreakdown);
+  const fetchTimeline = useServerFn(getShareActivityTimeline);
+  const fetchLatestLink = useServerFn(getLatestReferralLink);
+  const builderQ = useQuery({
     queryKey: ["community-builder-stats", user?.id],
     queryFn: () => fetchBuilderStats({ data: undefined as unknown as never }),
     enabled: !!user?.id,
     staleTime: 60_000,
   });
+  const breakdownQ = useQuery({
+    queryKey: ["community-builder-breakdown", user?.id],
+    queryFn: () => fetchBreakdown({ data: undefined as unknown as never }),
+    enabled: !!user?.id,
+    staleTime: 60_000,
+  });
+  const timelineQ = useQuery({
+    queryKey: ["community-builder-timeline", user?.id],
+    queryFn: () => fetchTimeline({ data: undefined as unknown as never }),
+    enabled: !!user?.id,
+    staleTime: 30_000,
+  });
+  const latestLinkQ = useQuery({
+    queryKey: ["community-builder-latest-link", user?.id],
+    queryFn: () => fetchLatestLink({ data: undefined as unknown as never }),
+    enabled: !!user?.id,
+    staleTime: 60_000,
+  });
+  const builder = builderQ.data;
 
   return (
     <div className="pb-12">
