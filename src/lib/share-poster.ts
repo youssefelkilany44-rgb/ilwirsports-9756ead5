@@ -840,7 +840,7 @@ function drawPillarStrip(
 function truncate(s: string, n: number) {
   return s.length > n ? s.slice(0, n - 1) + "…" : s;
 }
-function capitalize(s: string) {
+export function capitalize(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 /* Trim text by character with ellipsis until it fits the given pixel width. */
@@ -866,7 +866,7 @@ function fitText(
 }
 
 /* ── Canvas helpers ────────────────────────────────────────────────── */
-function hexA(hex: string, a: number) {
+export function hexA(hex: string, a: number) {
   const h = hex.replace("#", "");
   const n = parseInt(h.length === 3 ? h.split("").map((x) => x + x).join("") : h, 16);
   const r = (n >> 16) & 255;
