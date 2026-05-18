@@ -359,9 +359,9 @@ export function ShareSheet({
         });
         toast.success(isHost ? "Host invite shared" : "Invite shared");
       } else {
-        // Desktop fallback: download poster + open WhatsApp Web directly.
-        // Avoid wa.me — on desktop it redirects to api.whatsapp.com which is
-        // blocked inside many sandboxed/preview iframes (ERR_BLOCKED_BY_RESPONSE).
+        // Desktop fallback: download poster + open WhatsApp via the official
+        // api.whatsapp.com deep link (works on all platforms and isn't
+        // hard-framed like web.whatsapp.com).
         const dlUrl = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = dlUrl;
@@ -372,11 +372,7 @@ export function ShareSheet({
           isHost,
           posterAttached: true,
         });
-        window.open(
-          `https://web.whatsapp.com/send?text=${encodeURIComponent(caption)}`,
-          "_blank",
-          "noopener,noreferrer",
-        );
+        openExternal(whatsappShareUrl(caption));
         toast.success("Poster saved", {
           description: "Attach it in WhatsApp with the prepared caption.",
         });
