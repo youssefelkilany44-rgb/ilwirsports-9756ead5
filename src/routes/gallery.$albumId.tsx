@@ -203,7 +203,10 @@ function AlbumPage() {
               <Camera className="h-4 w-4" />
             </button>
             <button
-              onClick={() => videoCaptureRef.current?.click()}
+              onClick={async () => {
+                const ok = await requestCameraAccess();
+                if (ok) videoCaptureRef.current?.click();
+              }}
               disabled={uploading}
               className="grid h-9 w-9 place-items-center rounded-full border border-gold-core/40 bg-card/60 text-gold-core disabled:opacity-50"
               aria-label="Capture video"
