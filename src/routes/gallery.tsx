@@ -76,10 +76,12 @@ const CATEGORIES: Category[] = [
 
 function GalleryIndex() {
   const nav = useNavigate();
+  const { sessionId: incomingSessionId } = Route.useSearch();
   const [albums, setAlbums] = useState<Album[] | null>(null);
   const [open, setOpen] = useState(false);
   const [cat, setCat] = useState<Category["key"]>("all");
   const [q, setQ] = useState("");
+  const [suggestion, setSuggestion] = useState<MemorySuggestion | null>(null);
 
   useEffect(() => {
     listAlbums()
@@ -89,6 +91,27 @@ function GalleryIndex() {
         setAlbums([]);
       });
   }, []);
+
+  // Contextual memory suggestion after a session ends.
+  useEffect(() => {
+    if (!incomingSessionId) return;
+    let cancelled = false;
+    getSessionMemorySuggestion(incomingSessionId)
+      .then((s) => {
+        if (cancelled || !s.session) return;
+        setSuggestion(s);
+        setOpen(true);
+        track("gallery_session_suggestion_shown", {
+          session_id: s.session.id,
+          atmosphere: s.atmosphere,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [incomingSessionId]);
+
 
   const counts = useMemo(() => {
     const m: Record<string, number> = { all: albums?.length ?? 0 };
