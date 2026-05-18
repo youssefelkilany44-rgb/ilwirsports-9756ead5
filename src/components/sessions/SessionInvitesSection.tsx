@@ -417,11 +417,13 @@ export function SessionInvitesSection({
         description: "AI caption + deep link copied to clipboard.",
       });
       flashPulse(inv.id);
+      void trackShareEvent(inv.id, "copy", false, "completed", { kind: "invite_copied" });
     } else {
       toast.error("Clipboard blocked — long-press the link to copy manually", {
         description: full.split("\n").slice(-1)[0],
         duration: 8000,
       });
+      void trackShareEvent(inv.id, "copy", false, "completed", { kind: "invite_copied", copy_blocked: true });
     }
   }
 
