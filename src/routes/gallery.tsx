@@ -522,6 +522,7 @@ function CreateAlbumSheet({
   const [clubs, setClubs] = useState<LinkOption[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
+  const [metas, setMetas] = useState<(MediaMeta | undefined)[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
   const [phase, setPhase] = useState<
