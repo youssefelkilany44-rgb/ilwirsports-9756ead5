@@ -5,6 +5,24 @@ import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useHorizontalDragScroll } from "@/hooks/use-horizontal-drag-scroll";
 
+const HINT_DISMISSED_KEY = "scrollable-rail-hint-dismissed";
+
+function getDismissed(): boolean {
+  try {
+    return localStorage.getItem(HINT_DISMISSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setDismissed() {
+  try {
+    localStorage.setItem(HINT_DISMISSED_KEY, "1");
+  } catch {
+    // storage may be unavailable in private mode
+  }
+}
+
 export function ScrollableRail({
   children,
   className,
@@ -16,7 +34,7 @@ export function ScrollableRail({
 }) {
   const { reduced } = useMotionPreference();
   const scrollRef = useHorizontalDragScroll<HTMLDivElement>();
-  const [hasScrolled, setHasScrolled] = React.useState(false);
+  const [hasScrolled, setHasScrolled] = React.useState(() => getDismissed());
   const [canLeft, setCanLeft] = React.useState(false);
   const [canRight, setCanRight] = React.useState(false);
 
@@ -38,7 +56,10 @@ export function ScrollableRail({
   }, [updateEdges, scrollRef]);
 
   const onScroll = React.useCallback(() => {
-    setHasScrolled((prev) => prev || true);
+    setHasScrolled((prev) => {
+      if (!prev) setDismissed();
+      return true;
+    });
     updateEdges();
   }, [updateEdges]);
 
