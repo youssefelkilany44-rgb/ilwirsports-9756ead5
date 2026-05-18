@@ -22,7 +22,7 @@ import { toast } from "sonner";
 /**
  * Harness mirrors the orchestration used by ShareSheet / PlayerShareSheet for
  * the "Send to brotherhood" button:
- *   1. toast "Preparing your ILWIR share ⚡"
+ *   1. toast "Preparing your ILWIR premium share ⚡"
  *   2. render poster (simulated async)
  *   3. toast "Opening WhatsApp…"
  *   4. await openWhatsAppShare(...)
@@ -34,7 +34,7 @@ function ShareHarness({ posterDelay = 20 }: { posterDelay?: number }) {
   const [sharingWhatsApp, setSharingWhatsApp] = useState(false);
   async function handleWhatsApp() {
     setSharingWhatsApp(true);
-    toast.message("Preparing your ILWIR share ⚡");
+    toast.message("Preparing your ILWIR premium share ⚡");
     try {
       await new Promise((r) => setTimeout(r, posterDelay)); // poster render
       toast.message("Opening WhatsApp…");
@@ -67,14 +67,14 @@ describe("Send to brotherhood UI flow", () => {
     // First toast fires synchronously, button disables, label flips.
     await waitFor(() => expect(btn.disabled).toBe(true));
     expect(btn.textContent).toContain("Opening WhatsApp…");
-    expect(toastMessage).toHaveBeenNthCalledWith(1, "Preparing your ILWIR share ⚡");
+    expect(toastMessage).toHaveBeenNthCalledWith(1, "Preparing your ILWIR premium share ⚡");
 
     // "Opening WhatsApp…" toast only fires AFTER the poster step completes
     // (i.e. it shouldn't appear before "Preparing").
     await waitFor(() => expect(toastMessage).toHaveBeenCalledTimes(2));
     const order = toastMessage.mock.calls.map((c) => c[0]);
     expect(order).toEqual([
-      "Preparing your ILWIR share ⚡",
+      "Preparing your ILWIR premium share ⚡",
       "Opening WhatsApp…",
     ]);
 

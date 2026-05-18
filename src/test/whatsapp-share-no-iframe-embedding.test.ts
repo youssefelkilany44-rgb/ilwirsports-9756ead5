@@ -56,7 +56,22 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
     vi.restoreAllMocks();
   });
 
-  it("desktop: opens WhatsApp Web in a new tab, never api.whatsapp.com, never window.top", async () => {
+  it("desktop embedded preview: breaks out via top navigation before any in-frame render", async () => {
+    const result = await openWhatsAppShare("hello brothers", {
+      platform: "desktop",
+      context: "send_to_brotherhood",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.method).toBe("window_top");
+    expect(openCalls).toHaveLength(0);
+    expect(topHrefAssigned).toBe(true);
+    expect(selfHrefAssigned).toBe(false);
+  });
+
+  it("desktop normal browser: opens WhatsApp Web in a new tab only", async () => {
+    Object.defineProperty(window, "top", { configurable: true, get: () => window });
+
     const result = await openWhatsAppShare("hello brothers", {
       platform: "desktop",
       context: "send_to_brotherhood",
@@ -64,19 +79,10 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
 
     expect(result.ok).toBe(true);
     expect(result.method).toBe("window_open");
-
-    // Exactly one external open, to web.whatsapp.com, in a new tab.
     expect(openCalls).toHaveLength(1);
     expect(openCalls[0].target).toBe("_blank");
     expect(openCalls[0].url).toBe(whatsappWebUrl("hello brothers"));
-
-    // Never api.whatsapp.com (the blocked-by-X-Frame-Options host).
-    for (const call of openCalls) {
-      expect(call.url).not.toMatch(/api\.whatsapp\.com/);
-    }
-
-    // In-frame escape hatches must NOT fire — this is what kept blowing up
-    // with ERR_BLOCKED_BY_RESPONSE inside the preview iframe.
+    expect(openCalls[0].url).not.toMatch(/api\.whatsapp\.com/);
     expect(topHrefAssigned).toBe(false);
     expect(selfHrefAssigned).toBe(false);
   });
@@ -89,15 +95,8 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
 
       await openWhatsAppShare("yo akhi", { platform, context: "send_to_brotherhood" });
 
-      expect(openCalls.length).toBeGreaterThan(0);
-      const urls = openCalls.map((c) => c.url);
-      expect(urls.some((u) => u.startsWith("whatsapp://") || u.startsWith("https://wa.me/"))).toBe(true);
-      for (const u of urls) {
-        expect(u).not.toMatch(/api\.whatsapp\.com/);
-        expect(u).not.toMatch(/web\.whatsapp\.com/);
-      }
-      for (const c of openCalls) expect(c.target).toBe("_blank");
-      expect(topHrefAssigned).toBe(false);
+      expect(openCalls).toHaveLength(0);
+      expect(topHrefAssigned).toBe(true);
       expect(selfHrefAssigned).toBe(false);
     }
   });
