@@ -51,7 +51,12 @@ export function detectWhatsAppPlatform(
 export function isEmbeddedPreviewContext(): boolean {
   if (typeof window === "undefined") return false;
   try {
-    return window.self !== window.top;
+    const host = window.location?.hostname ?? "";
+    const lovablePreviewHost =
+      host === "localhost"
+        ? false
+        : host.includes("lovableproject.com") || host.startsWith("id-preview--") || host.includes("-dev.lovable.app");
+    return window.self !== window.top || lovablePreviewHost;
   } catch {
     return true;
   }
