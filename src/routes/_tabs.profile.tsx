@@ -14,7 +14,13 @@ import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { getIdentity, getAiIdentityPlan, getPlanCompletions, togglePlanItem, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
-import { getCommunityBuilderStats } from "@/lib/player-share.functions";
+import {
+  getCommunityBuilderStats,
+  getPlayerShareBreakdown,
+  getShareActivityTimeline,
+  getLatestReferralLink,
+} from "@/lib/player-share.functions";
+import { Copy, Check as CheckIcon, AlertTriangle, Share2 } from "lucide-react";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { cn } from "@/lib/utils";
 import { PlayerCard } from "@/components/profile/PlayerCard";
