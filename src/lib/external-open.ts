@@ -190,10 +190,10 @@ async function tryNavigatorShare(
 
 /**
  * Launch WhatsApp externally only. ILWIR prepares content; the browser/OS owns
- * the destination. Desktop opens a real WhatsApp Web tab. Mobile uses the
- * native whatsapp:// protocol first, then wa.me. In embedded preview/webview
- * contexts, HTTPS fallbacks may break out via window.top so WhatsApp never
- * renders inside an iframe/modal/app shell.
+ * the destination. Desktop may open a real WhatsApp Web tab only in a normal
+ * top-level browser. Embedded preview/webview contexts must never attempt
+ * web.whatsapp.com because it renders inside the container and is blocked.
+ * Mobile uses the native whatsapp:// protocol first, then wa.me.
  */
 export async function openWhatsAppShare(
   text: string,
@@ -262,6 +262,29 @@ export async function openWhatsAppShare(
     });
     return result;
   };
+
+  if (platform === "desktop" && embedded) {
+    track("whatsapp_share_flow", {
+      stage: "embedded_web_suppressed",
+      context,
+      platform,
+      hadFiles,
+      embedded,
+    });
+
+    const nativeShare = await tryNavigatorShare(text, { context, title: opts.title, files: opts.files, platform });
+    if (nativeShare.ok) return nativeShare;
+
+    const nativeResult = attempt(
+      whatsappNativeUrl(text),
+      "whatsapp_native_desktop_embedded",
+      ["window_top"],
+      true,
+    );
+    if (nativeResult.ok) return nativeResult;
+
+    return blockedWhatsAppFallback(text, null, context, platform, opts.files);
+  }
 
   if (platform === "desktop") {
     const desktopUrl = whatsappWebUrl(text);
