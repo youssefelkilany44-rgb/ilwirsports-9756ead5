@@ -109,6 +109,21 @@ function wrap(
       lines.push(line);
       line = w;
       if (lines.length === maxLines - 1) break;
+    } else if (ctx.measureText(test).width > maxWidth && !line) {
+      // Single word too long — break it character by character across lines
+      let chunk = "";
+      for (const ch of w) {
+        const testChunk = chunk + ch;
+        if (ctx.measureText(testChunk).width > maxWidth && chunk) {
+          lines.push(chunk);
+          chunk = ch;
+          if (lines.length === maxLines) break;
+        } else {
+          chunk = testChunk;
+        }
+      }
+      if (lines.length >= maxLines) break;
+      line = chunk;
     } else {
       line = test;
     }
