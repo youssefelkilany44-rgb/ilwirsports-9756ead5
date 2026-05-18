@@ -79,23 +79,90 @@ function AlbumPage() {
 
   const onPick = () => fileRef.current?.click();
 
-  const onFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []).slice(0, 20);
-    e.target.value = "";
-    if (!files.length) return;
+  const uploadFiles = async (rawFiles: File[], source: "picker" | "camera_photo" | "camera_video") => {
+    if (!rawFiles.length) return;
+
+    // Validate everything before uploading
+    const ok: File[] = [];
+    for (const f of rawFiles) {
+      const res = await validateMedia(f);
+      if (!res.ok) {
+        toast.error(res.reason);
+        track("gallery_media_rejected", {
+          source,
+          reason: res.code,
+          message: res.reason,
+          size: f.size,
+          mime: f.type || "unknown",
+          album_id: albumId,
+        });
+        continue;
+      }
+      ok.push(f);
+      if (res.kind === "video" && res.meta?.thumbnailUrl) {
+        URL.revokeObjectURL(res.meta.thumbnailUrl);
+      }
+    }
+    if (!ok.length) return;
+
     setUploading(true);
-    setProgress({ done: 0, total: files.length });
+    setProgress({ done: 0, total: ok.length });
+    const t0 = performance.now();
     try {
-      const added = await uploadItems(albumId, files, {
+      const added = await uploadItems(albumId, ok, {
         onProgress: (done, total) => setProgress({ done, total }),
       });
       setItems((s) => [...added, ...(s ?? [])]);
       toast.success(`Uploaded ${added.length} item${added.length === 1 ? "" : "s"}`);
+      ok.forEach((f) => {
+        track("gallery_upload_outcome", {
+          album_id: albumId,
+          outcome: "success",
+          source,
+          kind: f.type.startsWith("video/") ? "video" : "photo",
+          size: f.size,
+          mime: f.type,
+          total_ms: Math.round(performance.now() - t0),
+        });
+      });
     } catch (err) {
-      toast.error((err as Error).message);
+      const msg = (err as Error).message;
+      toast.error(msg);
+      track("gallery_upload_outcome", {
+        album_id: albumId,
+        outcome: "error",
+        source,
+        count: ok.length,
+        message: msg,
+        total_ms: Math.round(performance.now() - t0),
+      });
     } finally {
       setUploading(false);
     }
+  };
+
+  const onFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []).slice(0, 20);
+    e.target.value = "";
+    await uploadFiles(files, "picker");
+  };
+
+  const onCameraCapture = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    kind: "photo" | "video",
+  ) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (!files.length) return;
+    const f = files[0];
+    track("gallery_camera_capture", {
+      source: "album_page",
+      kind,
+      size: f.size,
+      mime: f.type,
+      album_id: albumId,
+    });
+    await uploadFiles(files, kind === "photo" ? "camera_photo" : "camera_video");
   };
 
   return (
