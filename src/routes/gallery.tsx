@@ -579,13 +579,13 @@ function CreateAlbumSheet({
         sport: sport || null,
         session_id: sessionId || null,
         club_id: clubId || null,
-        is_public: visibility === "public",
+        visibility,
       });
       track("gallery_album_create", {
         album_id: a.id,
         album_type: a.album_type,
-        is_public: a.is_public,
-        visibility,
+        visibility: a.visibility,
+
         has_session: Boolean(a.session_id),
         has_club: Boolean(a.club_id),
         has_sport: Boolean(a.sport),
