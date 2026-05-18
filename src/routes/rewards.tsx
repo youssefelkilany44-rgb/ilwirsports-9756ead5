@@ -13,6 +13,9 @@ import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { EtaAccuracyChart } from "@/components/rewards/EtaAccuracyChart";
 import { EtaToastSettings } from "@/components/rewards/EtaToastSettings";
 import { MotionPreferenceSettings } from "@/components/settings/MotionPreferenceSettings";
+import { RewardsIntelligencePanel } from "@/components/rewards/RewardsIntelligencePanel";
+import { haptic, milestoneHaptic } from "@/lib/haptics";
+
 
 function useNowTick(intervalMs = 30_000): [number, () => void] {
   const [now, setNow] = useState(() => Date.now());
@@ -171,9 +174,12 @@ function RewardsPage() {
 
       <PersonalMotivation surface="rewards" className="mt-4" />
 
+      <RewardsIntelligencePanel />
+
       <EtaAccuracyChart />
       <EtaToastSettings />
       <MotionPreferenceSettings />
+
 
       {/* aria-live region announces newly-expired rewards to screen readers. */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
@@ -250,11 +256,14 @@ function RewardRow({ reward, now, onJump }: { reward: { code: string; percent: n
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(reward.code);
+      milestoneHaptic([8, 30, 14, 30, 18]);
       toast.success(`${reward.code} copied to clipboard`);
     } catch {
+      haptic([20, 40, 20]);
       toast.error("Could not copy");
     }
   };
+
   const exp = reward.expiresAt ? new Date(reward.expiresAt) : null;
   const { msLeft, expiringSoon } = computeCountdown(reward.expiresAt, now);
   const expired = !!reward.expired || (exp ? msLeft <= 0 : false);
