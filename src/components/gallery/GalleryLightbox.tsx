@@ -198,14 +198,29 @@ export function GalleryLightbox({ items, index, onClose, onIndex, onDeleted, onT
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={transitions.springSoft}
-            className="flex h-full items-center justify-center px-2"
+            drag="x"
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={0.18}
+            onDragEnd={(_, info) => {
+              const threshold = 80;
+              if (info.offset.x < -threshold && index < items.length - 1) onIndex(index + 1);
+              else if (info.offset.x > threshold && index > 0) onIndex(index - 1);
+            }}
+            className="flex h-full items-center justify-center px-2 touch-pan-y"
           >
             {item.is_video ? (
-              <video src={item.url} controls className="max-h-full max-w-full rounded-2xl shadow-depth-3" />
+              <video src={item.url} controls playsInline className="max-h-full max-w-full rounded-2xl shadow-depth-3" />
             ) : (
-              <img src={item.url} alt={item.caption ?? ""} className="max-h-full max-w-full rounded-2xl object-contain shadow-depth-3" loading="eager" />
+              <img
+                src={item.url}
+                alt={item.caption ?? ""}
+                draggable={false}
+                className="max-h-full max-w-full select-none rounded-2xl object-contain shadow-depth-3"
+                loading="eager"
+              />
             )}
           </motion.div>
+
         </div>
 
         {/* Action bar */}

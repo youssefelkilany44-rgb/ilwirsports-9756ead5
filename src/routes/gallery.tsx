@@ -329,14 +329,15 @@ function AlbumCard({
   const Icon = cat?.icon ?? Sparkles;
   return (
     <motion.button
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ delay, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       whileTap={{ scale: 0.97 }}
+      whileHover={{ y: -3 }}
       onClick={onClick}
-      className="group relative aspect-[4/5] overflow-hidden rounded-3xl border border-border/60 bg-card text-left shadow-elegant transition hover:border-emerald-core/40 hover:shadow-emerald-soft"
+      className="group relative aspect-[4/5] overflow-hidden rounded-[28px] border border-border/60 bg-card text-left shadow-elegant transition-[box-shadow,border-color] duration-300 hover:border-emerald-core/50 hover:shadow-[0_24px_60px_-22px_rgba(16,185,129,0.45)] transform-gpu"
     >
-      {/* cover */}
+      {/* LAYER 1 — full-bleed cinematic cover */}
       <div className="absolute inset-0">
         {album.cover_url ? (
           <SmartImage
@@ -345,7 +346,7 @@ function AlbumCard({
             width={320}
             sizes="(max-width: 640px) 50vw, 320px"
             surface="gallery-albums"
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.05]"
+            className="h-full w-full object-cover object-center transition-transform duration-[700ms] ease-out group-hover:scale-[1.06]"
           />
         ) : (
           <DynamicCover
@@ -356,47 +357,83 @@ function AlbumCard({
             itemCount={album.item_count ?? 0}
           />
         )}
-        {/* readability scrim only when there's a real photo */}
-        {album.cover_url && (
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-        )}
       </div>
 
-      {/* top chip row */}
-      <div className="absolute inset-x-0 top-0 flex items-center justify-between p-2.5">
-        <span className="flex items-center gap-1 rounded-full border border-white/15 bg-black/45 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-pearl backdrop-blur">
+      {/* LAYER 2 — readability + atmosphere overlays (only over real photos) */}
+      {album.cover_url && (
+        <>
+          {/* top vignette */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-black/55 via-black/15 to-transparent"
+          />
+          {/* bottom readability gradient */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 via-black/45 to-transparent"
+          />
+          {/* emerald neon atmosphere */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+            style={{
+              background:
+                "radial-gradient(120% 80% at 50% 110%, rgba(16,185,129,0.28) 0%, transparent 55%)",
+              mixBlendMode: "screen",
+            }}
+          />
+          {/* inner emerald edge */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 rounded-[28px] ring-1 ring-inset ring-emerald-core/0 transition-[box-shadow,--tw-ring-color] duration-500 group-hover:ring-emerald-core/30"
+            style={{ boxShadow: "inset 0 -1px 0 rgba(255,255,255,0.06)" }}
+          />
+        </>
+      )}
+
+      {/* LAYER 3 — metadata */}
+      <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between p-2.5">
+        <span className="flex items-center gap-1 rounded-full border border-white/15 bg-black/55 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-pearl backdrop-blur-md">
           <Icon className="h-2.5 w-2.5" />
           {cat?.label ?? album.album_type}
         </span>
-        <span className="grid h-6 w-6 place-items-center rounded-full border border-white/15 bg-black/45 text-pearl backdrop-blur">
-          {album.is_public ? <Globe2 className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+        <span className="grid h-6 w-6 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-md">
+          {album.is_public ? <Globe2 className="h-3 w-3" /> : <Lock className="h-3 w-3 text-amber-300" />}
         </span>
       </div>
 
-      {/* bottom meta (only over photo covers — DynamicCover already has title) */}
       {album.cover_url && (
-        <div className="absolute inset-x-0 bottom-0 p-3">
-          <h3 className="line-clamp-1 font-display text-sm font-bold text-pearl drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
+        <div className="absolute inset-x-0 bottom-0 z-10 p-3">
+          <h3
+            className="line-clamp-2 font-display text-sm font-bold leading-tight text-pearl"
+            style={{ textShadow: "0 2px 10px rgba(0,0,0,0.65), 0 1px 2px rgba(0,0,0,0.85)" }}
+          >
             {album.title}
           </h3>
-          <p className="mt-0.5 text-[10px] uppercase tracking-[0.18em] text-mist">
+          <p
+            className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-pearl/85"
+            style={{ textShadow: "0 1px 4px rgba(0,0,0,0.7)" }}
+          >
             {new Date(album.created_at).toLocaleDateString(undefined, {
               month: "short",
               day: "numeric",
             })}
             {album.sport && <span className="ml-1.5 text-emerald-glow">· {album.sport}</span>}
+            {typeof album.item_count === "number" && album.item_count > 0 && (
+              <span className="ml-1.5 text-mist">· {album.item_count}</span>
+            )}
           </p>
         </div>
       )}
 
-      {/* gold prestige glint on achievement / tournament */}
+      {/* metallic gold reflection on prestige albums */}
       {(album.album_type === "achievement" || album.album_type === "tournament") && (
         <div
           aria-hidden
-          className="pointer-events-none absolute -inset-px rounded-3xl"
+          className="pointer-events-none absolute -inset-px rounded-[28px] opacity-80"
           style={{
             background:
-              "linear-gradient(135deg, transparent 35%, rgba(250,204,21,0.18) 50%, transparent 65%)",
+              "linear-gradient(135deg, transparent 30%, rgba(250,204,21,0.22) 48%, rgba(255,255,255,0.08) 52%, transparent 70%)",
             mixBlendMode: "screen",
           }}
         />
@@ -404,6 +441,7 @@ function AlbumCard({
     </motion.button>
   );
 }
+
 
 function PremiumEmptyState({ onCreate }: { onCreate: () => void }) {
   return (

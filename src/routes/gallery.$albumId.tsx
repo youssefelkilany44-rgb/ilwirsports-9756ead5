@@ -388,37 +388,67 @@ function AlbumPage() {
         )}
 
         {items && filtered.length > 0 && (
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
             {filtered.map((it, i) => (
               <button
                 key={it.id}
                 onClick={() => setLightbox(i)}
-                className="group relative aspect-square overflow-hidden rounded-md bg-card"
-                aria-label="Open media"
+                className="group relative aspect-square overflow-hidden rounded-xl bg-card ring-1 ring-inset ring-white/5 shadow-[0_8px_24px_-16px_rgba(0,0,0,0.7)] transition active:scale-[0.98] transform-gpu"
+                aria-label={it.is_video ? "Open video" : "Open photo"}
               >
                 {it.is_video ? (
                   <>
-                    <video src={it.url} className="h-full w-full object-cover" muted preload="metadata" />
-                    <div className="absolute inset-0 grid place-items-center bg-black/30">
-                      <div className="grid h-9 w-9 place-items-center rounded-full bg-white/85 text-onyx">
-                        <Play className="h-4 w-4" />
+                    <video
+                      src={it.url}
+                      className="h-full w-full object-cover object-center"
+                      muted
+                      playsInline
+                      preload="metadata"
+                    />
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25"
+                    />
+                    <div className="pointer-events-none absolute inset-0 grid place-items-center">
+                      <div className="grid h-10 w-10 place-items-center rounded-full bg-white/90 text-onyx shadow-[0_6px_20px_-6px_rgba(0,0,0,0.5)] transition group-hover:scale-105">
+                        <Play className="h-4 w-4 translate-x-[1px]" />
                       </div>
                     </div>
+                    <span className="pointer-events-none absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/60 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-pearl backdrop-blur">
+                      <Video className="h-2.5 w-2.5 text-gold-core" />
+                      Video
+                    </span>
                   </>
                 ) : (
-                  <SmartImage
-                    src={it.url}
-                    alt={it.caption ?? ""}
-                    width={240}
-                    sizes="(max-width: 640px) 33vw, 240px"
-                    surface="gallery-grid"
-                    className="h-full w-full object-cover transition group-hover:scale-[1.04]"
-                  />
+                  <>
+                    <SmartImage
+                      src={it.url}
+                      alt={it.caption ?? ""}
+                      width={320}
+                      sizes="(max-width: 640px) 33vw, 240px"
+                      surface="gallery-grid"
+                      className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.06]"
+                    />
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                      style={{
+                        background:
+                          "linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 60%)",
+                      }}
+                    />
+                  </>
                 )}
+                {/* emerald edge on hover */}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-emerald-core/0 transition-[--tw-ring-color] duration-300 group-hover:ring-emerald-core/40"
+                />
               </button>
             ))}
           </div>
         )}
+
       </div>
 
       {lightbox !== null && (
