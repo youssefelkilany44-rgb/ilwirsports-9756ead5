@@ -604,6 +604,82 @@ export function ReminderCompanionCard({
           </AnimatePresence>
         </div>
 
+        {/* ===== Reminder preview ===== */}
+        <div className="mt-5 rounded-2xl border border-emerald-glow/25 bg-gradient-to-br from-emerald-core/10 via-background/40 to-gold/5 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Bell className="h-3.5 w-3.5 text-emerald-glow" />
+              <span className="font-display text-[10px] uppercase tracking-[0.28em] text-mist">
+                Preview · what will land
+              </span>
+            </div>
+            <span className="text-[10px] uppercase tracking-[0.22em] text-mist/80">
+              {isInactive ? "Softened (inactive)" : activePersonality.label}
+            </span>
+          </div>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${personality}-${isInactive ? "soft" : "live"}`}
+              initial={reduced ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reduced ? 0 : 0.3 }}
+              className="mt-3 rounded-xl border border-border/60 bg-background/70 p-3 shadow-depth-1"
+            >
+              <p className="font-display text-sm font-bold text-pearl">{previewCopy.title}</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-mist">{previewCopy.body}</p>
+            </motion.div>
+          </AnimatePresence>
+          <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-mist">
+            <span className="uppercase tracking-[0.18em] text-mist/70">Next scheduled</span>
+            <span className="font-mono text-pearl">
+              {!enabled
+                ? "Paused"
+                : (mounted && nextReminder ? nextReminder.dateStr : "—")}
+            </span>
+          </div>
+        </div>
+
+        {/* ===== Audit log ===== */}
+        <div className="mt-4 rounded-2xl border border-border/70 bg-background/30">
+          <button
+            type="button"
+            onClick={() => setAuditOpen((o) => !o)}
+            aria-expanded={auditOpen}
+            className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
+          >
+            <span className="flex items-center gap-2 font-display text-[11px] uppercase tracking-[0.24em] text-mist">
+              <History className="h-3.5 w-3.5" /> Notifications history
+            </span>
+            <motion.span
+              animate={{ rotate: auditOpen ? 180 : 0 }}
+              transition={{ duration: reduced ? 0 : 0.2 }}
+              className="text-mist"
+            >
+              <ChevronDown className="h-4 w-4" />
+            </motion.span>
+          </button>
+          <AnimatePresence initial={false}>
+            {auditOpen && (
+              <motion.div
+                key="audit"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: reduced ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="border-t border-border/70 p-3">
+                  <AuditList
+                    loading={auditQuery.isLoading}
+                    events={(auditQuery.data as any)?.events ?? []}
+                  />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+
         {/* ===== Save ===== */}
         <button
           onClick={() => save.mutate()}
