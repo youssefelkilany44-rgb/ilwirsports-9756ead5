@@ -82,7 +82,7 @@ export function DiscoveryPrefsSheet({
 
   const [favorites, setFavorites] = useState<string[]>([]);
   const [skill, setSkill] = useState<string>("any");
-  const [distance, setDistance] = useState<number>(10);
+  const [distance, setDistance] = useState<number>(15);
   const [bands, setBands] = useState<string[]>(["evening"]);
   const [barakah, setBarakah] = useState<boolean>(false);
   const [confirmingReset, setConfirmingReset] = useState(false);
