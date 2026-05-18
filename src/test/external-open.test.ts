@@ -8,6 +8,7 @@ import {
   detectWhatsAppPlatform,
   openExternal,
   openWhatsAppShare,
+  reserveExternalWindow,
   whatsappNativeUrl,
   whatsappShareUrl,
   whatsappWaMeUrl,
@@ -112,6 +113,26 @@ describe("whatsappShareUrl", () => {
 
 describe("openWhatsAppShare blocked-fallback toast", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it("uses a user-gesture reserved tab for desktop instead of late anchor fallback", async () => {
+    const reserved = { location: { href: "about:blank" }, opener: window } as unknown as Window;
+    window.open = vi.fn(() => reserved) as unknown as typeof window.open;
+
+    const result = await openWhatsAppShare("hi", { platform: "desktop", externalWindow: reserved });
+
+    expect(result).toEqual({ ok: true, method: "window_open" });
+    expect(reserved.location.href).toBe(whatsappWebUrl("hi"));
+    expect(window.open).not.toHaveBeenCalledWith(whatsappWebUrl("hi"), "_blank", expect.anything());
+  });
+
+  it("reserves a real blank tab synchronously for async poster generation", () => {
+    const reserved = { location: { href: "about:blank" }, opener: window } as unknown as Window;
+    window.open = vi.fn(() => reserved) as unknown as typeof window.open;
+
+    expect(reserveExternalWindow("test_reserve")).toBe(reserved);
+    expect(window.open).toHaveBeenCalledWith("about:blank", "_blank");
+    expect((reserved as unknown as { opener: Window | null }).opener).toBe(null);
+  });
 
   it("shows a toast with manual copy action when every open strategy is blocked", async () => {
     window.open = vi.fn(() => null) as unknown as typeof window.open;

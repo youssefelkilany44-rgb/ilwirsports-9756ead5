@@ -34,7 +34,7 @@ import {
   type PlayerShareChannel,
 } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
-import { openWhatsAppShare } from "@/lib/external-open";
+import { detectWhatsAppPlatform, openWhatsAppShare, reserveExternalWindow } from "@/lib/external-open";
 
 type SessionLite = {
   id: string;
@@ -314,6 +314,7 @@ export function PlayerShareSheet({
   }
 
   async function handleWhatsApp() {
+    const externalWindow = detectWhatsAppPlatform() === "desktop" ? reserveExternalWindow("player_share_sheet") : null;
     setSharingWhatsApp(true);
     toast.message("Preparing your ILWIR premium share ⚡");
     try {
@@ -337,6 +338,7 @@ export function PlayerShareSheet({
         context: "player_share_sheet",
         title: session.title,
         files: [file],
+        externalWindow,
       });
     } finally {
       setSharingWhatsApp(false);

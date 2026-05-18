@@ -29,6 +29,7 @@ type WhatsAppShareOptions = {
   title?: string;
   files?: File[];
   platform?: WhatsAppPlatform;
+  externalWindow?: Window | null;
 };
 
 type OpenExternalOptions = {
@@ -53,6 +54,24 @@ export function isEmbeddedPreviewContext(): boolean {
     return window.self !== window.top;
   } catch {
     return true;
+  }
+}
+
+export function reserveExternalWindow(context = "whatsapp"): Window | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const w = window.open("about:blank", "_blank");
+    if (w) {
+      try {
+        w.opener = null;
+      } catch {
+        /* ignore */
+      }
+      track("external_open_reserved", { context, method: "window_open" });
+    }
+    return w;
+  } catch {
+    return null;
   }
 }
 
@@ -186,6 +205,26 @@ export async function openWhatsAppShare(
   const embedded = isEmbeddedPreviewContext();
   track("whatsapp_share_flow", { stage: "start", context, platform, hadFiles, embedded });
 
+  const useReservedWindow = (url: string, kind: string): OpenExternalResult | null => {
+    if (!opts.externalWindow) return null;
+    try {
+      opts.externalWindow.location.href = url;
+      track("whatsapp_share_flow", {
+        stage: "opened",
+        context,
+        platform,
+        kind,
+        method: "window_open",
+        hadFiles,
+        embedded,
+        reserved: true,
+      });
+      return { ok: true, method: "window_open" };
+    } catch {
+      return null;
+    }
+  };
+
   const attempt = (url: string, kind: string, methods: LaunchMethod[], allowTopNavigation = false) => {
     track("whatsapp_share_flow", { stage: "attempt", context, platform, kind, hadFiles, embedded, methods });
     const result = openExternal(url, {
@@ -207,10 +246,15 @@ export async function openWhatsAppShare(
 
   if (platform === "desktop") {
     const desktopUrl = whatsappWebUrl(text);
+    const reservedResult = useReservedWindow(desktopUrl, "whatsapp_web");
+    if (reservedResult?.ok) {
+      toast.success("WhatsApp opened in new tab");
+      return reservedResult;
+    }
     const result = attempt(
       desktopUrl,
       "whatsapp_web",
-      embedded ? ["window_top", "window_open", "anchor"] : ["window_open", "anchor"],
+      embedded ? ["window_top"] : ["window_open"],
       embedded,
     );
     if (result.ok) {
