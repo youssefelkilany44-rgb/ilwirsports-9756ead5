@@ -31,6 +31,24 @@ const SPONSORS = ["ILWIR Sports", "Little Egypt Shop"];
 function pick<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
+/**
+ * Deterministic picker: same (seed, array) always returns the same element.
+ * Used so the share poster renders byte-stable per session+mood and visual
+ * diff CI can hash output across builds without flakes.
+ */
+function pickDet<T>(arr: T[], seed: number): T {
+  if (arr.length === 0) throw new Error("pickDet: empty array");
+  return arr[Math.abs(seed) % arr.length];
+}
+/* Cheap stable string hash → 32-bit unsigned int. */
+function hashString(s: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
 
 /* Sport-aware atmosphere: palette + tagline pool + mood key.
  *   football  → STADIUM   (deep emerald field glow + spotlight pillars)
