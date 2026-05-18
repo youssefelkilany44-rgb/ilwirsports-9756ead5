@@ -51,7 +51,12 @@ export function detectWhatsAppPlatform(
 export function isEmbeddedPreviewContext(): boolean {
   if (typeof window === "undefined") return false;
   try {
-    return window.self !== window.top;
+    const host = window.location?.hostname ?? "";
+    const lovablePreviewHost =
+      host === "localhost"
+        ? false
+        : host.includes("lovableproject.com") || host.startsWith("id-preview--") || host.includes("-dev.lovable.app");
+    return window.self !== window.top || lovablePreviewHost;
   } catch {
     return true;
   }
@@ -59,6 +64,10 @@ export function isEmbeddedPreviewContext(): boolean {
 
 export function reserveExternalWindow(context = "whatsapp"): Window | null {
   if (typeof window === "undefined") return null;
+  if (isEmbeddedPreviewContext()) {
+    track("external_open_reserved", { context, method: "suppressed_embedded" });
+    return null;
+  }
   try {
     const w = window.open("about:blank", "_blank");
     if (w) {
@@ -190,10 +199,10 @@ async function tryNavigatorShare(
 
 /**
  * Launch WhatsApp externally only. ILWIR prepares content; the browser/OS owns
- * the destination. Desktop opens a real WhatsApp Web tab. Mobile uses the
- * native whatsapp:// protocol first, then wa.me. In embedded preview/webview
- * contexts, HTTPS fallbacks may break out via window.top so WhatsApp never
- * renders inside an iframe/modal/app shell.
+ * the destination. Desktop may open a real WhatsApp Web tab only in a normal
+ * top-level browser. Embedded preview/webview contexts must never attempt
+ * web.whatsapp.com because it renders inside the container and is blocked.
+ * Mobile uses the native whatsapp:// protocol first, then wa.me.
  */
 export async function openWhatsAppShare(
   text: string,
@@ -262,6 +271,29 @@ export async function openWhatsAppShare(
     });
     return result;
   };
+
+  if (platform === "desktop" && embedded) {
+    track("whatsapp_share_flow", {
+      stage: "embedded_web_suppressed",
+      context,
+      platform,
+      hadFiles,
+      embedded,
+    });
+
+    const nativeShare = await tryNavigatorShare(text, { context, title: opts.title, files: opts.files, platform });
+    if (nativeShare.ok) return nativeShare;
+
+    const nativeResult = attempt(
+      whatsappNativeUrl(text),
+      "whatsapp_native_desktop_embedded",
+      ["window_top"],
+      true,
+    );
+    if (nativeResult.ok) return nativeResult;
+
+    return blockedWhatsAppFallback(text, null, context, platform, opts.files);
+  }
 
   if (platform === "desktop") {
     const desktopUrl = whatsappWebUrl(text);
@@ -335,7 +367,7 @@ export async function openWhatsAppShare(
 
 function blockedWhatsAppFallback(
   text: string,
-  finalUrl: string,
+  finalUrl: string | null,
   context: string,
   platform: WhatsAppPlatform,
   files?: File[],
@@ -344,9 +376,9 @@ function blockedWhatsAppFallback(
   downloadWhatsAppFiles(files);
   track("whatsapp_share_flow", { stage: "blocked", context, platform, finalUrl });
   toast.error("WhatsApp couldn't open here", {
-    description: `Copy/paste manually: ${finalUrl}`,
+    description: finalUrl ? `Copy/paste manually: ${finalUrl}` : "Caption copied — paste it into WhatsApp manually.",
     action: {
-      label: "Copy link",
+      label: finalUrl ? "Copy link" : "Copy caption",
       onClick: () => {
         copyWhatsAppText(text, finalUrl);
       },
@@ -356,8 +388,8 @@ function blockedWhatsAppFallback(
   return { ok: false, method: "blocked" };
 }
 
-function copyWhatsAppText(text: string, finalUrl: string) {
-  const manualText = `${text}\n\n${finalUrl}`;
+function copyWhatsAppText(text: string, finalUrl: string | null) {
+  const manualText = finalUrl ? `${text}\n\n${finalUrl}` : text;
   try {
     void navigator.clipboard?.writeText(manualText);
   } catch {

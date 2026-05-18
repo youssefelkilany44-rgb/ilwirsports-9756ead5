@@ -112,7 +112,10 @@ describe("whatsappShareUrl", () => {
 });
 
 describe("openWhatsAppShare blocked-fallback toast", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(window, "top", { configurable: true, get: () => window });
+  });
 
   it("uses a user-gesture reserved tab for desktop instead of late anchor fallback", async () => {
     const reserved = { location: { href: "about:blank" }, opener: window } as unknown as Window;
@@ -134,7 +137,7 @@ describe("openWhatsAppShare blocked-fallback toast", () => {
     expect((reserved as unknown as { opener: Window | null }).opener).toBe(null);
   });
 
-  it("shows a toast with manual copy action when every open strategy is blocked", async () => {
+  it("embedded desktop blocks WhatsApp Web entirely and falls back to copied caption", async () => {
     window.open = vi.fn(() => null) as unknown as typeof window.open;
     vi.spyOn(document, "createElement").mockImplementation(() => {
       throw new Error("anchor blocked");
@@ -156,11 +159,12 @@ describe("openWhatsAppShare blocked-fallback toast", () => {
     expect(toast.error).toHaveBeenCalledWith(
       "WhatsApp couldn't open here",
       expect.objectContaining({
-        description: expect.stringContaining(whatsappWebUrl("hi")),
-        action: expect.objectContaining({ label: "Copy link" }),
+        description: "Caption copied — paste it into WhatsApp manually.",
+        action: expect.objectContaining({ label: "Copy caption" }),
       }),
     );
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(whatsappWebUrl("hi")));
+    expect(window.open).not.toHaveBeenCalledWith(whatsappWebUrl("hi"), expect.anything(), expect.anything());
+    expect(writeText).toHaveBeenCalledWith("hi");
   });
 
   it("does NOT toast when window.open succeeds", async () => {
