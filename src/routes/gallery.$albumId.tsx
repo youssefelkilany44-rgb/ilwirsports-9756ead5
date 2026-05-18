@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2, Camera, Video } from "lucide-react";
+import { requestCameraAccess } from "@/lib/camera-permission";
 import { validateMedia } from "@/lib/media-validation";
 import {
   getAlbum,
@@ -190,7 +191,10 @@ function AlbumPage() {
           <h1 className="line-clamp-1 max-w-[55%] font-display text-base font-bold text-pearl">{album?.title ?? "Album"}</h1>
           <div className="flex items-center gap-1.5">
             <button
-              onClick={() => photoCaptureRef.current?.click()}
+              onClick={async () => {
+                const ok = await requestCameraAccess();
+                if (ok) photoCaptureRef.current?.click();
+              }}
               disabled={uploading}
               className="grid h-9 w-9 place-items-center rounded-full border border-emerald-core/40 bg-card/60 text-emerald-glow disabled:opacity-50"
               aria-label="Capture photo"
@@ -199,7 +203,10 @@ function AlbumPage() {
               <Camera className="h-4 w-4" />
             </button>
             <button
-              onClick={() => videoCaptureRef.current?.click()}
+              onClick={async () => {
+                const ok = await requestCameraAccess();
+                if (ok) videoCaptureRef.current?.click();
+              }}
               disabled={uploading}
               className="grid h-9 w-9 place-items-center rounded-full border border-gold-core/40 bg-card/60 text-gold-core disabled:opacity-50"
               aria-label="Capture video"
