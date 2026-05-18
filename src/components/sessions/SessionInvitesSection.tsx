@@ -1019,7 +1019,7 @@ export function SessionInvitesSection({
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <p className="truncate text-[12.5px] font-bold text-pearl">
                           {isLink
                             ? `Link · ${String(inv.token).slice(0, 10)}…`
@@ -1028,10 +1028,27 @@ export function SessionInvitesSection({
                               "Invited player"}
                         </p>
                         <StateBadge state={state} expiringSoon={expiringSoon} />
+                        {isActive && (inv.used_count ?? 0) >= 5 && (
+                          <PerfChip tone="rose" icon={Flame} label="Hot" tip="5+ joins through this invite." />
+                        )}
+                        {isActive && (inv.used_count ?? 0) >= 2 && (inv.used_count ?? 0) < 5 && (
+                          <PerfChip tone="gold" icon={TrendingUp} label="Trending" tip="Multiple joins recently." />
+                        )}
+                        {isActive && (() => {
+                          const cap = session?.capacity ?? null;
+                          const jc = session?.joined_count ?? null;
+                          const sl = cap != null && jc != null ? Math.max(0, cap - jc) : null;
+                          return sl != null && sl > 0 && sl <= 2 ? (
+                            <PerfChip tone="emerald" icon={Zap} label={`Last ${sl}`} tip="Almost no spots left in this session." />
+                          ) : null;
+                        })()}
+                        {!isLink && (
+                          <PerfChip tone="mist" icon={EyeOff} label="Private" tip="Direct invite to a specific player." />
+                        )}
                       </div>
 
                       <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] uppercase tracking-[0.14em] text-mist">
-                        <span className="inline-flex items-center gap-1">
+                        <span className="inline-flex items-center gap-1" title="Players who joined using this invite">
                           <Activity className="h-2.5 w-2.5" />
                           {inv.used_count ?? 0} join{(inv.used_count ?? 0) === 1 ? "" : "s"}
                         </span>
@@ -1040,6 +1057,7 @@ export function SessionInvitesSection({
                             className={`inline-flex items-center gap-1 ${
                               expiringSoon ? "text-gold" : ""
                             }`}
+                            title="Time remaining before this invite expires"
                           >
                             <Clock className="h-2.5 w-2.5" />
                             {expMs > 0 ? formatCountdown(expMs) : "expired"}
@@ -1049,6 +1067,16 @@ export function SessionInvitesSection({
                           <span className="text-emerald-glow/80">No expiry</span>
                         )}
                       </div>
+
+                      {(() => {
+                        const line = communityLine(inv.used_count ?? 0, isActive);
+                        if (!line) return null;
+                        return (
+                          <p className="mt-1.5 text-[10.5px] font-medium text-emerald-glow/80">
+                            {line}
+                          </p>
+                        );
+                      })()}
                     </div>
 
                     {isLink && inv.token && (
