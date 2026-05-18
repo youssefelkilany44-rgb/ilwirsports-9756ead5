@@ -27,6 +27,7 @@ import { PlayerCard } from "@/components/profile/PlayerCard";
 import { MvpHistorySection } from "@/components/profile/MvpHistorySection";
 import { CompletionRing } from "@/components/profile/CompletionRing";
 import { XpFlyUpLayer, type XpBurst } from "@/components/profile/XpFlyUp";
+import { ReminderCompanionCard } from "@/components/profile/ReminderCompanionCard";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined:   { label: "Joined a session", icon: Calendar, tone: "emerald" },
@@ -123,8 +124,37 @@ function ProfilePage() {
     staleTime: 60_000,
   });
 
+  // Share completions cache with AiPlanCard (same queryKey) so the Companion
+  // can derive its insight chip from real weekly progress without a re-fetch.
+  const fetchPlanCompletions = useServerFn(getPlanCompletions);
+  const fetchPlan = useServerFn(getAiIdentityPlan);
+  const planQ = useQuery({
+    queryKey: ["ai-plan", user?.id],
+    queryFn: () => fetchPlan({}),
+    enabled: !!user,
+    staleTime: 1000 * 60 * 60,
+    refetchOnWindowFocus: false,
+  });
+  const completionsQ = useQuery({
+    queryKey: ["plan-completions", user?.id],
+    queryFn: () => fetchPlanCompletions({}),
+    enabled: !!user,
+    staleTime: 30_000,
+  });
+  const weeklyProgress = useMemo(() => {
+    const plan = (planQ.data as any)?.plan;
+    if (!plan) return null;
+    const sport = (plan.sport ?? []) as Array<{ title: string }>;
+    const deen = (plan.deen ?? []) as Array<{ title: string }>;
+    const total = sport.length + deen.length;
+    if (total === 0) return null;
+    const items = (completionsQ.data as any)?.items ?? [];
+    const done = items.length;
+    return { done, total };
+  }, [planQ.data, completionsQ.data]);
+
   return (
-    <div className="pb-12">
+    <div className="pb-[calc(env(safe-area-inset-bottom)+6rem)]">
       {/* ============ Identity Hero ============ */}
       <section className="relative px-5 pt-5">
         {/* ambient aura */}
@@ -376,8 +406,8 @@ function ProfilePage() {
       {/* ============ XP Activity Feed ============ */}
       <XpActivityFeed />
 
-      {/* ============ Reminder Settings ============ */}
-      <ReminderSettingsCard profile={profile ?? null} />
+      {/* ============ ILWIR Companion (reminders) ============ */}
+      <ReminderCompanionCard profile={profile ?? null} weeklyProgress={weeklyProgress} />
 
       {/* ============ Legal acceptance ============ */}
       <LegalAcceptanceCard profile={profile ?? null} />
@@ -549,6 +579,29 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
     return "Momentum is building. No rush, just presence.";
   }, [doneItems, totalItems, milestoneUnlocked]);
 
+  // Live "Next AI Surge unlocks in Xd Yh" countdown — days+hours, ticks
+  // every minute. Always renders the label; the button is disabled while
+  // `planLocked` is true, so users see exactly when the next plan opens.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const refreshCountdown = useMemo(() => {
+    const next = (data as any)?.nextRefreshAt as string | undefined;
+    if (!next) return null;
+    const t = Date.parse(next);
+    if (Number.isNaN(t)) return null;
+    const diff = t - now;
+    if (diff <= 0) return null;
+    const totalMins = Math.floor(diff / 60_000);
+    const days = Math.floor(totalMins / 1440);
+    const hrs = Math.floor((totalMins % 1440) / 60);
+    if (days > 0) return `${days}d ${hrs}h`;
+    const mins = totalMins % 60;
+    return hrs >= 1 ? `${hrs}h ${mins}m` : `${mins}m`;
+  }, [data, now]);
+
   const onMissionClick = (
     e: React.MouseEvent<HTMLButtonElement>,
     category: "sport" | "deen",
@@ -580,19 +633,37 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
           onClick={() => {
             if (planLocked) {
               toast("Your plan is set for the week.", {
-                description: "A fresh plan unlocks at the start of next week. Use this one with full presence.",
+                description: refreshCountdown
+                  ? `Next AI Surge unlocks in ${refreshCountdown}. Use this one with full presence.`
+                  : "A fresh plan unlocks at the start of next week.",
               });
               return;
             }
             refetch();
           }}
           disabled={isFetching || planLocked || capped}
-          title={planLocked ? "New plan unlocks next week" : capped ? "Monthly plan limit reached" : "Refresh plan"}
-          className="flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/25 disabled:opacity-50"
-          aria-label="Refresh plan"
+          title={
+            planLocked
+              ? refreshCountdown
+                ? `Next AI Surge unlocks in ${refreshCountdown}`
+                : "New plan unlocks next week"
+              : capped
+                ? "Monthly plan limit reached"
+                : "Refresh plan"
+          }
+          className="flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/25 disabled:opacity-60"
+          aria-label={planLocked && refreshCountdown ? `Next AI Surge unlocks in ${refreshCountdown}` : "Refresh plan"}
         >
-          {isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          {isFetching ? "Refreshing" : planLocked ? "Locked" : "Refresh plan"}
+          {isFetching
+            ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            : <RefreshCw className="h-3.5 w-3.5" />}
+          {isFetching
+            ? "Refreshing"
+            : planLocked
+              ? (refreshCountdown ? `Unlocks in ${refreshCountdown}` : "Locked")
+              : capped
+                ? "Capped"
+                : "Refresh plan"}
         </button>
       </div>
 
