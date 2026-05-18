@@ -565,6 +565,23 @@ function CreateAlbumSheet({
     });
   };
 
+  const moveFile = (from: number, dir: -1 | 1) => {
+    const to = from + dir;
+    if (to < 0 || to >= files.length) return;
+    setFiles((prev) => {
+      const next = prev.slice();
+      const [m] = next.splice(from, 1);
+      next.splice(to, 0, m);
+      return next;
+    });
+    setPreviews((prev) => {
+      const next = prev.slice();
+      const [m] = next.splice(from, 1);
+      next.splice(to, 0, m);
+      return next;
+    });
+  };
+
   // Cleanup object URLs on unmount
   useEffect(() => {
     return () => {
@@ -573,10 +590,11 @@ function CreateAlbumSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-    setCreating(true);
+  const submit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!title.trim() || creating) return;
+    setErrMsg(null);
+    setPhase("creating");
     try {
       const a = await createAlbum({
         title,
@@ -591,7 +609,6 @@ function CreateAlbumSheet({
         album_id: a.id,
         album_type: a.album_type,
         visibility: a.visibility,
-
         has_session: Boolean(a.session_id),
         has_club: Boolean(a.club_id),
         has_sport: Boolean(a.sport),
@@ -599,18 +616,25 @@ function CreateAlbumSheet({
       });
 
       if (files.length) {
+        setPhase("uploading");
         await uploadItems(a.id, files, {
-          onProgress: (done, total) =>
-            setUploadPct(Math.round((done / Math.max(total, 1)) * 100)),
+          onProgress: (done, total) => {
+            const pct = Math.round((done / Math.max(total, 1)) * 100);
+            setUploadPct(pct);
+            if (pct >= 100) setPhase("processing");
+          },
         });
       }
 
-      setSuccess(true);
+      setPhase("success");
+      haptic([18, 30, 18]);
       toast.success(files.length ? "Memory secured ✨" : "Memory album created");
-      setTimeout(() => onCreated(a), 650);
+      setTimeout(() => onCreated(a), 720);
     } catch (err) {
-      toast.error((err as Error).message);
-      setCreating(false);
+      const msg = (err as Error).message ?? "Something went wrong";
+      setErrMsg(msg);
+      setPhase("error");
+      toast.error(msg);
     }
   };
 
@@ -618,6 +642,18 @@ function CreateAlbumSheet({
   const VisIcon = VIS_COPY[visibility].icon;
   const circumference = 2 * Math.PI * 22;
   const dash = circumference * (uploadPct / 100);
+  const clipCount = files.filter((f) => f.type.startsWith("video/")).length;
+  const photoCount = files.length - clipCount;
+  const summary = files.length
+    ? [
+        `${files.length} ${files.length === 1 ? "memory" : "memories"} added`,
+        clipCount ? `${clipCount} ${clipCount === 1 ? "clip" : "clips"}` : null,
+        sport || null,
+      ]
+        .filter(Boolean)
+        .join(" • ")
+    : null;
+
 
   return (
     <div
