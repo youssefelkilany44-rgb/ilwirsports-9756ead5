@@ -161,7 +161,7 @@ export function LiveNearYou({
 
   const geo = lat != null && lng != null ? { lat, lng } : null;
   const cityLabel = city ?? area ?? "your area";
-  const radiusKm = preferredDistanceKm ?? 8;
+  const radiusKm = preferredDistanceKm ?? 15;
 
   const facts = React.useMemo(
     () => computeFacts(sessions, joinedCounts, geo, radiusKm, new Date()),
@@ -361,6 +361,9 @@ export function LiveNearYou({
             </p>
             <p className="mt-0.5 font-display text-[17px] font-bold leading-tight text-pearl">
               {headline}
+            </p>
+            <p className="mt-1 text-[11px] leading-snug text-mist">
+              Showing live sessions within {radiusKm} km of your location
             </p>
           </div>
         </div>
