@@ -59,6 +59,7 @@ import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionA
 import { AccessTimeline } from "@/components/sessions/AccessTimeline";
 import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
 import { SessionMvpBanner } from "@/components/sessions/SessionMvpBanner";
+import { SessionDetailSkeleton } from "@/components/sessions/SessionDetailSkeleton";
 
 import { CinematicPaymentStage } from "@/components/sessions/CinematicPaymentStage";
 import { AwaitingApprovalCard } from "@/components/sessions/AwaitingApprovalCard";
