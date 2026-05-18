@@ -4,6 +4,14 @@ import { compressImage } from "@/lib/image-compress";
 
 const BUCKET = "gallery-media";
 
+export type AlbumType =
+  | "session"
+  | "tournament"
+  | "club"
+  | "brotherhood"
+  | "achievement"
+  | "deen";
+
 export type Album = {
   id: string;
   title: string;
@@ -13,6 +21,9 @@ export type Album = {
   session_id: string | null;
   sponsor_id: string | null;
   is_public: boolean;
+  album_type: AlbumType;
+  sport: string | null;
+  cover_seed: string | null;
   created_by: string;
   created_at: string;
   item_count?: number;
