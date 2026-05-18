@@ -264,6 +264,14 @@ export function ShareSheet({
   const [previewOpen, setPreviewOpen] = useState(false);
   const posterPromiseRef = useRef<Promise<Blob> | null>(null);
   const posterBlobRef = useRef<Blob | null>(null);
+  const whatsappCaption = useMemo(
+    () => buildWhatsAppCaption(session, url, {
+      state,
+      isHost,
+      posterAttached: !!posterBlobRef.current,
+    }),
+    [session, url, state, isHost],
+  );
 
   useEffect(() => {
     posterPromiseRef.current = renderPoster(session, url, joinedCount);
@@ -345,13 +353,7 @@ export function ShareSheet({
   };
 
   const handleWhatsApp = () => {
-    const caption = buildWhatsAppCaption(session, url, {
-      state,
-      isHost,
-      posterAttached: !!posterBlobRef.current,
-    });
-
-    openWhatsAppShare(caption, { context: "share_sheet", title: session.title });
+    openWhatsAppShare(whatsappCaption, { context: "share_sheet", title: session.title });
 
     void (posterPromiseRef.current ?? renderPoster(session, url, joinedCount))
       .then((blob) => { posterBlobRef.current = blob; })
