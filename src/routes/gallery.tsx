@@ -619,17 +619,32 @@ function CreateAlbumSheet({
       onClick={onClose}
     >
       <motion.form
-        initial={{ y: 40, opacity: 0 }}
+        initial={{ y: 24, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ type: "spring", stiffness: 320, damping: 32 }}
+        transition={{ type: "spring", stiffness: 360, damping: 34, mass: 0.7 }}
         onSubmit={submit}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[94vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-border bg-onyx p-5 shadow-elegant sm:rounded-3xl"
-        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1.25rem)" }}
+        className="w-full max-w-md overflow-y-auto rounded-t-[28px] border border-border bg-onyx p-5 shadow-elegant transform-gpu will-change-transform [contain:layout_paint] sm:rounded-3xl"
+        style={{
+          // Keyboard-safe + safe-area: cap height to the visible viewport and
+          // pad bottom so the submit button never hides under the OS keyboard.
+          maxHeight: "calc(100dvh - var(--kb-inset, 0px) - 16px)",
+          paddingBottom: "calc(env(safe-area-inset-bottom) + var(--kb-inset, 0px) + 1.25rem)",
+        }}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
+        {suggestion?.session && (
+          <div className="mb-3 flex items-center gap-2 rounded-2xl border border-emerald-core/40 bg-emerald-core/10 px-3 py-2 text-[11px] text-emerald-glow">
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <span className="line-clamp-2">
+              Session just wrapped — we&apos;ve prefilled a memory from{" "}
+              <span className="font-semibold text-pearl">{suggestion.session.title}</span>.
+            </span>
+          </div>
+        )}
         <h2 className="font-display text-lg font-bold text-pearl">New memory</h2>
         <p className="text-xs text-mist">{TYPE_TAGLINE[type]}</p>
+
 
         {/* ── Premium upload hero ─────────────────────────── */}
         <div className="relative mt-4">
