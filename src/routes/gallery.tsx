@@ -492,19 +492,24 @@ const VIS_COPY: Record<Visibility, { label: string; help: string; icon: React.El
 };
 
 function CreateAlbumSheet({
+  suggestion,
   onClose,
   onCreated,
 }: {
+  suggestion: MemorySuggestion | null;
   onClose: () => void;
   onCreated: (a: Album) => void;
 }) {
-  const [title, setTitle] = useState("");
+  useKeyboardInset();
+  const [title, setTitle] = useState(suggestion?.suggestedTitle ?? "");
   const [desc, setDesc] = useState("");
-  const [type, setType] = useState<AlbumType>("session");
-  const [sport, setSport] = useState("");
-  const [sessionId, setSessionId] = useState<string | "">("");
-  const [clubId, setClubId] = useState<string | "">("");
-  const [visibility, setVisibility] = useState<Visibility>("public");
+  const [type, setType] = useState<AlbumType>(suggestion?.session ? "session" : "session");
+  const [sport, setSport] = useState(suggestion?.sport ?? "");
+  const [sessionId, setSessionId] = useState<string | "">(suggestion?.session?.id ?? "");
+  const [clubId, setClubId] = useState<string | "">(suggestion?.session?.club_id ?? "");
+  const [visibility, setVisibility] = useState<AlbumVisibility>(
+    suggestion?.session ? "session_only" : "public",
+  );
   const [creating, setCreating] = useState(false);
   const [sessions, setSessions] = useState<LinkOption[]>([]);
   const [clubs, setClubs] = useState<LinkOption[]>([]);
@@ -513,25 +518,27 @@ function CreateAlbumSheet({
   const [dragOver, setDragOver] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
   const [success, setSuccess] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     listMyRecentSessions().then(setSessions).catch(() => {});
     listMyClubs().then(setClubs).catch(() => {});
   }, []);
 
-  // Build dynamic visibility options based on linking
-  const visOptions: Visibility[] = useMemo(() => {
-    const out: Visibility[] = [];
+  // Build dynamic visibility options based on linking (auto-removes invalid combos).
+  const visOptions: AlbumVisibility[] = useMemo(() => {
+    const out: AlbumVisibility[] = [];
     if (sessionId) out.push("session_only");
     if (clubId) out.push("club_only");
     out.push("public", "private");
     return out;
   }, [sessionId, clubId]);
 
-  // If current visibility becomes invalid (e.g. user unlinked session), fall back to public.
+  // Enforce a valid selection whenever options change.
   useEffect(() => {
-    if (!visOptions.includes(visibility)) setVisibility("public");
+    if (!visOptions.includes(visibility)) setVisibility(visOptions[0] ?? "public");
   }, [visOptions, visibility]);
+
 
   const addFiles = (incoming: FileList | File[] | null) => {
     if (!incoming) return;
