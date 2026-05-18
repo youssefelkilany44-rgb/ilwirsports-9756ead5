@@ -517,45 +517,94 @@ async function renderPoster(
   // Photographer note is included in WhatsApp caption; omitted on poster to
   // protect the bottom QR/CTA safe zone.
 
-  /* ── Bottom composition — strict zones, no overlap ──────────────────
-   * Layout (bottom 360px of card):
-   *   ┌─ HOSTED BY block (left col)          QR 180×180 (right col) ─┐
-   *   ├─ JOIN THE SESSION (full-width pill) ───────────────────────── ┤
-   *   ├─ tagline (centered, italic) ─────────────────────────────────┤
-   *   ├─ pillars (centered, small) ──────────────────────────────────┤
-   *   └─ POWERED BY · sponsors (centered, tiny) ─────────────────────┘
+  /* ── Bottom composition — strict zones, QR in its own glass-metal card ──
+   * Layout (bottom 420px of card):
+   *   ┌─ HOSTED BY block (left, reflows)   ┌── QR GLASS CARD ──┐ ┐
+   *   │  host name / branded link          │   white quiet     │ │
+   *   │                                    │   zone + QR       │ │
+   *   │                                    │   SCAN TO JOIN    │ │
+   *   ├─ JOIN THE SESSION (full-width pill) ──────────────────── ┤
+   *   ├─ pillars (centered) ──────────────────────────────────── ┤
+   *   └─ POWERED BY · sponsors (centered, tiny) ─────────────── ─┘
    */
-  const bottomTop = cardY + cardH - 380;
-  const qrSize = 180;
-  const qrX = cardX + cardW - qrSize - 44;
-  const qrY = bottomTop;
+  const bottomTop = cardY + cardH - 420;
+
+  // QR glass-metal panel — dedicated zone with quiet margin & gold corners
+  const qrPad = 26;            // inner padding around QR (quiet zone)
+  const qrSize = 200;          // QR module size
+  const labelBand = 38;        // "SCAN TO JOIN" band height inside panel
+  const panelW = qrSize + qrPad * 2;
+  const panelH = qrSize + qrPad * 2 + labelBand;
+  const panelX = cardX + cardW - 44 - panelW;
+  const panelY = bottomTop;
+  const qrX = panelX + qrPad;
+  const qrY = panelY + qrPad;
 
   // Subtle hairline separator above bottom block
   g.fillStyle = hexA(palette.accent, 0.18);
   g.fillRect(cardX + 44, bottomTop - 24, cardW - 88, 1);
 
-  // Host strip (left column, kept clear of QR by ending well before qrX)
-  const hostMaxW = qrX - (cardX + 44) - 28;
-  g.fillStyle = "rgba(255,255,255,0.55)";
-  g.font = "600 18px 'Space Grotesk', sans-serif";
-  g.fillText("HOSTED BY", cardX + 44, bottomTop + 24);
+  // ── QR glass-metal card ────────────────────────────────────────────
+  // Outer gold edge halo
+  g.save();
+  roundRect(g, panelX - 3, panelY - 3, panelW + 6, panelH + 6, 28);
+  const panelEdge = g.createLinearGradient(panelX, panelY, panelX + panelW, panelY + panelH);
+  panelEdge.addColorStop(0, "#7A5A1E");
+  panelEdge.addColorStop(0.5, "#F5D27A");
+  panelEdge.addColorStop(1, "#7A5A1E");
+  g.fillStyle = panelEdge;
+  g.shadowColor = hexA(palette.accent, 0.55);
+  g.shadowBlur = 36;
+  g.fill();
+  g.shadowBlur = 0;
+  g.restore();
+  // Glass body
+  roundRect(g, panelX, panelY, panelW, panelH, 26);
+  const panelBg = g.createLinearGradient(panelX, panelY, panelX, panelY + panelH);
+  panelBg.addColorStop(0, "rgba(255,255,255,0.97)");
+  panelBg.addColorStop(1, "rgba(238,232,220,0.94)");
+  g.fillStyle = panelBg;
+  g.fill();
+  // Quiet zone — pure white inset behind QR for reliable scanning
+  roundRect(g, qrX - 8, qrY - 8, qrSize + 16, qrSize + 16, 14);
   g.fillStyle = "#FFFFFF";
-  g.font = "700 32px 'Space Grotesk', sans-serif";
-  g.fillText(fitText(g, hostName, hostMaxW, 32, "700 32px 'Space Grotesk', sans-serif"), cardX + 44, bottomTop + 66);
-  g.fillStyle = hexA(palette.glow, 0.85);
-  g.font = "600 16px 'Space Grotesk', sans-serif";
-  g.fillText(brandedLinkLabel(url, title), cardX + 44, bottomTop + 96);
-
-  // QR — dedicated zone, white quiet area, never overlaps host text
+  g.fill();
+  // QR itself
   await drawQR(g, url, qrX, qrY, qrSize);
-  g.fillStyle = "rgba(255,255,255,0.7)";
-  g.font = "600 14px 'Space Grotesk', sans-serif";
+  // Inner label band
+  g.fillStyle = "#0a0a0a";
+  g.font = "800 18px 'Space Grotesk', sans-serif";
   g.textAlign = "center";
-  g.fillText("SCAN TO JOIN", qrX + qrSize / 2, qrY + qrSize + 22);
+  g.fillText("SCAN TO JOIN", panelX + panelW / 2, panelY + panelH - 14);
   g.textAlign = "left";
 
-  // CTA pill — emerald → gold edge, glass shine sweep, tactile depth
-  const ctaY = bottomTop + 180;
+  // ── Host strip (left column) — strict right gutter from QR panel ────
+  const hostColX = cardX + 44;
+  const hostGutter = 36;
+  const hostMaxW = panelX - hostGutter - hostColX;
+  g.fillStyle = "rgba(255,255,255,0.55)";
+  g.font = "600 18px 'Space Grotesk', sans-serif";
+  g.fillText("HOSTED BY", hostColX, bottomTop + 26);
+  g.fillStyle = "#FFFFFF";
+  g.font = "700 32px 'Space Grotesk', sans-serif";
+  g.fillText(
+    fitText(g, hostName, hostMaxW, 32, "700 32px 'Space Grotesk', sans-serif"),
+    hostColX,
+    bottomTop + 72,
+  );
+  g.fillStyle = hexA(palette.glow, 0.85);
+  g.font = "600 16px 'Space Grotesk', sans-serif";
+  g.fillText(
+    fitText(g, brandedLinkLabel(url, title), hostMaxW, 16, "600 16px 'Space Grotesk', sans-serif"),
+    hostColX,
+    bottomTop + 108,
+  );
+  g.fillStyle = "rgba(255,255,255,0.45)";
+  g.font = "500 14px 'Space Grotesk', sans-serif";
+  g.fillText("ILWIR · NO EGO. JUST ILWIR.", hostColX, bottomTop + 140);
+
+  // CTA pill — full width below both columns
+  const ctaY = bottomTop + panelH + 28;
   const ctaW = cardW - 88;
   const ctaH = 70;
   const ctaCX = cardX + 44;
@@ -604,11 +653,13 @@ async function renderPoster(
   g.font = "900 26px 'Space Grotesk', sans-serif";
   g.textAlign = "center";
   g.fillText("JOIN THE SESSION ›", ctaCX + ctaW / 2, ctaY + 46);
+  g.textAlign = "left";
 
   // Five-pillar strip — premium mini-chips, evenly spaced
-  drawPillarStrip(g, ctaCX, ctaY + ctaH + 18, ctaW, palette);
+  drawPillarStrip(g, ctaCX, ctaY + ctaH + 20, ctaW, palette);
   // Tagline kept in caption flow; mark `pillars`/`tagline` referenced
   void pillars; void tagline;
+
 
   // Sponsors (bottom anchor)
   g.fillStyle = "rgba(255,255,255,0.42)";
