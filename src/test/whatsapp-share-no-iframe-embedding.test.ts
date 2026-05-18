@@ -4,7 +4,7 @@ vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), message: vi.fn(), success: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { openWhatsAppShare, whatsappWaMeUrl } from "@/lib/external-open";
+import { openWhatsAppShare, whatsappNativeUrl } from "@/lib/external-open";
 
 /**
  * Behavioural equivalent of the Playwright check the user asked for:
@@ -73,7 +73,7 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
     }
   });
 
-  it("desktop normal browser: opens wa.me in a new tab only", async () => {
+  it("desktop normal browser: opens native WhatsApp handoff in a new tab only", async () => {
     Object.defineProperty(window, "top", { configurable: true, get: () => window });
 
     const result = await openWhatsAppShare("hello brothers", {
@@ -85,13 +85,13 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
     expect(result.method).toBe("window_open");
     expect(openCalls).toHaveLength(1);
     expect(openCalls[0].target).toBe("_blank");
-    expect(openCalls[0].url).toBe(whatsappWaMeUrl("hello brothers"));
-    expect(openCalls[0].url).not.toMatch(/api\.whatsapp\.com|web\.whatsapp\.com/);
+    expect(openCalls[0].url).toBe(whatsappNativeUrl("hello brothers"));
+    expect(openCalls[0].url).not.toMatch(/api\.whatsapp\.com|web\.whatsapp\.com|wa\.me/);
     expect(topHrefAssigned).toBe(false);
     expect(selfHrefAssigned).toBe(false);
   });
 
-  it("mobile: opens wa.me in a new external tab — never api/web WhatsApp hosts, never in-frame nav", () => {
+  it("mobile: opens native WhatsApp handoff — never api/web WhatsApp hosts, never in-frame nav", () => {
     for (const platform of ["ios", "android"] as const) {
       openCalls = [];
       topHrefAssigned = false;
@@ -101,8 +101,8 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
 
       expect(openCalls).toHaveLength(1);
       expect(openCalls[0].target).toBe("_blank");
-      expect(openCalls[0].url).toMatch(/^https:\/\/wa\.me\//);
-      expect(openCalls[0].url).not.toMatch(/api\.whatsapp\.com|web\.whatsapp\.com/);
+      expect(openCalls[0].url).toMatch(/^whatsapp:\/\/send\?text=/);
+      expect(openCalls[0].url).not.toMatch(/api\.whatsapp\.com|web\.whatsapp\.com|wa\.me/);
       expect(topHrefAssigned).toBe(false);
       expect(selfHrefAssigned).toBe(false);
     }
