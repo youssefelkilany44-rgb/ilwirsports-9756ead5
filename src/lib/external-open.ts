@@ -268,11 +268,7 @@ function blockedWhatsAppFallback(
     action: {
       label: "Copy link",
       onClick: () => {
-        try {
-          void navigator.clipboard?.writeText(manualText);
-        } catch {
-          /* ignore */
-        }
+        copyWhatsAppText(text, finalUrl);
       },
     },
     duration: 12_000,
