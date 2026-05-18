@@ -25,6 +25,8 @@ import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { cn } from "@/lib/utils";
 import { PlayerCard } from "@/components/profile/PlayerCard";
 import { MvpHistorySection } from "@/components/profile/MvpHistorySection";
+import { CompletionRing } from "@/components/profile/CompletionRing";
+import { XpFlyUpLayer, type XpBurst } from "@/components/profile/XpFlyUp";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined:   { label: "Joined a session", icon: Calendar, tone: "emerald" },
