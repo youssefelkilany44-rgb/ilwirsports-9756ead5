@@ -31,14 +31,23 @@ type Props = {
   city?: string;
   /** Optional id of the closest live session for deep-link. */
   liveSessionId?: string;
-  /** User's preferred radius in km — used for "within Nkm" copy. */
+  /** User's preferred radius in km — used for "within Nkm" copy. Defaults to 15. */
   preferredDistanceKm?: number;
   /** Render a static, layout-stable skeleton while data is loading. */
   loading?: boolean;
+  /** Geolocation lifecycle from useGeoStore — used to show "locating" state. */
+  locationStatus?: "idle" | "loading" | "granted" | "denied" | "unavailable";
 };
 
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
+/** Default radius when the user hasn't tuned a preferred distance yet. */
+const DEFAULT_RADIUS_KM = 15;
+/**
+ * Snap raw GPS coords to ~1km grid so micro-jitter (walking/standing) doesn't
+ * recompute the nearby list. Only meaningful movement crosses a grid cell.
+ */
+const STABLE_GRID_DECIMALS = 2; // ~1.1km at the equator
 
 type Facts = {
   thisWeek: number;
