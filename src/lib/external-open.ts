@@ -174,26 +174,28 @@ async function tryNavigatorShare(
 }
 
 /**
- * Launch WhatsApp externally only. Mobile tries the native app protocol first,
- * then wa.me, then the OS share sheet. Desktop opens WhatsApp Web in a new tab.
- * It intentionally disables window.top navigation so WhatsApp can never replace
- * or render inside the in-app preview/webview/modal container.
+ * Launch WhatsApp externally only. ILWIR prepares content; the browser/OS owns
+ * the destination. Desktop opens a real WhatsApp Web tab. Mobile uses the
+ * native whatsapp:// protocol first, then wa.me. In embedded preview/webview
+ * contexts, HTTPS fallbacks may break out via window.top so WhatsApp never
+ * renders inside an iframe/modal/app shell.
  */
 export async function openWhatsAppShare(
   text: string,
-  opts: { context?: string; title?: string; files?: File[]; platform?: WhatsAppPlatform } = {},
+  opts: WhatsAppShareOptions = {},
 ): Promise<OpenExternalResult> {
   const context = opts.context ?? "whatsapp";
   const platform = opts.platform ?? detectWhatsAppPlatform();
   const hadFiles = !!opts.files?.length;
-  track("whatsapp_share_flow", { stage: "start", context, platform, hadFiles });
+  const embedded = isEmbeddedPreviewContext();
+  track("whatsapp_share_flow", { stage: "start", context, platform, hadFiles, embedded });
 
-  const attempt = (url: string, kind: string, methods?: LaunchMethod[]) => {
-    track("whatsapp_share_flow", { stage: "attempt", context, platform, kind, hadFiles });
+  const attempt = (url: string, kind: string, methods: LaunchMethod[], allowTopNavigation = false) => {
+    track("whatsapp_share_flow", { stage: "attempt", context, platform, kind, hadFiles, embedded, methods });
     const result = openExternal(url, {
       context,
-      allowTopNavigation: false,
-      methods: methods ?? ["window_open", "anchor"],
+      allowTopNavigation,
+      methods,
     });
     track("whatsapp_share_flow", {
       stage: result.ok ? "opened" : "fallback",
@@ -202,30 +204,46 @@ export async function openWhatsAppShare(
       kind,
       method: result.method,
       hadFiles,
+      embedded,
     });
     return result;
   };
 
   if (platform === "desktop") {
     const desktopUrl = whatsappWebUrl(text);
-    const result = attempt(desktopUrl, "whatsapp_web", ["window_open", "anchor"]);
-    if (result.ok) return result;
+    const result = attempt(
+      desktopUrl,
+      "whatsapp_web",
+      embedded ? ["window_open", "anchor", "window_top"] : ["window_open", "anchor"],
+      embedded,
+    );
+    if (result.ok) {
+      if (result.method !== "window_top") {
+        toast.success("WhatsApp opened in new tab");
+      }
+      return result;
+    }
     const native = await tryNavigatorShare(text, { context, title: opts.title, files: opts.files, platform });
     if (native.ok) return native;
-    return blockedWhatsAppFallback(text, desktopUrl, context, platform);
+    return blockedWhatsAppFallback(text, desktopUrl, context, platform, opts.files);
   }
 
-  const nativeResult = attempt(whatsappNativeUrl(text), "whatsapp_native", ["window_open"]);
+  const nativeResult = attempt(whatsappNativeUrl(text), "whatsapp_native", ["location_href"]);
   if (nativeResult.ok) return nativeResult;
 
   const fallbackUrl = whatsappWaMeUrl(text);
-  const waMeResult = attempt(fallbackUrl, "wa_me", ["window_open", "anchor"]);
+  const waMeResult = attempt(
+    fallbackUrl,
+    "wa_me",
+    embedded ? ["window_open", "anchor", "window_top"] : ["location_href", "window_open", "anchor"],
+    embedded,
+  );
   if (waMeResult.ok) return waMeResult;
 
   const nativeShare = await tryNavigatorShare(text, { context, title: opts.title, files: opts.files, platform });
   if (nativeShare.ok) return nativeShare;
 
-  return blockedWhatsAppFallback(text, fallbackUrl, context, platform);
+  return blockedWhatsAppFallback(text, fallbackUrl, context, platform, opts.files);
 }
 
 function blockedWhatsAppFallback(
