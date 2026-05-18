@@ -531,21 +531,6 @@ function AlbumPage() {
                   setQuickActions(it);
                   track("gallery_quick_actions_open", { item_id: it.id, kind: it.is_video ? "video" : "photo" });
                 }}
-                onSetCover={
-                  me && album?.created_by === me && !it.is_video
-                    ? async () => {
-                        try {
-                          await setAlbumCoverFromUrl(albumId, it.url);
-                          setAlbum((a) => (a ? { ...a, cover_url: it.url } : a));
-                          haptic(18);
-                          toast.success("Cover updated");
-                          track("gallery_album_cover_change", { album_id: albumId, source: "grid_long_press" });
-                        } catch (e) {
-                          toast.error((e as Error).message);
-                        }
-                      }
-                    : undefined
-                }
               />
             ))}
           </div>
