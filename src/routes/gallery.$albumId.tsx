@@ -30,6 +30,7 @@ function AlbumPage() {
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [captureKind, setCaptureKind] = useState<"photo" | "video" | "mixed" | null>(null);
   const [query, setQuery] = useState("");
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [me, setMe] = useState<string | null>(null);
