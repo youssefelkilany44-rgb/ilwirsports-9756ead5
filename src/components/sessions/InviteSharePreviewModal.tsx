@@ -25,6 +25,8 @@ type Props = {
   input: InviteImageInput;
   caption: string;
   desktop?: boolean;
+  onPosterGenerated?: (info: { bytes: number; durationMs: number; attempt: number }) => void;
+  onPosterFailed?: (info: { message: string; attempt: number }) => void;
 };
 
 export function InviteSharePreviewModal({
@@ -34,6 +36,8 @@ export function InviteSharePreviewModal({
   input,
   caption,
   desktop,
+  onPosterGenerated,
+  onPosterFailed,
 }: Props) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -63,21 +67,26 @@ export function InviteSharePreviewModal({
     let cancelled = false;
     setLoading(true);
     setError(null);
+    const startedAt = performance.now();
     getCachedInviteImage(input)
       .then((res) => {
         if (cancelled) return;
         setBlob(res.blob);
         setPreviewUrl(res.objectUrl);
+        onPosterGenerated?.({
+          bytes: res.blob.size,
+          durationMs: Math.round(performance.now() - startedAt),
+          attempt,
+        });
       })
       .catch((e: unknown) => {
         if (cancelled) return;
-        setError(
-          e instanceof Error
-            ? e.message
-            : "Couldn't generate the invite image",
-        );
+        const msg =
+          e instanceof Error ? e.message : "Couldn't generate the invite image";
+        setError(msg);
         setBlob(null);
         setPreviewUrl(null);
+        onPosterFailed?.({ message: msg, attempt });
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -85,7 +94,7 @@ export function InviteSharePreviewModal({
     return () => {
       cancelled = true;
     };
-  }, [open, input, attempt, skipImage]);
+  }, [open, input, attempt, skipImage, onPosterGenerated, onPosterFailed]);
 
   function retry() {
     clearInviteImageCache();
