@@ -25,6 +25,8 @@ import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { cn } from "@/lib/utils";
 import { PlayerCard } from "@/components/profile/PlayerCard";
 import { MvpHistorySection } from "@/components/profile/MvpHistorySection";
+import { CompletionRing } from "@/components/profile/CompletionRing";
+import { XpFlyUpLayer, type XpBurst } from "@/components/profile/XpFlyUp";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined:   { label: "Joined a session", icon: Calendar, tone: "emerald" },
@@ -428,6 +430,7 @@ function ProfilePage() {
 
 function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any }) {
   const { user } = useAuth();
+  const reduced = useReducedMotion();
   const qc = useQueryClient();
   const fn = useServerFn(getAiIdentityPlan);
   const completionsFn = useServerFn(getPlanCompletions);
@@ -452,6 +455,15 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
     return s;
   }, [completions]);
 
+  // XP fly-up bursts (auto-pruned after animation).
+  const [bursts, setBursts] = useState<XpBurst[]>([]);
+  const burstSeq = useRef(0);
+  const triggerBurst = (x: number, y: number, xp: number, tone: "emerald" | "gold") => {
+    const id = ++burstSeq.current;
+    setBursts((b) => [...b, { id, xp, tone, x, y }]);
+    window.setTimeout(() => setBursts((b) => b.filter((it) => it.id !== id)), 1200);
+  };
+
   const mutate = useMutation({
     mutationFn: (vars: { category: "sport" | "deen"; title: string; xp: number }) =>
       completeFn({ data: vars }),
@@ -473,9 +485,7 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
       if (res?.milestoneUnlocked) {
         toast.success(`Weekly milestone — +${res.xpAwarded} XP. MashaAllah.`);
       } else if (res?.xpAwarded > 0) {
-        toast.success(`Discipline logged. +${res.xpAwarded} XP.`);
-      } else if (res?.alreadyDone) {
-        // silent — UI already shows locked state
+        toast.success(`Logged with intention. +${res.xpAwarded} XP.`);
       }
       qc.invalidateQueries({ queryKey: ["identity", user?.id] });
       qc.invalidateQueries({ queryKey: ["plan-completions", user?.id] });
@@ -492,24 +502,46 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
   const progressPct = totalItems ? Math.round((doneItems / totalItems) * 100) : 0;
   const planLocked = !!data?.plan; // already exists this week → refresh disabled
   const capped = data?.source === "capped";
+  const milestoneUnlocked = !!completions?.milestone || (totalItems > 0 && doneItems >= totalItems);
 
-  const onMissionClick = (category: "sport" | "deen", title: string, xp: number, currentlyDone: boolean) => {
+  const encouragement = useMemo(() => {
+    if (totalItems === 0) return null;
+    if (milestoneUnlocked) return "Full week complete. Carry this discipline forward.";
+    if (doneItems === 0) return "A new week, a new chance. Begin with one small action.";
+    if (doneItems >= totalItems - 1) return "One mission away from the weekly milestone.";
+    if (doneItems >= Math.ceil(totalItems / 2)) return "Halfway through. Steady, intentional, consistent.";
+    return "Momentum is building. No rush, just presence.";
+  }, [doneItems, totalItems, milestoneUnlocked]);
+
+  const onMissionClick = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    category: "sport" | "deen",
+    title: string,
+    xp: number,
+    currentlyDone: boolean,
+  ) => {
     if (currentlyDone) return; // locked — no-op
+    const rect = e.currentTarget.getBoundingClientRect();
+    triggerBurst(rect.right - 24, rect.top + 18, xp, category === "deen" ? "gold" : "emerald");
     mutate.mutate({ category, title, xp });
   };
 
   return (
     <section className="mx-5 mt-6">
+      <XpFlyUpLayer bursts={bursts} />
+
       <div className="mb-2 flex items-center justify-between px-1">
         <div className="flex items-center gap-2">
-          <h2 className="font-display text-lg font-bold text-pearl">Your week, by AI</h2>
-          <span className="rounded-full border border-emerald-glow/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">Beta</span>
+          <h2 className="font-display text-lg font-bold text-pearl">Weekly Momentum</h2>
+          <span className="rounded-full border border-emerald-glow/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+            by AI
+          </span>
         </div>
         <button
           onClick={() => {
             if (planLocked) {
-              toast("Your plan is locked for the week.", {
-                description: "A new plan unlocks next week — consistency returns with intention.",
+              toast("Your plan is set for the week.", {
+                description: "A fresh plan unlocks at the start of next week. Use this one with full presence.",
               });
               return;
             }
@@ -561,13 +593,24 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
               <p className="text-[12px] text-mist">{data.error}</p>
             )}
           </div>
+          {plan && totalItems > 0 && (
+            <CompletionRing
+              size={60}
+              pct={progressPct}
+              done={doneItems}
+              total={totalItems}
+              showMilestone={milestoneUnlocked}
+            />
+          )}
         </div>
 
         {plan && totalItems > 0 && (
           <div className="mt-4">
             <div className="flex items-baseline justify-between">
               <p className="font-display text-[10px] uppercase tracking-[0.28em] text-mist">Weekly progress</p>
-              <p className="font-mono text-[11px] text-pearl/80">{doneItems}<span className="text-mist">/{totalItems}</span></p>
+              {encouragement && (
+                <p className="text-[11px] text-pearl/70 italic">{encouragement}</p>
+              )}
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full border border-border/60 bg-background/60">
               <motion.div
@@ -581,22 +624,61 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
 
         {plan && (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <PlanColumn title="Sport" icon={Dumbbell} tone="emerald" category="sport" items={sport} doneSet={doneSet} onMissionClick={onMissionClick} />
-            <PlanColumn title="Deen" icon={Moon} tone="gold" category="deen" items={deen} doneSet={doneSet} onMissionClick={onMissionClick} />
+            <PlanColumn title="Sport" icon={Dumbbell} tone="emerald" category="sport" items={sport} doneSet={doneSet} onMissionClick={onMissionClick} reduced={!!reduced} />
+            <PlanColumn title="Deen" icon={Moon} tone="gold" category="deen" items={deen} doneSet={doneSet} onMissionClick={onMissionClick} reduced={!!reduced} />
           </div>
         )}
 
-        {plan && doneItems >= totalItems && totalItems > 0 && (
-          <div className="mt-4 flex items-center gap-3 rounded-2xl border border-gold/40 bg-gradient-to-r from-gold/10 to-emerald-core/10 p-3">
-            <Trophy className="h-5 w-5 text-gold" />
-            <div className="flex-1 min-w-0">
-              <p className="font-display text-sm font-bold text-pearl">Weekly milestone unlocked</p>
-              <p className="text-[11px] text-mist">All six missions complete · <span className="text-gold font-semibold">+150 XP</span></p>
-            </div>
-          </div>
+        {milestoneUnlocked && totalItems > 0 && (
+          <MilestoneCard reduced={!!reduced} />
         )}
       </motion.div>
     </section>
+  );
+}
+
+function MilestoneCard({ reduced }: { reduced: boolean }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+      className="relative mt-4 overflow-hidden rounded-2xl border border-gold/50 p-[1px]"
+      style={{
+        background:
+          "linear-gradient(135deg, oklch(var(--gold) / 0.85), oklch(var(--gold) / 0.35) 35%, oklch(var(--emerald-core) / 0.5) 65%, oklch(var(--gold) / 0.8))",
+      }}
+    >
+      <div className="relative overflow-hidden rounded-[15px] bg-onyx/85 p-4">
+        {/* Metallic sheen sweep */}
+        {!reduced && (
+          <motion.div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2"
+            style={{
+              background:
+                "linear-gradient(120deg, transparent 0%, oklch(var(--gold) / 0.35) 50%, transparent 100%)",
+            }}
+            initial={{ x: "0%" }}
+            animate={{ x: "300%" }}
+            transition={{ duration: 3.2, repeat: Infinity, ease: "linear", repeatDelay: 2.4 }}
+          />
+        )}
+        <div className="relative flex items-center gap-3">
+          <div className="grid h-11 w-11 place-items-center rounded-xl border border-gold/40 bg-gold/15 shadow-[0_0_24px_oklch(var(--gold)/0.45)]">
+            <Trophy className="h-5 w-5 text-gold" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-display text-sm font-bold tracking-wide text-pearl">
+              Weekly Milestone · MashaAllah
+            </p>
+            <p className="text-[11px] text-mist">
+              All six missions complete. <span className="font-semibold text-gold">+150 XP</span> awarded.
+            </p>
+          </div>
+        </div>
+      </div>
+    </motion.div>
   );
 }
 
@@ -619,7 +701,7 @@ function CheckBox({ checked, tone }: { checked: boolean; tone: "emerald" | "gold
 }
 
 function PlanColumn({
-  title, icon: Icon, tone, category, items, doneSet, onMissionClick,
+  title, icon: Icon, tone, category, items, doneSet, onMissionClick, reduced,
 }: {
   title: string;
   icon: any;
@@ -627,7 +709,14 @@ function PlanColumn({
   category: "sport" | "deen";
   items: Array<{ title: string; detail: string; xp?: number; pillar?: string }>;
   doneSet: Set<string>;
-  onMissionClick: (category: "sport" | "deen", title: string, xp: number, currentlyDone: boolean) => void;
+  onMissionClick: (
+    e: React.MouseEvent<HTMLButtonElement>,
+    category: "sport" | "deen",
+    title: string,
+    xp: number,
+    currentlyDone: boolean,
+  ) => void;
+  reduced: boolean;
 }) {
   return (
     <div className="rounded-2xl border border-border/70 bg-background/40 p-3">
@@ -643,18 +732,35 @@ function PlanColumn({
           const xp = Math.max(15, Math.min(25, Math.round(it.xp ?? 20)));
           return (
             <li key={i}>
-              <button
+              <motion.button
                 type="button"
-                onClick={() => onMissionClick(category, it.title, xp, done)}
+                onClick={(e) => onMissionClick(e, category, it.title, xp, done)}
                 disabled={done}
                 aria-disabled={done}
+                whileTap={reduced || done ? undefined : { scale: 0.97 }}
                 className={cn(
-                  "flex w-full items-start gap-2 rounded-xl p-2.5 text-left transition",
-                  done ? "bg-emerald-core/15 cursor-default" : "bg-card/60 hover:bg-card",
+                  "group relative flex w-full items-start gap-2 overflow-hidden rounded-xl p-2.5 text-left transition",
+                  done
+                    ? tone === "gold"
+                      ? "bg-gold/10 cursor-default"
+                      : "bg-emerald-core/15 cursor-default"
+                    : "bg-card/60 hover:bg-card",
                 )}
               >
+                {/* Tap FX — emerald pulse for sport, gold halo for deen */}
+                {!done && !reduced && (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-active:opacity-100",
+                      tone === "gold"
+                        ? "bg-[radial-gradient(circle_at_center,oklch(var(--gold)/0.35),transparent_70%)]"
+                        : "bg-[radial-gradient(circle_at_center,oklch(var(--emerald-glow)/0.35),transparent_70%)]",
+                    )}
+                  />
+                )}
                 <CheckBox checked={done} tone={tone} />
-                <div className="min-w-0 flex-1">
+                <div className="relative min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <p className={cn("font-display text-[12px] font-semibold", done ? "text-pearl/60 line-through" : "text-pearl")}>{it.title}</p>
                     <span className={cn("shrink-0 font-mono text-[10px]", done ? "text-mist/60" : tone === "gold" ? "text-gold" : "text-emerald-glow")}>
@@ -662,11 +768,16 @@ function PlanColumn({
                     </span>
                   </div>
                   <p className={cn("text-[11px] leading-relaxed", done ? "text-mist/60" : "text-mist")}>{it.detail}</p>
-                  {it.pillar && !done && (
-                    <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.22em] text-mist/70">{it.pillar}</p>
+                  {it.pillar && (
+                    <p className={cn(
+                      "mt-1 text-[9px] font-bold uppercase tracking-[0.22em]",
+                      done ? "text-mist/50" : tone === "gold" ? "text-gold/80" : "text-emerald-glow/80",
+                    )}>
+                      {it.pillar}
+                    </p>
                   )}
                 </div>
-              </button>
+              </motion.button>
             </li>
           );
         })}
@@ -674,6 +785,7 @@ function PlanColumn({
     </div>
   );
 }
+
 
 function XpActivityFeed() {
   const { user } = useAuth();
@@ -808,8 +920,11 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
   const qc = useQueryClient();
   const fn = useServerFn(updateReminderSettings);
   const browserTz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC";
+  const [mounted, setMounted] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => {
+    setMounted(true);
+    setNowTick(Date.now());
     const id = setInterval(() => setNowTick(Date.now()), 30_000);
     return () => clearInterval(id);
   }, []);
@@ -1113,7 +1228,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
           ))}
         </div>
 
-        {nextReminder ? (
+        {mounted && nextReminder ? (
           <div className="mt-4 flex items-center gap-3 rounded-2xl border border-emerald-glow/30 bg-emerald-core/10 px-3 py-3">
             <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
               <Bell className="h-4 w-4 text-onyx" />
