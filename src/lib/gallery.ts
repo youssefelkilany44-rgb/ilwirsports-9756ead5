@@ -1,6 +1,7 @@
 // Browser-side gallery helpers. All operations rely on Supabase RLS.
 import { supabase } from "@/integrations/supabase/client";
 import { compressImage } from "@/lib/image-compress";
+import { computeFocalPoint } from "@/lib/focal-point";
 
 const BUCKET = "gallery-media";
 
