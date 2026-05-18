@@ -186,7 +186,12 @@ function GalleryIndex() {
           return (
             <button
               key={c.key}
-              onClick={() => setCat(c.key)}
+              onClick={() => {
+                if (cat !== c.key) {
+                  track("gallery_category_swipe", { from: cat, to: c.key, count: n });
+                }
+                setCat(c.key);
+              }}
               className={`group flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition ${
                 active
                   ? "border-emerald-core/70 bg-emerald-core/15 text-emerald-glow shadow-[0_0_0_1px_rgba(52,211,153,0.25),0_8px_24px_-12px_rgba(52,211,153,0.55)]"
