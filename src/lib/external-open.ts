@@ -214,7 +214,7 @@ export async function openWhatsAppShare(
     const result = attempt(
       desktopUrl,
       "whatsapp_web",
-      embedded ? ["window_open", "anchor", "window_top"] : ["window_open", "anchor"],
+      embedded ? ["window_top", "window_open", "anchor"] : ["window_open", "anchor"],
       embedded,
     );
     if (result.ok) {
@@ -240,7 +240,7 @@ export async function openWhatsAppShare(
   const waMeResult = attempt(
     fallbackUrl,
     "wa_me",
-    embedded ? ["window_open", "anchor", "window_top"] : ["location_href", "window_open", "anchor"],
+    embedded ? ["window_top", "window_open", "anchor"] : ["location_href", "window_open", "anchor"],
     embedded,
   );
   if (waMeResult.ok) return waMeResult;
