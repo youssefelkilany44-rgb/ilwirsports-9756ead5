@@ -418,7 +418,7 @@ export function DiscoveryPrefsSheet({
                 min={1}
                 max={50}
                 step={1}
-                onValueChange={(v) => setDistance(v[0] ?? 10)}
+                onValueChange={(v) => setDistance(v[0] ?? 15)}
               />
               <p className="mt-1 text-[11px] text-mist">
                 We'll prioritise sessions within {distance} km of you.
