@@ -12,6 +12,8 @@ export type AlbumType =
   | "achievement"
   | "deen";
 
+export type AlbumVisibility = "private" | "session_only" | "club_only" | "public";
+
 export type Album = {
   id: string;
   title: string;
@@ -21,6 +23,7 @@ export type Album = {
   session_id: string | null;
   sponsor_id: string | null;
   is_public: boolean;
+  visibility: AlbumVisibility;
   album_type: AlbumType;
   sport: string | null;
   cover_seed: string | null;
@@ -28,6 +31,7 @@ export type Album = {
   created_at: string;
   item_count?: number;
 };
+
 
 export type GalleryItem = {
   id: string;
