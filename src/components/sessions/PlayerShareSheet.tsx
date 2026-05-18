@@ -216,6 +216,13 @@ export function PlayerShareSheet({
         },
       });
       tokenRef.current = res.token;
+      trackShareEvent("share_clicked", {
+        source: "player",
+        sessionId: session.id,
+        mood,
+        channel,
+        captionSource: captionQ.data?.source ?? null,
+      });
       return res;
     },
   });
