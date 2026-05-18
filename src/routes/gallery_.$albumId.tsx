@@ -332,6 +332,80 @@ function AlbumPage() {
         })()}
       </header>
 
+      {/* Cinematic album cover hero */}
+      {album && (
+        <section className="relative px-4 pt-4">
+          <div className="relative h-56 w-full overflow-hidden rounded-[26px] border border-emerald-core/30 shadow-[0_18px_50px_-22px_rgba(16,185,129,0.55)]">
+            {album.cover_url ? (
+              <SmartImage
+                src={album.cover_url}
+                alt={`${album.title} cover`}
+                width={900}
+                sizes="(max-width: 640px) 100vw, 600px"
+                surface="album-hero"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <DynamicCover
+                seed={album.cover_seed ?? album.id}
+                albumType={album.album_type}
+                sport={album.sport}
+                title={album.title}
+              />
+            )}
+            {/* gold rim & gradients */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  "linear-gradient(180deg, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.0) 35%, rgba(0,0,0,0.75) 100%)",
+              }}
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 opacity-40"
+              style={{
+                background:
+                  "linear-gradient(135deg, transparent 35%, rgba(250,204,21,0.18) 50%, transparent 65%)",
+                mixBlendMode: "screen",
+              }}
+            />
+            {/* eyebrow chip */}
+            <div className="absolute left-3 top-3 flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/55 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-pearl backdrop-blur">
+                <Sparkle className="h-2.5 w-2.5 text-gold-core" />
+                Album cover
+              </span>
+            </div>
+            {/* title overlay */}
+            <div className="absolute inset-x-0 bottom-0 p-4">
+              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-glow">
+                {album.album_type}{album.sport ? ` · ${album.sport}` : ""}
+              </p>
+              <h2 className="mt-1 line-clamp-2 font-display text-xl font-bold text-pearl drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
+                {album.title}
+              </h2>
+              <p className="mt-1 text-[11px] text-mist">
+                {(items?.length ?? 0) === 0
+                  ? "Cover ready — now add the memories"
+                  : `${items?.length} memor${items?.length === 1 ? "y" : "ies"} inside`}
+              </p>
+            </div>
+            {/* Change cover */}
+            {me && album.created_by === me && (
+              <button
+                onClick={() => setChangeCoverOpen(true)}
+                className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/50 bg-black/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-pearl backdrop-blur transition active:scale-95"
+              >
+                <ImagePlus className="h-3 w-3 text-emerald-glow" />
+                Change cover
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
       {album && (
         <div className="flex flex-wrap items-center gap-1.5 px-5 pt-4">
           <span className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-card/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-mist">
