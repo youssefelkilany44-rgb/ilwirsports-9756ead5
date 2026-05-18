@@ -1270,6 +1270,70 @@ function CreateAlbumSheet({
           />
         </Section>
 
+        <Section label="Album cover" hint="The face of this memory">
+          <div className="flex items-center gap-3 rounded-2xl border border-emerald-core/30 bg-card/60 p-3">
+            <button
+              type="button"
+              onClick={() => coverInputRef.current?.click()}
+              className="relative grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-emerald-core/40 bg-gradient-to-br from-emerald-deep/40 via-onyx to-onyx text-emerald-glow transition active:scale-[0.97]"
+              aria-label="Choose cover image"
+            >
+              {coverPreview ? (
+                <>
+                  <img src={coverPreview} alt="" className="h-full w-full object-cover" />
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-1 py-0.5 text-[8px] font-bold uppercase tracking-[0.18em] text-pearl">
+                    Cover
+                  </span>
+                </>
+              ) : (
+                <div className="flex flex-col items-center gap-0.5">
+                  <Camera className="h-5 w-5" />
+                  <span className="text-[8px] font-bold uppercase tracking-[0.14em]">Add</span>
+                </div>
+              )}
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-[13px] font-bold text-pearl">
+                {coverPreview ? "Cover chosen" : "Choose the face of this memory"}
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-mist">
+                {coverPreview
+                  ? "Represents the whole album. You can change it anytime."
+                  : "Skip to auto-generate a cinematic cover — change later anytime."}
+              </p>
+              {coverPreview && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (coverPreview) URL.revokeObjectURL(coverPreview);
+                    setCoverPreview(null);
+                    setCoverFile(null);
+                  }}
+                  className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-border/60 bg-card px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-mist"
+                >
+                  <X className="h-3 w-3" /> Remove
+                </button>
+              )}
+            </div>
+          </div>
+          <input
+            ref={coverInputRef}
+            type="file"
+            accept="image/*"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (!f) return;
+              if (coverPreview) URL.revokeObjectURL(coverPreview);
+              setCoverFile(f);
+              setCoverPreview(URL.createObjectURL(f));
+            }}
+            className="hidden"
+          />
+        </Section>
+
+
+
         {(sessions.length > 0 || clubs.length > 0) && (
           <Section label="Link this memory" hint="Connect it to where it happened">
             {sessions.length > 0 && (
