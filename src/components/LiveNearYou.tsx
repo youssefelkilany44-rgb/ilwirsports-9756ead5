@@ -167,15 +167,33 @@ export function LiveNearYou({
   const lat = useGeoStore((s) => s.lat);
   const lng = useGeoStore((s) => s.lng);
   const area = useGeoStore((s) => s.area);
+  const storeStatus = useGeoStore((s) => s.status);
+  const status = locationStatus ?? storeStatus;
 
-  const geo = lat != null && lng != null ? { lat, lng } : null;
+  // Quantize coords to a ~1km grid so tiny GPS drift doesn't churn the list.
+  // Only meaningful movement (crossing a grid cell) recomputes facts.
+  const stableLat = lat != null ? Number(lat.toFixed(STABLE_GRID_DECIMALS)) : null;
+  const stableLng = lng != null ? Number(lng.toFixed(STABLE_GRID_DECIMALS)) : null;
+  const geo =
+    stableLat != null && stableLng != null ? { lat: stableLat, lng: stableLng } : null;
   const cityLabel = city ?? area ?? "your area";
-  const radiusKm = preferredDistanceKm ?? 15;
+  const radiusKm = preferredDistanceKm ?? DEFAULT_RADIUS_KM;
+
+  // Smart distance gate: when geo is known, only sessions within radius feed
+  // the headline + stat counts. When geo is unknown, fall back to the full
+  // upcoming list so the surface still shows something useful.
+  const scopedSessions = React.useMemo(() => {
+    if (!geo) return sessions;
+    return sessions.filter((s) => {
+      if (s.lat == null || s.lng == null) return false;
+      return haversine(geo.lat, geo.lng, s.lat, s.lng) <= radiusKm;
+    });
+  }, [sessions, geo, radiusKm]);
 
   const facts = React.useMemo(
-    () => computeFacts(sessions, joinedCounts, geo, radiusKm, new Date()),
+    () => computeFacts(scopedSessions, joinedCounts, geo, radiusKm, new Date()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sessions, joinedCounts, lat, lng, radiusKm],
+    [scopedSessions, joinedCounts, stableLat, stableLng, radiusKm],
   );
 
   if (loading) {
