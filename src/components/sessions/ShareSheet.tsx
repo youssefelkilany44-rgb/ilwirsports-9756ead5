@@ -513,7 +513,7 @@ export function ShareSheet({
                 <Sparkles className="h-6 w-6" />
               </motion.div>
               <p className="mt-4 text-[15px] font-bold tracking-tight text-pearl">
-                {craftingStage === "opening" ? "Opening WhatsApp…" : "Preparing your ILWIR share ⚡"}
+                {craftingStage === "opening" ? "Opening WhatsApp…" : "Preparing your ILWIR premium share ⚡"}
               </p>
               <p className="mt-1 text-[11.5px] text-mist">
                 {craftingStage === "opening"
