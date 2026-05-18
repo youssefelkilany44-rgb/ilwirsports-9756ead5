@@ -315,8 +315,7 @@ export function PlayerShareSheet({
     const res = await shareMut.mutateAsync("whatsapp");
     const link = buildDeepLink(session.id, res.token);
     const text = `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${link}`;
-    const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
-    window.open(url, "_blank", "noopener,noreferrer");
+    openExternal(whatsappShareUrl(text));
   }
 
   async function handleNative() {
