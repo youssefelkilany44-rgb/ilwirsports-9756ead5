@@ -1,5 +1,23 @@
-import { useEffect, useRef, useState } from "react";
-import { Calendar, Copy, Share2, Loader2, Sparkles, Eye, Check } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Calendar,
+  Copy,
+  Share2,
+  Loader2,
+  Sparkles,
+  Eye,
+  Check,
+  MapPin,
+  Clock,
+  Users,
+  Zap,
+  ShieldCheck,
+  Download,
+  Link2,
+  MessageCircle,
+  Instagram,
+  ImageIcon,
+} from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { buildIcs, downloadIcs } from "@/lib/ics";
@@ -1033,9 +1051,54 @@ export function ShareSheet({
 }
 
 /* ── Share Preview Dialog ─────────────────────────────────────────────
- * Renders the exact Copy text, WhatsApp caption, and poster image that
- * will be shared — so hosts can stress-test any session state before
- * pushing it to friends. */
+ * Premium luxury invitation composer — cinematic banner, structured
+ * metadata cards, branded link chip, tabbed share channels, rotating
+ * CTA, and a true poster preview. Built to feel like an elite event
+ * invitation, not a developer modal. */
+
+type ShareChannel = "whatsapp" | "instagram" | "link" | "poster";
+
+const CTA_ROTATION = [
+  "Train with intention.",
+  "Lead with ikhlas.",
+  "Built for the Muslim athlete.",
+  "No ego. Just ILWIR.",
+  "Brotherhood through sport.",
+];
+
+const STATE_COPY: Record<SessionState, { label: string; tone: string; dot: string }> = {
+  upcoming: {
+    label: "UPCOMING",
+    tone: "border-emerald/40 bg-emerald/10 text-emerald",
+    dot: "bg-emerald",
+  },
+  live: {
+    label: "LIVE NOW",
+    tone: "border-rose-400/50 bg-rose-500/15 text-rose-200",
+    dot: "bg-rose-400 animate-pulse",
+  },
+  completed: {
+    label: "COMPLETED",
+    tone: "border-mist/30 bg-mist/10 text-mist",
+    dot: "bg-mist",
+  },
+};
+
+function brandedLinkLabel(url: string, title: string): string {
+  try {
+    new URL(url);
+    const slug =
+      title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 28) || "session";
+    return `ilwir.app/${slug}`;
+  } catch {
+    return url;
+  }
+}
+
 function SharePreviewDialog({
   open,
   onOpenChange,
@@ -1053,11 +1116,11 @@ function SharePreviewDialog({
   joinedCount: number;
   state: SessionState;
 }) {
-  // Allow switching the previewed state without changing the actual session.
   const [previewState, setPreviewState] = useState<SessionState>(state);
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
   const [rendering, setRendering] = useState(false);
-  const [copied, setCopied] = useState<"copy" | "wa" | null>(null);
+  const [copied, setCopied] = useState<"link" | "wa" | "copy" | null>(null);
+  const [channel, setChannel] = useState<ShareChannel>("whatsapp");
   const blobRef = useRef<Blob | null>(null);
 
   useEffect(() => {
@@ -1087,19 +1150,43 @@ function SharePreviewDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, session.id, joinedCount]);
 
-  const copyText = buildCopyMessage(session, url, { isHost, state: previewState });
-  const waCaption = buildWhatsAppCaption(session, url, {
-    isHost,
-    posterAttached: !!posterUrl,
-    state: previewState,
-  });
+  const palette = sportPalette(session.sports?.name);
+  const emoji = sportEmoji(session.sports?.name);
+  const when = fmtWhen(session.start_at);
+  const venue = session.venue_name ?? session.venue_address ?? "Venue TBA";
+  const sport = session.sports?.name ?? "Session";
+  const skill = session.skill_level ?? session.min_skill ?? null;
+  const capacity = session.capacity ?? 0;
+  const slotsLeft = capacity > 0 ? Math.max(0, capacity - joinedCount) : null;
+  const stateInfo = STATE_COPY[previewState];
 
-  const handleCopyText = async (kind: "copy" | "wa", text: string) => {
+  const rotatingCta = useMemo(() => {
+    const seed = (session.id ?? "").split("").reduce((a, c) => a + c.charCodeAt(0), 0);
+    return CTA_ROTATION[seed % CTA_ROTATION.length];
+  }, [session.id]);
+
+  const copyText = useMemo(
+    () => buildCopyMessage(session, url, { isHost, state: previewState }),
+    [session, url, isHost, previewState],
+  );
+  const waCaption = useMemo(
+    () =>
+      buildWhatsAppCaption(session, url, {
+        isHost,
+        posterAttached: !!posterUrl,
+        state: previewState,
+      }),
+    [session, url, isHost, posterUrl, previewState],
+  );
+
+  const brandedLink = brandedLinkLabel(url, session.title);
+
+  const handleCopy = async (kind: "link" | "wa" | "copy", text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(kind);
-      toast.success("Copied to clipboard");
-      setTimeout(() => setCopied((c) => (c === kind ? null : c)), 1400);
+      toast.success(`${label} copied`);
+      setTimeout(() => setCopied((c) => (c === kind ? null : c)), 1500);
     } catch {
       toast.error("Couldn't copy");
     }
@@ -1113,151 +1200,376 @@ function SharePreviewDialog({
     a.download = `ilwir-${session.id}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(u), 1000);
+    toast.success("Poster saved");
   };
 
   const states: SessionState[] = ["upcoming", "live", "completed"];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] w-[calc(100vw-1rem)] max-w-3xl gap-4 overflow-y-auto p-5 sm:gap-5 sm:p-7">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base">
-            <Eye className="h-4 w-4 text-emerald" /> Share preview
-          </DialogTitle>
-          <DialogDescription className="text-[12px] leading-snug">
-            See exactly what gets copied, captioned, and posted — for any
-            session lifecycle state.
+      <DialogContent
+        className="max-h-[92vh] w-[calc(100vw-1rem)] max-w-2xl gap-0 overflow-y-auto rounded-3xl border border-emerald/25 bg-gradient-to-b from-[#03110b] via-[#050807] to-[#020403] p-0 shadow-[0_30px_80px_-20px_rgba(16,185,129,0.35)]"
+      >
+        <DialogHeader className="sr-only">
+          <DialogTitle>Share preview — {session.title}</DialogTitle>
+          <DialogDescription>
+            Premium share composer with WhatsApp, Instagram, link, and poster channels.
           </DialogDescription>
         </DialogHeader>
 
-        {/* State selector */}
-        <div className="flex flex-wrap items-center gap-2.5 text-[11px]">
-          <span className="font-semibold uppercase tracking-[0.18em] text-mist">
-            Preview as
-          </span>
-          <div className="flex flex-wrap gap-1.5 rounded-full border border-[var(--hairline-soft)] bg-card/60 p-1.5">
-            {states.map((s) => (
-              <button
-                key={s}
-                onClick={() => setPreviewState(s)}
-                className={`rounded-full px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] transition-colors ${
-                  previewState === s
-                    ? "bg-emerald/15 text-emerald"
-                    : "text-mist hover:text-pearl"
-                }`}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
+        {/* Cinematic banner */}
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: [0.16, 0.84, 0.32, 1] }}
+          className="relative overflow-hidden rounded-t-3xl border-b border-emerald/15 px-5 pb-5 pt-6 sm:px-7 sm:pt-7"
+        >
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 -z-10"
+            style={{
+              background: `radial-gradient(120% 80% at 50% 0%, ${hexA(palette.glow, 0.32)}, transparent 65%), radial-gradient(60% 60% at 100% 100%, rgba(212,175,55,0.12), transparent 70%)`,
+            }}
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-px"
+            style={{
+              background: `linear-gradient(90deg, transparent, ${palette.accent}, transparent)`,
+            }}
+          />
 
-        {/* Deep link */}
-        <section className="space-y-2">
-          <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-mist">
-            Deep link
-          </h3>
-          <div className="flex min-w-0 items-center gap-2.5 overflow-hidden rounded-xl border border-[var(--hairline-soft)] bg-card/60 px-3.5 py-2.5">
-            <code className="min-w-0 flex-1 truncate text-xs text-pearl">{url}</code>
-            <button
-              onClick={() => handleCopyText("copy", url)}
-              className="shrink-0 rounded-md border border-[var(--hairline-soft)] px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-mist hover:text-pearl"
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] ${stateInfo.tone}`}
             >
-              Copy
-            </button>
+              <span className={`h-1.5 w-1.5 rounded-full ${stateInfo.dot}`} />
+              {stateInfo.label}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-pearl/15 bg-pearl/5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-pearl/85">
+              {emoji} {sport}
+            </span>
+            {skill && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-gold/30 bg-gold/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-gold">
+                <Zap className="h-3 w-3" /> {capitalize(skill)}
+              </span>
+            )}
+            {isHost && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald/30 bg-emerald/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald">
+                <ShieldCheck className="h-3 w-3" /> Host
+              </span>
+            )}
+          </div>
+
+          <h2 className="mt-3 break-words font-display text-[26px] font-black leading-[1.05] tracking-tight text-pearl sm:text-3xl">
+            {session.title}
+          </h2>
+          <p className="mt-1.5 text-[12px] italic leading-snug text-pearl/65">
+            "{rotatingCta}"
+          </p>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[9.5px] font-semibold uppercase tracking-[0.22em] text-mist/70">
+              Preview as
+            </span>
+            <div className="flex flex-wrap gap-1 rounded-full border border-pearl/10 bg-black/30 p-1 backdrop-blur">
+              {states.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setPreviewState(s)}
+                  className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] transition-all ${
+                    previewState === s
+                      ? "bg-emerald/20 text-emerald shadow-[0_0_12px_-2px_rgba(52,211,153,0.5)]"
+                      : "text-mist/70 hover:text-pearl"
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        </motion.section>
+
+        {/* Stat grid */}
+        <section className="grid grid-cols-2 gap-2 px-5 pt-5 sm:grid-cols-4 sm:px-7">
+          <StatTile icon={<MapPin className="h-3.5 w-3.5" />} label="Venue" value={venue} palette={palette} />
+          <StatTile icon={<Clock className="h-3.5 w-3.5" />} label="Time" value={`${when.day} • ${when.time}`} palette={palette} />
+          <StatTile
+            icon={<Users className="h-3.5 w-3.5" />}
+            label="Joined"
+            value={capacity > 0 ? `${joinedCount}/${capacity}` : `${joinedCount} in`}
+            sub={slotsLeft != null && slotsLeft > 0 ? `${slotsLeft} spots left` : capacity > 0 ? "Full" : "Open"}
+            palette={palette}
+          />
+          <StatTile
+            icon={<Sparkles className="h-3.5 w-3.5" />}
+            label="Pillars"
+            value="ILWIR Built"
+            sub="Iman · Workrate · Ikhlas"
+            palette={palette}
+          />
+        </section>
+
+        {/* Branded link chip */}
+        <section className="px-5 pt-4 sm:px-7">
+          <button
+            type="button"
+            onClick={() => handleCopy("link", url, "Link")}
+            className="group flex w-full items-center gap-3 rounded-2xl border border-emerald/25 bg-gradient-to-r from-emerald/[0.08] to-emerald/[0.03] px-3.5 py-3 text-left transition-all hover:border-emerald/40"
+          >
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-emerald/30 bg-emerald/15 text-emerald">
+              <Link2 className="h-4 w-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[9.5px] font-bold uppercase tracking-[0.22em] text-emerald/80">
+                Verified ILWIR link
+              </span>
+              <span className="block truncate font-mono text-[12.5px] font-semibold text-pearl">
+                {brandedLink}
+              </span>
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald/30 bg-emerald/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald">
+              {copied === "link" ? (
+                <>
+                  <Check className="h-3 w-3" /> Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3 w-3" /> Copy
+                </>
+              )}
+            </span>
+          </button>
+        </section>
+
+        {/* Channel tabs */}
+        <section className="px-5 pt-5 sm:px-7">
+          <div className="flex gap-1 overflow-x-auto rounded-2xl border border-pearl/10 bg-black/40 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <ChannelTab id="whatsapp" active={channel} setActive={setChannel} icon={<MessageCircle className="h-3.5 w-3.5" />} label="WhatsApp" />
+            <ChannelTab id="instagram" active={channel} setActive={setChannel} icon={<Instagram className="h-3.5 w-3.5" />} label="Story" />
+            <ChannelTab id="link" active={channel} setActive={setChannel} icon={<Copy className="h-3.5 w-3.5" />} label="Copy" />
+            <ChannelTab id="poster" active={channel} setActive={setChannel} icon={<ImageIcon className="h-3.5 w-3.5" />} label="Poster" />
           </div>
         </section>
 
-        {/* Copy + WhatsApp captions */}
-        <div className="grid gap-3 sm:gap-5 md:grid-cols-2">
-          <PreviewBlock
-            title="Copy message"
-            text={copyText}
-            onCopy={() => handleCopyText("copy", copyText)}
-            copied={copied === "copy"}
-          />
-          <PreviewBlock
-            title="WhatsApp caption"
-            text={waCaption}
-            onCopy={() => handleCopyText("wa", waCaption)}
-            copied={copied === "wa"}
-            footer={
-              posterUrl
-                ? "🎨 Poster will be attached when sharing"
-                : rendering
-                  ? "Rendering poster…"
-                  : "Text-only fallback (no poster available)"
-            }
-          />
-        </div>
-
-        {/* Poster preview */}
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-mist">
-              Luxury poster preview
-            </h3>
-            {posterUrl && (
-              <button
-                onClick={downloadPoster}
-                className="rounded-md border border-emerald/40 bg-emerald/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald hover:bg-emerald/15"
+        {/* Channel content */}
+        <section className="px-5 pb-5 pt-4 sm:px-7 sm:pb-7">
+          <AnimatePresence mode="wait">
+            {channel === "whatsapp" && (
+              <motion.div
+                key="wa"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.22 }}
               >
-                Download .png
-              </button>
+                <FormattedPreviewCard
+                  text={waCaption}
+                  badge={posterUrl ? "🎨 Poster attached" : rendering ? "Rendering poster…" : "Text only"}
+                  badgeTone={posterUrl ? "emerald" : "mist"}
+                  onCopy={() => handleCopy("wa", waCaption, "Caption")}
+                  copied={copied === "wa"}
+                  palette={palette}
+                />
+              </motion.div>
             )}
-          </div>
-          <div className="grid place-items-center overflow-hidden rounded-2xl border border-[var(--hairline-soft)] bg-black/40 p-4">
-            {rendering && (
-              <div className="flex items-center gap-2 py-12 text-sm text-mist">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Rendering poster…
-              </div>
+            {channel === "instagram" && (
+              <motion.div
+                key="ig"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.22 }}
+              >
+                <FormattedPreviewCard
+                  text={waCaption}
+                  badge="Story-ready · 9:16 poster + caption"
+                  badgeTone="gold"
+                  onCopy={() => handleCopy("wa", waCaption, "Caption")}
+                  copied={copied === "wa"}
+                  palette={palette}
+                />
+              </motion.div>
             )}
-            {posterUrl && !rendering && (
-              <img
-                src={posterUrl}
-                alt="Session poster preview"
-                className="max-h-[55vh] w-auto rounded-xl"
-              />
+            {channel === "link" && (
+              <motion.div
+                key="copy"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.22 }}
+              >
+                <FormattedPreviewCard
+                  text={copyText}
+                  badge="Full formatted message"
+                  badgeTone="emerald"
+                  onCopy={() => handleCopy("copy", copyText, "Message")}
+                  copied={copied === "copy"}
+                  palette={palette}
+                />
+              </motion.div>
             )}
-            {!posterUrl && !rendering && (
-              <div className="py-12 text-center text-sm text-mist">
-                Couldn't render poster — text-only fallback will be used.
-              </div>
+            {channel === "poster" && (
+              <motion.div
+                key="poster"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.22 }}
+                className="space-y-3"
+              >
+                <div className="relative grid place-items-center overflow-hidden rounded-2xl border border-emerald/20 bg-gradient-to-br from-black via-[#03110b] to-black p-4">
+                  {rendering && (
+                    <div className="flex flex-col items-center gap-2 py-12 text-mist">
+                      <Loader2 className="h-5 w-5 animate-spin text-emerald" />
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.22em]">
+                        Crafting poster…
+                      </span>
+                    </div>
+                  )}
+                  {posterUrl && !rendering && (
+                    <motion.img
+                      initial={{ opacity: 0, scale: 0.98 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.35 }}
+                      src={posterUrl}
+                      alt="Session poster preview"
+                      className="max-h-[52vh] w-auto rounded-xl shadow-[0_20px_50px_-10px_rgba(16,185,129,0.4)]"
+                    />
+                  )}
+                  {!posterUrl && !rendering && (
+                    <div className="py-12 text-center text-[11px] font-semibold uppercase tracking-[0.22em] text-mist">
+                      Poster unavailable — text fallback ready
+                    </div>
+                  )}
+                </div>
+                {posterUrl && (
+                  <button
+                    onClick={downloadPoster}
+                    className="flex w-full items-center justify-center gap-2 rounded-full border border-gold/40 bg-gold/10 py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold transition-colors hover:bg-gold/15"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Save Poster .png
+                  </button>
+                )}
+              </motion.div>
             )}
-          </div>
+          </AnimatePresence>
         </section>
+
+        {/* CTA footer */}
+        <footer className="border-t border-emerald/15 bg-gradient-to-b from-transparent to-emerald/[0.04] px-5 py-4 sm:px-7">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-[10px] font-bold uppercase tracking-[0.28em] text-emerald/80">
+                ILWIR Sports · Little Egypt Shop
+              </p>
+              <p className="mt-0.5 truncate text-[11.5px] italic text-pearl/75">
+                Sessions built for the Muslim athlete.
+              </p>
+            </div>
+            <Sparkles className="h-4 w-4 shrink-0 text-gold" />
+          </div>
+        </footer>
       </DialogContent>
     </Dialog>
   );
 }
 
-function PreviewBlock({
-  title,
-  text,
-  onCopy,
-  copied,
-  footer,
+function StatTile({
+  icon,
+  label,
+  value,
+  sub,
+  palette,
 }: {
-  title: string;
-  text: string;
-  onCopy: () => void;
-  copied: boolean;
-  footer?: string;
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  sub?: string;
+  palette: Palette;
 }) {
   return (
-    <section className="space-y-2">
-      <div className="flex items-center justify-between">
-        <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-mist">
-          {title}
-        </h3>
+    <div className="relative overflow-hidden rounded-2xl border border-pearl/10 bg-gradient-to-br from-white/[0.03] to-white/[0.01] px-3 py-2.5 backdrop-blur">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-6 -top-6 h-16 w-16 rounded-full opacity-30 blur-2xl"
+        style={{ background: palette.accent }}
+      />
+      <div className="flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-[0.2em] text-emerald/85">
+        <span className="text-emerald">{icon}</span>
+        {label}
+      </div>
+      <div className="mt-1 truncate text-[12.5px] font-semibold text-pearl">{value}</div>
+      {sub && <div className="mt-0.5 truncate text-[10px] text-mist/80">{sub}</div>}
+    </div>
+  );
+}
+
+function ChannelTab({
+  id,
+  active,
+  setActive,
+  icon,
+  label,
+}: {
+  id: ShareChannel;
+  active: ShareChannel;
+  setActive: (c: ShareChannel) => void;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  const isActive = active === id;
+  return (
+    <button
+      onClick={() => setActive(id)}
+      className={`relative flex min-w-[78px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-[10.5px] font-bold uppercase tracking-[0.16em] transition-all ${
+        isActive
+          ? "bg-gradient-to-b from-emerald/25 to-emerald/10 text-emerald shadow-[inset_0_0_0_1px_rgba(52,211,153,0.35)]"
+          : "text-mist/70 hover:text-pearl"
+      }`}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+function FormattedPreviewCard({
+  text,
+  badge,
+  badgeTone,
+  onCopy,
+  copied,
+  palette,
+}: {
+  text: string;
+  badge: string;
+  badgeTone: "emerald" | "gold" | "mist";
+  onCopy: () => void;
+  copied: boolean;
+  palette: Palette;
+}) {
+  const toneClass =
+    badgeTone === "emerald"
+      ? "border-emerald/30 bg-emerald/10 text-emerald"
+      : badgeTone === "gold"
+        ? "border-gold/30 bg-gold/10 text-gold"
+        : "border-mist/25 bg-mist/10 text-mist";
+  return (
+    <div className="overflow-hidden rounded-2xl border border-pearl/10 bg-gradient-to-br from-white/[0.03] to-transparent">
+      <div className="flex items-center justify-between gap-2 border-b border-pearl/10 px-3.5 py-2.5">
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.22em] ${toneClass}`}
+        >
+          {badge}
+        </span>
         <button
           onClick={onCopy}
-          className="inline-flex items-center gap-1 rounded-md border border-[var(--hairline-soft)] px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-mist hover:text-pearl"
+          className="inline-flex items-center gap-1.5 rounded-full border border-emerald/30 bg-emerald/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald transition-colors hover:bg-emerald/15"
         >
           {copied ? (
             <>
-              <Check className="h-3 w-3 text-emerald" /> Copied
+              <Check className="h-3 w-3" /> Copied
             </>
           ) : (
             <>
@@ -1266,10 +1578,16 @@ function PreviewBlock({
           )}
         </button>
       </div>
-      <pre className="max-h-72 w-full overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[var(--hairline-soft)] bg-card/60 p-3.5 text-[12px] leading-relaxed text-pearl">
-        {text}
-      </pre>
-      {footer && <p className="text-[10.5px] text-mist">{footer}</p>}
-    </section>
+      <div
+        className="max-h-72 overflow-y-auto px-4 py-3.5"
+        style={{
+          background: `linear-gradient(180deg, transparent, ${hexA(palette.accent, 0.04)})`,
+        }}
+      >
+        <pre className="whitespace-pre-wrap break-words font-sans text-[12.5px] leading-relaxed text-pearl/90">
+          {text}
+        </pre>
+      </div>
+    </div>
   );
 }
