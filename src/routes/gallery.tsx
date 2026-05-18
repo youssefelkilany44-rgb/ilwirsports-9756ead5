@@ -19,6 +19,7 @@ import {
 import {
   listAlbums,
   createAlbum,
+  uploadItems,
   listMyRecentSessions,
   listMyClubs,
   type Album,
@@ -299,6 +300,7 @@ function AlbumCard({
             albumType={album.album_type}
             sport={album.sport}
             title={album.title}
+            itemCount={album.item_count ?? 0}
           />
         )}
         {/* readability scrim only when there's a real photo */}
@@ -411,6 +413,40 @@ function PremiumEmptyState({ onCreate }: { onCreate: () => void }) {
   );
 }
 
+type Visibility = "private" | "session_only" | "club_only" | "public";
+
+const TYPE_TAGLINE: Record<AlbumType, string> = {
+  session: "Relive the energy.",
+  tournament: "Moments that shaped the journey.",
+  club: "Squad memories, etched in time.",
+  brotherhood: "Capture the bond.",
+  achievement: "Celebrate your growth.",
+  deen: "Moments with purpose.",
+};
+
+const VIS_COPY: Record<Visibility, { label: string; help: string; icon: React.ElementType }> = {
+  private: {
+    label: "Private vault",
+    help: "Stored privately in your personal vault.",
+    icon: Lock,
+  },
+  session_only: {
+    label: "Session only",
+    help: "Only players from this session can relive this memory.",
+    icon: Calendar,
+  },
+  club_only: {
+    label: "Club only",
+    help: "Visible only inside your club brotherhood.",
+    icon: Users,
+  },
+  public: {
+    label: "Public",
+    help: "Shared with the whole ILWIR community.",
+    icon: Globe2,
+  },
+};
+
 function CreateAlbumSheet({
   onClose,
   onCreated,
@@ -424,14 +460,60 @@ function CreateAlbumSheet({
   const [sport, setSport] = useState("");
   const [sessionId, setSessionId] = useState<string | "">("");
   const [clubId, setClubId] = useState<string | "">("");
-  const [isPublic, setIsPublic] = useState(true);
+  const [visibility, setVisibility] = useState<Visibility>("public");
   const [creating, setCreating] = useState(false);
   const [sessions, setSessions] = useState<LinkOption[]>([]);
   const [clubs, setClubs] = useState<LinkOption[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
+  const [dragOver, setDragOver] = useState(false);
+  const [uploadPct, setUploadPct] = useState(0);
+  const [success, setSuccess] = useState(false);
 
   useEffect(() => {
     listMyRecentSessions().then(setSessions).catch(() => {});
     listMyClubs().then(setClubs).catch(() => {});
+  }, []);
+
+  // Build dynamic visibility options based on linking
+  const visOptions: Visibility[] = useMemo(() => {
+    const out: Visibility[] = [];
+    if (sessionId) out.push("session_only");
+    if (clubId) out.push("club_only");
+    out.push("public", "private");
+    return out;
+  }, [sessionId, clubId]);
+
+  // If current visibility becomes invalid (e.g. user unlinked session), fall back to public.
+  useEffect(() => {
+    if (!visOptions.includes(visibility)) setVisibility("public");
+  }, [visOptions, visibility]);
+
+  const addFiles = (incoming: FileList | File[] | null) => {
+    if (!incoming) return;
+    const arr = Array.from(incoming).slice(0, 20 - files.length);
+    if (!arr.length) return;
+    setFiles((prev) => [...prev, ...arr]);
+    setPreviews((prev) => [
+      ...prev,
+      ...arr.map((f) => (f.type.startsWith("image/") ? URL.createObjectURL(f) : "")),
+    ]);
+  };
+
+  const removeFile = (i: number) => {
+    setFiles((prev) => prev.filter((_, idx) => idx !== i));
+    setPreviews((prev) => {
+      if (prev[i]) URL.revokeObjectURL(prev[i]);
+      return prev.filter((_, idx) => idx !== i);
+    });
+  };
+
+  // Cleanup object URLs on unmount
+  useEffect(() => {
+    return () => {
+      previews.forEach((p) => p && URL.revokeObjectURL(p));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const submit = async (e: React.FormEvent) => {
@@ -446,30 +528,43 @@ function CreateAlbumSheet({
         sport: sport || null,
         session_id: sessionId || null,
         club_id: clubId || null,
-        is_public: isPublic,
+        is_public: visibility === "public",
       });
       track("gallery_album_create", {
         album_id: a.id,
         album_type: a.album_type,
         is_public: a.is_public,
+        visibility,
         has_session: Boolean(a.session_id),
         has_club: Boolean(a.club_id),
         has_sport: Boolean(a.sport),
+        initial_media_count: files.length,
       });
-      toast.success("Memory album created");
-      onCreated(a);
+
+      if (files.length) {
+        await uploadItems(a.id, files, {
+          onProgress: (done, total) =>
+            setUploadPct(Math.round((done / Math.max(total, 1)) * 100)),
+        });
+      }
+
+      setSuccess(true);
+      toast.success(files.length ? "Memory secured ✨" : "Memory album created");
+      setTimeout(() => onCreated(a), 650);
     } catch (err) {
       toast.error((err as Error).message);
-    } finally {
       setCreating(false);
     }
   };
 
   const typeOptions = CATEGORIES.filter((c) => c.key !== "all");
+  const VisIcon = VIS_COPY[visibility].icon;
+  const circumference = 2 * Math.PI * 22;
+  const dash = circumference * (uploadPct / 100);
 
   return (
     <div
-      className="fixed inset-0 z-[80] grid place-items-end bg-black/70 backdrop-blur-sm sm:place-items-center"
+      className="fixed inset-0 z-[80] grid place-items-end bg-black/75 backdrop-blur-md sm:place-items-center"
       onClick={onClose}
     >
       <motion.form
@@ -478,17 +573,162 @@ function CreateAlbumSheet({
         transition={{ type: "spring", stiffness: 320, damping: 32 }}
         onSubmit={submit}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-border bg-onyx p-5 shadow-elegant sm:rounded-3xl"
+        className="max-h-[94vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-border bg-onyx p-5 shadow-elegant sm:rounded-3xl"
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1.25rem)" }}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
-        <h2 className="font-display text-lg font-bold text-pearl">New memory album</h2>
-        <p className="text-xs text-mist">
-          Anchor this moment — match, brotherhood, MVP night, or deen lifestyle.
-        </p>
+        <h2 className="font-display text-lg font-bold text-pearl">New memory</h2>
+        <p className="text-xs text-mist">{TYPE_TAGLINE[type]}</p>
 
-        {/* Type grid */}
-        <label className="mt-4 block text-[10px] uppercase tracking-[0.2em] text-mist">
+        {/* ── Premium upload hero ─────────────────────────── */}
+        <div className="relative mt-4">
+          <div
+            className="pointer-events-none absolute -inset-1 rounded-[28px] opacity-70 blur-xl"
+            style={{
+              background:
+                "conic-gradient(from 120deg, rgba(52,211,153,0.35), rgba(250,204,21,0.25), rgba(52,211,153,0.35))",
+            }}
+            aria-hidden
+          />
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              addFiles(e.dataTransfer.files);
+            }}
+            className={`relative block cursor-pointer overflow-hidden rounded-[24px] border bg-gradient-to-br from-emerald-deep/40 via-onyx to-onyx p-5 backdrop-blur transition ${
+              dragOver
+                ? "border-emerald-glow shadow-[0_0_0_2px_rgba(52,211,153,0.45),0_20px_50px_-20px_rgba(52,211,153,0.6)]"
+                : "border-emerald-core/40 shadow-[0_0_0_1px_rgba(52,211,153,0.18),0_18px_40px_-22px_rgba(0,0,0,0.7)]"
+            }`}
+          >
+            {/* gold reflection */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 opacity-60"
+              style={{
+                background:
+                  "linear-gradient(135deg, transparent 30%, rgba(250,204,21,0.12) 50%, transparent 70%)",
+              }}
+            />
+            {/* energy particle */}
+            <motion.div
+              aria-hidden
+              animate={{ scale: [1, 1.15, 1], opacity: [0.4, 0.7, 0.4] }}
+              transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
+              className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-emerald-glow/30 blur-2xl"
+            />
+
+            {success ? (
+              <div className="relative grid place-items-center py-6">
+                <motion.div
+                  initial={{ scale: 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: "spring", stiffness: 280, damping: 18 }}
+                  className="grid h-16 w-16 place-items-center rounded-full bg-gradient-emerald text-onyx shadow-emerald-soft"
+                >
+                  <Sparkles className="h-7 w-7" />
+                </motion.div>
+                <p className="mt-3 font-display text-sm font-bold text-pearl">Memory secured</p>
+              </div>
+            ) : creating && files.length ? (
+              <div className="relative grid place-items-center py-6">
+                <svg viewBox="0 0 56 56" className="h-14 w-14 -rotate-90">
+                  <circle cx="28" cy="28" r="22" stroke="rgba(255,255,255,0.08)" strokeWidth="4" fill="none" />
+                  <circle
+                    cx="28"
+                    cy="28"
+                    r="22"
+                    stroke="url(#g)"
+                    strokeWidth="4"
+                    fill="none"
+                    strokeLinecap="round"
+                    strokeDasharray={`${dash} ${circumference}`}
+                  />
+                  <defs>
+                    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#34d399" />
+                      <stop offset="100%" stopColor="#facc15" />
+                    </linearGradient>
+                  </defs>
+                </svg>
+                <p className="mt-2 text-[11px] uppercase tracking-[0.2em] text-emerald-glow">
+                  Securing {uploadPct}%
+                </p>
+              </div>
+            ) : (
+              <div className="relative flex items-center gap-4">
+                <motion.div
+                  animate={{ y: [0, -3, 0] }}
+                  transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+                  className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-emerald-core/40 bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
+                >
+                  <Plus className="h-6 w-6" />
+                </motion.div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-sm font-bold text-pearl">
+                    Drop photos, tap to capture
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-mist">
+                    Multi-photo · drag &amp; drop · camera · gallery
+                  </p>
+                  {files.length > 0 && (
+                    <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-emerald-glow">
+                      {files.length} ready
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+            <input
+              type="file"
+              accept="image/*,video/*"
+              multiple
+              onChange={(e) => {
+                addFiles(e.target.files);
+                e.target.value = "";
+              }}
+              className="absolute inset-0 cursor-pointer opacity-0"
+              aria-label="Add memory media"
+            />
+          </label>
+
+          {/* Preview strip */}
+          {previews.length > 0 && !success && (
+            <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">
+              {previews.map((p, i) => (
+                <div
+                  key={i}
+                  className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-border/60 bg-card"
+                >
+                  {p ? (
+                    <img src={p} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="grid h-full w-full place-items-center text-[10px] text-mist">
+                      VIDEO
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removeFile(i)}
+                    className="absolute right-0.5 top-0.5 grid h-4 w-4 place-items-center rounded-full bg-black/70 text-pearl"
+                    aria-label="Remove"
+                  >
+                    <X className="h-2.5 w-2.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* ── Type grid with tagline ──────────────────────── */}
+        <label className="mt-5 block text-[10px] uppercase tracking-[0.2em] text-mist">
           Memory type
         </label>
         <div className="mt-2 grid grid-cols-3 gap-2">
@@ -502,7 +742,7 @@ function CreateAlbumSheet({
                 onClick={() => setType(t.key as AlbumType)}
                 className={`flex flex-col items-center gap-1 rounded-2xl border p-3 text-[10px] font-bold uppercase tracking-[0.12em] transition ${
                   active
-                    ? "border-emerald-core/70 bg-emerald-core/15 text-emerald-glow"
+                    ? "border-emerald-core/70 bg-emerald-core/15 text-emerald-glow shadow-[0_0_0_1px_rgba(52,211,153,0.25)]"
                     : "border-border/60 bg-card/50 text-mist"
                 }`}
               >
@@ -515,7 +755,6 @@ function CreateAlbumSheet({
 
         <label className="mt-4 block text-[10px] uppercase tracking-[0.2em] text-mist">Title</label>
         <input
-          autoFocus
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={80}
@@ -524,30 +763,15 @@ function CreateAlbumSheet({
           className="mt-1 w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
         />
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div>
-            <label className="block text-[10px] uppercase tracking-[0.2em] text-mist">Sport</label>
-            <input
-              value={sport}
-              onChange={(e) => setSport(e.target.value)}
-              placeholder="football"
-              maxLength={32}
-              className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-pearl outline-none focus:border-emerald-core"
-            />
-          </div>
-          <div>
-            <label className="block text-[10px] uppercase tracking-[0.2em] text-mist">
-              Visibility
-            </label>
-            <button
-              type="button"
-              onClick={() => setIsPublic((v) => !v)}
-              className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-pearl"
-            >
-              {isPublic ? <Globe2 className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-              {isPublic ? "Public" : "Private"}
-            </button>
-          </div>
+        <div className="mt-3">
+          <label className="block text-[10px] uppercase tracking-[0.2em] text-mist">Sport</label>
+          <input
+            value={sport}
+            onChange={(e) => setSport(e.target.value)}
+            placeholder="football"
+            maxLength={32}
+            className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-pearl outline-none focus:border-emerald-core"
+          />
         </div>
 
         {sessions.length > 0 && (
@@ -590,7 +814,37 @@ function CreateAlbumSheet({
           </>
         )}
 
-        <label className="mt-3 block text-[10px] uppercase tracking-[0.2em] text-mist">
+        {/* ── Smart visibility selector ───────────────────── */}
+        <label className="mt-4 block text-[10px] uppercase tracking-[0.2em] text-mist">
+          Who can see this memory?
+        </label>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {visOptions.map((v) => {
+            const { label, icon: Icon } = VIS_COPY[v];
+            const active = visibility === v;
+            return (
+              <button
+                type="button"
+                key={v}
+                onClick={() => setVisibility(v)}
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-[11px] font-semibold transition ${
+                  active
+                    ? "border-emerald-core/70 bg-emerald-core/15 text-emerald-glow"
+                    : "border-border/60 bg-card/50 text-mist"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="line-clamp-1">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-mist">
+          <VisIcon className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
+          {VIS_COPY[visibility].help}
+        </p>
+
+        <label className="mt-4 block text-[10px] uppercase tracking-[0.2em] text-mist">
           Description
         </label>
         <textarea
@@ -606,7 +860,8 @@ function CreateAlbumSheet({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 rounded-full border border-border bg-card px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-mist"
+            disabled={creating}
+            className="flex-1 rounded-full border border-border bg-card px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-mist disabled:opacity-50"
           >
             Cancel
           </button>
@@ -615,10 +870,11 @@ function CreateAlbumSheet({
             disabled={creating || !title.trim()}
             className="flex-1 rounded-full bg-gradient-emerald px-4 py-2.5 font-display text-xs font-bold uppercase tracking-[0.18em] text-onyx shadow-emerald-soft disabled:opacity-50"
           >
-            {creating ? "Creating…" : "Create memory"}
+            {creating ? (files.length ? "Securing…" : "Creating…") : files.length ? "Secure memory" : "Create memory"}
           </button>
         </div>
       </motion.form>
     </div>
   );
 }
+
