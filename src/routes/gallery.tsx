@@ -663,22 +663,60 @@ function CreateAlbumSheet({
       onClick={onClose}
     >
       <motion.form
-        initial={{ y: 24, opacity: 0 }}
+        initial={{ y: 28, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
+        exit={{ y: 28, opacity: 0 }}
         transition={{ type: "spring", stiffness: 360, damping: 34, mass: 0.7 }}
+        drag="y"
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.4 }}
+        onDragEnd={(_, info) => {
+          if (info.offset.y > 120 || info.velocity.y > 600) onClose();
+        }}
         onSubmit={submit}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md overflow-y-auto rounded-t-[28px] border border-border bg-onyx p-5 shadow-elegant transform-gpu will-change-transform [contain:layout_paint] sm:rounded-3xl"
+        className="relative flex w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-border bg-onyx shadow-elegant transform-gpu will-change-transform sm:rounded-3xl"
         style={{
-          // Keyboard-safe + safe-area: cap height to the visible viewport and
-          // pad bottom so the submit button never hides under the OS keyboard.
           maxHeight: "calc(100dvh - var(--kb-inset, 0px) - 16px)",
-          paddingBottom: "calc(env(safe-area-inset-bottom) + var(--kb-inset, 0px) + 1.25rem)",
         }}
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
+        {/* ── Premium header ─────────────────────────── */}
+        <div
+          className="relative shrink-0 border-b border-border/50 bg-onyx/95 px-5 pb-3 pt-3 backdrop-blur"
+          style={{ paddingTop: "calc(env(safe-area-inset-top) * 0.25 + 0.75rem)" }}
+        >
+          <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-border sm:hidden" />
+          <div className="flex items-center justify-between">
+            <div className="h-8 w-8" aria-hidden />
+            <div className="text-center">
+              <p className="font-display text-[15px] font-bold text-pearl">New Memory</p>
+              <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-glow">
+                {TYPE_TAGLINE[type]}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="group relative grid h-8 w-8 place-items-center rounded-full border border-emerald-core/30 bg-card/70 text-pearl shadow-[0_0_0_1px_rgba(52,211,153,0.18),0_0_18px_-4px_rgba(52,211,153,0.5)] transition active:scale-90"
+            >
+              <X className="h-4 w-4" />
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-0 rounded-full opacity-0 transition group-hover:opacity-100"
+                style={{ boxShadow: "0 0 22px -2px rgba(52,211,153,0.55)" }}
+              />
+            </button>
+          </div>
+        </div>
+
+        {/* ── Scrollable body ─────────────────────────── */}
+        <div
+          className="flex-1 overflow-y-auto px-5 pt-4"
+          style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + var(--kb-inset, 0px) + 5.75rem)" }}
+        >
         {suggestion?.session && (
-          <div className="mb-3 flex items-center gap-2 rounded-2xl border border-emerald-core/40 bg-emerald-core/10 px-3 py-2 text-[11px] text-emerald-glow">
+          <div className="mb-4 flex items-center gap-2 rounded-2xl border border-emerald-core/40 bg-emerald-core/10 px-3 py-2 text-[11px] text-emerald-glow">
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
             <span className="line-clamp-2">
               Session just wrapped — we&apos;ve prefilled a memory from{" "}
@@ -686,12 +724,9 @@ function CreateAlbumSheet({
             </span>
           </div>
         )}
-        <h2 className="font-display text-lg font-bold text-pearl">New memory</h2>
-        <p className="text-xs text-mist">{TYPE_TAGLINE[type]}</p>
 
-
-        {/* ── Premium upload hero ─────────────────────────── */}
-        <div className="relative mt-4">
+        {/* ── Upload hero ─────────────────────────── */}
+        <div className="relative">
           <div
             className="pointer-events-none absolute -inset-1 rounded-[28px] opacity-70 blur-xl"
             style={{
@@ -717,7 +752,6 @@ function CreateAlbumSheet({
                 : "border-emerald-core/40 shadow-[0_0_0_1px_rgba(52,211,153,0.18),0_18px_40px_-22px_rgba(0,0,0,0.7)]"
             }`}
           >
-            {/* gold reflection */}
             <div
               aria-hidden
               className="pointer-events-none absolute inset-0 opacity-60"
@@ -726,7 +760,6 @@ function CreateAlbumSheet({
                   "linear-gradient(135deg, transparent 30%, rgba(250,204,21,0.12) 50%, transparent 70%)",
               }}
             />
-            {/* energy particle */}
             <motion.div
               aria-hidden
               animate={{ scale: [1, 1.15, 1], opacity: [0.4, 0.7, 0.4] }}
@@ -734,231 +767,474 @@ function CreateAlbumSheet({
               className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-emerald-glow/30 blur-2xl"
             />
 
-            {success ? (
-              <div className="relative grid place-items-center py-6">
+            <AnimatePresence mode="wait">
+              {phase === "success" ? (
                 <motion.div
-                  initial={{ scale: 0.6, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: "spring", stiffness: 280, damping: 18 }}
-                  className="grid h-16 w-16 place-items-center rounded-full bg-gradient-emerald text-onyx shadow-emerald-soft"
+                  key="success"
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="relative grid place-items-center py-6"
                 >
-                  <Sparkles className="h-7 w-7" />
-                </motion.div>
-                <p className="mt-3 font-display text-sm font-bold text-pearl">Memory secured</p>
-              </div>
-            ) : creating && files.length ? (
-              <div className="relative grid place-items-center py-6">
-                <svg viewBox="0 0 56 56" className="h-14 w-14 -rotate-90">
-                  <circle cx="28" cy="28" r="22" stroke="rgba(255,255,255,0.08)" strokeWidth="4" fill="none" />
-                  <circle
-                    cx="28"
-                    cy="28"
-                    r="22"
-                    stroke="url(#g)"
-                    strokeWidth="4"
-                    fill="none"
-                    strokeLinecap="round"
-                    strokeDasharray={`${dash} ${circumference}`}
+                  <motion.div
+                    initial={{ scale: 0.5, opacity: 0 }}
+                    animate={{ scale: [0.5, 1.15, 1], opacity: 1 }}
+                    transition={{ type: "spring", stiffness: 260, damping: 16 }}
+                    className="grid h-16 w-16 place-items-center rounded-full bg-gradient-emerald text-onyx shadow-emerald-soft"
+                  >
+                    <Check className="h-8 w-8" strokeWidth={3} />
+                  </motion.div>
+                  <motion.div
+                    aria-hidden
+                    className="absolute h-16 w-16 rounded-full border border-emerald-glow"
+                    initial={{ scale: 1, opacity: 0.6 }}
+                    animate={{ scale: 2.4, opacity: 0 }}
+                    transition={{ duration: 1.2, ease: "easeOut" }}
                   />
-                  <defs>
-                    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stopColor="#34d399" />
-                      <stop offset="100%" stopColor="#facc15" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-                <p className="mt-2 text-[11px] uppercase tracking-[0.2em] text-emerald-glow">
-                  Securing {uploadPct}%
-                </p>
-              </div>
-            ) : (
-              <div className="relative flex items-center gap-4">
-                <motion.div
-                  animate={{ y: [0, -3, 0] }}
-                  transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
-                  className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-emerald-core/40 bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
-                >
-                  <Plus className="h-6 w-6" />
+                  <p className="mt-3 font-display text-sm font-bold text-pearl">Memory secured</p>
                 </motion.div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-display text-sm font-bold text-pearl">
-                    Drop photos, tap to capture
+              ) : phase === "uploading" || phase === "processing" ? (
+                <motion.div
+                  key="uploading"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="relative grid place-items-center py-6"
+                >
+                  <svg viewBox="0 0 56 56" className="h-14 w-14 -rotate-90">
+                    <circle cx="28" cy="28" r="22" stroke="rgba(255,255,255,0.08)" strokeWidth="4" fill="none" />
+                    <circle
+                      cx="28"
+                      cy="28"
+                      r="22"
+                      stroke="url(#g)"
+                      strokeWidth="4"
+                      fill="none"
+                      strokeLinecap="round"
+                      strokeDasharray={`${dash} ${circumference}`}
+                    />
+                    <defs>
+                      <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#34d399" />
+                        <stop offset="100%" stopColor="#facc15" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  <p className="mt-2 text-[11px] uppercase tracking-[0.2em] text-emerald-glow">
+                    {phase === "processing" ? "Processing…" : `Securing ${uploadPct}%`}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-mist">
-                    Multi-photo · drag &amp; drop · camera · gallery
-                  </p>
-                  {files.length > 0 && (
-                    <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-emerald-glow">
-                      {files.length} ready
+                </motion.div>
+              ) : phase === "error" ? (
+                <motion.div
+                  key="error"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="relative flex items-center gap-3"
+                >
+                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-rose-500/40 bg-rose-500/15 text-rose-300">
+                    <AlertCircle className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-display text-sm font-bold text-pearl">Upload paused</p>
+                    <p className="line-clamp-2 text-[11px] text-mist">
+                      {errMsg ?? "Something interrupted the upload. Your selection is safe."}
                     </p>
-                  )}
-                </div>
-              </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      submit();
+                    }}
+                    className="relative z-10 shrink-0 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-glow"
+                  >
+                    <RotateCw className="mr-1 inline h-3 w-3" />
+                    Retry
+                  </button>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="idle"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="relative flex items-center gap-4"
+                >
+                  <motion.div
+                    animate={{ y: [0, -3, 0] }}
+                    transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+                    className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-emerald-core/40 bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
+                  >
+                    <Plus className="h-6 w-6" />
+                  </motion.div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-display text-sm font-bold text-pearl">
+                      Drop photos, tap to capture
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-mist">
+                      Multi-photo · drag &amp; drop · camera · gallery
+                    </p>
+                    {files.length > 0 && (
+                      <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-emerald-glow">
+                        {files.length} ready
+                      </p>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {phase !== "success" && phase !== "uploading" && phase !== "processing" && (
+              <input
+                type="file"
+                accept="image/*,video/*"
+                multiple
+                onChange={(e) => {
+                  addFiles(e.target.files);
+                  e.target.value = "";
+                }}
+                className="absolute inset-0 cursor-pointer opacity-0"
+                aria-label="Add memory media"
+              />
             )}
-            <input
-              type="file"
-              accept="image/*,video/*"
-              multiple
-              onChange={(e) => {
-                addFiles(e.target.files);
-                e.target.value = "";
-              }}
-              className="absolute inset-0 cursor-pointer opacity-0"
-              aria-label="Add memory media"
-            />
           </label>
 
           {/* Direct camera capture (mobile) */}
-          <div className="mt-2 flex gap-2">
-            <button
-              type="button"
-              onClick={() => cameraInputRef.current?.click()}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-emerald-core/40 bg-card/60 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-pearl transition active:scale-[0.98]"
-            >
-              <Camera className="h-3.5 w-3.5 text-emerald-glow" />
-              Capture now
-            </button>
-            <input
-              ref={cameraInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={(e) => {
-                addFiles(e.target.files);
-                e.target.value = "";
-                track("gallery_camera_capture", { source: "create_sheet" });
-              }}
-              className="hidden"
-              aria-hidden
-            />
-          </div>
-
-
-          {/* Preview strip */}
-          {previews.length > 0 && !success && (
-            <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">
-              {previews.map((p, i) => (
-                <div
-                  key={i}
-                  className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-border/60 bg-card"
-                >
-                  {p ? (
-                    <img src={p} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="grid h-full w-full place-items-center text-[10px] text-mist">
-                      VIDEO
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => removeFile(i)}
-                    className="absolute right-0.5 top-0.5 grid h-4 w-4 place-items-center rounded-full bg-black/70 text-pearl"
-                    aria-label="Remove"
-                  >
-                    <X className="h-2.5 w-2.5" />
-                  </button>
-                </div>
-              ))}
+          {phase !== "success" && (
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-emerald-core/40 bg-card/60 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-pearl transition active:scale-[0.98]"
+              >
+                <Camera className="h-3.5 w-3.5 text-emerald-glow" />
+                Capture now
+              </button>
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(e) => {
+                  addFiles(e.target.files);
+                  e.target.value = "";
+                  track("gallery_camera_capture", { source: "create_sheet" });
+                }}
+                className="hidden"
+                aria-hidden
+              />
             </div>
+          )}
+
+          {/* Memory preview grid */}
+          {files.length > 0 && phase !== "success" && (
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-3"
+            >
+              <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-[0.18em]">
+                <span className="font-semibold text-emerald-glow">{summary}</span>
+                <span className="text-mist">{files.length}/20</span>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                <AnimatePresence initial={false}>
+                  {previews.map((p, i) => {
+                    const isVideo = !p;
+                    return (
+                      <motion.div
+                        key={`${i}-${files[i]?.name}-${files[i]?.size}`}
+                        layout
+                        initial={{ opacity: 0, scale: 0.85 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.85 }}
+                        transition={{ type: "spring", stiffness: 360, damping: 28 }}
+                        className="group relative aspect-square overflow-hidden rounded-2xl border border-emerald-core/30 bg-card shadow-[0_0_0_1px_rgba(52,211,153,0.12),0_10px_30px_-18px_rgba(0,0,0,0.8)] transform-gpu"
+                      >
+                        {/* gold edge reflection */}
+                        <div
+                          aria-hidden
+                          className="pointer-events-none absolute inset-0 opacity-50"
+                          style={{
+                            background:
+                              "linear-gradient(135deg, transparent 35%, rgba(250,204,21,0.18) 50%, transparent 65%)",
+                            mixBlendMode: "screen",
+                          }}
+                        />
+                        {!isVideo ? (
+                          <img
+                            src={p}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.06]"
+                          />
+                        ) : (
+                          <div className="grid h-full w-full place-items-center">
+                            <Film className="h-6 w-6 text-emerald-glow" />
+                          </div>
+                        )}
+                        {/* media type chip */}
+                        <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-full border border-white/15 bg-black/60 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-[0.14em] text-pearl backdrop-blur">
+                          {isVideo ? "Clip" : `#${i + 1}`}
+                        </span>
+                        {/* remove */}
+                        <button
+                          type="button"
+                          onClick={() => removeFile(i)}
+                          className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/75 text-pearl backdrop-blur transition active:scale-90"
+                          aria-label="Remove memory"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                        {/* reorder */}
+                        <div className="absolute inset-x-1 bottom-1 flex items-center justify-between opacity-0 transition group-hover:opacity-100">
+                          <button
+                            type="button"
+                            onClick={() => moveFile(i, -1)}
+                            disabled={i === 0}
+                            className="grid h-5 w-5 place-items-center rounded-full bg-black/70 text-pearl disabled:opacity-30"
+                            aria-label="Move left"
+                          >
+                            <ChevronLeft className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveFile(i, 1)}
+                            disabled={i === files.length - 1}
+                            className="grid h-5 w-5 place-items-center rounded-full bg-black/70 text-pearl disabled:opacity-30"
+                            aria-label="Move right"
+                          >
+                            <ChevronLeft className="h-3 w-3 rotate-180" />
+                          </button>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                  {files.length < 20 && (
+                    <motion.button
+                      key="add-more"
+                      type="button"
+                      layout
+                      initial={{ opacity: 0, scale: 0.85 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      onClick={() => addMoreRef.current?.click()}
+                      className="group relative grid aspect-square place-items-center rounded-2xl border border-dashed border-emerald-core/40 bg-card/40 text-emerald-glow transition active:scale-[0.96]"
+                      aria-label="Add more memories"
+                    >
+                      <Plus className="h-5 w-5" />
+                      <span className="absolute bottom-1 text-[8px] font-bold uppercase tracking-[0.14em] text-mist">
+                        Add more
+                      </span>
+                      <input
+                        ref={addMoreRef}
+                        type="file"
+                        accept="image/*,video/*"
+                        multiple
+                        onChange={(e) => {
+                          addFiles(e.target.files);
+                          e.target.value = "";
+                        }}
+                        className="hidden"
+                      />
+                    </motion.button>
+                  )}
+                </AnimatePresence>
+              </div>
+            </motion.div>
           )}
         </div>
 
-        {/* ── Type grid with tagline ──────────────────────── */}
-        <label className="mt-5 block text-[10px] uppercase tracking-[0.2em] text-mist">
-          Memory type
-        </label>
-        <div className="mt-2 grid grid-cols-3 gap-2">
-          {typeOptions.map((t) => {
-            const Icon = t.icon;
-            const active = type === t.key;
-            return (
-              <button
-                type="button"
-                key={t.key}
-                onClick={() => setType(t.key as AlbumType)}
-                className={`flex flex-col items-center gap-1 rounded-2xl border p-3 text-[10px] font-bold uppercase tracking-[0.12em] transition ${
-                  active
-                    ? "border-emerald-core/70 bg-emerald-core/15 text-emerald-glow shadow-[0_0_0_1px_rgba(52,211,153,0.25)]"
-                    : "border-border/60 bg-card/50 text-mist"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <label className="mt-4 block text-[10px] uppercase tracking-[0.2em] text-mist">Title</label>
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          maxLength={80}
-          required
-          placeholder="Sunday cup final — brotherhood"
-          className="mt-1 w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
+        {/* ── Divider ── */}
+        <div
+          aria-hidden
+          className="my-6 h-px w-full"
+          style={{
+            background:
+              "linear-gradient(90deg, transparent, rgba(52,211,153,0.35), transparent)",
+          }}
         />
 
-        <div className="mt-3">
-          <label className="block text-[10px] uppercase tracking-[0.2em] text-mist">Sport</label>
+        {/* ── Memory type ─────────────────────────── */}
+        <Section label="Memory type" hint="What kind of moment is this?">
+          <div className="grid grid-cols-3 gap-2">
+            {typeOptions.map((t) => {
+              const Icon = t.icon;
+              const active = type === t.key;
+              return (
+                <button
+                  type="button"
+                  key={t.key}
+                  onClick={() => setType(t.key as AlbumType)}
+                  className={`flex flex-col items-center gap-1 rounded-2xl border p-3 text-[10px] font-bold uppercase tracking-[0.12em] transition ${
+                    active
+                      ? "border-emerald-core/70 bg-emerald-core/15 text-emerald-glow shadow-[0_0_0_1px_rgba(52,211,153,0.25)]"
+                      : "border-border/60 bg-card/50 text-mist"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </Section>
+
+        <Section label="Title">
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={80}
+            required
+            placeholder="Sunday cup final — brotherhood"
+            className="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
+          />
+        </Section>
+
+        <Section label="Sport">
           <input
             value={sport}
             onChange={(e) => setSport(e.target.value)}
             placeholder="football"
             maxLength={32}
-            className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-pearl outline-none focus:border-emerald-core"
+            className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-pearl outline-none focus:border-emerald-core"
           />
+        </Section>
+
+        {(sessions.length > 0 || clubs.length > 0) && (
+          <Section label="Link this memory" hint="Connect it to where it happened">
+            {sessions.length > 0 && (
+              <select
+                value={sessionId}
+                onChange={(e) => setSessionId(e.target.value)}
+                className="w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
+              >
+                <option value="">— No linked session —</option>
+                {sessions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            )}
+            {clubs.length > 0 && (
+              <select
+                value={clubId}
+                onChange={(e) => setClubId(e.target.value)}
+                className="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
+              >
+                <option value="">— No linked club —</option>
+                {clubs.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Section>
+        )}
+
+        <Section label="Who can see this memory?">
+          <div className="grid grid-cols-2 gap-2">
+            {visOptions.map((v) => {
+              const { label, icon: Icon } = VIS_COPY[v];
+              const active = visibility === v;
+              return (
+                <button
+                  type="button"
+                  key={v}
+                  onClick={() => setVisibility(v)}
+                  className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-[11px] font-semibold transition ${
+                    active
+                      ? "border-emerald-core/70 bg-emerald-core/15 text-emerald-glow"
+                      : "border-border/60 bg-card/50 text-mist"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="line-clamp-1">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-mist">
+            <VisIcon className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
+            {VIS_COPY[visibility].help}
+          </p>
+        </Section>
+
+        <Section label="Description" hint="Optional — what made this moment matter?">
+          <textarea
+            value={desc}
+            onChange={(e) => setDesc(e.target.value)}
+            rows={2}
+            maxLength={500}
+            placeholder="What made this moment matter?"
+            className="w-full resize-none rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
+          />
+        </Section>
         </div>
 
-        {sessions.length > 0 && (
-          <>
-            <label className="mt-3 block text-[10px] uppercase tracking-[0.2em] text-mist">
-              Link to session (optional)
-            </label>
-            <select
-              value={sessionId}
-              onChange={(e) => setSessionId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
+        {/* ── Sticky footer ─────────────────────────── */}
+        <div
+          className="shrink-0 border-t border-border/50 bg-onyx/95 px-5 pb-3 pt-3 backdrop-blur"
+          style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + var(--kb-inset, 0px) + 0.75rem)" }}
+        >
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={creating}
+              className="flex-1 rounded-full border border-border bg-card px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-mist disabled:opacity-50"
             >
-              <option value="">— None —</option>
-              {sessions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </>
-        )}
-
-        {clubs.length > 0 && (
-          <>
-            <label className="mt-3 block text-[10px] uppercase tracking-[0.2em] text-mist">
-              Link to club (optional)
-            </label>
-            <select
-              value={clubId}
-              onChange={(e) => setClubId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={creating || !title.trim()}
+              className="flex-[1.4] rounded-full bg-gradient-emerald px-4 py-2.5 font-display text-xs font-bold uppercase tracking-[0.18em] text-onyx shadow-emerald-soft transition active:scale-[0.98] disabled:opacity-50"
             >
-              <option value="">— None —</option>
-              {clubs.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </>
-        )}
+              {phase === "creating"
+                ? "Creating…"
+                : phase === "uploading"
+                ? `Securing ${uploadPct}%`
+                : phase === "processing"
+                ? "Processing…"
+                : phase === "success"
+                ? "Secured ✨"
+                : files.length
+                ? "Secure memory"
+                : "Create memory"}
+            </button>
+          </div>
+        </div>
+      </motion.form>
+    </div>
+  );
+}
 
-        {/* ── Smart visibility selector ───────────────────── */}
-        <label className="mt-4 block text-[10px] uppercase tracking-[0.2em] text-mist">
-          Who can see this memory?
+function Section({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="mt-5 first:mt-0">
+      <div className="mb-2 flex items-baseline justify-between">
+        <label className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+          {label}
         </label>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {visOptions.map((v) => {
-            const { label, icon: Icon } = VIS_COPY[v];
-            const active = visibility === v;
-            return (
+        {hint && <span className="text-[10px] text-mist/70">{hint}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
               <button
                 type="button"
                 key={v}
