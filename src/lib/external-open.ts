@@ -358,7 +358,7 @@ export async function openWhatsAppShare(
 
 function blockedWhatsAppFallback(
   text: string,
-  finalUrl: string,
+  finalUrl: string | null,
   context: string,
   platform: WhatsAppPlatform,
   files?: File[],
@@ -367,7 +367,7 @@ function blockedWhatsAppFallback(
   downloadWhatsAppFiles(files);
   track("whatsapp_share_flow", { stage: "blocked", context, platform, finalUrl });
   toast.error("WhatsApp couldn't open here", {
-    description: `Copy/paste manually: ${finalUrl}`,
+    description: finalUrl ? `Copy/paste manually: ${finalUrl}` : "Caption copied — paste it into WhatsApp manually.",
     action: {
       label: "Copy link",
       onClick: () => {
@@ -379,8 +379,8 @@ function blockedWhatsAppFallback(
   return { ok: false, method: "blocked" };
 }
 
-function copyWhatsAppText(text: string, finalUrl: string) {
-  const manualText = `${text}\n\n${finalUrl}`;
+function copyWhatsAppText(text: string, finalUrl: string | null) {
+  const manualText = finalUrl ? `${text}\n\n${finalUrl}` : text;
   try {
     void navigator.clipboard?.writeText(manualText);
   } catch {
