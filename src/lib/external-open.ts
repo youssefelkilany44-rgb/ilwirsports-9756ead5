@@ -116,10 +116,6 @@ export function whatsappNativeUrl(text: string): string {
   return `whatsapp://send?text=${encodeURIComponent(text)}`;
 }
 
-export function whatsappWaMeUrl(text: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(text)}`;
-}
-
 export function whatsappShareUrl(
   text: string,
   _platform: WhatsAppPlatform = detectWhatsAppPlatform(),
