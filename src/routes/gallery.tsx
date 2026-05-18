@@ -300,6 +300,7 @@ function AlbumCard({
             albumType={album.album_type}
             sport={album.sport}
             title={album.title}
+            itemCount={album.item_count ?? 0}
           />
         )}
         {/* readability scrim only when there's a real photo */}
