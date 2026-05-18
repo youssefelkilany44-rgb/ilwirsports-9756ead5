@@ -176,6 +176,61 @@ export async function getAlbumLinkContext(album: Pick<Album, "session_id" | "clu
   };
 }
 
+export type MemorySuggestion = {
+  session: { id: string; title: string; start_at: string | null; club_id: string | null } | null;
+  sport: string | null;
+  suggestedTitle: string;
+  atmosphere: "victory" | "brotherhood" | "grind" | "deen" | "moment";
+};
+
+/**
+ * Build a contextual memory-vault prefill for a freshly finished session.
+ * Picks an atmosphere theme based on time-of-day so the suggested title
+ * feels emotional, not templated.
+ */
+export async function getSessionMemorySuggestion(sessionId: string): Promise<MemorySuggestion> {
+  const { data: s } = await supabase
+    .from("sessions")
+    .select("id, title, start_at, end_at, club_id, sport_id, sports(name)")
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (!s) return { session: null, sport: null, suggestedTitle: "", atmosphere: "moment" };
+  type SportJoin = { sports: { name: string } | null };
+  const sport = ((s as unknown as SportJoin).sports?.name ?? null)?.toLowerCase() ?? null;
+  const ref = s.end_at ?? s.start_at;
+  const hour = ref ? new Date(ref).getHours() : 12;
+  let atmosphere: MemorySuggestion["atmosphere"] = "moment";
+  let prefix = "Moments from";
+  if (hour < 7) {
+    atmosphere = "deen";
+    prefix = "Fajr energy —";
+  } else if (hour < 12) {
+    atmosphere = "grind";
+    prefix = "Morning grind —";
+  } else if (hour < 17) {
+    atmosphere = "brotherhood";
+    prefix = "Brotherhood on the pitch —";
+  } else if (hour < 21) {
+    atmosphere = "victory";
+    prefix = "Golden hour win —";
+  } else {
+    atmosphere = "victory";
+    prefix = "Floodlit memories —";
+  }
+  return {
+    session: {
+      id: s.id,
+      title: s.title,
+      start_at: s.start_at ?? null,
+      club_id: s.club_id ?? null,
+    },
+    sport,
+    suggestedTitle: `${prefix} ${s.title}`.slice(0, 80),
+    atmosphere,
+  };
+}
+
+
 export async function listItems(albumId: string): Promise<GalleryItem[]> {
   const { data, error } = await supabase
     .from("gallery_items")
