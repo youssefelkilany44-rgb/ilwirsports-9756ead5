@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { MotionPreferenceSettings } from "@/components/settings/MotionPreferenceSettings";
 import { ThemeSettings } from "@/components/settings/ThemeSettings";
+import { HapticsSettings } from "@/components/settings/HapticsSettings";
 
 export const Route = createFileRoute("/settings")({
   beforeLoad: async () => {
@@ -75,6 +76,9 @@ function SettingsPage() {
 
         {/* Motion preference */}
         <MotionPreferenceSettings />
+
+        {/* Haptics */}
+        <HapticsSettings />
 
         {/* Notifications hint — full controls live on Profile */}
         <Link
