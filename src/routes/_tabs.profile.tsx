@@ -86,6 +86,14 @@ function ProfilePage() {
 
   const pct = id ? Math.min(100, Math.round((id.xpIntoLevel / id.xpForNext) * 100)) : 0;
 
+  const fetchBuilderStats = useServerFn(getCommunityBuilderStats);
+  const { data: builder } = useQuery({
+    queryKey: ["community-builder-stats", user?.id],
+    queryFn: () => fetchBuilderStats({ data: undefined as unknown as never }),
+    enabled: !!user?.id,
+    staleTime: 60_000,
+  });
+
   return (
     <div className="pb-12">
       {/* ============ Identity Hero ============ */}
