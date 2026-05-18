@@ -1054,10 +1054,14 @@ function CreateAlbumSheet({
               <div className="grid grid-cols-4 gap-2">
                 <AnimatePresence initial={false}>
                   {previews.map((p, i) => {
-                    const isVideo = !p;
+                    const file = files[i];
+                    const isVideo = file?.type.startsWith("video/") ?? false;
+                    const meta = metas[i];
+                    const hasThumb = Boolean(p);
+                    const dur = formatDuration(meta?.duration);
                     return (
                       <motion.div
-                        key={`${i}-${files[i]?.name}-${files[i]?.size}`}
+                        key={`${i}-${file?.name}-${file?.size}`}
                         layout
                         initial={{ opacity: 0, scale: 0.85 }}
                         animate={{ opacity: 1, scale: 1 }}
@@ -1075,7 +1079,7 @@ function CreateAlbumSheet({
                             mixBlendMode: "screen",
                           }}
                         />
-                        {!isVideo ? (
+                        {hasThumb ? (
                           <img
                             src={p}
                             alt=""
@@ -1088,9 +1092,16 @@ function CreateAlbumSheet({
                             <Film className="h-6 w-6 text-emerald-glow" />
                           </div>
                         )}
+                        {isVideo && (
+                          <div className="pointer-events-none absolute inset-0 grid place-items-center">
+                            <div className="grid h-7 w-7 place-items-center rounded-full bg-black/55 backdrop-blur">
+                              <Film className="h-3.5 w-3.5 text-pearl" />
+                            </div>
+                          </div>
+                        )}
                         {/* media type chip */}
                         <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-full border border-white/15 bg-black/60 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-[0.14em] text-pearl backdrop-blur">
-                          {isVideo ? "Clip" : `#${i + 1}`}
+                          {isVideo ? (dur || "Clip") : `#${i + 1}`}
                         </span>
                         {/* remove */}
                         <button
