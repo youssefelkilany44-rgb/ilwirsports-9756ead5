@@ -678,12 +678,15 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
   );
 }
 
-function MilestoneCard({ reduced }: { reduced: boolean }) {
+function MilestoneCard({ reduced, animateEntry }: { reduced: boolean; animateEntry: boolean }) {
+  // Entry animation runs ONLY for the unlock event. Back-nav / refresh
+  // (animateEntry === false) shows the card in its final state immediately.
+  const shouldEnter = animateEntry && !reduced;
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+      initial={shouldEnter ? { opacity: 0, y: 8, scale: 0.98 } : false}
+      animate={shouldEnter ? { opacity: 1, y: 0, scale: 1 } : undefined}
+      transition={shouldEnter ? { duration: 0.6, ease: [0.22, 1, 0.36, 1] } : { duration: 0 }}
       className="relative mt-4 overflow-hidden rounded-2xl border border-gold/50 p-[1px]"
       style={{
         background:
