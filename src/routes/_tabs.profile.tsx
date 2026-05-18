@@ -1228,7 +1228,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
           ))}
         </div>
 
-        {nextReminder ? (
+        {mounted && nextReminder ? (
           <div className="mt-4 flex items-center gap-3 rounded-2xl border border-emerald-glow/30 bg-emerald-core/10 px-3 py-3">
             <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
               <Bell className="h-4 w-4 text-onyx" />
