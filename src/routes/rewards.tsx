@@ -94,6 +94,20 @@ function RewardsPage() {
     }
   }, [data, now]);
 
+  // Fire once-per-browser unlock_view for each unlocked reward code.
+  useEffect(() => {
+    const items: any[] = data?.rewards ?? [];
+    for (const r of items) {
+      if (r.unlocked && !r.expired) {
+        trackOnce(`rewards_unlock_view:${r.code}`, "rewards_unlock_view", {
+          code: r.code,
+          percent: r.percent,
+          level: r.level,
+        });
+      }
+    }
+  }, [data]);
+
   const reducedMotion = useReducedMotion();
   const [highlightCode, setHighlightCode] = useState<string | null>(null);
   const jumpToHistory = (code: string) => {
