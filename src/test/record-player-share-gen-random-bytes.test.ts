@@ -32,8 +32,9 @@ describe("record_player_share — gen_random_bytes is schema-qualified", () => {
   it("latest definition uses extensions.gen_random_bytes", () => {
     const latest = definitions[definitions.length - 1];
     // Extract just the function body for record_player_share (between CREATE and the trailing $function$).
+    // Body is wrapped in a dollar-quoted block ($$ or $tag$); capture whichever was used.
     const match = latest.sql.match(
-      /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.record_player_share[\s\S]*?\$function\$([\s\S]*?)\$function\$/i,
+      /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.record_player_share[\s\S]*?AS\s+(\$[a-zA-Z_]*\$)([\s\S]*?)\1/i,
     );
     expect(match, `Could not parse record_player_share body in ${latest.file}`).toBeTruthy();
     const body = match![1];
