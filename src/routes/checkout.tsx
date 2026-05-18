@@ -304,7 +304,7 @@ function CheckoutPage() {
               <Button
                 className="w-full"
                 disabled={!receiptPath || submitProofMut.isPending}
-                onClick={() => submitProofMut.mutate()}
+                onClick={onSubmitProof}
               >
                 {submitProofMut.isPending ? "Submitting…" : "Submit for review"}
               </Button>
