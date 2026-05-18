@@ -820,7 +820,7 @@ function CreateAlbumSheet({
             onDrop={(e) => {
               e.preventDefault();
               setDragOver(false);
-              addFiles(e.dataTransfer.files);
+              addFiles(e.dataTransfer.files, "drop");
             }}
             className={`relative block cursor-pointer overflow-hidden rounded-[24px] border bg-gradient-to-br from-emerald-deep/40 via-onyx to-onyx p-5 backdrop-blur transition ${
               dragOver
