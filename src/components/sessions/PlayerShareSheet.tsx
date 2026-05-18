@@ -471,6 +471,10 @@ type RenderArgs = {
   deepLink: string;
 };
 
+export async function renderPlayerSharePoster(args: RenderArgs): Promise<Blob> {
+  return renderPoster(args);
+}
+
 async function renderPoster(args: RenderArgs): Promise<Blob> {
   const W = 1080;
   const H = 1920;
