@@ -1,5 +1,23 @@
-import { useEffect, useRef, useState } from "react";
-import { Calendar, Copy, Share2, Loader2, Sparkles, Eye, Check } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Calendar,
+  Copy,
+  Share2,
+  Loader2,
+  Sparkles,
+  Eye,
+  Check,
+  MapPin,
+  Clock,
+  Users,
+  Zap,
+  ShieldCheck,
+  Download,
+  Link2,
+  MessageCircle,
+  Instagram,
+  ImageIcon,
+} from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { buildIcs, downloadIcs } from "@/lib/ics";
