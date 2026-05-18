@@ -392,10 +392,12 @@ export function SessionInvitesSection({
         toast.success("Invite copied — ready to share", {
           description: "AI caption + deep link are on your clipboard.",
         });
+        void trackShareEvent(inv.id, "new_link", false, "copied", { kind: "invite_link_created" });
       } else {
         toast.success("Invite created", {
           description: "Tap Copy to retry copying the invitation text.",
         });
+        void trackShareEvent(inv.id, "new_link", false, "completed", { kind: "invite_link_created", copy_blocked: true });
       }
       flashPulse(inv.id);
       refetch();
