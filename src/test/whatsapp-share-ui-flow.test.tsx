@@ -3,7 +3,7 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 
 const { toastMessage, openWhatsAppShare } = vi.hoisted(() => ({
   toastMessage: vi.fn(),
-  openWhatsAppShare: vi.fn(() => ({ ok: true, method: "window_open" as const })),
+  openWhatsAppShare: vi.fn((_text: string, _opts?: object) => ({ ok: true, method: "window_open" as const })),
 }));
 
 vi.mock("sonner", () => ({
