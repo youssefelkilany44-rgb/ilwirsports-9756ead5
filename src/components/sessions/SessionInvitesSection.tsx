@@ -40,6 +40,7 @@ import { shareInviteToWhatsApp, type InviteImageInput } from "@/lib/invite-image
 import { InviteQrTile } from "@/components/sessions/InviteQrTile";
 import { InviteSharePreviewModal } from "@/components/sessions/InviteSharePreviewModal";
 import { InviteActivityFeed } from "@/components/sessions/InviteActivityFeed";
+import { InviteJoinTimeline } from "@/components/sessions/InviteJoinTimeline";
 import { supabase } from "@/integrations/supabase/client";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import {
@@ -1193,6 +1194,14 @@ export function SessionInvitesSection({
                         Re-issue
                       </button>
                     </div>
+                  )}
+
+                  {isLink && (
+                    <InviteJoinTimeline
+                      inviteId={inv.id}
+                      usedCount={inv.used_count ?? 0}
+                      sessionTitle={session?.title ?? null}
+                    />
                   )}
                 </motion.li>
               );
