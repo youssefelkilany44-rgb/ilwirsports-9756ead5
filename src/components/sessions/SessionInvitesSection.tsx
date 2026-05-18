@@ -312,6 +312,7 @@ export function SessionInvitesSection({
   const createFn = useServerFn(createSessionInvite);
   const revokeFn = useServerFn(revokeSessionInvite);
   const now = useNow(30_000);
+  const tip = useRotatingTip();
 
   const { data: invites = [], isLoading, refetch } = useQuery({
     queryKey: ["session-invites", sessionId],
