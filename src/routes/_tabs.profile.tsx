@@ -593,7 +593,7 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
   }, []);
   const refreshCountdown = useMemo(() => {
     const next = (data as any)?.nextRefreshAt as string | undefined;
-    if (!now) return null;
+    if (!next || !now) return null;
     const t = Date.parse(next);
     if (Number.isNaN(t)) return null;
     const diff = t - now;
