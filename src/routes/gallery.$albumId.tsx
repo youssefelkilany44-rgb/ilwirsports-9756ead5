@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2, Camera, Video, Share2, Trash2, Copy, CheckCircle2, X } from "lucide-react";
+import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2, Camera, Video, Share2, Trash2, Copy, CheckCircle2, X, Download, Info } from "lucide-react";
 import { requestCameraAccess } from "@/lib/camera-permission";
 import { validateMedia } from "@/lib/media-validation";
+import { focalPointToObjectPosition } from "@/lib/focal-point";
 import {
   getAlbum,
   listItems,
@@ -486,7 +487,8 @@ function GridItem({
         <>
           <video
             src={item.url}
-            className="h-full w-full object-cover object-center"
+            className="h-full w-full object-cover"
+            style={{ objectPosition: focalPointToObjectPosition({ x: item.focal_x, y: item.focal_y }) }}
             muted
             playsInline
             preload="metadata"
@@ -513,7 +515,8 @@ function GridItem({
             width={320}
             sizes="(max-width: 640px) 33vw, 240px"
             surface="gallery-grid"
-            className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.06]"
+            style={{ objectPosition: focalPointToObjectPosition({ x: item.focal_x, y: item.focal_y }) }}
+            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
           />
           <div
             aria-hidden
@@ -542,6 +545,12 @@ function QuickActionsSheet({
   onDeleted: (id: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+
+  // Reset details panel when item changes/closes
+  useEffect(() => {
+    if (!item) setShowDetails(false);
+  }, [item]);
 
   const doShare = async () => {
     if (!item) return;
@@ -566,6 +575,28 @@ function QuickActionsSheet({
       track("gallery_quick_action", { action: "copy_link", item_id: item.id });
     } catch (e) {
       toast.error((e as Error).message || "Could not copy link");
+    }
+  };
+
+  const doDownload = async () => {
+    if (!item) return;
+    try {
+      const res = await fetch(item.url, { mode: "cors" });
+      if (!res.ok) throw new Error("Download failed");
+      const blob = await res.blob();
+      const ext = (item.url.split(".").pop() ?? (item.is_video ? "mp4" : "jpg")).split("?")[0];
+      const ts = new Date(item.created_at).toISOString().slice(0, 10);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `ilwir-memory-${ts}-${item.id.slice(0, 6)}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast.success("Saved to device");
+      track("gallery_quick_action", { action: "download", item_id: item.id });
+    } catch (e) {
+      toast.error((e as Error).message || "Could not download");
     }
   };
 
@@ -621,7 +652,16 @@ function QuickActionsSheet({
             </div>
             <div className="flex flex-col gap-1.5">
               <ActionRow icon={Share2} label="Share" onClick={doShare} />
+              <ActionRow icon={Download} label="Download" onClick={doDownload} />
               <ActionRow icon={Copy} label="Copy link" onClick={doCopy} />
+              <ActionRow
+                icon={Info}
+                label={showDetails ? "Hide details" : "Details"}
+                onClick={() => {
+                  setShowDetails((s) => !s);
+                  track("gallery_quick_action", { action: "details", item_id: item.id });
+                }}
+              />
               {canDelete && (
                 <ActionRow
                   icon={Trash2}
@@ -632,10 +672,41 @@ function QuickActionsSheet({
                 />
               )}
             </div>
+            <AnimatePresence>
+              {showDetails && (
+                <motion.div
+                  key="qa-details"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  className="mt-3 overflow-hidden rounded-2xl border border-border/60 bg-onyx/60 p-3 text-[12px] text-mist"
+                >
+                  <DetailRow k="Type" v={item.is_video ? "Video" : "Photo"} />
+                  {item.width && item.height && (
+                    <DetailRow k="Dimensions" v={`${item.width} × ${item.height}`} />
+                  )}
+                  <DetailRow k="Added" v={new Date(item.created_at).toLocaleString()} />
+                  {item.tags.length > 0 && (
+                    <DetailRow k="Tags" v={item.tags.map((t) => `#${t}`).join(" ")} />
+                  )}
+                  {item.caption && <DetailRow k="Caption" v={item.caption} />}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+function DetailRow({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex items-start justify-between gap-3 border-b border-border/30 py-1.5 last:border-b-0">
+      <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-mist/80">{k}</span>
+      <span className="text-right text-[12px] text-pearl">{v}</span>
+    </div>
   );
 }
 

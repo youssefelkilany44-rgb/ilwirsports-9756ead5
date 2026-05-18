@@ -1,6 +1,7 @@
 // Browser-side gallery helpers. All operations rely on Supabase RLS.
 import { supabase } from "@/integrations/supabase/client";
 import { compressImage } from "@/lib/image-compress";
+import { computeFocalPoint } from "@/lib/focal-point";
 
 const BUCKET = "gallery-media";
 
@@ -44,6 +45,8 @@ export type GalleryItem = {
   tags: string[];
   width: number | null;
   height: number | null;
+  focal_x: number | null;
+  focal_y: number | null;
   created_at: string;
 };
 
@@ -269,6 +272,7 @@ export async function uploadItems(
     const isVideo = raw.type.startsWith("video/");
     const file = isVideo ? raw : await compressImage(raw, { maxWidth: 1920, maxHeight: 1920, quality: 0.84 });
     const dims = isVideo ? null : await getImageDimensions(file);
+    const focal = isVideo ? null : await computeFocalPoint(file).catch(() => null);
 
     const ext = file.name.includes(".") ? file.name.split(".").pop() : isVideo ? "mp4" : "webp";
     const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
@@ -294,6 +298,8 @@ export async function uploadItems(
         is_video: isVideo,
         width: dims?.width ?? null,
         height: dims?.height ?? null,
+        focal_x: focal?.x ?? null,
+        focal_y: focal?.y ?? null,
         uploader_id: userId,
       })
       .select("*")
