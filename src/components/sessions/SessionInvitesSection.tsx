@@ -1157,11 +1157,13 @@ function Stat({
   value,
   tone,
   pulse,
+  tip,
 }: {
   label: string;
   value: number;
   tone: "emerald" | "gold" | "mist" | "rose";
   pulse?: boolean;
+  tip?: string;
 }) {
   const color =
     tone === "emerald"
@@ -1173,7 +1175,9 @@ function Stat({
           : "text-mist border-border bg-card";
   return (
     <div
-      className={`relative overflow-hidden rounded-xl border px-2 py-1.5 text-center ${color}`}
+      title={tip}
+      aria-label={tip ? `${label}: ${tip}` : label}
+      className={`group relative overflow-hidden rounded-xl border px-2 py-1.5 text-center ${color}`}
     >
       {pulse && (
         <motion.div
@@ -1184,8 +1188,9 @@ function Stat({
         />
       )}
       <p className="relative text-[14px] font-black leading-none">{value}</p>
-      <p className="relative mt-0.5 text-[8.5px] font-bold uppercase tracking-[0.2em] opacity-80">
+      <p className="relative mt-0.5 flex items-center justify-center gap-0.5 text-[8.5px] font-bold uppercase tracking-[0.2em] opacity-80">
         {label}
+        {tip && <Info className="h-2 w-2 opacity-60" aria-hidden="true" />}
       </p>
     </div>
   );
