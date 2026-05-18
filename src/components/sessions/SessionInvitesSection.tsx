@@ -799,14 +799,35 @@ export function SessionInvitesSection({
         </motion.button>
       </div>
 
+      {/* Smart guidance helper banner */}
+      <div className="mb-3 overflow-hidden rounded-2xl border border-emerald-core/25 bg-gradient-to-r from-emerald-core/10 via-card/60 to-gold/5 px-3 py-2 backdrop-blur">
+        <div className="flex items-center gap-2">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-core/15 text-[12px] ring-1 ring-emerald-core/30">
+            {tip.icon}
+          </span>
+          <AnimatePresence mode="wait">
+            <motion.p
+              key={tip.text}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.35 }}
+              className="min-w-0 flex-1 truncate text-[11px] font-medium text-pearl/90"
+            >
+              {tip.text}
+            </motion.p>
+          </AnimatePresence>
+        </div>
+      </div>
+
       {/* Analytics strip */}
       {stats.total > 0 && (
         <div className="mb-3 grid grid-cols-5 gap-1.5">
-          <Stat label="Active" value={stats.active} tone="emerald" pulse={stats.active > 0} />
-          <Stat label="Used" value={stats.used} tone="gold" />
-          <Stat label="Joins" value={stats.joins} tone="gold" />
-          <Stat label="Expired" value={stats.expired} tone="mist" />
-          <Stat label="Revoked" value={stats.revoked} tone="rose" />
+          <Stat label="Active" value={stats.active} tone="emerald" pulse={stats.active > 0} tip="Invite links currently usable." />
+          <Stat label="Used" value={stats.used} tone="gold" tip="Links redeemed at least once." />
+          <Stat label="Joins" value={stats.joins} tone="gold" tip="Players who joined using your invites." />
+          <Stat label="Expired" value={stats.expired} tone="mist" tip="Invite validity ended automatically." />
+          <Stat label="Revoked" value={stats.revoked} tone="rose" tip="Manually disabled by host." />
         </div>
       )}
 
