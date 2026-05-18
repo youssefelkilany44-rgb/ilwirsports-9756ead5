@@ -39,7 +39,6 @@ export function DiscoveryRail({
 }) {
   const tone = TONE[rail.tone];
   const { reduced } = useMotionPreference();
-  const scrollRef = useHorizontalDragScroll<HTMLDivElement>();
   const count = rail.sessions.length;
 
   return (
@@ -70,7 +69,7 @@ export function DiscoveryRail({
         </span>
       </header>
 
-      <div ref={scrollRef} className="flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ScrollableRail className="flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {rail.sessions.map((s) => (
           <SmartSessionCard
             key={`${rail.id}-${s.id}`}
@@ -79,7 +78,7 @@ export function DiscoveryRail({
             initialJoined={joinedCounts[s.id]}
           />
         ))}
-      </div>
+      </ScrollableRail>
     </section>
   );
 }
