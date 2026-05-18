@@ -34,6 +34,7 @@ import {
   type PlayerShareChannel,
 } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
+import { openExternal, whatsappShareUrl } from "@/lib/external-open";
 
 type SessionLite = {
   id: string;
