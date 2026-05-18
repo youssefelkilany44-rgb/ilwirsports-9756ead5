@@ -3,12 +3,13 @@ import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Search, Users, Crown, Loader2 } from "lucide-react";
+import { Plus, Search, Users, Crown } from "lucide-react";
 import { FloatingActionButton } from "@/components/layout/FloatingActionButton";
 import { listClubs, listMyClubs } from "@/lib/clubs.functions";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
+import { ClubCardSkeleton } from "@/components/clubs/ClubCardSkeleton";
 
 export const Route = createFileRoute("/_tabs/clubs")({
   head: () => ({ meta: [{ title: "Clubs — ILWIR" }] }),
@@ -103,8 +104,15 @@ function ClubsPage() {
           Discover
         </h2>
         {isLoading ? (
-          <div className="flex justify-center py-8 text-mist">
-            <Loader2 className="h-5 w-5 animate-spin" />
+          <div
+            role="status"
+            aria-label="Loading clubs"
+            className="grid grid-cols-2 gap-3"
+            data-clubs-skeleton
+          >
+            {Array.from({ length: 6 }).map((_, i) => (
+              <ClubCardSkeleton key={i} delay={i * 0.1} />
+            ))}
           </div>
         ) : lapsed && (all?.length ?? 0) === 0 ? (
           <AuthLapseEmpty />
