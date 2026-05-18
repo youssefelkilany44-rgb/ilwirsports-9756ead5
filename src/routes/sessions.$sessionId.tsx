@@ -59,6 +59,7 @@ import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionA
 import { AccessTimeline } from "@/components/sessions/AccessTimeline";
 import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
 import { SessionMvpBanner } from "@/components/sessions/SessionMvpBanner";
+import { SessionDetailSkeleton } from "@/components/sessions/SessionDetailSkeleton";
 
 import { CinematicPaymentStage } from "@/components/sessions/CinematicPaymentStage";
 import { AwaitingApprovalCard } from "@/components/sessions/AwaitingApprovalCard";
@@ -408,11 +409,7 @@ function SessionDetailPageInner() {
 
 
   if (isLoading || !data) {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-mist">
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </div>
-    );
+    return <SessionDetailSkeleton />;
   }
 
   if (!s) {
