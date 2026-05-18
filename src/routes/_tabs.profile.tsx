@@ -464,6 +464,16 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
     window.setTimeout(() => setBursts((b) => b.filter((it) => it.id !== id)), 1200);
   };
 
+  // Immediate per-key lock so rapid double-clicks can't queue multiple
+  // mutations while the optimistic cache update is still propagating.
+  const [pendingKeys, setPendingKeys] = useState<Set<string>>(new Set());
+  const keyOf = (c: "sport" | "deen", t: string) => `${c}:${t}`;
+
+  // Milestone-unlock UX: animate the banner + toast ONLY on the actual
+  // unlock event for this week. Back-nav / refresh should not re-trigger.
+  const milestoneStorageKey = (ws: string) => `ilwir.milestone.seen.${ws}`;
+  const [milestoneJustUnlocked, setMilestoneJustUnlocked] = useState(false);
+
   const mutate = useMutation({
     mutationFn: (vars: { category: "sport" | "deen"; title: string; xp: number }) =>
       completeFn({ data: vars }),
@@ -477,16 +487,32 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
       qc.setQueryData(["plan-completions", user?.id], { ...(prev ?? { weekStart: "" }), items });
       return { prev };
     },
-    onError: (_e, _v, ctx) => {
+    onError: (_e, vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(["plan-completions", user?.id], ctx.prev);
+      setPendingKeys((s) => {
+        const n = new Set(s); n.delete(keyOf(vars.category, vars.title)); return n;
+      });
       toast.error("Could not save");
     },
-    onSuccess: (res: any) => {
+    onSuccess: (res: any, vars) => {
       if (res?.milestoneUnlocked) {
-        toast.success(`Weekly milestone — +${res.xpAwarded} XP. MashaAllah.`);
+        const ws = (completions as any)?.weekStart ?? "";
+        try {
+          if (ws && typeof window !== "undefined") {
+            window.localStorage.setItem(milestoneStorageKey(ws), "1");
+          }
+        } catch { /* storage unavailable */ }
+        setMilestoneJustUnlocked(true);
+        toast.success("Weekly Milestone unlocked", {
+          description: `All six missions complete. +${res.xpAwarded} XP. MashaAllah.`,
+          duration: 5000,
+        });
       } else if (res?.xpAwarded > 0) {
         toast.success(`Logged with intention. +${res.xpAwarded} XP.`);
       }
+      setPendingKeys((s) => {
+        const n = new Set(s); n.delete(keyOf(vars.category, vars.title)); return n;
+      });
       qc.invalidateQueries({ queryKey: ["identity", user?.id] });
       qc.invalidateQueries({ queryKey: ["plan-completions", user?.id] });
     },
@@ -503,6 +529,16 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
   const planLocked = !!data?.plan; // already exists this week → refresh disabled
   const capped = data?.source === "capped";
   const milestoneUnlocked = !!completions?.milestone || (totalItems > 0 && doneItems >= totalItems);
+
+  // If the milestone was already unlocked in a prior session (e.g. user
+  // navigates back to /profile later in the week), suppress the entry
+  // animation by reading the per-week "seen" flag.
+  const milestoneSeen = useMemo(() => {
+    const ws = (completions as any)?.weekStart;
+    if (!ws || typeof window === "undefined") return false;
+    try { return window.localStorage.getItem(milestoneStorageKey(ws)) === "1"; }
+    catch { return false; }
+  }, [(completions as any)?.weekStart]);
 
   const encouragement = useMemo(() => {
     if (totalItems === 0) return null;
@@ -521,6 +557,9 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
     currentlyDone: boolean,
   ) => {
     if (currentlyDone) return; // locked — no-op
+    const k = keyOf(category, title);
+    if (pendingKeys.has(k)) return; // already in flight — guard against rapid double-tap
+    setPendingKeys((s) => { const n = new Set(s); n.add(k); return n; });
     const rect = e.currentTarget.getBoundingClientRect();
     triggerBurst(rect.right - 24, rect.top + 18, xp, category === "deen" ? "gold" : "emerald");
     mutate.mutate({ category, title, xp });
