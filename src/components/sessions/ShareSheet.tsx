@@ -391,12 +391,7 @@ export function ShareSheet({
         isHost,
         posterAttached: false,
       });
-      const desktop = typeof navigator !== "undefined" &&
-        !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
-      const waUrl = desktop
-        ? `https://web.whatsapp.com/send?text=${encodeURIComponent(caption)}`
-        : `https://wa.me/?text=${encodeURIComponent(caption)}`;
-      window.open(waUrl, "_blank", "noopener,noreferrer");
+      openExternal(whatsappShareUrl(caption));
       toast.message("Opened WhatsApp", {
         description: "Couldn't render poster — caption ready to send.",
       });
