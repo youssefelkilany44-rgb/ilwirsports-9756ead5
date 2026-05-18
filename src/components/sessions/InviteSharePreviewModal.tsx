@@ -130,9 +130,10 @@ export function InviteSharePreviewModal({
             exit={{ y: 40, opacity: 0, scale: 0.98 }}
             transition={{ type: "spring", damping: 24, stiffness: 260 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm overflow-hidden rounded-t-3xl border border-emerald-core/30 bg-gradient-to-b from-card to-background p-4 shadow-[0_0_60px_-10px_rgba(16,185,129,0.45)] sm:rounded-3xl"
+            className="relative flex max-h-[92dvh] w-full max-w-sm flex-col overflow-hidden rounded-t-3xl border border-emerald-core/30 bg-gradient-to-b from-card to-background shadow-[0_0_60px_-10px_rgba(16,185,129,0.45)] sm:rounded-3xl"
           >
-            <div className="mb-3 flex items-center justify-between">
+            <div className="flex-1 overflow-y-auto p-4">
+              <div className="mb-3 flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
                   Preview Invite
