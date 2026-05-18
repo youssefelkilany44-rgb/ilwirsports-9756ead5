@@ -1143,7 +1143,7 @@ export const listInviteJoins = createServerFn({ method: "POST" })
     if (sessionIds.length) {
       const { data: sess } = await supabase
         .from("sessions")
-        .select("id, sport, title, mood")
+        .select("id, title")
         .in("id", sessionIds);
       sessionsById = Object.fromEntries((sess ?? []).map((s: any) => [s.id, s]));
     }
