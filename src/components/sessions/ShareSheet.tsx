@@ -39,6 +39,15 @@ const PILLARS = [
   "Lead with discipline",
   "Respect everyone",
 ];
+/* Five ILWIR pillars rendered as premium mini-chips on the poster.
+ * Glyphs chosen to read as luxury sport iconography, not religious clichés. */
+const FIVE_PILLARS: { label: string; glyph: string }[] = [
+  { label: "IMAN",       glyph: "☾" },  // crescent
+  { label: "LEADERSHIP", glyph: "✦" },  // honor star
+  { label: "WORKRATE",   glyph: "⚡" }, // lightning
+  { label: "IKHLAS",     glyph: "◇" },  // diamond
+  { label: "RESPECT",    glyph: "⛨" },  // shield
+];
 const TAGLINES = [
   "Built through workrate.",
   "Brotherhood starts here.",
