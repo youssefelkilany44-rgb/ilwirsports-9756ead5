@@ -38,12 +38,14 @@ export const DynamicCover = memo(function DynamicCover({
   sport,
   title,
   className,
+  itemCount,
 }: {
   seed: string;
   albumType: string;
   sport?: string | null;
   title: string;
   className?: string;
+  itemCount?: number;
 }) {
   const { tone, angle, glyph } = useMemo(() => {
     const tones: Tone[] = ["emerald", "gold", "indigo", "ember", "ocean", "violet"];
