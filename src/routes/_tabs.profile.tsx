@@ -619,15 +619,15 @@ function CheckBox({ checked, tone }: { checked: boolean; tone: "emerald" | "gold
 }
 
 function PlanColumn({
-  title, icon: Icon, tone, category, items, doneSet, onToggle,
+  title, icon: Icon, tone, category, items, doneSet, onMissionClick,
 }: {
   title: string;
   icon: any;
   tone: "emerald" | "gold";
   category: "sport" | "deen";
-  items: Array<{ title: string; detail: string }>;
+  items: Array<{ title: string; detail: string; xp?: number; pillar?: string }>;
   doneSet: Set<string>;
-  onToggle: (category: "sport" | "deen" | "challenge", title: string, currentlyDone: boolean) => void;
+  onMissionClick: (category: "sport" | "deen", title: string, xp: number, currentlyDone: boolean) => void;
 }) {
   return (
     <div className="rounded-2xl border border-border/70 bg-background/40 p-3">
@@ -640,20 +640,31 @@ function PlanColumn({
       <ul className="space-y-2">
         {items.map((it, i) => {
           const done = doneSet.has(`${category}:${it.title}`);
+          const xp = Math.max(15, Math.min(25, Math.round(it.xp ?? 20)));
           return (
             <li key={i}>
               <button
                 type="button"
-                onClick={() => onToggle(category, it.title, done)}
+                onClick={() => onMissionClick(category, it.title, xp, done)}
+                disabled={done}
+                aria-disabled={done}
                 className={cn(
                   "flex w-full items-start gap-2 rounded-xl p-2.5 text-left transition",
-                  done ? "bg-emerald-core/15" : "bg-card/60 hover:bg-card",
+                  done ? "bg-emerald-core/15 cursor-default" : "bg-card/60 hover:bg-card",
                 )}
               >
                 <CheckBox checked={done} tone={tone} />
                 <div className="min-w-0 flex-1">
-                  <p className={cn("font-display text-[12px] font-semibold", done ? "text-pearl/60 line-through" : "text-pearl")}>{it.title}</p>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className={cn("font-display text-[12px] font-semibold", done ? "text-pearl/60 line-through" : "text-pearl")}>{it.title}</p>
+                    <span className={cn("shrink-0 font-mono text-[10px]", done ? "text-mist/60" : tone === "gold" ? "text-gold" : "text-emerald-glow")}>
+                      {done ? <Lock className="h-3 w-3 inline" /> : `+${xp}`}
+                    </span>
+                  </div>
                   <p className={cn("text-[11px] leading-relaxed", done ? "text-mist/60" : "text-mist")}>{it.detail}</p>
+                  {it.pillar && !done && (
+                    <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.22em] text-mist/70">{it.pillar}</p>
+                  )}
                 </div>
               </button>
             </li>
