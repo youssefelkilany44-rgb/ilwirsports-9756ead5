@@ -4,7 +4,7 @@ vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), message: vi.fn(), success: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { openWhatsAppShare, whatsappWaMeUrl, whatsappWebUrl } from "@/lib/external-open";
+import { openWhatsAppShare, whatsappWaMeUrl } from "@/lib/external-open";
 import { toast } from "sonner";
 
 describe("WhatsApp share — synchronous click contract", () => {
@@ -15,7 +15,7 @@ describe("WhatsApp share — synchronous click contract", () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it("desktop: immediately opens web.whatsapp.com in a new tab before background poster work completes", async () => {
+  it("desktop: immediately opens wa.me in a new tab before background poster work completes", async () => {
     const posterDone = vi.fn();
     const posterPromise = new Promise<void>((resolve) => {
       queueMicrotask(() => {
@@ -29,7 +29,7 @@ describe("WhatsApp share — synchronous click contract", () => {
 
     expect(result).toEqual({ ok: true, method: "window_open" });
     expect(window.open).toHaveBeenCalledWith(
-      whatsappWebUrl("hello brothers"),
+      whatsappWaMeUrl("hello brothers"),
       "_blank",
       "noopener,noreferrer",
     );

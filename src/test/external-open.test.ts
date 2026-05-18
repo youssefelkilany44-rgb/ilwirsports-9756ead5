@@ -11,7 +11,6 @@ import {
   whatsappNativeUrl,
   whatsappShareUrl,
   whatsappWaMeUrl,
-  whatsappWebUrl,
 } from "@/lib/external-open";
 import { track } from "@/lib/analytics";
 import { toast } from "sonner";
@@ -100,15 +99,14 @@ describe("openExternal", () => {
 });
 
 describe("whatsappShareUrl", () => {
-  it("uses stable wa.me on mobile and WhatsApp Web only for desktop", () => {
+  it("uses stable wa.me on every platform", () => {
     expect(detectWhatsAppPlatform("Mozilla/5.0 (iPhone)")).toBe("ios");
     expect(detectWhatsAppPlatform("Mozilla/5.0 (Linux; Android 14)")).toBe("android");
     expect(whatsappNativeUrl("hello world")).toMatch(/^whatsapp:\/\/send\?text=/);
     expect(whatsappShareUrl("hello world", "ios")).toBe(whatsappWaMeUrl("hello world"));
     expect(whatsappShareUrl("hello world", "android")).toBe(whatsappWaMeUrl("hello world"));
-    expect(whatsappShareUrl("hello world", "desktop")).toBe(whatsappWebUrl("hello world"));
+    expect(whatsappShareUrl("hello world", "desktop")).toBe(whatsappWaMeUrl("hello world"));
     expect(whatsappWaMeUrl("hello world")).toMatch(/^https:\/\/wa\.me\/\?text=/);
-    expect(whatsappWebUrl("hello world")).toMatch(/^https:\/\/web\.whatsapp\.com\/send\?text=/);
   });
 });
 
@@ -118,13 +116,13 @@ describe("openWhatsAppShare blocked-fallback toast", () => {
     Object.defineProperty(window, "top", { configurable: true, get: () => window });
   });
 
-  it("opens desktop WhatsApp Web synchronously in a real new tab", () => {
+  it("opens wa.me synchronously in a real new tab on desktop too", () => {
     window.open = vi.fn(() => ({}) as Window) as unknown as typeof window.open;
 
     const result = openWhatsAppShare("hi", { platform: "desktop" });
 
     expect(result).toEqual({ ok: true, method: "window_open" });
-    expect(window.open).toHaveBeenCalledWith(whatsappWebUrl("hi"), "_blank", "noopener,noreferrer");
+    expect(window.open).toHaveBeenCalledWith(whatsappWaMeUrl("hi"), "_blank", "noopener,noreferrer");
   });
 
   it("copies the caption with an emerald success toast when popup is blocked", () => {
@@ -138,7 +136,7 @@ describe("openWhatsAppShare blocked-fallback toast", () => {
     const result = openWhatsAppShare("hi", { platform: "desktop" });
 
     expect(result.ok).toBe(false);
-    expect(window.open).toHaveBeenCalledWith(whatsappWebUrl("hi"), "_blank", "noopener,noreferrer");
+    expect(window.open).toHaveBeenCalledWith(whatsappWaMeUrl("hi"), "_blank", "noopener,noreferrer");
     expect(writeText).toHaveBeenCalledWith("hi");
     expect(toast.success).toHaveBeenCalledWith("Caption copied • open WhatsApp to paste", { duration: 4000 });
     expect(toast.error).not.toHaveBeenCalled();
