@@ -653,6 +653,144 @@ function drawCone(
   g.restore();
 }
 
+/* ── Luxury background helpers ─────────────────────────────────────── */
+
+function drawCarbonWeave(g: CanvasRenderingContext2D, W: number, H: number) {
+  g.save();
+  g.globalAlpha = 0.06;
+  g.strokeStyle = "#ffffff";
+  g.lineWidth = 1;
+  const step = 6;
+  for (let y = 0; y < H; y += step) {
+    g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+  }
+  g.globalAlpha = 0.04;
+  for (let x = 0; x < W; x += step) {
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+  }
+  g.restore();
+}
+
+function drawGoldSheen(g: CanvasRenderingContext2D, W: number, H: number) {
+  g.save();
+  const top = g.createLinearGradient(0, 0, 0, 220);
+  top.addColorStop(0, "rgba(245,210,122,0.18)");
+  top.addColorStop(0.5, "rgba(201,161,76,0.10)");
+  top.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = top;
+  g.fillRect(0, 0, W, 220);
+  const bot = g.createLinearGradient(0, H - 220, 0, H);
+  bot.addColorStop(0, "rgba(0,0,0,0)");
+  bot.addColorStop(0.6, "rgba(201,161,76,0.08)");
+  bot.addColorStop(1, "rgba(245,210,122,0.16)");
+  g.fillStyle = bot;
+  g.fillRect(0, H - 220, W, 220);
+  g.restore();
+}
+
+function drawIslamicPattern(g: CanvasRenderingContext2D, W: number, H: number, glow: string) {
+  g.save();
+  g.globalAlpha = 0.07;
+  g.strokeStyle = glow;
+  g.lineWidth = 1;
+  const tile = 180;
+  for (let y = -tile; y < H + tile; y += tile) {
+    for (let x = -tile; x < W + tile; x += tile) {
+      const cx = x + tile / 2;
+      const cy = y + tile / 2;
+      const r = 38;
+      g.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.closePath(); g.stroke();
+      g.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.closePath(); g.stroke();
+    }
+  }
+  g.restore();
+}
+
+function drawParticles(g: CanvasRenderingContext2D, W: number, H: number, glow: string) {
+  g.save();
+  let seed = 1337;
+  const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * W;
+    const y = rnd() * H;
+    const r = rnd() * 2.4 + 0.6;
+    const a = 0.10 + rnd() * 0.25;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fillStyle = hexA(glow, a);
+    g.shadowColor = hexA(glow, 0.6);
+    g.shadowBlur = 12;
+    g.fill();
+  }
+  g.shadowBlur = 0;
+  g.restore();
+}
+
+function drawGoldCorners(
+  g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number,
+) {
+  g.save();
+  const grad = g.createLinearGradient(x, y, x + w, y + h);
+  grad.addColorStop(0, "#F5D27A");
+  grad.addColorStop(0.5, "#C9A14C");
+  grad.addColorStop(1, "#7A5A1E");
+  g.strokeStyle = grad;
+  g.lineWidth = 3;
+  g.shadowColor = "rgba(245,210,122,0.55)";
+  g.shadowBlur = 14;
+  const L = 64;
+  g.beginPath(); g.moveTo(x, y + r + L); g.arcTo(x, y, x + r + L, y, r); g.stroke();
+  g.beginPath(); g.moveTo(x + w - r - L, y); g.arcTo(x + w, y, x + w, y + r + L, r); g.stroke();
+  g.beginPath(); g.moveTo(x + w, y + h - r - L); g.arcTo(x + w, y + h, x + w - r - L, y + h, r); g.stroke();
+  g.beginPath(); g.moveTo(x + r + L, y + h); g.arcTo(x, y + h, x, y + h - r - L, r); g.stroke();
+  g.restore();
+}
+
+function drawPillarStrip(
+  g: CanvasRenderingContext2D, x: number, y: number, w: number,
+  palette: { accent: string; glow: string },
+) {
+  const n = FIVE_PILLARS.length;
+  const chipW = (w - 12 * (n - 1)) / n;
+  const chipH = 56;
+  for (let i = 0; i < n; i++) {
+    const cx = x + i * (chipW + 12);
+    roundRect(g, cx, y, chipW, chipH, 14);
+    g.save();
+    const fill = g.createLinearGradient(cx, y, cx, y + chipH);
+    fill.addColorStop(0, "rgba(255,255,255,0.05)");
+    fill.addColorStop(1, "rgba(255,255,255,0.015)");
+    g.fillStyle = fill;
+    g.fill();
+    g.strokeStyle = hexA(palette.accent, 0.45);
+    g.lineWidth = 1;
+    g.stroke();
+    g.restore();
+    g.fillStyle = "#F5D27A";
+    g.font = "700 22px serif";
+    g.textAlign = "center";
+    g.fillText(FIVE_PILLARS[i].glyph, cx + chipW / 2, y + 26);
+    g.fillStyle = hexA(palette.glow, 0.95);
+    g.font = "800 12px 'Space Grotesk', sans-serif";
+    g.fillText(FIVE_PILLARS[i].label, cx + chipW / 2, y + 46);
+  }
+  g.textAlign = "left";
+}
+
 function truncate(s: string, n: number) {
   return s.length > n ? s.slice(0, n - 1) + "…" : s;
 }
