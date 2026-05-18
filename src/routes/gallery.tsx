@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Plus,
@@ -15,6 +15,7 @@ import {
   Calendar,
   Search,
   X,
+  Camera,
 } from "lucide-react";
 import {
   listAlbums,
@@ -22,17 +23,26 @@ import {
   uploadItems,
   listMyRecentSessions,
   listMyClubs,
+  getSessionMemorySuggestion,
   type Album,
   type AlbumType,
+  type AlbumVisibility,
   type LinkOption,
+  type MemorySuggestion,
 } from "@/lib/gallery";
 import { SmartImage } from "@/components/SmartImage";
 import { DynamicCover } from "@/components/gallery/DynamicCover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/gallery")({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { sessionId?: string } => ({
+    sessionId: typeof s.sessionId === "string" ? s.sessionId : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Memories & Moments — ILWIR" },
@@ -45,6 +55,7 @@ export const Route = createFileRoute("/gallery")({
   }),
   component: GalleryIndex,
 });
+
 
 type Category = {
   key: AlbumType | "all";
