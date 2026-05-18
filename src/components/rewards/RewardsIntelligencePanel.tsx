@@ -466,7 +466,21 @@ function TimelineCard({
               >
                 {icon}
               </div>
-              <div className="min-w-0 flex-1 rounded-2xl border border-border/60 bg-background/40 px-3 py-2">
+              <button
+                type="button"
+                onClick={() => {
+                  haptic(8);
+                  track("rewards_timeline_tap", {
+                    code: e.code,
+                    kind: e.kind,
+                    level: e.level,
+                  });
+                  const el = document.getElementById(`history-${e.code}`);
+                  if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+                className="min-w-0 flex-1 rounded-2xl border border-border/60 bg-background/40 px-3 py-2 text-left transition hover:border-emerald-core/40 hover:bg-background/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-core/60"
+                aria-label={`Open history for ${e.code}`}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate font-display text-sm font-bold text-pearl">
                     {e.percent}% · {e.label}
@@ -490,7 +504,7 @@ function TimelineCard({
                     </span>
                   )}
                 </p>
-              </div>
+              </button>
             </li>
           );
         })}
