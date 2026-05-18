@@ -876,18 +876,15 @@ export async function shareInviteToWhatsApp(
   fullText: string,
   preloaded?: Blob | null,
 ): Promise<ShareResult> {
-  let blob: Blob | null = null;
-  try {
-    blob = preloaded ?? (await getCachedInviteImage(input)).blob;
-  } catch {
-    blob = null;
-  }
+  const desktop = isDesktop();
+  const result = openWhatsAppShare(fullText, {
+    context: desktop ? "invite_image_desktop" : "invite_image_mobile",
+    title: input.title,
+  });
 
-  const file = blob ? new File([blob], "ilwir-invite.jpg", { type: "image/jpeg" }) : undefined;
-
-  let downloaded = false;
-  if (blob) {
+  void (async () => {
     try {
+      const blob = preloaded ?? (await getCachedInviteImage(input)).blob;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -896,27 +893,13 @@ export async function shareInviteToWhatsApp(
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
-      downloaded = true;
     } catch {
       // ignore
     }
-  }
+  })();
 
-  if (isDesktop()) {
-    await openWhatsAppShare(fullText, {
-      context: "invite_image_desktop",
-      title: input.title,
-      files: file ? [file] : undefined,
-    });
-    return { method: "desktop-web-fallback", hadImage: downloaded };
-  }
-  const result = await openWhatsAppShare(fullText, {
-    context: "invite_image_mobile",
-    title: input.title,
-    files: file ? [file] : undefined,
-  });
   return {
-    method: result.method === "navigator_share" ? "web-share-image" : downloaded ? "mobile-download-fallback" : "native-whatsapp",
-    hadImage: !!file,
+    method: desktop ? "desktop-web-fallback" : result.ok ? "native-whatsapp" : "mobile-download-fallback",
+    hadImage: !!preloaded,
   };
 }
