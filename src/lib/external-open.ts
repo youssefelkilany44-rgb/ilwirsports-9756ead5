@@ -260,7 +260,6 @@ function blockedWhatsAppFallback(
   platform: WhatsAppPlatform,
   files?: File[],
 ): OpenExternalResult {
-  const manualText = `${text}\n\n${finalUrl}`;
   copyWhatsAppText(text, finalUrl);
   downloadWhatsAppFiles(files);
   track("whatsapp_share_flow", { stage: "blocked", context, platform, finalUrl });
