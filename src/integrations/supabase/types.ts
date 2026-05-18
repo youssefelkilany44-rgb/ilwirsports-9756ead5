@@ -790,6 +790,7 @@ export type Database = {
           sponsor_id: string | null
           sport: string | null
           title: string
+          visibility: Database["public"]["Enums"]["album_visibility"]
         }
         Insert: {
           album_type?: string
@@ -805,6 +806,7 @@ export type Database = {
           sponsor_id?: string | null
           sport?: string | null
           title: string
+          visibility?: Database["public"]["Enums"]["album_visibility"]
         }
         Update: {
           album_type?: string
@@ -820,6 +822,7 @@ export type Database = {
           sponsor_id?: string | null
           sport?: string | null
           title?: string
+          visibility?: Database["public"]["Enums"]["album_visibility"]
         }
         Relationships: [
           {
@@ -4476,6 +4479,7 @@ export type Database = {
       }
     }
     Enums: {
+      album_visibility: "private" | "session_only" | "club_only" | "public"
       app_role:
         | "admin"
         | "moderator"
@@ -4708,6 +4712,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      album_visibility: ["private", "session_only", "club_only", "public"],
       app_role: [
         "admin",
         "moderator",
