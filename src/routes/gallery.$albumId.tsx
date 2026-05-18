@@ -1,11 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play } from "lucide-react";
-import { getAlbum, listItems, uploadItems, type Album, type GalleryItem } from "@/lib/gallery";
+import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2 } from "lucide-react";
+import {
+  getAlbum,
+  listItems,
+  uploadItems,
+  getAlbumLinkContext,
+  type Album,
+  type GalleryItem,
+  type AlbumLinkContext,
+} from "@/lib/gallery";
 import { GalleryLightbox } from "@/components/gallery/GalleryLightbox";
 import { SmartImage } from "@/components/SmartImage";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/gallery/$albumId")({
   head: () => ({ meta: [{ title: "Album — ILWIR Gallery" }] }),
@@ -15,6 +24,7 @@ export const Route = createFileRoute("/gallery/$albumId")({
 function AlbumPage() {
   const { albumId } = Route.useParams();
   const [album, setAlbum] = useState<Album | null>(null);
+  const [links, setLinks] = useState<AlbumLinkContext | null>(null);
   const [items, setItems] = useState<GalleryItem[] | null>(null);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -30,6 +40,17 @@ function AlbumPage() {
       .then(([a, i]) => {
         setAlbum(a);
         setItems(i);
+        track("gallery_album_open", {
+          album_id: a.id,
+          album_type: a.album_type,
+          is_public: a.is_public,
+          has_session: Boolean(a.session_id),
+          has_club: Boolean(a.club_id),
+          item_count: i.length,
+        });
+        if (a.session_id || a.club_id) {
+          getAlbumLinkContext(a).then(setLinks).catch(() => {});
+        }
       })
       .catch((e) => toast.error((e as Error).message));
   }, [albumId]);
