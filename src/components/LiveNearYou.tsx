@@ -161,7 +161,7 @@ export function LiveNearYou({
 
   const geo = lat != null && lng != null ? { lat, lng } : null;
   const cityLabel = city ?? area ?? "your area";
-  const radiusKm = preferredDistanceKm ?? 8;
+  const radiusKm = preferredDistanceKm ?? 15;
 
   const facts = React.useMemo(
     () => computeFacts(sessions, joinedCounts, geo, radiusKm, new Date()),
