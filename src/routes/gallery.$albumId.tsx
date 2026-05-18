@@ -429,8 +429,241 @@ function AlbumPage() {
         />
       )}
 
+      <QuickActionsSheet
+        item={quickActions}
+        canDelete={!!me && !!quickActions && me === quickActions.uploader_id}
+        onClose={() => setQuickActions(null)}
+        onDeleted={(id) => {
+          setItems((s) => s?.filter((x) => x.id !== id) ?? null);
+          setQuickActions(null);
+        }}
+      />
+
+      {/* Success pulse — emerald flash after upload completes */}
+      <AnimatePresence>
+        {pulse && (
+          <motion.div
+            key="pulse"
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 1.15 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none fixed inset-x-0 top-24 z-[110] grid place-items-center"
+            aria-live="polite"
+            role="status"
+          >
+            <div className="flex items-center gap-2 rounded-full border border-emerald-core/50 bg-emerald-deep/70 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-pearl shadow-[0_18px_50px_-12px_rgba(16,185,129,0.6)] backdrop-blur-xl">
+              <CheckCircle2 className="h-4 w-4 text-emerald-glow" />
+              Memory secured
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* fallback to silence unused-var warning */}
       <span hidden>{me ?? ""}</span>
     </div>
+  );
+}
+
+function GridItem({
+  item,
+  onOpen,
+  onLongPress,
+}: {
+  item: GalleryItem;
+  onOpen: () => void;
+  onLongPress: () => void;
+}) {
+  const handlers = useLongPress({ onLongPress, onClick: onOpen });
+  return (
+    <button
+      {...handlers}
+      className="group relative aspect-square overflow-hidden rounded-xl bg-card ring-1 ring-inset ring-white/5 shadow-[0_8px_24px_-16px_rgba(0,0,0,0.7)] transition active:scale-[0.98] transform-gpu touch-manipulation"
+      aria-label={item.is_video ? "Open video" : "Open photo"}
+    >
+      {item.is_video ? (
+        <>
+          <video
+            src={item.url}
+            className="h-full w-full object-cover object-center"
+            muted
+            playsInline
+            preload="metadata"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25"
+          />
+          <div className="pointer-events-none absolute inset-0 grid place-items-center">
+            <div className="grid h-10 w-10 place-items-center rounded-full bg-white/90 text-onyx shadow-[0_6px_20px_-6px_rgba(0,0,0,0.5)] transition group-hover:scale-105">
+              <Play className="h-4 w-4 translate-x-[1px]" />
+            </div>
+          </div>
+          <span className="pointer-events-none absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/60 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-pearl backdrop-blur">
+            <Video className="h-2.5 w-2.5 text-gold-core" />
+            Video
+          </span>
+        </>
+      ) : (
+        <>
+          <SmartImage
+            src={item.url}
+            alt={item.caption ?? ""}
+            width={320}
+            sizes="(max-width: 640px) 33vw, 240px"
+            surface="gallery-grid"
+            className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.06]"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+            style={{ background: "linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 60%)" }}
+          />
+        </>
+      )}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-emerald-core/0 transition-[--tw-ring-color] duration-300 group-hover:ring-emerald-core/40"
+      />
+    </button>
+  );
+}
+
+function QuickActionsSheet({
+  item,
+  canDelete,
+  onClose,
+  onDeleted,
+}: {
+  item: GalleryItem | null;
+  canDelete: boolean;
+  onClose: () => void;
+  onDeleted: (id: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+
+  const doShare = async () => {
+    if (!item) return;
+    try {
+      if (navigator.share) {
+        await navigator.share({ url: item.url, title: item.caption ?? "ILWIR Memory" });
+      } else {
+        await navigator.clipboard.writeText(item.url);
+        toast.success("Link copied");
+      }
+      track("gallery_quick_action", { action: "share", item_id: item.id });
+    } catch {
+      /* user cancelled */
+    }
+  };
+
+  const doCopy = async () => {
+    if (!item) return;
+    try {
+      await navigator.clipboard.writeText(item.url);
+      toast.success("Link copied");
+      track("gallery_quick_action", { action: "copy_link", item_id: item.id });
+    } catch (e) {
+      toast.error((e as Error).message || "Could not copy link");
+    }
+  };
+
+  const doDelete = async () => {
+    if (!item) return;
+    if (!confirm("Delete this memory?")) return;
+    setBusy(true);
+    try {
+      await deleteItem(item);
+      track("gallery_quick_action", { action: "delete", item_id: item.id });
+      onDeleted(item.id);
+      toast.success("Memory removed");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {item && (
+        <motion.div
+          key="qa-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          onClick={onClose}
+          className="fixed inset-0 z-[120] bg-onyx/70 backdrop-blur-md"
+        >
+          <motion.div
+            key="qa-sheet"
+            initial={{ y: 32, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 32, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 320, damping: 32 }}
+            onClick={(e) => e.stopPropagation()}
+            className="absolute inset-x-3 bottom-3 rounded-3xl border border-emerald-core/30 bg-card/95 p-3 shadow-[0_28px_60px_-20px_rgba(16,185,129,0.45)] backdrop-blur-xl"
+            style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
+          >
+            <div className="mb-2 flex items-center justify-between px-1">
+              <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+                Quick actions
+              </span>
+              <button
+                onClick={onClose}
+                className="grid h-7 w-7 place-items-center rounded-full bg-card/80 text-mist"
+                aria-label="Close"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <ActionRow icon={Share2} label="Share" onClick={doShare} />
+              <ActionRow icon={Copy} label="Copy link" onClick={doCopy} />
+              {canDelete && (
+                <ActionRow
+                  icon={Trash2}
+                  label={busy ? "Deleting…" : "Delete"}
+                  onClick={doDelete}
+                  destructive
+                  disabled={busy}
+                />
+              )}
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function ActionRow({
+  icon: Icon,
+  label,
+  onClick,
+  destructive,
+  disabled,
+}: {
+  icon: React.ElementType;
+  label: string;
+  onClick: () => void;
+  destructive?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-left text-sm font-semibold transition active:scale-[0.99] disabled:opacity-50 ${
+        destructive
+          ? "border-rose-500/30 bg-rose-500/10 text-rose-200 hover:bg-rose-500/15"
+          : "border-border/60 bg-card/60 text-pearl hover:bg-card"
+      }`}
+    >
+      <Icon className={`h-4 w-4 ${destructive ? "text-rose-300" : "text-emerald-glow"}`} />
+      {label}
+    </button>
   );
 }
