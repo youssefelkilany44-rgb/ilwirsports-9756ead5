@@ -44,6 +44,8 @@ export type GalleryItem = {
   tags: string[];
   width: number | null;
   height: number | null;
+  focal_x: number | null;
+  focal_y: number | null;
   created_at: string;
 };
 
