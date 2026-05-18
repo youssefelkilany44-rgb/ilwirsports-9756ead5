@@ -746,7 +746,7 @@ function NewSessionPage() {
             variant="primary"
             size="lg"
             loading={submitting}
-            onClick={submit}
+            onClick={onSubmit}
             className="flex-[2]"
           >
             <Sparkles className="h-4 w-4" /> Create session
