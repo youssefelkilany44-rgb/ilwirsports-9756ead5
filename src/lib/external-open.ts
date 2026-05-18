@@ -67,52 +67,48 @@ export function openExternal(
     return { ok: false, method: "blocked" };
   }
 
-  if (methods.includes("window_open")) {
-    try {
-      const w = window.open(url, "_blank", "noopener,noreferrer");
-      if (w) {
-        track("external_open", { method: "window_open", context: ctx, url });
-        return { ok: true, method: "window_open" };
+  for (const method of methods) {
+    if (method === "window_open") {
+      try {
+        const w = window.open(url, "_blank", "noopener,noreferrer");
+        if (w) {
+          track("external_open", { method: "window_open", context: ctx, url });
+          return { ok: true, method: "window_open" };
+        }
+      } catch {
+        /* try next method */
       }
-    } catch {
-      /* fall through */
-    }
-  }
-
-  if (methods.includes("location_href")) {
-    try {
-      window.location.href = url;
-      track("external_open", { method: "location_href", context: ctx, url });
-      return { ok: true, method: "location_href" };
-    } catch {
-      /* fall through */
-    }
-  }
-
-  if (methods.includes("anchor")) {
-    try {
-      const a = document.createElement("a");
-      a.href = url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.style.display = "none";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      track("external_open", { method: "anchor", context: ctx, url });
-      return { ok: true, method: "anchor" };
-    } catch {
-      /* fall through */
-    }
-  }
-
-  if (allowTopNavigation && methods.includes("window_top")) {
-    try {
-      (window.top ?? window).location.href = url;
-      track("external_open", { method: "window_top", context: ctx, url });
-      return { ok: true, method: "window_top" };
-    } catch {
-      /* fall through */
+    } else if (method === "location_href") {
+      try {
+        window.location.href = url;
+        track("external_open", { method: "location_href", context: ctx, url });
+        return { ok: true, method: "location_href" };
+      } catch {
+        /* try next method */
+      }
+    } else if (method === "anchor") {
+      try {
+        const a = document.createElement("a");
+        a.href = url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        track("external_open", { method: "anchor", context: ctx, url });
+        return { ok: true, method: "anchor" };
+      } catch {
+        /* try next method */
+      }
+    } else if (method === "window_top" && allowTopNavigation) {
+      try {
+        (window.top ?? window).location.href = url;
+        track("external_open", { method: "window_top", context: ctx, url });
+        return { ok: true, method: "window_top" };
+      } catch {
+        /* try next method */
+      }
     }
   }
 
