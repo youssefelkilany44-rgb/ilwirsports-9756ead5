@@ -48,6 +48,7 @@ function AlbumPage() {
   const [quickActions, setQuickActions] = useState<GalleryItem | null>(null);
   const [changeCoverOpen, setChangeCoverOpen] = useState(false);
   const [coverSavingBusy, setCoverSavingBusy] = useState(false);
+  const [pendingCapture, setPendingCapture] = useState<{ file: File; url: string; kind: "photo" | "video" } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const photoCaptureRef = useRef<HTMLInputElement>(null);
   const videoCaptureRef = useRef<HTMLInputElement>(null);
