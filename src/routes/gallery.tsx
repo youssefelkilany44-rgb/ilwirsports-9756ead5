@@ -29,6 +29,7 @@ import { SmartImage } from "@/components/SmartImage";
 import { DynamicCover } from "@/components/gallery/DynamicCover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/gallery")({
   head: () => ({
