@@ -152,15 +152,7 @@ export type Database = {
           session_id?: string | null
           user_id?: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "analytics_events_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
-        ]
+        Relationships: []
       }
       attendance_audit_log: {
         Row: {
@@ -274,15 +266,7 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "carts_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: true
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
-        ]
+        Relationships: []
       }
       client_errors: {
         Row: {
@@ -333,15 +317,7 @@ export type Database = {
           user_agent?: string | null
           user_id?: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "client_errors_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
-        ]
+        Relationships: []
       }
       club_announcements: {
         Row: {
@@ -413,13 +389,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clubs"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "club_members_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -539,13 +508,6 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "clubs_owner_id_fkey"
-            columns: ["owner_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
           {
             foreignKeyName: "clubs_sport_id_fkey"
             columns: ["sport_id"]
@@ -859,13 +821,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "gallery_albums_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
-          {
             foreignKeyName: "gallery_albums_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
@@ -953,13 +908,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "gallery_albums"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "gallery_items_uploader_id_fkey"
-            columns: ["uploader_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -1073,15 +1021,7 @@ export type Database = {
           type?: string
           user_id?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "notifications_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
-        ]
+        Relationships: []
       }
       order_items: {
         Row: {
@@ -1186,15 +1126,7 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "orders_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
-        ]
+        Relationships: []
       }
       participant_payments: {
         Row: {
@@ -1586,13 +1518,6 @@ export type Database = {
             referencedRelation: "sessions"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "payments_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
         ]
       }
       plan_item_completions: {
@@ -1664,13 +1589,6 @@ export type Database = {
             referencedRelation: "sessions"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "player_shares_sharer_user_id_fkey"
-            columns: ["sharer_user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
         ]
       }
       prayer_logs: {
@@ -1695,15 +1613,7 @@ export type Database = {
           prayer_date?: string
           user_id?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "prayer_logs_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
-        ]
+        Relationships: []
       }
       preview_cart_items: {
         Row: {
@@ -2102,15 +2012,7 @@ export type Database = {
           updated_at?: string
           username?: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "profiles_id_fkey"
-            columns: ["id"]
-            isOneToOne: true
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
-        ]
+        Relationships: []
       }
       profiles_private: {
         Row: {
@@ -2186,6 +2088,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "profiles_private_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
           {
             foreignKeyName: "profiles_private_id_fkey"
             columns: ["id"]
@@ -2299,13 +2208,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "reviews_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -2527,13 +2429,6 @@ export type Database = {
             referencedRelation: "sessions"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "session_chat_messages_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
         ]
       }
       session_chat_reactions: {
@@ -2622,13 +2517,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "sessions"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "session_invite_joins_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -2808,13 +2696,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "sessions"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "session_participants_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -3137,13 +3018,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "sessions_host_id_fkey"
-            columns: ["host_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
-          {
             foreignKeyName: "sessions_parent_session_id_fkey"
             columns: ["parent_session_id"]
             isOneToOne: false
@@ -3185,13 +3059,6 @@ export type Database = {
           sharer_user_id?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "share_referral_joins_joined_user_id_fkey"
-            columns: ["joined_user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
           {
             foreignKeyName: "share_referral_joins_share_id_fkey"
             columns: ["share_id"]
@@ -3586,13 +3453,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "tournament_matches_mvp_user_id_fkey"
-            columns: ["mvp_user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
-          {
             foreignKeyName: "tournament_matches_next_match_id_fkey"
             columns: ["next_match_id"]
             isOneToOne: false
@@ -3728,13 +3588,6 @@ export type Database = {
             referencedRelation: "clubs"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "tournaments_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
         ]
       }
       user_achievements: {
@@ -3835,13 +3688,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "user_favorite_venues_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
-          {
             foreignKeyName: "user_favorite_venues_venue_id_fkey"
             columns: ["venue_id"]
             isOneToOne: false
@@ -3887,15 +3733,7 @@ export type Database = {
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "user_roles_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
-        ]
+        Relationships: []
       }
       user_sport_prefs: {
         Row: {
@@ -3965,13 +3803,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "sports"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "user_sports_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -4202,13 +4033,6 @@ export type Database = {
           verified?: boolean
         }
         Relationships: [
-          {
-            foreignKeyName: "whatsapp_groups_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "community_builder_stats"
-            referencedColumns: ["user_id"]
-          },
           {
             foreignKeyName: "whatsapp_groups_sport_id_fkey"
             columns: ["sport_id"]
