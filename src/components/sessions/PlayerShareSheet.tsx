@@ -34,7 +34,7 @@ import {
   type PlayerShareChannel,
 } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
-import { detectWhatsAppPlatform, openWhatsAppShare, reserveExternalWindow } from "@/lib/external-open";
+import { openWhatsAppShare } from "@/lib/external-open";
 
 type SessionLite = {
   id: string;
@@ -164,7 +164,6 @@ export function PlayerShareSheet({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [posterBlob, setPosterBlob] = useState<Blob | null>(null);
   const [rendering, setRendering] = useState(false);
-  const [sharingWhatsApp, setSharingWhatsApp] = useState(false);
   const [copied, setCopied] = useState(false);
   const tokenRef = useRef<string | null>(null);
 
@@ -195,6 +194,14 @@ export function PlayerShareSheet({
       }),
     staleTime: 60_000,
   });
+  const fallbackLink = useMemo(
+    () => `${typeof window !== "undefined" ? window.location.origin : ""}/sessions/${session.id}`,
+    [session.id],
+  );
+  const whatsappText = useMemo(() => {
+    const link = tokenRef.current ? buildDeepLink(session.id, tokenRef.current) : fallbackLink;
+    return `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${link}`;
+  }, [captionQ.data?.line, fallbackLink, mood, session.id]);
 
   // Builder stats
   const statsQ = useQuery({
@@ -313,35 +320,27 @@ export function PlayerShareSheet({
     }
   }
 
-  async function handleWhatsApp() {
-    const externalWindow =
-      detectWhatsAppPlatform() === "desktop" ? reserveExternalWindow("player_share_sheet") : null;
-    setSharingWhatsApp(true);
-    try {
-      const res = await shareMut.mutateAsync("whatsapp");
-      const link = buildDeepLink(session.id, res.token);
-      const text = `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${link}`;
-      const blob = posterBlob ?? (await renderPoster({
-        session,
-        mood,
-        caption: captionQ.data?.line ?? MOOD_META[mood].subline,
-        playerName: player.displayName ?? "Brother",
-        avatarUrl: player.avatarUrl ?? null,
-        joinedCount,
-        spotsLeft,
-        capacity,
-        deepLink: link,
-      }));
-      const file = new File([blob], `ilwir-${mood}.png`, { type: "image/png" });
-      await openWhatsAppShare(text, {
-        context: "player_share_sheet",
-        title: session.title,
-        files: [file],
-        externalWindow,
-      });
-    } finally {
-      setSharingWhatsApp(false);
-    }
+  function handleWhatsApp() {
+    openWhatsAppShare(whatsappText, { context: "player_share_sheet", title: session.title });
+
+    void shareMut.mutateAsync("whatsapp")
+      .then((res) => {
+        const trackedLink = buildDeepLink(session.id, res.token);
+        if (posterBlob) return posterBlob;
+        return renderPoster({
+          session,
+          mood,
+          caption: captionQ.data?.line ?? MOOD_META[mood].subline,
+          playerName: player.displayName ?? "Brother",
+          avatarUrl: player.avatarUrl ?? null,
+          joinedCount,
+          spotsLeft,
+          capacity,
+          deepLink: trackedLink,
+        });
+      })
+      .then((blob) => { if (!posterBlob) setPosterBlob(blob); })
+      .catch((e) => console.error("[player.whatsapp.background]", e));
   }
 
   async function handleNative() {
@@ -494,11 +493,10 @@ export function PlayerShareSheet({
       <motion.button
         whileTap={{ scale: 0.96 }}
         onClick={handleWhatsApp}
-        disabled={sharingWhatsApp}
-        className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#25D366]/60 bg-gradient-to-r from-[#25D366]/25 to-emerald-core/20 text-[12px] font-black uppercase tracking-[0.22em] text-[#7CE7A3] shadow-[0_0_24px_-6px_rgba(37,211,102,0.7)]"
+        className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#25D366]/60 bg-gradient-to-r from-[#25D366]/25 to-emerald-core/20 text-[12px] font-black uppercase tracking-[0.22em] text-[#7CE7A3] shadow-[0_0_24px_-6px_rgba(37,211,102,0.7)] active:shadow-[0_0_34px_-4px_rgba(37,211,102,0.9)]"
       >
-        {sharingWhatsApp ? <Loader2 className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
-        {sharingWhatsApp ? "Opening WhatsApp…" : "Send to brotherhood"}
+        <Share2 className="h-4 w-4" />
+        Send to brotherhood
       </motion.button>
 
       <p className="mt-2 text-center text-[10px] uppercase tracking-[0.22em] text-mist">

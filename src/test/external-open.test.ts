@@ -8,7 +8,6 @@ import {
   detectWhatsAppPlatform,
   openExternal,
   openWhatsAppShare,
-  reserveExternalWindow,
   whatsappNativeUrl,
   whatsappShareUrl,
   whatsappWaMeUrl,
@@ -101,13 +100,15 @@ describe("openExternal", () => {
 });
 
 describe("whatsappShareUrl", () => {
-  it("uses native deep links on mobile and WhatsApp Web only for desktop", () => {
+  it("uses stable wa.me on mobile and WhatsApp Web only for desktop", () => {
     expect(detectWhatsAppPlatform("Mozilla/5.0 (iPhone)")).toBe("ios");
     expect(detectWhatsAppPlatform("Mozilla/5.0 (Linux; Android 14)")).toBe("android");
-    expect(whatsappShareUrl("hello world", "ios")).toBe(whatsappNativeUrl("hello world"));
-    expect(whatsappShareUrl("hello world", "android")).toBe(whatsappNativeUrl("hello world"));
+    expect(whatsappNativeUrl("hello world")).toMatch(/^whatsapp:\/\/send\?text=/);
+    expect(whatsappShareUrl("hello world", "ios")).toBe(whatsappWaMeUrl("hello world"));
+    expect(whatsappShareUrl("hello world", "android")).toBe(whatsappWaMeUrl("hello world"));
     expect(whatsappShareUrl("hello world", "desktop")).toBe(whatsappWebUrl("hello world"));
     expect(whatsappWaMeUrl("hello world")).toMatch(/^https:\/\/wa\.me\/\?text=/);
+    expect(whatsappWebUrl("hello world")).toMatch(/^https:\/\/web\.whatsapp\.com\/send\?text=/);
   });
 });
 
@@ -117,54 +118,30 @@ describe("openWhatsAppShare blocked-fallback toast", () => {
     Object.defineProperty(window, "top", { configurable: true, get: () => window });
   });
 
-  it("uses a user-gesture reserved tab for desktop instead of late anchor fallback", async () => {
-    const reserved = { location: { href: "about:blank" }, opener: window } as unknown as Window;
-    window.open = vi.fn(() => reserved) as unknown as typeof window.open;
+  it("opens desktop WhatsApp Web synchronously in a real new tab", () => {
+    window.open = vi.fn(() => ({}) as Window) as unknown as typeof window.open;
 
-    const result = await openWhatsAppShare("hi", { platform: "desktop", externalWindow: reserved });
+    const result = openWhatsAppShare("hi", { platform: "desktop" });
 
     expect(result).toEqual({ ok: true, method: "window_open" });
-    expect(reserved.location.href).toBe(whatsappWebUrl("hi"));
-    expect(window.open).not.toHaveBeenCalledWith(whatsappWebUrl("hi"), "_blank", expect.anything());
+    expect(window.open).toHaveBeenCalledWith(whatsappWebUrl("hi"), "_blank", "noopener,noreferrer");
   });
 
-  it("reserves a real blank tab synchronously for async poster generation", () => {
-    const reserved = { location: { href: "about:blank" }, opener: window } as unknown as Window;
-    window.open = vi.fn(() => reserved) as unknown as typeof window.open;
-
-    expect(reserveExternalWindow("test_reserve")).toBe(reserved);
-    expect(window.open).toHaveBeenCalledWith("about:blank", "_blank");
-    expect((reserved as unknown as { opener: Window | null }).opener).toBe(null);
-  });
-
-  it("embedded desktop blocks WhatsApp Web entirely and falls back to copied caption", async () => {
+  it("copies the caption with an emerald success toast when popup is blocked", () => {
     window.open = vi.fn(() => null) as unknown as typeof window.open;
-    vi.spyOn(document, "createElement").mockImplementation(() => {
-      throw new Error("anchor blocked");
-    });
-    Object.defineProperty(window, "top", {
-      configurable: true,
-      get: () => {
-        throw new Error("cross-origin");
-      },
-    });
     const writeText = vi.fn();
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: { writeText },
     });
 
-    const result = await openWhatsAppShare("hi", { platform: "desktop" });
+    const result = openWhatsAppShare("hi", { platform: "desktop" });
+
     expect(result.ok).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith(
-      "WhatsApp couldn't open here",
-      expect.objectContaining({
-        description: "Caption copied — paste it into WhatsApp manually.",
-        action: expect.objectContaining({ label: "Copy caption" }),
-      }),
-    );
-    expect(window.open).not.toHaveBeenCalledWith(whatsappWebUrl("hi"), expect.anything(), expect.anything());
+    expect(window.open).toHaveBeenCalledWith(whatsappWebUrl("hi"), "_blank", "noopener,noreferrer");
     expect(writeText).toHaveBeenCalledWith("hi");
+    expect(toast.success).toHaveBeenCalledWith("Caption copied • open WhatsApp to paste", { duration: 4000 });
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("does NOT toast when window.open succeeds", async () => {

@@ -21,7 +21,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { buildIcs, downloadIcs } from "@/lib/ics";
-import { detectWhatsAppPlatform, openWhatsAppShare, reserveExternalWindow } from "@/lib/external-open";
+import { openWhatsAppShare } from "@/lib/external-open";
 import { tap, transitions } from "@/lib/motion";
 import {
   Dialog,
@@ -259,16 +259,25 @@ export function ShareSheet({
   isHost?: boolean;
   joinedCount?: number;
 }) {
-  const url = buildSessionUrl(session.id);
-  const state = deriveState(session);
-  const [crafting, setCrafting] = useState(false);
-  const [craftingStage, setCraftingStage] = useState<"preparing" | "opening">("preparing");
+  const url = useMemo(() => buildSessionUrl(session.id), [session.id]);
+  const state = useMemo(() => deriveState(session), [session]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const posterPromiseRef = useRef<Promise<Blob> | null>(null);
+  const posterBlobRef = useRef<Blob | null>(null);
+  const whatsappCaption = useMemo(
+    () => buildWhatsAppCaption(session, url, {
+      state,
+      isHost,
+      posterAttached: !!posterBlobRef.current,
+    }),
+    [session, url, state, isHost],
+  );
 
   useEffect(() => {
     posterPromiseRef.current = renderPoster(session, url, joinedCount);
-    posterPromiseRef.current.catch((e) => console.error("[share.poster.preload]", e));
+    posterPromiseRef.current
+      .then((blob) => { posterBlobRef.current = blob; })
+      .catch((e) => console.error("[share.poster.preload]", e));
   }, [session, url, joinedCount]);
 
   const handleCalendar = () => {
@@ -343,35 +352,12 @@ export function ShareSheet({
     }
   };
 
-  const handleWhatsApp = async () => {
-    // Reserve a tab synchronously inside the click so Safari/desktop popup
-    // blockers don't kill the new-tab open after async poster work.
-    const externalWindow =
-      detectWhatsAppPlatform() === "desktop" ? reserveExternalWindow("share_sheet") : null;
-    setCraftingStage("opening");
-    setCrafting(true);
-    try {
-      // Poster is pre-warmed in the background; this resolves instantly when ready.
-      const blob = await (posterPromiseRef.current ?? renderPoster(session, url, joinedCount));
-      const file = new File([blob], `ilwir-${session.id}.png`, { type: "image/png" });
-      const caption = buildWhatsAppCaption(session, url, { state, isHost, posterAttached: true });
-      await openWhatsAppShare(caption, {
-        context: "share_sheet",
-        title: session.title,
-        files: [file],
-        externalWindow,
-      });
-    } catch (e) {
-      console.error("[share.poster]", e);
-      const caption = buildWhatsAppCaption(session, url, { state, isHost, posterAttached: false });
-      await openWhatsAppShare(caption, {
-        context: "share_sheet_text_fallback",
-        title: session.title,
-        externalWindow,
-      });
-    } finally {
-      setCrafting(false);
-    }
+  const handleWhatsApp = () => {
+    openWhatsAppShare(whatsappCaption, { context: "share_sheet", title: session.title });
+
+    void (posterPromiseRef.current ?? renderPoster(session, url, joinedCount))
+      .then((blob) => { posterBlobRef.current = blob; })
+      .catch((e) => console.error("[share.poster.background]", e));
   };
 
   return (
@@ -389,14 +375,9 @@ export function ShareSheet({
           whileTap={tap}
           transition={transitions.spring}
           onClick={handleWhatsApp}
-          disabled={crafting}
-          className={`${tile} text-emerald-glow hover:border-[var(--border-active-emerald)] hover:glow-emerald-sm disabled:opacity-80`}
+          className={`${tile} text-emerald-glow hover:border-[var(--border-active-emerald)] hover:glow-emerald-sm active:shadow-[0_0_28px_-6px_color-mix(in_oklab,var(--emerald-glow)_80%,transparent)]`}
         >
-          {crafting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Share2 className="h-4 w-4" />
-          )}
+          <Share2 className="h-4 w-4" />
           WhatsApp
         </motion.button>
         <motion.button
@@ -431,93 +412,6 @@ export function ShareSheet({
         state={state}
       />
 
-      {/* Cinematic "crafting" overlay */}
-      <AnimatePresence>
-        {crafting && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-            className="fixed inset-0 z-[80] grid place-items-center bg-background/85 backdrop-blur-xl"
-            role="status"
-            aria-live="polite"
-          >
-            <motion.div
-              initial={{ scale: 0.94, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.96, opacity: 0 }}
-              transition={{ duration: 0.35, ease: [0.16, 0.84, 0.32, 1] }}
-              className="relative w-[88%] max-w-sm overflow-hidden rounded-3xl border border-[var(--border-active-emerald)] bg-card/80 px-6 py-7 text-center shadow-depth-3"
-            >
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 -z-10"
-                style={{
-                  background:
-                    "radial-gradient(60% 80% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 32%, transparent), transparent 70%)",
-                }}
-              />
-              {/* luxury sweeping shimmer */}
-              <motion.div
-                aria-hidden
-                className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2"
-                style={{
-                  background:
-                    "linear-gradient(115deg, transparent 35%, color-mix(in oklab, var(--emerald-glow) 28%, transparent) 50%, transparent 65%)",
-                  filter: "blur(2px)",
-                }}
-                animate={{ x: ["0%", "260%"] }}
-                transition={{ duration: 2.2, repeat: Infinity, ease: [0.45, 0, 0.2, 1] }}
-              />
-              {/* gold hairline shimmer (rarer) */}
-              <motion.div
-                aria-hidden
-                className="pointer-events-none absolute inset-y-0 -left-1/2 w-[30%]"
-                style={{
-                  background:
-                    "linear-gradient(115deg, transparent 40%, rgba(212,175,55,0.18) 50%, transparent 60%)",
-                }}
-                animate={{ x: ["0%", "320%"] }}
-                transition={{ duration: 3.4, repeat: Infinity, ease: "easeInOut", delay: 0.6 }}
-              />
-              <motion.div
-                className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald/15 text-emerald"
-                animate={{
-                  boxShadow: [
-                    "0 0 0 0 rgba(52,211,153,0.0)",
-                    "0 0 32px 6px rgba(52,211,153,0.55)",
-                    "0 0 0 0 rgba(52,211,153,0.0)",
-                  ],
-                  scale: [1, 1.04, 1],
-                }}
-                transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
-              >
-                <Sparkles className="h-6 w-6" />
-              </motion.div>
-              <p className="mt-4 text-[15px] font-bold tracking-tight text-pearl">
-                {craftingStage === "opening" ? "Opening WhatsApp…" : "Preparing your ILWIR premium share ⚡"}
-              </p>
-              <p className="mt-1 text-[11.5px] text-mist">
-                {craftingStage === "opening"
-                  ? "Handing off to your device"
-                  : "Poster · caption · session link · QR"}
-              </p>
-              <div className="mx-auto mt-4 h-[3px] w-40 overflow-hidden rounded-full bg-white/5">
-                <motion.div
-                  className="h-full w-1/3 rounded-full"
-                  style={{
-                    background:
-                      "linear-gradient(90deg, transparent, #34D399, transparent)",
-                  }}
-                  animate={{ x: ["-100%", "320%"] }}
-                  transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
-                />
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </>
   );
 }
