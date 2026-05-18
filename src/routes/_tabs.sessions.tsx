@@ -14,6 +14,7 @@ import { CalendarOff, Filter as FilterIcon, Sparkles as SparklesIcon } from "luc
 import { useServerFn } from "@tanstack/react-start";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
+import { useDebounce } from "@/hooks/use-debounce";
 import { Search, MapPinned, Loader2, X as XIcon } from "lucide-react";
 import { Segmented } from "@/components/ui/ilwir/Segmented";
 import { cn } from "@/lib/utils";
@@ -142,6 +143,7 @@ function SessionsPage() {
   const [filters, setFilters] = useState<SessionsFilterValues>(initial.filters);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [query, setQuery] = useState(initial.query);
+  const debouncedQuery = useDebounce(query, 300);
   const [showMap, setShowMap] = useState(false);
   const distancePrefs = useDistanceStore();
   const highlightRef = useRef<HTMLDivElement | null>(null);
@@ -224,7 +226,7 @@ function SessionsPage() {
     hasNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: ["nearby-sessions", { sportId, fee, when, query, radiusKm, lat: geo.lat, lng: geo.lng }],
+    queryKey: ["nearby-sessions", { sportId, fee, when, query: debouncedQuery, radiusKm, lat: geo.lat, lng: geo.lng }],
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) => {
       const { isAuthError } = await import("@/lib/query-client");
@@ -239,7 +241,7 @@ function SessionsPage() {
             sport_id: sportId,
             fee,
             when,
-            query: query || null,
+            query: debouncedQuery || null,
             limit: 30,
             cursor: pageParam,
           },
@@ -289,7 +291,7 @@ function SessionsPage() {
       // Cap to keep memory + bandwidth bounded.
       for (const v of variants.slice(0, 6)) {
         if (controller.signal.aborted) return;
-        const key = ["nearby-sessions", { sportId, fee: v.fee, when: v.when, query, radiusKm, lat: geo.lat, lng: geo.lng }];
+        const key = ["nearby-sessions", { sportId, fee: v.fee, when: v.when, query: debouncedQuery, radiusKm, lat: geo.lat, lng: geo.lng }];
 
         // Dedupe: skip if a recent successful result is already cached.
         const state = qc.getQueryState(key);
@@ -326,7 +328,7 @@ function SessionsPage() {
                 sport_id: sportId,
                 fee: v.fee,
                 when: v.when,
-                query: query || null,
+                query: debouncedQuery || null,
                 limit: 30,
                 cursor: null,
               },
