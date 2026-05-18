@@ -35,8 +35,6 @@ type WhatsAppShareOptions = {
   title?: string;
   files?: File[];
   platform?: WhatsAppPlatform;
-  /** Pre-reserved blank tab from a user gesture (desktop popup-blocker dodge). */
-  externalWindow?: Window | null;
 };
 
 type OpenExternalOptions = {
@@ -61,25 +59,6 @@ export function isEmbeddedPreviewContext(): boolean {
     return window.self !== window.top;
   } catch {
     return true;
-  }
-}
-
-/**
- * Reserve a blank tab synchronously inside a click handler so async work
- * (poster rendering) doesn't trip Safari's popup blocker.
- */
-export function reserveExternalWindow(context = "whatsapp"): Window | null {
-  if (typeof window === "undefined") return null;
-  if (isEmbeddedPreviewContext()) return null;
-  try {
-    const w = window.open("about:blank", "_blank", "noopener,noreferrer");
-    if (w) {
-      try { w.opener = null; } catch { /* ignore */ }
-      track("external_open_reserved", { context, method: "window_open" });
-    }
-    return w;
-  } catch {
-    return null;
   }
 }
 
