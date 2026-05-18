@@ -23,7 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { track } from "@/lib/analytics";
 import { motion, AnimatePresence } from "framer-motion";
 
-export const Route = createFileRoute("/gallery/$albumId")({
+export const Route = createFileRoute("/gallery_/$albumId")({
   head: () => ({ meta: [{ title: "Album — ILWIR Gallery" }] }),
   component: AlbumPage,
 });
