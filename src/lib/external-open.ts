@@ -59,6 +59,10 @@ export function isEmbeddedPreviewContext(): boolean {
 
 export function reserveExternalWindow(context = "whatsapp"): Window | null {
   if (typeof window === "undefined") return null;
+  if (isEmbeddedPreviewContext()) {
+    track("external_open_reserved", { context, method: "suppressed_embedded" });
+    return null;
+  }
   try {
     const w = window.open("about:blank", "_blank");
     if (w) {
