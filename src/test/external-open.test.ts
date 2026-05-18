@@ -112,7 +112,10 @@ describe("whatsappShareUrl", () => {
 });
 
 describe("openWhatsAppShare blocked-fallback toast", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(window, "top", { configurable: true, get: () => window });
+  });
 
   it("uses a user-gesture reserved tab for desktop instead of late anchor fallback", async () => {
     const reserved = { location: { href: "about:blank" }, opener: window } as unknown as Window;
