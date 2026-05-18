@@ -671,13 +671,37 @@ function CreateAlbumSheet({
 
       if (files.length) {
         setPhase("uploading");
-        await uploadItems(a.id, files, {
-          onProgress: (done, total) => {
-            const pct = Math.round((done / Math.max(total, 1)) * 100);
-            setUploadPct(pct);
-            if (pct >= 100) setPhase("processing");
-          },
-        });
+        const t0 = performance.now();
+        try {
+          await uploadItems(a.id, files, {
+            onProgress: (done, total) => {
+              const pct = Math.round((done / Math.max(total, 1)) * 100);
+              setUploadPct(pct);
+              if (pct >= 100) setPhase("processing");
+            },
+          });
+          files.forEach((f, i) => {
+            const isVid = f.type.startsWith("video/");
+            track("gallery_upload_outcome", {
+              album_id: a.id,
+              outcome: "success",
+              kind: isVid ? "video" : "photo",
+              size: f.size,
+              mime: f.type,
+              duration_s: isVid ? Math.round(metas[i]?.duration ?? 0) : undefined,
+              total_ms: Math.round(performance.now() - t0),
+            });
+          });
+        } catch (uploadErr) {
+          track("gallery_upload_outcome", {
+            album_id: a.id,
+            outcome: "error",
+            count: files.length,
+            message: (uploadErr as Error).message,
+            total_ms: Math.round(performance.now() - t0),
+          });
+          throw uploadErr;
+        }
       }
 
       setPhase("success");
