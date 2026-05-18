@@ -394,7 +394,7 @@ export const completeMission = createServerFn({ method: "POST" })
         _amount: data.xp,
         _reason: "weekly_mission",
         _ref_type: "weekly_mission",
-        _ref_id: null,
+        _ref_id: undefined,
         _meta: { week_start: ws, category: data.category, title: data.title },
       });
       xpAwarded = data.xp;
@@ -419,7 +419,7 @@ export const completeMission = createServerFn({ method: "POST" })
             _amount: MILESTONE_XP,
             _reason: "weekly_milestone",
             _ref_type: "weekly_milestone",
-            _ref_id: null,
+            _ref_id: undefined,
             _meta: { week_start: ws },
           });
           milestoneUnlocked = true;
@@ -472,7 +472,7 @@ export const togglePlanItem = createServerFn({ method: "POST" })
     if (!dupe) {
       await supabaseAdmin.rpc("award_xp", {
         _user_id: userId, _amount: xp, _reason: "weekly_mission",
-        _ref_type: "weekly_mission", _ref_id: null,
+        _ref_type: "weekly_mission", _ref_id: undefined,
         _meta: { week_start: ws, category: data.category, title: data.title },
       });
     }
