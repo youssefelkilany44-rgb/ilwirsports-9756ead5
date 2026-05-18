@@ -440,20 +440,22 @@ export function LiveNearYou({
       {facts.thisWeek === 0 ? (
         <div className="relative mt-4 space-y-2">
           <p className="font-display text-[14px] font-semibold text-pearl">
-            Your area is quiet right now.
+            {geo
+              ? `No live sessions within ${radiusKm} km of you right now.`
+              : status === "denied" || status === "unavailable"
+                ? "Location is off — turn it on to find sessions near you."
+                : "Your area is quiet right now."}
           </p>
           <ul className="space-y-1.5 text-[12px] text-mist">
             <li className="flex items-start gap-2">
               <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
-              Try expanding your radius beyond {radiusKm}km to find more sessions.
+              {geo
+                ? `Try expanding your radius beyond ${radiusKm} km to find more sessions.`
+                : "Enable location for accurate nearby detection."}
             </li>
             <li className="flex items-start gap-2">
               <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-gold" />
               Be the first to host a session — your community is waiting.
-            </li>
-            <li className="flex items-start gap-2">
-              <Users className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
-              Players within 50km are still active this week.
             </li>
           </ul>
         </div>
