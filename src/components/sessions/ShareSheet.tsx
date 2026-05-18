@@ -344,51 +344,32 @@ export function ShareSheet({
   };
 
   const handleWhatsApp = async () => {
-    const externalWindow = detectWhatsAppPlatform() === "desktop" ? reserveExternalWindow("share_sheet") : null;
-    setCraftingStage("preparing");
+    // Reserve a tab synchronously inside the click so Safari/desktop popup
+    // blockers don't kill the new-tab open after async poster work.
+    const externalWindow =
+      detectWhatsAppPlatform() === "desktop" ? reserveExternalWindow("share_sheet") : null;
+    setCraftingStage("opening");
     setCrafting(true);
-    toast.message("Preparing your ILWIR premium share ⚡");
     try {
+      // Poster is pre-warmed in the background; this resolves instantly when ready.
       const blob = await (posterPromiseRef.current ?? renderPoster(session, url, joinedCount));
-      const file = new File([blob], `ilwir-${session.id}.png`, {
-        type: "image/png",
-      });
-      const caption = buildWhatsAppCaption(session, url, { state,
-        isHost,
-        posterAttached: true,
-      });
-      setCraftingStage("opening");
-      toast.message("Opening WhatsApp…");
-      const result = await openWhatsAppShare(caption, {
+      const file = new File([blob], `ilwir-${session.id}.png`, { type: "image/png" });
+      const caption = buildWhatsAppCaption(session, url, { state, isHost, posterAttached: true });
+      await openWhatsAppShare(caption, {
         context: "share_sheet",
         title: session.title,
         files: [file],
         externalWindow,
       });
-      if (result.ok) {
-        toast.success(isHost ? "Host invite shared" : "Invite shared");
-      }
     } catch (e) {
-      // User cancelled the native share sheet — close overlay silently, no fallback.
-      const isAbort =
-        e instanceof DOMException && (e.name === "AbortError" || e.name === "NotAllowedError");
-      if (isAbort) {
-        setCrafting(false);
-        return;
-      }
       console.error("[share.poster]", e);
-      // Last resort: text-only caption (no poster) — still opens WhatsApp.
-      const caption = buildWhatsAppCaption(session, url, { state,
-        isHost,
-        posterAttached: false,
+      const caption = buildWhatsAppCaption(session, url, { state, isHost, posterAttached: false });
+      await openWhatsAppShare(caption, {
+        context: "share_sheet_text_fallback",
+        title: session.title,
+        externalWindow,
       });
-      setCraftingStage("opening");
-      toast.message("Opening WhatsApp…", {
-        description: "Couldn't render poster — caption ready to send.",
-      });
-      await openWhatsAppShare(caption, { context: "share_sheet_text_fallback", title: session.title, externalWindow });
     } finally {
-      // Always tear down the crafting overlay immediately, success or failure.
       setCrafting(false);
     }
   };
