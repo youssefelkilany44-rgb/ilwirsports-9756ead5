@@ -799,3 +799,99 @@ function ChannelToggle({
     </div>
   );
 }
+
+// ─────────────────────────── Audit log ───────────────────────────
+
+const REASON_LABELS: Record<string, string> = {
+  delivered: "Delivered",
+  prayer_window: "Skipped — prayer window",
+  inactive: "Softened — inactive",
+  week_complete: "Skipped — week complete",
+  frequency_cap: "Skipped — already sent this week",
+  duplicate_day: "Skipped — already nudged today",
+};
+
+function fmtWhen(iso: string | null | undefined) {
+  if (!iso) return "—";
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+    }).format(new Date(iso));
+  } catch { return "—"; }
+}
+
+function AuditList({
+  loading,
+  events,
+}: {
+  loading: boolean;
+  events: Array<{
+    id: string;
+    evaluated_at: string;
+    status: "sent" | "skipped";
+    reason: string;
+    personality: string | null;
+    title: string | null;
+    body: string | null;
+    next_scheduled_at: string | null;
+  }>;
+}) {
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 px-1 py-3 text-[11px] text-mist">
+        <Loader2 className="h-3 w-3 animate-spin" /> Loading recent events…
+      </div>
+    );
+  }
+  if (!events.length) {
+    return (
+      <p className="px-1 py-3 text-[11px] text-mist/70">
+        No reminder events logged yet. As soon as your Companion runs, you'll see sends and skipped reasons here.
+      </p>
+    );
+  }
+  return (
+    <ul className="divide-y divide-border/60">
+      {events.map((e) => {
+        const sent = e.status === "sent";
+        return (
+          <li key={e.id} className="flex items-start gap-3 px-1 py-2.5">
+            <span
+              className={cn(
+                "mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full",
+                sent ? "bg-emerald-core/20 text-emerald-glow" : "bg-background/60 text-mist",
+              )}
+            >
+              {sent
+                ? <CheckCircle2 className="h-3.5 w-3.5" />
+                : <MinusCircle className="h-3.5 w-3.5" />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate font-display text-[12px] font-semibold text-pearl">
+                  {sent ? (e.title ?? "Reminder sent") : (REASON_LABELS[e.reason] ?? "Skipped")}
+                </p>
+                <span className="shrink-0 text-[10px] uppercase tracking-[0.18em] text-mist/70">
+                  {fmtWhen(e.evaluated_at)}
+                </span>
+              </div>
+              {sent && e.body && (
+                <p className="mt-0.5 line-clamp-2 text-[11px] text-mist">{e.body}</p>
+              )}
+              <div className="mt-1 flex items-center gap-2 text-[10px] text-mist/70">
+                {e.personality && (
+                  <span className="rounded-full border border-border/60 bg-background/40 px-2 py-0.5 uppercase tracking-[0.18em]">
+                    {e.personality}
+                  </span>
+                )}
+                {e.next_scheduled_at && (
+                  <span className="truncate">Next: {fmtWhen(e.next_scheduled_at)}</span>
+                )}
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
