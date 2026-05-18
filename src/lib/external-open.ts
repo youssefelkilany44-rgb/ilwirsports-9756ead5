@@ -11,6 +11,7 @@ export type OpenExternalMethod =
   | "window_open"
   | "anchor"
   | "window_top"
+  | "location_href"
   | "navigator_share"
   | "blocked";
 
@@ -22,6 +23,13 @@ export type OpenExternalResult = {
 type LaunchMethod = Exclude<OpenExternalMethod, "navigator_share" | "blocked">;
 
 export type WhatsAppPlatform = "ios" | "android" | "desktop";
+
+type WhatsAppShareOptions = {
+  context?: string;
+  title?: string;
+  files?: File[];
+  platform?: WhatsAppPlatform;
+};
 
 type OpenExternalOptions = {
   context?: string;
@@ -37,6 +45,15 @@ export function detectWhatsAppPlatform(
   if (/iPhone|iPad|iPod/i.test(userAgent)) return "ios";
   if (/Macintosh/i.test(userAgent) && maxTouchPoints > 1) return "ios";
   return "desktop";
+}
+
+export function isEmbeddedPreviewContext(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
 }
 
 export function openExternal(
