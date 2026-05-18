@@ -39,12 +39,11 @@ function fallbackLabel(id: string) {
 }
 
 export const generateSessionMotivations = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { sessions: unknown }) =>
     z.object({ sessions: z.array(SessionInput).max(24) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const sessions = data.sessions;
+    const sessions: Array<z.infer<typeof SessionInput>> = data.sessions;
     const fallbackResult = () => ({
       labels: Object.fromEntries(sessions.map((s) => [s.id, fallbackLabel(s.id)])) as Record<string, string>,
     });
