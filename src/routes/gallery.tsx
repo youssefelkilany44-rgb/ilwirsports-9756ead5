@@ -41,6 +41,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { haptic } from "@/lib/haptics";
 import { validateMedia, formatDuration, type MediaMeta } from "@/lib/media-validation";
+import { requestCameraAccess } from "@/lib/camera-permission";
 
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
