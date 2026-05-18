@@ -158,8 +158,51 @@ function AlbumPage() {
         )}
       </header>
 
+      {album && (
+        <div className="flex flex-wrap items-center gap-1.5 px-5 pt-4">
+          <span className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-card/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-mist">
+            {album.is_public ? <Globe2 className="h-3 w-3" /> : <Lock className="h-3 w-3 text-amber-300" />}
+            {album.is_public ? "Public" : "Private"}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-glow">
+            {album.album_type}
+          </span>
+          {album.sport && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-card/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-mist">
+              {album.sport}
+            </span>
+          )}
+          {links?.session && (
+            <Link
+              to="/sessions/$sessionId"
+              params={{ sessionId: links.session.id }}
+              onClick={() =>
+                track("gallery_linked_session_tap", { album_id: album.id, session_id: links.session!.id })
+              }
+              className="inline-flex max-w-[60%] items-center gap-1 rounded-full border border-border/50 bg-card/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-pearl"
+            >
+              <Calendar className="h-3 w-3 text-emerald-glow" />
+              <span className="line-clamp-1">{links.session.title}</span>
+            </Link>
+          )}
+          {links?.club && (
+            <Link
+              to="/clubs/$clubId"
+              params={{ clubId: links.club.id }}
+              onClick={() =>
+                track("gallery_linked_club_tap", { album_id: album.id, club_id: links.club!.id })
+              }
+              className="inline-flex max-w-[60%] items-center gap-1 rounded-full border border-border/50 bg-card/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-pearl"
+            >
+              <Users className="h-3 w-3 text-emerald-glow" />
+              <span className="line-clamp-1">{links.club.name}</span>
+            </Link>
+          )}
+        </div>
+      )}
+
       {album?.description && (
-        <p className="px-5 pt-4 text-sm text-mist">{album.description}</p>
+        <p className="px-5 pt-3 text-sm text-mist">{album.description}</p>
       )}
 
       <div className="px-3 pt-4">
