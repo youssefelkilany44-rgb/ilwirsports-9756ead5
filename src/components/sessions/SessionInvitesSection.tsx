@@ -1194,6 +1194,14 @@ export function SessionInvitesSection({
                       </button>
                     </div>
                   )}
+
+                  {isLink && (
+                    <InviteJoinTimeline
+                      inviteId={inv.id}
+                      usedCount={inv.used_count ?? 0}
+                      sessionTitle={session?.title ?? null}
+                    />
+                  )}
                 </motion.li>
               );
             })}
