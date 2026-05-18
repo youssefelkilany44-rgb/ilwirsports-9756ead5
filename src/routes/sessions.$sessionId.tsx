@@ -196,6 +196,32 @@ function SessionDetailPageInner() {
   const joinedCount = participants.filter((p) => p.status === "joined").length;
   const isHost = !!s && me?.id === s.host_id;
   const myPart = participants.find((p) => p.user_id === me?.id);
+  const isJoinedPlayer = !isHost && !!myPart && myPart.status === "joined";
+  const [playerShareOpen, setPlayerShareOpen] = useState(false);
+
+  // ── Parse ?r=<token> referral param once auth is hydrated; credit the
+  // sharer idempotently and strip the param from the URL.
+  const recordReferralFn = useServerFn(recordShareReferral);
+  const referralHandledRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!me?.id || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("r");
+    if (!token || referralHandledRef.current === token) return;
+    referralHandledRef.current = token;
+    (async () => {
+      try {
+        await recordReferralFn({ data: { token } });
+      } catch {
+        // idempotent server-side; ignore failures
+      } finally {
+        params.delete("r");
+        const qs = params.toString();
+        const next = window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash;
+        window.history.replaceState({}, "", next);
+      }
+    })();
+  }, [me?.id, recordReferralFn]);
 
   // ───── AI personalized motivational hero label
   const { data: motivationData } = useSessionMotivations(
