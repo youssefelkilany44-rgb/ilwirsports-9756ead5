@@ -464,6 +464,16 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
     window.setTimeout(() => setBursts((b) => b.filter((it) => it.id !== id)), 1200);
   };
 
+  // Immediate per-key lock so rapid double-clicks can't queue multiple
+  // mutations while the optimistic cache update is still propagating.
+  const [pendingKeys, setPendingKeys] = useState<Set<string>>(new Set());
+  const keyOf = (c: "sport" | "deen", t: string) => `${c}:${t}`;
+
+  // Milestone-unlock UX: animate the banner + toast ONLY on the actual
+  // unlock event for this week. Back-nav / refresh should not re-trigger.
+  const milestoneStorageKey = (ws: string) => `ilwir.milestone.seen.${ws}`;
+  const [milestoneJustUnlocked, setMilestoneJustUnlocked] = useState(false);
+
   const mutate = useMutation({
     mutationFn: (vars: { category: "sport" | "deen"; title: string; xp: number }) =>
       completeFn({ data: vars }),
@@ -477,16 +487,32 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
       qc.setQueryData(["plan-completions", user?.id], { ...(prev ?? { weekStart: "" }), items });
       return { prev };
     },
-    onError: (_e, _v, ctx) => {
+    onError: (_e, vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(["plan-completions", user?.id], ctx.prev);
+      setPendingKeys((s) => {
+        const n = new Set(s); n.delete(keyOf(vars.category, vars.title)); return n;
+      });
       toast.error("Could not save");
     },
-    onSuccess: (res: any) => {
+    onSuccess: (res: any, vars) => {
       if (res?.milestoneUnlocked) {
-        toast.success(`Weekly milestone — +${res.xpAwarded} XP. MashaAllah.`);
+        const ws = (completions as any)?.weekStart ?? "";
+        try {
+          if (ws && typeof window !== "undefined") {
+            window.localStorage.setItem(milestoneStorageKey(ws), "1");
+          }
+        } catch { /* storage unavailable */ }
+        setMilestoneJustUnlocked(true);
+        toast.success("Weekly Milestone unlocked", {
+          description: `All six missions complete. +${res.xpAwarded} XP. MashaAllah.`,
+          duration: 5000,
+        });
       } else if (res?.xpAwarded > 0) {
         toast.success(`Logged with intention. +${res.xpAwarded} XP.`);
       }
+      setPendingKeys((s) => {
+        const n = new Set(s); n.delete(keyOf(vars.category, vars.title)); return n;
+      });
       qc.invalidateQueries({ queryKey: ["identity", user?.id] });
       qc.invalidateQueries({ queryKey: ["plan-completions", user?.id] });
     },
@@ -503,6 +529,16 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
   const planLocked = !!data?.plan; // already exists this week → refresh disabled
   const capped = data?.source === "capped";
   const milestoneUnlocked = !!completions?.milestone || (totalItems > 0 && doneItems >= totalItems);
+
+  // If the milestone was already unlocked in a prior session (e.g. user
+  // navigates back to /profile later in the week), suppress the entry
+  // animation by reading the per-week "seen" flag.
+  const milestoneSeen = useMemo(() => {
+    const ws = (completions as any)?.weekStart;
+    if (!ws || typeof window === "undefined") return false;
+    try { return window.localStorage.getItem(milestoneStorageKey(ws)) === "1"; }
+    catch { return false; }
+  }, [(completions as any)?.weekStart]);
 
   const encouragement = useMemo(() => {
     if (totalItems === 0) return null;
@@ -521,6 +557,9 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
     currentlyDone: boolean,
   ) => {
     if (currentlyDone) return; // locked — no-op
+    const k = keyOf(category, title);
+    if (pendingKeys.has(k)) return; // already in flight — guard against rapid double-tap
+    setPendingKeys((s) => { const n = new Set(s); n.add(k); return n; });
     const rect = e.currentTarget.getBoundingClientRect();
     triggerBurst(rect.right - 24, rect.top + 18, xp, category === "deen" ? "gold" : "emerald");
     mutate.mutate({ category, title, xp });
@@ -558,7 +597,7 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
       </div>
 
       <motion.div
-        initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+        initial={reduced ? false : { opacity: 0, y: 6 }} animate={reduced ? undefined : { opacity: 1, y: 0 }}
         className="relative overflow-hidden rounded-[24px] border border-border/70 bg-card/70 p-5 backdrop-blur-2xl shadow-depth-2"
       >
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-glow/60 to-transparent" />
@@ -616,7 +655,9 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
               <motion.div
                 className="h-full rounded-full"
                 style={{ background: "linear-gradient(90deg, var(--emerald-core), var(--emerald-glow), var(--gold))" }}
-                initial={{ width: 0 }} animate={{ width: `${progressPct}%` }} transition={{ duration: 0.8 }}
+                initial={reduced ? false : { width: 0 }}
+                animate={{ width: `${progressPct}%` }}
+                transition={reduced ? { duration: 0 } : { duration: 0.8 }}
               />
             </div>
           </div>
@@ -624,25 +665,28 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
 
         {plan && (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <PlanColumn title="Sport" icon={Dumbbell} tone="emerald" category="sport" items={sport} doneSet={doneSet} onMissionClick={onMissionClick} reduced={!!reduced} />
-            <PlanColumn title="Deen" icon={Moon} tone="gold" category="deen" items={deen} doneSet={doneSet} onMissionClick={onMissionClick} reduced={!!reduced} />
+            <PlanColumn title="Sport" icon={Dumbbell} tone="emerald" category="sport" items={sport} doneSet={doneSet} pendingKeys={pendingKeys} onMissionClick={onMissionClick} reduced={!!reduced} />
+            <PlanColumn title="Deen" icon={Moon} tone="gold" category="deen" items={deen} doneSet={doneSet} pendingKeys={pendingKeys} onMissionClick={onMissionClick} reduced={!!reduced} />
           </div>
         )}
 
         {milestoneUnlocked && totalItems > 0 && (
-          <MilestoneCard reduced={!!reduced} />
+          <MilestoneCard reduced={!!reduced} animateEntry={milestoneJustUnlocked && !milestoneSeen} />
         )}
       </motion.div>
     </section>
   );
 }
 
-function MilestoneCard({ reduced }: { reduced: boolean }) {
+function MilestoneCard({ reduced, animateEntry }: { reduced: boolean; animateEntry: boolean }) {
+  // Entry animation runs ONLY for the unlock event. Back-nav / refresh
+  // (animateEntry === false) shows the card in its final state immediately.
+  const shouldEnter = animateEntry && !reduced;
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+      initial={shouldEnter ? { opacity: 0, y: 8, scale: 0.98 } : false}
+      animate={shouldEnter ? { opacity: 1, y: 0, scale: 1 } : undefined}
+      transition={shouldEnter ? { duration: 0.6, ease: [0.22, 1, 0.36, 1] } : { duration: 0 }}
       className="relative mt-4 overflow-hidden rounded-2xl border border-gold/50 p-[1px]"
       style={{
         background:
@@ -701,7 +745,7 @@ function CheckBox({ checked, tone }: { checked: boolean; tone: "emerald" | "gold
 }
 
 function PlanColumn({
-  title, icon: Icon, tone, category, items, doneSet, onMissionClick, reduced,
+  title, icon: Icon, tone, category, items, doneSet, pendingKeys, onMissionClick, reduced,
 }: {
   title: string;
   icon: any;
@@ -709,6 +753,7 @@ function PlanColumn({
   category: "sport" | "deen";
   items: Array<{ title: string; detail: string; xp?: number; pillar?: string }>;
   doneSet: Set<string>;
+  pendingKeys: Set<string>;
   onMissionClick: (
     e: React.MouseEvent<HTMLButtonElement>,
     category: "sport" | "deen",
@@ -729,15 +774,18 @@ function PlanColumn({
       <ul className="space-y-2">
         {items.map((it, i) => {
           const done = doneSet.has(`${category}:${it.title}`);
+          const pending = pendingKeys.has(`${category}:${it.title}`);
+          const locked = done || pending;
           const xp = Math.max(15, Math.min(25, Math.round(it.xp ?? 20)));
           return (
             <li key={i}>
               <motion.button
                 type="button"
                 onClick={(e) => onMissionClick(e, category, it.title, xp, done)}
-                disabled={done}
-                aria-disabled={done}
-                whileTap={reduced || done ? undefined : { scale: 0.97 }}
+                disabled={locked}
+                aria-disabled={locked}
+                aria-busy={pending}
+                whileTap={reduced || locked ? undefined : { scale: 0.97 }}
                 className={cn(
                   "group relative flex w-full items-start gap-2 overflow-hidden rounded-xl p-2.5 text-left transition",
                   done
