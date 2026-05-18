@@ -187,6 +187,11 @@ function ProfilePage() {
                 <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/40 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
                   <Sparkles className="h-3 w-3" /> {id?.tier.name ?? "Rookie"}
                 </p>
+                {builderQ.data && builderQ.data.referrals > 0 && (
+                  <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-gold">
+                    <Users className="h-3 w-3" /> Builder Lv {builderQ.data.level} · +{Math.floor(builderQ.data.referrals / 3) * 10} XP
+                  </p>
+                )}
               </div>
             </div>
             <Link
