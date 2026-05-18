@@ -22,10 +22,10 @@ export function XpFlyUpLayer({ bursts }: { bursts: XpBurst[] }) {
         {bursts.map((b) => (
           <motion.div
             key={b.id}
-            initial={{ opacity: 0, y: 0, scale: 0.8 }}
-            animate={{ opacity: 1, y: reduced ? 0 : -52, scale: 1 }}
-            exit={{ opacity: 0, y: reduced ? 0 : -78 }}
-            transition={{ duration: reduced ? 0.001 : 1.1, ease: [0.22, 1, 0.36, 1] }}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 0, scale: 0.8 }}
+            animate={reduced ? { opacity: 1 } : { opacity: 1, y: -52, scale: 1 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -78 }}
+            transition={{ duration: reduced ? 0.15 : 1.1, ease: [0.22, 1, 0.36, 1] }}
             style={{ left: b.x, top: b.y }}
             className="absolute -translate-x-1/2 -translate-y-1/2"
           >
