@@ -288,34 +288,12 @@ function ProfilePage() {
       </section>
 
       {/* ============ Community Builder ============ */}
-      <section className="mx-5 mt-4">
-        <div className="relative overflow-hidden rounded-2xl border border-[var(--border-active-emerald)] bg-gradient-onyx p-4 shadow-depth-1">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full blur-3xl"
-            style={{ background: "oklch(0.68 0.16 158 / 0.25)" }}
-          />
-          <div className="relative flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border-active-emerald)] bg-card text-emerald-glow">
-              <Users className="h-4 w-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-                Community Builder · Lv {builder?.level ?? 1}
-              </p>
-              <p className="mt-0.5 truncate text-[11px] text-mist">
-                {(builder?.referrals ?? 0)} brothers joined through your shares
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="font-display text-base font-bold text-pearl leading-none">
-                {builder?.shares ?? 0}
-              </p>
-              <p className="text-[9px] uppercase tracking-[0.22em] text-mist">Shares</p>
-            </div>
-          </div>
-        </div>
-      </section>
+      <CommunityBuilderSection
+        builderQ={builderQ}
+        breakdownQ={breakdownQ}
+        timelineQ={timelineQ}
+        latestLinkQ={latestLinkQ}
+      />
 
       {/* ============ MVP History ============ */}
       <MvpHistorySection userId={user?.id ?? null} />
