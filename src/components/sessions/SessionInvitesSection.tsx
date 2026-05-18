@@ -267,6 +267,35 @@ function formatCountdown(ms: number) {
   return `${m}m`;
 }
 
+/* ───────────────────────── Smart guidance helper banner ───────────────────────── */
+
+const HELPER_TIPS: Array<{ icon: string; text: string }> = [
+  { icon: "⚡", text: "Share your invite on WhatsApp to fill sessions faster." },
+  { icon: "📡", text: "Live links help track who joined through your community." },
+  { icon: "🛡️", text: "Revoked links instantly deactivate old QR access." },
+  { icon: "🤝", text: "Every join through your invite builds ILWIR brotherhood." },
+  { icon: "👑", text: "Hosts with strong communities unlock premium reputation." },
+  { icon: "🎯", text: "Refresh an expired link to keep the access circle alive." },
+];
+
+function useRotatingTip(intervalMs = 5200) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setI((x) => (x + 1) % HELPER_TIPS.length), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return HELPER_TIPS[i];
+}
+
+function communityLine(usedCount: number, isActive: boolean): string | null {
+  if (!isActive && usedCount === 0) return null;
+  if (usedCount === 0) return "Waiting for your first brother to join.";
+  if (usedCount === 1) return "1 player joined through this invite.";
+  if (usedCount < 5) return `${usedCount} players joined through this invite.`;
+  if (usedCount < 10) return `${usedCount} brothers joined — your invite is helping grow the community.`;
+  return `${usedCount} joins · Brotherhood expanding ⚡`;
+}
+
 /* ───────────────────────── Component ───────────────────────── */
 
 export function SessionInvitesSection({
