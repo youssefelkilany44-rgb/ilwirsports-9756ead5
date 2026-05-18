@@ -2586,6 +2586,52 @@ export type Database = {
         }
         Relationships: []
       }
+      session_invite_joins: {
+        Row: {
+          id: string
+          invite_id: string
+          joined_at: string
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          invite_id: string
+          joined_at?: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          invite_id?: string
+          joined_at?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_invite_joins_invite_id_fkey"
+            columns: ["invite_id"]
+            isOneToOne: false
+            referencedRelation: "session_invites"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_invite_joins_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_invite_joins_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       session_invites: {
         Row: {
           created_at: string
