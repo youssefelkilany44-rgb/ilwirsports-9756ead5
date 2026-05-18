@@ -4,7 +4,7 @@ vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), message: vi.fn(), success: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { openWhatsAppShare, whatsappWebUrl } from "@/lib/external-open";
+import { openWhatsAppShare, whatsappWaMeUrl } from "@/lib/external-open";
 
 /**
  * Behavioural equivalent of the Playwright check the user asked for:
@@ -73,7 +73,7 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
     }
   });
 
-  it("desktop normal browser: opens WhatsApp Web in a new tab only", async () => {
+  it("desktop normal browser: opens wa.me in a new tab only", async () => {
     Object.defineProperty(window, "top", { configurable: true, get: () => window });
 
     const result = await openWhatsAppShare("hello brothers", {
@@ -85,8 +85,8 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
     expect(result.method).toBe("window_open");
     expect(openCalls).toHaveLength(1);
     expect(openCalls[0].target).toBe("_blank");
-    expect(openCalls[0].url).toBe(whatsappWebUrl("hello brothers"));
-    expect(openCalls[0].url).not.toMatch(/api\.whatsapp\.com/);
+    expect(openCalls[0].url).toBe(whatsappWaMeUrl("hello brothers"));
+    expect(openCalls[0].url).not.toMatch(/api\.whatsapp\.com|web\.whatsapp\.com/);
     expect(topHrefAssigned).toBe(false);
     expect(selfHrefAssigned).toBe(false);
   });
