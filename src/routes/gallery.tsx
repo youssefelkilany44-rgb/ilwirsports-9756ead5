@@ -448,6 +448,14 @@ function CreateAlbumSheet({
         club_id: clubId || null,
         is_public: isPublic,
       });
+      track("gallery_album_create", {
+        album_id: a.id,
+        album_type: a.album_type,
+        is_public: a.is_public,
+        has_session: Boolean(a.session_id),
+        has_club: Boolean(a.club_id),
+        has_sport: Boolean(a.sport),
+      });
       toast.success("Memory album created");
       onCreated(a);
     } catch (err) {
