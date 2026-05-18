@@ -19,6 +19,7 @@ import {
 import {
   listAlbums,
   createAlbum,
+  uploadItems,
   listMyRecentSessions,
   listMyClubs,
   type Album,
