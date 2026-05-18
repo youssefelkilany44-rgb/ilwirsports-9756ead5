@@ -17,19 +17,36 @@
  *   "Prayer reminder"         → "Prayer Companion"
  */
 import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Bell, Sparkles, Calendar, ChevronDown, Loader2, Wand2, Moon,
-  Compass, Flame, Heart, Brain,
+  Compass, Flame, Heart, Brain, History, CheckCircle2, MinusCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
-import { updateReminderSettings } from "@/lib/profile.functions";
+import { updateReminderSettings, fetchReminderEvents } from "@/lib/profile.functions";
 
 type Personality = "gentle" | "focused" | "competitive" | "spiritual";
+
+// Mirrors the cron's copy bank in send_weekly_plan_reminders(). Keep in sync —
+// this is what the preview panel renders so users see the exact notification.
+const NOTIF_COPY: Record<Personality, { title: string; body: string }> = {
+  gentle:      { title: "Your week of identity awaits",
+                 body: "A calm nudge — tick off one Sport or Deen mission to keep your rhythm." },
+  focused:     { title: "Two missions. Pick one.",
+                 body: "Open ILWIR, choose your sharpest mission, and start the timer." },
+  competitive: { title: "Streak alive — protect it",
+                 body: "Today is the difference between a 3-week and a 4-week run. Tick one mission now." },
+  spiritual:   { title: "Train with ikhlas",
+                 body: "Allah sees the effort behind the rep. A small action today = barakah for the week." },
+};
+const INACTIVE_COPY = {
+  title: "We saved your spot",
+  body: "No pressure — open ILWIR when you're ready. One small action restarts the week.",
+};
 
 const PERSONALITIES: Array<{
   key: Personality;
@@ -137,6 +154,28 @@ export function ReminderCompanionCard({
   }, [profile, browserTz]);
 
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [auditOpen, setAuditOpen] = useState(false);
+
+  // Audit log query — only fetched once the user opens the panel.
+  const reminderEventsFn = useServerFn(fetchReminderEvents);
+  const auditQuery = useQuery({
+    queryKey: ["reminder-events", user?.id],
+    queryFn: () => reminderEventsFn(),
+    enabled: !!user?.id && auditOpen,
+    staleTime: 30_000,
+  });
+
+  // Is the user currently considered inactive? Drives the preview panel
+  // so it shows the softened wording when relevant.
+  const isInactive = useMemo(() => {
+    const la = profile?.last_activity_at;
+    if (!la) return false;
+    const lastMs = Date.parse(la);
+    if (!Number.isFinite(lastMs)) return false;
+    return Date.now() - lastMs > inactivityDays * 86400_000;
+  }, [profile?.last_activity_at, inactivityDays]);
+
+  const previewCopy = isInactive ? INACTIVE_COPY : NOTIF_COPY[personality];
 
   const save = useMutation({
     mutationFn: () => fn({ data: {
@@ -565,6 +604,82 @@ export function ReminderCompanionCard({
           </AnimatePresence>
         </div>
 
+        {/* ===== Reminder preview ===== */}
+        <div className="mt-5 rounded-2xl border border-emerald-glow/25 bg-gradient-to-br from-emerald-core/10 via-background/40 to-gold/5 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Bell className="h-3.5 w-3.5 text-emerald-glow" />
+              <span className="font-display text-[10px] uppercase tracking-[0.28em] text-mist">
+                Preview · what will land
+              </span>
+            </div>
+            <span className="text-[10px] uppercase tracking-[0.22em] text-mist/80">
+              {isInactive ? "Softened (inactive)" : activePersonality.label}
+            </span>
+          </div>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${personality}-${isInactive ? "soft" : "live"}`}
+              initial={reduced ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reduced ? 0 : 0.3 }}
+              className="mt-3 rounded-xl border border-border/60 bg-background/70 p-3 shadow-depth-1"
+            >
+              <p className="font-display text-sm font-bold text-pearl">{previewCopy.title}</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-mist">{previewCopy.body}</p>
+            </motion.div>
+          </AnimatePresence>
+          <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-mist">
+            <span className="uppercase tracking-[0.18em] text-mist/70">Next scheduled</span>
+            <span className="font-mono text-pearl">
+              {!enabled
+                ? "Paused"
+                : (mounted && nextReminder ? nextReminder.dateStr : "—")}
+            </span>
+          </div>
+        </div>
+
+        {/* ===== Audit log ===== */}
+        <div className="mt-4 rounded-2xl border border-border/70 bg-background/30">
+          <button
+            type="button"
+            onClick={() => setAuditOpen((o) => !o)}
+            aria-expanded={auditOpen}
+            className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
+          >
+            <span className="flex items-center gap-2 font-display text-[11px] uppercase tracking-[0.24em] text-mist">
+              <History className="h-3.5 w-3.5" /> Notifications history
+            </span>
+            <motion.span
+              animate={{ rotate: auditOpen ? 180 : 0 }}
+              transition={{ duration: reduced ? 0 : 0.2 }}
+              className="text-mist"
+            >
+              <ChevronDown className="h-4 w-4" />
+            </motion.span>
+          </button>
+          <AnimatePresence initial={false}>
+            {auditOpen && (
+              <motion.div
+                key="audit"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: reduced ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="border-t border-border/70 p-3">
+                  <AuditList
+                    loading={auditQuery.isLoading}
+                    events={(auditQuery.data as any)?.events ?? []}
+                  />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+
         {/* ===== Save ===== */}
         <button
           onClick={() => save.mutate()}
@@ -682,5 +797,101 @@ function ChannelToggle({
         size="sm"
       />
     </div>
+  );
+}
+
+// ─────────────────────────── Audit log ───────────────────────────
+
+const REASON_LABELS: Record<string, string> = {
+  delivered: "Delivered",
+  prayer_window: "Skipped — prayer window",
+  inactive: "Softened — inactive",
+  week_complete: "Skipped — week complete",
+  frequency_cap: "Skipped — already sent this week",
+  duplicate_day: "Skipped — already nudged today",
+};
+
+function fmtWhen(iso: string | null | undefined) {
+  if (!iso) return "—";
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+    }).format(new Date(iso));
+  } catch { return "—"; }
+}
+
+function AuditList({
+  loading,
+  events,
+}: {
+  loading: boolean;
+  events: Array<{
+    id: string;
+    evaluated_at: string;
+    status: "sent" | "skipped";
+    reason: string;
+    personality: string | null;
+    title: string | null;
+    body: string | null;
+    next_scheduled_at: string | null;
+  }>;
+}) {
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 px-1 py-3 text-[11px] text-mist">
+        <Loader2 className="h-3 w-3 animate-spin" /> Loading recent events…
+      </div>
+    );
+  }
+  if (!events.length) {
+    return (
+      <p className="px-1 py-3 text-[11px] text-mist/70">
+        No reminder events logged yet. As soon as your Companion runs, you'll see sends and skipped reasons here.
+      </p>
+    );
+  }
+  return (
+    <ul className="divide-y divide-border/60">
+      {events.map((e) => {
+        const sent = e.status === "sent";
+        return (
+          <li key={e.id} className="flex items-start gap-3 px-1 py-2.5">
+            <span
+              className={cn(
+                "mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full",
+                sent ? "bg-emerald-core/20 text-emerald-glow" : "bg-background/60 text-mist",
+              )}
+            >
+              {sent
+                ? <CheckCircle2 className="h-3.5 w-3.5" />
+                : <MinusCircle className="h-3.5 w-3.5" />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate font-display text-[12px] font-semibold text-pearl">
+                  {sent ? (e.title ?? "Reminder sent") : (REASON_LABELS[e.reason] ?? "Skipped")}
+                </p>
+                <span className="shrink-0 text-[10px] uppercase tracking-[0.18em] text-mist/70">
+                  {fmtWhen(e.evaluated_at)}
+                </span>
+              </div>
+              {sent && e.body && (
+                <p className="mt-0.5 line-clamp-2 text-[11px] text-mist">{e.body}</p>
+              )}
+              <div className="mt-1 flex items-center gap-2 text-[10px] text-mist/70">
+                {e.personality && (
+                  <span className="rounded-full border border-border/60 bg-background/40 px-2 py-0.5 uppercase tracking-[0.18em]">
+                    {e.personality}
+                  </span>
+                )}
+                {e.next_scheduled_at && (
+                  <span className="truncate">Next: {fmtWhen(e.next_scheduled_at)}</span>
+                )}
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
