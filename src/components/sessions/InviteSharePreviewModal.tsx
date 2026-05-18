@@ -36,6 +36,8 @@ export function InviteSharePreviewModal({
   input,
   caption,
   desktop,
+  onPosterGenerated,
+  onPosterFailed,
 }: Props) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
