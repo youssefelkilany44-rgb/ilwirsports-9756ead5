@@ -94,7 +94,7 @@ export function DiscoveryPrefsSheet({
     if (p) {
       setFavorites(p.favorite_sport_ids ?? []);
       setSkill(p.skill_level ?? "any");
-      setDistance(p.preferred_distance_km ?? 10);
+      setDistance(p.preferred_distance_km ?? 15);
       setBands(p.preferred_time_bands?.length ? p.preferred_time_bands : ["evening"]);
       setBarakah(!!p.barakah_mode);
     }
