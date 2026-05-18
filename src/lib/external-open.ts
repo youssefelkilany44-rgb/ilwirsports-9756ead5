@@ -3,7 +3,7 @@
  *
  * Design goals (premium, native, frictionless):
  *   - The click handler must synchronously leave the app context.
- *   - Use wa.me for every platform; never load web.whatsapp.com in-app.
+ *   - Use whatsapp://send for every platform; never load web/api WhatsApp hosts in-app.
  *   - Open in a NEW TAB only (window.open _blank), never embedded.
  *   - When trapped inside an iframe/preview, break out via window.top so the
  *     destination never tries to render inside the embedded shell.
@@ -124,7 +124,7 @@ export function whatsappShareUrl(
   text: string,
   _platform: WhatsAppPlatform = detectWhatsAppPlatform(),
 ): string {
-  return whatsappWaMeUrl(text);
+  return whatsappNativeUrl(text);
 }
 
 /**
