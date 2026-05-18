@@ -1002,8 +1002,14 @@ function CreateAlbumSheet({
                 capture="environment"
                 onChange={(e) => {
                   if (e.target.files?.length) {
-                    addFiles(e.target.files);
-                    track("gallery_camera_capture", { source: "create_sheet", kind: "photo" });
+                    const f = e.target.files[0];
+                    track("gallery_camera_capture", {
+                      source: "create_sheet",
+                      kind: "photo",
+                      size: f.size,
+                      mime: f.type,
+                    });
+                    addFiles(e.target.files, "camera_photo");
                   }
                   e.target.value = "";
                 }}
@@ -1017,8 +1023,14 @@ function CreateAlbumSheet({
                 capture="environment"
                 onChange={(e) => {
                   if (e.target.files?.length) {
-                    addFiles(e.target.files);
-                    track("gallery_camera_capture", { source: "create_sheet", kind: "video" });
+                    const f = e.target.files[0];
+                    track("gallery_camera_capture", {
+                      source: "create_sheet",
+                      kind: "video",
+                      size: f.size,
+                      mime: f.type,
+                    });
+                    addFiles(e.target.files, "camera_video");
                   }
                   e.target.value = "";
                 }}
