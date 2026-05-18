@@ -21,7 +21,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { buildIcs, downloadIcs } from "@/lib/ics";
-import { openWhatsAppShare } from "@/lib/external-open";
+import { openWhatsAppShare, reserveExternalWindow } from "@/lib/external-open";
 import { tap, transitions } from "@/lib/motion";
 import {
   Dialog,
@@ -344,6 +344,7 @@ export function ShareSheet({
   };
 
   const handleWhatsApp = async () => {
+    const externalWindow = reserveExternalWindow("share_sheet");
     setCraftingStage("preparing");
     setCrafting(true);
     toast.message("Preparing your ILWIR premium share ⚡");
@@ -362,6 +363,7 @@ export function ShareSheet({
         context: "share_sheet",
         title: session.title,
         files: [file],
+        externalWindow,
       });
       if (result.ok) {
         toast.success(isHost ? "Host invite shared" : "Invite shared");
@@ -384,7 +386,7 @@ export function ShareSheet({
       toast.message("Opening WhatsApp…", {
         description: "Couldn't render poster — caption ready to send.",
       });
-      await openWhatsAppShare(caption, { context: "share_sheet_text_fallback", title: session.title });
+      await openWhatsAppShare(caption, { context: "share_sheet_text_fallback", title: session.title, externalWindow });
     } finally {
       // Always tear down the crafting overlay immediately, success or failure.
       setCrafting(false);
