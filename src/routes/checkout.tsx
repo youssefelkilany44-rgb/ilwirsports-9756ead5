@@ -237,7 +237,7 @@ function CheckoutPage() {
           {method === "hitpay" && (
             <Button
               className="w-full"
-              onClick={() => startHitpayMut.mutate()}
+              onClick={onStartHitpay}
               disabled={startHitpayMut.isPending}
             >
               {startHitpayMut.isPending ? "Redirecting…" : "Pay securely"}
