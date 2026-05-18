@@ -96,8 +96,11 @@ export function InviteSharePreviewModal({
     try {
       await navigator.clipboard.writeText(editedCaption);
       setCopied(true);
+      toast.success("Caption copied");
       setTimeout(() => setCopied(false), 1400);
-    } catch {}
+    } catch {
+      toast.error("Couldn't copy caption");
+    }
   }
 
   function downloadImage() {
