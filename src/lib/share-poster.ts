@@ -674,6 +674,8 @@ export async function renderSharePoster(
   return new Promise<Blob>((resolve) =>
     c.toBlob((b) => resolve(b!), "image/png", 0.95),
   );
+}
+
 function drawCone(
   g: CanvasRenderingContext2D,
   x: number,
