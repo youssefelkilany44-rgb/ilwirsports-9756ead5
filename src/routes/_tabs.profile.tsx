@@ -120,8 +120,6 @@ function ProfilePage() {
     enabled: !!user?.id,
     staleTime: 60_000,
   });
-  const builder = builderQ.data;
-  void builder;
 
   return (
     <div className="pb-12">
