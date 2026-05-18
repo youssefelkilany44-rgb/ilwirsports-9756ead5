@@ -555,12 +555,66 @@ function AlbumPage() {
       <QuickActionsSheet
         item={quickActions}
         canDelete={!!me && !!quickActions && me === quickActions.uploader_id}
+        canSetCover={!!me && !!album && me === album.created_by && !!quickActions && !quickActions.is_video}
+        onSetCover={async () => {
+          if (!quickActions) return;
+          try {
+            await setAlbumCoverFromUrl(albumId, quickActions.url);
+            setAlbum((a) => (a ? { ...a, cover_url: quickActions.url } : a));
+            haptic(18);
+            toast.success("Cover updated");
+            track("gallery_album_cover_change", { album_id: albumId, source: "quick_actions" });
+            setQuickActions(null);
+          } catch (e) {
+            toast.error((e as Error).message);
+          }
+        }}
         onClose={() => setQuickActions(null)}
         onDeleted={(id) => {
           setItems((s) => s?.filter((x) => x.id !== id) ?? null);
           setQuickActions(null);
         }}
       />
+
+      {/* Change cover sheet */}
+      <ChangeCoverSheet
+        open={changeCoverOpen}
+        busy={coverSavingBusy}
+        hasCover={!!album?.cover_url}
+        onClose={() => setChangeCoverOpen(false)}
+        onUpload={async (file) => {
+          setCoverSavingBusy(true);
+          try {
+            const url = await setAlbumCoverFromFile(albumId, file);
+            setAlbum((a) => (a ? { ...a, cover_url: url } : a));
+            haptic(18);
+            toast.success("Cover updated");
+            track("gallery_album_cover_change", { album_id: albumId, source: "upload" });
+            setChangeCoverOpen(false);
+          } catch (e) {
+            toast.error((e as Error).message);
+          } finally {
+            setCoverSavingBusy(false);
+          }
+        }}
+        onRegenerate={async () => {
+          setCoverSavingBusy(true);
+          try {
+            await clearAlbumCover(albumId);
+            const a = await getAlbum(albumId);
+            setAlbum(a);
+            haptic(14);
+            toast.success("Cover regenerated");
+            track("gallery_album_cover_change", { album_id: albumId, source: "regenerate" });
+            setChangeCoverOpen(false);
+          } catch (e) {
+            toast.error((e as Error).message);
+          } finally {
+            setCoverSavingBusy(false);
+          }
+        }}
+      />
+
 
       {/* Success pulse — emerald flash after upload completes */}
       <AnimatePresence>
