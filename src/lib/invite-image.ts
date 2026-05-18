@@ -9,7 +9,7 @@
  */
 
 import QRCode from "qrcode";
-import { openExternal, whatsappShareUrl } from "@/lib/external-open";
+import { openWhatsAppShare } from "@/lib/external-open";
 
 export type InviteImageInput = {
   // Core
