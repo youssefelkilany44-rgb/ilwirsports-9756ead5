@@ -510,15 +510,21 @@ function CreateAlbumSheet({
   const [visibility, setVisibility] = useState<AlbumVisibility>(
     suggestion?.session ? "session_only" : "public",
   );
-  const [creating, setCreating] = useState(false);
   const [sessions, setSessions] = useState<LinkOption[]>([]);
   const [clubs, setClubs] = useState<LinkOption[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
-  const [success, setSuccess] = useState(false);
+  const [phase, setPhase] = useState<
+    "idle" | "creating" | "uploading" | "processing" | "success" | "error"
+  >("idle");
+  const [errMsg, setErrMsg] = useState<string | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const addMoreRef = useRef<HTMLInputElement | null>(null);
+  const creating = phase === "creating" || phase === "uploading" || phase === "processing";
+  const success = phase === "success";
+
 
   useEffect(() => {
     listMyRecentSessions().then(setSessions).catch(() => {});
