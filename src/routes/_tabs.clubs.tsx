@@ -10,6 +10,7 @@ import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { ClubCardSkeleton } from "@/components/clubs/ClubCardSkeleton";
+import { useDebounce } from "@/hooks/use-debounce";
 
 export const Route = createFileRoute("/_tabs/clubs")({
   head: () => ({ meta: [{ title: "Clubs — ILWIR" }] }),
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/_tabs/clubs")({
 
 function ClubsPage() {
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounce(search, 300);
   const fetchMy = useServerFn(listMyClubs);
   const fetchAll = useServerFn(listClubs);
   const lapsed = useIsAuthLapsed();
@@ -27,8 +29,8 @@ function ClubsPage() {
     queryFn: withAuthFallbackArray<any>(() => fetchMy() as any),
   });
   const { data: all, isLoading } = useQuery({
-    queryKey: ["clubs", search],
-    queryFn: withAuthFallbackArray<any>(() => fetchAll({ data: search ? { search } : {} }) as any),
+    queryKey: ["clubs", debouncedSearch],
+    queryFn: withAuthFallbackArray<any>(() => fetchAll({ data: debouncedSearch ? { search: debouncedSearch } : {} }) as any),
   });
 
   return (
