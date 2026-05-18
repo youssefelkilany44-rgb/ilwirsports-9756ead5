@@ -56,7 +56,10 @@ export function ScrollableRail({
   }, [updateEdges, scrollRef]);
 
   const onScroll = React.useCallback(() => {
-    setHasScrolled((prev) => prev || true);
+    setHasScrolled((prev) => {
+      if (!prev) setDismissed();
+      return true;
+    });
     updateEdges();
   }, [updateEdges]);
 
