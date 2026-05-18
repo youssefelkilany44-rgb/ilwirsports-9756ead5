@@ -155,15 +155,21 @@ export function GalleryLightbox({ items, index, onClose, onIndex, onDeleted, onT
         key="lightbox"
         role="dialog"
         aria-modal
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={transitions.fast}
-        className="fixed inset-0 z-[100] flex flex-col bg-onyx/95 backdrop-blur-xl"
+        initial={{ opacity: 0, backdropFilter: "blur(0px)" }}
+        animate={{ opacity: 1, backdropFilter: "blur(20px)" }}
+        exit={{ opacity: 0, backdropFilter: "blur(0px)" }}
+        transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+        className="fixed inset-0 z-[100] flex flex-col bg-onyx/95"
       >
         {/* Top bar */}
-        <div className="flex items-center justify-between px-4 py-3">
-          <motion.button whileTap={tap} transition={transitions.spring} onClick={onClose} className={iconBtn} aria-label="Close">
+        <div className="flex items-center justify-between px-4 py-3" style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top))" }}>
+          <motion.button
+            whileTap={tap}
+            transition={transitions.spring}
+            onClick={onClose}
+            className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card/70 text-pearl backdrop-blur-xl hover:bg-card shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)]"
+            aria-label="Close"
+          >
             <X className="h-5 w-5" />
           </motion.button>
           <div className="text-[11px] uppercase tracking-[0.2em] text-mist">{index + 1} / {items.length}</div>
@@ -197,28 +203,43 @@ export function GalleryLightbox({ items, index, onClose, onIndex, onDeleted, onT
 
           <motion.div
             key={item.id}
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={transitions.springSoft}
-            drag="x"
-            dragConstraints={{ left: 0, right: 0 }}
-            dragElastic={0.18}
+            initial={{ opacity: 0, scale: 0.94, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            drag="y"
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={0.3}
             onDragEnd={(_, info) => {
-              const threshold = 80;
-              if (info.offset.x < -threshold && index < items.length - 1) onIndex(index + 1);
-              else if (info.offset.x > threshold && index > 0) onIndex(index - 1);
+              // Swipe down to close, swipe up no-op
+              if (info.offset.y > 120 || info.velocity.y > 700) onClose();
             }}
-            className="flex h-full items-center justify-center px-2 touch-pan-y"
+            className="flex h-full items-center justify-center px-2 touch-pan-x"
           >
-            {item.is_video ? (
-              <video src={item.url} controls playsInline className="max-h-full max-w-full rounded-2xl shadow-depth-3" />
-            ) : (
-              <PinchZoomImage src={item.url} alt={item.caption ?? ""} />
-            )}
-
+            <PinchZoom resetKey={item.id} className="px-1">
+              {item.is_video ? (
+                <video
+                  src={item.url}
+                  controls
+                  playsInline
+                  draggable={false}
+                  className="max-h-full max-w-full select-none rounded-2xl shadow-depth-3"
+                />
+              ) : (
+                <img
+                  src={item.url}
+                  alt={item.caption ?? ""}
+                  draggable={false}
+                  loading="eager"
+                  style={{ objectPosition: focalPointToObjectPosition({ x: item.focal_x, y: item.focal_y }) }}
+                  className="max-h-full max-w-full select-none rounded-2xl object-contain shadow-depth-3"
+                />
+              )}
+            </PinchZoom>
           </motion.div>
 
         </div>
+
 
         {/* Action bar */}
         <div className="border-t border-border bg-onyx/90 px-4 py-3">
