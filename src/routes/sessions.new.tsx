@@ -46,6 +46,7 @@ import { createSession } from "@/lib/sessions.functions";
 import { isAllowedImage } from "@/lib/payment-image-utils";
 import { validatePaymentQr, type QrErrorCode } from "@/lib/qr-validator";
 import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
+import { useOnceAction } from "@/hooks/use-once-action";
 import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
 import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
 import {
