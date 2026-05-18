@@ -894,7 +894,7 @@ function People({ data }: { data: any }) {
   }
 
   function confirmWhatsApp() {
-    openExternal(whatsappShareUrl(buildExportText()));
+    openWhatsAppShare(buildExportText(), { context: "host_export" });
     setPreviewOpen(false);
   }
 
