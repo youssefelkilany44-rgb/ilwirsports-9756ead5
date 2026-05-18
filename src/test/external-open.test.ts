@@ -4,11 +4,19 @@ vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), message: vi.fn(), success: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { openExternal, openWhatsAppShare, whatsappShareUrl } from "@/lib/external-open";
+import {
+  detectWhatsAppPlatform,
+  openExternal,
+  openWhatsAppShare,
+  whatsappNativeUrl,
+  whatsappShareUrl,
+  whatsappWaMeUrl,
+  whatsappWebUrl,
+} from "@/lib/external-open";
 import { track } from "@/lib/analytics";
 import { toast } from "sonner";
 
-const URL_FIXTURE = "https://api.whatsapp.com/send?text=hi";
+const URL_FIXTURE = "https://wa.me/?text=hi";
 
 describe("openExternal", () => {
   let origOpen: typeof window.open;
@@ -18,6 +26,7 @@ describe("openExternal", () => {
   });
   afterEach(() => {
     window.open = origOpen;
+    vi.restoreAllMocks();
   });
 
   it("uses window.open when it returns a window handle", () => {
@@ -91,18 +100,20 @@ describe("openExternal", () => {
 });
 
 describe("whatsappShareUrl", () => {
-  it("uses the un-framed api.whatsapp.com deep link, never web.whatsapp.com", () => {
-    const url = whatsappShareUrl("hello world");
-    expect(url).toMatch(/^https:\/\/api\.whatsapp\.com\/send\?text=/);
-    expect(url).not.toContain("web.whatsapp.com");
-    expect(url).toContain(encodeURIComponent("hello world"));
+  it("uses native deep links on mobile and WhatsApp Web only for desktop", () => {
+    expect(detectWhatsAppPlatform("Mozilla/5.0 (iPhone)")).toBe("ios");
+    expect(detectWhatsAppPlatform("Mozilla/5.0 (Linux; Android 14)")).toBe("android");
+    expect(whatsappShareUrl("hello world", "ios")).toBe(whatsappNativeUrl("hello world"));
+    expect(whatsappShareUrl("hello world", "android")).toBe(whatsappNativeUrl("hello world"));
+    expect(whatsappShareUrl("hello world", "desktop")).toBe(whatsappWebUrl("hello world"));
+    expect(whatsappWaMeUrl("hello world")).toMatch(/^https:\/\/wa\.me\/\?text=/);
   });
 });
 
 describe("openWhatsAppShare blocked-fallback toast", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("shows a toast with manual copy action when every open strategy is blocked", () => {
+  it("shows a toast with manual copy action when every open strategy is blocked", async () => {
     window.open = vi.fn(() => null) as unknown as typeof window.open;
     vi.spyOn(document, "createElement").mockImplementation(() => {
       throw new Error("anchor blocked");
@@ -119,7 +130,7 @@ describe("openWhatsAppShare blocked-fallback toast", () => {
       value: { writeText },
     });
 
-    const result = openWhatsAppShare("hi");
+    const result = await openWhatsAppShare("hi", { platform: "ios" });
     expect(result.ok).toBe(false);
     expect(toast.error).toHaveBeenCalledWith(
       "WhatsApp couldn't open here",
@@ -128,12 +139,12 @@ describe("openWhatsAppShare blocked-fallback toast", () => {
         action: expect.objectContaining({ label: "Copy link" }),
       }),
     );
-    expect(writeText).toHaveBeenCalledWith(whatsappShareUrl("hi"));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(whatsappWaMeUrl("hi")));
   });
 
-  it("does NOT toast when window.open succeeds", () => {
+  it("does NOT toast when window.open succeeds", async () => {
     window.open = vi.fn(() => ({}) as Window) as unknown as typeof window.open;
-    openWhatsAppShare("hi");
+    await openWhatsAppShare("hi", { platform: "android" });
     expect(toast.error).not.toHaveBeenCalled();
   });
 });
