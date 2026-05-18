@@ -114,35 +114,46 @@ describe("openWhatsAppShare blocked-fallback toast", () => {
     Object.defineProperty(window, "top", { configurable: true, get: () => window });
   });
 
-  it("opens native whatsapp:// synchronously in a real new tab", () => {
+  it("opens native whatsapp:// synchronously in a real new tab on desktop", () => {
     window.open = vi.fn(() => ({}) as Window) as unknown as typeof window.open;
 
-    const result = openWhatsAppShare("hi", { platform: "desktop" });
+    const result = openWhatsAppShare("hi", { platform: "desktop", detectSchemeDenial: false });
 
     expect(result).toEqual({ ok: true, method: "window_open" });
     expect(window.open).toHaveBeenCalledWith(whatsappNativeUrl("hi"), "_blank", "noopener,noreferrer");
   });
 
-  it("copies the caption with an emerald success toast when popup is blocked", () => {
+  it("when every strategy fails: copies caption and shows actionable fallback toast", () => {
     window.open = vi.fn(() => null) as unknown as typeof window.open;
+    vi.spyOn(document, "createElement").mockImplementation(() => { throw new Error("blocked"); });
+    Object.defineProperty(window, "top", {
+      configurable: true,
+      get: () => { throw new Error("cross-origin"); },
+    });
     const writeText = vi.fn();
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: { writeText },
     });
 
-    const result = openWhatsAppShare("hi", { platform: "desktop" });
+    const result = openWhatsAppShare("hi", { platform: "desktop", detectSchemeDenial: false });
 
     expect(result.ok).toBe(false);
-    expect(window.open).toHaveBeenCalledWith(whatsappNativeUrl("hi"), "_blank", "noopener,noreferrer");
     expect(writeText).toHaveBeenCalledWith("hi");
-    expect(toast.success).toHaveBeenCalledWith("Caption copied • open WhatsApp to paste", { duration: 4000 });
+    const fallback = (toast.success as ReturnType<typeof vi.fn>).mock.calls.find(
+      ([msg]) => typeof msg === "string" && msg.startsWith("Caption copied"),
+    );
+    expect(fallback?.[1]?.action?.label).toBe("Open WhatsApp");
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("does NOT toast when window.open succeeds", async () => {
+  it("does NOT show fallback when handoff succeeds", () => {
     window.open = vi.fn(() => ({}) as Window) as unknown as typeof window.open;
-    await openWhatsAppShare("hi", { platform: "android" });
+    openWhatsAppShare("hi", { platform: "android", detectSchemeDenial: false });
     expect(toast.error).not.toHaveBeenCalled();
+    const fallback = (toast.success as ReturnType<typeof vi.fn>).mock.calls.find(
+      ([msg]) => typeof msg === "string" && msg.startsWith("Caption copied"),
+    );
+    expect(fallback).toBeFalsy();
   });
 });
