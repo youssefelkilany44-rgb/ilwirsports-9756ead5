@@ -77,10 +77,14 @@ export async function createAlbum(input: {
   description?: string;
   club_id?: string | null;
   session_id?: string | null;
+  album_type?: AlbumType;
+  sport?: string | null;
+  is_public?: boolean;
 }): Promise<Album> {
   const { data: u } = await supabase.auth.getUser();
   const userId = u.user?.id;
   if (!userId) throw new Error("Sign in required");
+  const seed = Math.random().toString(36).slice(2, 10);
   const { data, error } = await supabase
     .from("gallery_albums")
     .insert({
@@ -88,6 +92,10 @@ export async function createAlbum(input: {
       description: input.description?.trim().slice(0, 500) ?? null,
       club_id: input.club_id ?? null,
       session_id: input.session_id ?? null,
+      album_type: input.album_type ?? "session",
+      sport: input.sport?.trim().toLowerCase().slice(0, 32) || null,
+      is_public: input.is_public ?? true,
+      cover_seed: seed,
       created_by: userId,
     })
     .select("*")
@@ -99,6 +107,41 @@ export async function createAlbum(input: {
 export async function deleteAlbum(id: string) {
   const { error } = await supabase.from("gallery_albums").delete().eq("id", id);
   if (error) throw new Error(error.message);
+}
+
+export type LinkOption = { id: string; label: string; sport?: string | null };
+
+export async function listMyRecentSessions(): Promise<LinkOption[]> {
+  const { data: u } = await supabase.auth.getUser();
+  const userId = u.user?.id;
+  if (!userId) return [];
+  const { data, error } = await supabase
+    .from("sessions")
+    .select("id, title, start_at, host_id")
+    .eq("host_id", userId)
+    .order("start_at", { ascending: false })
+    .limit(20);
+  if (error) return [];
+  return (data ?? []).map((s) => ({
+    id: s.id,
+    label: s.title,
+  }));
+}
+
+export async function listMyClubs(): Promise<LinkOption[]> {
+  const { data: u } = await supabase.auth.getUser();
+  const userId = u.user?.id;
+  if (!userId) return [];
+  const { data, error } = await supabase
+    .from("club_members")
+    .select("club_id, clubs(id, name)")
+    .eq("user_id", userId)
+    .limit(30);
+  if (error) return [];
+  type Row = { clubs: { id: string; name: string } | null };
+  return ((data ?? []) as Row[])
+    .filter((r) => r.clubs)
+    .map((r) => ({ id: r.clubs!.id, label: r.clubs!.name }));
 }
 
 export async function listItems(albumId: string): Promise<GalleryItem[]> {
