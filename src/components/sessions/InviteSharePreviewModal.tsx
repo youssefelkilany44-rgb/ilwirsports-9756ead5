@@ -130,7 +130,7 @@ export function InviteSharePreviewModal({
             exit={{ y: 40, opacity: 0, scale: 0.98 }}
             transition={{ type: "spring", damping: 24, stiffness: 260 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm overflow-hidden rounded-t-3xl border border-emerald-core/30 bg-gradient-to-b from-card to-background p-4 shadow-[0_0_60px_-10px_rgba(16,185,129,0.45)] sm:rounded-3xl"
+            className="relative max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-t-3xl border border-emerald-core/30 bg-gradient-to-b from-card to-background p-4 shadow-[0_0_60px_-10px_rgba(16,185,129,0.45)] sm:rounded-3xl"
           >
             <div className="mb-3 flex items-center justify-between">
               <div>
@@ -150,7 +150,7 @@ export function InviteSharePreviewModal({
               </button>
             </div>
 
-            <div className="relative mx-auto aspect-[9/16] w-full max-w-[260px] overflow-hidden rounded-2xl border border-emerald-core/30 bg-black">
+            <div className="relative mx-auto aspect-[9/16] max-h-[min(42vh,380px)] w-full max-w-[260px] overflow-hidden rounded-2xl border border-emerald-core/30 bg-black">
               {skipImage ? (
                 <div className="absolute inset-0 grid place-items-center gap-2 p-3 text-center text-mist">
                   <ImageOff className="h-6 w-6 text-mist" />
@@ -194,7 +194,7 @@ export function InviteSharePreviewModal({
                 <img
                   src={previewUrl}
                   alt="Invite preview"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-contain"
                   onError={() =>
                     setError("Preview image dropped — tap retry")
                   }
