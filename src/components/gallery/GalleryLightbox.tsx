@@ -17,7 +17,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import { PremiumButton } from "@/components/ui/ilwir";
-import { PinchZoomImage } from "@/components/gallery/PinchZoomImage";
+import { PinchZoom } from "@/components/gallery/PinchZoom";
+import { focalPointToObjectPosition } from "@/lib/focal-point";
 
 type Props = {
   items: GalleryItem[];
