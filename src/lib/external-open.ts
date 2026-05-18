@@ -206,9 +206,28 @@ export async function openWhatsAppShare(
   track("whatsapp_share_flow", { stage: "start", context, platform, hadFiles, embedded });
 
   const useReservedWindow = (url: string, kind: string): OpenExternalResult | null => {
-    if (!opts.externalWindow) return null;
+    const reserved = opts.externalWindow;
+    if (!reserved) return null;
+    // Safari / popup-blocker: the reserved handle may be null OR closed by the time
+    // poster generation finishes. Caller should pass null in that case; we treat
+    // a `.closed` handle the same as missing and let the retry path take over.
     try {
-      opts.externalWindow.location.href = url;
+      if ((reserved as Window).closed) {
+        track("whatsapp_share_flow", {
+          stage: "reserved_closed",
+          context,
+          platform,
+          kind,
+          hadFiles,
+          embedded,
+        });
+        return null;
+      }
+    } catch {
+      return null;
+    }
+    try {
+      reserved.location.href = url;
       track("whatsapp_share_flow", {
         stage: "opened",
         context,
@@ -251,6 +270,27 @@ export async function openWhatsAppShare(
       toast.success("WhatsApp opened in new tab");
       return reservedResult;
     }
+
+    // Popup-blocker retry: if the reserved tab was null/closed/blocked, try a
+    // direct window.open one more time before falling back to a top-level
+    // breakout. Safari often blocks the first synchronous open but allows a
+    // second one inside the same click/gesture frame.
+    if (!reservedResult) {
+      track("whatsapp_share_flow", {
+        stage: "popup_retry",
+        context,
+        platform,
+        kind: "whatsapp_web",
+        hadFiles,
+        embedded,
+      });
+      const retry = attempt(desktopUrl, "whatsapp_web", ["window_open"], false);
+      if (retry.ok) {
+        toast.success("WhatsApp opened in new tab");
+        return retry;
+      }
+    }
+
     const result = attempt(
       desktopUrl,
       "whatsapp_web",
