@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FullPageLoader } from "@/components/ui/loading";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
+import { useOnceAction } from "@/hooks/use-once-action";
 
 export const Route = createFileRoute("/cart")({
   head: () => ({ meta: [{ title: "Cart — ILWIR" }] }),
