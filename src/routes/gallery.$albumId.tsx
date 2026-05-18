@@ -487,7 +487,8 @@ function GridItem({
         <>
           <video
             src={item.url}
-            className="h-full w-full object-cover object-center"
+            className="h-full w-full object-cover"
+            style={{ objectPosition: focalPointToObjectPosition({ x: item.focal_x, y: item.focal_y }) }}
             muted
             playsInline
             preload="metadata"
@@ -514,7 +515,8 @@ function GridItem({
             width={320}
             sizes="(max-width: 640px) 33vw, 240px"
             surface="gallery-grid"
-            className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.06]"
+            style={{ objectPosition: focalPointToObjectPosition({ x: item.focal_x, y: item.focal_y }) }}
+            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
           />
           <div
             aria-hidden
