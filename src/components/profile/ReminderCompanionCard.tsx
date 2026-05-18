@@ -17,18 +17,17 @@
  *   "Prayer reminder"         → "Prayer Companion"
  */
 import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Bell, Sparkles, Calendar, ChevronDown, Loader2, Wand2, Moon,
-  Compass, Flame, Heart, Brain,
+  Compass, Flame, Heart, Brain, History, CheckCircle2, MinusCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { updateReminderSettings, fetchReminderEvents } from "@/lib/profile.functions";
-import { useQuery } from "@tanstack/react-query";
 
 type Personality = "gentle" | "focused" | "competitive" | "spiritual";
 
