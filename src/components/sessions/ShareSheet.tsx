@@ -554,33 +554,66 @@ async function renderPoster(
   g.fillText("SCAN TO JOIN", qrX + qrSize / 2, qrY + qrSize + 22);
   g.textAlign = "left";
 
-  // CTA pill — full width, safely below host + QR block
+  // CTA pill — emerald → gold edge, glass shine sweep, tactile depth
   const ctaY = bottomTop + 200;
   const ctaW = cardW - 88;
-  const ctaH = 72;
-  roundRect(g, cardX + 44, ctaY, ctaW, ctaH, 36);
-  const ctaGrad = g.createLinearGradient(cardX, ctaY, cardX + ctaW, ctaY);
+  const ctaH = 76;
+  const ctaCX = cardX + 44;
+  // Outer gold halo
+  g.save();
+  roundRect(g, ctaCX - 3, ctaY - 3, ctaW + 6, ctaH + 6, 40);
+  const goldEdge = g.createLinearGradient(ctaCX, ctaY, ctaCX + ctaW, ctaY);
+  goldEdge.addColorStop(0, "#7A5A1E");
+  goldEdge.addColorStop(0.5, "#F5D27A");
+  goldEdge.addColorStop(1, "#7A5A1E");
+  g.fillStyle = goldEdge;
+  g.shadowColor = hexA(palette.accent, 0.85);
+  g.shadowBlur = 48;
+  g.fill();
+  g.shadowBlur = 0;
+  g.restore();
+  // Body
+  roundRect(g, ctaCX, ctaY, ctaW, ctaH, 38);
+  const ctaGrad = g.createLinearGradient(ctaCX, ctaY, ctaCX + ctaW, ctaY);
   ctaGrad.addColorStop(0, palette.accent);
   ctaGrad.addColorStop(1, palette.glow);
   g.fillStyle = ctaGrad;
-  g.shadowColor = hexA(palette.accent, 0.7);
-  g.shadowBlur = 36;
   g.fill();
-  g.shadowBlur = 0;
+  // Top inner highlight (glass)
+  g.save();
+  roundRect(g, ctaCX + 6, ctaY + 4, ctaW - 12, ctaH / 2 - 4, 32);
+  const highlight = g.createLinearGradient(0, ctaY, 0, ctaY + ctaH / 2);
+  highlight.addColorStop(0, "rgba(255,255,255,0.45)");
+  highlight.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = highlight;
+  g.fill();
+  g.restore();
+  // Diagonal shine sweep
+  g.save();
+  roundRect(g, ctaCX, ctaY, ctaW, ctaH, 38);
+  g.clip();
+  const sweep = g.createLinearGradient(ctaCX + ctaW * 0.15, ctaY, ctaCX + ctaW * 0.45, ctaY + ctaH);
+  sweep.addColorStop(0, "rgba(255,255,255,0)");
+  sweep.addColorStop(0.5, "rgba(255,255,255,0.35)");
+  sweep.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = sweep;
+  g.fillRect(ctaCX + ctaW * 0.1, ctaY - 10, ctaW * 0.4, ctaH + 20);
+  g.restore();
+  // Label
   g.fillStyle = "#0a0a0a";
-  g.font = "800 26px 'Space Grotesk', sans-serif";
+  g.font = "900 28px 'Space Grotesk', sans-serif";
   g.textAlign = "center";
-  g.fillText("JOIN THE SESSION", cardX + 44 + ctaW / 2, ctaY + 46);
+  g.fillText("JOIN THE SESSION ›", ctaCX + ctaW / 2, ctaY + 50);
 
   // Tagline (centered, breathing room below CTA)
   g.fillStyle = hexA(palette.glow, 0.92);
   g.font = "italic 600 20px 'Space Grotesk', sans-serif";
-  g.fillText(tagline, W / 2, ctaY + ctaH + 36);
+  g.fillText(tagline, W / 2, ctaY + ctaH + 38);
 
-  // Pillars (small, muted)
-  g.fillStyle = "rgba(255,255,255,0.5)";
-  g.font = "500 15px 'Space Grotesk', sans-serif";
-  g.fillText(pillars, W / 2, ctaY + ctaH + 60);
+  // Five-pillar strip — premium mini-chips, evenly spaced
+  drawPillarStrip(g, cardX + 44, ctaY + ctaH + 60, cardW - 88, palette);
+  // Hidden rotating motto kept in state for sponsors block (uses `pillars`)
+  void pillars;
 
   // Sponsors (bottom anchor)
   g.fillStyle = "rgba(255,255,255,0.38)";
