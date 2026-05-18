@@ -27,9 +27,27 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
-import { updateReminderSettings } from "@/lib/profile.functions";
+import { updateReminderSettings, fetchReminderEvents } from "@/lib/profile.functions";
+import { useQuery } from "@tanstack/react-query";
 
 type Personality = "gentle" | "focused" | "competitive" | "spiritual";
+
+// Mirrors the cron's copy bank in send_weekly_plan_reminders(). Keep in sync —
+// this is what the preview panel renders so users see the exact notification.
+const NOTIF_COPY: Record<Personality, { title: string; body: string }> = {
+  gentle:      { title: "Your week of identity awaits",
+                 body: "A calm nudge — tick off one Sport or Deen mission to keep your rhythm." },
+  focused:     { title: "Two missions. Pick one.",
+                 body: "Open ILWIR, choose your sharpest mission, and start the timer." },
+  competitive: { title: "Streak alive — protect it",
+                 body: "Today is the difference between a 3-week and a 4-week run. Tick one mission now." },
+  spiritual:   { title: "Train with ikhlas",
+                 body: "Allah sees the effort behind the rep. A small action today = barakah for the week." },
+};
+const INACTIVE_COPY = {
+  title: "We saved your spot",
+  body: "No pressure — open ILWIR when you're ready. One small action restarts the week.",
+};
 
 const PERSONALITIES: Array<{
   key: Personality;
