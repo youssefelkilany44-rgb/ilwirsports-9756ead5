@@ -82,7 +82,7 @@ export function DiscoveryPrefsSheet({
 
   const [favorites, setFavorites] = useState<string[]>([]);
   const [skill, setSkill] = useState<string>("any");
-  const [distance, setDistance] = useState<number>(10);
+  const [distance, setDistance] = useState<number>(15);
   const [bands, setBands] = useState<string[]>(["evening"]);
   const [barakah, setBarakah] = useState<boolean>(false);
   const [confirmingReset, setConfirmingReset] = useState(false);
@@ -94,7 +94,7 @@ export function DiscoveryPrefsSheet({
     if (p) {
       setFavorites(p.favorite_sport_ids ?? []);
       setSkill(p.skill_level ?? "any");
-      setDistance(p.preferred_distance_km ?? 10);
+      setDistance(p.preferred_distance_km ?? 15);
       setBands(p.preferred_time_bands?.length ? p.preferred_time_bands : ["evening"]);
       setBarakah(!!p.barakah_mode);
     }
@@ -215,7 +215,7 @@ export function DiscoveryPrefsSheet({
       const p = snapshot.prefs;
       setFavorites(p.favorite_sport_ids ?? []);
       setSkill(p.skill_level ?? "any");
-      setDistance(p.preferred_distance_km ?? 10);
+      setDistance(p.preferred_distance_km ?? 15);
       setBands(p.preferred_time_bands?.length ? p.preferred_time_bands : ["evening"]);
       setBarakah(!!p.barakah_mode);
       invalidateRails();
@@ -418,7 +418,7 @@ export function DiscoveryPrefsSheet({
                 min={1}
                 max={50}
                 step={1}
-                onValueChange={(v) => setDistance(v[0] ?? 10)}
+                onValueChange={(v) => setDistance(v[0] ?? 15)}
               />
               <p className="mt-1 text-[11px] text-mist">
                 We'll prioritise sessions within {distance} km of you.

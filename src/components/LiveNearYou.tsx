@@ -31,14 +31,23 @@ type Props = {
   city?: string;
   /** Optional id of the closest live session for deep-link. */
   liveSessionId?: string;
-  /** User's preferred radius in km — used for "within Nkm" copy. */
+  /** User's preferred radius in km — used for "within Nkm" copy. Defaults to 15. */
   preferredDistanceKm?: number;
   /** Render a static, layout-stable skeleton while data is loading. */
   loading?: boolean;
+  /** Geolocation lifecycle from useGeoStore — used to show "locating" state. */
+  locationStatus?: "idle" | "loading" | "granted" | "denied" | "unavailable";
 };
 
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
+/** Default radius when the user hasn't tuned a preferred distance yet. */
+const DEFAULT_RADIUS_KM = 15;
+/**
+ * Snap raw GPS coords to ~1km grid so micro-jitter (walking/standing) doesn't
+ * recompute the nearby list. Only meaningful movement crosses a grid cell.
+ */
+const STABLE_GRID_DECIMALS = 2; // ~1.1km at the equator
 
 type Facts = {
   thisWeek: number;
@@ -153,20 +162,39 @@ export function LiveNearYou({
   liveSessionId,
   preferredDistanceKm,
   loading = false,
+  locationStatus,
 }: Props) {
   const { reduced } = useMotionPreference();
   const lat = useGeoStore((s) => s.lat);
   const lng = useGeoStore((s) => s.lng);
   const area = useGeoStore((s) => s.area);
+  const storeStatus = useGeoStore((s) => s.status);
+  const status = locationStatus ?? storeStatus;
 
-  const geo = lat != null && lng != null ? { lat, lng } : null;
+  // Quantize coords to a ~1km grid so tiny GPS drift doesn't churn the list.
+  // Only meaningful movement (crossing a grid cell) recomputes facts.
+  const stableLat = lat != null ? Number(lat.toFixed(STABLE_GRID_DECIMALS)) : null;
+  const stableLng = lng != null ? Number(lng.toFixed(STABLE_GRID_DECIMALS)) : null;
+  const geo =
+    stableLat != null && stableLng != null ? { lat: stableLat, lng: stableLng } : null;
   const cityLabel = city ?? area ?? "your area";
-  const radiusKm = preferredDistanceKm ?? 15;
+  const radiusKm = preferredDistanceKm ?? DEFAULT_RADIUS_KM;
+
+  // Smart distance gate: when geo is known, only sessions within radius feed
+  // the headline + stat counts. When geo is unknown, fall back to the full
+  // upcoming list so the surface still shows something useful.
+  const scopedSessions = React.useMemo(() => {
+    if (!geo) return sessions;
+    return sessions.filter((s) => {
+      if (s.lat == null || s.lng == null) return false;
+      return haversine(geo.lat, geo.lng, s.lat, s.lng) <= radiusKm;
+    });
+  }, [sessions, geo, radiusKm]);
 
   const facts = React.useMemo(
-    () => computeFacts(sessions, joinedCounts, geo, radiusKm, new Date()),
+    () => computeFacts(scopedSessions, joinedCounts, geo, radiusKm, new Date()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sessions, joinedCounts, lat, lng, radiusKm],
+    [scopedSessions, joinedCounts, stableLat, stableLng, radiusKm],
   );
 
   if (loading) {
@@ -199,6 +227,45 @@ export function LiveNearYou({
       </div>
     );
   }
+
+  // Locating state — geo not yet resolved AND we're actively trying / haven't tried.
+  // Distinct from generic skeleton: tells the user we're detecting their location.
+  if (!geo && (status === "loading" || status === "idle")) {
+    return (
+      <div
+        aria-busy="true"
+        aria-live="polite"
+        className="relative mx-5 mt-5 block min-h-[160px] overflow-hidden rounded-[28px] border border-border bg-gradient-onyx p-5 shadow-elegant"
+      >
+        <div className="flex items-center gap-3">
+          <div className="relative grid h-11 w-11 place-items-center rounded-2xl bg-emerald-core/10">
+            <Radar className="h-5 w-5 animate-pulse text-emerald-glow" />
+            {!reduced && (
+              <motion.span
+                aria-hidden
+                className="absolute inset-0 rounded-2xl border border-emerald-glow/40"
+                animate={{ scale: [1, 1.4, 1.7], opacity: [0.6, 0.1, 0] }}
+                transition={{ duration: 2, repeat: Infinity, ease: "easeOut" }}
+              />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+              Live near you
+            </p>
+            <p className="mt-0.5 font-display text-[16px] font-bold leading-tight text-pearl">
+              Detecting your location…
+            </p>
+            <p className="mt-1 text-[11px] leading-snug text-mist">
+              We&rsquo;ll show live sessions within {radiusKm} km once we know
+              where you are.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
 
   const headline = pickHeadline(facts, cityLabel);
   const insight = pickInsight(facts, cityLabel);
@@ -373,20 +440,22 @@ export function LiveNearYou({
       {facts.thisWeek === 0 ? (
         <div className="relative mt-4 space-y-2">
           <p className="font-display text-[14px] font-semibold text-pearl">
-            Your area is quiet right now.
+            {geo
+              ? `No live sessions within ${radiusKm} km of you right now.`
+              : status === "denied" || status === "unavailable"
+                ? "Location is off — turn it on to find sessions near you."
+                : "Your area is quiet right now."}
           </p>
           <ul className="space-y-1.5 text-[12px] text-mist">
             <li className="flex items-start gap-2">
               <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
-              Try expanding your radius beyond {radiusKm}km to find more sessions.
+              {geo
+                ? `Try expanding your radius beyond ${radiusKm} km to find more sessions.`
+                : "Enable location for accurate nearby detection."}
             </li>
             <li className="flex items-start gap-2">
               <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-gold" />
               Be the first to host a session — your community is waiting.
-            </li>
-            <li className="flex items-start gap-2">
-              <Users className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
-              Players within 50km are still active this week.
             </li>
           </ul>
         </div>

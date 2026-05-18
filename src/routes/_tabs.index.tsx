@@ -361,6 +361,7 @@ function HomeSkeleton() {
 function HomePage() {
   const fetchFeed = useServerFn(getHomeFeed);
   const { isAuthenticated, loading: authLoading } = useAuth();
+  const geoStatus = useGeoStore((s) => s.status);
   const { data, isLoading } = useQuery({
     queryKey: ["home-feed"],
     // Only fire once the Supabase session has hydrated, otherwise the protected
@@ -438,7 +439,8 @@ function HomePage() {
       <LiveNearYou
         sessions={sessions as any}
         joinedCounts={joinedCounts}
-        preferredDistanceKm={preferredDistanceKm ?? undefined}
+        preferredDistanceKm={preferredDistanceKm ?? 15}
+        locationStatus={geoStatus}
         liveSessionId={liveSessionId ?? undefined}
       />
 
@@ -663,6 +665,7 @@ function DiscoveryFeed() {
   const lat = useGeoStore((s) => s.lat);
   const lng = useGeoStore((s) => s.lng);
   const area = useGeoStore((s) => s.area);
+  const geoStatus = useGeoStore((s) => s.status);
   const TUNE_OPEN_KEY = "ilwir.tuneSheet.open";
   const [prefsOpen, setPrefsOpenRaw] = useState(() => {
     if (typeof window === "undefined") return false;
