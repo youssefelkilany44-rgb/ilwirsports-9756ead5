@@ -362,6 +362,9 @@ export function LiveNearYou({
             <p className="mt-0.5 font-display text-[17px] font-bold leading-tight text-pearl">
               {headline}
             </p>
+            <p className="mt-1 text-[11px] leading-snug text-mist">
+              Showing live sessions within {radiusKm} km of your location
+            </p>
           </div>
         </div>
       </div>
