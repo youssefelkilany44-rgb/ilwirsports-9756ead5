@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2, Camera, Video, Share2, Trash2, Copy, CheckCircle2, X, Download, Info } from "lucide-react";
-import { requestCameraAccess } from "@/lib/camera-permission";
+
 import { validateMedia } from "@/lib/media-validation";
 import { focalPointToObjectPosition } from "@/lib/focal-point";
 import {
@@ -201,24 +201,18 @@ function AlbumPage() {
           <h1 className="line-clamp-1 max-w-[55%] font-display text-base font-bold text-pearl">{album?.title ?? "Album"}</h1>
           <div className="flex items-center gap-1.5">
             <button
-              onClick={async () => {
-                const ok = await requestCameraAccess();
-                if (ok) photoCaptureRef.current?.click();
-              }}
+              onClick={() => photoCaptureRef.current?.click()}
               disabled={uploading}
-              className="grid h-9 w-9 place-items-center rounded-full border border-emerald-core/40 bg-card/60 text-emerald-glow disabled:opacity-50"
+              className="grid h-9 w-9 place-items-center rounded-full border border-emerald-core/40 bg-card/60 text-emerald-glow disabled:opacity-50 active:scale-95 transition"
               aria-label="Capture photo"
               title="Capture photo"
             >
               <Camera className="h-4 w-4" />
             </button>
             <button
-              onClick={async () => {
-                const ok = await requestCameraAccess();
-                if (ok) videoCaptureRef.current?.click();
-              }}
+              onClick={() => videoCaptureRef.current?.click()}
               disabled={uploading}
-              className="grid h-9 w-9 place-items-center rounded-full border border-gold-core/40 bg-card/60 text-gold-core disabled:opacity-50"
+              className="grid h-9 w-9 place-items-center rounded-full border border-gold-core/40 bg-card/60 text-gold-core disabled:opacity-50 active:scale-95 transition"
               aria-label="Capture video"
               title="Capture video"
             >
