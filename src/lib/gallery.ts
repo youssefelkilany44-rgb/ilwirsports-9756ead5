@@ -144,6 +144,26 @@ export async function listMyClubs(): Promise<LinkOption[]> {
     .map((r) => ({ id: r.clubs!.id, label: r.clubs!.name }));
 }
 
+export type AlbumLinkContext = {
+  session: { id: string; title: string } | null;
+  club: { id: string; name: string } | null;
+};
+
+export async function getAlbumLinkContext(album: Pick<Album, "session_id" | "club_id">): Promise<AlbumLinkContext> {
+  const [sess, club] = await Promise.all([
+    album.session_id
+      ? supabase.from("sessions").select("id, title").eq("id", album.session_id).maybeSingle()
+      : Promise.resolve({ data: null } as { data: null }),
+    album.club_id
+      ? supabase.from("clubs").select("id, name").eq("id", album.club_id).maybeSingle()
+      : Promise.resolve({ data: null } as { data: null }),
+  ]);
+  return {
+    session: (sess as { data: { id: string; title: string } | null }).data ?? null,
+    club: (club as { data: { id: string; name: string } | null }).data ?? null,
+  };
+}
+
 export async function listItems(albumId: string): Promise<GalleryItem[]> {
   const { data, error } = await supabase
     .from("gallery_items")
