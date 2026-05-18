@@ -29,6 +29,7 @@ import { SmartImage } from "@/components/SmartImage";
 import { DynamicCover } from "@/components/gallery/DynamicCover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/gallery")({
   head: () => ({
@@ -185,7 +186,12 @@ function GalleryIndex() {
           return (
             <button
               key={c.key}
-              onClick={() => setCat(c.key)}
+              onClick={() => {
+                if (cat !== c.key) {
+                  track("gallery_category_swipe", { from: cat, to: c.key, count: n });
+                }
+                setCat(c.key);
+              }}
               className={`group flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition ${
                 active
                   ? "border-emerald-core/70 bg-emerald-core/15 text-emerald-glow shadow-[0_0_0_1px_rgba(52,211,153,0.25),0_8px_24px_-12px_rgba(52,211,153,0.55)]"
@@ -235,7 +241,15 @@ function GalleryIndex() {
               <AlbumCard
                 key={a.id}
                 album={a}
-                onClick={() => nav({ to: "/gallery/$albumId", params: { albumId: a.id } })}
+                onClick={() => {
+                  track(a.cover_url ? "gallery_album_card_tap" : "gallery_dynamic_cover_tap", {
+                    album_id: a.id,
+                    album_type: a.album_type,
+                    position: i,
+                    category: cat,
+                  });
+                  nav({ to: "/gallery/$albumId", params: { albumId: a.id } });
+                }}
                 delay={i * 0.04}
               />
             ))}
@@ -433,6 +447,14 @@ function CreateAlbumSheet({
         session_id: sessionId || null,
         club_id: clubId || null,
         is_public: isPublic,
+      });
+      track("gallery_album_create", {
+        album_id: a.id,
+        album_type: a.album_type,
+        is_public: a.is_public,
+        has_session: Boolean(a.session_id),
+        has_club: Boolean(a.club_id),
+        has_sport: Boolean(a.sport),
       });
       toast.success("Memory album created");
       onCreated(a);
