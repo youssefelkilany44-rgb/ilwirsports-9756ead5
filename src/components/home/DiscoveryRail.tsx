@@ -69,7 +69,7 @@ export function DiscoveryRail({
         </span>
       </header>
 
-      <ScrollableRail className="flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ScrollableRail ariaLabel={`${rail.title} sessions, use arrow keys to scroll`} className="flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {rail.sessions.map((s) => (
           <SmartSessionCard
             key={`${rail.id}-${s.id}`}
