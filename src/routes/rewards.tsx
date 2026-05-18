@@ -256,11 +256,14 @@ function RewardRow({ reward, now, onJump }: { reward: { code: string; percent: n
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(reward.code);
+      milestoneHaptic([8, 30, 14, 30, 18]);
       toast.success(`${reward.code} copied to clipboard`);
     } catch {
+      haptic([20, 40, 20]);
       toast.error("Could not copy");
     }
   };
+
   const exp = reward.expiresAt ? new Date(reward.expiresAt) : null;
   const { msLeft, expiringSoon } = computeCountdown(reward.expiresAt, now);
   const expired = !!reward.expired || (exp ? msLeft <= 0 : false);
