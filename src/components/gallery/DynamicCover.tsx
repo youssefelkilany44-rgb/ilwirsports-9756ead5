@@ -103,6 +103,11 @@ export const DynamicCover = memo(function DynamicCover({
         <h3 className="mt-0.5 line-clamp-1 font-display text-sm font-bold text-pearl">
           {title}
         </h3>
+        {typeof itemCount === "number" && (
+          <p className="mt-0.5 text-[9px] uppercase tracking-[0.18em] text-mist/80">
+            {itemCount === 0 ? "No media yet" : `${itemCount} memor${itemCount === 1 ? "y" : "ies"}`}
+          </p>
+        )}
       </div>
     </div>
   );
