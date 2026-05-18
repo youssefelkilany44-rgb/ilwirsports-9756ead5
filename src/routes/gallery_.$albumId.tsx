@@ -193,7 +193,28 @@ function AlbumPage() {
     await uploadFiles(files, "picker");
   };
 
-  const onCameraCapture = (
+  const MAX_VIDEO_SECONDS = 15;
+
+  const probeVideoDuration = (file: File): Promise<number> =>
+    new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const v = document.createElement("video");
+      v.preload = "metadata";
+      v.muted = true;
+      v.src = url;
+      const cleanup = () => URL.revokeObjectURL(url);
+      v.onloadedmetadata = () => {
+        const d = isFinite(v.duration) ? v.duration : 0;
+        cleanup();
+        resolve(d);
+      };
+      v.onerror = () => {
+        cleanup();
+        resolve(0);
+      };
+    });
+
+  const onCameraCapture = async (
     e: React.ChangeEvent<HTMLInputElement>,
     kind: "photo" | "video",
   ) => {
@@ -201,6 +222,18 @@ function AlbumPage() {
     e.target.value = "";
     if (!files.length) return;
     const f = files[0];
+    if (kind === "video") {
+      const dur = await probeVideoDuration(f);
+      if (dur > MAX_VIDEO_SECONDS + 0.5) {
+        toast.error(`Clip is ${Math.round(dur)}s — keep it under ${MAX_VIDEO_SECONDS}s`);
+        track("gallery_camera_capture_rejected", {
+          reason: "video_too_long",
+          duration_s: Math.round(dur),
+          album_id: albumId,
+        });
+        return;
+      }
+    }
     track("gallery_camera_capture", {
       source: "album_page",
       kind,
