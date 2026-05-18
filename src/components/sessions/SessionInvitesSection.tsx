@@ -1198,7 +1198,7 @@ export function SessionInvitesSection({
             })}
           </AnimatePresence>
         </ul>
-      )}
+      ))}
     </section>
     {previewState && (
       <InviteSharePreviewModal
