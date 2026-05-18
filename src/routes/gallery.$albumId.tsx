@@ -134,7 +134,10 @@ function AlbumPage() {
         onProgress: (done, total) => setProgress({ done, total }),
       });
       setItems((s) => [...added, ...(s ?? [])]);
-      toast.success(`Uploaded ${added.length} item${added.length === 1 ? "" : "s"}`);
+      toast.success(`Memory secured · ${added.length} item${added.length === 1 ? "" : "s"}`);
+      haptic("success");
+      setPulse(true);
+      window.setTimeout(() => setPulse(false), 1400);
       ok.forEach((f) => {
         track("gallery_upload_outcome", {
           album_id: albumId,
