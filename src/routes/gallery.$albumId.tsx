@@ -108,6 +108,19 @@ function AlbumPage() {
 
     setUploading(true);
     setProgress({ done: 0, total: ok.length });
+    const hasVideo = ok.some((f) => f.type.startsWith("video/"));
+    const hasPhoto = ok.some((f) => !f.type.startsWith("video/"));
+    setCaptureKind(
+      source === "camera_photo"
+        ? "photo"
+        : source === "camera_video"
+          ? "video"
+          : hasVideo && hasPhoto
+            ? "mixed"
+            : hasVideo
+              ? "video"
+              : "photo",
+    );
     const t0 = performance.now();
     try {
       const added = await uploadItems(albumId, ok, {
