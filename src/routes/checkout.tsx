@@ -139,7 +139,7 @@ function CheckoutPage() {
           `Salam, I just submitted a DuitNow payment for order ${order.id.slice(0, 8)} (${fmt(
             order.total_cents,
             order.currency,
-          )}). Receipt uploaded in app.`,
+          )}). Receipt uploaded in app.`;
         openWhatsAppShare(msg, { context: "duitnow_proof" });
       }
       nav({ to: "/checkout/success", search: { order_id: order.id } as any });
