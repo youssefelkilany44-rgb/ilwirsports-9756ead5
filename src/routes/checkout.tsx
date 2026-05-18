@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Download, Upload, CheckCircle2, QrCode } from "lucide-react";
 import { openWhatsAppShare } from "@/lib/external-open";
+import { useOnceAction } from "@/hooks/use-once-action";
 
 export const Route = createFileRoute("/checkout")({
   head: () => ({ meta: [{ title: "Checkout — ILWIR" }] }),
