@@ -88,16 +88,31 @@ export async function createAlbum(input: {
   sport?: string | null;
   visibility?: AlbumVisibility;
   is_public?: boolean;
+  coverFile?: File | null;
 }): Promise<Album> {
   const { data: u } = await supabase.auth.getUser();
   const userId = u.user?.id;
   if (!userId) throw new Error("Sign in required");
-  // Smart visibility auto-rules: drop invalid combinations before insert.
   let vis: AlbumVisibility =
     input.visibility ?? (input.is_public === false ? "private" : "public");
   if (vis === "session_only" && !input.session_id) vis = "private";
   if (vis === "club_only" && !input.club_id) vis = "private";
   const seed = Math.random().toString(36).slice(2, 10);
+
+  let coverUrl: string | null = null;
+  if (input.coverFile) {
+    const compressed = await compressImage(input.coverFile, { maxWidth: 1600, maxHeight: 1600, quality: 0.85 });
+    const ext = compressed.type.includes("png") ? "png" : "webp";
+    const path = `${userId}/covers/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, compressed, {
+      contentType: compressed.type || "image/webp",
+      cacheControl: "31536000",
+      upsert: false,
+    });
+    if (upErr) throw new Error(upErr.message);
+    coverUrl = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  }
+
   const { data, error } = await supabase
     .from("gallery_albums")
     .insert({
@@ -110,12 +125,46 @@ export async function createAlbum(input: {
       is_public: vis === "public",
       visibility: vis,
       cover_seed: seed,
+      cover_url: coverUrl,
       created_by: userId,
     })
     .select("*")
     .single();
   if (error) throw new Error(error.message);
   return data as Album;
+}
+
+export async function setAlbumCoverFromFile(albumId: string, file: File): Promise<string> {
+  const { data: u } = await supabase.auth.getUser();
+  const userId = u.user?.id;
+  if (!userId) throw new Error("Sign in required");
+  const compressed = await compressImage(file, { maxWidth: 1600, maxHeight: 1600, quality: 0.85 });
+  const ext = compressed.type.includes("png") ? "png" : "webp";
+  const path = `${userId}/covers/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, compressed, {
+    contentType: compressed.type || "image/webp",
+    cacheControl: "31536000",
+    upsert: false,
+  });
+  if (upErr) throw new Error(upErr.message);
+  const url = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  const { error } = await supabase.from("gallery_albums").update({ cover_url: url }).eq("id", albumId);
+  if (error) throw new Error(error.message);
+  return url;
+}
+
+export async function setAlbumCoverFromUrl(albumId: string, url: string): Promise<void> {
+  const { error } = await supabase.from("gallery_albums").update({ cover_url: url }).eq("id", albumId);
+  if (error) throw new Error(error.message);
+}
+
+export async function clearAlbumCover(albumId: string): Promise<void> {
+  const seed = Math.random().toString(36).slice(2, 10);
+  const { error } = await supabase
+    .from("gallery_albums")
+    .update({ cover_url: null, cover_seed: seed })
+    .eq("id", albumId);
+  if (error) throw new Error(error.message);
 }
 
 
