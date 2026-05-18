@@ -1,15 +1,7 @@
 /**
- * Open an external URL in a new top-level tab from any context — including
- * the Lovable preview iframe, where some target sites (e.g. WhatsApp) refuse
- * to be framed and `window.open` is sometimes coerced into same-frame
- * navigation. Result includes which strategy worked so callers can react
- * (e.g. show a manual copy/paste toast) when every strategy is blocked.
- *
- * Strategy order (must run synchronously inside a user gesture):
- *   1. window.open(_blank) — most likely to escape to a real top-level tab
- *      when the browser honors the user gesture.
- *   2. Real <a target="_blank" rel="noopener noreferrer"> click.
- *   3. window.top.location navigation as last resort.
+ * External launch helpers for share destinations that must never render inside
+ * the ILWIR app shell. WhatsApp is handled as an OS/native hand-off: ILWIR
+ * prepares content, then the browser/operating system opens the destination.
  */
 
 import { track } from "@/lib/analytics";
@@ -19,6 +11,7 @@ export type OpenExternalMethod =
   | "window_open"
   | "anchor"
   | "window_top"
+  | "navigator_share"
   | "blocked";
 
 export type OpenExternalResult = {
@@ -26,95 +19,214 @@ export type OpenExternalResult = {
   method: OpenExternalMethod;
 };
 
+type LaunchMethod = Exclude<OpenExternalMethod, "navigator_share" | "blocked">;
+
+export type WhatsAppPlatform = "ios" | "android" | "desktop";
+
+type OpenExternalOptions = {
+  context?: string;
+  allowTopNavigation?: boolean;
+  methods?: LaunchMethod[];
+};
+
+export function detectWhatsAppPlatform(
+  userAgent: string = typeof navigator !== "undefined" ? navigator.userAgent : "",
+  maxTouchPoints: number = typeof navigator !== "undefined" ? navigator.maxTouchPoints || 0 : 0,
+): WhatsAppPlatform {
+  if (/Android/i.test(userAgent)) return "android";
+  if (/iPhone|iPad|iPod/i.test(userAgent)) return "ios";
+  if (/Macintosh/i.test(userAgent) && maxTouchPoints > 1) return "ios";
+  return "desktop";
+}
+
 export function openExternal(
   url: string,
-  opts: { context?: string } = {},
+  opts: OpenExternalOptions = {},
 ): OpenExternalResult {
   const ctx = opts.context ?? "unknown";
+  const methods = opts.methods ?? ["window_open", "anchor", "window_top"];
+  const allowTopNavigation = opts.allowTopNavigation ?? true;
   if (typeof window === "undefined") {
     return { ok: false, method: "blocked" };
   }
 
-  // 1. window.open — preferred because it always targets the top-level
-  //    browsing context when the gesture is honored.
-  try {
-    const w = window.open(url, "_blank", "noopener,noreferrer");
-    if (w) {
-      track("external_open", { method: "window_open", context: ctx, url });
-      return { ok: true, method: "window_open" };
+  if (methods.includes("window_open")) {
+    try {
+      const w = window.open(url, "_blank", "noopener,noreferrer");
+      if (w) {
+        track("external_open", { method: "window_open", context: ctx, url });
+        return { ok: true, method: "window_open" };
+      }
+    } catch {
+      /* fall through */
     }
-  } catch {
-    /* fall through */
   }
 
-  // 2. Real anchor click.
-  try {
-    const a = document.createElement("a");
-    a.href = url;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    a.style.display = "none";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    track("external_open", { method: "anchor", context: ctx, url });
-    return { ok: true, method: "anchor" };
-  } catch {
-    /* fall through */
+  if (methods.includes("anchor")) {
+    try {
+      const a = document.createElement("a");
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      track("external_open", { method: "anchor", context: ctx, url });
+      return { ok: true, method: "anchor" };
+    } catch {
+      /* fall through */
+    }
   }
 
-  // 3. Top-level navigation (cross-origin safe — wrapped in try/catch).
-  try {
-    (window.top ?? window).location.href = url;
-    track("external_open", { method: "window_top", context: ctx, url });
-    return { ok: true, method: "window_top" };
-  } catch {
-    /* fall through */
+  if (allowTopNavigation && methods.includes("window_top")) {
+    try {
+      (window.top ?? window).location.href = url;
+      track("external_open", { method: "window_top", context: ctx, url });
+      return { ok: true, method: "window_top" };
+    } catch {
+      /* fall through */
+    }
   }
 
   track("external_open_blocked", { context: ctx, url });
   return { ok: false, method: "blocked" };
 }
 
-/**
- * Build a WhatsApp share URL that works on both mobile and desktop without
- * loading web.whatsapp.com directly (which blocks iframing).
- */
-export function whatsappShareUrl(text: string): string {
-  return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+export function whatsappNativeUrl(text: string): string {
+  return `whatsapp://send?text=${encodeURIComponent(text)}`;
+}
+
+export function whatsappWaMeUrl(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+export function whatsappWebUrl(text: string): string {
+  return `https://web.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+}
+
+export function whatsappShareUrl(
+  text: string,
+  platform: WhatsAppPlatform = detectWhatsAppPlatform(),
+): string {
+  return platform === "desktop" ? whatsappWebUrl(text) : whatsappNativeUrl(text);
+}
+
+async function tryNavigatorShare(
+  text: string,
+  opts: { context: string; title?: string; files?: File[]; platform: WhatsAppPlatform },
+): Promise<OpenExternalResult> {
+  if (typeof navigator === "undefined" || !navigator.share) {
+    return { ok: false, method: "blocked" };
+  }
+  const nav = navigator as Navigator & {
+    canShare?: (data: { files?: File[] }) => boolean;
+    share?: (data: ShareData & { files?: File[] }) => Promise<void>;
+  };
+  const files = opts.files?.length && nav.canShare?.({ files: opts.files }) ? opts.files : undefined;
+  try {
+    await nav.share({ title: opts.title ?? "ILWIR share", text, ...(files ? { files } : {}) });
+    track("whatsapp_share_flow", {
+      stage: "opened",
+      method: "navigator_share",
+      context: opts.context,
+      platform: opts.platform,
+      hadFiles: !!files,
+    });
+    return { ok: true, method: "navigator_share" };
+  } catch {
+    track("whatsapp_share_flow", {
+      stage: "fallback_failed",
+      method: "navigator_share",
+      context: opts.context,
+      platform: opts.platform,
+      hadFiles: !!files,
+    });
+    return { ok: false, method: "blocked" };
+  }
 }
 
 /**
- * Open a WhatsApp share URL, showing a manual copy/paste toast if every
- * open strategy is blocked (e.g. inside a sandboxed preview iframe where
- * WhatsApp refuses to load).
+ * Launch WhatsApp externally only. Mobile tries the native app protocol first,
+ * then wa.me, then the OS share sheet. Desktop opens WhatsApp Web in a new tab.
+ * It intentionally disables window.top navigation so WhatsApp can never replace
+ * or render inside the in-app preview/webview/modal container.
  */
-export function openWhatsAppShare(
+export async function openWhatsAppShare(
   text: string,
-  opts: { context?: string } = {},
-): OpenExternalResult {
-  const url = whatsappShareUrl(text);
-  const result = openExternal(url, { context: opts.context ?? "whatsapp" });
-  if (!result.ok) {
-    try {
-      void navigator.clipboard?.writeText(url);
-    } catch {
-      /* ignore */
-    }
-    toast.error("WhatsApp couldn't open here", {
-      description: "Link copied — paste it in a new tab to share.",
-      action: {
-        label: "Copy link",
-        onClick: () => {
-          try {
-            void navigator.clipboard?.writeText(url);
-          } catch {
-            /* ignore */
-          }
-        },
-      },
-      duration: 10_000,
+  opts: { context?: string; title?: string; files?: File[]; platform?: WhatsAppPlatform } = {},
+): Promise<OpenExternalResult> {
+  const context = opts.context ?? "whatsapp";
+  const platform = opts.platform ?? detectWhatsAppPlatform();
+  const hadFiles = !!opts.files?.length;
+  track("whatsapp_share_flow", { stage: "start", context, platform, hadFiles });
+
+  const attempt = (url: string, kind: string, methods?: LaunchMethod[]) => {
+    track("whatsapp_share_flow", { stage: "attempt", context, platform, kind, hadFiles });
+    const result = openExternal(url, {
+      context,
+      allowTopNavigation: false,
+      methods: methods ?? ["window_open", "anchor"],
     });
+    track("whatsapp_share_flow", {
+      stage: result.ok ? "opened" : "fallback",
+      context,
+      platform,
+      kind,
+      method: result.method,
+      hadFiles,
+    });
+    return result;
+  };
+
+  if (platform === "desktop") {
+    const desktopUrl = whatsappWebUrl(text);
+    const result = attempt(desktopUrl, "whatsapp_web", ["window_open", "anchor"]);
+    if (result.ok) return result;
+    const native = await tryNavigatorShare(text, { context, title: opts.title, files: opts.files, platform });
+    if (native.ok) return native;
+    return blockedWhatsAppFallback(text, desktopUrl, context, platform);
   }
-  return result;
+
+  const nativeResult = attempt(whatsappNativeUrl(text), "whatsapp_native", ["window_open"]);
+  if (nativeResult.ok) return nativeResult;
+
+  const fallbackUrl = whatsappWaMeUrl(text);
+  const waMeResult = attempt(fallbackUrl, "wa_me", ["window_open", "anchor"]);
+  if (waMeResult.ok) return waMeResult;
+
+  const nativeShare = await tryNavigatorShare(text, { context, title: opts.title, files: opts.files, platform });
+  if (nativeShare.ok) return nativeShare;
+
+  return blockedWhatsAppFallback(text, fallbackUrl, context, platform);
+}
+
+function blockedWhatsAppFallback(
+  text: string,
+  finalUrl: string,
+  context: string,
+  platform: WhatsAppPlatform,
+): OpenExternalResult {
+  const manualText = `${text}\n\n${finalUrl}`;
+  try {
+    void navigator.clipboard?.writeText(manualText);
+  } catch {
+    /* ignore */
+  }
+  track("whatsapp_share_flow", { stage: "blocked", context, platform, finalUrl });
+  toast.error("WhatsApp couldn't open here", {
+    description: `Copy/paste manually: ${finalUrl}`,
+    action: {
+      label: "Copy link",
+      onClick: () => {
+        try {
+          void navigator.clipboard?.writeText(manualText);
+        } catch {
+          /* ignore */
+        }
+      },
+    },
+    duration: 12_000,
+  });
+  return { ok: false, method: "blocked" };
 }

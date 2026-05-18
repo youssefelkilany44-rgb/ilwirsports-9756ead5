@@ -262,7 +262,14 @@ export function ShareSheet({
   const url = buildSessionUrl(session.id);
   const state = deriveState(session);
   const [crafting, setCrafting] = useState(false);
+  const [craftingStage, setCraftingStage] = useState<"preparing" | "opening">("preparing");
   const [previewOpen, setPreviewOpen] = useState(false);
+  const posterPromiseRef = useRef<Promise<Blob> | null>(null);
+
+  useEffect(() => {
+    posterPromiseRef.current = renderPoster(session, url, joinedCount);
+    posterPromiseRef.current.catch((e) => console.error("[share.poster.preload]", e));
+  }, [session, url, joinedCount]);
 
   const handleCalendar = () => {
     const tzid =
@@ -337,46 +344,25 @@ export function ShareSheet({
   };
 
   const handleWhatsApp = async () => {
+    setCraftingStage("preparing");
     setCrafting(true);
     try {
-      const blob = await renderPoster(session, url, joinedCount);
+      const blob = await (posterPromiseRef.current ?? renderPoster(session, url, joinedCount));
       const file = new File([blob], `ilwir-${session.id}.png`, {
         type: "image/png",
       });
-      // Prefer native share with image (mobile)
-      const nav = navigator as Navigator & {
-        canShare?: (data: { files?: File[] }) => boolean;
-        share?: (data: ShareData & { files?: File[] }) => Promise<void>;
-      };
-      if (nav.canShare?.({ files: [file] }) && nav.share) {
-        const caption = buildWhatsAppCaption(session, url, { state,
-          isHost,
-          posterAttached: true,
-        });
-        await nav.share({
-          files: [file],
-          text: caption,
-          title: session.title,
-        });
+      const caption = buildWhatsAppCaption(session, url, { state,
+        isHost,
+        posterAttached: true,
+      });
+      setCraftingStage("opening");
+      const result = await openWhatsAppShare(caption, {
+        context: "share_sheet",
+        title: session.title,
+        files: [file],
+      });
+      if (result.ok) {
         toast.success(isHost ? "Host invite shared" : "Invite shared");
-      } else {
-        // Desktop fallback: download poster + open WhatsApp via the official
-        // api.whatsapp.com deep link (works on all platforms and isn't
-        // hard-framed like web.whatsapp.com).
-        const dlUrl = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = dlUrl;
-        a.download = `ilwir-${session.id}.png`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(dlUrl), 1000);
-        const caption = buildWhatsAppCaption(session, url, { state,
-          isHost,
-          posterAttached: true,
-        });
-        openWhatsAppShare(caption, { context: "share_sheet_desktop" });
-        toast.success("Poster saved", {
-          description: "Attach it in WhatsApp with the prepared caption.",
-        });
       }
     } catch (e) {
       // User cancelled the native share sheet — close overlay silently, no fallback.
@@ -392,8 +378,9 @@ export function ShareSheet({
         isHost,
         posterAttached: false,
       });
-      openWhatsAppShare(caption, { context: "share_sheet_text_fallback" });
-      toast.message("Opened WhatsApp", {
+      setCraftingStage("opening");
+      await openWhatsAppShare(caption, { context: "share_sheet_text_fallback", title: session.title });
+      toast.message("Opening WhatsApp…", {
         description: "Couldn't render poster — caption ready to send.",
       });
     } finally {
@@ -524,10 +511,12 @@ export function ShareSheet({
                 <Sparkles className="h-6 w-6" />
               </motion.div>
               <p className="mt-4 text-[15px] font-bold tracking-tight text-pearl">
-                Crafting your session invite…
+                {craftingStage === "opening" ? "Opening WhatsApp…" : "Preparing your ILWIR share ⚡"}
               </p>
               <p className="mt-1 text-[11.5px] text-mist">
-                Stadium lighting · emerald glow · gold accents
+                {craftingStage === "opening"
+                  ? "Handing off to your device"
+                  : "Poster · caption · session link · QR"}
               </p>
               <div className="mx-auto mt-4 h-[3px] w-40 overflow-hidden rounded-full bg-white/5">
                 <motion.div
