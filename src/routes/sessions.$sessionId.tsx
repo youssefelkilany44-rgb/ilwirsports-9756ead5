@@ -674,23 +674,13 @@ function SessionDetailPageInner() {
           {s.title}
         </h1>
         {isHost && (
-          <>
-            <button
-              onClick={() => setShowPrivacy(true)}
-              className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-pearl"
-              aria-label="Manage privacy"
-            >
-              <ShieldCheck className="h-4 w-4" />
-            </button>
-            <Link
-              to="/sessions_/$sessionId/scan"
-              params={{ sessionId }}
-              className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-emerald-glow"
-              aria-label="Open attendance scanner"
-            >
-              <ScanLine className="h-4 w-4" />
-            </Link>
-          </>
+          <button
+            onClick={() => setShowPrivacy(true)}
+            className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-pearl"
+            aria-label="Manage privacy"
+          >
+            <ShieldCheck className="h-4 w-4" />
+          </button>
         )}
       </header>
       <PrivacyManagerSheet
