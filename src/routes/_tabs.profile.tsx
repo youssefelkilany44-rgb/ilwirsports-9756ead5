@@ -579,6 +579,29 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
     return "Momentum is building. No rush, just presence.";
   }, [doneItems, totalItems, milestoneUnlocked]);
 
+  // Live "Next AI Surge unlocks in Xd Yh" countdown — days+hours, ticks
+  // every minute. Always renders the label; the button is disabled while
+  // `planLocked` is true, so users see exactly when the next plan opens.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const refreshCountdown = useMemo(() => {
+    const next = (data as any)?.nextRefreshAt as string | undefined;
+    if (!next) return null;
+    const t = Date.parse(next);
+    if (Number.isNaN(t)) return null;
+    const diff = t - now;
+    if (diff <= 0) return null;
+    const totalMins = Math.floor(diff / 60_000);
+    const days = Math.floor(totalMins / 1440);
+    const hrs = Math.floor((totalMins % 1440) / 60);
+    if (days > 0) return `${days}d ${hrs}h`;
+    const mins = totalMins % 60;
+    return hrs >= 1 ? `${hrs}h ${mins}m` : `${mins}m`;
+  }, [data, now]);
+
   const onMissionClick = (
     e: React.MouseEvent<HTMLButtonElement>,
     category: "sport" | "deen",
