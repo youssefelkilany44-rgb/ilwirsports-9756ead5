@@ -21,7 +21,10 @@ import {
   type RewardsIntelligence,
 } from "@/lib/rewards-intelligence.functions";
 import { haptic } from "@/lib/haptics";
+import { track, trackOnce } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
+
+const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100];
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, {
@@ -104,6 +107,28 @@ export const RewardsIntelligencePanel = memo(function RewardsIntelligencePanel()
     }
     lastStatus.current = s;
   }, [data?.momentum.status]);
+
+  // Analytics: streak milestones + positive XP delta (once/day).
+  useEffect(() => {
+    if (!data) return;
+    const { streakDays, deltaPct, last7Xp } = data.momentum;
+    for (const m of STREAK_MILESTONES) {
+      if (streakDays >= m) {
+        trackOnce(`rewards_streak_hit:${m}`, "rewards_streak_hit", {
+          milestone: m,
+          streak: streakDays,
+        });
+      }
+    }
+    if (deltaPct > 0 && last7Xp > 0) {
+      const dayKey = new Date().toISOString().slice(0, 10);
+      trackOnce(
+        `rewards_xp_gain:${dayKey}`,
+        "rewards_xp_gain",
+        { deltaPct, last7Xp, prev7Xp: data.momentum.prev7Xp },
+      );
+    }
+  }, [data]);
 
   if (isLoading) {
     return <IntelligenceSkeleton />;
@@ -441,7 +466,21 @@ function TimelineCard({
               >
                 {icon}
               </div>
-              <div className="min-w-0 flex-1 rounded-2xl border border-border/60 bg-background/40 px-3 py-2">
+              <button
+                type="button"
+                onClick={() => {
+                  haptic(8);
+                  track("rewards_timeline_tap", {
+                    code: e.code,
+                    kind: e.kind,
+                    level: e.level,
+                  });
+                  const el = document.getElementById(`history-${e.code}`);
+                  if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+                className="min-w-0 flex-1 rounded-2xl border border-border/60 bg-background/40 px-3 py-2 text-left transition hover:border-emerald-core/40 hover:bg-background/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-core/60"
+                aria-label={`Open history for ${e.code}`}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate font-display text-sm font-bold text-pearl">
                     {e.percent}% · {e.label}
@@ -465,7 +504,7 @@ function TimelineCard({
                     </span>
                   )}
                 </p>
-              </div>
+              </button>
             </li>
           );
         })}

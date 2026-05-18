@@ -15,6 +15,7 @@ import { EtaToastSettings } from "@/components/rewards/EtaToastSettings";
 import { MotionPreferenceSettings } from "@/components/settings/MotionPreferenceSettings";
 import { RewardsIntelligencePanel } from "@/components/rewards/RewardsIntelligencePanel";
 import { haptic, milestoneHaptic } from "@/lib/haptics";
+import { track, trackOnce } from "@/lib/analytics";
 
 
 function useNowTick(intervalMs = 30_000): [number, () => void] {
@@ -92,6 +93,20 @@ function RewardsPage() {
       setAnnouncement(`${newlyExpired.length} rewards just expired: ${newlyExpired.join(", ")}.`);
     }
   }, [data, now]);
+
+  // Fire once-per-browser unlock_view for each unlocked reward code.
+  useEffect(() => {
+    const items: any[] = data?.rewards ?? [];
+    for (const r of items) {
+      if (r.unlocked && !r.expired) {
+        trackOnce(`rewards_unlock_view:${r.code}`, "rewards_unlock_view", {
+          code: r.code,
+          percent: r.percent,
+          level: r.level,
+        });
+      }
+    }
+  }, [data]);
 
   const reducedMotion = useReducedMotion();
   const [highlightCode, setHighlightCode] = useState<string | null>(null);
@@ -257,9 +272,11 @@ function RewardRow({ reward, now, onJump }: { reward: { code: string; percent: n
     try {
       await navigator.clipboard.writeText(reward.code);
       milestoneHaptic([8, 30, 14, 30, 18]);
+      track("rewards_coupon_redeem", { code: reward.code, percent: reward.percent, level: reward.level });
       toast.success(`${reward.code} copied to clipboard`);
     } catch {
       haptic([20, 40, 20]);
+      track("rewards_coupon_redeem_failed", { code: reward.code });
       toast.error("Could not copy");
     }
   };
