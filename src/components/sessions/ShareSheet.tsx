@@ -1119,8 +1119,8 @@ function SharePreviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] w-[calc(100vw-1rem)] max-w-3xl gap-3 overflow-y-auto p-4 sm:w-full sm:gap-4 sm:p-6">
-        <DialogHeader className="pr-8">
+      <DialogContent className="max-h-[92vh] w-[calc(100vw-1rem)] max-w-3xl gap-4 overflow-y-auto p-5 sm:gap-5 sm:p-7">
+        <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
             <Eye className="h-4 w-4 text-emerald" /> Share preview
           </DialogTitle>
@@ -1131,16 +1131,16 @@ function SharePreviewDialog({
         </DialogHeader>
 
         {/* State selector */}
-        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+        <div className="flex flex-wrap items-center gap-2.5 text-[11px]">
           <span className="font-semibold uppercase tracking-[0.18em] text-mist">
             Preview as
           </span>
-          <div className="flex flex-wrap gap-1 rounded-full border border-[var(--hairline-soft)] bg-card/60 p-1">
+          <div className="flex flex-wrap gap-1.5 rounded-full border border-[var(--hairline-soft)] bg-card/60 p-1.5">
             {states.map((s) => (
               <button
                 key={s}
                 onClick={() => setPreviewState(s)}
-                className={`rounded-full px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] transition-colors ${
+                className={`rounded-full px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] transition-colors ${
                   previewState === s
                     ? "bg-emerald/15 text-emerald"
                     : "text-mist hover:text-pearl"
@@ -1153,15 +1153,15 @@ function SharePreviewDialog({
         </div>
 
         {/* Deep link */}
-        <section className="space-y-1.5">
+        <section className="space-y-2">
           <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-mist">
             Deep link
           </h3>
-          <div className="flex min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-[var(--hairline-soft)] bg-card/60 px-3 py-2">
+          <div className="flex min-w-0 items-center gap-2.5 overflow-hidden rounded-xl border border-[var(--hairline-soft)] bg-card/60 px-3.5 py-2.5">
             <code className="min-w-0 flex-1 truncate text-xs text-pearl">{url}</code>
             <button
               onClick={() => handleCopyText("copy", url)}
-              className="shrink-0 rounded-md border border-[var(--hairline-soft)] px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-mist hover:text-pearl"
+              className="shrink-0 rounded-md border border-[var(--hairline-soft)] px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-mist hover:text-pearl"
             >
               Copy
             </button>
@@ -1169,7 +1169,7 @@ function SharePreviewDialog({
         </section>
 
         {/* Copy + WhatsApp captions */}
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-3 sm:gap-5 md:grid-cols-2">
           <PreviewBlock
             title="Copy message"
             text={copyText}
@@ -1192,7 +1192,7 @@ function SharePreviewDialog({
         </div>
 
         {/* Poster preview */}
-        <section className="space-y-2">
+        <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-mist">
               Luxury poster preview
@@ -1200,13 +1200,13 @@ function SharePreviewDialog({
             {posterUrl && (
               <button
                 onClick={downloadPoster}
-                className="rounded-md border border-emerald/40 bg-emerald/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald hover:bg-emerald/15"
+                className="rounded-md border border-emerald/40 bg-emerald/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald hover:bg-emerald/15"
               >
                 Download .png
               </button>
             )}
           </div>
-          <div className="grid place-items-center overflow-hidden rounded-2xl border border-[var(--hairline-soft)] bg-black/40 p-3">
+          <div className="grid place-items-center overflow-hidden rounded-2xl border border-[var(--hairline-soft)] bg-black/40 p-4">
             {rendering && (
               <div className="flex items-center gap-2 py-12 text-sm text-mist">
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1217,7 +1217,7 @@ function SharePreviewDialog({
               <img
                 src={posterUrl}
                 alt="Session poster preview"
-                className="max-h-[60vh] w-auto rounded-xl"
+                className="max-h-[55vh] w-auto rounded-xl"
               />
             )}
             {!posterUrl && !rendering && (
@@ -1246,14 +1246,14 @@ function PreviewBlock({
   footer?: string;
 }) {
   return (
-    <section className="space-y-1.5">
+    <section className="space-y-2">
       <div className="flex items-center justify-between">
         <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-mist">
           {title}
         </h3>
         <button
           onClick={onCopy}
-          className="inline-flex items-center gap-1 rounded-md border border-[var(--hairline-soft)] px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-mist hover:text-pearl"
+          className="inline-flex items-center gap-1 rounded-md border border-[var(--hairline-soft)] px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-mist hover:text-pearl"
         >
           {copied ? (
             <>
@@ -1266,7 +1266,7 @@ function PreviewBlock({
           )}
         </button>
       </div>
-      <pre className="max-h-72 w-full overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[var(--hairline-soft)] bg-card/60 p-3 text-[12px] leading-relaxed text-pearl">
+      <pre className="max-h-72 w-full overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[var(--hairline-soft)] bg-card/60 p-3.5 text-[12px] leading-relaxed text-pearl">
         {text}
       </pre>
       {footer && <p className="text-[10.5px] text-mist">{footer}</p>}
