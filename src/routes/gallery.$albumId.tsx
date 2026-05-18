@@ -152,6 +152,7 @@ function AlbumPage() {
       });
     } finally {
       setUploading(false);
+      setCaptureKind(null);
     }
   };
 
