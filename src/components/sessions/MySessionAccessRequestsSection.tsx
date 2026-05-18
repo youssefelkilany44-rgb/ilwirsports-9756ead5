@@ -258,16 +258,63 @@ export function MySessionAccessRequestsSection({
           My access requests
         </h3>
       </div>
-      <ul className="space-y-2">
-        {rows.map((r) => {
-          const meta = STATUS_META[r.status];
-          const Icon = meta.Icon;
-          const isCurrent = r.session_id === currentSessionId;
-          return (
-            <li
-              key={r.id}
-              className="rounded-2xl border border-border bg-card px-3 py-2.5"
-            >
+      <AccessRequestsVirtualList rows={rows} currentSessionId={currentSessionId} />
+    </section>
+  );
+}
+
+/**
+ * Window-virtualized access-requests list. Only the rows in view (plus a
+ * small overscan) render — keeps scrolling smooth on slower devices when
+ * the user has many historical requests.
+ */
+function AccessRequestsVirtualList({
+  rows,
+  currentSessionId,
+}: {
+  rows: Row[];
+  currentSessionId?: string;
+}) {
+  const parentRef = useRef<HTMLDivElement | null>(null);
+  const virtualizer = useWindowVirtualizer({
+    count: rows.length,
+    estimateSize: () => 110, // px — typical access-request row incl. spacing
+    overscan: 4,
+    scrollMargin: parentRef.current?.offsetTop ?? 0,
+    measureElement: (el) => el.getBoundingClientRect().height,
+  });
+
+  const items = virtualizer.getVirtualItems();
+  const totalSize = virtualizer.getTotalSize();
+  const scrollMargin = virtualizer.options.scrollMargin;
+
+  return (
+    <div
+      ref={parentRef}
+      className="relative"
+      style={{ height: totalSize }}
+      data-access-requests-virtual-list
+      aria-label={`${rows.length} access requests`}
+    >
+      {items.map((vi) => {
+        const r = rows[vi.index];
+        if (!r) return null;
+        const meta = STATUS_META[r.status];
+        const Icon = meta.Icon;
+        const isCurrent = r.session_id === currentSessionId;
+        return (
+          <div
+            key={r.id}
+            data-index={vi.index}
+            ref={virtualizer.measureElement}
+            className="absolute inset-x-0 pb-2"
+            style={{
+              transform: `translateY(${vi.start - scrollMargin}px)`,
+              contentVisibility: "auto",
+              containIntrinsicSize: "110px",
+            }}
+          >
+            <div className="rounded-2xl border border-border bg-card px-3 py-2.5">
               <div className="flex items-start gap-3">
                 <div
                   className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${meta.cls}`}
@@ -309,10 +356,10 @@ export function MySessionAccessRequestsSection({
                   {meta.label}
                 </span>
               </div>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
