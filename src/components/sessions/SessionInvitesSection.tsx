@@ -22,6 +22,11 @@ import {
   Search,
   ArrowUpDown,
   X as XIcon,
+  Info,
+  Flame,
+  TrendingUp,
+  EyeOff,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -262,6 +267,35 @@ function formatCountdown(ms: number) {
   return `${m}m`;
 }
 
+/* ───────────────────────── Smart guidance helper banner ───────────────────────── */
+
+const HELPER_TIPS: Array<{ icon: string; text: string }> = [
+  { icon: "⚡", text: "Share your invite on WhatsApp to fill sessions faster." },
+  { icon: "📡", text: "Live links help track who joined through your community." },
+  { icon: "🛡️", text: "Revoked links instantly deactivate old QR access." },
+  { icon: "🤝", text: "Every join through your invite builds ILWIR brotherhood." },
+  { icon: "👑", text: "Hosts with strong communities unlock premium reputation." },
+  { icon: "🎯", text: "Refresh an expired link to keep the access circle alive." },
+];
+
+function useRotatingTip(intervalMs = 5200) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setI((x) => (x + 1) % HELPER_TIPS.length), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return HELPER_TIPS[i];
+}
+
+function communityLine(usedCount: number, isActive: boolean): string | null {
+  if (!isActive && usedCount === 0) return null;
+  if (usedCount === 0) return "Waiting for your first brother to join.";
+  if (usedCount === 1) return "1 player joined through this invite.";
+  if (usedCount < 5) return `${usedCount} players joined through this invite.`;
+  if (usedCount < 10) return `${usedCount} brothers joined — your invite is helping grow the community.`;
+  return `${usedCount} joins · Brotherhood expanding ⚡`;
+}
+
 /* ───────────────────────── Component ───────────────────────── */
 
 export function SessionInvitesSection({
@@ -278,6 +312,7 @@ export function SessionInvitesSection({
   const createFn = useServerFn(createSessionInvite);
   const revokeFn = useServerFn(revokeSessionInvite);
   const now = useNow(30_000);
+  const tip = useRotatingTip();
 
   const { data: invites = [], isLoading, refetch } = useQuery({
     queryKey: ["session-invites", sessionId],
@@ -459,14 +494,22 @@ export function SessionInvitesSection({
       copy_variant: copyVariant,
       copy_variant_index: copyVariantIndex,
     });
+    const invForToast = (list as any[]).find((x) => x.id === inviteId);
+    const joins = invForToast?.used_count ?? 0;
+    const perfDesc =
+      joins >= 5
+        ? `${joins} players already joined through this invite — performing well ⚡`
+        : joins > 0
+          ? `${joins} player${joins === 1 ? "" : "s"} joined through this invite`
+          : "Brotherhood is one share closer.";
     if (result.method === "desktop-web-fallback") {
-      toast.success("WhatsApp Web opened — attach the saved invite image");
+      toast.success("WhatsApp Web opened", { description: `Attach the saved invite image. ${perfDesc}` });
     } else if (result.method === "mobile-download-fallback") {
-      toast.success("Invite image downloaded — attach it in WhatsApp");
+      toast.success("Invite image downloaded", { description: `Attach it in WhatsApp. ${perfDesc}` });
     } else if (result.method === "web-share-image") {
-      toast.success("Shared with image");
+      toast.success("Shared with image", { description: perfDesc });
     } else if (result.method === "web-share-text") {
-      toast.success("WhatsApp opened with caption");
+      toast.success("WhatsApp opened with caption", { description: perfDesc });
     }
   }
 
@@ -764,14 +807,35 @@ export function SessionInvitesSection({
         </motion.button>
       </div>
 
+      {/* Smart guidance helper banner */}
+      <div className="mb-3 overflow-hidden rounded-2xl border border-emerald-core/25 bg-gradient-to-r from-emerald-core/10 via-card/60 to-gold/5 px-3 py-2 backdrop-blur">
+        <div className="flex items-center gap-2">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-core/15 text-[12px] ring-1 ring-emerald-core/30">
+            {tip.icon}
+          </span>
+          <AnimatePresence mode="wait">
+            <motion.p
+              key={tip.text}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.35 }}
+              className="min-w-0 flex-1 truncate text-[11px] font-medium text-pearl/90"
+            >
+              {tip.text}
+            </motion.p>
+          </AnimatePresence>
+        </div>
+      </div>
+
       {/* Analytics strip */}
       {stats.total > 0 && (
         <div className="mb-3 grid grid-cols-5 gap-1.5">
-          <Stat label="Active" value={stats.active} tone="emerald" pulse={stats.active > 0} />
-          <Stat label="Used" value={stats.used} tone="gold" />
-          <Stat label="Joins" value={stats.joins} tone="gold" />
-          <Stat label="Expired" value={stats.expired} tone="mist" />
-          <Stat label="Revoked" value={stats.revoked} tone="rose" />
+          <Stat label="Active" value={stats.active} tone="emerald" pulse={stats.active > 0} tip="Invite links currently usable." />
+          <Stat label="Used" value={stats.used} tone="gold" tip="Links redeemed at least once." />
+          <Stat label="Joins" value={stats.joins} tone="gold" tip="Players who joined using your invites." />
+          <Stat label="Expired" value={stats.expired} tone="mist" tip="Invite validity ended automatically." />
+          <Stat label="Revoked" value={stats.revoked} tone="rose" tip="Manually disabled by host." />
         </div>
       )}
 
@@ -963,7 +1027,7 @@ export function SessionInvitesSection({
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <p className="truncate text-[12.5px] font-bold text-pearl">
                           {isLink
                             ? `Link · ${String(inv.token).slice(0, 10)}…`
@@ -972,10 +1036,27 @@ export function SessionInvitesSection({
                               "Invited player"}
                         </p>
                         <StateBadge state={state} expiringSoon={expiringSoon} />
+                        {isActive && (inv.used_count ?? 0) >= 5 && (
+                          <PerfChip tone="rose" icon={Flame} label="Hot" tip="5+ joins through this invite." />
+                        )}
+                        {isActive && (inv.used_count ?? 0) >= 2 && (inv.used_count ?? 0) < 5 && (
+                          <PerfChip tone="gold" icon={TrendingUp} label="Trending" tip="Multiple joins recently." />
+                        )}
+                        {isActive && (() => {
+                          const cap = session?.capacity ?? null;
+                          const jc = session?.joined_count ?? null;
+                          const sl = cap != null && jc != null ? Math.max(0, cap - jc) : null;
+                          return sl != null && sl > 0 && sl <= 2 ? (
+                            <PerfChip tone="emerald" icon={Zap} label={`Last ${sl}`} tip="Almost no spots left in this session." />
+                          ) : null;
+                        })()}
+                        {!isLink && (
+                          <PerfChip tone="mist" icon={EyeOff} label="Private" tip="Direct invite to a specific player." />
+                        )}
                       </div>
 
                       <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] uppercase tracking-[0.14em] text-mist">
-                        <span className="inline-flex items-center gap-1">
+                        <span className="inline-flex items-center gap-1" title="Players who joined using this invite">
                           <Activity className="h-2.5 w-2.5" />
                           {inv.used_count ?? 0} join{(inv.used_count ?? 0) === 1 ? "" : "s"}
                         </span>
@@ -984,6 +1065,7 @@ export function SessionInvitesSection({
                             className={`inline-flex items-center gap-1 ${
                               expiringSoon ? "text-gold" : ""
                             }`}
+                            title="Time remaining before this invite expires"
                           >
                             <Clock className="h-2.5 w-2.5" />
                             {expMs > 0 ? formatCountdown(expMs) : "expired"}
@@ -993,6 +1075,16 @@ export function SessionInvitesSection({
                           <span className="text-emerald-glow/80">No expiry</span>
                         )}
                       </div>
+
+                      {(() => {
+                        const line = communityLine(inv.used_count ?? 0, isActive);
+                        if (!line) return null;
+                        return (
+                          <p className="mt-1.5 text-[10.5px] font-medium text-emerald-glow/80">
+                            {line}
+                          </p>
+                        );
+                      })()}
                     </div>
 
                     {isLink && inv.token && (
@@ -1101,11 +1193,13 @@ function Stat({
   value,
   tone,
   pulse,
+  tip,
 }: {
   label: string;
   value: number;
   tone: "emerald" | "gold" | "mist" | "rose";
   pulse?: boolean;
+  tip?: string;
 }) {
   const color =
     tone === "emerald"
@@ -1117,7 +1211,9 @@ function Stat({
           : "text-mist border-border bg-card";
   return (
     <div
-      className={`relative overflow-hidden rounded-xl border px-2 py-1.5 text-center ${color}`}
+      title={tip}
+      aria-label={tip ? `${label}: ${tip}` : label}
+      className={`group relative overflow-hidden rounded-xl border px-2 py-1.5 text-center ${color}`}
     >
       {pulse && (
         <motion.div
@@ -1128,8 +1224,9 @@ function Stat({
         />
       )}
       <p className="relative text-[14px] font-black leading-none">{value}</p>
-      <p className="relative mt-0.5 text-[8.5px] font-bold uppercase tracking-[0.2em] opacity-80">
+      <p className="relative mt-0.5 flex items-center justify-center gap-0.5 text-[8.5px] font-bold uppercase tracking-[0.2em] opacity-80">
         {label}
+        {tip && <Info className="h-2 w-2 opacity-60" aria-hidden="true" />}
       </p>
     </div>
   );
@@ -1204,5 +1301,36 @@ function ActionBtn({
       {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Icon className="h-3 w-3" />}
       <span className="hidden xs:inline sm:inline">{label}</span>
     </motion.button>
+  );
+}
+
+function PerfChip({
+  tone,
+  icon: Icon,
+  label,
+  tip,
+}: {
+  tone: "emerald" | "gold" | "rose" | "mist";
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  tip?: string;
+}) {
+  const cls =
+    tone === "emerald"
+      ? "border-emerald-core/40 bg-emerald-core/15 text-emerald-glow shadow-[0_0_10px_-4px_rgba(16,185,129,0.7)]"
+      : tone === "gold"
+        ? "border-gold/40 bg-gold/15 text-gold"
+        : tone === "rose"
+          ? "border-rose-400/40 bg-rose-400/15 text-rose-300"
+          : "border-border bg-card text-mist";
+  return (
+    <span
+      title={tip}
+      aria-label={tip ? `${label}: ${tip}` : label}
+      className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-[0.18em] ${cls}`}
+    >
+      <Icon className="h-2.5 w-2.5" />
+      {label}
+    </span>
   );
 }
