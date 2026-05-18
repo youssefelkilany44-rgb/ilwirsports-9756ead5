@@ -37,7 +37,7 @@ describe("record_player_share — gen_random_bytes is schema-qualified", () => {
       /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.record_player_share[\s\S]*?AS\s+(\$[a-zA-Z_]*\$)([\s\S]*?)\1/i,
     );
     expect(match, `Could not parse record_player_share body in ${latest.file}`).toBeTruthy();
-    const body = match![1];
+    const body = match![2];
 
     expect(body).toMatch(/extensions\.gen_random_bytes\s*\(/);
 
