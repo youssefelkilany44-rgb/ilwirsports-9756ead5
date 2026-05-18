@@ -2,7 +2,7 @@ import { Sparkles, MapPin, Clock, CalendarDays } from "lucide-react";
 import type { DiscoverySession } from "@/lib/discovery";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { factBadges, type SessionFacts } from "@/lib/recommendation-text";
-import { useHorizontalDragScroll } from "@/hooks/use-horizontal-drag-scroll";
+import { ScrollableRail } from "@/components/home/ScrollableRail";
 
 export type AiPick = { sessionId: string; reason: string; facts?: SessionFacts };
 

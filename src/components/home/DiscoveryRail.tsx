@@ -2,8 +2,8 @@ import { motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import type { Rail, RailTone } from "@/lib/discovery";
 import { SmartSessionCard } from "@/components/home/SmartSessionCard";
+import { ScrollableRail } from "@/components/home/ScrollableRail";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
-import { useHorizontalDragScroll } from "@/hooks/use-horizontal-drag-scroll";
 
 const TONE: Record<RailTone, { eyebrow: string; chip: string; bar: string }> = {
   urgent: {
