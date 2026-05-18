@@ -9,6 +9,7 @@
  */
 
 import QRCode from "qrcode";
+import { openExternal, whatsappShareUrl } from "@/lib/external-open";
 
 export type InviteImageInput = {
   // Core
@@ -915,14 +916,12 @@ export async function shareInviteToWhatsApp(
     }
   }
 
-  const encoded = encodeURIComponent(fullText);
+  const wa = whatsappShareUrl(fullText);
   if (isDesktop()) {
-    const wa = `https://web.whatsapp.com/send?text=${encoded}`;
-    window.open(wa, "_blank", "noopener,noreferrer");
+    openExternal(wa);
     return { method: "desktop-web-fallback", hadImage: downloaded };
   }
-  const wa = `https://wa.me/?text=${encoded}`;
-  window.open(wa, "_blank", "noopener,noreferrer");
+  openExternal(wa);
   return {
     method: downloaded ? "mobile-download-fallback" : "web-share-text",
     hadImage: downloaded,

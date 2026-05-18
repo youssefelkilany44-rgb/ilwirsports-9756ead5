@@ -2,6 +2,7 @@ import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { openExternal, whatsappShareUrl } from "@/lib/external-open";
 import {
   ArrowLeft,
   Users,
@@ -893,8 +894,7 @@ function People({ data }: { data: any }) {
   }
 
   function confirmWhatsApp() {
-    const url = `https://wa.me/?text=${encodeURIComponent(buildExportText())}`;
-    window.open(url, "_blank", "noopener,noreferrer");
+    openExternal(whatsappShareUrl(buildExportText()));
     setPreviewOpen(false);
   }
 
