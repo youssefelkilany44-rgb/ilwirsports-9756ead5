@@ -482,70 +482,98 @@ async function renderPoster(
     }
   }
 
-  /* ── Info rows — always render every required field ──────────────── */
-  const rowY = cardY + 580;
-  const rowH = 64;
-  drawInfoRow(g, "📅", `${when.day} • ${when.date}`, cardX + 44, rowY + rowH * 0, palette);
-  drawInfoRow(g, "🕒", when.time, cardX + 44, rowY + rowH * 1, palette);
-  // Venue: name (truncated to fit) on top, address wrapped to 2 lines below.
-  const venueMaxW = cardW - 88 - 60; // minus icon column
-  drawInfoRow(g, "📍", fitText(g, venueLine, venueMaxW, 32, "500 32px 'Space Grotesk', sans-serif"), cardX + 44, rowY + rowH * 2, palette);
+  /* ── STRICT RESPONSIVE GRID — reserved bottom safe zone ─────────────
+   * Bottom reservation (measured up from card bottom edge):
+   *   sponsors band        ~26px   → y = cardY+cardH-22
+   *   pillar strip         52px    → top = bottom-22 - 20 - 52
+   *   CTA pill             70px    → bottom = pillars.top - 20
+   *   QR + host row        290px   → bottom = CTA.top - 28
+   * Content zone ends 20px above this row to prevent any overlap.
+   */
+  const sponsorBaseline = cardY + cardH - 22;
+  const pillarH = 52;
+  const pillarY = sponsorBaseline - 20 - pillarH;       // top of pillar strip
+  const ctaH = 70;
+  const ctaY = pillarY - 20 - ctaH;                     // top of CTA
+  const ctaW = cardW - 88;
+  const ctaCX = cardX + 44;
+  const qrPad = 26;
+  const qrSize = 200;
+  const labelBand = 38;
+  const panelW = qrSize + qrPad * 2;                    // 252
+  const panelH = qrSize + qrPad * 2 + labelBand;        // 290
+  const panelX = cardX + cardW - 44 - panelW;
+  const panelY = ctaY - 28 - panelH;                    // bottomTop
+  const bottomTop = panelY;
+  const qrX = panelX + qrPad;
+  const qrY = panelY + qrPad;
+  // Safe ceiling for info content — nothing may render below this y.
+  const contentMaxY = bottomTop - 28;
+
+  /* ── Info rows — compact, every field, fits inside contentMaxY ─────── */
+  const iconCol = 60;
+  const rowH = 52;
+  let rowY = cardY + 600;
+  // Combined date + time row (saves vertical space)
+  drawInfoRow(g, "📅", `${when.day} • ${when.date} · ${when.time}`, cardX + 44, rowY, palette);
+  rowY += rowH;
+  // Venue: name fits to width, optional address wraps under (max 1 line, small)
+  const venueMaxW = cardW - 88 - iconCol;
+  drawInfoRow(
+    g,
+    "📍",
+    fitText(g, venueLine, venueMaxW, 32, "500 32px 'Space Grotesk', sans-serif"),
+    cardX + 44,
+    rowY,
+    palette,
+  );
   if (venueName && venueAddr && venueAddr !== venueName) {
     g.fillStyle = "rgba(255,255,255,0.55)";
-    g.font = "500 20px 'Space Grotesk', sans-serif";
-    // Wrap address to 2 short lines so long addresses don't overflow.
-    wrapText(g, venueAddr, cardX + 104, rowY + rowH * 2 + 26, venueMaxW, 24, 2);
+    g.font = "500 18px 'Space Grotesk', sans-serif";
+    g.fillText(
+      fitText(g, venueAddr, venueMaxW, 18, "500 18px 'Space Grotesk', sans-serif"),
+      cardX + 44 + iconCol,
+      rowY + 24,
+    );
+    rowY += 18;
   }
+  rowY += rowH;
+  // Capacity + skill on one line (truncated to fit) — premium balance
+  const capText = capacity > 0
+    ? `${slotsLeft} slots left • ${joinedCount}/${capacity}`
+    : "Open session";
+  const skillText = skill ? `${capitalize(skill)} skill` : "All levels";
+  const combined = `${capText}  ·  ${skillText}`;
   drawInfoRow(
     g,
     "👥",
-    capacity > 0
-      ? `${slotsLeft} slots left • ${joinedCount}/${capacity}`
-      : "Open session",
+    fitText(g, combined, cardW - 88 - iconCol, 30, "500 30px 'Space Grotesk', sans-serif"),
     cardX + 44,
-    rowY + rowH * 3 + 20,
+    rowY,
     palette,
   );
-  drawInfoRow(
-    g,
-    "⚡",
-    skill ? `${capitalize(skill)} skill` : "All levels welcome",
-    cardX + 44,
-    rowY + rowH * 4 + 20,
-    palette,
-  );
-  // Photographer note is included in WhatsApp caption; omitted on poster to
-  // protect the bottom QR/CTA safe zone.
+  rowY += rowH;
+  // Hard guard — if anything pushed past the safe zone, log a no-op (poster
+  // dimensions are deterministic so this is defensive only).
+  if (rowY > contentMaxY) {
+    // eslint-disable-next-line no-console
+    console.warn("[ShareSheet] info zone exceeded safe ceiling", rowY, contentMaxY);
+  }
 
-  /* ── Bottom composition — strict zones, QR in its own glass-metal card ──
-   * Layout (bottom 420px of card):
-   *   ┌─ HOSTED BY block (left, reflows)   ┌── QR GLASS CARD ──┐ ┐
-   *   │  host name / branded link          │   white quiet     │ │
-   *   │                                    │   zone + QR       │ │
-   *   │                                    │   SCAN TO JOIN    │ │
-   *   ├─ JOIN THE SESSION (full-width pill) ──────────────────── ┤
-   *   ├─ pillars (centered) ──────────────────────────────────── ┤
-   *   └─ POWERED BY · sponsors (centered, tiny) ─────────────── ─┘
+  /* ── Bottom composition — strict zones, QR isolated in its own card ──
+   *   ┌─ HOSTED BY (left, reflows under hostMaxW) ┐  ┌── QR PANEL ──┐
+   *   │  host name / branded link                 │  │ quiet zone   │
+   *   │                                           │  │ + QR + label │
+   *   ├─ JOIN THE SESSION (full-width pill) ──────┤  └──────────────┘
+   *   ├─ pillars (5 chips, evenly spaced) ────────────────────────────
+   *   └─ POWERED BY · sponsors (centered, tiny) ──────────────────── ─
    */
-  const bottomTop = cardY + cardH - 420;
-
-  // QR glass-metal panel — dedicated zone with quiet margin & gold corners
-  const qrPad = 26;            // inner padding around QR (quiet zone)
-  const qrSize = 200;          // QR module size
-  const labelBand = 38;        // "SCAN TO JOIN" band height inside panel
-  const panelW = qrSize + qrPad * 2;
-  const panelH = qrSize + qrPad * 2 + labelBand;
-  const panelX = cardX + cardW - 44 - panelW;
-  const panelY = bottomTop;
-  const qrX = panelX + qrPad;
-  const qrY = panelY + qrPad;
 
   // Subtle hairline separator above bottom block
   g.fillStyle = hexA(palette.accent, 0.18);
   g.fillRect(cardX + 44, bottomTop - 24, cardW - 88, 1);
 
-  // ── QR glass-metal card ────────────────────────────────────────────
-  // Outer gold edge halo
+  // ── QR glass-metal card (drawn FIRST so host text can clip around it) ─
   g.save();
   roundRect(g, panelX - 3, panelY - 3, panelW + 6, panelH + 6, 28);
   const panelEdge = g.createLinearGradient(panelX, panelY, panelX + panelW, panelY + panelH);
@@ -558,7 +586,6 @@ async function renderPoster(
   g.fill();
   g.shadowBlur = 0;
   g.restore();
-  // Glass body
   roundRect(g, panelX, panelY, panelW, panelH, 26);
   const panelBg = g.createLinearGradient(panelX, panelY, panelX, panelY + panelH);
   panelBg.addColorStop(0, "rgba(255,255,255,0.97)");
@@ -569,9 +596,7 @@ async function renderPoster(
   roundRect(g, qrX - 8, qrY - 8, qrSize + 16, qrSize + 16, 14);
   g.fillStyle = "#FFFFFF";
   g.fill();
-  // QR itself
   await drawQR(g, url, qrX, qrY, qrSize);
-  // Inner label band
   g.fillStyle = "#0a0a0a";
   g.font = "800 18px 'Space Grotesk', sans-serif";
   g.textAlign = "center";
@@ -581,7 +606,7 @@ async function renderPoster(
   // ── Host strip (left column) — strict right gutter from QR panel ────
   const hostColX = cardX + 44;
   const hostGutter = 36;
-  const hostMaxW = panelX - hostGutter - hostColX;
+  const hostMaxW = Math.max(160, panelX - hostGutter - hostColX);
   g.fillStyle = "rgba(255,255,255,0.55)";
   g.font = "600 18px 'Space Grotesk', sans-serif";
   g.fillText("HOSTED BY", hostColX, bottomTop + 26);
@@ -601,13 +626,13 @@ async function renderPoster(
   );
   g.fillStyle = "rgba(255,255,255,0.45)";
   g.font = "500 14px 'Space Grotesk', sans-serif";
-  g.fillText("ILWIR · NO EGO. JUST ILWIR.", hostColX, bottomTop + 140);
+  g.fillText(
+    fitText(g, "ILWIR · NO EGO. JUST ILWIR.", hostMaxW, 14, "500 14px 'Space Grotesk', sans-serif"),
+    hostColX,
+    bottomTop + 140,
+  );
 
-  // CTA pill — full width below both columns
-  const ctaY = bottomTop + panelH + 28;
-  const ctaW = cardW - 88;
-  const ctaH = 70;
-  const ctaCX = cardX + 44;
+  // CTA pill — full width below both columns, never touches QR area
   // Outer gold halo
   g.save();
   roundRect(g, ctaCX - 3, ctaY - 3, ctaW + 6, ctaH + 6, 38);
