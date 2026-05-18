@@ -406,8 +406,8 @@ function ProfilePage() {
       {/* ============ XP Activity Feed ============ */}
       <XpActivityFeed />
 
-      {/* ============ Reminder Settings ============ */}
-      <ReminderSettingsCard profile={profile ?? null} />
+      {/* ============ ILWIR Companion (reminders) ============ */}
+      <ReminderCompanionCard profile={profile ?? null} weeklyProgress={weeklyProgress} />
 
       {/* ============ Legal acceptance ============ */}
       <LegalAcceptanceCard profile={profile ?? null} />
