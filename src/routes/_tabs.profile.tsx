@@ -13,7 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
-import { getIdentity, getAiIdentityPlan, getPlanCompletions, togglePlanItem, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
+import { getIdentity, getAiIdentityPlan, getPlanCompletions, completeMission, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
 import {
   getCommunityBuilderStats,
   getPlayerShareBreakdown,
