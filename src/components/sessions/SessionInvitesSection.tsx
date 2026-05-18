@@ -1209,6 +1209,22 @@ export function SessionInvitesSection({
         input={previewState.input}
         caption={previewState.caption}
         desktop={isDesktopUA()}
+        onPosterGenerated={({ bytes, durationMs, attempt }) =>
+          void trackShareEvent(previewState.inviteId, "preview", true, "opened", {
+            kind: "invite_poster_generated",
+            bytes,
+            duration_ms: durationMs,
+            attempt,
+            copy_variant: previewState.copyVariant,
+          })
+        }
+        onPosterFailed={({ message, attempt }) =>
+          void trackShareEvent(previewState.inviteId, "preview", false, "opened", {
+            kind: "invite_poster_failed",
+            message,
+            attempt,
+          })
+        }
       />
     )}
     </>
