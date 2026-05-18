@@ -130,16 +130,16 @@ describe("openWhatsAppShare blocked-fallback toast", () => {
       value: { writeText },
     });
 
-    const result = await openWhatsAppShare("hi", { platform: "ios" });
+    const result = await openWhatsAppShare("hi", { platform: "desktop" });
     expect(result.ok).toBe(false);
     expect(toast.error).toHaveBeenCalledWith(
       "WhatsApp couldn't open here",
       expect.objectContaining({
-        description: expect.stringContaining(whatsappWaMeUrl("hi")),
+        description: expect.stringContaining(whatsappWebUrl("hi")),
         action: expect.objectContaining({ label: "Copy link" }),
       }),
     );
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(whatsappWaMeUrl("hi")));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(whatsappWebUrl("hi")));
   });
 
   it("does NOT toast when window.open succeeds", async () => {

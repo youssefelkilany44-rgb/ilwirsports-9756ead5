@@ -315,7 +315,7 @@ export function PlayerShareSheet({
 
   async function handleWhatsApp() {
     setSharingWhatsApp(true);
-    toast.message("Preparing your ILWIR share ⚡");
+    toast.message("Preparing your ILWIR premium share ⚡");
     try {
       const res = await shareMut.mutateAsync("whatsapp");
       const link = buildDeepLink(session.id, res.token);
