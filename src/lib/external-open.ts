@@ -261,25 +261,8 @@ function blockedWhatsAppFallback(
   files?: File[],
 ): OpenExternalResult {
   const manualText = `${text}\n\n${finalUrl}`;
-  try {
-    void navigator.clipboard?.writeText(manualText);
-  } catch {
-    /* ignore */
-  }
-  if (files?.[0] && typeof document !== "undefined" && typeof URL !== "undefined") {
-    try {
-      const u = URL.createObjectURL(files[0]);
-      const a = document.createElement("a");
-      a.href = u;
-      a.download = files[0].name || "ilwir-whatsapp-share.png";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(u), 4000);
-    } catch {
-      /* ignore */
-    }
-  }
+  copyWhatsAppText(text, finalUrl);
+  downloadWhatsAppFiles(files);
   track("whatsapp_share_flow", { stage: "blocked", context, platform, finalUrl });
   toast.error("WhatsApp couldn't open here", {
     description: `Copy/paste manually: ${finalUrl}`,
@@ -296,4 +279,29 @@ function blockedWhatsAppFallback(
     duration: 12_000,
   });
   return { ok: false, method: "blocked" };
+}
+
+function copyWhatsAppText(text: string, finalUrl: string) {
+  const manualText = `${text}\n\n${finalUrl}`;
+  try {
+    void navigator.clipboard?.writeText(manualText);
+  } catch {
+    /* ignore */
+  }
+}
+
+function downloadWhatsAppFiles(files?: File[]) {
+  if (!files?.[0] || typeof document === "undefined" || typeof URL === "undefined") return;
+  try {
+    const u = URL.createObjectURL(files[0]);
+    const a = document.createElement("a");
+    a.href = u;
+    a.download = files[0].name || "ilwir-whatsapp-share.png";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 4000);
+  } catch {
+    /* ignore */
+  }
 }
