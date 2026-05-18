@@ -103,10 +103,17 @@ export function ReminderCompanionCard({
   const [expiryChannel, setExpiryChannel] = useState<"in_app" | "email" | "push">(profile?.expiry_alert_channel ?? "in_app");
   const [prayerOn, setPrayerOn] = useState<boolean>(profile?.prayer_reminders_enabled ?? true);
   const [checkinOn, setCheckinOn] = useState<boolean>(profile?.checkin_reminders_enabled ?? true);
+  const [inactivityDays, setInactivityDays] = useState<number>(profile?.inactivity_pause_days ?? 14);
 
-  // Personality lives in localStorage for Phase A (no DB column yet).
-  const [personality, setPersonality] = useState<Personality>("gentle");
-  useEffect(() => { setPersonality(loadPersonality()); }, []);
+  // Personality: DB is source of truth; localStorage is a legacy fallback for
+  // accounts that picked one before Phase B persistence shipped.
+  const [personality, setPersonality] = useState<Personality>(
+    (profile?.reminder_personality as Personality) ?? "gentle",
+  );
+  useEffect(() => {
+    if (profile?.reminder_personality) return; // DB wins once set
+    setPersonality(loadPersonality());
+  }, [profile?.reminder_personality]);
   const choosePersonality = (p: Personality) => {
     setPersonality(p);
     try { window.localStorage.setItem(PERSONALITY_LS_KEY, p); } catch { /* */ }
@@ -125,6 +132,8 @@ export function ReminderCompanionCard({
     setExpiryChannel(profile.expiry_alert_channel ?? "in_app");
     setPrayerOn(profile.prayer_reminders_enabled ?? true);
     setCheckinOn(profile.checkin_reminders_enabled ?? true);
+    setInactivityDays(profile.inactivity_pause_days ?? 14);
+    if (profile.reminder_personality) setPersonality(profile.reminder_personality as Personality);
   }, [profile, browserTz]);
 
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -137,6 +146,8 @@ export function ReminderCompanionCard({
       expiry_alert_channel: expiryChannel,
       prayer_reminders_enabled: prayerOn,
       checkin_reminders_enabled: checkinOn,
+      reminder_personality: personality,
+      inactivity_pause_days: inactivityDays,
     } }),
     onSuccess: (r: any) => {
       if (r?.ok === false) toast.error(r.error ?? "Could not save");
