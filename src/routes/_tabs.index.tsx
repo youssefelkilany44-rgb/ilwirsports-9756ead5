@@ -22,7 +22,7 @@ import { isAuthError } from "@/lib/query-client";
 import { logQueryError } from "@/lib/query-logger";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
-import { PersonalMotivation } from "@/components/PersonalMotivation";
+
 import { DiscoveryRail } from "@/components/home/DiscoveryRail";
 import { AiRecommendedRail } from "@/components/home/AiRecommendedRail";
 import { DiscoveryPrefsSheet } from "@/components/home/DiscoveryPrefsSheet";
@@ -434,7 +434,7 @@ function HomePage() {
 
       <LocationConfirmPrompt className="mx-5 mt-4" />
       <SmartRegionSuggestion className="mx-5 mt-4" />
-      <PersonalMotivation surface="home" className="mx-5 mt-4" />
+      
 
       <LiveNearYou
         sessions={sessions as any}
