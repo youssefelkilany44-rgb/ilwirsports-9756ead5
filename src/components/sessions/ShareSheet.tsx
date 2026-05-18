@@ -346,6 +346,7 @@ export function ShareSheet({
   const handleWhatsApp = async () => {
     setCraftingStage("preparing");
     setCrafting(true);
+    toast.message("Preparing your ILWIR premium share ⚡");
     try {
       const blob = await (posterPromiseRef.current ?? renderPoster(session, url, joinedCount));
       const file = new File([blob], `ilwir-${session.id}.png`, {
@@ -356,6 +357,7 @@ export function ShareSheet({
         posterAttached: true,
       });
       setCraftingStage("opening");
+      toast.message("Opening WhatsApp…");
       const result = await openWhatsAppShare(caption, {
         context: "share_sheet",
         title: session.title,
@@ -379,10 +381,10 @@ export function ShareSheet({
         posterAttached: false,
       });
       setCraftingStage("opening");
-      await openWhatsAppShare(caption, { context: "share_sheet_text_fallback", title: session.title });
       toast.message("Opening WhatsApp…", {
         description: "Couldn't render poster — caption ready to send.",
       });
+      await openWhatsAppShare(caption, { context: "share_sheet_text_fallback", title: session.title });
     } finally {
       // Always tear down the crafting overlay immediately, success or failure.
       setCrafting(false);
