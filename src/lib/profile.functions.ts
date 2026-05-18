@@ -431,6 +431,28 @@ export const completeMission = createServerFn({ method: "POST" })
     return { ok: true, alreadyDone, xpAwarded, milestoneUnlocked, error: null };
   });
 
+// Read all mission completions for the current week (used by the UI to lock cards).
+export const getPlanCompletions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const ws = weekStartIso();
+    const [{ data: items }, { data: milestone }] = await Promise.all([
+      supabase
+        .from("plan_item_completions")
+        .select("category,title,completed_at")
+        .eq("user_id", userId)
+        .eq("week_start", ws),
+      supabase
+        .from("weekly_milestone_unlocks")
+        .select("unlocked_at,xp_awarded")
+        .eq("user_id", userId)
+        .eq("week_start", ws)
+        .maybeSingle(),
+    ]);
+    return { weekStart: ws, items: items ?? [], milestone: milestone ?? null };
+  });
+
 // ----- Deprecated: kept for backward compatibility with the old UI -----
 // Unticking is no longer allowed. `done: false` is a no-op.
 export const togglePlanItem = createServerFn({ method: "POST" })
