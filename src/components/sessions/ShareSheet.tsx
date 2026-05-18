@@ -392,7 +392,7 @@ export function ShareSheet({
         isHost,
         posterAttached: false,
       });
-      openExternal(whatsappShareUrl(caption));
+      openWhatsAppShare(caption, { context: "share_sheet_text_fallback" });
       toast.message("Opened WhatsApp", {
         description: "Couldn't render poster — caption ready to send.",
       });
