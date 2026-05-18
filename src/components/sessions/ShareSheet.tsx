@@ -21,7 +21,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { buildIcs, downloadIcs } from "@/lib/ics";
-import { openExternal, whatsappShareUrl } from "@/lib/external-open";
+import { openWhatsAppShare } from "@/lib/external-open";
 import { tap, transitions } from "@/lib/motion";
 import {
   Dialog,
@@ -373,7 +373,7 @@ export function ShareSheet({
           isHost,
           posterAttached: true,
         });
-        openExternal(whatsappShareUrl(caption));
+        openWhatsAppShare(caption, { context: "share_sheet_desktop" });
         toast.success("Poster saved", {
           description: "Attach it in WhatsApp with the prepared caption.",
         });
@@ -392,7 +392,7 @@ export function ShareSheet({
         isHost,
         posterAttached: false,
       });
-      openExternal(whatsappShareUrl(caption));
+      openWhatsAppShare(caption, { context: "share_sheet_text_fallback" });
       toast.message("Opened WhatsApp", {
         description: "Couldn't render poster — caption ready to send.",
       });

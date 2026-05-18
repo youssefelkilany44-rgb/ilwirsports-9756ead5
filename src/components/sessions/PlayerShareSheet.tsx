@@ -34,7 +34,7 @@ import {
   type PlayerShareChannel,
 } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
-import { openExternal, whatsappShareUrl } from "@/lib/external-open";
+import { openWhatsAppShare } from "@/lib/external-open";
 
 type SessionLite = {
   id: string;
@@ -316,7 +316,7 @@ export function PlayerShareSheet({
     const res = await shareMut.mutateAsync("whatsapp");
     const link = buildDeepLink(session.id, res.token);
     const text = `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${link}`;
-    openExternal(whatsappShareUrl(text));
+    openWhatsAppShare(text, { context: "player_share_sheet" });
   }
 
   async function handleNative() {

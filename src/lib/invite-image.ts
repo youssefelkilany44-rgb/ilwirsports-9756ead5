@@ -9,7 +9,7 @@
  */
 
 import QRCode from "qrcode";
-import { openExternal, whatsappShareUrl } from "@/lib/external-open";
+import { openWhatsAppShare } from "@/lib/external-open";
 
 export type InviteImageInput = {
   // Core
@@ -916,12 +916,11 @@ export async function shareInviteToWhatsApp(
     }
   }
 
-  const wa = whatsappShareUrl(fullText);
   if (isDesktop()) {
-    openExternal(wa);
+    openWhatsAppShare(fullText, { context: "invite_image_desktop" });
     return { method: "desktop-web-fallback", hadImage: downloaded };
   }
-  openExternal(wa);
+  openWhatsAppShare(fullText, { context: "invite_image_mobile" });
   return {
     method: downloaded ? "mobile-download-fallback" : "web-share-text",
     hadImage: downloaded,
