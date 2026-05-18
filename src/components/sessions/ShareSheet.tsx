@@ -658,42 +658,53 @@ async function renderPoster(
   g.fillText("SCAN TO JOIN", panelX + panelW / 2, panelY + panelH - 14);
   g.textAlign = "left";
 
-  // ── Host block (left column) — strict right gutter from QR safe zone ─
-  // Hierarchy: eyebrow label → host display name → branded link → motto.
-  const hostColX = cardX + 44;
-  const hostGutter = 44; // extra breathing room from QR safe-zone scrim
-  const hostMaxW = Math.max(160, panelX - 18 - hostGutter - hostColX);
-  // Eyebrow label per spec ("ILWIR SPORTS HOST BY")
-  g.fillStyle = hexA(palette.accent, 0.85);
-  g.font = "700 16px 'Space Grotesk', sans-serif";
-  g.fillText("ILWIR SPORTS HOST BY", hostColX, bottomTop + 24);
-  // Dynamic host display name (from session.host.display_name via validateForPoster)
-  g.fillStyle = "#FFFFFF";
-  g.font = "800 36px 'Space Grotesk', sans-serif";
-  g.fillText(
-    fitText(g, hostName, hostMaxW, 36, "800 36px 'Space Grotesk', sans-serif"),
-    hostColX,
-    bottomTop + 70,
-  );
-  // Thin gold underline accent under the host name
-  g.fillStyle = hexA(palette.accent, 0.6);
-  g.fillRect(hostColX, bottomTop + 84, Math.min(120, hostMaxW), 2);
-  // Branded link
-  g.fillStyle = hexA(palette.glow, 0.85);
-  g.font = "600 16px 'Space Grotesk', sans-serif";
-  g.fillText(
-    fitText(g, brandedLinkLabel(url, title), hostMaxW, 16, "600 16px 'Space Grotesk', sans-serif"),
-    hostColX,
-    bottomTop + 116,
-  );
-  // Motto
-  g.fillStyle = "rgba(255,255,255,0.45)";
-  g.font = "500 14px 'Space Grotesk', sans-serif";
-  g.fillText(
-    fitText(g, "ILWIR · NO EGO. JUST ILWIR.", hostMaxW, 14, "500 14px 'Space Grotesk', sans-serif"),
-    hostColX,
-    bottomTop + 144,
-  );
+  // ── Host block ─────────────────────────────────────────────────────
+  // In wide/compact: left column beside QR, reflows under hostMaxW.
+  // In stack: single-line eyebrow + name + link, full card width.
+  if (mode === "stack") {
+    const hostColX = cardX + 44;
+    const hostMaxW = cardW - 88;
+    g.fillStyle = hexA(palette.accent, 0.85);
+    g.font = "700 14px 'Space Grotesk', sans-serif";
+    g.fillText("ILWIR SPORTS HOST BY", hostColX, hostRowTop + 18);
+    g.fillStyle = "#FFFFFF";
+    g.font = "800 26px 'Space Grotesk', sans-serif";
+    g.fillText(
+      fitText(g, hostName, hostMaxW, 26, "800 26px 'Space Grotesk', sans-serif"),
+      hostColX,
+      hostRowTop + 48,
+    );
+  } else {
+    const hostColX = cardX + 44;
+    const hostGutter = 44; // extra breathing room from QR safe-zone scrim
+    const hostMaxW = Math.max(160, panelX - 18 - hostGutter - hostColX);
+    g.fillStyle = hexA(palette.accent, 0.85);
+    g.font = "700 16px 'Space Grotesk', sans-serif";
+    g.fillText("ILWIR SPORTS HOST BY", hostColX, hostRowTop + 24);
+    g.fillStyle = "#FFFFFF";
+    g.font = "800 36px 'Space Grotesk', sans-serif";
+    g.fillText(
+      fitText(g, hostName, hostMaxW, 36, "800 36px 'Space Grotesk', sans-serif"),
+      hostColX,
+      hostRowTop + 70,
+    );
+    g.fillStyle = hexA(palette.accent, 0.6);
+    g.fillRect(hostColX, hostRowTop + 84, Math.min(120, hostMaxW), 2);
+    g.fillStyle = hexA(palette.glow, 0.85);
+    g.font = "600 16px 'Space Grotesk', sans-serif";
+    g.fillText(
+      fitText(g, brandedLinkLabel(url, title), hostMaxW, 16, "600 16px 'Space Grotesk', sans-serif"),
+      hostColX,
+      hostRowTop + 116,
+    );
+    g.fillStyle = "rgba(255,255,255,0.45)";
+    g.font = "500 14px 'Space Grotesk', sans-serif";
+    g.fillText(
+      fitText(g, "ILWIR · NO EGO. JUST ILWIR.", hostMaxW, 14, "500 14px 'Space Grotesk', sans-serif"),
+      hostColX,
+      hostRowTop + 144,
+    );
+  }
 
   // CTA pill — full width below both columns, never touches QR area
   // Outer gold halo
