@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FullPageLoader } from "@/components/ui/loading";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
+import { useOnceAction } from "@/hooks/use-once-action";
 
 export const Route = createFileRoute("/cart")({
   head: () => ({ meta: [{ title: "Cart — ILWIR" }] }),
@@ -24,6 +25,7 @@ function CartPage() {
   const qc = useQueryClient();
   const nav = useNavigate();
   const lapsed = useIsAuthLapsed();
+  const goCheckout = useOnceAction(() => nav({ to: "/checkout" }), 900);
 
   const EMPTY_CART = { cartId: null, items: [], subtotal: 0, shipping: 0, total: 0 };
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
@@ -169,7 +171,7 @@ function CartPage() {
 
           <Button
             className="mt-5 w-full"
-            onClick={() => nav({ to: "/checkout" })}
+            onClick={goCheckout}
           >
             Checkout <ArrowRight className="ml-2 h-4 w-4" />
           </Button>

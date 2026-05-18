@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Download, Upload, CheckCircle2, QrCode } from "lucide-react";
 import { openWhatsAppShare } from "@/lib/external-open";
+import { useOnceAction } from "@/hooks/use-once-action";
 
 export const Route = createFileRoute("/checkout")({
   head: () => ({ meta: [{ title: "Checkout — ILWIR" }] }),
@@ -147,6 +148,11 @@ function CheckoutPage() {
     onError: (e: any) => toast.error(e.message ?? "Could not submit"),
   });
 
+  // Tap-lock the high-traffic mutation buttons so a rapid double-tap
+  // can never fire the same RPC twice before isPending lands.
+  const onStartHitpay = useOnceAction(() => startHitpayMut.mutate(), 900);
+  const onSubmitProof = useOnceAction(() => submitProofMut.mutate(), 900);
+
   if (!cart.data || cart.data.items.length === 0) {
     return (
       <div className="p-8 text-center">
@@ -231,7 +237,7 @@ function CheckoutPage() {
           {method === "hitpay" && (
             <Button
               className="w-full"
-              onClick={() => startHitpayMut.mutate()}
+              onClick={onStartHitpay}
               disabled={startHitpayMut.isPending}
             >
               {startHitpayMut.isPending ? "Redirecting…" : "Pay securely"}
@@ -298,7 +304,7 @@ function CheckoutPage() {
               <Button
                 className="w-full"
                 disabled={!receiptPath || submitProofMut.isPending}
-                onClick={() => submitProofMut.mutate()}
+                onClick={onSubmitProof}
               >
                 {submitProofMut.isPending ? "Submitting…" : "Submit for review"}
               </Button>

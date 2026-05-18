@@ -46,6 +46,7 @@ import { createSession } from "@/lib/sessions.functions";
 import { isAllowedImage } from "@/lib/payment-image-utils";
 import { validatePaymentQr, type QrErrorCode } from "@/lib/qr-validator";
 import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
+import { useOnceAction } from "@/hooks/use-once-action";
 import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
 import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
 import {
@@ -492,6 +493,11 @@ function NewSessionPage() {
   };
   const back = () => setStep((s) => Math.max(0, s - 1));
 
+  // Tap-lock the wizard's high-traffic buttons so a rapid double-tap never
+  // advances two steps or fires `submit` twice before `submitting` flips.
+  const onNext = useOnceAction(next, 500);
+  const onSubmit = useOnceAction(submit, 1200);
+
   // Premium motion + a11y polish for step transitions.
   const { reduced } = useMotionPreference();
   const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -729,7 +735,7 @@ function NewSessionPage() {
           <PremiumButton
             variant="primary"
             size="lg"
-            onClick={next}
+            onClick={onNext}
             disabled={!canAdvance(step)}
             className="flex-[2]"
           >
@@ -740,7 +746,7 @@ function NewSessionPage() {
             variant="primary"
             size="lg"
             loading={submitting}
-            onClick={submit}
+            onClick={onSubmit}
             className="flex-[2]"
           >
             <Sparkles className="h-4 w-4" /> Create session
