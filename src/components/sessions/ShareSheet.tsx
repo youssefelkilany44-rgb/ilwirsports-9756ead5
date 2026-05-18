@@ -21,6 +21,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { buildIcs, downloadIcs } from "@/lib/ics";
+import { openExternal, whatsappShareUrl } from "@/lib/external-open";
 import { tap, transitions } from "@/lib/motion";
 import {
   Dialog,
