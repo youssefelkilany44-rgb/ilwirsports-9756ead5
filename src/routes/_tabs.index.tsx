@@ -361,6 +361,7 @@ function HomeSkeleton() {
 function HomePage() {
   const fetchFeed = useServerFn(getHomeFeed);
   const { isAuthenticated, loading: authLoading } = useAuth();
+  const geoStatus = useGeoStore((s) => s.status);
   const { data, isLoading } = useQuery({
     queryKey: ["home-feed"],
     // Only fire once the Supabase session has hydrated, otherwise the protected
