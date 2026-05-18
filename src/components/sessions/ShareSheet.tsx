@@ -39,6 +39,15 @@ const PILLARS = [
   "Lead with discipline",
   "Respect everyone",
 ];
+/* Five ILWIR pillars rendered as premium mini-chips on the poster.
+ * Glyphs chosen to read as luxury sport iconography, not religious clichés. */
+const FIVE_PILLARS: { label: string; glyph: string }[] = [
+  { label: "IMAN",       glyph: "☾" },  // crescent
+  { label: "LEADERSHIP", glyph: "✦" },  // honor star
+  { label: "WORKRATE",   glyph: "⚡" }, // lightning
+  { label: "IKHLAS",     glyph: "◇" },  // diamond
+  { label: "RESPECT",    glyph: "⛨" },  // shield
+];
 const TAGLINES = [
   "Built through workrate.",
   "Brotherhood starts here.",
@@ -282,7 +291,7 @@ async function renderPoster(
   const tagline = pick(SPORT_TAGLINES[palette.mood]);
   const pillars = pick(PILLARS);
 
-  /* ── Background: cinematic black ─────────────────────────────────── */
+  /* ── Background: matte carbon black ───────────────────────────────── */
   const bg = g.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, "#050505");
   bg.addColorStop(0.55, "#0a0d0c");
@@ -290,9 +299,14 @@ async function renderPoster(
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
 
+  // Carbon weave texture — fine cross-hatch reads as brushed dark metal
+  drawCarbonWeave(g, W, H);
+
+  // Gold sheen bands at top + bottom edges (brushed gold prestige)
+  drawGoldSheen(g, W, H);
+
   /* ── Mood-specific atmosphere ───────────────────────────────────── */
   if (palette.mood === "stadium") {
-    // Twin floodlight cones from top corners + warm field glow at base
     drawCone(g, 180, -120, 520, 1100, hexA(palette.glow, 0.18));
     drawCone(g, W - 180, -120, 520, 1100, hexA(palette.glow, 0.18));
     const field = g.createRadialGradient(W / 2, H - 80, 60, W / 2, H - 80, 700);
@@ -301,7 +315,6 @@ async function renderPoster(
     g.fillStyle = field;
     g.fillRect(0, 0, W, H);
   } else if (palette.mood === "arena") {
-    // Overhead halo + warm side floods
     const halo = g.createRadialGradient(W / 2, 0, 60, W / 2, 200, 720);
     halo.addColorStop(0, hexA(palette.glow, 0.4));
     halo.addColorStop(1, "rgba(0,0,0,0)");
@@ -310,7 +323,6 @@ async function renderPoster(
     drawCone(g, 0, 200, 380, 900, hexA(palette.accent, 0.12));
     drawCone(g, W, 200, 380, 900, hexA(palette.accent, 0.12));
   } else if (palette.mood === "speed") {
-    // Emerald speed trails — diagonal streaks of varying opacity
     g.save();
     for (let i = 0; i < 14; i++) {
       const y = 80 + i * 92;
@@ -324,15 +336,20 @@ async function renderPoster(
     }
     g.restore();
   } else {
-    // indoor — cool cinematic vignette
-    const v = g.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 900);
-    v.addColorStop(0, hexA(palette.glow, 0.16));
-    v.addColorStop(1, "rgba(0,0,0,0.6)");
-    g.fillStyle = v;
+    const vg = g.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 900);
+    vg.addColorStop(0, hexA(palette.glow, 0.16));
+    vg.addColorStop(1, "rgba(0,0,0,0.6)");
+    g.fillStyle = vg;
     g.fillRect(0, 0, W, H);
   }
 
-  // Faint diagonal grid texture (kept across all moods for depth)
+  // Subtle Islamic 8-point geometric pattern — futuristic, not ornamental
+  drawIslamicPattern(g, W, H, palette.glow);
+
+  // Floating light particles (stadium dust, premium ambience)
+  drawParticles(g, W, H, palette.glow);
+
+  // Faint tactical grid (preserved — adds depth/rhythm)
   g.save();
   g.globalAlpha = 0.045;
   g.strokeStyle = palette.glow;
@@ -345,7 +362,14 @@ async function renderPoster(
   }
   g.restore();
 
-  /* ── Glass card frame ────────────────────────────────────────────── */
+  // Cinematic vignette (darkens corners, focuses center)
+  const vign = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.75);
+  vign.addColorStop(0, "rgba(0,0,0,0)");
+  vign.addColorStop(1, "rgba(0,0,0,0.7)");
+  g.fillStyle = vign;
+  g.fillRect(0, 0, W, H);
+
+  /* ── Glass card frame with gold corner brackets ─────────────────── */
   const pad = 56;
   const cardX = pad;
   const cardY = pad;
@@ -364,6 +388,9 @@ async function renderPoster(
   g.shadowBlur = 32;
   g.stroke();
   g.restore();
+
+  // Brushed gold corner brackets — luxury frame accent
+  drawGoldCorners(g, cardX, cardY, cardW, cardH, 48);
 
   /* ── ILWIR wordmark (left) + mood eyebrow ────────────────────────── */
   g.textAlign = "left";
@@ -527,41 +554,69 @@ async function renderPoster(
   g.fillText("SCAN TO JOIN", qrX + qrSize / 2, qrY + qrSize + 22);
   g.textAlign = "left";
 
-  // CTA pill — full width, safely below host + QR block
-  const ctaY = bottomTop + 200;
+  // CTA pill — emerald → gold edge, glass shine sweep, tactile depth
+  const ctaY = bottomTop + 180;
   const ctaW = cardW - 88;
-  const ctaH = 72;
-  roundRect(g, cardX + 44, ctaY, ctaW, ctaH, 36);
-  const ctaGrad = g.createLinearGradient(cardX, ctaY, cardX + ctaW, ctaY);
+  const ctaH = 70;
+  const ctaCX = cardX + 44;
+  // Outer gold halo
+  g.save();
+  roundRect(g, ctaCX - 3, ctaY - 3, ctaW + 6, ctaH + 6, 38);
+  const goldEdge = g.createLinearGradient(ctaCX, ctaY, ctaCX + ctaW, ctaY);
+  goldEdge.addColorStop(0, "#7A5A1E");
+  goldEdge.addColorStop(0.5, "#F5D27A");
+  goldEdge.addColorStop(1, "#7A5A1E");
+  g.fillStyle = goldEdge;
+  g.shadowColor = hexA(palette.accent, 0.85);
+  g.shadowBlur = 48;
+  g.fill();
+  g.shadowBlur = 0;
+  g.restore();
+  // Body
+  roundRect(g, ctaCX, ctaY, ctaW, ctaH, 36);
+  const ctaGrad = g.createLinearGradient(ctaCX, ctaY, ctaCX + ctaW, ctaY);
   ctaGrad.addColorStop(0, palette.accent);
   ctaGrad.addColorStop(1, palette.glow);
   g.fillStyle = ctaGrad;
-  g.shadowColor = hexA(palette.accent, 0.7);
-  g.shadowBlur = 36;
   g.fill();
-  g.shadowBlur = 0;
+  // Top inner highlight (glass)
+  g.save();
+  roundRect(g, ctaCX + 6, ctaY + 4, ctaW - 12, ctaH / 2 - 4, 30);
+  const highlight = g.createLinearGradient(0, ctaY, 0, ctaY + ctaH / 2);
+  highlight.addColorStop(0, "rgba(255,255,255,0.45)");
+  highlight.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = highlight;
+  g.fill();
+  g.restore();
+  // Diagonal shine sweep
+  g.save();
+  roundRect(g, ctaCX, ctaY, ctaW, ctaH, 36);
+  g.clip();
+  const sweep = g.createLinearGradient(ctaCX + ctaW * 0.15, ctaY, ctaCX + ctaW * 0.45, ctaY + ctaH);
+  sweep.addColorStop(0, "rgba(255,255,255,0)");
+  sweep.addColorStop(0.5, "rgba(255,255,255,0.35)");
+  sweep.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = sweep;
+  g.fillRect(ctaCX + ctaW * 0.1, ctaY - 10, ctaW * 0.4, ctaH + 20);
+  g.restore();
+  // Label
   g.fillStyle = "#0a0a0a";
-  g.font = "800 26px 'Space Grotesk', sans-serif";
+  g.font = "900 26px 'Space Grotesk', sans-serif";
   g.textAlign = "center";
-  g.fillText("JOIN THE SESSION", cardX + 44 + ctaW / 2, ctaY + 46);
+  g.fillText("JOIN THE SESSION ›", ctaCX + ctaW / 2, ctaY + 46);
 
-  // Tagline (centered, breathing room below CTA)
-  g.fillStyle = hexA(palette.glow, 0.92);
-  g.font = "italic 600 20px 'Space Grotesk', sans-serif";
-  g.fillText(tagline, W / 2, ctaY + ctaH + 36);
-
-  // Pillars (small, muted)
-  g.fillStyle = "rgba(255,255,255,0.5)";
-  g.font = "500 15px 'Space Grotesk', sans-serif";
-  g.fillText(pillars, W / 2, ctaY + ctaH + 60);
+  // Five-pillar strip — premium mini-chips, evenly spaced
+  drawPillarStrip(g, ctaCX, ctaY + ctaH + 18, ctaW, palette);
+  // Tagline kept in caption flow; mark `pillars`/`tagline` referenced
+  void pillars; void tagline;
 
   // Sponsors (bottom anchor)
-  g.fillStyle = "rgba(255,255,255,0.38)";
+  g.fillStyle = "rgba(255,255,255,0.42)";
   g.font = "600 13px 'Space Grotesk', sans-serif";
   g.fillText(
     `POWERED BY  ·  ${SPONSORS.join("  ·  ")}`,
     W / 2,
-    cardY + cardH - 28,
+    cardY + cardH - 22,
   );
   g.textAlign = "left";
 
@@ -591,6 +646,144 @@ function drawCone(
   g.closePath();
   g.fill();
   g.restore();
+}
+
+/* ── Luxury background helpers ─────────────────────────────────────── */
+
+function drawCarbonWeave(g: CanvasRenderingContext2D, W: number, H: number) {
+  g.save();
+  g.globalAlpha = 0.06;
+  g.strokeStyle = "#ffffff";
+  g.lineWidth = 1;
+  const step = 6;
+  for (let y = 0; y < H; y += step) {
+    g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+  }
+  g.globalAlpha = 0.04;
+  for (let x = 0; x < W; x += step) {
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+  }
+  g.restore();
+}
+
+function drawGoldSheen(g: CanvasRenderingContext2D, W: number, H: number) {
+  g.save();
+  const top = g.createLinearGradient(0, 0, 0, 220);
+  top.addColorStop(0, "rgba(245,210,122,0.18)");
+  top.addColorStop(0.5, "rgba(201,161,76,0.10)");
+  top.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = top;
+  g.fillRect(0, 0, W, 220);
+  const bot = g.createLinearGradient(0, H - 220, 0, H);
+  bot.addColorStop(0, "rgba(0,0,0,0)");
+  bot.addColorStop(0.6, "rgba(201,161,76,0.08)");
+  bot.addColorStop(1, "rgba(245,210,122,0.16)");
+  g.fillStyle = bot;
+  g.fillRect(0, H - 220, W, 220);
+  g.restore();
+}
+
+function drawIslamicPattern(g: CanvasRenderingContext2D, W: number, H: number, glow: string) {
+  g.save();
+  g.globalAlpha = 0.07;
+  g.strokeStyle = glow;
+  g.lineWidth = 1;
+  const tile = 180;
+  for (let y = -tile; y < H + tile; y += tile) {
+    for (let x = -tile; x < W + tile; x += tile) {
+      const cx = x + tile / 2;
+      const cy = y + tile / 2;
+      const r = 38;
+      g.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.closePath(); g.stroke();
+      g.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.closePath(); g.stroke();
+    }
+  }
+  g.restore();
+}
+
+function drawParticles(g: CanvasRenderingContext2D, W: number, H: number, glow: string) {
+  g.save();
+  let seed = 1337;
+  const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * W;
+    const y = rnd() * H;
+    const r = rnd() * 2.4 + 0.6;
+    const a = 0.10 + rnd() * 0.25;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fillStyle = hexA(glow, a);
+    g.shadowColor = hexA(glow, 0.6);
+    g.shadowBlur = 12;
+    g.fill();
+  }
+  g.shadowBlur = 0;
+  g.restore();
+}
+
+function drawGoldCorners(
+  g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number,
+) {
+  g.save();
+  const grad = g.createLinearGradient(x, y, x + w, y + h);
+  grad.addColorStop(0, "#F5D27A");
+  grad.addColorStop(0.5, "#C9A14C");
+  grad.addColorStop(1, "#7A5A1E");
+  g.strokeStyle = grad;
+  g.lineWidth = 3;
+  g.shadowColor = "rgba(245,210,122,0.55)";
+  g.shadowBlur = 14;
+  const L = 64;
+  g.beginPath(); g.moveTo(x, y + r + L); g.arcTo(x, y, x + r + L, y, r); g.stroke();
+  g.beginPath(); g.moveTo(x + w - r - L, y); g.arcTo(x + w, y, x + w, y + r + L, r); g.stroke();
+  g.beginPath(); g.moveTo(x + w, y + h - r - L); g.arcTo(x + w, y + h, x + w - r - L, y + h, r); g.stroke();
+  g.beginPath(); g.moveTo(x + r + L, y + h); g.arcTo(x, y + h, x, y + h - r - L, r); g.stroke();
+  g.restore();
+}
+
+function drawPillarStrip(
+  g: CanvasRenderingContext2D, x: number, y: number, w: number,
+  palette: { accent: string; glow: string },
+) {
+  const n = FIVE_PILLARS.length;
+  const chipW = (w - 12 * (n - 1)) / n;
+  const chipH = 52;
+  for (let i = 0; i < n; i++) {
+    const cx = x + i * (chipW + 12);
+    roundRect(g, cx, y, chipW, chipH, 14);
+    g.save();
+    const fill = g.createLinearGradient(cx, y, cx, y + chipH);
+    fill.addColorStop(0, "rgba(255,255,255,0.05)");
+    fill.addColorStop(1, "rgba(255,255,255,0.015)");
+    g.fillStyle = fill;
+    g.fill();
+    g.strokeStyle = hexA(palette.accent, 0.45);
+    g.lineWidth = 1;
+    g.stroke();
+    g.restore();
+    g.fillStyle = "#F5D27A";
+    g.font = "700 22px serif";
+    g.textAlign = "center";
+    g.fillText(FIVE_PILLARS[i].glyph, cx + chipW / 2, y + 26);
+    g.fillStyle = hexA(palette.glow, 0.95);
+    g.font = "800 12px 'Space Grotesk', sans-serif";
+    g.fillText(FIVE_PILLARS[i].label, cx + chipW / 2, y + 46);
+  }
+  g.textAlign = "left";
 }
 
 function truncate(s: string, n: number) {
