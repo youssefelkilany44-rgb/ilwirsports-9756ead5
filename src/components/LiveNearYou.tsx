@@ -162,6 +162,7 @@ export function LiveNearYou({
   liveSessionId,
   preferredDistanceKm,
   loading = false,
+  locationStatus,
 }: Props) {
   const { reduced } = useMotionPreference();
   const lat = useGeoStore((s) => s.lat);
