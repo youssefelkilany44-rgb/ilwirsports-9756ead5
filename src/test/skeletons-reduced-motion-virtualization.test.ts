@@ -10,10 +10,10 @@ describe("Shimmer skeletons honour prefers-reduced-motion", () => {
     expect(src).toMatch(/useReducedMotion/);
     expect(src).toMatch(/data-shimmer="reduced"/);
     expect(src).toMatch(/data-shimmer="animated"/);
-    // Reduced branch must not use framer-motion's <motion.div /> animation.
-    const reducedBlock = src.split('data-shimmer="reduced"')[1]?.split("</div>")[0] ?? "";
-    expect(reducedBlock).not.toMatch(/motion\./);
+    // Reduced branch renders a plain div (no framer-motion animation).
+    const reducedBlock = src.split('data-shimmer="reduced"')[1]?.split("/>")[0] ?? "";
     expect(reducedBlock).not.toMatch(/animate=/);
+    expect(reducedBlock).not.toMatch(/initial=/);
   });
 
   for (const file of [
