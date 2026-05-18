@@ -193,7 +193,7 @@ function AlbumPage() {
     await uploadFiles(files, "picker");
   };
 
-  const onCameraCapture = async (
+  const onCameraCapture = (
     e: React.ChangeEvent<HTMLInputElement>,
     kind: "photo" | "video",
   ) => {
@@ -208,7 +208,33 @@ function AlbumPage() {
       mime: f.type,
       album_id: albumId,
     });
-    await uploadFiles(files, kind === "photo" ? "camera_photo" : "camera_video");
+    if (pendingCapture) URL.revokeObjectURL(pendingCapture.url);
+    setPendingCapture({ file: f, url: URL.createObjectURL(f), kind });
+  };
+
+  const confirmPendingCapture = async () => {
+    if (!pendingCapture) return;
+    const { file, kind, url } = pendingCapture;
+    setPendingCapture(null);
+    URL.revokeObjectURL(url);
+    await uploadFiles([file], kind === "photo" ? "camera_photo" : "camera_video");
+  };
+
+  const retakePendingCapture = () => {
+    if (!pendingCapture) return;
+    const kind = pendingCapture.kind;
+    URL.revokeObjectURL(pendingCapture.url);
+    setPendingCapture(null);
+    setTimeout(() => {
+      if (kind === "photo") photoCaptureRef.current?.click();
+      else videoCaptureRef.current?.click();
+    }, 50);
+  };
+
+  const cancelPendingCapture = () => {
+    if (!pendingCapture) return;
+    URL.revokeObjectURL(pendingCapture.url);
+    setPendingCapture(null);
   };
 
   return (
