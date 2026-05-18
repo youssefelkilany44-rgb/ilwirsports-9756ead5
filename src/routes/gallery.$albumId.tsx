@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2 } from "lucide-react";
+import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2, Camera, Video } from "lucide-react";
+import { validateMedia } from "@/lib/media-validation";
 import {
   getAlbum,
   listItems,
