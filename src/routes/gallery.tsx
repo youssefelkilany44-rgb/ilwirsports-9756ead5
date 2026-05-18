@@ -528,6 +528,7 @@ function CreateAlbumSheet({
   >("idle");
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraVideoRef = useRef<HTMLInputElement | null>(null);
   const addMoreRef = useRef<HTMLInputElement | null>(null);
   const creating = phase === "creating" || phase === "uploading" || phase === "processing";
   const success = phase === "success";
