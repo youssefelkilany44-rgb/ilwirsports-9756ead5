@@ -941,7 +941,27 @@ export function SessionInvitesSection({
         <div className="flex items-center justify-center py-4 text-mist">
           <Loader2 className="h-4 w-4 animate-spin" />
         </div>
-      ) : list.length === 0 ? (
+      ) : isError ? (
+        <div className="rounded-2xl border border-rose-400/40 bg-rose-500/5 p-5 text-center">
+          <AlertTriangle className="mx-auto mb-2 h-5 w-5 text-rose-300" />
+          <p className="text-[12px] font-semibold text-rose-100">
+            Couldn't load your invites
+          </p>
+          <p className="mt-1 text-[10px] text-mist line-clamp-2">
+            {error instanceof Error ? error.message : "Network or server hiccup. Try again."}
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isRefetching}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow disabled:opacity-50"
+          >
+            {isRefetching ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+            Retry
+          </button>
+        </div>
+      ) : null}
+      {!isLoading && !isError && (list.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-emerald-core/30 bg-gradient-to-br from-emerald-core/5 to-gold/5 p-5 text-center">
           <Sparkles className="mx-auto mb-2 h-5 w-5 text-emerald-glow" />
           <p className="text-[12px] font-semibold text-pearl">
