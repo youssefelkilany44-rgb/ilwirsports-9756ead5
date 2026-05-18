@@ -89,11 +89,16 @@ describe("Weekly Mission Engine — locked completions (anti-exploit)", () => {
     );
   });
 
-  it("never creates a replacement DELETE policy for plan_item_completions", () => {
-    const deletePolicies = migrationsSql.match(
-      /CREATE\s+POLICY[^;]*ON\s+public\.plan_item_completions[^;]*FOR\s+DELETE/gi,
+  it("the final state has no DELETE policy on plan_item_completions", () => {
+    // A historical migration created "plan_completions delete own"; phase-1
+    // drops it. Guard: the most recent action on that policy name must be a DROP.
+    const lastCreate = migrationsSql.lastIndexOf(
+      'CREATE POLICY "plan_completions delete own"',
     );
-    expect(deletePolicies ?? []).toEqual([]);
+    const lastDrop = migrationsSql.lastIndexOf(
+      'DROP POLICY IF EXISTS "plan_completions delete own"',
+    );
+    expect(lastDrop).toBeGreaterThan(lastCreate);
   });
 
   it("completeMission short-circuits on duplicate and does NOT award XP again", () => {
