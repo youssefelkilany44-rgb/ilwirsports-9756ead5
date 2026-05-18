@@ -1295,3 +1295,34 @@ function ActionBtn({
     </motion.button>
   );
 }
+
+function PerfChip({
+  tone,
+  icon: Icon,
+  label,
+  tip,
+}: {
+  tone: "emerald" | "gold" | "rose" | "mist";
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  tip?: string;
+}) {
+  const cls =
+    tone === "emerald"
+      ? "border-emerald-core/40 bg-emerald-core/15 text-emerald-glow shadow-[0_0_10px_-4px_rgba(16,185,129,0.7)]"
+      : tone === "gold"
+        ? "border-gold/40 bg-gold/15 text-gold"
+        : tone === "rose"
+          ? "border-rose-400/40 bg-rose-400/15 text-rose-300"
+          : "border-border bg-card text-mist";
+  return (
+    <span
+      title={tip}
+      aria-label={tip ? `${label}: ${tip}` : label}
+      className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-[0.18em] ${cls}`}
+    >
+      <Icon className="h-2.5 w-2.5" />
+      {label}
+    </span>
+  );
+}
