@@ -91,16 +91,19 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
     expect(selfHrefAssigned).toBe(false);
   });
 
-  it("mobile: hands off via whatsapp:// or wa.me — never api.whatsapp.com, never in-frame nav", async () => {
+  it("mobile: opens wa.me in a new external tab — never api/web WhatsApp hosts, never in-frame nav", () => {
     for (const platform of ["ios", "android"] as const) {
       openCalls = [];
       topHrefAssigned = false;
       selfHrefAssigned = false;
 
-      await openWhatsAppShare("yo akhi", { platform, context: "send_to_brotherhood" });
+      openWhatsAppShare("yo akhi", { platform, context: "send_to_brotherhood" });
 
-      expect(openCalls).toHaveLength(0);
-      expect(topHrefAssigned).toBe(true);
+      expect(openCalls).toHaveLength(1);
+      expect(openCalls[0].target).toBe("_blank");
+      expect(openCalls[0].url).toMatch(/^https:\/\/wa\.me\//);
+      expect(openCalls[0].url).not.toMatch(/api\.whatsapp\.com|web\.whatsapp\.com/);
+      expect(topHrefAssigned).toBe(false);
       expect(selfHrefAssigned).toBe(false);
     }
   });
