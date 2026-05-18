@@ -228,7 +228,12 @@ export async function openWhatsAppShare(
     return blockedWhatsAppFallback(text, desktopUrl, context, platform, opts.files);
   }
 
-  const nativeResult = attempt(whatsappNativeUrl(text), "whatsapp_native", ["location_href"]);
+  const nativeResult = attempt(
+    whatsappNativeUrl(text),
+    "whatsapp_native",
+    embedded ? ["window_top", "location_href"] : ["location_href"],
+    embedded,
+  );
   if (nativeResult.ok) return nativeResult;
 
   const fallbackUrl = whatsappWaMeUrl(text);
