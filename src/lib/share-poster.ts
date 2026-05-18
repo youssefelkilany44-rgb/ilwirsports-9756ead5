@@ -26,9 +26,9 @@ const FIVE_PILLARS: { label: string; glyph: string }[] = [
   { label: "IKHLAS",     glyph: "◇" },  // diamond
   { label: "RESPECT",    glyph: "⛨" },  // shield
 ];
-function pick<T>(arr: T[]): T {
 const TAGLINES = ["Built through workrate.", "Brotherhood starts here.", "Elite mindset. Pure intentions.", "No ego. Just ILWIR.", "Play for barakah."];
 const SPONSORS = ["ILWIR Sports", "Little Egypt Shop"];
+function pick<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
