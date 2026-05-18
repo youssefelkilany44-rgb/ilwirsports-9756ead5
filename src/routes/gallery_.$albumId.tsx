@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2, Camera, Video, Share2, Trash2, Copy, CheckCircle2, X, Download, Info } from "lucide-react";
+import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2, Camera, Video, Share2, Trash2, Copy, CheckCircle2, X, Download, Info, ImagePlus, Sparkles, RefreshCw, Sparkle } from "lucide-react";
 
 import { validateMedia } from "@/lib/media-validation";
 import { focalPointToObjectPosition } from "@/lib/focal-point";
@@ -10,11 +10,15 @@ import {
   uploadItems,
   deleteItem,
   getAlbumLinkContext,
+  setAlbumCoverFromFile,
+  setAlbumCoverFromUrl,
+  clearAlbumCover,
   type Album,
   type GalleryItem,
   type AlbumLinkContext,
 } from "@/lib/gallery";
 import { GalleryLightbox } from "@/components/gallery/GalleryLightbox";
+import { DynamicCover } from "@/components/gallery/DynamicCover";
 import { SmartImage } from "@/components/SmartImage";
 import { useLongPress } from "@/hooks/use-long-press";
 import { haptic } from "@/lib/haptics";
