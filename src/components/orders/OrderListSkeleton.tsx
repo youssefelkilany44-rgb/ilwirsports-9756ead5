@@ -1,27 +1,9 @@
 /**
  * OrderListSkeleton — shimmer placeholder matching the /orders list layout
- * so the page stays stable while orders are fetched (replaces the plain
- * "Loading…" text). Mirrors the rounded order cards: id row, two line
- * items, total row.
+ * so the page stays stable while orders are fetched. Honours
+ * prefers-reduced-motion via the shared <Shimmer /> component.
  */
-import { motion } from "framer-motion";
-
-function Shimmer({ delay = 0 }: { delay?: number }) {
-  return (
-    <motion.div
-      aria-hidden
-      className="pointer-events-none absolute inset-0 z-10"
-      initial={{ x: "-120%" }}
-      animate={{ x: "120%" }}
-      transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut", delay }}
-      style={{
-        background:
-          "linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--emerald-glow) 12%, transparent) 50%, transparent 70%)",
-        filter: "blur(6px)",
-      }}
-    />
-  );
-}
+import { Shimmer } from "@/components/ui/Shimmer";
 
 function OrderCardSkeleton({ delay = 0 }: { delay?: number }) {
   return (

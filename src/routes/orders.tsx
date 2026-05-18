@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
+import { useRef } from "react";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { getMyOrders } from "@/lib/orders.functions";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
@@ -32,25 +34,88 @@ function OrdersPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["my-orders"],
     queryFn: withAuthFallbackArray<any>(() => fn() as any),
+    // If the user's session has lapsed, don't fire the query — we'll redirect
+    // them to /login from <AuthLapseEmpty />. Disabling here also prevents the
+    // skeleton from flashing before that empty/redirect state mounts.
+    enabled: !lapsed,
   });
 
+  // Auth-lapsed edge case: render the empty state immediately so the loading
+  // skeleton doesn't flash for a frame before the redirect/CTA appears.
+  if (lapsed) {
+    return (
+      <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
+        <h1 className="font-display text-3xl font-bold text-pearl">My orders</h1>
+        <AuthLapseEmpty />
+      </div>
+    );
+  }
+
   if (isLoading) return <OrderListSkeleton />;
-  const orders = data ?? [];
+  const orders = (data ?? []) as any[];
 
   return (
     <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
       <h1 className="font-display text-3xl font-bold text-pearl">My orders</h1>
-      {lapsed && orders.length === 0 ? (
-        <AuthLapseEmpty />
-      ) : orders.length === 0 ? (
+      {orders.length === 0 ? (
         <p className="mt-6 text-mist">You don't have any orders yet.</p>
       ) : (
-        <div className="mt-5 space-y-3">
-          {orders.map((o) => (
-            <div key={o.id} className="rounded-2xl border border-border bg-card p-4">
+        <OrdersVirtualList orders={orders} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Virtualized order list — only the rows currently in the viewport (plus
+ * a small overscan) render, so scrolling stays smooth on slower devices
+ * even with hundreds of orders in memory.
+ */
+function OrdersVirtualList({ orders }: { orders: any[] }) {
+  const parentRef = useRef<HTMLDivElement | null>(null);
+  const virtualizer = useWindowVirtualizer({
+    count: orders.length,
+    estimateSize: () => 180, // px — typical order card incl. spacing
+    overscan: 4,
+    scrollMargin: parentRef.current?.offsetTop ?? 0,
+    measureElement: (el) => el.getBoundingClientRect().height,
+  });
+
+  const items = virtualizer.getVirtualItems();
+  const totalSize = virtualizer.getTotalSize();
+  const scrollMargin = virtualizer.options.scrollMargin;
+
+  return (
+    <div
+      ref={parentRef}
+      className="relative mt-5"
+      style={{ height: totalSize }}
+      data-orders-virtual-list
+      aria-label={`${orders.length} orders`}
+    >
+      {items.map((vi) => {
+        const o = orders[vi.index];
+        if (!o) return null;
+        return (
+          <div
+            key={o.id}
+            data-index={vi.index}
+            ref={virtualizer.measureElement}
+            className="absolute inset-x-0 pb-3"
+            style={{
+              transform: `translateY(${vi.start - scrollMargin}px)`,
+              contentVisibility: "auto",
+              containIntrinsicSize: "180px",
+            }}
+          >
+            <div className="rounded-2xl border border-border bg-card p-4">
               <div className="flex items-center justify-between">
                 <p className="font-mono text-xs text-mist">{o.id.slice(0, 8)}</p>
-                <p className={`text-[11px] font-bold uppercase tracking-[0.2em] ${STATUS_COLOR[o.status] ?? "text-mist"}`}>
+                <p
+                  className={`text-[11px] font-bold uppercase tracking-[0.2em] ${
+                    STATUS_COLOR[o.status] ?? "text-mist"
+                  }`}
+                >
                   {o.status.replace("_", " ")}
                 </p>
               </div>
@@ -70,9 +135,9 @@ function OrdersPage() {
                 <span className="font-bold text-pearl">{fmt(o.total_cents, o.currency)}</span>
               </div>
             </div>
-          ))}
-        </div>
-      )}
+          </div>
+        );
+      })}
     </div>
   );
 }

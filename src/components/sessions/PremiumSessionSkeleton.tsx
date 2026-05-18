@@ -1,9 +1,10 @@
 /**
  * PremiumSessionSkeleton — shimmer-loading placeholder that mirrors the
  * shape of a real PremiumSessionCard so the page feels stable while
- * sessions are being fetched.
+ * sessions are being fetched. Honours prefers-reduced-motion via the
+ * shared <Shimmer /> component.
  */
-import { motion } from "framer-motion";
+import { Shimmer } from "@/components/ui/Shimmer";
 
 export function PremiumSessionSkeleton({ delay = 0 }: { delay?: number }) {
   return (
@@ -12,23 +13,7 @@ export function PremiumSessionSkeleton({ delay = 0 }: { delay?: number }) {
       aria-label="Loading session"
       className="relative overflow-hidden rounded-[var(--radius-card)] border border-border bg-card p-4 shadow-depth-1"
     >
-      <motion.div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        initial={{ x: "-120%" }}
-        animate={{ x: "120%" }}
-        transition={{
-          duration: 1.6,
-          repeat: Infinity,
-          ease: "easeInOut",
-          delay,
-        }}
-        style={{
-          background:
-            "linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--emerald-glow) 14%, transparent) 50%, transparent 70%)",
-          filter: "blur(6px)",
-        }}
-      />
+      <Shimmer delay={delay} tint={14} />
       <div className="flex items-start gap-3">
         <div
           className="h-12 w-12 shrink-0 rounded-2xl bg-muted/70"

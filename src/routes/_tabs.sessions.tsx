@@ -1010,6 +1010,13 @@ function SessionsList({
     total: list.length,
   }));
 
+  // Auth-lapse edge case takes priority over the loading skeleton — when the
+  // session is lapsed, withAuthFallback short-circuits to an empty list and
+  // we'd otherwise flash skeleton rows for a tick before <AuthLapseEmpty />
+  // mounts. Render the lapse state first so the loading UI never flashes.
+  if (lapsed && list.length === 0) {
+    return <AuthLapseEmpty />;
+  }
   if (isLoading && list.length === 0) {
     return (
         <section

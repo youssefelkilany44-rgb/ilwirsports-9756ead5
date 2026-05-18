@@ -1,8 +1,9 @@
 /**
  * ClubCardSkeleton — shimmer placeholder matching ClubCard layout so the
- * Discover grid stays stable while clubs are fetched (no spinner flash).
+ * Discover grid stays stable while clubs are fetched. Honours
+ * prefers-reduced-motion via the shared <Shimmer /> component.
  */
-import { motion } from "framer-motion";
+import { Shimmer } from "@/components/ui/Shimmer";
 
 export function ClubCardSkeleton({ delay = 0 }: { delay?: number }) {
   return (
@@ -11,18 +12,7 @@ export function ClubCardSkeleton({ delay = 0 }: { delay?: number }) {
       className="relative overflow-hidden rounded-2xl border border-border bg-card"
       data-club-card-skeleton
     >
-      <motion.div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 z-10"
-        initial={{ x: "-120%" }}
-        animate={{ x: "120%" }}
-        transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut", delay }}
-        style={{
-          background:
-            "linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--emerald-glow) 12%, transparent) 50%, transparent 70%)",
-          filter: "blur(6px)",
-        }}
-      />
+      <Shimmer delay={delay} />
       <div className="h-20 w-full bg-muted/60" />
       <div className="-mt-7 flex items-end gap-2 px-3">
         <div className="h-11 w-11 shrink-0 rounded-xl border-2 border-card bg-muted/80" />
