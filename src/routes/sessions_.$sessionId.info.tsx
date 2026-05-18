@@ -685,7 +685,14 @@ function SessionInfoPage() {
 
       {/* Sticky join/leave action bar — hidden entirely once the session is past or cancelled. */}
       {!isPastSession && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-background/85 px-4 py-3 backdrop-blur-2xl">
+        <div
+          data-session-action-bar
+          className="fixed inset-x-0 z-30 border-t border-white/10 bg-background/85 px-4 pt-3 backdrop-blur-2xl transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+          style={{
+            bottom: "var(--kb-inset, 0px)",
+            paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))",
+          }}
+        >
           <div className="mx-auto flex max-w-screen-md items-center gap-2">
             <motion.button
               whileTap={tapStrong}
@@ -739,7 +746,14 @@ function SessionInfoPage() {
         const endIso = (session as any).end_at ?? session.start_at;
         const endLabel = formatSessionRange(session.start_at, endIso);
         return (
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-background/85 px-4 py-3 backdrop-blur-2xl">
+          <div
+            data-session-action-bar
+            className="fixed inset-x-0 z-30 border-t border-white/10 bg-background/85 px-4 pt-3 backdrop-blur-2xl transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+            style={{
+              bottom: "var(--kb-inset, 0px)",
+              paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))",
+            }}
+          >
             <div
               role="status"
               aria-live="polite"
