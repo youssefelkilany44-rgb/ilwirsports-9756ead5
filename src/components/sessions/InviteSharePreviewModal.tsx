@@ -224,7 +224,7 @@ export function InviteSharePreviewModal({
                 value={editedCaption}
                 onChange={(e) => setEditedCaption(e.target.value)}
                 rows={5}
-                className="max-h-40 w-full resize-y rounded-xl border border-border/70 bg-black/40 p-2.5 text-[11px] leading-snug text-pearl/90 outline-none focus:border-emerald-core/50"
+                className="max-h-40 w-full resize-y break-words rounded-xl border border-border/70 bg-black/40 p-2.5 text-[11px] leading-snug text-pearl/90 outline-none focus:border-emerald-core/50"
               />
             </div>
 
