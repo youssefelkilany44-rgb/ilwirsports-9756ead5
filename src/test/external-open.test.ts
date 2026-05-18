@@ -135,7 +135,7 @@ describe("openWhatsAppShare blocked-fallback toast", () => {
     expect(toast.error).toHaveBeenCalledWith(
       "WhatsApp couldn't open here",
       expect.objectContaining({
-        description: expect.stringContaining("Link copied"),
+        description: expect.stringContaining(whatsappWaMeUrl("hi")),
         action: expect.objectContaining({ label: "Copy link" }),
       }),
     );
