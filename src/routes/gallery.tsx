@@ -700,6 +700,7 @@ function CreateAlbumSheet({
         session_id: sessionId || null,
         club_id: clubId || null,
         visibility,
+        coverFile,
       });
       track("gallery_album_create", {
         album_id: a.id,
