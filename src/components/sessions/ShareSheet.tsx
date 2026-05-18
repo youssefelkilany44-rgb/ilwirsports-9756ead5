@@ -498,7 +498,7 @@ async function renderPoster(
    *   ├─ pillars (centered, small) ──────────────────────────────────┤
    *   └─ POWERED BY · sponsors (centered, tiny) ─────────────────────┘
    */
-  const bottomTop = cardY + cardH - 360;
+  const bottomTop = cardY + cardH - 380;
   const qrSize = 180;
   const qrX = cardX + cardW - qrSize - 44;
   const qrY = bottomTop;
