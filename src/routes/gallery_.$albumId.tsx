@@ -831,6 +831,9 @@ function QuickActionsSheet({
               </button>
             </div>
             <div className="flex flex-col gap-1.5">
+              {canSetCover && onSetCover && (
+                <ActionRow icon={ImagePlus} label="Set as album cover" onClick={() => void onSetCover()} />
+              )}
               <ActionRow icon={Share2} label="Share" onClick={doShare} />
               <ActionRow icon={Download} label="Download" onClick={doDownload} />
               <ActionRow icon={Copy} label="Copy link" onClick={doCopy} />
