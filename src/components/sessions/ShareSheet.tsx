@@ -487,16 +487,8 @@ async function renderPoster(
     rowY + rowH * 4 + 20,
     palette,
   );
-  if (photographer) {
-    drawInfoRow(
-      g,
-      "📸",
-      "Photographer on-site",
-      cardX + 44,
-      rowY + rowH * 5 + 20,
-      palette,
-    );
-  }
+  // Photographer note is included in WhatsApp caption; omitted on poster to
+  // protect the bottom QR/CTA safe zone.
 
   /* ── Bottom composition — strict zones, no overlap ──────────────────
    * Layout (bottom 360px of card):
