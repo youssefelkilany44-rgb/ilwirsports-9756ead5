@@ -135,7 +135,7 @@ function AlbumPage() {
       });
       setItems((s) => [...added, ...(s ?? [])]);
       toast.success(`Memory secured · ${added.length} item${added.length === 1 ? "" : "s"}`);
-      haptic("success");
+      haptic([12, 60, 24]);
       setPulse(true);
       window.setTimeout(() => setPulse(false), 1400);
       ok.forEach((f) => {
