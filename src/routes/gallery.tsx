@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Plus,
@@ -15,6 +15,7 @@ import {
   Calendar,
   Search,
   X,
+  Camera,
 } from "lucide-react";
 import {
   listAlbums,
@@ -22,17 +23,26 @@ import {
   uploadItems,
   listMyRecentSessions,
   listMyClubs,
+  getSessionMemorySuggestion,
   type Album,
   type AlbumType,
+  type AlbumVisibility,
   type LinkOption,
+  type MemorySuggestion,
 } from "@/lib/gallery";
 import { SmartImage } from "@/components/SmartImage";
 import { DynamicCover } from "@/components/gallery/DynamicCover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/gallery")({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { sessionId?: string } => ({
+    sessionId: typeof s.sessionId === "string" ? s.sessionId : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Memories & Moments — ILWIR" },
@@ -45,6 +55,7 @@ export const Route = createFileRoute("/gallery")({
   }),
   component: GalleryIndex,
 });
+
 
 type Category = {
   key: AlbumType | "all";
@@ -65,10 +76,12 @@ const CATEGORIES: Category[] = [
 
 function GalleryIndex() {
   const nav = useNavigate();
+  const { sessionId: incomingSessionId } = Route.useSearch();
   const [albums, setAlbums] = useState<Album[] | null>(null);
   const [open, setOpen] = useState(false);
   const [cat, setCat] = useState<Category["key"]>("all");
   const [q, setQ] = useState("");
+  const [suggestion, setSuggestion] = useState<MemorySuggestion | null>(null);
 
   useEffect(() => {
     listAlbums()
@@ -78,6 +91,27 @@ function GalleryIndex() {
         setAlbums([]);
       });
   }, []);
+
+  // Contextual memory suggestion after a session ends.
+  useEffect(() => {
+    if (!incomingSessionId) return;
+    let cancelled = false;
+    getSessionMemorySuggestion(incomingSessionId)
+      .then((s) => {
+        if (cancelled || !s.session) return;
+        setSuggestion(s);
+        setOpen(true);
+        track("gallery_session_suggestion_shown", {
+          session_id: s.session.id,
+          atmosphere: s.atmosphere,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [incomingSessionId]);
+
 
   const counts = useMemo(() => {
     const m: Record<string, number> = { all: albums?.length ?? 0 };
@@ -258,7 +292,17 @@ function GalleryIndex() {
         )}
       </div>
 
-      {open && <CreateAlbumSheet onClose={() => setOpen(false)} onCreated={(a) => nav({ to: "/gallery/$albumId", params: { albumId: a.id } })} />}
+      {open && (
+        <CreateAlbumSheet
+          suggestion={suggestion}
+          onClose={() => {
+            setOpen(false);
+            setSuggestion(null);
+          }}
+          onCreated={(a) => nav({ to: "/gallery/$albumId", params: { albumId: a.id } })}
+        />
+      )}
+
     </div>
   );
 }
@@ -448,19 +492,24 @@ const VIS_COPY: Record<Visibility, { label: string; help: string; icon: React.El
 };
 
 function CreateAlbumSheet({
+  suggestion,
   onClose,
   onCreated,
 }: {
+  suggestion: MemorySuggestion | null;
   onClose: () => void;
   onCreated: (a: Album) => void;
 }) {
-  const [title, setTitle] = useState("");
+  useKeyboardInset();
+  const [title, setTitle] = useState(suggestion?.suggestedTitle ?? "");
   const [desc, setDesc] = useState("");
-  const [type, setType] = useState<AlbumType>("session");
-  const [sport, setSport] = useState("");
-  const [sessionId, setSessionId] = useState<string | "">("");
-  const [clubId, setClubId] = useState<string | "">("");
-  const [visibility, setVisibility] = useState<Visibility>("public");
+  const [type, setType] = useState<AlbumType>(suggestion?.session ? "session" : "session");
+  const [sport, setSport] = useState(suggestion?.sport ?? "");
+  const [sessionId, setSessionId] = useState<string | "">(suggestion?.session?.id ?? "");
+  const [clubId, setClubId] = useState<string | "">(suggestion?.session?.club_id ?? "");
+  const [visibility, setVisibility] = useState<AlbumVisibility>(
+    suggestion?.session ? "session_only" : "public",
+  );
   const [creating, setCreating] = useState(false);
   const [sessions, setSessions] = useState<LinkOption[]>([]);
   const [clubs, setClubs] = useState<LinkOption[]>([]);
@@ -469,25 +518,27 @@ function CreateAlbumSheet({
   const [dragOver, setDragOver] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
   const [success, setSuccess] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     listMyRecentSessions().then(setSessions).catch(() => {});
     listMyClubs().then(setClubs).catch(() => {});
   }, []);
 
-  // Build dynamic visibility options based on linking
-  const visOptions: Visibility[] = useMemo(() => {
-    const out: Visibility[] = [];
+  // Build dynamic visibility options based on linking (auto-removes invalid combos).
+  const visOptions: AlbumVisibility[] = useMemo(() => {
+    const out: AlbumVisibility[] = [];
     if (sessionId) out.push("session_only");
     if (clubId) out.push("club_only");
     out.push("public", "private");
     return out;
   }, [sessionId, clubId]);
 
-  // If current visibility becomes invalid (e.g. user unlinked session), fall back to public.
+  // Enforce a valid selection whenever options change.
   useEffect(() => {
-    if (!visOptions.includes(visibility)) setVisibility("public");
+    if (!visOptions.includes(visibility)) setVisibility(visOptions[0] ?? "public");
   }, [visOptions, visibility]);
+
 
   const addFiles = (incoming: FileList | File[] | null) => {
     if (!incoming) return;
@@ -528,13 +579,13 @@ function CreateAlbumSheet({
         sport: sport || null,
         session_id: sessionId || null,
         club_id: clubId || null,
-        is_public: visibility === "public",
+        visibility,
       });
       track("gallery_album_create", {
         album_id: a.id,
         album_type: a.album_type,
-        is_public: a.is_public,
-        visibility,
+        visibility: a.visibility,
+
         has_session: Boolean(a.session_id),
         has_club: Boolean(a.club_id),
         has_sport: Boolean(a.sport),
@@ -568,17 +619,32 @@ function CreateAlbumSheet({
       onClick={onClose}
     >
       <motion.form
-        initial={{ y: 40, opacity: 0 }}
+        initial={{ y: 24, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ type: "spring", stiffness: 320, damping: 32 }}
+        transition={{ type: "spring", stiffness: 360, damping: 34, mass: 0.7 }}
         onSubmit={submit}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[94vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-border bg-onyx p-5 shadow-elegant sm:rounded-3xl"
-        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1.25rem)" }}
+        className="w-full max-w-md overflow-y-auto rounded-t-[28px] border border-border bg-onyx p-5 shadow-elegant transform-gpu will-change-transform [contain:layout_paint] sm:rounded-3xl"
+        style={{
+          // Keyboard-safe + safe-area: cap height to the visible viewport and
+          // pad bottom so the submit button never hides under the OS keyboard.
+          maxHeight: "calc(100dvh - var(--kb-inset, 0px) - 16px)",
+          paddingBottom: "calc(env(safe-area-inset-bottom) + var(--kb-inset, 0px) + 1.25rem)",
+        }}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
+        {suggestion?.session && (
+          <div className="mb-3 flex items-center gap-2 rounded-2xl border border-emerald-core/40 bg-emerald-core/10 px-3 py-2 text-[11px] text-emerald-glow">
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <span className="line-clamp-2">
+              Session just wrapped — we&apos;ve prefilled a memory from{" "}
+              <span className="font-semibold text-pearl">{suggestion.session.title}</span>.
+            </span>
+          </div>
+        )}
         <h2 className="font-display text-lg font-bold text-pearl">New memory</h2>
         <p className="text-xs text-mist">{TYPE_TAGLINE[type]}</p>
+
 
         {/* ── Premium upload hero ─────────────────────────── */}
         <div className="relative mt-4">
@@ -697,6 +763,32 @@ function CreateAlbumSheet({
               aria-label="Add memory media"
             />
           </label>
+
+          {/* Direct camera capture (mobile) */}
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              onClick={() => cameraInputRef.current?.click()}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-emerald-core/40 bg-card/60 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-pearl transition active:scale-[0.98]"
+            >
+              <Camera className="h-3.5 w-3.5 text-emerald-glow" />
+              Capture now
+            </button>
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={(e) => {
+                addFiles(e.target.files);
+                e.target.value = "";
+                track("gallery_camera_capture", { source: "create_sheet" });
+              }}
+              className="hidden"
+              aria-hidden
+            />
+          </div>
+
 
           {/* Preview strip */}
           {previews.length > 0 && !success && (
