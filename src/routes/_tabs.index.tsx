@@ -434,7 +434,7 @@ function HomePage() {
 
       <LocationConfirmPrompt className="mx-5 mt-4" />
       <SmartRegionSuggestion className="mx-5 mt-4" />
-      <PersonalMotivation surface="home" className="mx-5 mt-4" />
+      
 
       <LiveNearYou
         sessions={sessions as any}
