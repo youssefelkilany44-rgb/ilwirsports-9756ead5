@@ -22,6 +22,11 @@ import {
   Search,
   ArrowUpDown,
   X as XIcon,
+  Info,
+  Flame,
+  TrendingUp,
+  EyeOff,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
