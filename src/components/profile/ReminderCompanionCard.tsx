@@ -308,8 +308,8 @@ export function ReminderCompanionCard({
               >
                 {enabled ? "Active" : "Paused"}
               </span>
-              <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
-                tz auto · {browserTz}
+              <span className="text-[10px] uppercase tracking-[0.22em] text-mist" suppressHydrationWarning>
+                tz auto · {mounted ? browserTz : "—"}
               </span>
             </div>
 
