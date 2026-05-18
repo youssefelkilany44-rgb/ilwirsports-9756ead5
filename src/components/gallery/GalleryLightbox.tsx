@@ -212,14 +212,9 @@ export function GalleryLightbox({ items, index, onClose, onIndex, onDeleted, onT
             {item.is_video ? (
               <video src={item.url} controls playsInline className="max-h-full max-w-full rounded-2xl shadow-depth-3" />
             ) : (
-              <img
-                src={item.url}
-                alt={item.caption ?? ""}
-                draggable={false}
-                className="max-h-full max-w-full select-none rounded-2xl object-contain shadow-depth-3"
-                loading="eager"
-              />
+              <PinchZoomImage src={item.url} alt={item.caption ?? ""} />
             )}
+
           </motion.div>
 
         </div>
