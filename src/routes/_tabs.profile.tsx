@@ -431,7 +431,7 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
   const qc = useQueryClient();
   const fn = useServerFn(getAiIdentityPlan);
   const completionsFn = useServerFn(getPlanCompletions);
-  const toggleFn = useServerFn(togglePlanItem);
+  const completeFn = useServerFn(completeMission);
 
   const { data, isFetching, refetch } = useQuery({
     queryKey: ["ai-plan", user?.id],
@@ -453,13 +453,15 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
   }, [completions]);
 
   const mutate = useMutation({
-    mutationFn: (vars: { category: "sport" | "deen" | "challenge"; title: string; done: boolean }) =>
-      toggleFn({ data: vars }),
+    mutationFn: (vars: { category: "sport" | "deen"; title: string; xp: number }) =>
+      completeFn({ data: vars }),
     onMutate: async (vars) => {
       await qc.cancelQueries({ queryKey: ["plan-completions", user?.id] });
       const prev = qc.getQueryData<any>(["plan-completions", user?.id]);
-      const items = (prev?.items ?? []).filter((it: any) => !(it.category === vars.category && it.title === vars.title));
-      if (vars.done) items.push({ category: vars.category, title: vars.title, completed_at: new Date().toISOString() });
+      const items = [
+        ...(prev?.items ?? []),
+        { category: vars.category, title: vars.title, completed_at: new Date().toISOString() },
+      ];
       qc.setQueryData(["plan-completions", user?.id], { ...(prev ?? { weekStart: "" }), items });
       return { prev };
     },
@@ -467,24 +469,33 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
       if (ctx?.prev) qc.setQueryData(["plan-completions", user?.id], ctx.prev);
       toast.error("Could not save");
     },
-    onSuccess: (_d, vars) => {
-      if (vars.done) toast.success("Logged. XP added.");
+    onSuccess: (res: any) => {
+      if (res?.milestoneUnlocked) {
+        toast.success(`Weekly milestone — +${res.xpAwarded} XP. MashaAllah.`);
+      } else if (res?.xpAwarded > 0) {
+        toast.success(`Discipline logged. +${res.xpAwarded} XP.`);
+      } else if (res?.alreadyDone) {
+        // silent — UI already shows locked state
+      }
       qc.invalidateQueries({ queryKey: ["identity", user?.id] });
+      qc.invalidateQueries({ queryKey: ["plan-completions", user?.id] });
     },
   });
 
   const plan = data?.plan as any;
-  const sport = (plan?.sport ?? []) as Array<{ title: string; detail: string }>;
-  const deen = (plan?.deen ?? []) as Array<{ title: string; detail: string }>;
-  const totalItems = sport.length + deen.length + (plan?.challenge ? 1 : 0);
+  const sport = (plan?.sport ?? []) as Array<{ title: string; detail: string; xp?: number; pillar?: string }>;
+  const deen = (plan?.deen ?? []) as Array<{ title: string; detail: string; xp?: number; pillar?: string }>;
+  const totalItems = sport.length + deen.length;
   const doneItems =
     sport.filter((it) => doneSet.has(`sport:${it.title}`)).length +
-    deen.filter((it) => doneSet.has(`deen:${it.title}`)).length +
-    (plan?.challenge && doneSet.has(`challenge:${plan.challenge.title}`) ? 1 : 0);
+    deen.filter((it) => doneSet.has(`deen:${it.title}`)).length;
   const progressPct = totalItems ? Math.round((doneItems / totalItems) * 100) : 0;
+  const planLocked = !!data?.plan; // already exists this week → refresh disabled
+  const capped = data?.source === "capped";
 
-  const onToggle = (category: "sport" | "deen" | "challenge", title: string, currentlyDone: boolean) => {
-    mutate.mutate({ category, title, done: !currentlyDone });
+  const onMissionClick = (category: "sport" | "deen", title: string, xp: number, currentlyDone: boolean) => {
+    if (currentlyDone) return; // locked — no-op
+    mutate.mutate({ category, title, xp });
   };
 
   return (
