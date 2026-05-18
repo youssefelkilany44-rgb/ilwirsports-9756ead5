@@ -154,7 +154,7 @@ export function InviteSharePreviewModal({
               </button>
             </div>
 
-            <div className="relative mx-auto aspect-[9/16] max-h-[min(42vh,380px)] w-full max-w-[260px] overflow-hidden rounded-2xl border border-emerald-core/30 bg-black">
+            <div className="relative mx-auto aspect-[4/5] max-h-[min(52vh,480px)] w-full max-w-[300px] overflow-hidden rounded-2xl border border-emerald-core/30 bg-black">
               {skipImage ? (
                 <div className="absolute inset-0 grid place-items-center gap-2 p-3 text-center text-mist">
                   <ImageOff className="h-6 w-6 text-mist" />

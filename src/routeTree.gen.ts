@@ -15,6 +15,7 @@ import { Route as RewardsRouteImport } from './routes/rewards'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PosterQaRouteImport } from './routes/poster-qa'
+import { Route as PosterDiffRouteImport } from './routes/poster-diff'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as NotificationsRouteImport } from './routes/notifications'
@@ -122,6 +123,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const PosterQaRoute = PosterQaRouteImport.update({
   id: '/poster-qa',
   path: '/poster-qa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PosterDiffRoute = PosterDiffRouteImport.update({
+  id: '/poster-diff',
+  path: '/poster-diff',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrdersRoute = OrdersRouteImport.update({
@@ -534,6 +540,7 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
+  '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -617,6 +624,7 @@ export interface FileRoutesByTo {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
+  '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -703,6 +711,7 @@ export interface FileRoutesById {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
+  '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -791,6 +800,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/orders'
+    | '/poster-diff'
     | '/poster-qa'
     | '/privacy'
     | '/reset-password'
@@ -874,6 +884,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/orders'
+    | '/poster-diff'
     | '/poster-qa'
     | '/privacy'
     | '/reset-password'
@@ -959,6 +970,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/orders'
+    | '/poster-diff'
     | '/poster-qa'
     | '/privacy'
     | '/reset-password'
@@ -1046,6 +1058,7 @@ export interface RootRouteChildren {
   NotificationsRoute: typeof NotificationsRoute
   OnboardingRoute: typeof OnboardingRoute
   OrdersRoute: typeof OrdersRoute
+  PosterDiffRoute: typeof PosterDiffRoute
   PosterQaRoute: typeof PosterQaRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -1117,6 +1130,13 @@ declare module '@tanstack/react-router' {
       path: '/poster-qa'
       fullPath: '/poster-qa'
       preLoaderRoute: typeof PosterQaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/poster-diff': {
+      id: '/poster-diff'
+      path: '/poster-diff'
+      fullPath: '/poster-diff'
+      preLoaderRoute: typeof PosterDiffRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/orders': {
@@ -1858,6 +1878,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationsRoute: NotificationsRoute,
   OnboardingRoute: OnboardingRoute,
   OrdersRoute: OrdersRoute,
+  PosterDiffRoute: PosterDiffRoute,
   PosterQaRoute: PosterQaRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,

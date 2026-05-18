@@ -729,301 +729,57 @@ async function renderQrToCanvas(text: string, size: number): Promise<HTMLCanvasE
   return c;
 }
 
-/* ───────── main render ───────── */
+/* ───────── main render ─────────
+ * Delegates to the canonical ILWIR share poster renderer so the Invite Vault
+ * WhatsApp preview matches the Player/Host Share Preview exactly — same
+ * 1080×1350 layout, host block, branded link, gold/Islamic pattern,
+ * QR safe-zone backplate, Date/Venue/Slots+Skill hierarchy, and five-pillar
+ * chip strip. The InviteImageInput shape is adapted into the SessionLite
+ * shape understood by the renderer.
+ */
+
+import {
+  renderSharePoster,
+  type SessionLite as PosterSessionLite,
+} from "@/lib/share-poster";
+
+function inviteToSessionLite(input: InviteImageInput): PosterSessionLite {
+  const parsed = parseStartAt(input.startAt);
+  const startAt = parsed ? new Date(parsed.ms).toISOString() : new Date().toISOString();
+  const spots = input.spotsLeft != null && input.spotsLeft >= 0 ? input.spotsLeft : 0;
+  const tags: string[] = [];
+  if (input.sessionType) tags.push(input.sessionType);
+  if (input.playFormat) tags.push(input.playFormat);
+  if (input.gender && input.gender !== "any") tags.push(input.gender);
+  if (input.clubOnly) tags.push("Club only");
+  if (input.feeLabel) tags.push(input.feeLabel);
+  else if (input.isFree) tags.push("Free");
+  return {
+    id: input.url,
+    title: input.title,
+    description: input.caption ?? null,
+    venue_address: input.city ?? null,
+    venue_name: input.venue ?? null,
+    start_at: startAt,
+    end_at: null,
+    capacity: spots,
+    sports: input.sport ? { name: input.sport } : null,
+    host: input.host ? { display_name: input.host } : null,
+    skill_level: input.level ?? null,
+    min_skill: input.level ?? null,
+    tags,
+    photographer: input.photographer ?? null,
+  };
+}
 
 export async function generateInviteImage(
   input: InviteImageInput,
 ): Promise<Blob> {
-  const W = 1080;
-  const H = 1920;
-  const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext("2d")!;
-
-  const seed = Math.abs(
-    (input.url + (input.title ?? "")).split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7),
-  );
-  const vibe = sportVibe(input.sport, input.playFormat);
-  paintBackground(ctx, W, H, vibe, seed);
-
-  /* ── Top header strip ── */
-  ctx.textBaseline = "top";
-
-  // Brand chip — ILWIR SPORTS
-  const brandLabel = "ILWIR SPORTS";
-  ctx.font = "900 26px Inter, system-ui, sans-serif";
-  const bw = ctx.measureText(brandLabel).width + 80;
-  drawGlassPanel(ctx, 80, 96, bw, 70, 36, "emerald");
-  // pulsing dot
-  ctx.fillStyle = "#7ce7a3";
-  ctx.beginPath();
-  ctx.arc(110, 131, 8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "rgba(125,231,163,0.25)";
-  ctx.beginPath();
-  ctx.arc(110, 131, 18, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#f4f1e6";
-  ctx.fillText(brandLabel, 134, 119);
-
-  // Countdown chip (right) — live indicator if started, otherwise STARTS IN.
-  // Uses parseStartAt for tz-agnostic validation; falls back gracefully if
-  // startAt is missing or malformed so the image always renders.
-  const parsed = parseStartAt(input.startAt);
-  const cd = parsed
-    ? formatCountdown(parsed.ms - Date.now())
-    : { label: "LIVE INVITE", live: true };
-  const cdPrefix = cd.live ? "● " : "STARTS IN ";
-  const cdLabel = cd.live ? cd.label : cdPrefix + cd.label;
-  ctx.font = "900 22px Inter, system-ui, sans-serif";
-  const lw = ctx.measureText(cdLabel).width + 60;
-  drawGlassPanel(ctx, W - 80 - lw, 96, lw, 70, 36, cd.live ? "emerald" : "gold");
-  // pulsing dot
-  if (cd.live) {
-    ctx.fillStyle = "rgba(125,231,163,0.30)";
-    ctx.beginPath(); ctx.arc(W - 80 - lw + 28, 131, 16, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#7ce7a3";
-    ctx.beginPath(); ctx.arc(W - 80 - lw + 28, 131, 7, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#7ce7a3";
-    ctx.fillText(cd.label, W - 80 - lw + 48, 121);
-  } else {
-    ctx.fillStyle = "#f4d063";
-    ctx.fillText(cdLabel, W - 80 - lw + 30, 121);
-  }
-
-  /* ── Hero sport + title ── */
-  // Sport overline
-  if (input.sport) {
-    ctx.fillStyle = "#f4d063";
-    ctx.font = "900 32px Inter, system-ui, sans-serif";
-    ctx.fillText(input.sport.toUpperCase(), 96, 220);
-    // Gold rule under it
-    ctx.fillStyle = "rgba(244,208,99,0.6)";
-    ctx.fillRect(96, 268, 90, 3);
-  }
-
-  // Big emoji at right edge of hero
-  const emoji = input.emoji ?? "🔥";
-  ctx.save();
-  ctx.font = "180px 'Apple Color Emoji','Segoe UI Emoji', sans-serif";
-  ctx.textBaseline = "top";
-  ctx.shadowColor = "rgba(16,185,129,0.6)";
-  ctx.shadowBlur = 40;
-  ctx.fillText(emoji, W - 260, 200);
-  ctx.restore();
-
-  // Title — massive, italic feel
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "900 96px Inter, system-ui, sans-serif";
-  const titleLines = wrap(ctx, input.title.toUpperCase(), W - 200, 3);
-  let y = 300;
-  for (const ln of titleLines) {
-    // text shadow for cinematic depth
-    ctx.save();
-    ctx.shadowColor = "rgba(16,185,129,0.45)";
-    ctx.shadowBlur = 20;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(ln, 96, y);
-    ctx.restore();
-    y += 100;
-  }
-
-  // Session type subtitle
-  if (input.sessionType) {
-    ctx.fillStyle = "rgba(255,255,255,0.6)";
-    ctx.font = "700 26px Inter, system-ui, sans-serif";
-    ctx.fillText(input.sessionType.toUpperCase() + " · ILWIR SESSION", 96, y + 6);
-    y += 44;
-  }
-
-  // AI caption — italic gold quote
-  if (input.caption) {
-    ctx.fillStyle = "#f4d063";
-    ctx.font = "italic 700 34px Inter, system-ui, sans-serif";
-    const capLines = wrap(ctx, `"${input.caption}"`, W - 200, 3);
-    y += 22;
-    for (const ln of capLines) {
-      ctx.fillText(ln, 96, y);
-      y += 46;
-    }
-  }
-
-  // Pillar line
-  const pillarSeed =
-    Math.abs(
-      (input.url + (input.title ?? "")).split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7),
-    ) % PILLAR_LINES.length;
-  const pillar = input.pillarLine ?? PILLAR_LINES[pillarSeed];
-  ctx.fillStyle = "rgba(125,231,163,0.85)";
-  ctx.font = "800 22px Inter, system-ui, sans-serif";
-  y += 14;
-  ctx.fillText(pillar.toUpperCase(), 96, y);
-  y += 40;
-
-  /* ── Badges ── */
-  const badges = deriveBadges(input);
-  if (badges.length) {
-    y = drawBadgeRow(ctx, badges, 96, y + 8, W - 192) + 12;
-  }
-
-  /* ── Info card (glass panel with grid of details) ── */
-  const infoX = 80;
-  const infoW = W - 160;
-  const infoH = 420;
-  const infoY = Math.min(y + 16, H - 800);
-  drawGlassPanel(ctx, infoX, infoY, infoW, infoH, 32, "gold");
-
-  const rows: Array<[string, string]> = [];
-  if (input.when) rows.push(["WHEN", input.when]);
-  if (input.venue) rows.push(["VENUE", input.venue]);
-  if (input.city) rows.push(["CITY", input.city]);
-  if (input.host) rows.push(["HOST", input.host]);
-  if (input.level) rows.push(["LEVEL", input.level.toUpperCase()]);
-  if (input.playFormat) rows.push(["FORMAT", input.playFormat.toUpperCase()]);
-  if (input.spotsLeft != null && input.spotsLeft >= 0)
-    rows.push(["SPOTS", input.spotsLeft === 0 ? "WAITLIST" : `${input.spotsLeft} LEFT`]);
-  if (input.feeLabel) rows.push(["FEE", input.feeLabel]);
-  else if (input.isFree === true) rows.push(["FEE", "FREE"]);
-  if (input.distanceKm != null)
-    rows.push(["DISTANCE", `${input.distanceKm.toFixed(1)} KM`]);
-  if (input.visibility)
-    rows.push(["ACCESS", input.visibility.toUpperCase()]);
-
-  // 2-column grid layout
-  const colGap = 24;
-  const cellW = (infoW - 60 - colGap) / 2;
-  const cellH = 96;
-  const visibleRows = rows.slice(0, 8);
-  for (let i = 0; i < visibleRows.length; i++) {
-    const col = i % 2;
-    const row = Math.floor(i / 2);
-    const cx = infoX + 30 + col * (cellW + colGap);
-    const cy = infoY + 30 + row * cellH;
-    // mini divider
-    ctx.fillStyle = "rgba(244,208,99,0.4)";
-    ctx.fillRect(cx, cy, 24, 3);
-    // label
-    ctx.fillStyle = "rgba(125,231,163,0.85)";
-    ctx.font = "800 20px Inter, system-ui, sans-serif";
-    ctx.fillText(visibleRows[i][0], cx, cy + 12);
-    // value
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 28px Inter, system-ui, sans-serif";
-    const vLines = wrap(ctx, visibleRows[i][1], cellW - 8, 2);
-    let vy = cy + 38;
-    for (const ln of vLines) {
-      ctx.fillText(ln, cx, vy);
-      vy += 32;
-    }
-  }
-
-  /* ── Bottom area: QR + CTA ── */
-  const bottomY = H - 360;
-
-  // QR tile (left)
-  const qrSize = 240;
-  const qrTileW = qrSize + 48;
-  const qrTileH = qrSize + 80;
-  const qrX = 80;
-  const qrY = bottomY;
-  drawGlassPanel(ctx, qrX, qrY, qrTileW, qrTileH, 28, "gold");
-
-  try {
-    const qrCanvas = await renderQrToCanvas(input.url, qrSize);
-    // White-ish backing
-    ctx.fillStyle = "#f4f1e6";
-    roundRect(ctx, qrX + 24, qrY + 24, qrSize, qrSize, 14);
-    ctx.fill();
-    ctx.drawImage(qrCanvas, qrX + 24, qrY + 24, qrSize, qrSize);
-  } catch {
-    // ignore QR errors
-  }
-
-  // QR caption
-  ctx.fillStyle = "#f4d063";
-  ctx.font = "900 18px Inter, system-ui, sans-serif";
-  ctx.fillText("SCAN TO JOIN", qrX + 24, qrY + qrSize + 36);
-
-  // CTA + URL block (right of QR)
-  const ctaX = qrX + qrTileW + 24;
-  const ctaW = W - 80 - ctaX;
-  const ctaH = qrTileH;
-  drawGlassPanel(ctx, ctaX, qrY, ctaW, ctaH, 28, "emerald");
-
-  // Concentric glowing pulse rings around CTA hotspot
-  const pulseX = ctaX + 50;
-  const pulseY = qrY + 56;
-  ctx.save();
-  ctx.shadowColor = "rgba(125,231,163,0.9)";
-  ctx.shadowBlur = 30;
-  const ringRadii = [22, 38, 56, 78];
-  ringRadii.forEach((r, idx) => {
-    ctx.strokeStyle = `rgba(125,231,163,${0.7 - idx * 0.16})`;
-    ctx.lineWidth = idx === 0 ? 3 : 2;
-    ctx.beginPath();
-    ctx.arc(pulseX, pulseY, r, 0, Math.PI * 2);
-    ctx.stroke();
-  });
-  ctx.shadowBlur = 0;
-  // core dot
-  ctx.fillStyle = "#7ce7a3";
-  ctx.beginPath(); ctx.arc(pulseX, pulseY, 11, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-
-  // CTA label adapts to countdown
-  const ctaTopLabel = cd.live ? "LIVE NOW" : `STARTS IN ${cd.label}`;
-  ctx.fillStyle = "#7ce7a3";
-  ctx.font = "900 22px Inter, system-ui, sans-serif";
-  ctx.fillText(ctaTopLabel, ctaX + 100, qrY + 46);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "900 56px Inter, system-ui, sans-serif";
-  ctx.fillText("TAP TO", ctaX + 30, qrY + 90);
-  ctx.fillStyle = "#7ce7a3";
-  ctx.fillText("JOIN →", ctaX + 30, qrY + 152);
-
-  // URL line
-  ctx.fillStyle = "rgba(255,255,255,0.7)";
-  ctx.font = "600 18px Inter, system-ui, sans-serif";
-  const shortUrl = input.url.replace(/^https?:\/\//, "").slice(0, 36);
-  ctx.fillText(shortUrl, ctaX + 30, qrY + ctaH - 40);
-
-  /* ── Sponsor lockup ── */
-  const sponsorH = 88;
-  const sponsorY = H - 96 - sponsorH / 2;
-  drawGlassPanel(ctx, 80, sponsorY - 12, W - 160, sponsorH, 28, "gold");
-
-  // "POWERED BY" overline
-  ctx.fillStyle = "rgba(244,208,99,0.85)";
-  ctx.font = "800 16px Inter, system-ui, sans-serif";
-  ctx.fillText("POWERED BY", 120, sponsorY + 4);
-
-  // Sponsor name with metallic gradient
-  const sponsor = (input.sponsorLabel ?? "LITTLE EGYPT SHOP").toUpperCase();
-  ctx.font = "900 32px Inter, system-ui, sans-serif";
-  const grad = ctx.createLinearGradient(120, sponsorY, 120, sponsorY + 60);
-  grad.addColorStop(0, "#fef3c7");
-  grad.addColorStop(0.5, "#f4d063");
-  grad.addColorStop(1, "#a47917");
-  ctx.fillStyle = grad;
-  ctx.fillText(sponsor, 120, sponsorY + 28);
-
-  // Right-side ILWIR mark
-  ctx.fillStyle = "rgba(125,231,163,0.85)";
-  ctx.font = "900 28px Inter, system-ui, sans-serif";
-  const ilwirMark = "ILWIR ✦";
-  const mw = ctx.measureText(ilwirMark).width;
-  ctx.fillText(ilwirMark, W - 120 - mw, sponsorY + 30);
-
-  return await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error("toBlob failed"))),
-      "image/jpeg",
-      0.92,
-    );
-  });
+  const session = inviteToSessionLite(input);
+  // joinedCount=0 ensures the "X slots left" reads the same as the host poster
+  return renderSharePoster(session, input.url, 0);
 }
+
 
 /* ───────── Cache for generated invite images ───────── */
 
