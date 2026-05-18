@@ -373,7 +373,7 @@ export function ShareSheet({
           isHost,
           posterAttached: true,
         });
-        openExternal(whatsappShareUrl(caption));
+        openWhatsAppShare(caption, { context: "share_sheet_desktop" });
         toast.success("Poster saved", {
           description: "Attach it in WhatsApp with the prepared caption.",
         });
