@@ -291,7 +291,7 @@ async function renderPoster(
   const tagline = pick(SPORT_TAGLINES[palette.mood]);
   const pillars = pick(PILLARS);
 
-  /* ── Background: cinematic black ─────────────────────────────────── */
+  /* ── Background: matte carbon black ───────────────────────────────── */
   const bg = g.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, "#050505");
   bg.addColorStop(0.55, "#0a0d0c");
@@ -299,9 +299,14 @@ async function renderPoster(
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
 
+  // Carbon weave texture — fine cross-hatch reads as brushed dark metal
+  drawCarbonWeave(g, W, H);
+
+  // Gold sheen bands at top + bottom edges (brushed gold prestige)
+  drawGoldSheen(g, W, H);
+
   /* ── Mood-specific atmosphere ───────────────────────────────────── */
   if (palette.mood === "stadium") {
-    // Twin floodlight cones from top corners + warm field glow at base
     drawCone(g, 180, -120, 520, 1100, hexA(palette.glow, 0.18));
     drawCone(g, W - 180, -120, 520, 1100, hexA(palette.glow, 0.18));
     const field = g.createRadialGradient(W / 2, H - 80, 60, W / 2, H - 80, 700);
@@ -310,7 +315,6 @@ async function renderPoster(
     g.fillStyle = field;
     g.fillRect(0, 0, W, H);
   } else if (palette.mood === "arena") {
-    // Overhead halo + warm side floods
     const halo = g.createRadialGradient(W / 2, 0, 60, W / 2, 200, 720);
     halo.addColorStop(0, hexA(palette.glow, 0.4));
     halo.addColorStop(1, "rgba(0,0,0,0)");
@@ -319,7 +323,6 @@ async function renderPoster(
     drawCone(g, 0, 200, 380, 900, hexA(palette.accent, 0.12));
     drawCone(g, W, 200, 380, 900, hexA(palette.accent, 0.12));
   } else if (palette.mood === "speed") {
-    // Emerald speed trails — diagonal streaks of varying opacity
     g.save();
     for (let i = 0; i < 14; i++) {
       const y = 80 + i * 92;
@@ -333,15 +336,20 @@ async function renderPoster(
     }
     g.restore();
   } else {
-    // indoor — cool cinematic vignette
-    const v = g.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 900);
-    v.addColorStop(0, hexA(palette.glow, 0.16));
-    v.addColorStop(1, "rgba(0,0,0,0.6)");
-    g.fillStyle = v;
+    const vg = g.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 900);
+    vg.addColorStop(0, hexA(palette.glow, 0.16));
+    vg.addColorStop(1, "rgba(0,0,0,0.6)");
+    g.fillStyle = vg;
     g.fillRect(0, 0, W, H);
   }
 
-  // Faint diagonal grid texture (kept across all moods for depth)
+  // Subtle Islamic 8-point geometric pattern — futuristic, not ornamental
+  drawIslamicPattern(g, W, H, palette.glow);
+
+  // Floating light particles (stadium dust, premium ambience)
+  drawParticles(g, W, H, palette.glow);
+
+  // Faint tactical grid (preserved — adds depth/rhythm)
   g.save();
   g.globalAlpha = 0.045;
   g.strokeStyle = palette.glow;
@@ -354,7 +362,14 @@ async function renderPoster(
   }
   g.restore();
 
-  /* ── Glass card frame ────────────────────────────────────────────── */
+  // Cinematic vignette (darkens corners, focuses center)
+  const vign = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.75);
+  vign.addColorStop(0, "rgba(0,0,0,0)");
+  vign.addColorStop(1, "rgba(0,0,0,0.7)");
+  g.fillStyle = vign;
+  g.fillRect(0, 0, W, H);
+
+  /* ── Glass card frame with gold corner brackets ─────────────────── */
   const pad = 56;
   const cardX = pad;
   const cardY = pad;
@@ -373,6 +388,9 @@ async function renderPoster(
   g.shadowBlur = 32;
   g.stroke();
   g.restore();
+
+  // Brushed gold corner brackets — luxury frame accent
+  drawGoldCorners(g, cardX, cardY, cardW, cardH, 48);
 
   /* ── ILWIR wordmark (left) + mood eyebrow ────────────────────────── */
   g.textAlign = "left";
