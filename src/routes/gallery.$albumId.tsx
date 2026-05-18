@@ -39,6 +39,8 @@ function AlbumPage() {
   const [query, setQuery] = useState("");
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [me, setMe] = useState<string | null>(null);
+  const [pulse, setPulse] = useState(false);
+  const [quickActions, setQuickActions] = useState<GalleryItem | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const photoCaptureRef = useRef<HTMLInputElement>(null);
   const videoCaptureRef = useRef<HTMLInputElement>(null);
