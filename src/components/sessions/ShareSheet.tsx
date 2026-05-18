@@ -21,7 +21,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { buildIcs, downloadIcs } from "@/lib/ics";
-import { detectWhatsAppPlatform, openWhatsAppShare, reserveExternalWindow } from "@/lib/external-open";
+import { openWhatsAppShare } from "@/lib/external-open";
 import { tap, transitions } from "@/lib/motion";
 import {
   Dialog,
@@ -259,16 +259,17 @@ export function ShareSheet({
   isHost?: boolean;
   joinedCount?: number;
 }) {
-  const url = buildSessionUrl(session.id);
-  const state = deriveState(session);
-  const [crafting, setCrafting] = useState(false);
-  const [craftingStage, setCraftingStage] = useState<"preparing" | "opening">("preparing");
+  const url = useMemo(() => buildSessionUrl(session.id), [session.id]);
+  const state = useMemo(() => deriveState(session), [session]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const posterPromiseRef = useRef<Promise<Blob> | null>(null);
+  const posterBlobRef = useRef<Blob | null>(null);
 
   useEffect(() => {
     posterPromiseRef.current = renderPoster(session, url, joinedCount);
-    posterPromiseRef.current.catch((e) => console.error("[share.poster.preload]", e));
+    posterPromiseRef.current
+      .then((blob) => { posterBlobRef.current = blob; })
+      .catch((e) => console.error("[share.poster.preload]", e));
   }, [session, url, joinedCount]);
 
   const handleCalendar = () => {
