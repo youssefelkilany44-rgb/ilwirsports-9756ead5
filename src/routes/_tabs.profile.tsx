@@ -633,19 +633,37 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
           onClick={() => {
             if (planLocked) {
               toast("Your plan is set for the week.", {
-                description: "A fresh plan unlocks at the start of next week. Use this one with full presence.",
+                description: refreshCountdown
+                  ? `Next AI Surge unlocks in ${refreshCountdown}. Use this one with full presence.`
+                  : "A fresh plan unlocks at the start of next week.",
               });
               return;
             }
             refetch();
           }}
           disabled={isFetching || planLocked || capped}
-          title={planLocked ? "New plan unlocks next week" : capped ? "Monthly plan limit reached" : "Refresh plan"}
-          className="flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/25 disabled:opacity-50"
-          aria-label="Refresh plan"
+          title={
+            planLocked
+              ? refreshCountdown
+                ? `Next AI Surge unlocks in ${refreshCountdown}`
+                : "New plan unlocks next week"
+              : capped
+                ? "Monthly plan limit reached"
+                : "Refresh plan"
+          }
+          className="flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/25 disabled:opacity-60"
+          aria-label={planLocked && refreshCountdown ? `Next AI Surge unlocks in ${refreshCountdown}` : "Refresh plan"}
         >
-          {isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          {isFetching ? "Refreshing" : planLocked ? "Locked" : "Refresh plan"}
+          {isFetching
+            ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            : <RefreshCw className="h-3.5 w-3.5" />}
+          {isFetching
+            ? "Refreshing"
+            : planLocked
+              ? (refreshCountdown ? `Unlocks in ${refreshCountdown}` : "Locked")
+              : capped
+                ? "Capped"
+                : "Refresh plan"}
         </button>
       </div>
 
