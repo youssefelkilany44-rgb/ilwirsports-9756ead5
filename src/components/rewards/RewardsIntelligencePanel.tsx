@@ -45,7 +45,7 @@ function fmtRelative(iso: string | null): string {
 
 const MOMENTUM_STYLE: Record<
   MomentumStatus,
-  { glow: string; chip: string; ring: string; icon: JSX.Element }
+  { glow: string; chip: string; ring: string; icon: ReactNode }
 > = {
   locked_in: {
     glow: "from-emerald-glow/30 to-gold/10",
