@@ -1,10 +1,10 @@
 /**
  * SessionDetailSkeleton — shimmer placeholder that mirrors the rough
  * structure of the session detail page (hero header, meta rows, capacity
- * bar, action buttons) so the page feels stable while data is fetching
- * instead of flashing a centered spinner.
+ * bar, action buttons) so the page feels stable while data is fetching.
+ * Honours prefers-reduced-motion via the shared <Shimmer /> component.
  */
-import { motion } from "framer-motion";
+import { Shimmer } from "@/components/ui/Shimmer";
 
 function ShimmerBlock({
   className,
@@ -15,23 +15,7 @@ function ShimmerBlock({
 }) {
   return (
     <div className={`relative overflow-hidden rounded-2xl bg-muted/60 ${className ?? ""}`}>
-      <motion.div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        initial={{ x: "-120%" }}
-        animate={{ x: "120%" }}
-        transition={{
-          duration: 1.6,
-          repeat: Infinity,
-          ease: "easeInOut",
-          delay,
-        }}
-        style={{
-          background:
-            "linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--emerald-glow) 14%, transparent) 50%, transparent 70%)",
-          filter: "blur(6px)",
-        }}
-      />
+      <Shimmer delay={delay} tint={14} />
     </div>
   );
 }
