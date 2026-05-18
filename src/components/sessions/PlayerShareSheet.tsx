@@ -314,9 +314,9 @@ export function PlayerShareSheet({
   }
 
   async function handleWhatsApp() {
-    const externalWindow = detectWhatsAppPlatform() === "desktop" ? reserveExternalWindow("player_share_sheet") : null;
+    const externalWindow =
+      detectWhatsAppPlatform() === "desktop" ? reserveExternalWindow("player_share_sheet") : null;
     setSharingWhatsApp(true);
-    toast.message("Preparing your ILWIR premium share ⚡");
     try {
       const res = await shareMut.mutateAsync("whatsapp");
       const link = buildDeepLink(session.id, res.token);
@@ -333,7 +333,6 @@ export function PlayerShareSheet({
         deepLink: link,
       }));
       const file = new File([blob], `ilwir-${mood}.png`, { type: "image/png" });
-      toast.message("Opening WhatsApp…");
       await openWhatsAppShare(text, {
         context: "player_share_sheet",
         title: session.title,
