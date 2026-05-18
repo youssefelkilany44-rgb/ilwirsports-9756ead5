@@ -218,9 +218,11 @@ export async function openWhatsAppShare(
       embedded,
     );
     if (result.ok) {
-      if (result.method !== "window_top") {
-        toast.success("WhatsApp opened in new tab");
+      if (result.method !== "window_open") {
+        copyWhatsAppText(text, desktopUrl);
+        downloadWhatsAppFiles(opts.files);
       }
+      toast.success("WhatsApp opened in new tab");
       return result;
     }
     const native = await tryNavigatorShare(text, { context, title: opts.title, files: opts.files, platform });
