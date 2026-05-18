@@ -573,7 +573,15 @@ async function renderPoster(
   g.fillStyle = hexA(palette.accent, 0.18);
   g.fillRect(cardX + 44, bottomTop - 24, cardW - 88, 1);
 
-  // ── QR glass-metal card (drawn FIRST so host text can clip around it) ─
+  // ── QR SAFE ZONE: dark backplate locking the QR module from the host strip.
+  // Drawn BEFORE the panel so nothing else can claim this rectangle of the card.
+  g.save();
+  roundRect(g, panelX - 18, panelY - 18, panelW + 36, panelH + 36, 32);
+  g.fillStyle = "rgba(0,0,0,0.55)";
+  g.fill();
+  g.restore();
+
+  // ── QR glass-metal card (isolated module, own z-layer) ──────────────
   g.save();
   roundRect(g, panelX - 3, panelY - 3, panelW + 6, panelH + 6, 28);
   const panelEdge = g.createLinearGradient(panelX, panelY, panelX + panelW, panelY + panelH);
@@ -581,8 +589,8 @@ async function renderPoster(
   panelEdge.addColorStop(0.5, "#F5D27A");
   panelEdge.addColorStop(1, "#7A5A1E");
   g.fillStyle = panelEdge;
-  g.shadowColor = hexA(palette.accent, 0.55);
-  g.shadowBlur = 36;
+  g.shadowColor = hexA(palette.accent, 0.65);
+  g.shadowBlur = 42;
   g.fill();
   g.shadowBlur = 0;
   g.restore();
@@ -603,33 +611,41 @@ async function renderPoster(
   g.fillText("SCAN TO JOIN", panelX + panelW / 2, panelY + panelH - 14);
   g.textAlign = "left";
 
-  // ── Host strip (left column) — strict right gutter from QR panel ────
+  // ── Host block (left column) — strict right gutter from QR safe zone ─
+  // Hierarchy: eyebrow label → host display name → branded link → motto.
   const hostColX = cardX + 44;
-  const hostGutter = 36;
-  const hostMaxW = Math.max(160, panelX - hostGutter - hostColX);
-  g.fillStyle = "rgba(255,255,255,0.55)";
-  g.font = "600 18px 'Space Grotesk', sans-serif";
-  g.fillText("HOSTED BY", hostColX, bottomTop + 26);
+  const hostGutter = 44; // extra breathing room from QR safe-zone scrim
+  const hostMaxW = Math.max(160, panelX - 18 - hostGutter - hostColX);
+  // Eyebrow label per spec ("ILWIR SPORTS HOST BY")
+  g.fillStyle = hexA(palette.accent, 0.85);
+  g.font = "700 16px 'Space Grotesk', sans-serif";
+  g.fillText("ILWIR SPORTS HOST BY", hostColX, bottomTop + 24);
+  // Dynamic host display name (from session.host.display_name via validateForPoster)
   g.fillStyle = "#FFFFFF";
-  g.font = "700 32px 'Space Grotesk', sans-serif";
+  g.font = "800 36px 'Space Grotesk', sans-serif";
   g.fillText(
-    fitText(g, hostName, hostMaxW, 32, "700 32px 'Space Grotesk', sans-serif"),
+    fitText(g, hostName, hostMaxW, 36, "800 36px 'Space Grotesk', sans-serif"),
     hostColX,
-    bottomTop + 72,
+    bottomTop + 70,
   );
+  // Thin gold underline accent under the host name
+  g.fillStyle = hexA(palette.accent, 0.6);
+  g.fillRect(hostColX, bottomTop + 84, Math.min(120, hostMaxW), 2);
+  // Branded link
   g.fillStyle = hexA(palette.glow, 0.85);
   g.font = "600 16px 'Space Grotesk', sans-serif";
   g.fillText(
     fitText(g, brandedLinkLabel(url, title), hostMaxW, 16, "600 16px 'Space Grotesk', sans-serif"),
     hostColX,
-    bottomTop + 108,
+    bottomTop + 116,
   );
+  // Motto
   g.fillStyle = "rgba(255,255,255,0.45)";
   g.font = "500 14px 'Space Grotesk', sans-serif";
   g.fillText(
     fitText(g, "ILWIR · NO EGO. JUST ILWIR.", hostMaxW, 14, "500 14px 'Space Grotesk', sans-serif"),
     hostColX,
-    bottomTop + 140,
+    bottomTop + 144,
   );
 
   // CTA pill — full width below both columns, never touches QR area
@@ -679,6 +695,20 @@ async function renderPoster(
   g.textAlign = "center";
   g.fillText("JOIN THE SESSION ›", ctaCX + ctaW / 2, ctaY + 46);
   g.textAlign = "left";
+
+  // ── FOOTER container — protected row holding pillars + sponsors ─────
+  // Drawn as a subtle glass strip so pillars and sponsors can never be
+  // visually confused with content above; reserves its own vertical band.
+  const footerTop = pillarY - 12;
+  const footerBot = sponsorBaseline + 10;
+  g.save();
+  roundRect(g, cardX + 32, footerTop, cardW - 64, footerBot - footerTop, 20);
+  g.fillStyle = "rgba(255,255,255,0.035)";
+  g.fill();
+  g.strokeStyle = hexA(palette.accent, 0.22);
+  g.lineWidth = 1;
+  g.stroke();
+  g.restore();
 
   // Five-pillar strip — pinned to reserved zone (never collides with CTA/sponsors)
   drawPillarStrip(g, ctaCX, pillarY, ctaW, palette);
