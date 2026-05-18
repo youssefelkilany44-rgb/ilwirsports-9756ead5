@@ -453,7 +453,23 @@ function AlbumPage() {
         <p className="px-5 pt-3 text-sm text-mist">{album.description}</p>
       )}
 
-      <div className="px-3 pt-4">
+      <div className="px-3 pt-5">
+        {/* Section heading separates cover from actual memories */}
+        {items && items.length > 0 && (
+          <div className="mb-3 flex items-end justify-between px-2">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                Memories inside
+              </p>
+              <p className="text-[11px] text-mist">
+                {filtered.length === items.length
+                  ? `${items.length} item${items.length === 1 ? "" : "s"}`
+                  : `${filtered.length} of ${items.length}`}
+              </p>
+            </div>
+          </div>
+        )}
+
         {items === null && (
           <div className="grid grid-cols-3 gap-1">
             {Array.from({ length: 9 }).map((_, i) => (
@@ -463,23 +479,42 @@ function AlbumPage() {
         )}
 
         {items && filtered.length === 0 && (
-          <div className="mt-12 grid place-items-center gap-3 text-center">
-            <div className="grid h-16 w-16 place-items-center rounded-3xl bg-emerald-core/15">
+          <div className="mx-2 mt-6 overflow-hidden rounded-3xl border border-emerald-core/30 bg-gradient-to-b from-emerald-deep/30 via-card/60 to-card/40 p-7 text-center shadow-[0_18px_40px_-22px_rgba(16,185,129,0.45)]">
+            <div className="mx-auto grid h-16 w-16 place-items-center rounded-3xl border border-emerald-core/40 bg-emerald-core/15">
               <ImageIcon className="h-7 w-7 text-emerald-glow" />
             </div>
-            <h2 className="font-display text-lg font-bold text-pearl">{items.length === 0 ? "Start the album" : "No matches"}</h2>
-            <p className="max-w-xs text-sm text-mist">
-              {items.length === 0
-                ? "Add the first photos or videos to bring this album to life."
-                : "Try a different search or tag."}
-            </p>
-            {items.length === 0 && (
-              <button
-                onClick={onPick}
-                className="mt-1 inline-flex items-center gap-2 rounded-full bg-gradient-emerald px-5 py-2.5 font-display text-xs font-bold uppercase tracking-[0.18em] text-onyx shadow-emerald-soft"
-              >
-                <Upload className="h-3.5 w-3.5" /> Upload media
-              </button>
+            {items.length === 0 ? (
+              <>
+                <p className="mt-3 text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-glow">
+                  Your album is ready
+                </p>
+                <h2 className="mt-1 font-display text-xl font-bold text-pearl">
+                  Now add photos & videos inside
+                </h2>
+                <p className="mx-auto mt-2 max-w-xs text-[12px] leading-relaxed text-mist">
+                  The cover sets the energy. The memories inside tell the story —
+                  capture the brotherhood, the grind, the victories.
+                </p>
+                <button
+                  onClick={onPick}
+                  className="mt-4 inline-flex items-center gap-2 rounded-full bg-gradient-emerald px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.18em] text-onyx shadow-emerald-soft active:scale-[0.98]"
+                >
+                  <Upload className="h-4 w-4" /> Add first memory
+                </button>
+                <div className="mt-3 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.18em] text-mist">
+                  <button onClick={() => photoCaptureRef.current?.click()} className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-card/60 px-2.5 py-1 text-mist">
+                    <Camera className="h-3 w-3 text-emerald-glow" /> Photo
+                  </button>
+                  <button onClick={() => videoCaptureRef.current?.click()} className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-card/60 px-2.5 py-1 text-mist">
+                    <Video className="h-3 w-3 text-gold-core" /> Video
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className="mt-3 font-display text-lg font-bold text-pearl">No matches</h2>
+                <p className="mx-auto mt-1 max-w-xs text-sm text-mist">Try a different search or tag.</p>
+              </>
             )}
           </div>
         )}
@@ -496,6 +531,21 @@ function AlbumPage() {
                   setQuickActions(it);
                   track("gallery_quick_actions_open", { item_id: it.id, kind: it.is_video ? "video" : "photo" });
                 }}
+                onSetCover={
+                  me && album?.created_by === me && !it.is_video
+                    ? async () => {
+                        try {
+                          await setAlbumCoverFromUrl(albumId, it.url);
+                          setAlbum((a) => (a ? { ...a, cover_url: it.url } : a));
+                          haptic(18);
+                          toast.success("Cover updated");
+                          track("gallery_album_cover_change", { album_id: albumId, source: "grid_long_press" });
+                        } catch (e) {
+                          toast.error((e as Error).message);
+                        }
+                      }
+                    : undefined
+                }
               />
             ))}
           </div>
