@@ -3998,6 +3998,60 @@ export type Database = {
           },
         ]
       }
+      weekly_milestone_unlocks: {
+        Row: {
+          id: string
+          unlocked_at: string
+          user_id: string
+          week_start: string
+          xp_awarded: number
+        }
+        Insert: {
+          id?: string
+          unlocked_at?: string
+          user_id: string
+          week_start: string
+          xp_awarded?: number
+        }
+        Update: {
+          id?: string
+          unlocked_at?: string
+          user_id?: string
+          week_start?: string
+          xp_awarded?: number
+        }
+        Relationships: []
+      }
+      weekly_plans: {
+        Row: {
+          created_at: string
+          generation_source: string
+          id: string
+          plan: Json
+          user_id: string
+          week_start: string
+          why_text: string | null
+        }
+        Insert: {
+          created_at?: string
+          generation_source?: string
+          id?: string
+          plan: Json
+          user_id: string
+          week_start: string
+          why_text?: string | null
+        }
+        Update: {
+          created_at?: string
+          generation_source?: string
+          id?: string
+          plan?: Json
+          user_id?: string
+          week_start?: string
+          why_text?: string | null
+        }
+        Relationships: []
+      }
       whatsapp_groups: {
         Row: {
           created_at: string
@@ -4468,6 +4522,8 @@ export type Database = {
         | "player_shared"
         | "share_referral_join"
         | "community_builder_bonus"
+        | "weekly_mission"
+        | "weekly_milestone"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -4706,6 +4762,8 @@ export const Constants = {
         "player_shared",
         "share_referral_join",
         "community_builder_bonus",
+        "weekly_mission",
+        "weekly_milestone",
       ],
     },
   },
