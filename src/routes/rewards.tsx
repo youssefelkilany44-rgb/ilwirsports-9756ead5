@@ -112,7 +112,11 @@ function RewardsPage() {
     : 0;
 
   return (
-    <div className="mx-auto w-full max-w-screen-sm px-5 pb-12 pt-5">
+    <div
+      className="mx-auto w-full max-w-screen-sm px-5 pt-5"
+      style={{ paddingBottom: "calc(var(--bottom-nav-h) + var(--kb-inset, 0px) + 1.5rem)" }}
+    >
+
       <div className="mb-4 flex items-center gap-3">
         <Link to="/profile" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl">
           <ArrowLeft className="h-4 w-4" />
