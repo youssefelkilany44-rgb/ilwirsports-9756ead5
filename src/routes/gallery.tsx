@@ -556,15 +556,60 @@ function CreateAlbumSheet({
   }, [visOptions, visibility]);
 
 
-  const addFiles = (incoming: FileList | File[] | null) => {
+  const addFiles = async (
+    incoming: FileList | File[] | null,
+    source: "drop" | "picker" | "camera_photo" | "camera_video" = "picker",
+  ) => {
     if (!incoming) return;
     const arr = Array.from(incoming).slice(0, 20 - files.length);
     if (!arr.length) return;
-    setFiles((prev) => [...prev, ...arr]);
-    setPreviews((prev) => [
-      ...prev,
-      ...arr.map((f) => (f.type.startsWith("image/") ? URL.createObjectURL(f) : "")),
-    ]);
+
+    const accepted: File[] = [];
+    const acceptedPreviews: string[] = [];
+    const acceptedMetas: (MediaMeta | undefined)[] = [];
+
+    for (const f of arr) {
+      const res = await validateMedia(f);
+      if (!res.ok) {
+        toast.error(res.reason);
+        track("gallery_media_rejected", {
+          source,
+          reason: res.code,
+          message: res.reason,
+          size: f.size,
+          mime: f.type || "unknown",
+        });
+        continue;
+      }
+      accepted.push(f);
+      if (res.kind === "photo") {
+        acceptedPreviews.push(URL.createObjectURL(f));
+        acceptedMetas.push(undefined);
+        track("gallery_media_accepted", {
+          source,
+          kind: "photo",
+          size: f.size,
+          mime: f.type,
+        });
+      } else {
+        acceptedPreviews.push(res.meta?.thumbnailUrl ?? "");
+        acceptedMetas.push(res.meta);
+        track("gallery_media_accepted", {
+          source,
+          kind: "video",
+          size: f.size,
+          mime: f.type,
+          duration_s: Math.round(res.meta?.duration ?? 0),
+          width: res.meta?.width,
+          height: res.meta?.height,
+        });
+      }
+    }
+
+    if (!accepted.length) return;
+    setFiles((prev) => [...prev, ...accepted]);
+    setPreviews((prev) => [...prev, ...acceptedPreviews]);
+    setMetas((prev) => [...prev, ...acceptedMetas]);
   };
 
   const removeFile = (i: number) => {
@@ -573,24 +618,23 @@ function CreateAlbumSheet({
       if (prev[i]) URL.revokeObjectURL(prev[i]);
       return prev.filter((_, idx) => idx !== i);
     });
+    setMetas((prev) => prev.filter((_, idx) => idx !== i));
   };
 
   const moveFile = (from: number, dir: -1 | 1) => {
     const to = from + dir;
     if (to < 0 || to >= files.length) return;
-    setFiles((prev) => {
-      const next = prev.slice();
+    const reorder = <T,>(arr: T[]) => {
+      const next = arr.slice();
       const [m] = next.splice(from, 1);
       next.splice(to, 0, m);
       return next;
-    });
-    setPreviews((prev) => {
-      const next = prev.slice();
-      const [m] = next.splice(from, 1);
-      next.splice(to, 0, m);
-      return next;
-    });
+    };
+    setFiles(reorder);
+    setPreviews(reorder);
+    setMetas(reorder);
   };
+
 
   // Cleanup object URLs on unmount
   useEffect(() => {
