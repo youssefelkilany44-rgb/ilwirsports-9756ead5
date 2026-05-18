@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2, Camera, Video, Share2, Trash2, Copy, CheckCircle2, X, Download, Info } from "lucide-react";
+import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2, Camera, Video, Share2, Trash2, Copy, CheckCircle2, X, Download, Info, ImagePlus, Sparkles, RefreshCw, Sparkle } from "lucide-react";
 
 import { validateMedia } from "@/lib/media-validation";
 import { focalPointToObjectPosition } from "@/lib/focal-point";
@@ -10,11 +10,15 @@ import {
   uploadItems,
   deleteItem,
   getAlbumLinkContext,
+  setAlbumCoverFromFile,
+  setAlbumCoverFromUrl,
+  clearAlbumCover,
   type Album,
   type GalleryItem,
   type AlbumLinkContext,
 } from "@/lib/gallery";
 import { GalleryLightbox } from "@/components/gallery/GalleryLightbox";
+import { DynamicCover } from "@/components/gallery/DynamicCover";
 import { SmartImage } from "@/components/SmartImage";
 import { useLongPress } from "@/hooks/use-long-press";
 import { haptic } from "@/lib/haptics";
@@ -42,6 +46,8 @@ function AlbumPage() {
   const [me, setMe] = useState<string | null>(null);
   const [pulse, setPulse] = useState(false);
   const [quickActions, setQuickActions] = useState<GalleryItem | null>(null);
+  const [changeCoverOpen, setChangeCoverOpen] = useState(false);
+  const [coverSavingBusy, setCoverSavingBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const photoCaptureRef = useRef<HTMLInputElement>(null);
   const videoCaptureRef = useRef<HTMLInputElement>(null);
@@ -131,6 +137,7 @@ function AlbumPage() {
     );
     const t0 = performance.now();
     try {
+      const hadCover = Boolean(album?.cover_url);
       const added = await uploadItems(albumId, ok, {
         onProgress: (done, total) => setProgress({ done, total }),
       });
@@ -139,6 +146,18 @@ function AlbumPage() {
       haptic([12, 60, 24]);
       setPulse(true);
       window.setTimeout(() => setPulse(false), 1400);
+      // If we had no cover, uploadItems just auto-set one. Refresh + invite to change.
+      if (!hadCover) {
+        getAlbum(albumId).then((a) => {
+          setAlbum(a);
+          if (a.cover_url) {
+            toast("We set this as your album cover", {
+              description: "Tap Change Cover anytime to pick another.",
+              icon: <Sparkles className="h-4 w-4 text-emerald-glow" />,
+            });
+          }
+        }).catch(() => {});
+      }
       ok.forEach((f) => {
         track("gallery_upload_outcome", {
           album_id: albumId,
@@ -313,6 +332,80 @@ function AlbumPage() {
         })()}
       </header>
 
+      {/* Cinematic album cover hero */}
+      {album && (
+        <section className="relative px-4 pt-4">
+          <div className="relative h-56 w-full overflow-hidden rounded-[26px] border border-emerald-core/30 shadow-[0_18px_50px_-22px_rgba(16,185,129,0.55)]">
+            {album.cover_url ? (
+              <SmartImage
+                src={album.cover_url}
+                alt={`${album.title} cover`}
+                width={900}
+                sizes="(max-width: 640px) 100vw, 600px"
+                surface="album-hero"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <DynamicCover
+                seed={album.cover_seed ?? album.id}
+                albumType={album.album_type}
+                sport={album.sport}
+                title={album.title}
+              />
+            )}
+            {/* gold rim & gradients */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  "linear-gradient(180deg, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.0) 35%, rgba(0,0,0,0.75) 100%)",
+              }}
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 opacity-40"
+              style={{
+                background:
+                  "linear-gradient(135deg, transparent 35%, rgba(250,204,21,0.18) 50%, transparent 65%)",
+                mixBlendMode: "screen",
+              }}
+            />
+            {/* eyebrow chip */}
+            <div className="absolute left-3 top-3 flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/55 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-pearl backdrop-blur">
+                <Sparkle className="h-2.5 w-2.5 text-gold-core" />
+                Album cover
+              </span>
+            </div>
+            {/* title overlay */}
+            <div className="absolute inset-x-0 bottom-0 p-4">
+              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-glow">
+                {album.album_type}{album.sport ? ` · ${album.sport}` : ""}
+              </p>
+              <h2 className="mt-1 line-clamp-2 font-display text-xl font-bold text-pearl drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
+                {album.title}
+              </h2>
+              <p className="mt-1 text-[11px] text-mist">
+                {(items?.length ?? 0) === 0
+                  ? "Cover ready — now add the memories"
+                  : `${items?.length} memor${items?.length === 1 ? "y" : "ies"} inside`}
+              </p>
+            </div>
+            {/* Change cover */}
+            {me && album.created_by === me && (
+              <button
+                onClick={() => setChangeCoverOpen(true)}
+                className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/50 bg-black/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-pearl backdrop-blur transition active:scale-95"
+              >
+                <ImagePlus className="h-3 w-3 text-emerald-glow" />
+                Change cover
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
       {album && (
         <div className="flex flex-wrap items-center gap-1.5 px-5 pt-4">
           <span className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-card/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-mist">
@@ -360,7 +453,23 @@ function AlbumPage() {
         <p className="px-5 pt-3 text-sm text-mist">{album.description}</p>
       )}
 
-      <div className="px-3 pt-4">
+      <div className="px-3 pt-5">
+        {/* Section heading separates cover from actual memories */}
+        {items && items.length > 0 && (
+          <div className="mb-3 flex items-end justify-between px-2">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                Memories inside
+              </p>
+              <p className="text-[11px] text-mist">
+                {filtered.length === items.length
+                  ? `${items.length} item${items.length === 1 ? "" : "s"}`
+                  : `${filtered.length} of ${items.length}`}
+              </p>
+            </div>
+          </div>
+        )}
+
         {items === null && (
           <div className="grid grid-cols-3 gap-1">
             {Array.from({ length: 9 }).map((_, i) => (
@@ -370,23 +479,42 @@ function AlbumPage() {
         )}
 
         {items && filtered.length === 0 && (
-          <div className="mt-12 grid place-items-center gap-3 text-center">
-            <div className="grid h-16 w-16 place-items-center rounded-3xl bg-emerald-core/15">
+          <div className="mx-2 mt-6 overflow-hidden rounded-3xl border border-emerald-core/30 bg-gradient-to-b from-emerald-deep/30 via-card/60 to-card/40 p-7 text-center shadow-[0_18px_40px_-22px_rgba(16,185,129,0.45)]">
+            <div className="mx-auto grid h-16 w-16 place-items-center rounded-3xl border border-emerald-core/40 bg-emerald-core/15">
               <ImageIcon className="h-7 w-7 text-emerald-glow" />
             </div>
-            <h2 className="font-display text-lg font-bold text-pearl">{items.length === 0 ? "Start the album" : "No matches"}</h2>
-            <p className="max-w-xs text-sm text-mist">
-              {items.length === 0
-                ? "Add the first photos or videos to bring this album to life."
-                : "Try a different search or tag."}
-            </p>
-            {items.length === 0 && (
-              <button
-                onClick={onPick}
-                className="mt-1 inline-flex items-center gap-2 rounded-full bg-gradient-emerald px-5 py-2.5 font-display text-xs font-bold uppercase tracking-[0.18em] text-onyx shadow-emerald-soft"
-              >
-                <Upload className="h-3.5 w-3.5" /> Upload media
-              </button>
+            {items.length === 0 ? (
+              <>
+                <p className="mt-3 text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-glow">
+                  Your album is ready
+                </p>
+                <h2 className="mt-1 font-display text-xl font-bold text-pearl">
+                  Now add photos & videos inside
+                </h2>
+                <p className="mx-auto mt-2 max-w-xs text-[12px] leading-relaxed text-mist">
+                  The cover sets the energy. The memories inside tell the story —
+                  capture the brotherhood, the grind, the victories.
+                </p>
+                <button
+                  onClick={onPick}
+                  className="mt-4 inline-flex items-center gap-2 rounded-full bg-gradient-emerald px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.18em] text-onyx shadow-emerald-soft active:scale-[0.98]"
+                >
+                  <Upload className="h-4 w-4" /> Add first memory
+                </button>
+                <div className="mt-3 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.18em] text-mist">
+                  <button onClick={() => photoCaptureRef.current?.click()} className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-card/60 px-2.5 py-1 text-mist">
+                    <Camera className="h-3 w-3 text-emerald-glow" /> Photo
+                  </button>
+                  <button onClick={() => videoCaptureRef.current?.click()} className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-card/60 px-2.5 py-1 text-mist">
+                    <Video className="h-3 w-3 text-gold-core" /> Video
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className="mt-3 font-display text-lg font-bold text-pearl">No matches</h2>
+                <p className="mx-auto mt-1 max-w-xs text-sm text-mist">Try a different search or tag.</p>
+              </>
             )}
           </div>
         )}
@@ -427,12 +555,66 @@ function AlbumPage() {
       <QuickActionsSheet
         item={quickActions}
         canDelete={!!me && !!quickActions && me === quickActions.uploader_id}
+        canSetCover={!!me && !!album && me === album.created_by && !!quickActions && !quickActions.is_video}
+        onSetCover={async () => {
+          if (!quickActions) return;
+          try {
+            await setAlbumCoverFromUrl(albumId, quickActions.url);
+            setAlbum((a) => (a ? { ...a, cover_url: quickActions.url } : a));
+            haptic(18);
+            toast.success("Cover updated");
+            track("gallery_album_cover_change", { album_id: albumId, source: "quick_actions" });
+            setQuickActions(null);
+          } catch (e) {
+            toast.error((e as Error).message);
+          }
+        }}
         onClose={() => setQuickActions(null)}
         onDeleted={(id) => {
           setItems((s) => s?.filter((x) => x.id !== id) ?? null);
           setQuickActions(null);
         }}
       />
+
+      {/* Change cover sheet */}
+      <ChangeCoverSheet
+        open={changeCoverOpen}
+        busy={coverSavingBusy}
+        hasCover={!!album?.cover_url}
+        onClose={() => setChangeCoverOpen(false)}
+        onUpload={async (file) => {
+          setCoverSavingBusy(true);
+          try {
+            const url = await setAlbumCoverFromFile(albumId, file);
+            setAlbum((a) => (a ? { ...a, cover_url: url } : a));
+            haptic(18);
+            toast.success("Cover updated");
+            track("gallery_album_cover_change", { album_id: albumId, source: "upload" });
+            setChangeCoverOpen(false);
+          } catch (e) {
+            toast.error((e as Error).message);
+          } finally {
+            setCoverSavingBusy(false);
+          }
+        }}
+        onRegenerate={async () => {
+          setCoverSavingBusy(true);
+          try {
+            await clearAlbumCover(albumId);
+            const a = await getAlbum(albumId);
+            setAlbum(a);
+            haptic(14);
+            toast.success("Cover regenerated");
+            track("gallery_album_cover_change", { album_id: albumId, source: "regenerate" });
+            setChangeCoverOpen(false);
+          } catch (e) {
+            toast.error((e as Error).message);
+          } finally {
+            setCoverSavingBusy(false);
+          }
+        }}
+      />
+
 
       {/* Success pulse — emerald flash after upload completes */}
       <AnimatePresence>
@@ -530,11 +712,15 @@ function GridItem({
 function QuickActionsSheet({
   item,
   canDelete,
+  canSetCover,
+  onSetCover,
   onClose,
   onDeleted,
 }: {
   item: GalleryItem | null;
   canDelete: boolean;
+  canSetCover?: boolean;
+  onSetCover?: () => void | Promise<void>;
   onClose: () => void;
   onDeleted: (id: string) => void;
 }) {
@@ -645,6 +831,9 @@ function QuickActionsSheet({
               </button>
             </div>
             <div className="flex flex-col gap-1.5">
+              {canSetCover && onSetCover && (
+                <ActionRow icon={ImagePlus} label="Set as album cover" onClick={() => void onSetCover()} />
+              )}
               <ActionRow icon={Share2} label="Share" onClick={doShare} />
               <ActionRow icon={Download} label="Download" onClick={doDownload} />
               <ActionRow icon={Copy} label="Copy link" onClick={doCopy} />
@@ -730,5 +919,105 @@ function ActionRow({
       <Icon className={`h-4 w-4 ${destructive ? "text-rose-300" : "text-emerald-glow"}`} />
       {label}
     </button>
+  );
+}
+
+function ChangeCoverSheet({
+  open,
+  busy,
+  hasCover,
+  onClose,
+  onUpload,
+  onRegenerate,
+}: {
+  open: boolean;
+  busy: boolean;
+  hasCover: boolean;
+  onClose: () => void;
+  onUpload: (file: File) => void | Promise<void>;
+  onRegenerate: () => void | Promise<void>;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="cc-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          onClick={onClose}
+          className="fixed inset-0 z-[120] bg-onyx/75 backdrop-blur-md"
+        >
+          <motion.div
+            key="cc-sheet"
+            initial={{ y: 32, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 32, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 320, damping: 32 }}
+            onClick={(e) => e.stopPropagation()}
+            className="absolute inset-x-3 bottom-3 rounded-3xl border border-emerald-core/30 bg-card/95 p-4 shadow-[0_28px_60px_-20px_rgba(16,185,129,0.45)] backdrop-blur-xl"
+            style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                  Album cover
+                </p>
+                <h3 className="font-display text-base font-bold text-pearl">
+                  Choose the face of this memory
+                </h3>
+                <p className="mt-0.5 text-[11px] text-mist">
+                  Your cover sets the energy. Make this album unforgettable.
+                </p>
+              </div>
+              <button
+                onClick={onClose}
+                className="grid h-8 w-8 place-items-center rounded-full bg-card/80 text-mist"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <button
+                onClick={() => inputRef.current?.click()}
+                disabled={busy}
+                className="flex items-center gap-3 rounded-2xl border border-emerald-core/40 bg-emerald-core/10 px-4 py-3 text-left text-sm font-semibold text-pearl transition active:scale-[0.99] disabled:opacity-50"
+              >
+                <ImagePlus className="h-4 w-4 text-emerald-glow" />
+                Upload new cover
+              </button>
+              <p className="-mt-1 ml-1 text-[10px] uppercase tracking-[0.18em] text-mist">
+                Or long-press any memory in the grid → "Set as album cover"
+              </p>
+              <button
+                onClick={() => void onRegenerate()}
+                disabled={busy}
+                className="flex items-center gap-3 rounded-2xl border border-gold-core/30 bg-gold-core/5 px-4 py-3 text-left text-sm font-semibold text-pearl transition active:scale-[0.99] disabled:opacity-50"
+              >
+                <RefreshCw className={`h-4 w-4 text-gold-core ${busy ? "animate-spin" : ""}`} />
+                {hasCover ? "Use auto-generated cover" : "Regenerate auto cover"}
+              </button>
+            </div>
+
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void onUpload(f);
+              }}
+              className="hidden"
+            />
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
