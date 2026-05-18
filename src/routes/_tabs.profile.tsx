@@ -920,8 +920,11 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
   const qc = useQueryClient();
   const fn = useServerFn(updateReminderSettings);
   const browserTz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC";
+  const [mounted, setMounted] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => {
+    setMounted(true);
+    setNowTick(Date.now());
     const id = setInterval(() => setNowTick(Date.now()), 30_000);
     return () => clearInterval(id);
   }, []);
