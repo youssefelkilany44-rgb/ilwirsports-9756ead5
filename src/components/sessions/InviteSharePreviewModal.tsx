@@ -25,6 +25,8 @@ type Props = {
   input: InviteImageInput;
   caption: string;
   desktop?: boolean;
+  onPosterGenerated?: (info: { bytes: number; durationMs: number; attempt: number }) => void;
+  onPosterFailed?: (info: { message: string; attempt: number }) => void;
 };
 
 export function InviteSharePreviewModal({
