@@ -2143,6 +2143,45 @@ export type Database = {
         }
         Relationships: []
       }
+      reminder_events: {
+        Row: {
+          body: string | null
+          created_at: string
+          evaluated_at: string
+          id: string
+          next_scheduled_at: string | null
+          personality: string | null
+          reason: string
+          status: string
+          title: string | null
+          user_id: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          evaluated_at?: string
+          id?: string
+          next_scheduled_at?: string | null
+          personality?: string | null
+          reason: string
+          status: string
+          title?: string | null
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          evaluated_at?: string
+          id?: string
+          next_scheduled_at?: string | null
+          personality?: string | null
+          reason?: string
+          status?: string
+          title?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       reports: {
         Row: {
           created_at: string
