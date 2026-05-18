@@ -735,7 +735,7 @@ function NewSessionPage() {
           <PremiumButton
             variant="primary"
             size="lg"
-            onClick={next}
+            onClick={onNext}
             disabled={!canAdvance(step)}
             className="flex-[2]"
           >
