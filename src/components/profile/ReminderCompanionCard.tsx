@@ -154,6 +154,28 @@ export function ReminderCompanionCard({
   }, [profile, browserTz]);
 
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [auditOpen, setAuditOpen] = useState(false);
+
+  // Audit log query — only fetched once the user opens the panel.
+  const reminderEventsFn = useServerFn(fetchReminderEvents);
+  const auditQuery = useQuery({
+    queryKey: ["reminder-events", user?.id],
+    queryFn: () => reminderEventsFn(),
+    enabled: !!user?.id && auditOpen,
+    staleTime: 30_000,
+  });
+
+  // Is the user currently considered inactive? Drives the preview panel
+  // so it shows the softened wording when relevant.
+  const isInactive = useMemo(() => {
+    const la = profile?.last_activity_at;
+    if (!la) return false;
+    const lastMs = Date.parse(la);
+    if (!Number.isFinite(lastMs)) return false;
+    return Date.now() - lastMs > inactivityDays * 86400_000;
+  }, [profile?.last_activity_at, inactivityDays]);
+
+  const previewCopy = isInactive ? INACTIVE_COPY : NOTIF_COPY[personality];
 
   const save = useMutation({
     mutationFn: () => fn({ data: {
