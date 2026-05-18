@@ -498,61 +498,78 @@ async function renderPoster(
     );
   }
 
-  /* ── Host strip ──────────────────────────────────────────────────── */
-  const hostY = cardY + cardH - 370;
+  /* ── Bottom composition — strict zones, no overlap ──────────────────
+   * Layout (bottom 360px of card):
+   *   ┌─ HOSTED BY block (left col)          QR 180×180 (right col) ─┐
+   *   ├─ JOIN THE SESSION (full-width pill) ───────────────────────── ┤
+   *   ├─ tagline (centered, italic) ─────────────────────────────────┤
+   *   ├─ pillars (centered, small) ──────────────────────────────────┤
+   *   └─ POWERED BY · sponsors (centered, tiny) ─────────────────────┘
+   */
+  const bottomTop = cardY + cardH - 360;
+  const qrSize = 180;
+  const qrX = cardX + cardW - qrSize - 44;
+  const qrY = bottomTop;
+
+  // Subtle hairline separator above bottom block
+  g.fillStyle = hexA(palette.accent, 0.18);
+  g.fillRect(cardX + 44, bottomTop - 24, cardW - 88, 1);
+
+  // Host strip (left column, kept clear of QR by ending well before qrX)
+  const hostMaxW = qrX - (cardX + 44) - 28;
   g.fillStyle = "rgba(255,255,255,0.55)";
   g.font = "600 18px 'Space Grotesk', sans-serif";
-  g.fillText("HOSTED BY", cardX + 44, hostY);
+  g.fillText("HOSTED BY", cardX + 44, bottomTop + 24);
   g.fillStyle = "#FFFFFF";
-  g.font = "700 34px 'Space Grotesk', sans-serif";
-  g.fillText(truncate(hostName, 22), cardX + 44, hostY + 42);
-
-  /* ── QR (right side) ─────────────────────────────────────────────── */
-  const qrSize = 200;
-  const qrX = cardX + cardW - qrSize - 44;
-  const qrY = hostY - 28;
-  await drawQR(g, url, qrX, qrY, qrSize);
-  g.fillStyle = "rgba(255,255,255,0.65)";
+  g.font = "700 32px 'Space Grotesk', sans-serif";
+  g.fillText(fitText(g, hostName, hostMaxW, 32, "700 32px 'Space Grotesk', sans-serif"), cardX + 44, bottomTop + 66);
+  g.fillStyle = hexA(palette.glow, 0.85);
   g.font = "600 16px 'Space Grotesk', sans-serif";
+  g.fillText(brandedLinkLabel(url, title), cardX + 44, bottomTop + 96);
+
+  // QR — dedicated zone, white quiet area, never overlaps host text
+  await drawQR(g, url, qrX, qrY, qrSize);
+  g.fillStyle = "rgba(255,255,255,0.7)";
+  g.font = "600 14px 'Space Grotesk', sans-serif";
   g.textAlign = "center";
-  g.fillText("SCAN TO JOIN", qrX + qrSize / 2, qrY + qrSize + 24);
+  g.fillText("SCAN TO JOIN", qrX + qrSize / 2, qrY + qrSize + 22);
   g.textAlign = "left";
 
-  /* ── CTA pill ────────────────────────────────────────────────────── */
-  const ctaY = cardY + cardH - 220;
+  // CTA pill — full width, safely below host + QR block
+  const ctaY = bottomTop + 200;
   const ctaW = cardW - 88;
-  const ctaH = 84;
-  roundRect(g, cardX + 44, ctaY, ctaW, ctaH, 42);
+  const ctaH = 72;
+  roundRect(g, cardX + 44, ctaY, ctaW, ctaH, 36);
   const ctaGrad = g.createLinearGradient(cardX, ctaY, cardX + ctaW, ctaY);
   ctaGrad.addColorStop(0, palette.accent);
   ctaGrad.addColorStop(1, palette.glow);
   g.fillStyle = ctaGrad;
-  g.shadowColor = hexA(palette.accent, 0.8);
-  g.shadowBlur = 40;
+  g.shadowColor = hexA(palette.accent, 0.7);
+  g.shadowBlur = 36;
   g.fill();
   g.shadowBlur = 0;
   g.fillStyle = "#0a0a0a";
-  g.font = "800 28px 'Space Grotesk', sans-serif";
+  g.font = "800 26px 'Space Grotesk', sans-serif";
   g.textAlign = "center";
-  g.fillText("JOIN THE SESSION", cardX + 44 + ctaW / 2, ctaY + 52);
-  g.textAlign = "left";
+  g.fillText("JOIN THE SESSION", cardX + 44 + ctaW / 2, ctaY + 46);
 
-  /* ── Tagline + pillars ───────────────────────────────────────────── */
-  g.fillStyle = hexA(palette.glow, 0.9);
-  g.font = "italic 600 24px 'Space Grotesk', sans-serif";
-  g.textAlign = "center";
-  g.fillText(tagline, W / 2, cardY + cardH - 108);
-  g.fillStyle = "rgba(255,255,255,0.45)";
-  g.font = "500 17px 'Space Grotesk', sans-serif";
-  g.fillText(pillars, W / 2, cardY + cardH - 80);
+  // Tagline (centered, breathing room below CTA)
+  g.fillStyle = hexA(palette.glow, 0.92);
+  g.font = "italic 600 20px 'Space Grotesk', sans-serif";
+  g.fillText(tagline, W / 2, ctaY + ctaH + 36);
 
-  /* ── Sponsor strip ───────────────────────────────────────────────── */
-  g.fillStyle = "rgba(255,255,255,0.35)";
-  g.font = "600 15px 'Space Grotesk', sans-serif";
+  // Pillars (small, muted)
+  g.fillStyle = "rgba(255,255,255,0.5)";
+  g.font = "500 15px 'Space Grotesk', sans-serif";
+  g.fillText(pillars, W / 2, ctaY + ctaH + 60);
+
+  // Sponsors (bottom anchor)
+  g.fillStyle = "rgba(255,255,255,0.38)";
+  g.font = "600 13px 'Space Grotesk', sans-serif";
   g.fillText(
     `POWERED BY  ·  ${SPONSORS.join("  ·  ")}`,
     W / 2,
-    cardY + cardH - 38,
+    cardY + cardH - 28,
   );
   g.textAlign = "left";
 
