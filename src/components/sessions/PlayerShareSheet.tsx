@@ -173,14 +173,6 @@ export function PlayerShareSheet({
 
   const capacity = session.capacity ?? 0;
   const spotsLeft = Math.max(0, capacity - joinedCount);
-  const fallbackLink = useMemo(
-    () => `${typeof window !== "undefined" ? window.location.origin : ""}/sessions/${session.id}`,
-    [session.id],
-  );
-  const whatsappText = useMemo(() => {
-    const link = tokenRef.current ? buildDeepLink(session.id, tokenRef.current) : fallbackLink;
-    return `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${link}`;
-  }, [captionQ.data?.line, fallbackLink, mood, session.id]);
 
   // AI caption (re-fetch on mood change)
   const captionQ = useQuery({
@@ -202,6 +194,14 @@ export function PlayerShareSheet({
       }),
     staleTime: 60_000,
   });
+  const fallbackLink = useMemo(
+    () => `${typeof window !== "undefined" ? window.location.origin : ""}/sessions/${session.id}`,
+    [session.id],
+  );
+  const whatsappText = useMemo(() => {
+    const link = tokenRef.current ? buildDeepLink(session.id, tokenRef.current) : fallbackLink;
+    return `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${link}`;
+  }, [captionQ.data?.line, fallbackLink, mood, session.id]);
 
   // Builder stats
   const statsQ = useQuery({
