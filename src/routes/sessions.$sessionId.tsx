@@ -408,11 +408,7 @@ function SessionDetailPageInner() {
 
 
   if (isLoading || !data) {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-mist">
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </div>
-    );
+    return <SessionDetailSkeleton />;
   }
 
   if (!s) {
