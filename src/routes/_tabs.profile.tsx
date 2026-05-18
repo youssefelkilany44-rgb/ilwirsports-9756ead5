@@ -597,7 +597,7 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
       </div>
 
       <motion.div
-        initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+        initial={reduced ? false : { opacity: 0, y: 6 }} animate={reduced ? undefined : { opacity: 1, y: 0 }}
         className="relative overflow-hidden rounded-[24px] border border-border/70 bg-card/70 p-5 backdrop-blur-2xl shadow-depth-2"
       >
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-glow/60 to-transparent" />
@@ -655,7 +655,9 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
               <motion.div
                 className="h-full rounded-full"
                 style={{ background: "linear-gradient(90deg, var(--emerald-core), var(--emerald-glow), var(--gold))" }}
-                initial={{ width: 0 }} animate={{ width: `${progressPct}%` }} transition={{ duration: 0.8 }}
+                initial={reduced ? false : { width: 0 }}
+                animate={{ width: `${progressPct}%` }}
+                transition={reduced ? { duration: 0 } : { duration: 0.8 }}
               />
             </div>
           </div>
@@ -663,13 +665,13 @@ function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any
 
         {plan && (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <PlanColumn title="Sport" icon={Dumbbell} tone="emerald" category="sport" items={sport} doneSet={doneSet} onMissionClick={onMissionClick} reduced={!!reduced} />
-            <PlanColumn title="Deen" icon={Moon} tone="gold" category="deen" items={deen} doneSet={doneSet} onMissionClick={onMissionClick} reduced={!!reduced} />
+            <PlanColumn title="Sport" icon={Dumbbell} tone="emerald" category="sport" items={sport} doneSet={doneSet} pendingKeys={pendingKeys} onMissionClick={onMissionClick} reduced={!!reduced} />
+            <PlanColumn title="Deen" icon={Moon} tone="gold" category="deen" items={deen} doneSet={doneSet} pendingKeys={pendingKeys} onMissionClick={onMissionClick} reduced={!!reduced} />
           </div>
         )}
 
         {milestoneUnlocked && totalItems > 0 && (
-          <MilestoneCard reduced={!!reduced} />
+          <MilestoneCard reduced={!!reduced} animateEntry={milestoneJustUnlocked && !milestoneSeen} />
         )}
       </motion.div>
     </section>
