@@ -47,20 +47,22 @@ describe("useOnceAction — race with React state-based busy guard", () => {
   });
 
   it("allows the same button to fire again once the cooldown has passed", async () => {
-    vi.useFakeTimers();
-    const handler = vi.fn();
-    const { result } = renderHook(() => useOnceAction(handler, 100));
+    const realNow = performance.now.bind(performance);
+    let t = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => t);
+    try {
+      const handler = vi.fn();
+      const { result } = renderHook(() => useOnceAction(handler, 100));
 
-    act(() => result.current());
-    expect(handler).toHaveBeenCalledTimes(1);
+      act(() => result.current());
+      expect(handler).toHaveBeenCalledTimes(1);
 
-    await act(async () => {
-      vi.advanceTimersByTime(150);
-    });
-
-    act(() => result.current());
-    expect(handler).toHaveBeenCalledTimes(2);
-    vi.useRealTimers();
+      t += 150;
+      act(() => result.current());
+      expect(handler).toHaveBeenCalledTimes(2);
+    } finally {
+      (performance.now as any).mockImplementation(realNow);
+    }
   });
 });
 
