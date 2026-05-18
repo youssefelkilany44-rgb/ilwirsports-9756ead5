@@ -1,26 +1,9 @@
 /**
  * NotificationListSkeleton — shimmer placeholder matching the
- * /notifications list layout (replaces the plain "Loading…" text).
- * Renders 5 row placeholders: leading icon circle + two text lines.
+ * /notifications list layout. Honours prefers-reduced-motion via the
+ * shared <Shimmer /> component.
  */
-import { motion } from "framer-motion";
-
-function Shimmer({ delay = 0 }: { delay?: number }) {
-  return (
-    <motion.div
-      aria-hidden
-      className="pointer-events-none absolute inset-0 z-10"
-      initial={{ x: "-120%" }}
-      animate={{ x: "120%" }}
-      transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut", delay }}
-      style={{
-        background:
-          "linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--emerald-glow) 12%, transparent) 50%, transparent 70%)",
-        filter: "blur(6px)",
-      }}
-    />
-  );
-}
+import { Shimmer } from "@/components/ui/Shimmer";
 
 function NotificationRowSkeleton({ delay = 0 }: { delay?: number }) {
   return (
