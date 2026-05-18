@@ -167,8 +167,8 @@ export function openWhatsAppShare(
 }
 
 /** Quiet, premium fallback: copy caption, gold-tinted toast. No red, no modal. */
-async function softFallback(text: string) {
-  try { await navigator.clipboard?.writeText(text); } catch { /* ignore */ }
+function softFallback(text: string) {
+  try { void navigator.clipboard?.writeText(text); } catch { /* ignore */ }
   toast.success("Caption copied • open WhatsApp to paste", { duration: 4000 });
   track("whatsapp_share_flow", { stage: "soft_fallback" });
 }
