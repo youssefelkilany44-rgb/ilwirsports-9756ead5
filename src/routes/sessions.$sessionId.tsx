@@ -964,9 +964,56 @@ function SessionDetailPageInner() {
 
       <section className="mt-6 px-5">
         <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-          {isHost ? "Host tools" : "Share"}
+          {isHost ? "Host tools" : isJoinedPlayer ? "Share your vibe" : "Share"}
         </h3>
-        <ShareSheet session={s} isHost={isHost} joinedCount={joinedCount} />
+        {isJoinedPlayer ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setPlayerShareOpen(true)}
+              className="group relative w-full overflow-hidden rounded-2xl border border-[var(--border-active-emerald)] bg-gradient-onyx p-5 text-left shadow-depth-2 transition-transform duration-200 active:scale-[0.99]"
+            >
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full blur-3xl"
+                style={{ background: "oklch(0.68 0.16 158 / 0.28)" }}
+              />
+              <div className="relative flex items-center gap-4">
+                <div className="grid h-12 w-12 place-items-center rounded-xl border border-[var(--border-active-emerald)] bg-card text-emerald-glow">
+                  <SparklesIcon className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+                    Player share · Brotherhood
+                  </p>
+                  <p className="mt-1 truncate font-display text-base font-bold text-pearl">
+                    Drop a premium share poster
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-mist">
+                    Bring brothers in · earn Community Builder XP
+                  </p>
+                </div>
+                <ArrowRight className="h-5 w-5 text-mist transition-transform group-hover:translate-x-0.5" />
+              </div>
+            </button>
+            <PlayerShareSheet
+              open={playerShareOpen}
+              onClose={() => setPlayerShareOpen(false)}
+              session={s}
+              joinedCount={joinedCount}
+              player={{
+                id: me!.id,
+                displayName:
+                  (myPart as any)?.profiles?.display_name ??
+                  (me as any)?.user_metadata?.full_name ??
+                  null,
+                avatarUrl: (myPart as any)?.profiles?.avatar_url ?? null,
+              }}
+            />
+          </>
+        ) : (
+          <ShareSheet session={s} isHost={isHost} joinedCount={joinedCount} />
+        )}
       </section>
 
       <DuaBeforeLeavingModal
