@@ -16,6 +16,11 @@ import {
   Search,
   X,
   Camera,
+  Check,
+  AlertCircle,
+  Film,
+  RotateCw,
+
 } from "lucide-react";
 import {
   listAlbums,
