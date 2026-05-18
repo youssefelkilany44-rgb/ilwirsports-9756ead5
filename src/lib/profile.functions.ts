@@ -540,6 +540,21 @@ export const updateReminderSettings = createServerFn({ method: "POST" })
     return { ok: true, error: null };
   });
 
+// Last N reminder cron evaluations for the current user (audit log view).
+export const fetchReminderEvents = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const { data, error } = await supabase
+      .from("reminder_events")
+      .select("id,evaluated_at,status,reason,personality,title,body,next_scheduled_at")
+      .eq("user_id", userId)
+      .order("evaluated_at", { ascending: false })
+      .limit(15);
+    if (error) return { events: [], error: error.message };
+    return { events: data ?? [], error: null as string | null };
+  });
+
 // Create in-app alerts for unlocked rewards within `expiry_alert_days` of expiring.
 export const checkRewardExpiryAlerts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
