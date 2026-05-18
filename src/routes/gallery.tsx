@@ -292,7 +292,17 @@ function GalleryIndex() {
         )}
       </div>
 
-      {open && <CreateAlbumSheet onClose={() => setOpen(false)} onCreated={(a) => nav({ to: "/gallery/$albumId", params: { albumId: a.id } })} />}
+      {open && (
+        <CreateAlbumSheet
+          suggestion={suggestion}
+          onClose={() => {
+            setOpen(false);
+            setSuggestion(null);
+          }}
+          onCreated={(a) => nav({ to: "/gallery/$albumId", params: { albumId: a.id } })}
+        />
+      )}
+
     </div>
   );
 }
