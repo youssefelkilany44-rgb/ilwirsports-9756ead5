@@ -34,6 +34,8 @@ import { SmartImage } from "@/components/SmartImage";
 import { DynamicCover } from "@/components/gallery/DynamicCover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
+import { haptic } from "@/lib/haptics";
+
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
 
