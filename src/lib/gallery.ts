@@ -83,11 +83,17 @@ export async function createAlbum(input: {
   session_id?: string | null;
   album_type?: AlbumType;
   sport?: string | null;
+  visibility?: AlbumVisibility;
   is_public?: boolean;
 }): Promise<Album> {
   const { data: u } = await supabase.auth.getUser();
   const userId = u.user?.id;
   if (!userId) throw new Error("Sign in required");
+  // Smart visibility auto-rules: drop invalid combinations before insert.
+  let vis: AlbumVisibility =
+    input.visibility ?? (input.is_public === false ? "private" : "public");
+  if (vis === "session_only" && !input.session_id) vis = "private";
+  if (vis === "club_only" && !input.club_id) vis = "private";
   const seed = Math.random().toString(36).slice(2, 10);
   const { data, error } = await supabase
     .from("gallery_albums")
@@ -98,7 +104,8 @@ export async function createAlbum(input: {
       session_id: input.session_id ?? null,
       album_type: input.album_type ?? "session",
       sport: input.sport?.trim().toLowerCase().slice(0, 32) || null,
-      is_public: input.is_public ?? true,
+      is_public: vis === "public",
+      visibility: vis,
       cover_seed: seed,
       created_by: userId,
     })
@@ -107,6 +114,7 @@ export async function createAlbum(input: {
   if (error) throw new Error(error.message);
   return data as Album;
 }
+
 
 export async function deleteAlbum(id: string) {
   const { error } = await supabase.from("gallery_albums").delete().eq("id", id);
