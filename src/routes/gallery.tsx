@@ -241,7 +241,15 @@ function GalleryIndex() {
               <AlbumCard
                 key={a.id}
                 album={a}
-                onClick={() => nav({ to: "/gallery/$albumId", params: { albumId: a.id } })}
+                onClick={() => {
+                  track(a.cover_url ? "gallery_album_card_tap" : "gallery_dynamic_cover_tap", {
+                    album_id: a.id,
+                    album_type: a.album_type,
+                    position: i,
+                    category: cat,
+                  });
+                  nav({ to: "/gallery/$albumId", params: { albumId: a.id } });
+                }}
                 delay={i * 0.04}
               />
             ))}
