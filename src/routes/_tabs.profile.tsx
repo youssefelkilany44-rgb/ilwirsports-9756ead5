@@ -124,6 +124,35 @@ function ProfilePage() {
     staleTime: 60_000,
   });
 
+  // Share completions cache with AiPlanCard (same queryKey) so the Companion
+  // can derive its insight chip from real weekly progress without a re-fetch.
+  const fetchPlanCompletions = useServerFn(getPlanCompletions);
+  const fetchPlan = useServerFn(getAiIdentityPlan);
+  const planQ = useQuery({
+    queryKey: ["ai-plan", user?.id],
+    queryFn: () => fetchPlan({}),
+    enabled: !!user,
+    staleTime: 1000 * 60 * 60,
+    refetchOnWindowFocus: false,
+  });
+  const completionsQ = useQuery({
+    queryKey: ["plan-completions", user?.id],
+    queryFn: () => fetchPlanCompletions({}),
+    enabled: !!user,
+    staleTime: 30_000,
+  });
+  const weeklyProgress = useMemo(() => {
+    const plan = (planQ.data as any)?.plan;
+    if (!plan) return null;
+    const sport = (plan.sport ?? []) as Array<{ title: string }>;
+    const deen = (plan.deen ?? []) as Array<{ title: string }>;
+    const total = sport.length + deen.length;
+    if (total === 0) return null;
+    const items = (completionsQ.data as any)?.items ?? [];
+    const done = items.length;
+    return { done, total };
+  }, [planQ.data, completionsQ.data]);
+
   return (
     <div className="pb-[calc(env(safe-area-inset-bottom)+6rem)]">
       {/* ============ Identity Hero ============ */}
