@@ -36,7 +36,7 @@ import { Route as SessionsMineRouteImport } from './routes/sessions.mine'
 import { Route as SessionsMapRouteImport } from './routes/sessions.map'
 import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessionId'
 import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achievements'
-import { Route as GalleryAlbumIdRouteImport } from './routes/gallery.$albumId'
+import { Route as GalleryAlbumIdRouteImport } from './routes/gallery_.$albumId'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
 import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
@@ -230,9 +230,9 @@ const RewardsAchievementsRoute = RewardsAchievementsRouteImport.update({
   getParentRoute: () => RewardsRoute,
 } as any)
 const GalleryAlbumIdRoute = GalleryAlbumIdRouteImport.update({
-  id: '/$albumId',
-  path: '/$albumId',
-  getParentRoute: () => GalleryRoute,
+  id: '/gallery_/$albumId',
+  path: '/gallery/$albumId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ClubsNewRoute = ClubsNewRouteImport.update({
   id: '/clubs/new',
@@ -535,7 +535,7 @@ export interface FileRoutesByFullPath {
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
-  '/gallery': typeof GalleryRouteWithChildren
+  '/gallery': typeof GalleryRoute
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
@@ -619,7 +619,7 @@ export interface FileRoutesByTo {
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
-  '/gallery': typeof GalleryRouteWithChildren
+  '/gallery': typeof GalleryRoute
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
@@ -706,7 +706,7 @@ export interface FileRoutesById {
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
-  '/gallery': typeof GalleryRouteWithChildren
+  '/gallery': typeof GalleryRoute
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
@@ -748,7 +748,7 @@ export interface FileRoutesById {
   '/checkout/success': typeof CheckoutSuccessRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
-  '/gallery/$albumId': typeof GalleryAlbumIdRoute
+  '/gallery_/$albumId': typeof GalleryAlbumIdRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/map': typeof SessionsMapRoute
@@ -1007,7 +1007,7 @@ export interface FileRouteTypes {
     | '/checkout/success'
     | '/clubs/$clubId'
     | '/clubs/new'
-    | '/gallery/$albumId'
+    | '/gallery_/$albumId'
     | '/rewards/achievements'
     | '/sessions/$sessionId'
     | '/sessions/map'
@@ -1053,7 +1053,7 @@ export interface RootRouteChildren {
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
-  GalleryRoute: typeof GalleryRouteWithChildren
+  GalleryRoute: typeof GalleryRoute
   LoginRoute: typeof LoginRoute
   NotificationsRoute: typeof NotificationsRoute
   OnboardingRoute: typeof OnboardingRoute
@@ -1068,6 +1068,7 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
+  GalleryAlbumIdRoute: typeof GalleryAlbumIdRoute
   SessionsSessionIdRoute: typeof SessionsSessionIdRouteWithChildren
   SessionsMapRoute: typeof SessionsMapRoute
   SessionsMineRoute: typeof SessionsMineRoute
@@ -1279,12 +1280,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RewardsAchievementsRouteImport
       parentRoute: typeof RewardsRoute
     }
-    '/gallery/$albumId': {
-      id: '/gallery/$albumId'
-      path: '/$albumId'
+    '/gallery_/$albumId': {
+      id: '/gallery_/$albumId'
+      path: '/gallery/$albumId'
       fullPath: '/gallery/$albumId'
       preLoaderRoute: typeof GalleryAlbumIdRouteImport
-      parentRoute: typeof GalleryRoute
+      parentRoute: typeof rootRouteImport
     }
     '/clubs/new': {
       id: '/clubs/new'
@@ -1817,17 +1818,6 @@ const CheckoutRouteWithChildren = CheckoutRoute._addFileChildren(
   CheckoutRouteChildren,
 )
 
-interface GalleryRouteChildren {
-  GalleryAlbumIdRoute: typeof GalleryAlbumIdRoute
-}
-
-const GalleryRouteChildren: GalleryRouteChildren = {
-  GalleryAlbumIdRoute: GalleryAlbumIdRoute,
-}
-
-const GalleryRouteWithChildren =
-  GalleryRoute._addFileChildren(GalleryRouteChildren)
-
 interface RewardsRouteChildren {
   RewardsAchievementsRoute: typeof RewardsAchievementsRoute
 }
@@ -1873,7 +1863,7 @@ const rootRouteChildren: RootRouteChildren = {
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
-  GalleryRoute: GalleryRouteWithChildren,
+  GalleryRoute: GalleryRoute,
   LoginRoute: LoginRoute,
   NotificationsRoute: NotificationsRoute,
   OnboardingRoute: OnboardingRoute,
@@ -1888,6 +1878,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
+  GalleryAlbumIdRoute: GalleryAlbumIdRoute,
   SessionsSessionIdRoute: SessionsSessionIdRouteWithChildren,
   SessionsMapRoute: SessionsMapRoute,
   SessionsMineRoute: SessionsMineRoute,
