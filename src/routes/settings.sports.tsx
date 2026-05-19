@@ -846,7 +846,7 @@ function ClubBadgesSection() {
       subtitle="Verified by club membership. Earned badges display on your profile and cards."
       rightSlot={
         <Link
-          to="/_tabs/clubs"
+          to="/clubs"
           className="text-[10px] font-bold uppercase tracking-wider text-emerald-glow hover:underline"
         >
           Browse clubs
