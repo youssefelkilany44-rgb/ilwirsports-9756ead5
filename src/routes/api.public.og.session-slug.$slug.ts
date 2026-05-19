@@ -5,6 +5,7 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { withOgFallback } from "@/lib/og-fallback.server";
 
 function escapeXml(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
@@ -22,11 +23,11 @@ function fmt(iso: string | null) {
 export const Route = createFileRoute("/api/public/og/session-slug/$slug")({
   server: {
     handlers: {
-      GET: async ({ params }) => {
-        let title = "ILWIR Session";
-        let venue = "";
-        let when = "";
-        try {
+      GET: async ({ params }) =>
+        withOgFallback(async () => {
+          let title = "ILWIR Session";
+          let venue = "";
+          let when = "";
           const { data: s } = await supabaseAdmin
             .from("sessions")
             .select("title, start_at, venue_name")
@@ -37,9 +38,8 @@ export const Route = createFileRoute("/api/public/og/session-slug/$slug")({
             venue = clip(s.venue_name ?? "", 50);
             when = fmt(s.start_at);
           }
-        } catch { /* fallback */ }
 
-        const svg = `<?xml version="1.0" encoding="UTF-8"?>
+          return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
@@ -63,10 +63,7 @@ export const Route = createFileRoute("/api/public/og/session-slug/$slug")({
     <text x="1120" y="590" font-size="18" letter-spacing="5" fill="#7fc8a9" text-anchor="end" font-weight="700">ILWIRSPORTS.APP</text>
   </g>
 </svg>`;
-        return new Response(svg, {
-          headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=300, s-maxage=900" },
-        });
-      },
+        }),
     },
   },
 });

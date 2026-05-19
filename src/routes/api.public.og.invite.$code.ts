@@ -9,6 +9,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { parseInviteToken } from "@/lib/invite-tokens";
 import { verifyInviteSignature } from "@/lib/invite-tokens.server";
+import { withOgFallback, fallbackOgResponse } from "@/lib/og-fallback.server";
 
 function escapeXml(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
@@ -18,19 +19,22 @@ export const Route = createFileRoute("/api/public/og/invite/$code")({
   server: {
     handlers: {
       GET: async ({ params }) => {
+        // Hard-stop tampered/malformed codes with the neutral branded
+        // fallback — never disclose verification internals.
         const parsed = parseInviteToken(params.code);
-        let verified = false;
-        if (parsed) {
+        if (!parsed) return fallbackOgResponse();
+
+        return withOgFallback(async () => {
+          let verified = false;
           try {
             verified = await verifyInviteSignature(parsed.code, parsed.signature);
           } catch { verified = false; }
-        }
 
-        const headline = verified ? "A premium invite is waiting" : "Invite link";
-        const sub = verified ? "Signed. Time-limited. Single-tap to accept." : "Open in ILWIR to verify.";
-        const shown = parsed?.code ?? "ILWIR";
+          const headline = verified ? "A premium invite is waiting" : "Invite link";
+          const sub = verified ? "Signed. Time-limited. Single-tap to accept." : "Open in ILWIR to verify.";
+          const shown = parsed.code;
 
-        const svg = `<?xml version="1.0" encoding="UTF-8"?>
+          return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
@@ -54,9 +58,7 @@ export const Route = createFileRoute("/api/public/og/invite/$code")({
     <text x="600" y="600" font-size="16" letter-spacing="4" fill="#7fc8a9" font-weight="700">ILWIRSPORTS.APP</text>
   </g>
 </svg>`;
-        return new Response(svg, {
-          headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=120, s-maxage=300" },
-        });
+        }, { cacheControl: "public, max-age=120, s-maxage=300" });
       },
     },
   },

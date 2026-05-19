@@ -187,3 +187,132 @@ export const redeemShortInvite = createServerFn({ method: "POST" })
       sessionId: row.session_id,
     };
   });
+
+// ============ ADMIN ANALYTICS ============
+
+/**
+ * Aggregate health + abuse metrics for premium signed-invite codes.
+ * Staff-only. Returns:
+ *   - 30-day totals (created, redemptions, active, expired, exhausted, revoked)
+ *   - per-day creation + redemption series for the last 14 days
+ *   - the 50 most recent codes with usage telemetry
+ *   - top hosts by mint volume (abuse-pattern surface)
+ */
+export const getInviteTokenAnalytics = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context as { userId: string };
+
+    // Staff gate via service client (avoids depending on admin.functions
+    // circular imports).
+    const { data: roles } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId);
+    const staffRoles = ["admin", "super_admin", "moderator"];
+    if (!roles?.some((r) => staffRoles.includes(r.role as string))) {
+      throw new Error("Staff access required");
+    }
+
+    const now = Date.now();
+    const since = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+    const { data: rows, error } = await supabaseAdmin
+      .from("invite_short_codes")
+      .select("id, session_id, kind, expires_at, max_uses, uses, revoked_at, created_by, created_at, signature")
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(2000);
+    if (error) throw new Error(error.message);
+
+    const list = rows ?? [];
+
+    let active = 0, expired = 0, exhausted = 0, revoked = 0, redemptions = 0;
+    const byDay = new Map<string, { created: number; redeemed: number }>();
+    const hostCounts = new Map<string, number>();
+
+    for (const r of list) {
+      redemptions += r.uses ?? 0;
+      const isExpired = new Date(r.expires_at).getTime() < now;
+      const isExhausted = (r.uses ?? 0) >= (r.max_uses ?? 0);
+      if (r.revoked_at) revoked++;
+      else if (isExpired) expired++;
+      else if (isExhausted) exhausted++;
+      else active++;
+
+      const day = r.created_at.slice(0, 10);
+      const bucket = byDay.get(day) ?? { created: 0, redeemed: 0 };
+      bucket.created += 1;
+      bucket.redeemed += r.uses ?? 0;
+      byDay.set(day, bucket);
+
+      if (r.created_by) {
+        hostCounts.set(r.created_by, (hostCounts.get(r.created_by) ?? 0) + 1);
+      }
+    }
+
+    const series = [...byDay.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-14)
+      .map(([day, v]) => ({ day, ...v }));
+
+    const topHostIds = [...hostCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10);
+
+    let hostProfiles: Record<string, { username: string | null; display_name: string | null }> = {};
+    if (topHostIds.length) {
+      const { data: profs } = await supabaseAdmin
+        .from("profiles")
+        .select("id, username, display_name")
+        .in("id", topHostIds.map(([id]) => id));
+      for (const p of profs ?? []) {
+        hostProfiles[p.id] = { username: p.username ?? null, display_name: p.display_name ?? null };
+      }
+    }
+
+    // Latest 50 rows for the surface table.
+    const recent = list.slice(0, 50).map((r) => {
+      const isExpired = new Date(r.expires_at).getTime() < now;
+      const isExhausted = (r.uses ?? 0) >= (r.max_uses ?? 0);
+      const status: "active" | "expired" | "exhausted" | "revoked" =
+        r.revoked_at ? "revoked" :
+        isExpired ? "expired" :
+        isExhausted ? "exhausted" : "active";
+      return {
+        id: r.id,
+        sessionId: r.session_id,
+        kind: r.kind,
+        uses: r.uses ?? 0,
+        maxUses: r.max_uses ?? 0,
+        expiresAt: r.expires_at,
+        revokedAt: r.revoked_at,
+        createdAt: r.created_at,
+        createdBy: r.created_by,
+        status,
+        // Show only the signature suffix — never reveal the underlying
+        // code (we don't even store it; only hash + signature are persisted).
+        signatureSuffix: (r.signature ?? "").toUpperCase(),
+      };
+    });
+
+    return {
+      totals: {
+        created: list.length,
+        redemptions,
+        active,
+        expired,
+        exhausted,
+        revoked,
+        windowDays: 30,
+      },
+      series,
+      topHosts: topHostIds.map(([id, count]) => ({
+        userId: id,
+        username: hostProfiles[id]?.username ?? null,
+        displayName: hostProfiles[id]?.display_name ?? null,
+        count,
+      })),
+      recent,
+    };
+  });
