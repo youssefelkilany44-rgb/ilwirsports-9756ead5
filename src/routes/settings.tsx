@@ -1,11 +1,17 @@
 import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
-import { ArrowLeft, LogOut, ShieldCheck, FileText, Bell, Sparkles, ChevronRight } from "lucide-react";
+import {
+  ArrowLeft, LogOut, ShieldCheck, FileText, Sparkles,
+  User, Trophy, Moon, Bell, Lock, LifeBuoy, ShieldAlert,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { MotionPreferenceSettings } from "@/components/settings/MotionPreferenceSettings";
 import { ThemeSettings } from "@/components/settings/ThemeSettings";
 import { HapticsSettings } from "@/components/settings/HapticsSettings";
+import { LanguageSettings } from "@/components/settings/LanguageSettings";
+import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsPrimitives";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/settings")({
   beforeLoad: async () => {
@@ -20,11 +26,12 @@ export const Route = createFileRoute("/settings")({
 function SettingsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = useI18n();
 
   const signOut = async () => {
     try {
       await supabase.auth.signOut();
-      toast.success("Signed out");
+      toast.success(t("settings.signOut"));
     } catch {
       // Expired/missing session – proceed to /login silently.
     }
@@ -46,16 +53,16 @@ function SettingsPage() {
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <Link
           to="/profile"
-          aria-label="Back to profile"
+          aria-label={t("settings.back")}
           className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist hover:text-pearl"
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-            Account
+            {t("settings.eyebrow")}
           </p>
-          <h1 className="font-display text-2xl font-bold text-pearl">Settings</h1>
+          <h1 className="font-display text-2xl font-bold text-pearl">{t("settings.title")}</h1>
         </div>
       </header>
 
@@ -64,64 +71,41 @@ function SettingsPage() {
         <section className="mt-5 rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-xl">
           <header className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-gold" />
-            <h2 className="font-display text-sm font-bold text-pearl">Account</h2>
+            <h2 className="font-display text-sm font-bold text-pearl">{t("settings.section.account")}</h2>
           </header>
           <p className="mt-2 truncate text-[12px] text-mist">
-            Signed in as <span className="text-pearl">{user?.email ?? "—"}</span>
+            {t("settings.signedInAs")} <span className="text-pearl">{user?.email ?? "—"}</span>
           </p>
         </section>
 
-        {/* Appearance / day mode */}
+        {/* Premium ecosystem groups — each links to its own category page */}
+        <SettingsGroup title={t("settings.section.account")} icon={User}>
+          <SettingsRow icon={User} label={t("settings.section.account")} to="/settings/account" />
+          <SettingsRow icon={Trophy} label={t("settings.section.sportsIdentity")} to="/settings/sports" />
+        </SettingsGroup>
+
+        <SettingsGroup title={t("settings.section.barakah")} icon={Moon}>
+          <SettingsRow icon={Moon} label={t("settings.section.barakah")} to="/settings/barakah" />
+          <SettingsRow icon={Bell} label={t("settings.section.notifications")} to="/settings/notifications" />
+        </SettingsGroup>
+
+        <SettingsGroup title={t("settings.section.privacy")} icon={ShieldAlert}>
+          <SettingsRow icon={ShieldAlert} label={t("settings.section.privacy")} to="/settings/privacy" />
+          <SettingsRow icon={Lock} label={t("settings.section.data")} to="/settings/data" />
+        </SettingsGroup>
+
+        {/* Inline preference cards (kept from existing premium DNA) */}
         <ThemeSettings />
-
-        {/* Motion preference */}
+        <LanguageSettings />
         <MotionPreferenceSettings />
-
-        {/* Haptics */}
         <HapticsSettings />
 
-        {/* Notifications hint — full controls live on Profile */}
-        <Link
-          to="/profile"
-          className="mt-4 flex items-center justify-between gap-3 rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-xl transition hover:border-emerald-core/40"
-        >
-          <span className="flex items-center gap-2">
-            <Bell className="h-4 w-4 text-emerald-glow" />
-            <span>
-              <span className="block font-display text-sm font-bold text-pearl">
-                Reminders
-              </span>
-              <span className="block text-[11px] text-mist">
-                Manage check-in & prayer nudges on your profile.
-              </span>
-            </span>
-          </span>
-          <ChevronRight className="h-4 w-4 text-mist" />
-        </Link>
-
-        {/* Legal */}
-        <section className="mt-4 overflow-hidden rounded-3xl border border-border bg-card/60 backdrop-blur-xl">
-          <Link
-            to="/privacy"
-            className="flex items-center justify-between gap-3 border-b border-border px-5 py-4 transition hover:bg-card"
-          >
-            <span className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-glow" />
-              <span className="text-sm text-pearl">Privacy policy</span>
-            </span>
-            <ChevronRight className="h-4 w-4 text-mist" />
-          </Link>
-          <Link
-            to="/terms"
-            className="flex items-center justify-between gap-3 px-5 py-4 transition hover:bg-card"
-          >
-            <span className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-emerald-glow" />
-              <span className="text-sm text-pearl">Terms of service</span>
-            </span>
-            <ChevronRight className="h-4 w-4 text-mist" />
-          </Link>
-        </section>
+        {/* Support & legal */}
+        <SettingsGroup title={t("settings.section.support")} icon={LifeBuoy}>
+          <SettingsRow icon={LifeBuoy} label={t("settings.section.support")} to="/settings/support" />
+          <SettingsRow icon={ShieldCheck} label={t("settings.row.privacyPolicy")} to="/privacy" />
+          <SettingsRow icon={FileText} label={t("settings.row.terms")} to="/terms" />
+        </SettingsGroup>
 
         {/* Sign out */}
         <button
@@ -130,11 +114,11 @@ function SettingsPage() {
           className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-rose-500/30 bg-rose-500/5 px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-rose-300 transition hover:bg-rose-500/10"
         >
           <LogOut className="h-4 w-4" />
-          Sign out
+          {t("settings.signOut")}
         </button>
 
         <p className="mt-4 text-center text-[10px] uppercase tracking-[0.3em] text-mist">
-          ILWIR · No Ego. Just ILWIR.
+          {t("settings.tagline")}
         </p>
       </main>
     </div>
