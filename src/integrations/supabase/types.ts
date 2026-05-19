@@ -2317,10 +2317,13 @@ export type Database = {
       }
       profiles_private: {
         Row: {
+          barakah_mode: boolean
           checkin_reminders_enabled: boolean
           deletion_requested_at: string | null
           expiry_alert_channel: string
           expiry_alert_days: number
+          friday_reminder: boolean
+          glow_mode: boolean
           guidelines_accepted_at: string | null
           guidelines_version_accepted: string | null
           id: string
@@ -2359,6 +2362,7 @@ export type Database = {
           preferred_currency: string | null
           privacy_accepted_at: string | null
           privacy_version_accepted: string | null
+          ramadan_auto_detect: boolean
           reminder_frequency: string
           reminder_personality: string
           reminder_time: string
@@ -2371,10 +2375,13 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          barakah_mode?: boolean
           checkin_reminders_enabled?: boolean
           deletion_requested_at?: string | null
           expiry_alert_channel?: string
           expiry_alert_days?: number
+          friday_reminder?: boolean
+          glow_mode?: boolean
           guidelines_accepted_at?: string | null
           guidelines_version_accepted?: string | null
           id: string
@@ -2413,6 +2420,7 @@ export type Database = {
           preferred_currency?: string | null
           privacy_accepted_at?: string | null
           privacy_version_accepted?: string | null
+          ramadan_auto_detect?: boolean
           reminder_frequency?: string
           reminder_personality?: string
           reminder_time?: string
@@ -2425,10 +2433,13 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          barakah_mode?: boolean
           checkin_reminders_enabled?: boolean
           deletion_requested_at?: string | null
           expiry_alert_channel?: string
           expiry_alert_days?: number
+          friday_reminder?: boolean
+          glow_mode?: boolean
           guidelines_accepted_at?: string | null
           guidelines_version_accepted?: string | null
           id?: string
@@ -2467,6 +2478,7 @@ export type Database = {
           preferred_currency?: string | null
           privacy_accepted_at?: string | null
           privacy_version_accepted?: string | null
+          ramadan_auto_detect?: boolean
           reminder_frequency?: string
           reminder_personality?: string
           reminder_time?: string
