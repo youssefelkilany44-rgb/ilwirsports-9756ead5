@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
-import { Download, Archive, Trash2, Lock, Bot, UserX } from "lucide-react";
+import { Download, Trash2, Lock, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SettingsCategoryShell } from "@/components/settings/SettingsCategoryShell";
 import { useI18n } from "@/lib/i18n";
@@ -25,9 +25,7 @@ function DataSettingsPage() {
       rows={[
         { icon: Download, labelKey: "settings.row.export", to: "/settings/data/export" as any },
         { icon: Lock, labelKey: "settings.row.privacyControls", to: "/settings/privacy" as any },
-        { icon: Archive, labelKey: "settings.row.archive", soon: true },
-        { icon: Trash2, labelKey: "settings.row.deleteData", soon: true },
-        { icon: Bot, labelKey: "settings.row.aiData", soon: true },
+        { icon: Trash2, labelKey: "settings.row.deleteData", to: "/settings/data/delete" as any },
       ]}
       extra={
         <Link

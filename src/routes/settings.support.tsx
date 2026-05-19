@@ -21,14 +21,14 @@ function SupportSettingsPage() {
       groupTitleKey="settings.section.support"
       groupIcon={LifeBuoy}
       rows={[
-        { icon: FileWarning, labelKey: "settings.row.reports" },
-        { icon: LifeBuoy, labelKey: "settings.row.help", soon: true },
-        { icon: MessageSquare, labelKey: "settings.row.contact", soon: true },
-        { icon: HelpCircle, labelKey: "settings.row.faq", soon: true },
-        { icon: BookOpen, labelKey: "settings.row.guidelines", soon: true },
-        { icon: ShieldCheck, labelKey: "settings.row.privacyPolicy" },
-        { icon: FileText, labelKey: "settings.row.terms" },
-        { icon: UserX, labelKey: "settings.row.deletionGuide", soon: true },
+        { icon: FileWarning, labelKey: "settings.row.reports", to: "/my-reports" as any },
+        { icon: HelpCircle, labelKey: "settings.row.faq", to: "/settings/support/faq" as any },
+        { icon: LifeBuoy, labelKey: "settings.row.help", to: "/settings/support/faq" as any },
+        { icon: MessageSquare, labelKey: "settings.row.contact", onClick: () => { window.location.href = "mailto:support@ilwir.app?subject=ILWIR%20Support"; } },
+        { icon: BookOpen, labelKey: "settings.row.guidelines", to: "/guidelines" as any },
+        { icon: ShieldCheck, labelKey: "settings.row.privacyPolicy", to: "/privacy" as any },
+        { icon: FileText, labelKey: "settings.row.terms", to: "/terms" as any },
+        { icon: UserX, labelKey: "settings.row.deletionGuide", to: "/settings/data/delete" as any },
       ]}
     />
   );
