@@ -886,7 +886,7 @@ function ClubBadgeTile({ badge }: { badge: ClubBadge }) {
     .toUpperCase();
   return (
     <Link
-      to={badge.club?.slug ? "/clubs/$clubId" : "/_tabs/clubs"}
+      to={badge.club?.id ? "/clubs/$clubId" : "/clubs"}
       params={badge.club?.slug ? ({ clubId: badge.club.id } as any) : undefined}
       className="group relative aspect-square overflow-hidden rounded-2xl border border-border bg-card/40 p-2"
     >
