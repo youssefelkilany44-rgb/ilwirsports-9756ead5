@@ -313,6 +313,15 @@ function AlbumPage() {
             >
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
             </button>
+            {album && me && album.created_by === me && (
+              <AlbumManageMenu
+                album={album}
+                isOwner
+                variant="inline"
+                onChanged={(patch) => setAlbum((a) => (a ? { ...a, ...patch } : a))}
+                onDeleted={() => nav({ to: "/gallery" })}
+              />
+            )}
           </div>
           <input
             ref={fileRef}
