@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, type LinkProps } from "@tanstack/react-router";
+import { Link, Outlet, useRouterState, type LinkProps } from "@tanstack/react-router";
 import { ArrowLeft, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsPrimitives";
@@ -22,6 +22,7 @@ interface Props {
   titleKey: string;
   groupTitleKey: string;
   groupIcon?: LucideIcon;
+  basePath?: string;
   rows: RowItem[];
   extra?: React.ReactNode;
 }
@@ -36,15 +37,22 @@ export function SettingsCategoryShell({
   titleKey,
   groupTitleKey,
   groupIcon,
+  basePath,
   rows,
   extra,
 }: Props) {
   const { t, dir } = useI18n();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const eyebrowText = eyebrowKey ? t(eyebrowKey) : eyebrow ?? "";
   // Arabic does not use uppercase letter-spacing tracking convention; keep
   // tracking subtle so the eyebrow doesn't look broken when letters can't
   // separate.
   const eyebrowTracking = dir === "rtl" ? "tracking-[0.1em]" : "tracking-[0.3em]";
+
+  if (basePath && pathname !== basePath && pathname !== `${basePath}/`) {
+    return <Outlet />;
+  }
+
   return (
     <div className="relative min-h-dvh bg-background pb-24">
       <div

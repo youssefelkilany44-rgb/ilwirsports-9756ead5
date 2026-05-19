@@ -20,6 +20,7 @@ function AccountSettingsPage() {
       titleKey="settings.section.account"
       groupTitleKey="settings.section.account"
       groupIcon={User}
+      basePath="/settings/account"
       rows={[
         { icon: User, labelKey: "settings.row.editProfile", to: "/onboarding" as any },
         { icon: KeyRound, labelKey: "settings.row.changePassword", to: "/settings/account/change-password" as any },
