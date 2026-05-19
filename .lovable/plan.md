@@ -1,64 +1,73 @@
+# Luxury Athlete Identity Upgrade
 
-## Goal
+Scope: upgrade the existing `/profile` (route `_tabs.profile.tsx`) and `PlayerCard.tsx` into a cohesive luxury identity system. No new tables — wire to existing data (`xp_events`, `session_participants`, `user_sport_prefs`, `profiles`). Keep the existing obsidian + gold + neon-green palette already in `styles.css`.
 
-The "Edit profile" row on `/settings/account` currently links to `/profile` (the public profile tab), which is wrong. Replace it with a dedicated Edit Profile screen that lets the user update avatar, username, display name and bio, saves to the backend, and refreshes the avatar/name everywhere in the app.
+## 1. ILWIR Sports logo asset
+- Copy `user-uploads://ILWIR_SPORTS_Logo_120x120.png` → `src/assets/ilwir-sports-logo.png`.
+- Use in:
+  - Profile page header (top-left, next to "Identity" title), with subtle gold glow.
+  - PlayerCard top-right corner as a holographic watermark (low opacity + drop-shadow).
+  - Achievement badges as the brand seal.
 
-## Scope (what changes)
+## 2. New server function: `getAthleteStats` (`src/lib/athlete-stats.functions.ts`)
+Returns the six core stats + supporting data, derived from real signals. No fake numbers.
 
-1. **Route fix** — `src/routes/settings.account.tsx`
-   - Change the first row `to: "/profile"` → `to: "/settings/account/edit"`.
+Stats (0–99 scale, clamped):
+- **ATT — Attack**: count of `xp_events.reason in ('mvp','session_hosted')` × weight + recent attended sessions where user was active.
+- **PAC — Pace**: 30-day session frequency (sessions / 30 normalized).
+- **STA — Stamina**: attendance consistency over 60 days (attended / joined ratio × volume).
+- **ENG — Engagement**: prayer logs + plan completions + share activity counts.
+- **DIS — Discipline**: streak length + no-show penalty (joined-not-attended lowers score).
+- **IMM — Impact/Mindset**: MVP count + hosting count + referrals.
 
-2. **New route** — `src/routes/settings.account.edit.tsx`
-   - Auth-gated (same `beforeLoad` pattern as siblings).
-   - Loads current profile (`profiles`: `display_name`, `username`, `avatar_url`, `bio`) via the existing browser supabase client.
-   - Form fields:
-     - **Avatar** — tap to choose camera or gallery, reuse `src/components/onboarding/AvatarCropModal.tsx` for square 512×512 crop (already handles centering, zoom, compression, JPEG @0.9). Shows live preview inside a circular `Avatar` with loading overlay during upload.
-     - **Username** — lowercase, 3–20 chars, `[a-z0-9_]`. Live validation. On save, check uniqueness via `select id from profiles where username = ? and id <> me` and surface "Username already taken".
-     - **Display name** — 1–60 chars, required.
-     - **Bio** — optional, 0–160 chars, counter.
-   - **Save** button: disabled until dirty + valid; shows loading / success / error states with `sonner` toasts and inline field errors. Autosaves the avatar immediately on crop confirm; text fields save on explicit Save tap (prevents accidental username churn).
-   - Matches existing premium dark / glassmorphism / emerald styling used in `settings.account.tsx` (same header, gradient glow, card with `bg-card/50 backdrop-blur-2xl`, framer-motion entry).
+Also returns:
+- `streak` (current + best)
+- `wins` (MVP count)
+- `consistency` (% attended of joined, last 60 days)
+- `heatmap` (last 12 weeks × 7 days, session counts)
+- `progression` (last 8 weeks XP totals)
+- `explanations` (per-stat short calc breakdown for tooltip)
 
-3. **Avatar upload pipeline** (inside the new route, all client-side via `@/integrations/supabase/client`)
-   - Bucket `avatars` already exists and is public (confirmed).
-   - Path: `${user.id}/avatar-${Date.now()}.jpg` (timestamp prevents CDN cache staleness).
-   - `supabase.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: false })`.
-   - Get public URL, write to `profiles.avatar_url` and `auth.updateUser({ data: { avatar_url } })` so Supabase user metadata is in sync.
-   - Best-effort delete the previous avatar object for the same user (parse path from old URL); failures are swallowed (don't block save).
-   - Errors: invalid type / >5 MB / network / storage permission → user-facing toast + inline state, no partial DB write.
+Realtime: subscribe in the component to `xp_events` and `session_participants` filtered by `user_id`; on insert/update, invalidate `["athlete-stats", userId]`.
 
-4. **App-wide refresh**
-   - After any successful save, invalidate the React Query keys already used elsewhere so the avatar/name re-fetch everywhere (Profile tab, chats, clubs, sessions, comments):
-     - `queryClient.invalidateQueries({ queryKey: ["settings", "account", "profile-header"] })`
-     - `queryClient.invalidateQueries({ queryKey: ["identity"] })` (used by `/profile`)
-     - `queryClient.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && q.queryKey.some((k) => typeof k === "string" && /profile|identity|me|chat|club|session/i.test(k)) })` as a belt-and-braces sweep.
-   - Call existing `notifyProfileUpdated` server fn (`src/lib/profile-cache.functions.ts`) to drop the server-side profile cache used by payments/participant lists.
-   - Auth state already broadcasts via `onAuthStateChange` from `auth.tsx`; `updateUser` metadata change triggers it for live header refresh.
+## 3. PlayerCard upgrade (`src/components/profile/PlayerCard.tsx`)
+- Replace synthetic `useMemo` stats with `getAthleteStats` data.
+- Metallic gold frame with conic gradient (already exists, refine), animated **shine sweep** every 5s, floating glow pulse.
+- Add ILWIR logo watermark, **verified badge** (when `profile.verified` or referrals ≥ N), **ILWIR ID** (short `#XXXX` derived from user id).
+- **Live status dot** (green pulse if active session today, gold if upcoming, mist otherwise).
+- Each stat tile is tappable → opens **StatInfoSheet** (radix Drawer/Sheet) showing:
+  - What it measures
+  - How it's calculated (from `explanations`)
+  - Recent progression sparkline
+- Spring transitions on bar fills (framer-motion `spring`).
 
-5. **Error / edge handling**
-   - Empty username → inline error, save disabled.
-   - Duplicate username → toast + inline error after the uniqueness check; no DB write.
-   - Image > 5 MB or non-image MIME → toast, modal stays closed.
-   - Upload failure → toast, avatar reverts to previous URL, no DB update.
-   - 401 / session expired → redirect to `/login` via the same pattern as siblings.
-   - All updates are transactional from the user's POV: avatar saved separately, text saved together; partial failures roll the UI back.
+## 4. New components (`src/components/profile/`)
+- `AthleteRadar.tsx` — SVG radar chart (6 axes for ATT/PAC/STA/ENG/DIS/IMM), animated polygon draw.
+- `StatInfoSheet.tsx` — bottom sheet with stat explanation + tip text.
+- `SessionHeatmap.tsx` — 12×7 grid, emerald intensity scale.
+- `ProgressionChart.tsx` — minimal area chart of last 8 weeks XP.
+- `LevelUpToast.tsx` — fires once when level increases (compare cached vs new), cinematic gold burst.
+- `AchievementBadges.tsx` — pulls from `xp_events` aggregates (First MVP, 7-day streak, 10 sessions, First host, etc.) — purely derived, no schema changes.
 
-## Out of scope
+## 5. Profile route changes (`src/routes/_tabs.profile.tsx`)
+- Header: ILWIR logo + "ATHLETE IDENTITY" title in display font.
+- Order: Logo header → PlayerCard (with watermark, verified, live, ID) → AthleteRadar → Stats grid (in card) → Streak/Wins/Consistency triple-stat strip → AchievementBadges → SessionHeatmap → ProgressionChart → AI Insights (existing) → existing sections below.
+- Realtime subscription wired once at page level; invalidates `athlete-stats` and `identity` query keys.
 
-- No changes to the public `/profile` tab UI.
-- No schema migrations (the `profiles` table already has `display_name`, `username`, `avatar_url`, `bio`; the `avatars` storage bucket already exists and is public).
-- No new server functions beyond the existing `notifyProfileUpdated`.
-- No changes to onboarding, chat, clubs, sessions code — they already read `profiles.avatar_url` / `display_name` and will pick up the new values via their existing queries once invalidated.
+## 6. AI insights tone (`src/lib/player-insights.functions.ts`)
+- Tighten prompt: encouraging, sporty, professional; reference real stat strengths (pass top-2 stat labels into the prompt).
+- Keep fallback intact.
 
-## Files touched
+## 7. Out of scope
+- No DB migrations (all derived from existing tables).
+- No changes to onboarding, chat, club, sessions.
+- No redesign of other tabs.
 
-- `src/routes/settings.account.tsx` — single-line change to the "Edit profile" `to` target.
-- `src/routes/settings.account.edit.tsx` — **new** file containing the edit form, avatar pipeline, save logic, validation, and toasts. Reuses `AvatarCropModal`, `Avatar`, `Textarea`, `requestCameraAccess`, `notifyProfileUpdated`.
+## Technical details
+- Realtime via `supabase.channel('athlete-' + userId).on('postgres_changes', {event:'*', schema:'public', table:'xp_events', filter:`user_id=eq.${userId}`}, ...)`.
+- Stat normalization helpers kept inside `athlete-stats.functions.ts`.
+- Tooltips on desktop hover via `@/components/ui/tooltip`; on mobile tap opens Sheet.
+- All animations use framer-motion springs `{stiffness: 180, damping: 22}`; respect `useReducedMotion`.
+- Use existing tokens (`--gold`, `--emerald-glow`, `--emerald-core`, `--onyx`, `--pearl`, `--mist`).
 
-## Verification
-
-- Tap **Edit profile** from `/settings/account` → lands on `/settings/account/edit` (not `/profile`).
-- Change avatar → cropper opens → confirm → spinner → new avatar shows immediately on the edit screen AND on `/settings/account` header AND on `/profile` tab.
-- Change username to one already taken → inline error, no write.
-- Change display name + bio → Save → success toast → values persist after refresh.
-- Hard refresh `/settings/account/edit` → all fields rehydrate from DB.
+After approval I'll implement in this order: logo asset → `athlete-stats.functions.ts` → small components → PlayerCard rewrite → profile page wiring → realtime → AI prompt tweak.
