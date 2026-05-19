@@ -165,7 +165,16 @@ async function handler() {
         link,
         dedupKey: dedup,
         priority: match.priority,
-        metadata: { session_id: s.id, window: match.key, tone },
+        metadata: {
+          session_id: s.id,
+          window: match.key,
+          tone,
+          // Link back to the transactional email (if this window has one)
+          email_idempotency_key: EMAIL_TEMPLATE_BY_WINDOW[match.key]
+            ? `reminder-email:${s.id}:${match.key}:${uid}`
+            : undefined,
+          email_template: EMAIL_TEMPLATE_BY_WINDOW[match.key],
+        },
       });
       if (res.sent) sent += 1;
       else skipped += 1;
