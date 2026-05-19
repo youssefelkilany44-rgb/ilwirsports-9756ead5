@@ -18,7 +18,7 @@ function DataSettingsPage() {
   const { t } = useI18n();
   return (
     <SettingsCategoryShell
-      eyebrow="Vault"
+      eyebrowKey="settings.eyebrow.vault"
       titleKey="settings.section.data"
       groupTitleKey="settings.section.data"
       groupIcon={Lock}

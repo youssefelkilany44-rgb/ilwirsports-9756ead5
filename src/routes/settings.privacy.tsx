@@ -16,7 +16,7 @@ export const Route = createFileRoute("/settings/privacy")({
 function PrivacySettingsPage() {
   return (
     <SettingsCategoryShell
-      eyebrow="Safety"
+      eyebrowKey="settings.eyebrow.safety"
       titleKey="settings.section.privacy"
       groupTitleKey="settings.section.privacy"
       groupIcon={ShieldAlert}

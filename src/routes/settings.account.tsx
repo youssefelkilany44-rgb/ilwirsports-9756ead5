@@ -18,7 +18,7 @@ export const Route = createFileRoute("/settings/account")({
 function AccountSettingsPage() {
   return (
     <SettingsCategoryShell
-      eyebrow="Account"
+      eyebrowKey="settings.eyebrow.account"
       titleKey="settings.section.account"
       groupTitleKey="settings.section.account"
       groupIcon={User}

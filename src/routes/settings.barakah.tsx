@@ -16,7 +16,7 @@ export const Route = createFileRoute("/settings/barakah")({
 function BarakahSettingsPage() {
   return (
     <SettingsCategoryShell
-      eyebrow="Experience"
+      eyebrowKey="settings.eyebrow.experience"
       titleKey="settings.section.barakah"
       groupTitleKey="settings.section.barakah"
       groupIcon={Moon}

@@ -16,7 +16,7 @@ export const Route = createFileRoute("/settings/notifications")({
 function NotificationsSettingsPage() {
   return (
     <SettingsCategoryShell
-      eyebrow="Alerts"
+      eyebrowKey="settings.eyebrow.alerts"
       titleKey="settings.section.notifications"
       groupTitleKey="settings.section.notifications"
       groupIcon={Bell}
