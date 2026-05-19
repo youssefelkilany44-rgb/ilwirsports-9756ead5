@@ -294,11 +294,14 @@ function GalleryIndex() {
                   });
                   nav({ to: "/gallery/$albumId", params: { albumId: a.id } });
                 }}
+                onChanged={(patch) => setAlbums((prev) => prev?.map((x) => x.id === a.id ? { ...x, ...patch } : x) ?? prev)}
+                onDeleted={() => setAlbums((prev) => prev?.filter((x) => x.id !== a.id) ?? prev)}
                 delay={i * 0.04}
               />
             ))}
           </div>
         )}
+
       </div>
 
       {open && (
