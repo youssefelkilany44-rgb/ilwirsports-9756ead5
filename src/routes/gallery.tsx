@@ -94,23 +94,13 @@ const CATEGORIES: Category[] = [
 function GalleryIndex() {
   const nav = useNavigate();
   const { sessionId: incomingSessionId } = Route.useSearch();
-  const [albums, setAlbums] = useState<Album[] | null>(null);
   const [open, setOpen] = useState(false);
   const [cat, setCat] = useState<Category["key"]>("all");
   const [scope, setScope] = useState<AlbumLifecycleScope>("active");
   const [q, setQ] = useState("");
   const [suggestion, setSuggestion] = useState<MemorySuggestion | null>(null);
-
-  useEffect(() => {
-    setAlbums(null);
-    const loader = scope === "active" ? listAlbums() : listAlbumsByScope(scope);
-    loader
-      .then(setAlbums)
-      .catch((e) => {
-        toast.error((e as Error).message);
-        setAlbums([]);
-      });
-  }, [scope]);
+  // Bump to force AlbumGridInfinite to refetch after a bulk mutation.
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Contextual memory suggestion after a session ends.
   useEffect(() => {
@@ -132,27 +122,15 @@ function GalleryIndex() {
     };
   }, [incomingSessionId]);
 
-
-  const counts = useMemo(() => {
-    const m: Record<string, number> = { all: albums?.length ?? 0 };
-    albums?.forEach((a) => {
-      m[a.album_type] = (m[a.album_type] ?? 0) + 1;
-    });
-    return m;
-  }, [albums]);
-
-  const filtered = useMemo(() => {
-    if (!albums) return [];
-    const needle = q.trim().toLowerCase();
-    return albums.filter((a) => {
-      if (cat !== "all" && a.album_type !== cat) return false;
-      if (needle) {
-        const hay = `${a.title} ${a.description ?? ""} ${a.sport ?? ""}`.toLowerCase();
-        if (!hay.includes(needle)) return false;
-      }
-      return true;
-    });
-  }, [albums, cat, q]);
+  const needle = q.trim().toLowerCase();
+  const filterFn = (a: Album) => {
+    if (scope === "active" && cat !== "all" && a.album_type !== cat) return false;
+    if (needle) {
+      const hay = `${a.title} ${a.description ?? ""} ${a.sport ?? ""}`.toLowerCase();
+      if (!hay.includes(needle)) return false;
+    }
+    return true;
+  };
 
   return (
     <div
