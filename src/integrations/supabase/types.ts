@@ -2318,12 +2318,14 @@ export type Database = {
       profiles_private: {
         Row: {
           checkin_reminders_enabled: boolean
+          deletion_requested_at: string | null
           expiry_alert_channel: string
           expiry_alert_days: number
           guidelines_accepted_at: string | null
           guidelines_version_accepted: string | null
           id: string
           inactivity_pause_days: number
+          invite_permission: string
           jersey_size: string | null
           last_activity_at: string | null
           last_reminder_week: string | null
@@ -2348,6 +2350,7 @@ export type Database = {
           notif_session_emails: boolean
           notif_sessions: boolean
           notif_silent_prayer: boolean
+          online_status_visibility: string
           phone: string | null
           prayer_reminders_enabled: boolean
           prayer_streak_optin: boolean
@@ -2362,18 +2365,21 @@ export type Database = {
           reminder_timezone: string
           reminders_enabled: boolean
           reward_expiry_alerts_enabled: boolean
+          session_visibility: string
           terms_accepted_at: string | null
           terms_version_accepted: string | null
           updated_at: string
         }
         Insert: {
           checkin_reminders_enabled?: boolean
+          deletion_requested_at?: string | null
           expiry_alert_channel?: string
           expiry_alert_days?: number
           guidelines_accepted_at?: string | null
           guidelines_version_accepted?: string | null
           id: string
           inactivity_pause_days?: number
+          invite_permission?: string
           jersey_size?: string | null
           last_activity_at?: string | null
           last_reminder_week?: string | null
@@ -2398,6 +2404,7 @@ export type Database = {
           notif_session_emails?: boolean
           notif_sessions?: boolean
           notif_silent_prayer?: boolean
+          online_status_visibility?: string
           phone?: string | null
           prayer_reminders_enabled?: boolean
           prayer_streak_optin?: boolean
@@ -2412,18 +2419,21 @@ export type Database = {
           reminder_timezone?: string
           reminders_enabled?: boolean
           reward_expiry_alerts_enabled?: boolean
+          session_visibility?: string
           terms_accepted_at?: string | null
           terms_version_accepted?: string | null
           updated_at?: string
         }
         Update: {
           checkin_reminders_enabled?: boolean
+          deletion_requested_at?: string | null
           expiry_alert_channel?: string
           expiry_alert_days?: number
           guidelines_accepted_at?: string | null
           guidelines_version_accepted?: string | null
           id?: string
           inactivity_pause_days?: number
+          invite_permission?: string
           jersey_size?: string | null
           last_activity_at?: string | null
           last_reminder_week?: string | null
@@ -2448,6 +2458,7 @@ export type Database = {
           notif_session_emails?: boolean
           notif_sessions?: boolean
           notif_silent_prayer?: boolean
+          online_status_visibility?: string
           phone?: string | null
           prayer_reminders_enabled?: boolean
           prayer_streak_optin?: boolean
@@ -2462,6 +2473,7 @@ export type Database = {
           reminder_timezone?: string
           reminders_enabled?: boolean
           reward_expiry_alerts_enabled?: boolean
+          session_visibility?: string
           terms_accepted_at?: string | null
           terms_version_accepted?: string | null
           updated_at?: string
@@ -4138,6 +4150,59 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "achievements"
             referencedColumns: ["code"]
+          },
+        ]
+      }
+      user_blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+          id: string
+          reason: string | null
+        }
+        Insert: {
+          blocked_id: string
+          blocker_id: string
+          created_at?: string
+          id?: string
+          reason?: string | null
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+          id?: string
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_blocks_blocked_id_fkey"
+            columns: ["blocked_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "user_blocks_blocked_id_fkey"
+            columns: ["blocked_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_blocks_blocker_id_fkey"
+            columns: ["blocker_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "user_blocks_blocker_id_fkey"
+            columns: ["blocker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
           },
         ]
       }

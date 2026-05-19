@@ -92,6 +92,15 @@ import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
 import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
+import { Route as SettingsPrivacyVisibilityRouteImport } from './routes/settings.privacy.visibility'
+import { Route as SettingsPrivacyOnlineRouteImport } from './routes/settings.privacy.online'
+import { Route as SettingsPrivacyInvitesRouteImport } from './routes/settings.privacy.invites'
+import { Route as SettingsPrivacyBlockedRouteImport } from './routes/settings.privacy.blocked'
+import { Route as SettingsDataExportRouteImport } from './routes/settings.data.export'
+import { Route as SettingsDataDeleteRouteImport } from './routes/settings.data.delete'
+import { Route as SettingsAccountSessionsRouteImport } from './routes/settings.account.sessions'
+import { Route as SettingsAccountConnectionsRouteImport } from './routes/settings.account.connections'
+import { Route as SettingsAccountChangePasswordRouteImport } from './routes/settings.account.change-password'
 import { Route as SessionsSessionIdSettingsRouteImport } from './routes/sessions_.$sessionId.settings'
 import { Route as SessionsSessionIdScanRouteImport } from './routes/sessions_.$sessionId.scan'
 import { Route as SessionsSessionIdRecapRouteImport } from './routes/sessions_.$sessionId.recap'
@@ -547,6 +556,54 @@ const DotwellKnownAppleAppSiteAssociationRoute =
     path: '/.well-known/apple-app-site-association',
     getParentRoute: () => rootRouteImport,
   } as any)
+const SettingsPrivacyVisibilityRoute =
+  SettingsPrivacyVisibilityRouteImport.update({
+    id: '/visibility',
+    path: '/visibility',
+    getParentRoute: () => SettingsPrivacyRoute,
+  } as any)
+const SettingsPrivacyOnlineRoute = SettingsPrivacyOnlineRouteImport.update({
+  id: '/online',
+  path: '/online',
+  getParentRoute: () => SettingsPrivacyRoute,
+} as any)
+const SettingsPrivacyInvitesRoute = SettingsPrivacyInvitesRouteImport.update({
+  id: '/invites',
+  path: '/invites',
+  getParentRoute: () => SettingsPrivacyRoute,
+} as any)
+const SettingsPrivacyBlockedRoute = SettingsPrivacyBlockedRouteImport.update({
+  id: '/blocked',
+  path: '/blocked',
+  getParentRoute: () => SettingsPrivacyRoute,
+} as any)
+const SettingsDataExportRoute = SettingsDataExportRouteImport.update({
+  id: '/export',
+  path: '/export',
+  getParentRoute: () => SettingsDataRoute,
+} as any)
+const SettingsDataDeleteRoute = SettingsDataDeleteRouteImport.update({
+  id: '/delete',
+  path: '/delete',
+  getParentRoute: () => SettingsDataRoute,
+} as any)
+const SettingsAccountSessionsRoute = SettingsAccountSessionsRouteImport.update({
+  id: '/sessions',
+  path: '/sessions',
+  getParentRoute: () => SettingsAccountRoute,
+} as any)
+const SettingsAccountConnectionsRoute =
+  SettingsAccountConnectionsRouteImport.update({
+    id: '/connections',
+    path: '/connections',
+    getParentRoute: () => SettingsAccountRoute,
+  } as any)
+const SettingsAccountChangePasswordRoute =
+  SettingsAccountChangePasswordRouteImport.update({
+    id: '/change-password',
+    path: '/change-password',
+    getParentRoute: () => SettingsAccountRoute,
+  } as any)
 const SessionsSessionIdSettingsRoute =
   SessionsSessionIdSettingsRouteImport.update({
     id: '/sessions_/$sessionId/settings',
@@ -824,11 +881,11 @@ export interface FileRoutesByFullPath {
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRoute
-  '/settings/account': typeof SettingsAccountRoute
+  '/settings/account': typeof SettingsAccountRouteWithChildren
   '/settings/barakah': typeof SettingsBarakahRoute
-  '/settings/data': typeof SettingsDataRoute
+  '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notifications': typeof SettingsNotificationsRoute
-  '/settings/privacy': typeof SettingsPrivacyRoute
+  '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
@@ -856,6 +913,15 @@ export interface FileRoutesByFullPath {
   '/sessions/$sessionId/recap': typeof SessionsSessionIdRecapRoute
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/sessions/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
+  '/settings/account/change-password': typeof SettingsAccountChangePasswordRoute
+  '/settings/account/connections': typeof SettingsAccountConnectionsRoute
+  '/settings/account/sessions': typeof SettingsAccountSessionsRoute
+  '/settings/data/delete': typeof SettingsDataDeleteRoute
+  '/settings/data/export': typeof SettingsDataExportRoute
+  '/settings/privacy/blocked': typeof SettingsPrivacyBlockedRoute
+  '/settings/privacy/invites': typeof SettingsPrivacyInvitesRoute
+  '/settings/privacy/online': typeof SettingsPrivacyOnlineRoute
+  '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
@@ -944,11 +1010,11 @@ export interface FileRoutesByTo {
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRoute
-  '/settings/account': typeof SettingsAccountRoute
+  '/settings/account': typeof SettingsAccountRouteWithChildren
   '/settings/barakah': typeof SettingsBarakahRoute
-  '/settings/data': typeof SettingsDataRoute
+  '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notifications': typeof SettingsNotificationsRoute
-  '/settings/privacy': typeof SettingsPrivacyRoute
+  '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
@@ -976,6 +1042,15 @@ export interface FileRoutesByTo {
   '/sessions/$sessionId/recap': typeof SessionsSessionIdRecapRoute
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/sessions/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
+  '/settings/account/change-password': typeof SettingsAccountChangePasswordRoute
+  '/settings/account/connections': typeof SettingsAccountConnectionsRoute
+  '/settings/account/sessions': typeof SettingsAccountSessionsRoute
+  '/settings/data/delete': typeof SettingsDataDeleteRoute
+  '/settings/data/export': typeof SettingsDataExportRoute
+  '/settings/privacy/blocked': typeof SettingsPrivacyBlockedRoute
+  '/settings/privacy/invites': typeof SettingsPrivacyInvitesRoute
+  '/settings/privacy/online': typeof SettingsPrivacyOnlineRoute
+  '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
@@ -1067,11 +1142,11 @@ export interface FileRoutesById {
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRoute
-  '/settings/account': typeof SettingsAccountRoute
+  '/settings/account': typeof SettingsAccountRouteWithChildren
   '/settings/barakah': typeof SettingsBarakahRoute
-  '/settings/data': typeof SettingsDataRoute
+  '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notifications': typeof SettingsNotificationsRoute
-  '/settings/privacy': typeof SettingsPrivacyRoute
+  '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
@@ -1100,6 +1175,15 @@ export interface FileRoutesById {
   '/sessions_/$sessionId/recap': typeof SessionsSessionIdRecapRoute
   '/sessions_/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/sessions_/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
+  '/settings/account/change-password': typeof SettingsAccountChangePasswordRoute
+  '/settings/account/connections': typeof SettingsAccountConnectionsRoute
+  '/settings/account/sessions': typeof SettingsAccountSessionsRoute
+  '/settings/data/delete': typeof SettingsDataDeleteRoute
+  '/settings/data/export': typeof SettingsDataExportRoute
+  '/settings/privacy/blocked': typeof SettingsPrivacyBlockedRoute
+  '/settings/privacy/invites': typeof SettingsPrivacyInvitesRoute
+  '/settings/privacy/online': typeof SettingsPrivacyOnlineRoute
+  '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
@@ -1224,6 +1308,15 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/recap'
     | '/sessions/$sessionId/scan'
     | '/sessions/$sessionId/settings'
+    | '/settings/account/change-password'
+    | '/settings/account/connections'
+    | '/settings/account/sessions'
+    | '/settings/data/delete'
+    | '/settings/data/export'
+    | '/settings/privacy/blocked'
+    | '/settings/privacy/invites'
+    | '/settings/privacy/online'
+    | '/settings/privacy/visibility'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
@@ -1344,6 +1437,15 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/recap'
     | '/sessions/$sessionId/scan'
     | '/sessions/$sessionId/settings'
+    | '/settings/account/change-password'
+    | '/settings/account/connections'
+    | '/settings/account/sessions'
+    | '/settings/data/delete'
+    | '/settings/data/export'
+    | '/settings/privacy/blocked'
+    | '/settings/privacy/invites'
+    | '/settings/privacy/online'
+    | '/settings/privacy/visibility'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
@@ -1467,6 +1569,15 @@ export interface FileRouteTypes {
     | '/sessions_/$sessionId/recap'
     | '/sessions_/$sessionId/scan'
     | '/sessions_/$sessionId/settings'
+    | '/settings/account/change-password'
+    | '/settings/account/connections'
+    | '/settings/account/sessions'
+    | '/settings/data/delete'
+    | '/settings/data/export'
+    | '/settings/privacy/blocked'
+    | '/settings/privacy/invites'
+    | '/settings/privacy/online'
+    | '/settings/privacy/visibility'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
@@ -2139,6 +2250,69 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownAppleAppSiteAssociationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/privacy/visibility': {
+      id: '/settings/privacy/visibility'
+      path: '/visibility'
+      fullPath: '/settings/privacy/visibility'
+      preLoaderRoute: typeof SettingsPrivacyVisibilityRouteImport
+      parentRoute: typeof SettingsPrivacyRoute
+    }
+    '/settings/privacy/online': {
+      id: '/settings/privacy/online'
+      path: '/online'
+      fullPath: '/settings/privacy/online'
+      preLoaderRoute: typeof SettingsPrivacyOnlineRouteImport
+      parentRoute: typeof SettingsPrivacyRoute
+    }
+    '/settings/privacy/invites': {
+      id: '/settings/privacy/invites'
+      path: '/invites'
+      fullPath: '/settings/privacy/invites'
+      preLoaderRoute: typeof SettingsPrivacyInvitesRouteImport
+      parentRoute: typeof SettingsPrivacyRoute
+    }
+    '/settings/privacy/blocked': {
+      id: '/settings/privacy/blocked'
+      path: '/blocked'
+      fullPath: '/settings/privacy/blocked'
+      preLoaderRoute: typeof SettingsPrivacyBlockedRouteImport
+      parentRoute: typeof SettingsPrivacyRoute
+    }
+    '/settings/data/export': {
+      id: '/settings/data/export'
+      path: '/export'
+      fullPath: '/settings/data/export'
+      preLoaderRoute: typeof SettingsDataExportRouteImport
+      parentRoute: typeof SettingsDataRoute
+    }
+    '/settings/data/delete': {
+      id: '/settings/data/delete'
+      path: '/delete'
+      fullPath: '/settings/data/delete'
+      preLoaderRoute: typeof SettingsDataDeleteRouteImport
+      parentRoute: typeof SettingsDataRoute
+    }
+    '/settings/account/sessions': {
+      id: '/settings/account/sessions'
+      path: '/sessions'
+      fullPath: '/settings/account/sessions'
+      preLoaderRoute: typeof SettingsAccountSessionsRouteImport
+      parentRoute: typeof SettingsAccountRoute
+    }
+    '/settings/account/connections': {
+      id: '/settings/account/connections'
+      path: '/connections'
+      fullPath: '/settings/account/connections'
+      preLoaderRoute: typeof SettingsAccountConnectionsRouteImport
+      parentRoute: typeof SettingsAccountRoute
+    }
+    '/settings/account/change-password': {
+      id: '/settings/account/change-password'
+      path: '/change-password'
+      fullPath: '/settings/account/change-password'
+      preLoaderRoute: typeof SettingsAccountChangePasswordRouteImport
+      parentRoute: typeof SettingsAccountRoute
+    }
     '/sessions_/$sessionId/settings': {
       id: '/sessions_/$sessionId/settings'
       path: '/sessions/$sessionId/settings'
@@ -2554,22 +2728,70 @@ const RewardsRouteChildren: RewardsRouteChildren = {
 const RewardsRouteWithChildren =
   RewardsRoute._addFileChildren(RewardsRouteChildren)
 
+interface SettingsAccountRouteChildren {
+  SettingsAccountChangePasswordRoute: typeof SettingsAccountChangePasswordRoute
+  SettingsAccountConnectionsRoute: typeof SettingsAccountConnectionsRoute
+  SettingsAccountSessionsRoute: typeof SettingsAccountSessionsRoute
+}
+
+const SettingsAccountRouteChildren: SettingsAccountRouteChildren = {
+  SettingsAccountChangePasswordRoute: SettingsAccountChangePasswordRoute,
+  SettingsAccountConnectionsRoute: SettingsAccountConnectionsRoute,
+  SettingsAccountSessionsRoute: SettingsAccountSessionsRoute,
+}
+
+const SettingsAccountRouteWithChildren = SettingsAccountRoute._addFileChildren(
+  SettingsAccountRouteChildren,
+)
+
+interface SettingsDataRouteChildren {
+  SettingsDataDeleteRoute: typeof SettingsDataDeleteRoute
+  SettingsDataExportRoute: typeof SettingsDataExportRoute
+}
+
+const SettingsDataRouteChildren: SettingsDataRouteChildren = {
+  SettingsDataDeleteRoute: SettingsDataDeleteRoute,
+  SettingsDataExportRoute: SettingsDataExportRoute,
+}
+
+const SettingsDataRouteWithChildren = SettingsDataRoute._addFileChildren(
+  SettingsDataRouteChildren,
+)
+
+interface SettingsPrivacyRouteChildren {
+  SettingsPrivacyBlockedRoute: typeof SettingsPrivacyBlockedRoute
+  SettingsPrivacyInvitesRoute: typeof SettingsPrivacyInvitesRoute
+  SettingsPrivacyOnlineRoute: typeof SettingsPrivacyOnlineRoute
+  SettingsPrivacyVisibilityRoute: typeof SettingsPrivacyVisibilityRoute
+}
+
+const SettingsPrivacyRouteChildren: SettingsPrivacyRouteChildren = {
+  SettingsPrivacyBlockedRoute: SettingsPrivacyBlockedRoute,
+  SettingsPrivacyInvitesRoute: SettingsPrivacyInvitesRoute,
+  SettingsPrivacyOnlineRoute: SettingsPrivacyOnlineRoute,
+  SettingsPrivacyVisibilityRoute: SettingsPrivacyVisibilityRoute,
+}
+
+const SettingsPrivacyRouteWithChildren = SettingsPrivacyRoute._addFileChildren(
+  SettingsPrivacyRouteChildren,
+)
+
 interface SettingsRouteChildren {
-  SettingsAccountRoute: typeof SettingsAccountRoute
+  SettingsAccountRoute: typeof SettingsAccountRouteWithChildren
   SettingsBarakahRoute: typeof SettingsBarakahRoute
-  SettingsDataRoute: typeof SettingsDataRoute
+  SettingsDataRoute: typeof SettingsDataRouteWithChildren
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
-  SettingsPrivacyRoute: typeof SettingsPrivacyRoute
+  SettingsPrivacyRoute: typeof SettingsPrivacyRouteWithChildren
   SettingsSportsRoute: typeof SettingsSportsRoute
   SettingsSupportRoute: typeof SettingsSupportRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
-  SettingsAccountRoute: SettingsAccountRoute,
+  SettingsAccountRoute: SettingsAccountRouteWithChildren,
   SettingsBarakahRoute: SettingsBarakahRoute,
-  SettingsDataRoute: SettingsDataRoute,
+  SettingsDataRoute: SettingsDataRouteWithChildren,
   SettingsNotificationsRoute: SettingsNotificationsRoute,
-  SettingsPrivacyRoute: SettingsPrivacyRoute,
+  SettingsPrivacyRoute: SettingsPrivacyRouteWithChildren,
   SettingsSportsRoute: SettingsSportsRoute,
   SettingsSupportRoute: SettingsSupportRoute,
 }
