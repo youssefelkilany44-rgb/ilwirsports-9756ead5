@@ -13,6 +13,7 @@ import { LanguageSettings } from "@/components/settings/LanguageSettings";
 import { RegionSettings } from "@/components/settings/RegionSettings";
 import { ConsentManagementSettings } from "@/components/settings/ConsentManagementSettings";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsPrimitives";
+import { SettingsSearch } from "@/components/settings/SettingsSearch";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/settings")({
@@ -79,6 +80,10 @@ function SettingsPage() {
             {t("settings.signedInAs")} <span className="text-pearl">{user?.email ?? "—"}</span>
           </p>
         </section>
+
+        <SettingsSearch />
+
+
 
         {/* Premium ecosystem groups — each links to its own category page */}
         <SettingsGroup title={t("settings.section.account")} icon={User}>

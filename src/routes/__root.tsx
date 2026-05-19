@@ -25,6 +25,7 @@ import { useRealtimeNotifications } from "@/hooks/use-realtime-notifications";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { I18nDirEffect } from "@/lib/i18n";
 import { LegalConsentGate } from "@/components/legal/LegalConsentGate";
+import { BarakahAmbience } from "@/components/BarakahAmbience";
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
@@ -258,6 +259,7 @@ function RootComponent() {
         <RealtimeNotifications />
         <I18nDirEffect />
         <LegalConsentGate />
+        <BarakahAmbience />
         </RegionProvider>
       </FeatureFlagsProvider>
     </QueryClientProvider>
