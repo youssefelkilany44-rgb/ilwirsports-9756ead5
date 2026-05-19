@@ -335,3 +335,68 @@ function ModeRow({
     </div>
   );
 }
+
+function TestPushRow() {
+  const [status, setStatus] = useState<NotificationPermission | "unsupported">(
+    typeof window !== "undefined" && "Notification" in window
+      ? Notification.permission
+      : "unsupported",
+  );
+  const [sending, setSending] = useState(false);
+
+  async function send() {
+    if (status === "unsupported") {
+      toast.error("This browser doesn't support notifications");
+      return;
+    }
+    setSending(true);
+    try {
+      let perm = Notification.permission;
+      if (perm === "default") {
+        perm = await Notification.requestPermission();
+        setStatus(perm);
+      }
+      if (perm !== "granted") {
+        toast.error("Notification permission denied");
+        return;
+      }
+      new Notification("ILWIR", {
+        body: "No Ego. Just ILWIR. — This is how your alerts will look.",
+        icon: "/favicon.ico",
+        tag: "ilwir-test",
+      });
+      toast.success("Sent");
+      track("settings.test_notification_sent", {});
+    } catch (e: any) {
+      toast.error(e?.message ?? "Couldn't send");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const label =
+    status === "unsupported"
+      ? "Notifications unavailable"
+      : status === "denied"
+        ? "Permission denied — re-enable in browser settings"
+        : status === "granted"
+          ? "Send a test notification"
+          : "Allow & send a test notification";
+
+  return (
+    <button
+      type="button"
+      onClick={send}
+      disabled={sending || status === "unsupported" || status === "denied"}
+      className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition hover:bg-card disabled:opacity-50"
+    >
+      <span className="flex min-w-0 items-center gap-3">
+        <Send className="h-4 w-4 shrink-0 text-emerald-glow" />
+        <span className="block min-w-0 truncate text-sm text-pearl">{label}</span>
+      </span>
+      <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
+        {sending ? "Sending…" : status}
+      </span>
+    </button>
+  );
+}
