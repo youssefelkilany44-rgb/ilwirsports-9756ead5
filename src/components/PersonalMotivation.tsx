@@ -34,11 +34,29 @@ export function PersonalMotivation({
   const next = data?.next;
   const showSkeleton = isLoading || (!data && isFetching);
 
-  const handleReroll = (e: React.MouseEvent) => {
+  const handleReroll = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.preventDefault();
     e.stopPropagation();
     qc.removeQueries({ queryKey: ["personal-motivation", user?.id, surface] });
     refetch();
+  };
+
+  const handleRerollKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    // Keep Enter/Space from bubbling to the underlying card anchor.
+    if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
+      e.stopPropagation();
+    }
+  };
+
+  const triggerHaptic = () => {
+    // Subtle mobile-only tap feedback. Silently no-ops on unsupported devices.
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        navigator.vibrate(10);
+      }
+    } catch {
+      // ignore
+    }
   };
 
   const handleOpen = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -46,11 +64,16 @@ export function PersonalMotivation({
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
     e.preventDefault();
     if (routing) return;
+    triggerHaptic();
     setRouting(true);
     // Preserve scroll position — no scrollIntoView, no layout-shifting changes.
+    // TanStack Router restores scroll on back-navigation automatically.
     // Defer to next frame so the loading state paints before navigation kicks in.
     requestAnimationFrame(() => {
-      navigate({ to: "/rewards" });
+      Promise.resolve(navigate({ to: "/rewards" })).finally(() => {
+        // Reset so the overlay disappears if the user navigates back to this view.
+        setRouting(false);
+      });
     });
   };
 
@@ -135,8 +158,10 @@ export function PersonalMotivation({
         <button
           type="button"
           onClick={handleReroll}
+          onKeyDown={handleRerollKey}
           disabled={showSkeleton || isFetching || routing}
           aria-label="Re-roll motivational line"
+          aria-busy={isFetching || undefined}
           title="Generate a new AI motivational line"
           className={cn(
             "relative z-20 ml-1 inline-flex h-9 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border border-border/70 bg-onyx/60 px-2.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition",
@@ -144,7 +169,7 @@ export function PersonalMotivation({
             "disabled:cursor-not-allowed disabled:opacity-60",
           )}
         >
-          <RefreshCw className={cn("h-3 w-3", isFetching && !reduced && "animate-spin")} />
+          <RefreshCw aria-hidden className={cn("h-3 w-3", isFetching && !reduced && "animate-spin")} />
         </button>
       </div>
 
