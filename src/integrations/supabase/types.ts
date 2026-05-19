@@ -2037,11 +2037,17 @@ export type Database = {
           checkin_reminders_enabled: boolean
           expiry_alert_channel: string
           expiry_alert_days: number
+          guidelines_accepted_at: string | null
+          guidelines_version_accepted: string | null
           id: string
           inactivity_pause_days: number
           jersey_size: string | null
           last_activity_at: string | null
           last_reminder_week: string | null
+          legal_accepted_device: string | null
+          legal_accepted_ip: string | null
+          legal_accepted_language: string | null
+          legal_accepted_region: string | null
           location: string | null
           location_source: string | null
           notif_achievements: boolean
@@ -2074,11 +2080,17 @@ export type Database = {
           checkin_reminders_enabled?: boolean
           expiry_alert_channel?: string
           expiry_alert_days?: number
+          guidelines_accepted_at?: string | null
+          guidelines_version_accepted?: string | null
           id: string
           inactivity_pause_days?: number
           jersey_size?: string | null
           last_activity_at?: string | null
           last_reminder_week?: string | null
+          legal_accepted_device?: string | null
+          legal_accepted_ip?: string | null
+          legal_accepted_language?: string | null
+          legal_accepted_region?: string | null
           location?: string | null
           location_source?: string | null
           notif_achievements?: boolean
@@ -2111,11 +2123,17 @@ export type Database = {
           checkin_reminders_enabled?: boolean
           expiry_alert_channel?: string
           expiry_alert_days?: number
+          guidelines_accepted_at?: string | null
+          guidelines_version_accepted?: string | null
           id?: string
           inactivity_pause_days?: number
           jersey_size?: string | null
           last_activity_at?: string | null
           last_reminder_week?: string | null
+          legal_accepted_device?: string | null
+          legal_accepted_ip?: string | null
+          legal_accepted_language?: string | null
+          legal_accepted_region?: string | null
           location?: string | null
           location_source?: string | null
           notif_achievements?: boolean
