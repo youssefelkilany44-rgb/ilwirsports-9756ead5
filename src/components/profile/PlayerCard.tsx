@@ -2,15 +2,14 @@
  * Luxury ILWIR Sports Player Card — obsidian + gold frame, neon-green glow,
  * holographic shine sweep, real stats with tap-to-explain tiles.
  */
-import { useState } from "react";
+
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
-import { Calendar, MapPin, Zap, Trophy, Shield, Sparkles, BadgeCheck, Info } from "lucide-react";
+import { Calendar, MapPin, Zap, Trophy, Shield, Sparkles, BadgeCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getPlayerInsights } from "@/lib/player-insights.functions";
-import { getAthleteStats, type StatBlock } from "@/lib/athlete-stats.functions";
-import { StatInfoSheet } from "@/components/profile/StatInfoSheet";
+import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { cn } from "@/lib/utils";
 
 
@@ -48,7 +47,6 @@ export function PlayerCard({
   const reduced = useReducedMotion();
   const insightsFn = useServerFn(getPlayerInsights);
   const statsFn = useServerFn(getAthleteStats);
-  const [openStat, setOpenStat] = useState<StatBlock | null>(null);
 
   const insightsQ = useQuery({
     queryKey: ["player-insights", user?.id],
@@ -69,7 +67,6 @@ export function PlayerCard({
 
   const data = insightsQ.data;
   const s = statsQ.data;
-  const stats = s?.stats ?? [];
   const rank = s?.rank ?? { title: "Rising Rookie", tier: "bronze" as const };
   const live = (s?.liveStatus ?? "idle") as "live" | "upcoming" | "idle";
 
@@ -271,8 +268,6 @@ export function PlayerCard({
           )}
         </div>
       </motion.div>
-
-      <StatInfoSheet stat={openStat} onClose={() => setOpenStat(null)} />
     </section>
   );
 }
