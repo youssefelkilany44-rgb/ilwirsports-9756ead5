@@ -13,7 +13,15 @@ export type AlbumType =
   | "achievement"
   | "deen";
 
-export type AlbumVisibility = "private" | "session_only" | "club_only" | "public";
+export type AlbumVisibility =
+  | "private"
+  | "session_only"
+  | "club_only"
+  | "public"
+  | "followers_only"
+  | "invite_only"
+  | "link_access"
+  | "premium_only";
 
 export type Album = {
   id: string;
@@ -30,8 +38,13 @@ export type Album = {
   cover_seed: string | null;
   created_by: string;
   created_at: string;
+  archived_at?: string | null;
+  hidden_at?: string | null;
+  deleted_at?: string | null;
+  purge_after?: string | null;
   item_count?: number;
 };
+
 
 
 export type GalleryItem = {
