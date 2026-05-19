@@ -28,6 +28,13 @@ import { MvpHistorySection } from "@/components/profile/MvpHistorySection";
 import { CompletionRing } from "@/components/profile/CompletionRing";
 import { XpFlyUpLayer, type XpBurst } from "@/components/profile/XpFlyUp";
 import { ReminderCompanionCard } from "@/components/profile/ReminderCompanionCard";
+import { AthleteRadar } from "@/components/profile/AthleteRadar";
+import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
+import { ProgressionChart } from "@/components/profile/ProgressionChart";
+import { AchievementBadges } from "@/components/profile/AchievementBadges";
+import { LevelUpToast } from "@/components/profile/LevelUpToast";
+import { getAthleteStats } from "@/lib/athlete-stats.functions";
+import ilwirLogo from "@/assets/ilwir-sports-logo.png";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined:   { label: "Joined a session", icon: Calendar, tone: "emerald" },
