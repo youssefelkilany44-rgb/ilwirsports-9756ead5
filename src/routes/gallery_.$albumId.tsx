@@ -632,7 +632,9 @@ function AlbumPage() {
       <QuickActionsSheet
         item={quickActions}
         canDelete={!!me && !!quickActions && me === quickActions.uploader_id}
+        canEdit={!!me && !!quickActions && (me === quickActions.uploader_id || (!!album && me === album.created_by))}
         canSetCover={!!me && !!album && me === album.created_by && !!quickActions && !quickActions.is_video}
+        canReport={!!me && !!quickActions && me !== quickActions.uploader_id}
         onSetCover={async () => {
           if (!quickActions) return;
           try {
@@ -645,6 +647,10 @@ function AlbumPage() {
           } catch (e) {
             toast.error((e as Error).message);
           }
+        }}
+        onCaptionUpdated={(id, caption) => {
+          setItems((s) => s?.map((x) => (x.id === id ? { ...x, caption } : x)) ?? null);
+          setQuickActions((q) => (q && q.id === id ? { ...q, caption } : q));
         }}
         onClose={() => setQuickActions(null)}
         onDeleted={(id) => {
