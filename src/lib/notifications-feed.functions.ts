@@ -32,16 +32,45 @@ export type NotifFeedRow = {
 
 export const listMyNotifications = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabase } = context as any;
-    const { data: notifs, error } = await supabase
+  .inputValidator((input) =>
+    z
+      .object({
+        limit: z.number().int().min(1).max(50).optional(),
+        before: z.string().datetime().optional(), // ISO created_at cursor
+      })
+      .optional()
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const limit = data?.limit ?? 25;
+    let q = supabase
       .from("notifications")
       .select("id, type, title, body, link, read_at, created_at")
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(limit + 1);
+    if (data?.before) q = q.lt("created_at", data.before);
+    const { data: notifs, error } = await q;
     if (error) throw new Error(error.message);
-    const rows = (notifs ?? []) as any[];
-    if (rows.length === 0) return { rows: [] as NotifFeedRow[], unread: 0 };
+    const all = (notifs ?? []) as any[];
+    const hasMore = all.length > limit;
+    const rows = hasMore ? all.slice(0, limit) : all;
+
+    // Global unread count via cheap head request.
+    const { count: unreadCount } = await supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .is("read_at", null);
+
+    if (rows.length === 0) {
+      return {
+        rows: [] as NotifFeedRow[],
+        unread: unreadCount ?? 0,
+        hasMore: false,
+        nextBefore: null as string | null,
+      };
+    }
 
     const ids = rows.map((r) => r.id);
     const { data: dels } = await supabase
@@ -68,8 +97,12 @@ export const listMyNotifications = createServerFn({ method: "GET" })
         campaign_id: d?.campaign_id ?? null,
       };
     });
-    const unread = merged.filter((r) => !r.read_at).length;
-    return { rows: merged, unread };
+    return {
+      rows: merged,
+      unread: unreadCount ?? 0,
+      hasMore,
+      nextBefore: hasMore ? rows[rows.length - 1].created_at : null,
+    };
   });
 
 export const markNotificationRead = createServerFn({ method: "POST" })
