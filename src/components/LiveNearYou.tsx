@@ -1,10 +1,12 @@
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
-import { Radar, MapPin, Flame, Users, Sparkles, TrendingUp } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Radar, MapPin, Flame, Users, Sparkles, TrendingUp, Satellite, WifiOff } from "lucide-react";
 import { motion, useMotionValue, useTransform, animate } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useGeoStore } from "@/lib/geo";
 import { haversine } from "@/lib/geo";
+import { supabase } from "@/integrations/supabase/client";
 import type { DiscoverySession } from "@/lib/discovery";
 import { fillPct } from "@/lib/discovery";
 
