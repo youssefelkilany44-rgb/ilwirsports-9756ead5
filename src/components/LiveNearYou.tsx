@@ -586,7 +586,8 @@ export function LiveNearYou({
             </p>
           </div>
         </div>
-        <GpsBadge confidence={confidence} status={status} reduced={reduced} />
+        <GpsBadge confidence={confidence} status={status} reduced={reduced} onClick={openDiag} />
+        <GpsDiagnosticsPanel open={diagOpen} onClose={() => setDiagOpen(false)} />
       </div>
 
 
