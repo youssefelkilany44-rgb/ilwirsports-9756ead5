@@ -5,6 +5,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { PageTransition } from "@/components/ui/page-transition";
 import { FullPageLoader } from "@/components/ui/loading";
 import { supabase } from "@/integrations/supabase/client";
+import { useGeoStore } from "@/lib/geo";
 
 export const Route = createFileRoute("/_tabs")({
   beforeLoad: async () => {
