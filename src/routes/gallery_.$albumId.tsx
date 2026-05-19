@@ -887,23 +887,41 @@ function QuickActionsSheet({
   item,
   canDelete,
   canSetCover,
+  canEdit,
+  canReport,
   onSetCover,
+  onCaptionUpdated,
   onClose,
   onDeleted,
 }: {
   item: GalleryItem | null;
   canDelete: boolean;
   canSetCover?: boolean;
+  canEdit?: boolean;
+  canReport?: boolean;
   onSetCover?: () => void | Promise<void>;
+  onCaptionUpdated?: (id: string, caption: string | null) => void;
   onClose: () => void;
   onDeleted: (id: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [draftCaption, setDraftCaption] = useState("");
+  const [reportReason, setReportReason] = useState<MediaReportReason>("inappropriate");
+  const [reportDetails, setReportDetails] = useState("");
 
-  // Reset details panel when item changes/closes
+  // Reset panels when item changes/closes
   useEffect(() => {
-    if (!item) setShowDetails(false);
+    if (!item) {
+      setShowDetails(false);
+      setEditing(false);
+      setReporting(false);
+      setReportDetails("");
+    } else {
+      setDraftCaption(item.caption ?? "");
+    }
   }, [item]);
 
   const doShare = async () => {
@@ -970,6 +988,43 @@ function QuickActionsSheet({
     }
   };
 
+  const doSaveCaption = async () => {
+    if (!item) return;
+    setBusy(true);
+    try {
+      const next = await updateItemCaption(item.id, draftCaption);
+      onCaptionUpdated?.(item.id, next);
+      track("gallery_quick_action", { action: "edit_caption", item_id: item.id });
+      toast.success("Caption saved");
+      setEditing(false);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doSubmitReport = async () => {
+    if (!item) return;
+    setBusy(true);
+    try {
+      await reportItem(item.id, reportReason, reportDetails);
+      track("gallery_quick_action", {
+        action: "report",
+        item_id: item.id,
+        reason: reportReason,
+      });
+      toast.success("Report submitted — our team will review it");
+      setReporting(false);
+      setReportDetails("");
+      onClose();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <AnimatePresence>
       {item && (
@@ -989,12 +1044,12 @@ function QuickActionsSheet({
             exit={{ y: 32, opacity: 0 }}
             transition={{ type: "spring", stiffness: 320, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
-            className="absolute inset-x-3 bottom-3 rounded-3xl border border-emerald-core/30 bg-card/95 p-3 shadow-[0_28px_60px_-20px_rgba(16,185,129,0.45)] backdrop-blur-xl"
+            className="absolute inset-x-3 bottom-3 max-h-[85vh] overflow-y-auto rounded-3xl border border-emerald-core/30 bg-card/95 p-3 shadow-[0_28px_60px_-20px_rgba(16,185,129,0.45)] backdrop-blur-xl"
             style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
           >
             <div className="mb-2 flex items-center justify-between px-1">
               <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                Quick actions
+                {editing ? "Edit caption" : reporting ? "Report media" : "Quick actions"}
               </span>
               <button
                 onClick={onClose}
@@ -1004,59 +1059,171 @@ function QuickActionsSheet({
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
-            <div className="flex flex-col gap-1.5">
-              {canSetCover && onSetCover && (
-                <ActionRow icon={ImagePlus} label="Set as album cover" onClick={() => void onSetCover()} />
-              )}
-              <ActionRow icon={Share2} label="Share" onClick={doShare} />
-              <ActionRow icon={Download} label="Download" onClick={doDownload} />
-              <ActionRow icon={Copy} label="Copy link" onClick={doCopy} />
-              <ActionRow
-                icon={Info}
-                label={showDetails ? "Hide details" : "Details"}
-                onClick={() => {
-                  setShowDetails((s) => !s);
-                  track("gallery_quick_action", { action: "details", item_id: item.id });
-                }}
-              />
-              {canDelete && (
-                <ActionRow
-                  icon={Trash2}
-                  label={busy ? "Deleting…" : "Delete"}
-                  onClick={doDelete}
-                  destructive
-                  disabled={busy}
+
+            {/* Caption editor */}
+            {editing && (
+              <div className="space-y-3 px-1 py-2">
+                <textarea
+                  value={draftCaption}
+                  onChange={(e) => setDraftCaption(e.target.value)}
+                  maxLength={500}
+                  rows={4}
+                  placeholder="Add a caption for this memory…"
+                  className="w-full rounded-2xl border border-emerald-core/30 bg-onyx/60 px-4 py-3 text-sm text-pearl focus:border-emerald-core/70 focus:outline-none"
                 />
-              )}
-            </div>
-            <AnimatePresence>
-              {showDetails && (
-                <motion.div
-                  key="qa-details"
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                  className="mt-3 overflow-hidden rounded-2xl border border-border/60 bg-onyx/60 p-3 text-[12px] text-mist"
-                >
-                  <DetailRow k="Type" v={item.is_video ? "Video" : "Photo"} />
-                  {item.width && item.height && (
-                    <DetailRow k="Dimensions" v={`${item.width} × ${item.height}`} />
+                <p className="text-right text-[10px] uppercase tracking-[0.16em] text-mist">
+                  {draftCaption.length}/500
+                </p>
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <button
+                    onClick={() => setEditing(false)}
+                    className="text-[12px] font-semibold text-mist hover:text-pearl"
+                  >
+                    ← Back
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={doSaveCaption}
+                    className="flex items-center gap-2 rounded-full bg-gradient-emerald px-5 py-2.5 text-sm font-bold uppercase tracking-[0.14em] text-onyx shadow-emerald-soft disabled:opacity-50"
+                  >
+                    {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Save caption
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Report flow */}
+            {reporting && (
+              <div className="space-y-3 px-1 py-2">
+                <p className="text-[11px] leading-snug text-mist">
+                  Help keep ILWIR a respectful, premium space. Reports are reviewed by moderators.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { v: "inappropriate", label: "Inappropriate" },
+                      { v: "harassment", label: "Harassment" },
+                      { v: "copyright", label: "Copyright" },
+                      { v: "fake", label: "Fake / misleading" },
+                      { v: "spam", label: "Spam" },
+                      { v: "other", label: "Other" },
+                    ] as Array<{ v: MediaReportReason; label: string }>
+                  ).map((r) => {
+                    const active = reportReason === r.v;
+                    return (
+                      <button
+                        key={r.v}
+                        onClick={() => setReportReason(r.v)}
+                        className={`rounded-2xl border px-3 py-2.5 text-left text-[12px] font-semibold transition ${
+                          active
+                            ? "border-rose-400/70 bg-rose-500/15 text-rose-100"
+                            : "border-border/50 bg-card/60 text-mist hover:border-border"
+                        }`}
+                      >
+                        {r.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <textarea
+                  value={reportDetails}
+                  onChange={(e) => setReportDetails(e.target.value)}
+                  maxLength={1000}
+                  rows={3}
+                  placeholder="Add context (optional)"
+                  className="w-full rounded-2xl border border-rose-400/30 bg-onyx/60 px-4 py-3 text-sm text-pearl focus:border-rose-400/70 focus:outline-none"
+                />
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <button
+                    onClick={() => setReporting(false)}
+                    className="text-[12px] font-semibold text-mist hover:text-pearl"
+                  >
+                    ← Back
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={doSubmitReport}
+                    className="flex items-center gap-2 rounded-full bg-rose-500/90 px-5 py-2.5 text-sm font-bold uppercase tracking-[0.14em] text-pearl shadow-[0_0_30px_-8px_rgba(244,114,182,0.7)] disabled:opacity-50"
+                  >
+                    {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Submit report
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Main actions */}
+            {!editing && !reporting && (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  {canSetCover && onSetCover && (
+                    <ActionRow icon={ImagePlus} label="Set as album cover" onClick={() => void onSetCover()} />
                   )}
-                  <DetailRow k="Added" v={new Date(item.created_at).toLocaleString()} />
-                  {item.tags.length > 0 && (
-                    <DetailRow k="Tags" v={item.tags.map((t) => `#${t}`).join(" ")} />
+                  {canEdit && (
+                    <ActionRow
+                      icon={Sparkle}
+                      label={item.caption ? "Edit caption" : "Add caption"}
+                      onClick={() => setEditing(true)}
+                    />
                   )}
-                  {item.caption && <DetailRow k="Caption" v={item.caption} />}
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  <ActionRow icon={Share2} label="Share" onClick={doShare} />
+                  <ActionRow icon={Download} label="Download" onClick={doDownload} />
+                  <ActionRow icon={Copy} label="Copy link" onClick={doCopy} />
+                  <ActionRow
+                    icon={Info}
+                    label={showDetails ? "Hide details" : "Details"}
+                    onClick={() => {
+                      setShowDetails((s) => !s);
+                      track("gallery_quick_action", { action: "details", item_id: item.id });
+                    }}
+                  />
+                  {canReport && (
+                    <ActionRow
+                      icon={AlertTriangle}
+                      label="Report media"
+                      onClick={() => setReporting(true)}
+                    />
+                  )}
+                  {canDelete && (
+                    <ActionRow
+                      icon={Trash2}
+                      label={busy ? "Deleting…" : "Delete"}
+                      onClick={doDelete}
+                      destructive
+                      disabled={busy}
+                    />
+                  )}
+                </div>
+                <AnimatePresence>
+                  {showDetails && (
+                    <motion.div
+                      key="qa-details"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      className="mt-3 overflow-hidden rounded-2xl border border-border/60 bg-onyx/60 p-3 text-[12px] text-mist"
+                    >
+                      <DetailRow k="Type" v={item.is_video ? "Video" : "Photo"} />
+                      {item.width && item.height && (
+                        <DetailRow k="Dimensions" v={`${item.width} × ${item.height}`} />
+                      )}
+                      <DetailRow k="Added" v={new Date(item.created_at).toLocaleString()} />
+                      {item.tags.length > 0 && (
+                        <DetailRow k="Tags" v={item.tags.map((t) => `#${t}`).join(" ")} />
+                      )}
+                      {item.caption && <DetailRow k="Caption" v={item.caption} />}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </>
+            )}
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
   );
 }
+
 
 function DetailRow({ k, v }: { k: string; v: string }) {
   return (
