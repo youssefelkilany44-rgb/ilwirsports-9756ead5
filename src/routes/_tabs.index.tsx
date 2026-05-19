@@ -26,9 +26,6 @@ import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { DiscoveryRail } from "@/components/home/DiscoveryRail";
 import { AiRecommendedRail } from "@/components/home/AiRecommendedRail";
 import { DiscoveryPrefsSheet } from "@/components/home/DiscoveryPrefsSheet";
-import { ForYouSpotlight } from "@/components/home/ForYouSpotlight";
-import { PersonalMotivation } from "@/components/PersonalMotivation";
-import { useMotivationCardEnabled } from "@/lib/home-card-prefs";
 import { getDiscoveryFeed } from "@/lib/discovery.functions";
 import { getAiRecommendations } from "@/lib/ai-recommendations.functions";
 import { getMySportPrefs } from "@/lib/sport-prefs.functions";
@@ -437,13 +434,7 @@ function HomePage() {
 
       <LocationConfirmPrompt className="mx-5 mt-4" />
       <SmartRegionSuggestion className="mx-5 mt-4" />
-
-      <ForYouSpotlight
-        sessions={sessions as any}
-        joinedCounts={joinedCounts}
-        className="mx-5 mt-4"
-      />
-      <MotivationCardSlot />
+      
 
       <LiveNearYou
         sessions={sessions as any}
@@ -967,10 +958,3 @@ function DiscoveryFeed() {
     </>
   );
 }
-
-function MotivationCardSlot() {
-  const [enabled] = useMotivationCardEnabled();
-  if (!enabled) return null;
-  return <PersonalMotivation surface="home" className="mx-5 mt-4" />;
-}
-
