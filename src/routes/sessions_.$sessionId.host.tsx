@@ -98,6 +98,7 @@ function HostDashboard() {
     "overview",
   );
   const [notifyOpen, setNotifyOpen] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
 
   // Realtime: refresh dashboard the moment a scan, payment, or audit lands.
   useEffect(() => {
