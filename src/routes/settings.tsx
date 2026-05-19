@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet, useLocation, useNavigate, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
 import {
   ArrowLeft, LogOut, ShieldCheck, FileText, Sparkles,
   User, Trophy, Moon, Bell, Lock, LifeBuoy, ShieldAlert,
@@ -27,13 +27,8 @@ export const Route = createFileRoute("/settings")({
 
 function SettingsPage() {
   const navigate = useNavigate();
-  const location = useLocation();
   const { user } = useAuth();
   const { t } = useI18n();
-
-  if (location.pathname !== "/settings") {
-    return <Outlet />;
-  }
 
   const signOut = async () => {
     try {
