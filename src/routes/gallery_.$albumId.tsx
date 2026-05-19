@@ -1014,7 +1014,12 @@ function QuickActionsSheet({
         item_id: item.id,
         reason: reportReason,
       });
-      toast.success("Report submitted — our team will review it");
+      toast.success("Report submitted — our team will review it", {
+        action: {
+          label: "View",
+          onClick: () => { window.location.href = "/my-reports"; },
+        },
+      });
       setReporting(false);
       setReportDetails("");
       onClose();
