@@ -61,6 +61,7 @@ import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
 import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
@@ -93,6 +94,7 @@ import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
 import { Route as SettingsSupportFaqRouteImport } from './routes/settings.support.faq'
+import { Route as SettingsSupportContactRouteImport } from './routes/settings.support.contact'
 import { Route as SettingsPrivacyVisibilityRouteImport } from './routes/settings.privacy.visibility'
 import { Route as SettingsPrivacyOnlineRouteImport } from './routes/settings.privacy.online'
 import { Route as SettingsPrivacyInvitesRouteImport } from './routes/settings.privacy.invites'
@@ -400,6 +402,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminSupportRoute = AdminSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminStoreRoute = AdminStoreRouteImport.update({
   id: '/store',
   path: '/store',
@@ -560,6 +567,11 @@ const DotwellKnownAppleAppSiteAssociationRoute =
 const SettingsSupportFaqRoute = SettingsSupportFaqRouteImport.update({
   id: '/faq',
   path: '/faq',
+  getParentRoute: () => SettingsSupportRoute,
+} as any)
+const SettingsSupportContactRoute = SettingsSupportContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => SettingsSupportRoute,
 } as any)
 const SettingsPrivacyVisibilityRoute =
@@ -872,6 +884,7 @@ export interface FileRoutesByFullPath {
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
+  '/admin/support': typeof AdminSupportRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
@@ -928,6 +941,7 @@ export interface FileRoutesByFullPath {
   '/settings/privacy/invites': typeof SettingsPrivacyInvitesRoute
   '/settings/privacy/online': typeof SettingsPrivacyOnlineRoute
   '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
+  '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -1002,6 +1016,7 @@ export interface FileRoutesByTo {
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
+  '/admin/support': typeof AdminSupportRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
@@ -1058,6 +1073,7 @@ export interface FileRoutesByTo {
   '/settings/privacy/invites': typeof SettingsPrivacyInvitesRoute
   '/settings/privacy/online': typeof SettingsPrivacyOnlineRoute
   '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
+  '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -1135,6 +1151,7 @@ export interface FileRoutesById {
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
+  '/admin/support': typeof AdminSupportRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
@@ -1192,6 +1209,7 @@ export interface FileRoutesById {
   '/settings/privacy/invites': typeof SettingsPrivacyInvitesRoute
   '/settings/privacy/online': typeof SettingsPrivacyOnlineRoute
   '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
+  '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -1270,6 +1288,7 @@ export interface FileRouteTypes {
     | '/admin/shipping'
     | '/admin/sponsors'
     | '/admin/store'
+    | '/admin/support'
     | '/auth/callback'
     | '/checkout/success'
     | '/clubs/$clubId'
@@ -1326,6 +1345,7 @@ export interface FileRouteTypes {
     | '/settings/privacy/invites'
     | '/settings/privacy/online'
     | '/settings/privacy/visibility'
+    | '/settings/support/contact'
     | '/settings/support/faq'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -1400,6 +1420,7 @@ export interface FileRouteTypes {
     | '/admin/shipping'
     | '/admin/sponsors'
     | '/admin/store'
+    | '/admin/support'
     | '/auth/callback'
     | '/checkout/success'
     | '/clubs/$clubId'
@@ -1456,6 +1477,7 @@ export interface FileRouteTypes {
     | '/settings/privacy/invites'
     | '/settings/privacy/online'
     | '/settings/privacy/visibility'
+    | '/settings/support/contact'
     | '/settings/support/faq'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -1532,6 +1554,7 @@ export interface FileRouteTypes {
     | '/admin/shipping'
     | '/admin/sponsors'
     | '/admin/store'
+    | '/admin/support'
     | '/auth/callback'
     | '/checkout/success'
     | '/clubs/$clubId'
@@ -1589,6 +1612,7 @@ export interface FileRouteTypes {
     | '/settings/privacy/invites'
     | '/settings/privacy/online'
     | '/settings/privacy/visibility'
+    | '/settings/support/contact'
     | '/settings/support/faq'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -2045,6 +2069,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/support': {
+      id: '/admin/support'
+      path: '/support'
+      fullPath: '/admin/support'
+      preLoaderRoute: typeof AdminSupportRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/store': {
       id: '/admin/store'
       path: '/store'
@@ -2267,6 +2298,13 @@ declare module '@tanstack/react-router' {
       path: '/faq'
       fullPath: '/settings/support/faq'
       preLoaderRoute: typeof SettingsSupportFaqRouteImport
+      parentRoute: typeof SettingsSupportRoute
+    }
+    '/settings/support/contact': {
+      id: '/settings/support/contact'
+      path: '/contact'
+      fullPath: '/settings/support/contact'
+      preLoaderRoute: typeof SettingsSupportContactRouteImport
       parentRoute: typeof SettingsSupportRoute
     }
     '/settings/privacy/visibility': {
@@ -2690,6 +2728,7 @@ interface AdminRouteChildren {
   AdminShippingRoute: typeof AdminShippingRoute
   AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminStoreRoute: typeof AdminStoreRouteWithChildren
+  AdminSupportRoute: typeof AdminSupportRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminInviteTokenRoute: typeof AdminInviteTokenRoute
 }
@@ -2718,6 +2757,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminShippingRoute: AdminShippingRoute,
   AdminSponsorsRoute: AdminSponsorsRoute,
   AdminStoreRoute: AdminStoreRouteWithChildren,
+  AdminSupportRoute: AdminSupportRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminInviteTokenRoute: AdminInviteTokenRoute,
 }
@@ -2796,10 +2836,12 @@ const SettingsPrivacyRouteWithChildren = SettingsPrivacyRoute._addFileChildren(
 )
 
 interface SettingsSupportRouteChildren {
+  SettingsSupportContactRoute: typeof SettingsSupportContactRoute
   SettingsSupportFaqRoute: typeof SettingsSupportFaqRoute
 }
 
 const SettingsSupportRouteChildren: SettingsSupportRouteChildren = {
+  SettingsSupportContactRoute: SettingsSupportContactRoute,
   SettingsSupportFaqRoute: SettingsSupportFaqRoute,
 }
 

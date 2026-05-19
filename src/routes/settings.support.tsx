@@ -1,7 +1,8 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { LifeBuoy, MessageSquare, HelpCircle, BookOpen, FileText, ShieldCheck, FileWarning, UserX } from "lucide-react";
+import { LifeBuoy, MessageSquare, HelpCircle, BookOpen, FileText, ShieldCheck, FileWarning, UserX, Inbox } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SettingsCategoryShell } from "@/components/settings/SettingsCategoryShell";
+import { useIsAdmin } from "@/lib/use-is-admin";
 
 export const Route = createFileRoute("/settings/support")({
   beforeLoad: async () => {
@@ -14,6 +15,20 @@ export const Route = createFileRoute("/settings/support")({
 });
 
 function SupportSettingsPage() {
+  const isAdmin = useIsAdmin();
+  const rows = [
+    { icon: FileWarning, labelKey: "settings.row.reports", to: "/my-reports" as any },
+    { icon: HelpCircle, labelKey: "settings.row.faq", to: "/settings/support/faq" as any },
+    { icon: LifeBuoy, labelKey: "settings.row.help", to: "/settings/support/faq" as any },
+    { icon: MessageSquare, labelKey: "settings.row.contact", to: "/settings/support/contact" as any },
+    { icon: BookOpen, labelKey: "settings.row.guidelines", to: "/guidelines" as any },
+    { icon: ShieldCheck, labelKey: "settings.row.privacyPolicy", to: "/privacy" as any },
+    { icon: FileText, labelKey: "settings.row.terms", to: "/terms" as any },
+    { icon: UserX, labelKey: "settings.row.deletionGuide", to: "/settings/data/delete" as any },
+  ];
+  if (isAdmin) {
+    rows.splice(4, 0, { icon: Inbox, labelKey: "Admin support inbox", to: "/admin/support" as any, hint: "All threads" } as any);
+  }
   return (
     <SettingsCategoryShell
       eyebrowKey="settings.eyebrow.help"
@@ -21,16 +36,7 @@ function SupportSettingsPage() {
       groupTitleKey="settings.section.support"
       groupIcon={LifeBuoy}
       basePath="/settings/support"
-      rows={[
-        { icon: FileWarning, labelKey: "settings.row.reports", to: "/my-reports" as any },
-        { icon: HelpCircle, labelKey: "settings.row.faq", to: "/settings/support/faq" as any },
-        { icon: LifeBuoy, labelKey: "settings.row.help", to: "/settings/support/faq" as any },
-        { icon: MessageSquare, labelKey: "settings.row.contact", onClick: () => { window.location.href = "mailto:support@ilwir.app?subject=ILWIR%20Support"; } },
-        { icon: BookOpen, labelKey: "settings.row.guidelines", to: "/guidelines" as any },
-        { icon: ShieldCheck, labelKey: "settings.row.privacyPolicy", to: "/privacy" as any },
-        { icon: FileText, labelKey: "settings.row.terms", to: "/terms" as any },
-        { icon: UserX, labelKey: "settings.row.deletionGuide", to: "/settings/data/delete" as any },
-      ]}
+      rows={rows}
     />
   );
 }
