@@ -24,7 +24,7 @@ export const COMPANY = {
   copyright: `© ${new Date().getFullYear()} KILANY (M) SDN BHD. All rights reserved.`,
   sponsors: ["Little Egypt Shop", "MySportsActivitiesClub"] as const,
   emails: {
-    support: "support@mail.ilwirsports.app",
+    support: "support@ilwirsports.app",
     privacy: "privacy@mail.ilwirsports.app",
     legal: "legal@mail.ilwirsports.app",
   },

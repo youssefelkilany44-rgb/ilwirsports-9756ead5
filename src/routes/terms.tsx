@@ -144,7 +144,7 @@ function TermsPage() {
         <p>
           Questions? Reach us at{" "}
           <a
-            href={`mailto:${COMPANY.emails.support}`}
+            href={`mailto:${COMPANY.emails.support}?subject=${encodeURIComponent("ILWIR Support")}`}
             className="text-emerald-glow underline"
           >
             {COMPANY.emails.support}
