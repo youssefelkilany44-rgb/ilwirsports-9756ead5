@@ -7,10 +7,21 @@ import { DynamicCover } from "@/components/gallery/DynamicCover";
 import {
   restoreAlbum,
   purgeAlbum,
+  softDeleteAlbum,
   getAlbumMediaCount,
   type Album,
 } from "@/lib/gallery";
 import { haptic } from "@/lib/haptics";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 function daysLeft(purgeAfter?: string | null): number | null {
   if (!purgeAfter) return null;
