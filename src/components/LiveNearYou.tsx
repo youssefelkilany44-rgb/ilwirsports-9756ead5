@@ -43,11 +43,40 @@ const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 /** Default radius when the user hasn't tuned a preferred distance yet. */
 const DEFAULT_RADIUS_KM = 15;
+/** Progressive expansion ladder for tonight / this-week fallbacks. */
+const RADIUS_LADDER_KM = [15, 25, 50, 100];
 /**
  * Snap raw GPS coords to ~1km grid so micro-jitter (walking/standing) doesn't
  * recompute the nearby list. Only meaningful movement crosses a grid cell.
  */
 const STABLE_GRID_DECIMALS = 2; // ~1.1km at the equator
+
+/** Progressive radius search — returns the first radius that yields >0 results. */
+function progressiveCount(
+  sessions: DiscoverySession[],
+  geo: { lat: number; lng: number } | null,
+  predicate: (s: DiscoverySession) => boolean,
+  startKm: number,
+): { count: number; radiusKm: number; expanded: boolean } {
+  const ladder = RADIUS_LADDER_KM.filter((r) => r >= startKm);
+  if (ladder[0] !== startKm) ladder.unshift(startKm);
+  // No geo — predicate-only count, no expansion.
+  if (!geo) {
+    let c = 0;
+    for (const s of sessions) if (predicate(s)) c += 1;
+    return { count: c, radiusKm: startKm, expanded: false };
+  }
+  for (const r of ladder) {
+    let c = 0;
+    for (const s of sessions) {
+      if (!predicate(s)) continue;
+      if (s.lat == null || s.lng == null) continue;
+      if (haversine(geo.lat, geo.lng, s.lat, s.lng) <= r) c += 1;
+    }
+    if (c > 0) return { count: c, radiusKm: r, expanded: r > startKm };
+  }
+  return { count: 0, radiusKm: ladder[ladder.length - 1], expanded: true };
+}
 
 type Facts = {
   thisWeek: number;
@@ -198,6 +227,27 @@ export function LiveNearYou({
     [scopedSessions, joinedCounts, stableLat, stableLng, radiusKm],
   );
 
+  // Progressive-radius discovery — strict at preferred km first, expands only
+  // when the closest band is empty. Never fakes proximity.
+  const progressive = React.useMemo(() => {
+    const now = Date.now();
+    const weekEnd = now + 7 * DAY;
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+    const inWindow = (s: DiscoverySession) => {
+      const t = +new Date(s.start_at);
+      return t >= now && t <= weekEnd;
+    };
+    const isTonight = (s: DiscoverySession) => {
+      const t = +new Date(s.start_at);
+      return t >= now && t <= todayEnd.getTime();
+    };
+    const tonight = progressiveCount(sessions, geo, isTonight, radiusKm);
+    const week = progressiveCount(sessions, geo, inWindow, radiusKm);
+    return { tonight, week };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessions, stableLat, stableLng, radiusKm]);
+
   if (loading) {
     return (
       <div
@@ -267,13 +317,27 @@ export function LiveNearYou({
   }
 
 
-  const headline = pickHeadline(facts, cityLabel);
-  const insight = pickInsight(facts, cityLabel);
+  // Premium copy overrides: never show "quiet right now" in UI. Pure helpers
+  // (pickHeadline/pickInsight) keep their test-bound strings.
+  const allZero =
+    facts.nearby === 0 && progressive.tonight.count === 0 && progressive.week.count === 0;
+  const rawHeadline = pickHeadline(facts, cityLabel);
+  const headline = allZero
+    ? `${cityLabel} is waiting for energy`
+    : rawHeadline.endsWith("quiet right now")
+      ? `${progressive.week.count} ${progressive.week.count === 1 ? "session" : "sessions"} within ${progressive.week.radiusKm} km this week`
+      : rawHeadline;
+  const rawInsight = pickInsight(facts, cityLabel);
+  const insight = allZero
+    ? "Live athlete activity updates in real time — be the first to host nearby."
+    : progressive.week.expanded && facts.nearby === 0
+      ? `Broader athlete discovery active — expanding beyond ${radiusKm} km.`
+      : rawInsight;
 
-  // Animated stat counters
+  // Animated stat counters — use progressive values for tonight/this-week.
   const nearbyN = useCountUp(facts.nearby, reduced);
-  const weekN = useCountUp(facts.thisWeek, reduced);
-  const tonightN = useCountUp(facts.tonight, reduced);
+  const weekN = useCountUp(progressive.week.count, reduced);
+  const tonightN = useCountUp(progressive.tonight.count, reduced);
 
   // Parallax for background typography
   const drift = useMotionValue(0);
@@ -442,49 +506,45 @@ export function LiveNearYou({
         </div>
       </div>
 
-      {/* Stat row — or quiet-state hosting prompts when nothing is happening */}
-      {facts.thisWeek === 0 ? (
-        <div className="relative mt-4 space-y-2">
-          <p className="font-display text-[14px] font-semibold text-pearl">
+      {/* Stat row — always render the premium dashboard, even at zero. */}
+      <div className="relative mt-4 grid grid-cols-3 gap-2">
+        <Stat
+          icon={<MapPin className="h-3 w-3" />}
+          label={`Within ${radiusKm} km`}
+          value={nearbyN}
+          tone="emerald"
+        />
+        <Stat
+          icon={<Users className="h-3 w-3" />}
+          label={
+            progressive.tonight.expanded
+              ? `Tonight · ${progressive.tonight.radiusKm} km`
+              : "Tonight"
+          }
+          value={tonightN}
+          tone="gold"
+        />
+        <Stat
+          icon={<Sparkles className="h-3 w-3" />}
+          label={
+            progressive.week.expanded
+              ? `This week · ${progressive.week.radiusKm} km`
+              : "This week"
+          }
+          value={weekN}
+          tone="emerald"
+        />
+      </div>
+
+      {allZero && (
+        <div className="relative mt-3 rounded-2xl border border-emerald-core/25 bg-onyx/40 p-3">
+          <p className="font-display text-[13px] font-semibold text-pearl">
             {geo
-              ? `No live sessions within ${radiusKm} km of you right now.`
+              ? `Your area is waiting for energy — be the first to host within ${radiusKm} km.`
               : status === "denied" || status === "unavailable"
-                ? "Location is off — turn it on to find sessions near you."
-                : "Your area is quiet right now."}
+                ? "Turn on location to light up the athlete network around you."
+                : "Live athlete activity updates in real time."}
           </p>
-          <ul className="space-y-1.5 text-[12px] text-mist">
-            <li className="flex items-start gap-2">
-              <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
-              {geo
-                ? `Try expanding your radius beyond ${radiusKm} km to find more sessions.`
-                : "Enable location for accurate nearby detection."}
-            </li>
-            <li className="flex items-start gap-2">
-              <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-gold" />
-              Be the first to host a session — your community is waiting.
-            </li>
-          </ul>
-        </div>
-      ) : (
-        <div className="relative mt-4 grid grid-cols-3 gap-2">
-          <Stat
-            icon={<MapPin className="h-3 w-3" />}
-            label={`Within ${radiusKm}km`}
-            value={nearbyN}
-            tone="emerald"
-          />
-          <Stat
-            icon={<Users className="h-3 w-3" />}
-            label="Tonight"
-            value={tonightN}
-            tone="gold"
-          />
-          <Stat
-            icon={<Sparkles className="h-3 w-3" />}
-            label="This week"
-            value={weekN}
-            tone="emerald"
-          />
         </div>
       )}
 
