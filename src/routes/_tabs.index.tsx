@@ -435,6 +435,8 @@ function HomePage() {
 
       <LocationConfirmPrompt className="mx-5 mt-4" />
       <SmartRegionSuggestion className="mx-5 mt-4" />
+      <LocationBenefitCard className="mx-5 mt-4" />
+
       
 
       <LiveNearYou
