@@ -492,7 +492,7 @@ function ProfilePage() {
       <LegalAcceptanceCard profile={profile ?? null} />
 
       {/* ============ Quick links ============ */}
-      <section className="mx-5 mt-6 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">
+      <section id="rewards-section" className="mx-5 mt-6 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant scroll-mt-24">
         {[
           { icon: Gift, label: "Rewards & discounts", value: id ? `Lv ${id.level} unlocks` : "—", to: "/rewards" as const },
           { icon: BarChart3, label: "Match history", value: `${stats?.sessions ?? 0} played`, to: null as null | "/gallery" | "/rewards" },

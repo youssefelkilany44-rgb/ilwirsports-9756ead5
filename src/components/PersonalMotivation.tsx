@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { Sparkles, ArrowUpRight, RefreshCw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -28,6 +28,7 @@ export function PersonalMotivation({
   const { reduced } = useMotionPreference();
   const { user } = useAuth();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const message = data?.message;
   const tier = data?.tier ?? "Rookie";
   const level = data?.level ?? 1;
@@ -35,12 +36,32 @@ export function PersonalMotivation({
   const showSkeleton = isLoading || (!data && isFetching);
 
   const handleReroll = (e: React.MouseEvent) => {
-    // Stop the surrounding <Link> from also navigating to /profile.
+    // Stop the surrounding anchor from also navigating to /rewards.
     e.preventDefault();
     e.stopPropagation();
     // Drop the cached value so the AI line is regenerated fresh.
     qc.removeQueries({ queryKey: ["personal-motivation", user?.id, surface] });
     refetch();
+  };
+
+  const handleOpen = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    // Let cmd/ctrl/middle-clicks open a new tab normally.
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+    e.preventDefault();
+    const target = typeof document !== "undefined"
+      ? document.getElementById("rewards-section")
+      : null;
+    if (target) {
+      const prefersReduced = reduced;
+      target.scrollIntoView({
+        behavior: prefersReduced ? "auto" : "smooth",
+        block: "start",
+      });
+      const delay = prefersReduced ? 0 : 600;
+      window.setTimeout(() => navigate({ to: "/rewards" }), delay);
+    } else {
+      navigate({ to: "/rewards" });
+    }
   };
 
   return (
@@ -66,8 +87,9 @@ export function PersonalMotivation({
         />
       )}
       <div className="relative flex items-center gap-3">
-        <Link
-          to="/rewards"
+        <a
+          href="/rewards"
+          onClick={handleOpen}
           aria-label={message ? `${message}. Open rewards.` : "Open rewards"}
           aria-busy={showSkeleton || undefined}
           className="flex min-w-0 flex-1 items-center gap-3 focus:outline-none"
@@ -100,7 +122,7 @@ export function PersonalMotivation({
             )}
           </div>
           <ArrowUpRight className="h-4 w-4 shrink-0 text-mist transition group-hover:text-pearl" />
-        </Link>
+        </a>
         <button
           type="button"
           onClick={handleReroll}
