@@ -523,6 +523,41 @@ export async function updateItemTags(itemId: string, tags: string[]) {
   return clean;
 }
 
+/** Update a media item's caption. RLS limits to uploader / album owner / admin. */
+export async function updateItemCaption(itemId: string, caption: string): Promise<string | null> {
+  const next = caption.trim().slice(0, 500) || null;
+  const { error } = await supabase.from("gallery_items").update({ caption: next }).eq("id", itemId);
+  if (error) throw new Error(error.message);
+  return next;
+}
+
+export type MediaReportReason =
+  | "inappropriate"
+  | "harassment"
+  | "copyright"
+  | "fake"
+  | "spam"
+  | "other";
+
+/** File a moderation report against a gallery media item. */
+export async function reportItem(
+  itemId: string,
+  reason: MediaReportReason,
+  details?: string,
+): Promise<void> {
+  const { data: u } = await supabase.auth.getUser();
+  const userId = u.user?.id;
+  if (!userId) throw new Error("Sign in required");
+  const { error } = await supabase.from("reports").insert({
+    reporter_id: userId,
+    target_type: "gallery_item",
+    target_id: itemId,
+    reason,
+    details: details?.trim().slice(0, 1000) || null,
+  });
+  if (error) throw new Error(error.message);
+}
+
 export async function listComments(itemId: string): Promise<Comment[]> {
   const { data, error } = await supabase
     .from("gallery_comments")
