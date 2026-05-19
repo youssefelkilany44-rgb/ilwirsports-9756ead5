@@ -135,6 +135,29 @@ const en: Dict = {
   "lang.choose": "Choose language",
   "lang.helper": "Used for app text. Region and currency stay separate.",
   "lang.suggested": "Suggested for you",
+
+  "region.helper": "Used for currency, dates, and language suggestions. Never linked to GPS or session discovery.",
+  "region.suggested": "Suggested for you",
+  "region.applySuggested": "Use this",
+  "region.refineFromIp": "Refine from connection",
+  "region.refining": "Detecting…",
+  "region.current": "Current",
+  "region.auto": "auto-detected",
+  "region.manual": "manual",
+
+  "consent.title": "Consent vault",
+  "consent.subtitle": "Review the legal documents you've agreed to. Re-accept when an update is published.",
+  "consent.current": "Current",
+  "consent.accepted": "Accepted",
+  "consent.upToDate": "Up to date",
+  "consent.updateAvailable": "Update available",
+  "consent.read": "Read",
+  "consent.reaccept": "Re-accept",
+  "consent.reacceptAll": "Re-accept all updated documents",
+  "consent.saving": "Saving…",
+  "consent.accepted_toast": "Consent updated",
+  "consent.accepted": "Accepted",
+  "consent.acceptFailed": "Couldn't save — please try again",
 };
 
 const ms: Dict = {
