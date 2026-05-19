@@ -4628,7 +4628,15 @@ export type Database = {
       }
     }
     Enums: {
-      album_visibility: "private" | "session_only" | "club_only" | "public"
+      album_visibility:
+        | "private"
+        | "session_only"
+        | "club_only"
+        | "public"
+        | "followers_only"
+        | "invite_only"
+        | "link_access"
+        | "premium_only"
       app_role:
         | "admin"
         | "moderator"
@@ -4861,7 +4869,16 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      album_visibility: ["private", "session_only", "club_only", "public"],
+      album_visibility: [
+        "private",
+        "session_only",
+        "club_only",
+        "public",
+        "followers_only",
+        "invite_only",
+        "link_access",
+        "premium_only",
+      ],
       app_role: [
         "admin",
         "moderator",
