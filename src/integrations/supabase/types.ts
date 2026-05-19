@@ -2345,6 +2345,7 @@ export type Database = {
           notif_nearby: boolean
           notif_quiet_end: string | null
           notif_quiet_start: string | null
+          notif_session_emails: boolean
           notif_sessions: boolean
           notif_silent_prayer: boolean
           phone: string | null
@@ -2394,6 +2395,7 @@ export type Database = {
           notif_nearby?: boolean
           notif_quiet_end?: string | null
           notif_quiet_start?: string | null
+          notif_session_emails?: boolean
           notif_sessions?: boolean
           notif_silent_prayer?: boolean
           phone?: string | null
@@ -2443,6 +2445,7 @@ export type Database = {
           notif_nearby?: boolean
           notif_quiet_end?: string | null
           notif_quiet_start?: string | null
+          notif_session_emails?: boolean
           notif_sessions?: boolean
           notif_silent_prayer?: boolean
           phone?: string | null
@@ -2917,30 +2920,51 @@ export type Database = {
       session_email_dispatches: {
         Row: {
           created_at: string
-          host_id: string
+          host_id: string | null
           id: string
-          recipient_count: number
+          idempotency_key: string | null
+          is_test: boolean
+          message_id: string | null
+          reason: string | null
+          recipient_email: string | null
+          recipient_user_id: string | null
           session_id: string
-          skipped_count: number
+          source: string
+          status: string
           template_name: string
+          window_key: string | null
         }
         Insert: {
           created_at?: string
-          host_id: string
+          host_id?: string | null
           id?: string
-          recipient_count?: number
+          idempotency_key?: string | null
+          is_test?: boolean
+          message_id?: string | null
+          reason?: string | null
+          recipient_email?: string | null
+          recipient_user_id?: string | null
           session_id: string
-          skipped_count?: number
+          source?: string
+          status?: string
           template_name: string
+          window_key?: string | null
         }
         Update: {
           created_at?: string
-          host_id?: string
+          host_id?: string | null
           id?: string
-          recipient_count?: number
+          idempotency_key?: string | null
+          is_test?: boolean
+          message_id?: string | null
+          reason?: string | null
+          recipient_email?: string | null
+          recipient_user_id?: string | null
           session_id?: string
-          skipped_count?: number
+          source?: string
+          status?: string
           template_name?: string
+          window_key?: string | null
         }
         Relationships: [
           {
