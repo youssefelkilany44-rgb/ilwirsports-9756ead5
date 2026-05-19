@@ -115,22 +115,19 @@ export const getPlayerInsights = createServerFn({ method: "POST" })
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) return fallback(baseCtx);
 
-    const prompt = `You are the ILWIR Sports identity engine. Tone: sporty, professional, encouraging — like an elite coach. No emojis, no hype words ("amazing", "awesome"). Output STRICT JSON:
-{"archetype":"<2-3 word luxury player title>","tagline":"<one cinematic line, max 12 words>","insights":[{"icon":"calendar|map|bolt|trophy|shield","text":"<max 14 words; reference a real strength or growth area>"},{"icon":"...","text":"..."},{"icon":"...","text":"..."}]}
+    const prompt = `You are an elite coach for ILWIR Sports. Reply with STRICT minified JSON, no markdown:
+{"archetype":"<2-3 word collectible title>","tagline":"<≤10 words, sporty + motivating>","insights":[{"icon":"calendar|map|bolt|trophy|shield","text":"<≤10 words>"},{"icon":"...","text":"<≤10 words>"},{"icon":"...","text":"<≤10 words>"}]}
 
-Athlete context:
-- Top sport: ${topSport ?? "unknown"}
-- Time bands: ${bands.join(", ") || "evening"}
-- Energy preference: ${energy}
-- Travel radius: ${prefs.preferred_distance_km ?? 10}km
-- Skill: ${prefs.skill_level ?? "any"}
-- Position: ${prefs.preferred_position ?? "Any"}
-- Sessions attended: ${attended} · hosted: ${hosted}
-- City: ${ppRes.data?.preferred_city ?? "unknown"}
+Tone: confident, warm, sporty. NO emojis. NO hype words. Every insight should be punchy and actionable.
 
-Examples of tone: "Excellent consistency during late-night city sessions." / "Hosting more sessions will unlock leadership growth." / "Sharpen punctuality to convert attendance into discipline."
+Athlete:
+- Top sport: ${topSport ?? "unknown"} · Position: ${prefs.preferred_position ?? "Any"}
+- Time bands: ${bands.join(", ") || "evening"} · Energy: ${energy}
+- Attended ${attended} · Hosted ${hosted} · Level ${level}
 
-Rules: archetype must feel collectible (examples: "The Silent Finisher", "Midnight Runner", "Calm Playmaker", "Court Commander", "Iron Defender"). JSON only, no markdown.`;
+Archetype examples: "Tempo Setter", "Silent Finisher", "Iron Defender", "Court Commander", "Midnight Runner".
+Each insight must reference a real strength or one specific next step.`;
+
 
     try {
       const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {

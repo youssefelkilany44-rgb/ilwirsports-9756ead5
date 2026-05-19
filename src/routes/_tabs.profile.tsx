@@ -199,7 +199,7 @@ function ProfilePage() {
     <div className="pb-[calc(env(safe-area-inset-bottom)+6rem)]">
       <LevelUpToast level={id?.level ?? 1} />
 
-      {/* ============ Brand Header ============ */}
+      {/* ============ Brand Header (single settings, +bell, +barakah) ============ */}
       <header className="flex items-center gap-3 px-5 pt-5">
         <div
           className="grid h-11 w-11 place-items-center rounded-2xl border border-gold/40 bg-onyx p-1.5"
@@ -214,6 +214,20 @@ function ProfilePage() {
           </h1>
         </div>
         <Link
+          to="/notifications"
+          aria-label="Notifications"
+          className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-emerald-core/40 hover:text-emerald-glow"
+        >
+          <Bell className="h-4 w-4" />
+        </Link>
+        <Link
+          to="/deen"
+          aria-label="Barakah"
+          className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-gold/50 hover:text-gold"
+        >
+          <Moon className="h-4 w-4" />
+        </Link>
+        <Link
           to="/settings"
           aria-label="Open settings"
           className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-gold/50 hover:text-gold"
@@ -221,6 +235,7 @@ function ProfilePage() {
           <Settings className="h-4 w-4" />
         </Link>
       </header>
+
 
       {/* ============ Identity Hero ============ */}
       <section className="relative px-5 pt-4">
@@ -291,13 +306,11 @@ function ProfilePage() {
                 )}
               </div>
             </div>
-            <Link
-              to="/settings"
-              aria-label="Open settings"
-              className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-emerald-core/40 hover:text-pearl"
-            >
-              <Settings className="h-4 w-4" />
-            </Link>
+            {athleteStatsQ.data?.ilwirId && (
+              <span className="self-start rounded-full border border-gold/30 bg-background/50 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.22em] text-gold">
+                ILW-{athleteStatsQ.data.ilwirId}
+              </span>
+            )}
           </div>
 
           <PersonalMotivation surface="profile" variant="inline" className="mt-4" />
@@ -310,6 +323,7 @@ function ProfilePage() {
               </p>
               <p className="font-mono text-[11px] text-pearl/80">
                 {id?.xpIntoLevel ?? 0}<span className="text-mist"> / {id?.xpForNext ?? 0} XP</span>
+
               </p>
             </div>
             <div className="relative mt-2 h-3 overflow-hidden rounded-full border border-border/60 bg-background/60">
@@ -432,42 +446,8 @@ function ProfilePage() {
       {/* ============ MVP History ============ */}
       <MvpHistorySection userId={user?.id ?? null} />
 
-      {/* ============ Achievements ============ */}
-      <h2 className="mt-6 px-5 font-display text-lg font-bold text-pearl">Achievements</h2>
-      <div className="mt-2 flex gap-3 overflow-x-auto px-5 pb-2">
-        {(data?.achievements ?? []).map((a) => (
-          <div key={a.key} className="flex w-20 shrink-0 flex-col items-center gap-1.5">
-            <div
-              className={cn(
-                "relative grid h-16 w-16 place-items-center rounded-2xl shadow-elegant",
-                a.unlocked
-                  ? a.tone === "gold"
-                    ? "bg-gradient-gold"
-                    : "bg-gradient-emerald"
-                  : "bg-card border border-border",
-              )}
-            >
-              <Award className={cn("h-7 w-7", a.unlocked ? "text-onyx" : "text-mist/50")} />
-              {a.unlocked && !reduced && (
-                <motion.div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 rounded-2xl"
-                  style={{ boxShadow: "0 0 0 0 color-mix(in oklab, var(--gold) 40%, transparent)" }}
-                  animate={{ boxShadow: [
-                    "0 0 0 0 color-mix(in oklab, var(--gold) 40%, transparent)",
-                    "0 0 0 8px transparent",
-                  ] }}
-                  transition={{ duration: 2.4, repeat: Infinity, ease: "easeOut" }}
-                />
-              )}
-            </div>
-            <p className={cn(
-              "text-center text-[10px] uppercase tracking-[0.18em]",
-              a.unlocked ? "text-pearl" : "text-mist/60",
-            )}>{a.label}</p>
-          </div>
-        ))}
-      </div>
+      {/* Achievements live in a single unified <AchievementBadges> grid above. */}
+
 
       {/* ============ Clubs ============ */}
       {(data?.clubs?.length ?? 0) > 0 && (
