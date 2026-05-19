@@ -201,7 +201,12 @@ export async function updateAlbum(
   id: string,
   patch: Partial<Pick<Album, "title" | "description" | "sport" | "album_type">>,
 ): Promise<void> {
-  const next: Record<string, unknown> = {};
+  const next: {
+    title?: string;
+    description?: string | null;
+    sport?: string | null;
+    album_type?: AlbumType;
+  } = {};
   if (patch.title !== undefined) next.title = patch.title.trim().slice(0, 80);
   if (patch.description !== undefined)
     next.description = patch.description?.trim().slice(0, 500) ?? null;
@@ -212,6 +217,7 @@ export async function updateAlbum(
   const { error } = await supabase.from("gallery_albums").update(next).eq("id", id);
   if (error) throw new Error(error.message);
 }
+
 
 export async function setAlbumVisibility(id: string, visibility: AlbumVisibility): Promise<void> {
   const { error } = await supabase
