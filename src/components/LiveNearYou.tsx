@@ -430,7 +430,13 @@ export function LiveNearYou({
               {headline}
             </p>
             <p className="mt-1 text-[11px] leading-snug text-mist">
-              Showing live sessions within {radiusKm} km of your location
+              {confidence === "precise"
+                ? `Live accurate sessions within ${radiusKm} km of you`
+                : confidence === "approximate"
+                  ? `Approximate discovery active — within ~${radiusKm} km`
+                  : confidence === "cached"
+                    ? `Using your last known area — refreshing in the background`
+                    : `Showing live sessions within ${radiusKm} km of your location`}
             </p>
           </div>
         </div>
