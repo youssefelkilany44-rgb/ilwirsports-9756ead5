@@ -228,6 +228,10 @@ function GalleryIndex() {
         </div>
       </header>
 
+      {/* Lifecycle scope tabs */}
+      <AlbumLifecycleTabs scope={scope} onChange={setScope} />
+
+
       {/* Category rail */}
       <nav
         className="no-scrollbar relative flex gap-2 overflow-x-auto px-4 py-3"
