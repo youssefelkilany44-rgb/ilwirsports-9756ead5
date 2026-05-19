@@ -504,7 +504,7 @@ function PremiumEmptyState({ onCreate }: { onCreate: () => void }) {
   );
 }
 
-type Visibility = "private" | "session_only" | "club_only" | "public";
+type Visibility = AlbumVisibility;
 
 const TYPE_TAGLINE: Record<AlbumType, string> = {
   session: "Relive the energy.",
@@ -516,27 +516,16 @@ const TYPE_TAGLINE: Record<AlbumType, string> = {
 };
 
 const VIS_COPY: Record<Visibility, { label: string; help: string; icon: React.ElementType }> = {
-  private: {
-    label: "Private vault",
-    help: "Stored privately in your personal vault.",
-    icon: Lock,
-  },
-  session_only: {
-    label: "Session only",
-    help: "Only players from this session can relive this memory.",
-    icon: Calendar,
-  },
-  club_only: {
-    label: "Club only",
-    help: "Visible only inside your club brotherhood.",
-    icon: Users,
-  },
-  public: {
-    label: "Public",
-    help: "Shared with the whole ILWIR community.",
-    icon: Globe2,
-  },
+  private: { label: "Private vault", help: "Stored privately in your personal vault.", icon: Lock },
+  session_only: { label: "Session only", help: "Only players from this session can relive this memory.", icon: Calendar },
+  club_only: { label: "Club only", help: "Visible only inside your club brotherhood.", icon: Users },
+  public: { label: "Public", help: "Shared with the whole ILWIR community.", icon: Globe2 },
+  followers_only: { label: "Followers only", help: "Visible to people who follow you.", icon: Users },
+  invite_only: { label: "Invite only", help: "Only people you invite by link can view.", icon: Lock },
+  link_access: { label: "Anyone with the link", help: "Unlisted — only accessible via direct link.", icon: Globe2 },
+  premium_only: { label: "Premium members", help: "Reserved for ILWIR premium members.", icon: Sparkles },
 };
+
 
 function CreateAlbumSheet({
   suggestion,
