@@ -21,13 +21,13 @@ function SportsSettingsPage() {
       groupTitleKey="settings.section.sportsIdentity"
       groupIcon={Trophy}
       rows={[
-        { icon: Trophy, labelKey: "settings.row.skill" },
-        { icon: Target, labelKey: "settings.row.positions" },
-        { icon: Footprints, labelKey: "settings.row.foot" },
+        { icon: Trophy, labelKey: "settings.row.skill", to: "/onboarding" as any },
+        { icon: Target, labelKey: "settings.row.positions", to: "/onboarding" as any },
+        { icon: Footprints, labelKey: "settings.row.foot", to: "/onboarding" as any },
         { icon: Sparkles, labelKey: "settings.row.personality", soon: true },
-        { icon: Medal, labelKey: "settings.row.badges" },
-        { icon: History, labelKey: "settings.row.achievements" },
-        { icon: CalendarCheck, labelKey: "settings.row.attendance" },
+        { icon: Medal, labelKey: "settings.row.badges", to: "/rewards/achievements" as any },
+        { icon: History, labelKey: "settings.row.achievements", to: "/rewards/achievements" as any },
+        { icon: CalendarCheck, labelKey: "settings.row.attendance", to: "/profile" as any },
         { icon: HeartHandshake, labelKey: "settings.row.sportsmanship", soon: true },
       ]}
     />
