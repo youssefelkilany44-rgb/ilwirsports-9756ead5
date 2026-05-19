@@ -27,7 +27,7 @@ function SupportSettingsPage() {
     { icon: UserX, labelKey: "settings.row.deletionGuide", to: "/settings/data/delete" as any },
   ];
   if (isAdmin) {
-    rows.splice(4, 0, { icon: Inbox, labelKey: "settings.row.contact", to: "/admin/support" as any, hint: "Admin inbox" } as any);
+    rows.splice(4, 0, { icon: Inbox, labelKey: "Admin support inbox", to: "/admin/support" as any, hint: "All threads" } as any);
   }
   return (
     <SettingsCategoryShell
