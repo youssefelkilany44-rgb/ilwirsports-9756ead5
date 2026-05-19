@@ -401,7 +401,7 @@ export function VenuePickerSheet({
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "venue_favorites" },
+        { event: "*", schema: "public", table: "user_favorite_venues" },
         invalidate,
       )
       .subscribe();
