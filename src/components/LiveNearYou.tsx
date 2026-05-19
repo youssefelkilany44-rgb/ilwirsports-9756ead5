@@ -227,6 +227,27 @@ export function LiveNearYou({
     [scopedSessions, joinedCounts, stableLat, stableLng, radiusKm],
   );
 
+  // Progressive-radius discovery — strict at preferred km first, expands only
+  // when the closest band is empty. Never fakes proximity.
+  const progressive = React.useMemo(() => {
+    const now = Date.now();
+    const weekEnd = now + 7 * DAY;
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+    const inWindow = (s: DiscoverySession) => {
+      const t = +new Date(s.start_at);
+      return t >= now && t <= weekEnd;
+    };
+    const isTonight = (s: DiscoverySession) => {
+      const t = +new Date(s.start_at);
+      return t >= now && t <= todayEnd.getTime();
+    };
+    const tonight = progressiveCount(sessions, geo, isTonight, radiusKm);
+    const week = progressiveCount(sessions, geo, inWindow, radiusKm);
+    return { tonight, week };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessions, stableLat, stableLng, radiusKm]);
+
   if (loading) {
     return (
       <div
