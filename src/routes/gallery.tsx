@@ -322,14 +322,22 @@ function GalleryIndex() {
 function AlbumCard({
   album,
   onClick,
+  onChanged,
+  onDeleted,
   delay,
 }: {
   album: Album;
   onClick: () => void;
+  onChanged?: (patch: Partial<Album>) => void;
+  onDeleted?: () => void;
   delay: number;
 }) {
+  const [me, setMe] = useState<string | null>(null);
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null)); }, []);
+  const isOwner = !!me && me === album.created_by;
   const cat = CATEGORIES.find((c) => c.key === album.album_type);
   const Icon = cat?.icon ?? Sparkles;
+
   return (
     <motion.button
       initial={{ opacity: 0, y: 12 }}
