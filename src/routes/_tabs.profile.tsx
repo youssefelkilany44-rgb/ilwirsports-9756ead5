@@ -199,7 +199,7 @@ function ProfilePage() {
     <div className="pb-[calc(env(safe-area-inset-bottom)+6rem)]">
       <LevelUpToast level={id?.level ?? 1} />
 
-      {/* ============ Brand Header ============ */}
+      {/* ============ Brand Header (single settings, +bell, +barakah) ============ */}
       <header className="flex items-center gap-3 px-5 pt-5">
         <div
           className="grid h-11 w-11 place-items-center rounded-2xl border border-gold/40 bg-onyx p-1.5"
@@ -214,6 +214,20 @@ function ProfilePage() {
           </h1>
         </div>
         <Link
+          to="/notifications"
+          aria-label="Notifications"
+          className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-emerald-core/40 hover:text-emerald-glow"
+        >
+          <Bell className="h-4 w-4" />
+        </Link>
+        <Link
+          to="/deen"
+          aria-label="Barakah"
+          className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-gold/50 hover:text-gold"
+        >
+          <Moon className="h-4 w-4" />
+        </Link>
+        <Link
           to="/settings"
           aria-label="Open settings"
           className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-gold/50 hover:text-gold"
@@ -221,6 +235,7 @@ function ProfilePage() {
           <Settings className="h-4 w-4" />
         </Link>
       </header>
+
 
       {/* ============ Identity Hero ============ */}
       <section className="relative px-5 pt-4">
