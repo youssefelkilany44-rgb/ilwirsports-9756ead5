@@ -252,6 +252,13 @@ function HostDashboard() {
           )}
         </div>
       )}
+
+      <NotifyParticipantsSheet
+        open={notifyOpen}
+        onClose={() => setNotifyOpen(false)}
+        sessionId={sessionId}
+        sessionTitle={data?.session?.title ?? "Session"}
+      />
     </div>
   );
 }
