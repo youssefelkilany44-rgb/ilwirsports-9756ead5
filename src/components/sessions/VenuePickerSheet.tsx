@@ -1182,6 +1182,7 @@ function WebResultRow({
   onClick: () => void;
 }) {
   const dist = formatDistance(w.distance_km ?? null);
+  const drive = formatDriveTime(w.distance_km ?? null);
   const mapsUrl = buildMapsLink(w.lat, w.lng, w.name);
   return (
     <motion.div
