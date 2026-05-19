@@ -2,15 +2,14 @@
  * Luxury ILWIR Sports Player Card — obsidian + gold frame, neon-green glow,
  * holographic shine sweep, real stats with tap-to-explain tiles.
  */
-import { useState } from "react";
+
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
-import { Calendar, MapPin, Zap, Trophy, Shield, Sparkles, BadgeCheck, Info } from "lucide-react";
+import { Calendar, MapPin, Zap, Trophy, Shield, Sparkles, BadgeCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getPlayerInsights } from "@/lib/player-insights.functions";
-import { getAthleteStats, type StatBlock } from "@/lib/athlete-stats.functions";
-import { StatInfoSheet } from "@/components/profile/StatInfoSheet";
+import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { cn } from "@/lib/utils";
 
 
@@ -48,7 +47,6 @@ export function PlayerCard({
   const reduced = useReducedMotion();
   const insightsFn = useServerFn(getPlayerInsights);
   const statsFn = useServerFn(getAthleteStats);
-  const [openStat, setOpenStat] = useState<StatBlock | null>(null);
 
   const insightsQ = useQuery({
     queryKey: ["player-insights", user?.id],
@@ -69,7 +67,6 @@ export function PlayerCard({
 
   const data = insightsQ.data;
   const s = statsQ.data;
-  const stats = s?.stats ?? [];
   const rank = s?.rank ?? { title: "Rising Rookie", tier: "bronze" as const };
   const live = (s?.liveStatus ?? "idle") as "live" | "upcoming" | "idle";
 
@@ -237,51 +234,6 @@ export function PlayerCard({
           </div>
 
 
-          {/* stat grid */}
-          <div className="relative mt-4 grid grid-cols-3 gap-2">
-            {stats.map((stat) => (
-              <button
-                key={stat.key}
-                type="button"
-                onClick={() => setOpenStat(stat)}
-                className="group relative overflow-hidden rounded-xl border border-border/60 bg-background/40 px-3 py-2 text-left backdrop-blur-md transition-colors hover:border-gold/50"
-              >
-                <div className="flex items-center justify-between">
-                  <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">
-                    {stat.key}
-                  </p>
-                  <Info className="h-2.5 w-2.5 text-mist/60 group-hover:text-gold" />
-                </div>
-                <p
-                  className={cn(
-                    "font-display text-lg font-black leading-none",
-                    stat.value >= 85 ? "text-gold" : stat.value >= 70 ? "text-emerald-glow" : "text-pearl",
-                  )}
-                  style={
-                    stat.value >= 85
-                      ? { textShadow: "0 0 12px oklch(0.78 0.13 80 / 0.65)" }
-                      : undefined
-                  }
-                >
-                  {stat.value}
-                </p>
-                <span className="mt-1 block h-1 overflow-hidden rounded-full bg-muted/60" aria-hidden>
-                  <motion.span
-                    className="block h-full"
-                    initial={{ width: 0 }}
-                    animate={{ width: `${stat.value}%` }}
-                    transition={{ type: "spring", stiffness: 180, damping: 22 }}
-                    style={{
-                      background:
-                        stat.value >= 85
-                          ? "linear-gradient(90deg, var(--emerald-glow), var(--gold))"
-                          : "linear-gradient(90deg, var(--emerald-core), var(--emerald-glow))",
-                    }}
-                  />
-                </span>
-              </button>
-            ))}
-          </div>
 
           {/* AI insights */}
           {(data?.insights?.length ?? 0) > 0 && (
@@ -316,8 +268,6 @@ export function PlayerCard({
           )}
         </div>
       </motion.div>
-
-      <StatInfoSheet stat={openStat} onClose={() => setOpenStat(null)} />
     </section>
   );
 }
