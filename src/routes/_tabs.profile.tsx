@@ -8,7 +8,8 @@ import {
   Gift, Activity, Brain, Loader2, RefreshCw, Moon, Dumbbell, ArrowUpDown,
   Bell, Info, ShieldCheck, FileText, Lock,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
