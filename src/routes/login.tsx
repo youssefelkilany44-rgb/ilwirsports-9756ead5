@@ -17,6 +17,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { toast } from "sonner";
 import { signInSchema, signUpSchema, emailSchema } from "@/lib/validators/auth";
+import {
+  COMPANY,
+  CURRENT_GUIDELINES_VERSION,
+  CURRENT_PRIVACY_VERSION,
+  CURRENT_TERMS_VERSION,
+} from "@/lib/legal-versions";
+import { track } from "@/lib/analytics";
+
+type Consents = { terms: boolean; privacy: boolean; guidelines: boolean };
+const EMPTY_CONSENTS: Consents = { terms: false, privacy: false, guidelines: false };
+const allAgreed = (c: Consents) => c.terms && c.privacy && c.guidelines;
 
 type Tab = "signin" | "signup";
 type VerificationState = "unverified" | "pending" | "verified";
