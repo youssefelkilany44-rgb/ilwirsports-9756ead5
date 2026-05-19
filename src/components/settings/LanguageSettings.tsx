@@ -64,7 +64,7 @@ export function LanguageSettings() {
             <li key={l}>
               <button
                 type="button"
-                onClick={() => setLocale(l)}
+                onClick={() => handleSelect(l)}
                 className={[
                   "flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-left transition",
                   active
