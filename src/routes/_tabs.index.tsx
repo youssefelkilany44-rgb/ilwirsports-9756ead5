@@ -11,6 +11,7 @@ import { LiveNearYou } from "@/components/LiveNearYou";
 import { RegionPicker } from "@/components/location/RegionPicker";
 import { LocationConfirmPrompt } from "@/components/location/LocationConfirmPrompt";
 import { SmartRegionSuggestion } from "@/components/location/SmartRegionSuggestion";
+import { LocationBenefitCard } from "@/components/location/LocationBenefitCard";
 import { LuxuryClubIcon } from "@/components/LuxuryClubIcon";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
