@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Radar, MapPin, Flame, Users, Sparkles, TrendingUp, Satellite, WifiOff } from "lucide-react";
+import { Radar, MapPin, Flame, Users, Sparkles, TrendingUp, Satellite, WifiOff, Info } from "lucide-react";
 import { motion, useMotionValue, useTransform, animate } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useGeoStore } from "@/lib/geo";
@@ -11,6 +11,8 @@ import { track } from "@/lib/analytics";
 import type { DiscoverySession } from "@/lib/discovery";
 import { fillPct } from "@/lib/discovery";
 import { GpsDiagnosticsPanel } from "@/components/location/GpsDiagnosticsPanel";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+
 
 /**
  * "LIVE NEAR YOU" — premium discovery surface.
