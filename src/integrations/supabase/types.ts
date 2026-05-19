@@ -3899,6 +3899,83 @@ export type Database = {
         }
         Relationships: []
       }
+      support_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          sender_id: string
+          sender_role: string
+          thread_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          sender_id: string
+          sender_role: string
+          thread_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          sender_id?: string
+          sender_role?: string
+          thread_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_messages_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "support_threads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      support_threads: {
+        Row: {
+          admin_typing_at: string | null
+          admin_unread_count: number
+          created_at: string
+          id: string
+          last_message_at: string
+          status: string
+          subject: string | null
+          updated_at: string
+          user_id: string
+          user_typing_at: string | null
+          user_unread_count: number
+        }
+        Insert: {
+          admin_typing_at?: string | null
+          admin_unread_count?: number
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          status?: string
+          subject?: string | null
+          updated_at?: string
+          user_id: string
+          user_typing_at?: string | null
+          user_unread_count?: number
+        }
+        Update: {
+          admin_typing_at?: string | null
+          admin_unread_count?: number
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          status?: string
+          subject?: string | null
+          updated_at?: string
+          user_id?: string
+          user_typing_at?: string | null
+          user_unread_count?: number
+        }
+        Relationships: []
+      }
       suppressed_emails: {
         Row: {
           created_at: string
