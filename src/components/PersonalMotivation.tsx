@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { Sparkles, ArrowUpRight, RefreshCw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
