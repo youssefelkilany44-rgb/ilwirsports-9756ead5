@@ -3,13 +3,12 @@
  *
  * Caps & safeguards (all server-side, can't be bypassed by the client):
  *   - Caller must be the session host.
- *   - Per-session cap: 2 dispatches per 24h (the elite emails are not a
- *     marketing megaphone — they're a disciplined operational tool).
+ *   - Per-session cap: 2 host-sourced dispatches per 24h.
  *   - Templates restricted to the operational ILWIR transactional registry.
- *   - Each recipient: suppression + minimal_mode + quiet_hours respected
- *     (suppression at the email layer, prefs at the profile layer).
- *   - Quiet hours / minimal mode honored unless the host chose a critical
- *     template (cancellation, weather alert, venue change).
+ *   - Each recipient: suppression + minimal_mode + quiet_hours +
+ *     notif_session_emails respected (unless template is critical).
+ *   - Every recipient produces ONE session_email_dispatches row with full
+ *     status / reason / message_id / idempotency_key so we can audit later.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -50,7 +49,7 @@ function isInQuietHours(start?: string | null, end?: string | null, now = new Da
   const b = parse(end);
   if (a === b) return false;
   if (a < b) return cur >= a && cur < b;
-  return cur >= a || cur < b; // wraps midnight
+  return cur >= a || cur < b;
 }
 
 export const sendSessionEmail = createServerFn({ method: "POST" })
@@ -72,13 +71,11 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
 
-    // 1. Validate template
     if (!ALLOWED_TEMPLATES.has(data.template_name) || !TEMPLATES[data.template_name]) {
       throw new Error("Template not allowed");
     }
     const isCritical = CRITICAL_TEMPLATES.has(data.template_name);
 
-    // 2. Host check
     const { data: session, error: sErr } = await supabase
       .from("sessions")
       .select("id, host_id, title, start_at")
@@ -87,15 +84,23 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
     if (sErr || !session) throw new Error("Session not found");
     if (session.host_id !== userId) throw new Error("Only the host can send session emails");
 
-    // 3. Per-session cap (skipped for critical templates)
+    // Per-session cap (skipped for critical templates). We count distinct
+    // host-sourced dispatch *batches* by their minute-bucket idempotency
+    // prefix, so a multi-recipient send counts as 1.
     if (!isCritical) {
       const since = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
-      const { count } = await supabaseAdmin
+      const { data: recent } = await supabaseAdmin
         .from("session_email_dispatches")
-        .select("id", { count: "exact", head: true })
+        .select("idempotency_key")
         .eq("session_id", data.session_id)
+        .eq("source", "host")
         .gte("created_at", since);
-      if ((count ?? 0) >= DAILY_CAP) {
+      const batches = new Set<string>();
+      for (const r of recent ?? []) {
+        const k = (r as any).idempotency_key as string | null;
+        if (k) batches.add(k.split(":").slice(0, 4).join(":"));
+      }
+      if (batches.size >= DAILY_CAP) {
         return {
           ok: false,
           reason: "daily_cap_reached",
@@ -104,7 +109,6 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
       }
     }
 
-    // 4. Recipients — joined / attended participants + host
     const { data: parts } = await supabaseAdmin
       .from("session_participants")
       .select("user_id, status, moderation_status")
@@ -119,16 +123,12 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
       return { ok: false, reason: "no_recipients", message: "No active participants to email yet." } as const;
     }
 
-    // 5. Resolve emails (from auth.users via admin) + per-user prefs
     const ids = Array.from(recipientIds);
     const { data: profs } = await supabaseAdmin
       .from("profiles_private")
-      .select("user_id, notif_minimal_mode, notif_quiet_start, notif_quiet_end, notif_sessions")
-      .in("user_id", ids);
-    const prefByUser = new Map<string, any>(
-      (profs ?? []).map((p: any) => [p.user_id, p]),
-    );
-    // Fetch emails one-by-one via admin API (small recipient sets).
+      .select("id, notif_minimal_mode, notif_quiet_start, notif_quiet_end, notif_sessions, notif_session_emails")
+      .in("id", ids);
+    const prefByUser = new Map<string, any>((profs ?? []).map((p: any) => [p.id, p]));
     const emailByUser = new Map<string, string>();
     for (const uid of ids) {
       const { data: u } = await supabaseAdmin.auth.admin.getUserById(uid);
@@ -138,28 +138,50 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
 
     let sent = 0;
     let skipped = 0;
-    const idempotencyBase = `session:${data.session_id}:${data.template_name}:${Math.floor(
-      Date.now() / 60_000,
-    )}`;
+    let failed = 0;
+    const minuteBucket = Math.floor(Date.now() / 60_000);
+    const idempotencyBase = `session:${data.session_id}:${data.template_name}:${minuteBucket}`;
+    const dispatchRows: any[] = [];
 
     for (const uid of ids) {
       const email = emailByUser.get(uid);
+      const idempotencyKey = `${idempotencyBase}:${uid}`;
+      const base = {
+        session_id: data.session_id,
+        host_id: userId,
+        template_name: data.template_name,
+        window_key: "host",
+        source: "host",
+        recipient_user_id: uid,
+        recipient_email: email?.toLowerCase() ?? null,
+        idempotency_key: idempotencyKey,
+        is_test: false,
+      };
       if (!email) {
         skipped += 1;
+        dispatchRows.push({ ...base, status: "skipped", reason: "no_email" });
         continue;
       }
       const profile: any = prefByUser.get(uid) ?? {};
       if (!isCritical) {
         if (profile.notif_minimal_mode) {
           skipped += 1;
+          dispatchRows.push({ ...base, status: "skipped", reason: "minimal_mode" });
+          continue;
+        }
+        if (profile.notif_session_emails === false) {
+          skipped += 1;
+          dispatchRows.push({ ...base, status: "skipped", reason: "user_opt_out" });
           continue;
         }
         if (profile.notif_sessions === false) {
           skipped += 1;
+          dispatchRows.push({ ...base, status: "skipped", reason: "sessions_disabled" });
           continue;
         }
         if (isInQuietHours(profile.notif_quiet_start, profile.notif_quiet_end)) {
           skipped += 1;
+          dispatchRows.push({ ...base, status: "skipped", reason: "quiet_hours" });
           continue;
         }
       }
@@ -171,22 +193,28 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
           sessionUrl: `https://ilwirsports.app/sessions/${session.id}`,
           ...(data.template_data ?? {}),
         },
-        idempotencyKey: `${idempotencyBase}:${uid}`,
+        idempotencyKey,
       });
-      if (res.sent) sent += 1;
-      else skipped += 1;
+      if (res.sent) {
+        sent += 1;
+        dispatchRows.push({ ...base, status: "sent", message_id: res.messageId });
+      } else {
+        const reason = (res as any).reason ?? "unknown";
+        if (reason === "suppressed" || reason === "token_used_no_suppression") {
+          skipped += 1;
+          dispatchRows.push({ ...base, status: "skipped", reason });
+        } else {
+          failed += 1;
+          dispatchRows.push({ ...base, status: "failed", reason });
+        }
+      }
     }
 
-    // 6. Record dispatch
-    await supabaseAdmin.from("session_email_dispatches").insert({
-      session_id: data.session_id,
-      host_id: userId,
-      template_name: data.template_name,
-      recipient_count: sent,
-      skipped_count: skipped,
-    });
+    if (dispatchRows.length > 0) {
+      await supabaseAdmin.from("session_email_dispatches").insert(dispatchRows as any);
+    }
 
-    return { ok: true, sent, skipped } as const;
+    return { ok: true, sent, skipped, failed } as const;
   });
 
 /** How many host emails remain today on this session. */
@@ -206,11 +234,17 @@ export const getSessionEmailQuota = createServerFn({ method: "POST" })
       throw new Error("Host only");
     }
     const since = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
-    const { count } = await supabaseAdmin
+    const { data: recent } = await supabaseAdmin
       .from("session_email_dispatches")
-      .select("id", { count: "exact", head: true })
+      .select("idempotency_key")
       .eq("session_id", data.session_id)
+      .eq("source", "host")
       .gte("created_at", since);
-    const used = count ?? 0;
+    const batches = new Set<string>();
+    for (const r of recent ?? []) {
+      const k = (r as any).idempotency_key as string | null;
+      if (k) batches.add(k.split(":").slice(0, 4).join(":"));
+    }
+    const used = batches.size;
     return { used, cap: DAILY_CAP, remaining: Math.max(0, DAILY_CAP - used) };
   });

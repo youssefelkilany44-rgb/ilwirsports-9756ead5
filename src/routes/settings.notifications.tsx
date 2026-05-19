@@ -34,6 +34,7 @@ export const Route = createFileRoute("/settings/notifications")({
 
 type NotifKey =
   | "notif_sessions"
+  | "notif_session_emails"
   | "notif_clubs"
   | "notif_messages"
   | "notif_mentions"
@@ -45,14 +46,15 @@ type NotifKey =
 type Prefs = Record<NotifKey, boolean>;
 
 const ROWS: { key: NotifKey; icon: LucideIcon; labelKey: string; hintKey?: string }[] = [
-  { key: "notif_sessions",      icon: Bell,          labelKey: "settings.row.notifSessions" },
-  { key: "notif_clubs",         icon: Users,         labelKey: "settings.row.notifClubs" },
-  { key: "notif_messages",      icon: MessageCircle, labelKey: "settings.row.notifMessages" },
-  { key: "notif_mentions",      icon: AtSign,        labelKey: "settings.row.notifMentions" },
-  { key: "notif_nearby",        icon: MapPin,        labelKey: "settings.row.notifNearby" },
-  { key: "notif_silent_prayer", icon: Moon,          labelKey: "settings.row.notifSilent" },
-  { key: "notif_drops",         icon: ShoppingBag,   labelKey: "settings.row.notifDrops" },
-  { key: "notif_achievements",  icon: Award,         labelKey: "settings.row.notifAch" },
+  { key: "notif_sessions",       icon: Bell,          labelKey: "settings.row.notifSessions" },
+  { key: "notif_session_emails", icon: Bell,          labelKey: "settings.row.notifSessionEmails", hintKey: "settings.hint.notifSessionEmails" },
+  { key: "notif_clubs",          icon: Users,         labelKey: "settings.row.notifClubs" },
+  { key: "notif_messages",       icon: MessageCircle, labelKey: "settings.row.notifMessages" },
+  { key: "notif_mentions",       icon: AtSign,        labelKey: "settings.row.notifMentions" },
+  { key: "notif_nearby",         icon: MapPin,        labelKey: "settings.row.notifNearby" },
+  { key: "notif_silent_prayer",  icon: Moon,          labelKey: "settings.row.notifSilent" },
+  { key: "notif_drops",          icon: ShoppingBag,   labelKey: "settings.row.notifDrops" },
+  { key: "notif_achievements",   icon: Award,         labelKey: "settings.row.notifAch" },
 ];
 
 type ModeKey = "notif_minimal_mode" | "notif_digest_mode";
@@ -77,13 +79,14 @@ function NotificationsSettingsPage() {
       const { data, error } = await supabase
         .from("profiles_private")
         .select(
-          "notif_sessions, notif_clubs, notif_messages, notif_mentions, notif_nearby, notif_silent_prayer, notif_drops, notif_achievements, notif_minimal_mode, notif_digest_mode, notif_quiet_start, notif_quiet_end",
+          "notif_sessions, notif_session_emails, notif_clubs, notif_messages, notif_mentions, notif_nearby, notif_silent_prayer, notif_drops, notif_achievements, notif_minimal_mode, notif_digest_mode, notif_quiet_start, notif_quiet_end",
         )
         .eq("id", uid)
         .maybeSingle();
       if (cancelled || error || !data) return;
       setPrefs({
         notif_sessions: data.notif_sessions,
+        notif_session_emails: (data as any).notif_session_emails ?? true,
         notif_clubs: data.notif_clubs,
         notif_messages: data.notif_messages,
         notif_mentions: data.notif_mentions,

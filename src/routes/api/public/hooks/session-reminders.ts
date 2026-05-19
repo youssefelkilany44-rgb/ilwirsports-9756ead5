@@ -165,58 +165,34 @@ async function handler() {
         link,
         dedupKey: dedup,
         priority: match.priority,
-        metadata: { session_id: s.id, window: match.key, tone },
+        metadata: {
+          session_id: s.id,
+          window: match.key,
+          tone,
+          // Link back to the transactional email (if this window has one)
+          email_idempotency_key: EMAIL_TEMPLATE_BY_WINDOW[match.key]
+            ? `reminder-email:${s.id}:${match.key}:${uid}`
+            : undefined,
+          email_template: EMAIL_TEMPLATE_BY_WINDOW[match.key],
+        },
       });
       if (res.sent) sent += 1;
       else skipped += 1;
     }
 
     // Premium email cadence — only at 24h (prep) and 3h (arrival) windows.
-    // Best-effort, idempotent per (session, window, user): even if cron
-    // overlaps a tick, dispatcher dedupe + token reuse prevents doubles.
     const emailTemplate = EMAIL_TEMPLATE_BY_WINDOW[match.key];
     if (emailTemplate) {
-      const targetIds = Array.from(recipients).filter((id) => !suppressIds.has(id));
-      if (targetIds.length > 0) {
-        const { data: profs } = await supabaseAdmin
-          .from("profiles_private")
-          .select("id, notif_minimal_mode, notif_sessions")
-          .in("id", targetIds);
-        const prefById = new Map<string, any>(
-          (profs ?? []).map((p: any) => [p.id, p]),
-        );
-        const startDate = new Date(s.start_at);
-        const whenLine = startDate.toLocaleString("en-GB", {
-          weekday: "short",
-          day: "numeric",
-          month: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-        const startTime = match.key === "3h" ? "in 3 hours" : whenLine;
-        for (const uid of targetIds) {
-          const pref = prefById.get(uid);
-          if (pref?.notif_minimal_mode || pref?.notif_sessions === false) continue;
-          try {
-            const { data: u } = await supabaseAdmin.auth.admin.getUserById(uid);
-            const email = u?.user?.email;
-            if (!email) continue;
-            await sendTransactionalEmailServer({
-              templateName: emailTemplate,
-              recipientEmail: email,
-              templateData: {
-                sessionTitle: s.title,
-                whenLine,
-                startTime,
-                sessionUrl: `https://ilwirsports.app${link}`,
-              },
-              idempotencyKey: `reminder-email:${s.id}:${match.key}:${uid}`,
-            });
-          } catch (err) {
-            console.error("[session-reminders] email failed", err);
-          }
-        }
-      }
+      await runEmailReminders({
+        sessionId: s.id,
+        sessionTitle: s.title,
+        startAt: s.start_at,
+        link,
+        windowKey: match.key,
+        templateName: emailTemplate,
+        recipientIds: Array.from(recipients).filter((id) => !suppressIds.has(id)),
+        isTest: false,
+      });
     }
 
     totalSent += sent;
@@ -231,4 +207,126 @@ async function handler() {
     skipped: totalSkipped,
     details: perSession,
   });
+}
+
+/**
+ * Shared email-reminder runner: used by both the cron above and the
+ * admin test endpoint. Logs ONE session_email_dispatches row per
+ * recipient with status/reason and links back to the message_id.
+ */
+export interface RunEmailRemindersArgs {
+  sessionId: string;
+  sessionTitle: string;
+  startAt: string;
+  link: string;
+  windowKey: ReminderWindow;
+  templateName: string;
+  recipientIds: string[];
+  isTest: boolean;
+  forceEmail?: string;
+}
+
+export async function runEmailReminders(args: RunEmailRemindersArgs) {
+  if (args.recipientIds.length === 0) return { attempted: 0, sent: 0, skipped: 0, failed: 0 };
+  const { data: profs } = await supabaseAdmin
+    .from("profiles_private")
+    .select("id, notif_minimal_mode, notif_sessions, notif_session_emails")
+    .in("id", args.recipientIds);
+  const prefById = new Map<string, any>((profs ?? []).map((p: any) => [p.id, p]));
+  const startDate = new Date(args.startAt);
+  const whenLine = startDate.toLocaleString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const startTime = args.windowKey === "3h" ? "in 3 hours" : whenLine;
+  const source = args.isTest ? "test" : "cron";
+  const dispatchRows: any[] = [];
+  let sent = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  for (const uid of args.recipientIds) {
+    const pref = prefById.get(uid);
+    const idempotencyKey = `${
+      args.isTest ? "reminder-email-test" : "reminder-email"
+    }:${args.sessionId}:${args.windowKey}:${uid}${args.isTest ? `:${Date.now()}` : ""}`;
+    const base: any = {
+      session_id: args.sessionId,
+      host_id: null,
+      template_name: args.templateName,
+      window_key: args.isTest ? `test:${args.windowKey}` : args.windowKey,
+      source,
+      recipient_user_id: uid,
+      recipient_email: null,
+      idempotency_key: idempotencyKey,
+      is_test: args.isTest,
+    };
+    if (
+      !args.isTest &&
+      (pref?.notif_minimal_mode ||
+        pref?.notif_sessions === false ||
+        pref?.notif_session_emails === false)
+    ) {
+      skipped += 1;
+      dispatchRows.push({
+        ...base,
+        status: "skipped",
+        reason: pref?.notif_minimal_mode
+          ? "minimal_mode"
+          : pref?.notif_session_emails === false
+            ? "user_opt_out"
+            : "sessions_disabled",
+      });
+      continue;
+    }
+    try {
+      let email = args.forceEmail;
+      if (!email) {
+        const { data: u } = await supabaseAdmin.auth.admin.getUserById(uid);
+        email = u?.user?.email ?? undefined;
+      }
+      if (!email) {
+        skipped += 1;
+        dispatchRows.push({ ...base, status: "skipped", reason: "no_email" });
+        continue;
+      }
+      base.recipient_email = email.toLowerCase();
+      const res = await sendTransactionalEmailServer({
+        templateName: args.templateName,
+        recipientEmail: email,
+        templateData: {
+          sessionTitle: args.sessionTitle,
+          whenLine,
+          startTime,
+          sessionUrl: `https://ilwirsports.app${args.link}`,
+        },
+        idempotencyKey,
+      });
+      if (res.sent) {
+        sent += 1;
+        dispatchRows.push({ ...base, status: "sent", message_id: res.messageId });
+      } else {
+        const reason = (res as any).reason ?? "unknown";
+        if (reason === "suppressed" || reason === "token_used_no_suppression") {
+          skipped += 1;
+          dispatchRows.push({ ...base, status: "skipped", reason });
+        } else {
+          failed += 1;
+          dispatchRows.push({ ...base, status: "failed", reason });
+        }
+      }
+    } catch (err: any) {
+      failed += 1;
+      dispatchRows.push({ ...base, status: "failed", reason: err?.message ?? "exception" });
+      console.error("[session-reminders] email failed", err);
+    }
+  }
+
+  if (dispatchRows.length > 0) {
+    await supabaseAdmin.from("session_email_dispatches").insert(dispatchRows as any);
+  }
+  return { attempted: args.recipientIds.length, sent, skipped, failed };
 }
