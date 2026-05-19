@@ -58,7 +58,7 @@ export const Route = createFileRoute("/api/public/og/user/$handle")({
     <circle cx="600" cy="300" r="68" fill="none" stroke="#10b981" stroke-width="3" opacity="0.7"/>
     <text x="600" y="318" font-size="56" font-weight="800" fill="#d4a24c">@${escapeXml(handle)}</text>
     <text x="600" y="420" font-size="42" font-weight="700">${escapeXml(displayName)}</text>
-    ${tier ? `<text x="600" y="470" font-size="20" letter-spacing="5" fill="#7fc8a9" font-weight="700">${escapeXml(tier.toUpperCase())} VERIFIED</text>` : ""}
+    ${tier ? `<text x="600" y="470" font-size="20" letter-spacing="5" fill="#7fc8a9" font-weight="700">${escapeXml(String(tier).toUpperCase())} VERIFIED</text>` : ""}
     <text x="600" y="560" font-size="18" letter-spacing="6" fill="#cbd5d1">NO EGO · JUST ILWIR</text>
     <text x="600" y="600" font-size="16" letter-spacing="4" fill="#7fc8a9" font-weight="700">ILWIRSPORTS.APP</text>
   </g>
