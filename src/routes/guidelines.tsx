@@ -111,7 +111,7 @@ function GuidelinesPage() {
         <p>
           Need to flag something serious? Email{" "}
           <a
-            href={`mailto:${COMPANY.emails.support}`}
+            href={`mailto:${COMPANY.emails.support}?subject=${encodeURIComponent("ILWIR Support")}`}
             className="text-emerald-glow underline"
           >
             {COMPANY.emails.support}
