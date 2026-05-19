@@ -220,13 +220,12 @@ function GalleryIndex() {
           {CATEGORIES.map((c) => {
             const Icon = c.icon;
             const active = cat === c.key;
-            const n = counts[c.key] ?? 0;
             return (
               <button
                 key={c.key}
                 onClick={() => {
                   if (cat !== c.key) {
-                    track("gallery_category_swipe", { from: cat, to: c.key, count: n });
+                    track("gallery_category_swipe", { from: cat, to: c.key });
                   }
                   setCat(c.key);
                 }}
@@ -238,15 +237,6 @@ function GalleryIndex() {
               >
                 <Icon className="h-3.5 w-3.5" />
                 <span>{c.label}</span>
-                {n > 0 && (
-                  <span
-                    className={`ml-0.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9px] font-bold ${
-                      active ? "bg-emerald-glow/20 text-emerald-glow" : "bg-card text-mist"
-                    }`}
-                  >
-                    {n}
-                  </span>
-                )}
               </button>
             );
           })}
@@ -263,115 +253,65 @@ function GalleryIndex() {
             <p><span className="font-bold text-pearl">Hidden</span> — invisible in search and your profile. Only you can see these.</p>
           )}
           {scope === "deleted" && (
-            <p><span className="font-bold text-rose-200">Recently Deleted</span> — albums sit here for 30 days. Restore them or delete forever.</p>
+            <p><span className="font-bold text-rose-200">Recently Deleted</span> — albums sit here for 30 days. Restore them, delete forever, or tap Select for bulk actions.</p>
           )}
         </div>
       )}
 
       {/* Body */}
       <div className="px-4 pt-1">
-        {albums === null && (
-          <div className="grid grid-cols-2 gap-3">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="aspect-[4/5] rounded-3xl bg-card/60" />
-            ))}
-          </div>
-        )}
-
-        {albums && albums.length === 0 && scope === "active" && (
-          <PremiumEmptyState onCreate={() => setOpen(true)} />
-        )}
-
-        {albums && albums.length === 0 && scope !== "active" && (
-          <div className="mx-2 my-10 rounded-3xl border border-border/50 bg-card/40 p-6 text-center">
-            <p className="font-display text-base font-semibold text-pearl">
-              {scope === "deleted" ? "Nothing in the bin" : `No ${scope} albums`}
-            </p>
-            <p className="mt-1 text-[12px] text-mist">
-              {scope === "deleted"
-                ? "Deleted albums show up here for 30 days before they're gone for good."
-                : `Albums you ${scope === "archived" ? "archive" : "hide"} will appear here.`}
-            </p>
-          </div>
-        )}
-
-        {albums && albums.length > 0 && filtered.length === 0 && scope === "active" && (
-          <div className="mx-2 my-10 rounded-3xl border border-border/50 bg-card/40 p-6 text-center">
-            <p className="font-display text-base font-semibold text-pearl">No memories here yet</p>
-            <p className="mt-1 text-[12px] text-mist">
-              Try another category or capture a new one.
-            </p>
-          </div>
-        )}
-
-        {albums && albums.length > 0 && scope === "deleted" && (
-          <div className="grid grid-cols-2 gap-3">
-            {albums.map((a, i) => (
+        <AlbumGridInfinite
+          key={`${scope}-${reloadKey}`}
+          scope={scope}
+          filter={filterFn}
+          onChanged={() => setReloadKey((k) => k + 1)}
+          emptyState={
+            scope === "active" ? (
+              <PremiumEmptyState onCreate={() => setOpen(true)} />
+            ) : (
+              <div className="mx-2 my-10 rounded-3xl border border-border/50 bg-card/40 p-6 text-center">
+                <p className="font-display text-base font-semibold text-pearl">
+                  {scope === "deleted" ? "Nothing in the bin" : `No ${scope} albums`}
+                </p>
+                <p className="mt-1 text-[12px] text-mist">
+                  {scope === "deleted"
+                    ? "Deleted albums show up here for 30 days before they're gone for good."
+                    : `Albums you ${scope === "archived" ? "archive" : "hide"} will appear here.`}
+                </p>
+              </div>
+            )
+          }
+          renderItem={(a, i) =>
+            scope === "deleted" ? (
               <DeletedAlbumCard
-                key={a.id}
                 album={a}
                 delay={i * 0.04}
-                onRestored={() => setAlbums((prev) => prev?.filter((x) => x.id !== a.id) ?? prev)}
-                onPurged={() => setAlbums((prev) => prev?.filter((x) => x.id !== a.id) ?? prev)}
+                onRestored={() => setReloadKey((k) => k + 1)}
+                onPurged={() => setReloadKey((k) => k + 1)}
               />
-            ))}
-          </div>
-        )}
-
-        {albums && filtered.length > 0 && scope === "active" && (
-          <div className="grid grid-cols-2 gap-3">
-            {filtered.map((a, i) => (
+            ) : (
               <AlbumCard
-                key={a.id}
                 album={a}
+                delay={i * 0.04}
                 onClick={() => {
-                  track(a.cover_url ? "gallery_album_card_tap" : "gallery_dynamic_cover_tap", {
-                    album_id: a.id,
-                    album_type: a.album_type,
-                    position: i,
-                    category: cat,
-                  });
+                  if (scope === "active") {
+                    track(a.cover_url ? "gallery_album_card_tap" : "gallery_dynamic_cover_tap", {
+                      album_id: a.id,
+                      album_type: a.album_type,
+                      position: i,
+                      category: cat,
+                    });
+                  }
                   nav({ to: "/gallery/$albumId", params: { albumId: a.id } });
                 }}
-                onChanged={(patch) => setAlbums((prev) => prev?.map((x) => x.id === a.id ? { ...x, ...patch } : x) ?? prev)}
-                onDeleted={() => setAlbums((prev) => prev?.filter((x) => x.id !== a.id) ?? prev)}
-                delay={i * 0.04}
+                onChanged={() => setReloadKey((k) => k + 1)}
+                onDeleted={() => setReloadKey((k) => k + 1)}
               />
-            ))}
-          </div>
-        )}
-
-        {albums && albums.length > 0 && (scope === "archived" || scope === "hidden") && (
-          <div className="grid grid-cols-2 gap-3">
-            {albums.map((a, i) => (
-              <AlbumCard
-                key={a.id}
-                album={a}
-                onClick={() => nav({ to: "/gallery/$albumId", params: { albumId: a.id } })}
-                onChanged={(patch) => {
-                  // If lifecycle flag cleared, remove from this scope
-                  const stillIn =
-                    scope === "archived"
-                      ? patch.archived_at !== undefined
-                        ? patch.archived_at !== null
-                        : true
-                      : patch.hidden_at !== undefined
-                        ? patch.hidden_at !== null
-                        : true;
-                  if (!stillIn) {
-                    setAlbums((prev) => prev?.filter((x) => x.id !== a.id) ?? prev);
-                  } else {
-                    setAlbums((prev) => prev?.map((x) => (x.id === a.id ? { ...x, ...patch } : x)) ?? prev);
-                  }
-                }}
-                onDeleted={() => setAlbums((prev) => prev?.filter((x) => x.id !== a.id) ?? prev)}
-                delay={i * 0.04}
-              />
-            ))}
-          </div>
-        )}
-
+            )
+          }
+        />
       </div>
+
 
 
       {open && (
