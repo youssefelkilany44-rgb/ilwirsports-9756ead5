@@ -456,6 +456,73 @@ export function LiveNearYou({
         ? { label: "Expanding discovery", dot: "bg-gold", cls: "border-gold/40 bg-gold/10 text-gold" }
         : { label: "Live radar active", dot: "bg-sky-300", cls: "border-sky-400/40 bg-sky-500/10 text-sky-200" };
 
+  // Whether the card is currently using expanded (>preferred radius) discovery
+  // because the preferred 15km band yielded too few results. Drives the info
+  // tooltip + the "Expanding discovery" pill.
+  const isExpandedDiscovery =
+    progressive.week.expanded || progressive.tonight.expanded;
+  const expandedToKm = Math.max(
+    progressive.week.expanded ? progressive.week.radiusKm : radiusKm,
+    progressive.tonight.expanded ? progressive.tonight.radiusKm : radiusKm,
+  );
+
+  // Analytics: fire when the discovery-state pill, headline, or insight string
+  // transitions to a new value. Lets us measure how often users land on a
+  // "Strong nearby match" vs an "Expanding discovery" experience.
+  const prevStateRef = React.useRef<string | null>(null);
+  const prevHeadlineRef = React.useRef<string | null>(null);
+  const prevInsightRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const prev = prevStateRef.current;
+    if (prev !== null && prev !== discoveryState.label) {
+      track("discovery.state_changed", {
+        from: prev,
+        to: discoveryState.label,
+        nearby: facts.nearby,
+        tonight: progressive.tonight.count,
+        week: progressive.week.count,
+        radius_km: radiusKm,
+        expanded: isExpandedDiscovery,
+        expanded_to_km: isExpandedDiscovery ? expandedToKm : null,
+      });
+    }
+    prevStateRef.current = discoveryState.label;
+  }, [
+    discoveryState.label,
+    facts.nearby,
+    progressive.tonight.count,
+    progressive.week.count,
+    radiusKm,
+    isExpandedDiscovery,
+    expandedToKm,
+  ]);
+  React.useEffect(() => {
+    const prev = prevHeadlineRef.current;
+    if (prev !== null && prev !== headline) {
+      track("discovery.headline_changed", {
+        from: prev,
+        to: headline,
+        all_zero: allZero,
+        state: discoveryState.label,
+      });
+    }
+    prevHeadlineRef.current = headline;
+  }, [headline, allZero, discoveryState.label]);
+  React.useEffect(() => {
+    const prev = prevInsightRef.current;
+    if (prev !== null && prev !== insight) {
+      track("discovery.insight_changed", {
+        from: prev,
+        to: insight,
+        expanded: isExpandedDiscovery,
+        state: discoveryState.label,
+      });
+    }
+    prevInsightRef.current = insight;
+  }, [insight, isExpandedDiscovery, discoveryState.label]);
+
+
+
   // Animated stat counters — use progressive values for tonight/this-week.
   const nearbyN = useCountUp(facts.nearby, reduced);
   const weekN = useCountUp(progressive.week.count, reduced);
