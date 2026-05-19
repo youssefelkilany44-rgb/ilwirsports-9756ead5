@@ -1,16 +1,34 @@
 /**
- * Central legal version registry.
+ * Central legal version registry + company identity for ILWIR SPORTS.
  *
- * Bump these strings whenever the published Terms or Privacy Policy text
- * materially changes. `LegalConsentGate` compares them against the values
- * stored in `profiles_private.{terms,privacy}_version_accepted` and prompts
- * the user to re-accept when they differ.
+ * Bump these strings whenever a published policy materially changes.
+ * `LegalConsentGate` compares them against the values stored on
+ * `profiles_private` and prompts re-acceptance when they differ.
  *
  * Versions are short calendar tags ("YYYY.MM.DD") so they sort lexically and
  * read clearly in audit logs.
  */
 export const CURRENT_TERMS_VERSION = "2026.05.19";
 export const CURRENT_PRIVACY_VERSION = "2026.05.19";
+export const CURRENT_GUIDELINES_VERSION = "2026.05.19";
+
+/** Official company identity — used in every legal surface. */
+export const COMPANY = {
+  legalName: "KILANY (M) SDN BHD",
+  brand: "ILWIR SPORTS",
+  tagline: "No Ego. Just ILWIR.",
+  country: "Malaysia",
+  attribution: 'KILANY (M) SDN BHD ("ILWIR", "we", "our", or "us")',
+  ownership:
+    "ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD.",
+  copyright: `© ${new Date().getFullYear()} KILANY (M) SDN BHD. All rights reserved.`,
+  sponsors: ["Little Egypt Shop", "MySportsActivitiesClub"] as const,
+  emails: {
+    support: "support@ilwir.app",
+    privacy: "privacy@ilwir.app",
+    legal: "legal@ilwir.app",
+  },
+} as const;
 
 export const LEGAL_DOCS = {
   terms: {
@@ -22,6 +40,11 @@ export const LEGAL_DOCS = {
     version: CURRENT_PRIVACY_VERSION,
     path: "/privacy",
     titleKey: "settings.row.privacyPolicy",
+  },
+  guidelines: {
+    version: CURRENT_GUIDELINES_VERSION,
+    path: "/guidelines",
+    titleKey: "settings.row.guidelines",
   },
 } as const;
 
