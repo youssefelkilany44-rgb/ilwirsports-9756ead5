@@ -92,6 +92,8 @@ const en: Dict = {
   "settings.row.safety": "Safety preferences",
 
   "settings.row.notifSessions": "Sessions",
+  "settings.row.notifSessionEmails": "Session emails from hosts",
+  "settings.hint.notifSessionEmails": "Operational emails (24h prep, 3h arrival, host briefings). Critical alerts are always delivered.",
   "settings.row.notifClubs": "Clubs",
   "settings.row.notifMessages": "Messages",
   "settings.row.notifMentions": "Mentions",
@@ -213,6 +215,8 @@ const ms: Dict = {
   "settings.row.safety": "Pilihan keselamatan",
 
   "settings.row.notifSessions": "Sesi",
+  "settings.row.notifSessionEmails": "E-mel sesi dari hos",
+  "settings.hint.notifSessionEmails": "E-mel operasi (persiapan 24j, ketibaan 3j, taklimat hos). Amaran kritikal sentiasa dihantar.",
   "settings.row.notifClubs": "Kelab",
   "settings.row.notifMessages": "Mesej",
   "settings.row.notifMentions": "Sebutan",
@@ -334,6 +338,8 @@ const ar: Dict = {
   "settings.row.safety": "تفضيلات السلامة",
 
   "settings.row.notifSessions": "الجلسات",
+  "settings.row.notifSessionEmails": "رسائل الجلسات من المضيفين",
+  "settings.hint.notifSessionEmails": "رسائل تشغيلية (تحضير 24س، وصول 3س، إحاطات المضيف). يتم تسليم التنبيهات الحرجة دائمًا.",
   "settings.row.notifClubs": "الأندية",
   "settings.row.notifMessages": "الرسائل",
   "settings.row.notifMentions": "الإشارات",
