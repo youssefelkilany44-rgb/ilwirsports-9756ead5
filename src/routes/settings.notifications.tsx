@@ -79,13 +79,14 @@ function NotificationsSettingsPage() {
       const { data, error } = await supabase
         .from("profiles_private")
         .select(
-          "notif_sessions, notif_clubs, notif_messages, notif_mentions, notif_nearby, notif_silent_prayer, notif_drops, notif_achievements, notif_minimal_mode, notif_digest_mode, notif_quiet_start, notif_quiet_end",
+          "notif_sessions, notif_session_emails, notif_clubs, notif_messages, notif_mentions, notif_nearby, notif_silent_prayer, notif_drops, notif_achievements, notif_minimal_mode, notif_digest_mode, notif_quiet_start, notif_quiet_end",
         )
         .eq("id", uid)
         .maybeSingle();
       if (cancelled || error || !data) return;
       setPrefs({
         notif_sessions: data.notif_sessions,
+        notif_session_emails: (data as any).notif_session_emails ?? true,
         notif_clubs: data.notif_clubs,
         notif_messages: data.notif_messages,
         notif_mentions: data.notif_mentions,
