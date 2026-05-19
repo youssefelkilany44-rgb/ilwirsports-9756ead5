@@ -152,7 +152,7 @@ function BarakahSettingsPage() {
 
     const { error } = await supabase
       .from("profiles_private")
-      .update({ [key]: next })
+      .update({ [key]: next } as never)
       .eq("id", userId);
 
     if (error) {
