@@ -135,6 +135,28 @@ const en: Dict = {
   "lang.choose": "Choose language",
   "lang.helper": "Used for app text. Region and currency stay separate.",
   "lang.suggested": "Suggested for you",
+
+  "region.helper": "Used for currency, dates, and language suggestions. Never linked to GPS or session discovery.",
+  "region.suggested": "Suggested for you",
+  "region.applySuggested": "Use this",
+  "region.refineFromIp": "Refine from connection",
+  "region.refining": "Detecting…",
+  "region.current": "Current",
+  "region.auto": "auto-detected",
+  "region.manual": "manual",
+
+  "consent.title": "Consent vault",
+  "consent.subtitle": "Review the legal documents you've agreed to. Re-accept when an update is published.",
+  "consent.current": "Current",
+  "consent.accepted": "Accepted",
+  "consent.upToDate": "Up to date",
+  "consent.updateAvailable": "Update available",
+  "consent.read": "Read",
+  "consent.reaccept": "Re-accept",
+  "consent.reacceptAll": "Re-accept all updated documents",
+  "consent.saving": "Saving…",
+  "consent.accepted_toast": "Consent updated",
+  "consent.acceptFailed": "Couldn't save — please try again",
 };
 
 const ms: Dict = {
@@ -234,6 +256,28 @@ const ms: Dict = {
   "lang.choose": "Pilih bahasa",
   "lang.helper": "Untuk teks aplikasi. Wilayah dan mata wang berasingan.",
   "lang.suggested": "Disyorkan untuk anda",
+
+  "region.helper": "Untuk mata wang, tarikh, dan cadangan bahasa. Tidak dikaitkan dengan GPS atau penemuan sesi.",
+  "region.suggested": "Disyorkan untuk anda",
+  "region.applySuggested": "Guna ini",
+  "region.refineFromIp": "Halusi dari sambungan",
+  "region.refining": "Mengesan…",
+  "region.current": "Semasa",
+  "region.auto": "auto-dikesan",
+  "region.manual": "manual",
+
+  "consent.title": "Bilik kebal persetujuan",
+  "consent.subtitle": "Semak dokumen undang-undang yang telah anda terima. Terima semula apabila kemas kini diterbitkan.",
+  "consent.current": "Semasa",
+  "consent.accepted": "Diterima",
+  "consent.upToDate": "Terkini",
+  "consent.updateAvailable": "Kemas kini tersedia",
+  "consent.read": "Baca",
+  "consent.reaccept": "Terima semula",
+  "consent.reacceptAll": "Terima semua dokumen yang dikemas kini",
+  "consent.saving": "Menyimpan…",
+  "consent.accepted_toast": "Persetujuan dikemas kini",
+  "consent.acceptFailed": "Tidak dapat disimpan — sila cuba lagi",
 };
 
 const ar: Dict = {
@@ -333,6 +377,28 @@ const ar: Dict = {
   "lang.choose": "اختر اللغة",
   "lang.helper": "تُستخدم لنص التطبيق. المنطقة والعملة منفصلتان.",
   "lang.suggested": "مقترح لك",
+
+  "region.helper": "للعملة والتواريخ واقتراحات اللغة. لا ترتبط بالموقع الجغرافي أو اكتشاف الجلسات.",
+  "region.suggested": "مقترح لك",
+  "region.applySuggested": "استخدم هذا",
+  "region.refineFromIp": "تحسين من الاتصال",
+  "region.refining": "جارٍ الكشف…",
+  "region.current": "الحالي",
+  "region.auto": "مكتشف تلقائياً",
+  "region.manual": "يدوي",
+
+  "consent.title": "خزينة الموافقات",
+  "consent.subtitle": "راجع المستندات القانونية التي وافقت عليها. أعد القبول عند نشر تحديث.",
+  "consent.current": "الحالي",
+  "consent.accepted": "مقبول",
+  "consent.upToDate": "محدث",
+  "consent.updateAvailable": "تحديث متاح",
+  "consent.read": "اقرأ",
+  "consent.reaccept": "إعادة القبول",
+  "consent.reacceptAll": "إعادة قبول جميع المستندات المحدثة",
+  "consent.saving": "جارٍ الحفظ…",
+  "consent.accepted_toast": "تم تحديث الموافقة",
+  "consent.acceptFailed": "تعذّر الحفظ — يرجى المحاولة مرة أخرى",
 };
 
 const DICTS: Partial<Record<Locale, Dict>> = { en, ms, ar };
