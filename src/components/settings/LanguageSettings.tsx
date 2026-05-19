@@ -1,11 +1,34 @@
 import { useEffect, useMemo, useState } from "react";
 import { Globe, Sparkles } from "lucide-react";
 import { useI18n, useLocaleStore, LOCALES, LOCALE_META, inferLocale, type Locale } from "@/lib/i18n";
+import { track } from "@/lib/analytics";
 
 export function LanguageSettings() {
   const { t, locale } = useI18n();
   const setLocale = useLocaleStore((s) => s.setLocale);
   const [suggested, setSuggested] = useState<Locale | null>(null);
+
+  function handleSelect(next: Locale) {
+    if (next === locale) return;
+    const fromDir = LOCALE_META[locale].dir;
+    const toDir = LOCALE_META[next].dir;
+    track("settings.language_changed", {
+      from: locale,
+      to: next,
+      from_dir: fromDir,
+      to_dir: toDir,
+      direction_changed: fromDir !== toDir,
+      suggested: suggested === next,
+    });
+    if (fromDir !== toDir) {
+      track("settings.language_direction_changed", {
+        from_dir: fromDir,
+        to_dir: toDir,
+        locale: next,
+      });
+    }
+    setLocale(next);
+  }
 
   // Infer once on mount — SSR-safe; never touches GPS.
   useEffect(() => {
