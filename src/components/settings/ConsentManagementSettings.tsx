@@ -126,7 +126,7 @@ export function ConsentManagementSettings() {
       privacy_to: keys.includes("privacy") ? CURRENT_PRIVACY_VERSION : null,
       guidelines_to: keys.includes("guidelines") ? CURRENT_GUIDELINES_VERSION : null,
     });
-    toast.success(t("consent.accepted"));
+    toast.success(t("consent.accepted_toast"));
     await refresh();
   }
 

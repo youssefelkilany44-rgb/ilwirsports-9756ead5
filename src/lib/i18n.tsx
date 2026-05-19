@@ -156,7 +156,6 @@ const en: Dict = {
   "consent.reacceptAll": "Re-accept all updated documents",
   "consent.saving": "Saving…",
   "consent.accepted_toast": "Consent updated",
-  "consent.accepted": "Accepted",
   "consent.acceptFailed": "Couldn't save — please try again",
 };
 
