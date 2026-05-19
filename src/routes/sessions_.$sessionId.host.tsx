@@ -20,6 +20,7 @@ import {
   ScanLine,
   History,
   X,
+  Send,
 } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
@@ -35,6 +36,7 @@ import {
   getAttendanceAuditLog,
 } from "@/lib/host-ops.functions";
 import { HostMvpPicker } from "@/components/sessions/HostMvpPicker";
+import { NotifyParticipantsSheet } from "@/components/sessions/NotifyParticipantsSheet";
 
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
   beforeLoad: async ({ params }) => {
