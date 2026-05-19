@@ -55,6 +55,7 @@ import { Route as RefHandleRouteImport } from './routes/ref.$handle'
 import { Route as JoinSlugRouteImport } from './routes/join.$slug'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as GalleryAlbumIdRouteImport } from './routes/gallery_.$albumId'
+import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
 import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
@@ -98,6 +99,7 @@ import { Route as SessionsSessionIdHostRouteImport } from './routes/sessions_.$s
 import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions_.$sessionId.chat'
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
+import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
 import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.versions'
 import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
@@ -109,6 +111,8 @@ import { Route as AdminStoreAnalyticsRouteImport } from './routes/admin.store.an
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminStorePreviewIndexRouteImport } from './routes/admin.store.preview.index'
 import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
+import { Route as LovableEmailTransactionalSendRouteImport } from './routes/lovable/email/transactional/send'
+import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
 import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api/public/hooks/session-reminders'
@@ -353,6 +357,11 @@ const GalleryAlbumIdRoute = GalleryAlbumIdRouteImport.update({
   path: '/gallery/$albumId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EmailUnsubscribeRoute = EmailUnsubscribeRouteImport.update({
+  id: '/email/unsubscribe',
+  path: '/email/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClubsNewRoute = ClubsNewRouteImport.update({
   id: '/clubs/new',
   path: '/clubs/new',
@@ -573,6 +582,11 @@ const SessionsSessionIdCheckinRoute =
     path: '/checkin',
     getParentRoute: () => SessionsSessionIdRoute,
   } as any)
+const LovableEmailSuppressionRoute = LovableEmailSuppressionRouteImport.update({
+  id: '/lovable/email/suppression',
+  path: '/lovable/email/suppression',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClubsClubIdRoomRoute = ClubsClubIdRoomRouteImport.update({
   id: '/clubs_/$clubId/room',
   path: '/clubs/$clubId/room',
@@ -628,6 +642,18 @@ const TournamentsTournamentIdMatchesMatchIdRoute =
     id: '/matches/$matchId',
     path: '/matches/$matchId',
     getParentRoute: () => TournamentsTournamentIdRoute,
+  } as any)
+const LovableEmailTransactionalSendRoute =
+  LovableEmailTransactionalSendRouteImport.update({
+    id: '/lovable/email/transactional/send',
+    path: '/lovable/email/transactional/send',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const LovableEmailTransactionalPreviewRoute =
+  LovableEmailTransactionalPreviewRouteImport.update({
+    id: '/lovable/email/transactional/preview',
+    path: '/lovable/email/transactional/preview',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const LovableEmailQueueProcessRoute =
   LovableEmailQueueProcessRouteImport.update({
@@ -766,6 +792,7 @@ export interface FileRoutesByFullPath {
   '/checkout/success': typeof CheckoutSuccessRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
@@ -798,6 +825,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
+  '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
@@ -814,6 +842,8 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
+  '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
   '/admin/store/preview/order/$id': typeof AdminStorePreviewOrderIdRoute
@@ -879,6 +909,7 @@ export interface FileRoutesByTo {
   '/checkout/success': typeof CheckoutSuccessRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
@@ -911,6 +942,7 @@ export interface FileRoutesByTo {
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
+  '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
@@ -927,6 +959,8 @@ export interface FileRoutesByTo {
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
+  '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview': typeof AdminStorePreviewIndexRoute
   '/admin/store/preview/order/$id': typeof AdminStorePreviewOrderIdRoute
@@ -995,6 +1029,7 @@ export interface FileRoutesById {
   '/checkout/success': typeof CheckoutSuccessRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery_/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
@@ -1028,6 +1063,7 @@ export interface FileRoutesById {
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
+  '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions_/$sessionId/chat': typeof SessionsSessionIdChatRoute
@@ -1044,6 +1080,8 @@ export interface FileRoutesById {
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
+  '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
   '/admin/store/preview/order/$id': typeof AdminStorePreviewOrderIdRoute
@@ -1113,6 +1151,7 @@ export interface FileRouteTypes {
     | '/checkout/success'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/email/unsubscribe'
     | '/gallery/$albumId'
     | '/invite/$code'
     | '/join/$slug'
@@ -1145,6 +1184,7 @@ export interface FileRouteTypes {
     | '/admin/store/products'
     | '/admin/store/versions'
     | '/clubs/$clubId/room'
+    | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
     | '/sessions/$sessionId/chat'
@@ -1161,6 +1201,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-reminders'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/queue/process'
+    | '/lovable/email/transactional/preview'
+    | '/lovable/email/transactional/send'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview/'
     | '/admin/store/preview/order/$id'
@@ -1226,6 +1268,7 @@ export interface FileRouteTypes {
     | '/checkout/success'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/email/unsubscribe'
     | '/gallery/$albumId'
     | '/invite/$code'
     | '/join/$slug'
@@ -1258,6 +1301,7 @@ export interface FileRouteTypes {
     | '/admin/store/products'
     | '/admin/store/versions'
     | '/clubs/$clubId/room'
+    | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
     | '/sessions/$sessionId/chat'
@@ -1274,6 +1318,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-reminders'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/queue/process'
+    | '/lovable/email/transactional/preview'
+    | '/lovable/email/transactional/send'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview'
     | '/admin/store/preview/order/$id'
@@ -1341,6 +1387,7 @@ export interface FileRouteTypes {
     | '/checkout/success'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/email/unsubscribe'
     | '/gallery_/$albumId'
     | '/invite/$code'
     | '/join/$slug'
@@ -1374,6 +1421,7 @@ export interface FileRouteTypes {
     | '/admin/store/products'
     | '/admin/store/versions'
     | '/clubs_/$clubId/room'
+    | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
     | '/sessions_/$sessionId/chat'
@@ -1390,6 +1438,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-reminders'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/queue/process'
+    | '/lovable/email/transactional/preview'
+    | '/lovable/email/transactional/send'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview/'
     | '/admin/store/preview/order/$id'
@@ -1429,6 +1479,7 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
+  EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   GalleryAlbumIdRoute: typeof GalleryAlbumIdRoute
   InviteCodeRoute: typeof InviteCodeRoute
   JoinSlugRoute: typeof JoinSlugRoute
@@ -1444,6 +1495,7 @@ export interface RootRouteChildren {
   VerifyTierRoute: typeof VerifyTierRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
+  LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   SessionsSessionIdChatRoute: typeof SessionsSessionIdChatRoute
   SessionsSessionIdHostRoute: typeof SessionsSessionIdHostRoute
   SessionsSessionIdInfoRoute: typeof SessionsSessionIdInfoRoute
@@ -1456,6 +1508,8 @@ export interface RootRouteChildren {
   ApiPublicHooksSessionRemindersRoute: typeof ApiPublicHooksSessionRemindersRoute
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
   LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
+  LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
+  LovableEmailTransactionalSendRoute: typeof LovableEmailTransactionalSendRoute
   ApiPublicOgInviteCodeRoute: typeof ApiPublicOgInviteCodeRoute
   ApiPublicOgJoinSlugRoute: typeof ApiPublicOgJoinSlugRoute
   ApiPublicOgSessionSlugSlugRoute: typeof ApiPublicOgSessionSlugSlugRoute
@@ -1787,6 +1841,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GalleryAlbumIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/email/unsubscribe': {
+      id: '/email/unsubscribe'
+      path: '/email/unsubscribe'
+      fullPath: '/email/unsubscribe'
+      preLoaderRoute: typeof EmailUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/clubs/new': {
       id: '/clubs/new'
       path: '/clubs/new'
@@ -2088,6 +2149,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdCheckinRouteImport
       parentRoute: typeof SessionsSessionIdRoute
     }
+    '/lovable/email/suppression': {
+      id: '/lovable/email/suppression'
+      path: '/lovable/email/suppression'
+      fullPath: '/lovable/email/suppression'
+      preLoaderRoute: typeof LovableEmailSuppressionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/clubs_/$clubId/room': {
       id: '/clubs_/$clubId/room'
       path: '/clubs/$clubId/room'
@@ -2164,6 +2232,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/tournaments/$tournamentId/matches/$matchId'
       preLoaderRoute: typeof TournamentsTournamentIdMatchesMatchIdRouteImport
       parentRoute: typeof TournamentsTournamentIdRoute
+    }
+    '/lovable/email/transactional/send': {
+      id: '/lovable/email/transactional/send'
+      path: '/lovable/email/transactional/send'
+      fullPath: '/lovable/email/transactional/send'
+      preLoaderRoute: typeof LovableEmailTransactionalSendRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable/email/transactional/preview': {
+      id: '/lovable/email/transactional/preview'
+      path: '/lovable/email/transactional/preview'
+      fullPath: '/lovable/email/transactional/preview'
+      preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/lovable/email/queue/process': {
       id: '/lovable/email/queue/process'
@@ -2491,6 +2573,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
+  EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   GalleryAlbumIdRoute: GalleryAlbumIdRoute,
   InviteCodeRoute: InviteCodeRoute,
   JoinSlugRoute: JoinSlugRoute,
@@ -2506,6 +2589,7 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyTierRoute: VerifyTierRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
+  LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   SessionsSessionIdChatRoute: SessionsSessionIdChatRoute,
   SessionsSessionIdHostRoute: SessionsSessionIdHostRoute,
   SessionsSessionIdInfoRoute: SessionsSessionIdInfoRoute,
@@ -2518,6 +2602,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksSessionRemindersRoute: ApiPublicHooksSessionRemindersRoute,
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
   LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
+  LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
+  LovableEmailTransactionalSendRoute: LovableEmailTransactionalSendRoute,
   ApiPublicOgInviteCodeRoute: ApiPublicOgInviteCodeRoute,
   ApiPublicOgJoinSlugRoute: ApiPublicOgJoinSlugRoute,
   ApiPublicOgSessionSlugSlugRoute: ApiPublicOgSessionSlugSlugRoute,
