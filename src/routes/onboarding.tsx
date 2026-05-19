@@ -299,12 +299,11 @@ function deriveArchetype(sport: string, skill: string, position: string): string
 
 function OnboardingPage() {
   const navigate = useNavigate();
-  // Hydrate from localStorage on first render so coming back lands the user
-  // on the same step with their selections + avatar preview intact.
-  const resumed = useRef<ResumeState | null>(
-    typeof window !== "undefined" ? loadResumeState() : null,
-  );
-  const [step, setStep] = useState<number>(resumed.current?.step ?? 0);
+  // SSR-safe init: always start with defaults so the server-rendered HTML
+  // matches the client's first render. Restore from localStorage in a
+  // post-mount effect to avoid hydration mismatches (step/progress jumping
+  // from 1→2 between SSR and client).
+  const [step, setStep] = useState<number>(0);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<{
     sports: string[];
@@ -312,31 +311,39 @@ function OnboardingPage() {
     position: string;
     positionSport: string;
     size: string;
-  }>(
-    (resumed.current?.picked as {
-      sports: string[];
-      skill: typeof skills[number] | "";
-      position: string;
-      positionSport: string;
-      size: string;
-    }) ?? { sports: [], skill: "", position: "", positionSport: "", size: "" },
-  );
+  }>({ sports: [], skill: "", position: "", positionSport: "", size: "" });
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(
-    resumed.current?.avatarPreview ?? null,
-  );
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   // Pending file awaiting crop (Step 4).
   const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
+  // Track whether we've finished hydrating from localStorage so the persist
+  // effect doesn't overwrite saved progress with the default state on mount.
+  const hydrated = useRef(false);
   // Rotating welcome tagline (Step 0) — picked once per session for stability.
   const welcomeTagline = useMemo(
     () => welcomeTaglines[Math.floor(Math.random() * welcomeTaglines.length)],
     [],
   );
 
-  // Resume persistence — write whenever core state changes.
+  // Post-mount: restore any previously saved progress. Runs client-only so
+  // the server HTML and the first client render stay identical.
+  useEffect(() => {
+    const resumed = loadResumeState();
+    if (resumed) {
+      setStep(resumed.step);
+      setPicked(resumed.picked as typeof picked);
+      setAvatarPreview(resumed.avatarPreview);
+    }
+    hydrated.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Resume persistence — write whenever core state changes, but only after
+  // we've attempted to hydrate so we don't clobber saved state with defaults.
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (!hydrated.current) return;
     try {
       const payload: ResumeState = { step, picked, avatarPreview };
       window.localStorage.setItem(RESUME_KEY, JSON.stringify(payload));
