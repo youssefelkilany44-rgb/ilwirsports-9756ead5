@@ -265,50 +265,52 @@ export function AlbumGridInfinite({
         </div>
       )}
 
-      {items.length === 0 ? (
-        emptyState
-      ) : (
-        <div className="grid grid-cols-2 gap-3">
-          {items.map((a, i) => {
-            const isSel = selected.has(a.id);
-            return (
-              <div key={a.id} className="relative">
-                {selectMode && (
-                  <button
-                    onClick={() => {
-                      toggleSelect(a.id);
-                      haptic(8);
-                    }}
-                    className="absolute inset-0 z-30 rounded-[28px]"
-                    aria-pressed={isSel}
-                    aria-label={isSel ? "Deselect album" : "Select album"}
-                  />
-                )}
-                {selectMode && (
-                  <span
-                    className={`pointer-events-none absolute right-3 top-3 z-30 grid h-7 w-7 place-items-center rounded-full border-2 backdrop-blur-md transition ${
-                      isSel
-                        ? "border-emerald-glow bg-emerald-glow text-onyx"
-                        : "border-pearl/80 bg-black/40 text-transparent"
-                    }`}
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                  </span>
-                )}
-                {selectMode && isSel && (
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute inset-0 z-20 rounded-[28px] ring-2 ring-emerald-glow/80 shadow-[0_0_0_3px_rgba(16,185,129,0.18)]"
-                  />
-                )}
-                <div className={selectMode ? "pointer-events-none" : ""}>
-                  {renderItem(a, i)}
+      {(() => {
+        const visible = filter ? items.filter(filter) : items;
+        if (visible.length === 0) return emptyState;
+        return (
+          <div className="grid grid-cols-2 gap-3">
+            {visible.map((a, i) => {
+              const isSel = selected.has(a.id);
+              return (
+                <div key={a.id} className="relative">
+                  {selectMode && (
+                    <button
+                      onClick={() => {
+                        toggleSelect(a.id);
+                        haptic(8);
+                      }}
+                      className="absolute inset-0 z-30 rounded-[28px]"
+                      aria-pressed={isSel}
+                      aria-label={isSel ? "Deselect album" : "Select album"}
+                    />
+                  )}
+                  {selectMode && (
+                    <span
+                      className={`pointer-events-none absolute right-3 top-3 z-30 grid h-7 w-7 place-items-center rounded-full border-2 backdrop-blur-md transition ${
+                        isSel
+                          ? "border-emerald-glow bg-emerald-glow text-onyx"
+                          : "border-pearl/80 bg-black/40 text-transparent"
+                      }`}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                    </span>
+                  )}
+                  {selectMode && isSel && (
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 z-20 rounded-[28px] ring-2 ring-emerald-glow/80 shadow-[0_0_0_3px_rgba(16,185,129,0.18)]"
+                    />
+                  )}
+                  <div className={selectMode ? "pointer-events-none" : ""}>
+                    {renderItem(a, i)}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {/* Sentinel for infinite scroll */}
       {!done && items.length > 0 && (
