@@ -189,7 +189,7 @@ export const joinSession = createServerFn({ method: "POST" })
     // Notify host
     const { data: sess } = await supabase
       .from("sessions")
-      .select("host_id, title")
+      .select("host_id, title, start_at, venue_name")
       .eq("id", data.id)
       .single();
     if (sess && sess.host_id !== userId) {
@@ -200,6 +200,48 @@ export const joinSession = createServerFn({ method: "POST" })
         _body: sess.title,
         _link: `/sessions/${data.id}`,
       });
+    }
+    // Auto-confirmation email (best-effort; never block the join response).
+    if (status === "joined" && sess) {
+      void (async () => {
+        try {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { sendTransactionalEmailServer } = await import("@/lib/email/send.server");
+          const { data: u } = await supabaseAdmin.auth.admin.getUserById(userId);
+          const email = u?.user?.email;
+          if (!email) return;
+          // Respect minimal mode / suppression handled inside dispatcher.
+          const { data: pref } = await supabaseAdmin
+            .from("profiles_private")
+            .select("notif_minimal_mode, notif_sessions")
+            .eq("user_id", userId)
+            .maybeSingle();
+          if (pref?.notif_minimal_mode || pref?.notif_sessions === false) return;
+          const startAt = sess.start_at ? new Date(sess.start_at) : null;
+          const sessionWhen = startAt
+            ? startAt.toLocaleString("en-GB", {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+              })
+            : undefined;
+          await sendTransactionalEmailServer({
+            templateName: "session-confirmation",
+            recipientEmail: email,
+            templateData: {
+              sessionTitle: sess.title,
+              sessionWhen,
+              venueName: (sess as any).venue_name ?? undefined,
+              sessionUrl: `https://ilwirsports.app/sessions/${data.id}`,
+            },
+            idempotencyKey: `session-confirm:${data.id}:${userId}`,
+          });
+        } catch (err) {
+          console.error("[joinSession] confirmation email failed", err);
+        }
+      })();
     }
     return { status, error: null };
   });
