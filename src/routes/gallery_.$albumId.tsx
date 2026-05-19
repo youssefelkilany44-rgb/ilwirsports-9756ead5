@@ -13,9 +13,12 @@ import {
   setAlbumCoverFromFile,
   setAlbumCoverFromUrl,
   clearAlbumCover,
+  updateItemCaption,
+  reportItem,
   type Album,
   type GalleryItem,
   type AlbumLinkContext,
+  type MediaReportReason,
 } from "@/lib/gallery";
 import { AlbumManageMenu } from "@/components/gallery/AlbumManageMenu";
 import { GalleryLightbox } from "@/components/gallery/GalleryLightbox";
