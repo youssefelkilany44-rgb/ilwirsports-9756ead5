@@ -23,11 +23,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { enqueueNotification } from "@/lib/notify.server";
+import { sendTransactionalEmailServer } from "@/lib/email/send.server";
 import {
   reminderCopy,
   toneForSport,
   type ReminderWindow,
 } from "@/lib/reminder-copy";
+
+// Windows that also trigger a transactional email (premium operational cadence).
+const EMAIL_TEMPLATE_BY_WINDOW: Partial<Record<ReminderWindow, string>> = {
+  "24h": "session-prep",
+  "3h": "session-arrival",
+};
 
 export const Route = createFileRoute("/api/public/hooks/session-reminders")({
   server: {
