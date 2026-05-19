@@ -87,7 +87,7 @@ function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [agreed, setAgreed] = useState(false);
+  const [consents, setConsents] = useState<Consents>(EMPTY_CONSENTS);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
