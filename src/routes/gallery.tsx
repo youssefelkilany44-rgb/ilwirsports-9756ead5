@@ -96,17 +96,20 @@ function GalleryIndex() {
   const [albums, setAlbums] = useState<Album[] | null>(null);
   const [open, setOpen] = useState(false);
   const [cat, setCat] = useState<Category["key"]>("all");
+  const [scope, setScope] = useState<AlbumLifecycleScope>("active");
   const [q, setQ] = useState("");
   const [suggestion, setSuggestion] = useState<MemorySuggestion | null>(null);
 
   useEffect(() => {
-    listAlbums()
+    setAlbums(null);
+    const loader = scope === "active" ? listAlbums() : listAlbumsByScope(scope);
+    loader
       .then(setAlbums)
       .catch((e) => {
         toast.error((e as Error).message);
         setAlbums([]);
       });
-  }, []);
+  }, [scope]);
 
   // Contextual memory suggestion after a session ends.
   useEffect(() => {
