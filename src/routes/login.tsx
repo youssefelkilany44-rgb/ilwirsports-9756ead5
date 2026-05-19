@@ -443,14 +443,32 @@ function Field({
   );
 }
 
-function TermsCheckbox({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+function ConsentRow({
+  checked,
+  onToggle,
+  label,
+  href,
+  version,
+}: {
+  checked: boolean;
+  onToggle: () => void;
+  label: string;
+  href: string;
+  version: string;
+}) {
   return (
-    <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-border bg-background/40 px-3 py-2.5 text-[11px] leading-relaxed text-mist transition-colors hover:border-emerald-core/40">
+    <label
+      className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 text-[11px] leading-relaxed transition-all ${
+        checked
+          ? "border-emerald-core/60 bg-emerald-core/5 text-pearl shadow-[0_0_0_1px_oklch(0.42_0.12_160/0.15)_inset]"
+          : "border-border bg-background/40 text-mist hover:border-emerald-core/40"
+      }`}
+    >
       <button
         type="button"
         role="checkbox"
         aria-checked={checked}
-        onClick={() => onChange(!checked)}
+        onClick={onToggle}
         className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border transition-all ${
           checked
             ? "border-emerald-core bg-gradient-emerald shadow-emerald-soft"
@@ -470,18 +488,74 @@ function TermsCheckbox({ checked, onChange }: { checked: boolean; onChange: (v: 
           )}
         </AnimatePresence>
       </button>
-      <span className="pt-0.5">
+      <span className="flex-1 pt-0.5">
         I agree to the{" "}
-        <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-pearl underline decoration-emerald-core/60 underline-offset-2 hover:text-emerald-glow">
-          Terms of Service
-        </a>{" "}
-        and{" "}
-        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-pearl underline decoration-emerald-core/60 underline-offset-2 hover:text-emerald-glow">
-          Privacy Policy
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className="font-semibold text-pearl underline decoration-emerald-core/60 underline-offset-2 hover:text-emerald-glow"
+        >
+          {label}
         </a>
-        .
+        <span className="ml-1.5 text-[9px] uppercase tracking-[0.2em] text-mist/70">
+          v{version}
+        </span>
       </span>
     </label>
+  );
+}
+
+function ConsentBlock({
+  value,
+  onChange,
+}: {
+  value: Consents;
+  onChange: (v: Consents) => void;
+}) {
+  const all = allAgreed(value);
+  const toggleAll = () =>
+    onChange(all ? EMPTY_CONSENTS : { terms: true, privacy: true, guidelines: true });
+  return (
+    <div className="space-y-2 rounded-3xl border border-emerald-core/20 bg-background/30 p-3 backdrop-blur">
+      <div className="flex items-center justify-between px-1 pb-1">
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+          <ShieldCheck className="h-3 w-3" /> Premium consent
+        </p>
+        <button
+          type="button"
+          onClick={toggleAll}
+          className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold hover:underline"
+        >
+          {all ? "Clear" : "Accept all"}
+        </button>
+      </div>
+      <ConsentRow
+        checked={value.terms}
+        onToggle={() => onChange({ ...value, terms: !value.terms })}
+        label="Terms of Service"
+        href="/terms"
+        version={CURRENT_TERMS_VERSION}
+      />
+      <ConsentRow
+        checked={value.privacy}
+        onToggle={() => onChange({ ...value, privacy: !value.privacy })}
+        label="Privacy Policy"
+        href="/privacy"
+        version={CURRENT_PRIVACY_VERSION}
+      />
+      <ConsentRow
+        checked={value.guidelines}
+        onToggle={() => onChange({ ...value, guidelines: !value.guidelines })}
+        label="Community Guidelines"
+        href="/guidelines"
+        version={CURRENT_GUIDELINES_VERSION}
+      />
+      <p className="px-1 pt-1 text-center text-[10px] uppercase tracking-[0.25em] text-mist/70">
+        {COMPANY.brand} is operated by {COMPANY.legalName}
+      </p>
+    </div>
   );
 }
 
