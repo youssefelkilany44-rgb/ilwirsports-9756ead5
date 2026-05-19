@@ -936,7 +936,16 @@ function VenueRowItem({
         </div>
       </div>
       <div className="flex flex-col items-end gap-1 shrink-0">
-        {dist && <div className="text-[11px] text-muted-foreground">{dist}</div>}
+        {dist && (
+          <div className="text-[11px] text-emerald-core font-medium leading-tight">
+            {dist}
+            {drive && (
+              <span className="block text-[10px] text-muted-foreground font-normal">
+                {drive}
+              </span>
+            )}
+          </div>
+        )}
         {onToggleFavorite && (
           <span
             role="button"
