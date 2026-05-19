@@ -16,17 +16,27 @@ export const Route = createFileRoute("/session/$slug")({
     if (!res.id) throw notFound();
     throw redirect({ to: "/sessions/$sessionId", params: { sessionId: res.id } });
   },
-  head: ({ params }) => ({
-    meta: [
-      { title: `Session — ${APP_BRAND}` },
-      { name: "description", content: "Join this ILWIR session. Premium, prayer-aware, no ego." },
-      { property: "og:title", content: `Session on ${APP_BRAND}` },
-      { property: "og:description", content: "Join this ILWIR session. No Ego. Just ILWIR." },
-      { property: "og:url", content: shareUrl.session(params.slug) },
-      { property: "og:type", content: "website" },
-    ],
-    links: [{ rel: "canonical", href: shareUrl.session(params.slug) }],
-  }),
+  head: ({ params }) => {
+    const ogImage = `https://ilwirsports.app/api/public/og/session-slug/${params.slug}`;
+    return {
+      meta: [
+        { title: `Session — ${APP_BRAND}` },
+        { name: "description", content: "Join this ILWIR session. Premium, prayer-aware, no ego." },
+        { property: "og:title", content: `Session on ${APP_BRAND}` },
+        { property: "og:description", content: "Join this ILWIR session. No Ego. Just ILWIR." },
+        { property: "og:url", content: shareUrl.session(params.slug) },
+        { property: "og:image", content: ogImage },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: `Session on ${APP_BRAND}` },
+        { name: "twitter:description", content: "Join this ILWIR session." },
+        { name: "twitter:image", content: ogImage },
+      ],
+      links: [{ rel: "canonical", href: shareUrl.session(params.slug) }],
+    };
+  },
   notFoundComponent: () => <SlugNotFound kind="session" />,
   errorComponent: () => <SlugNotFound kind="session" />,
   component: () => null,
