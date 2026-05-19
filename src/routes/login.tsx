@@ -376,7 +376,7 @@ function LoginPage() {
                 <Field icon={<User className="h-4 w-4" />} placeholder="Display name" value={displayName} onChange={setDisplayName} autoComplete="name" />
                 <Field icon={<Mail className="h-4 w-4" />} type="email" placeholder="you@example.com" value={email} onChange={setEmail} autoComplete="email" />
                 <Field icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password (min 8 chars)" value={password} onChange={setPassword} autoComplete="new-password" />
-                <TermsCheckbox checked={agreed} onChange={setAgreed} />
+                <ConsentBlock value={consents} onChange={setConsents} />
                 <PrimaryButton busy={busy} label="Create account" />
               </form>
             )}
