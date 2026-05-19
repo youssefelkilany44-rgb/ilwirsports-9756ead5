@@ -92,6 +92,7 @@ import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
 import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
+import { Route as SettingsSupportFaqRouteImport } from './routes/settings.support.faq'
 import { Route as SettingsPrivacyVisibilityRouteImport } from './routes/settings.privacy.visibility'
 import { Route as SettingsPrivacyOnlineRouteImport } from './routes/settings.privacy.online'
 import { Route as SettingsPrivacyInvitesRouteImport } from './routes/settings.privacy.invites'
@@ -556,6 +557,11 @@ const DotwellKnownAppleAppSiteAssociationRoute =
     path: '/.well-known/apple-app-site-association',
     getParentRoute: () => rootRouteImport,
   } as any)
+const SettingsSupportFaqRoute = SettingsSupportFaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => SettingsSupportRoute,
+} as any)
 const SettingsPrivacyVisibilityRoute =
   SettingsPrivacyVisibilityRouteImport.update({
     id: '/visibility',
@@ -887,7 +893,7 @@ export interface FileRoutesByFullPath {
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
-  '/settings/support': typeof SettingsSupportRoute
+  '/settings/support': typeof SettingsSupportRouteWithChildren
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/u/$handle': typeof UHandleRoute
@@ -922,6 +928,7 @@ export interface FileRoutesByFullPath {
   '/settings/privacy/invites': typeof SettingsPrivacyInvitesRoute
   '/settings/privacy/online': typeof SettingsPrivacyOnlineRoute
   '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
+  '/settings/support/faq': typeof SettingsSupportFaqRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
@@ -1016,7 +1023,7 @@ export interface FileRoutesByTo {
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
-  '/settings/support': typeof SettingsSupportRoute
+  '/settings/support': typeof SettingsSupportRouteWithChildren
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/u/$handle': typeof UHandleRoute
@@ -1051,6 +1058,7 @@ export interface FileRoutesByTo {
   '/settings/privacy/invites': typeof SettingsPrivacyInvitesRoute
   '/settings/privacy/online': typeof SettingsPrivacyOnlineRoute
   '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
+  '/settings/support/faq': typeof SettingsSupportFaqRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
@@ -1148,7 +1156,7 @@ export interface FileRoutesById {
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
-  '/settings/support': typeof SettingsSupportRoute
+  '/settings/support': typeof SettingsSupportRouteWithChildren
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/u/$handle': typeof UHandleRoute
@@ -1184,6 +1192,7 @@ export interface FileRoutesById {
   '/settings/privacy/invites': typeof SettingsPrivacyInvitesRoute
   '/settings/privacy/online': typeof SettingsPrivacyOnlineRoute
   '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
+  '/settings/support/faq': typeof SettingsSupportFaqRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
@@ -1317,6 +1326,7 @@ export interface FileRouteTypes {
     | '/settings/privacy/invites'
     | '/settings/privacy/online'
     | '/settings/privacy/visibility'
+    | '/settings/support/faq'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
@@ -1446,6 +1456,7 @@ export interface FileRouteTypes {
     | '/settings/privacy/invites'
     | '/settings/privacy/online'
     | '/settings/privacy/visibility'
+    | '/settings/support/faq'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
@@ -1578,6 +1589,7 @@ export interface FileRouteTypes {
     | '/settings/privacy/invites'
     | '/settings/privacy/online'
     | '/settings/privacy/visibility'
+    | '/settings/support/faq'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
@@ -2250,6 +2262,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownAppleAppSiteAssociationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/support/faq': {
+      id: '/settings/support/faq'
+      path: '/faq'
+      fullPath: '/settings/support/faq'
+      preLoaderRoute: typeof SettingsSupportFaqRouteImport
+      parentRoute: typeof SettingsSupportRoute
+    }
     '/settings/privacy/visibility': {
       id: '/settings/privacy/visibility'
       path: '/visibility'
@@ -2776,6 +2795,18 @@ const SettingsPrivacyRouteWithChildren = SettingsPrivacyRoute._addFileChildren(
   SettingsPrivacyRouteChildren,
 )
 
+interface SettingsSupportRouteChildren {
+  SettingsSupportFaqRoute: typeof SettingsSupportFaqRoute
+}
+
+const SettingsSupportRouteChildren: SettingsSupportRouteChildren = {
+  SettingsSupportFaqRoute: SettingsSupportFaqRoute,
+}
+
+const SettingsSupportRouteWithChildren = SettingsSupportRoute._addFileChildren(
+  SettingsSupportRouteChildren,
+)
+
 interface SettingsRouteChildren {
   SettingsAccountRoute: typeof SettingsAccountRouteWithChildren
   SettingsBarakahRoute: typeof SettingsBarakahRoute
@@ -2783,7 +2814,7 @@ interface SettingsRouteChildren {
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
   SettingsPrivacyRoute: typeof SettingsPrivacyRouteWithChildren
   SettingsSportsRoute: typeof SettingsSportsRoute
-  SettingsSupportRoute: typeof SettingsSupportRoute
+  SettingsSupportRoute: typeof SettingsSupportRouteWithChildren
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
@@ -2793,7 +2824,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsNotificationsRoute: SettingsNotificationsRoute,
   SettingsPrivacyRoute: SettingsPrivacyRouteWithChildren,
   SettingsSportsRoute: SettingsSportsRoute,
-  SettingsSupportRoute: SettingsSupportRoute,
+  SettingsSupportRoute: SettingsSupportRouteWithChildren,
 }
 
 const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
