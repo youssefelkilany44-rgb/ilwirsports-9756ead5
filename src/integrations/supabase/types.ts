@@ -2914,6 +2914,44 @@ export type Database = {
         }
         Relationships: []
       }
+      session_email_dispatches: {
+        Row: {
+          created_at: string
+          host_id: string
+          id: string
+          recipient_count: number
+          session_id: string
+          skipped_count: number
+          template_name: string
+        }
+        Insert: {
+          created_at?: string
+          host_id: string
+          id?: string
+          recipient_count?: number
+          session_id: string
+          skipped_count?: number
+          template_name: string
+        }
+        Update: {
+          created_at?: string
+          host_id?: string
+          id?: string
+          recipient_count?: number
+          session_id?: string
+          skipped_count?: number
+          template_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_email_dispatches_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_invite_joins: {
         Row: {
           id: string
