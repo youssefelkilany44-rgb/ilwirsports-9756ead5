@@ -14,6 +14,7 @@ import { track, trackOnce } from "@/lib/analytics";
 import { haptic } from "@/lib/haptics";
 import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
 import { AvatarCropModal } from "@/components/onboarding/AvatarCropModal";
+import { LocationBenefitCard } from "@/components/location/LocationBenefitCard";
 
 /* ============================================================
  * Resume persistence: serialize {step, picked, avatarPreview}
