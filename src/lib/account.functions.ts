@@ -100,3 +100,60 @@ export const getDeletionStatus = createServerFn({ method: "GET" })
       ),
     };
   });
+
+/**
+ * Reset every preference column on profiles_private back to its database
+ * default. We deliberately skip identity, legal/consent, and the deletion
+ * grace marker — those should never be wiped by a settings reset.
+ */
+export const resetAllSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({ confirm: z.literal("RESET") }).parse(input),
+  )
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const defaults = {
+      // Reminders
+      reminders_enabled: true,
+      reminder_frequency: "daily",
+      reminder_time: "09:00:00",
+      reminder_personality: "gentle",
+      reward_expiry_alerts_enabled: true,
+      expiry_alert_channel: "in_app",
+      expiry_alert_days: 7,
+      inactivity_pause_days: 14,
+      prayer_streak_optin: false,
+      prayer_reminders_enabled: true,
+      checkin_reminders_enabled: true,
+      // Notifications
+      notif_sessions: true,
+      notif_clubs: true,
+      notif_messages: true,
+      notif_mentions: true,
+      notif_nearby: true,
+      notif_silent_prayer: true,
+      notif_drops: false,
+      notif_achievements: true,
+      notif_minimal_mode: false,
+      notif_digest_mode: false,
+      notif_quiet_start: null,
+      notif_quiet_end: null,
+      notif_session_emails: true,
+      // Privacy
+      session_visibility: "public",
+      online_status_visibility: "everyone",
+      invite_permission: "open",
+      // Barakah
+      barakah_mode: true,
+      ramadan_auto_detect: true,
+      friday_reminder: true,
+      glow_mode: false,
+    };
+    const { error } = await supabase
+      .from("profiles_private")
+      .update(defaults as any)
+      .eq("id", userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
