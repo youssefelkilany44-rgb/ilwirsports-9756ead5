@@ -1058,7 +1058,7 @@ function XpActivityFeed() {
   );
 
   const rows = useMemo(() => groupFeed(items), [items]);
-  const preview = rows.slice(0, PREVIewSafe(PREVIEW_COUNT, rows.length));
+  const preview = rows.slice(0, clampLen(PREVIEW_COUNT, rows.length));
   const overflowCount = Math.max(0, items.length - PREVIEW_COUNT);
 
   // Lazy load only when expanded
@@ -1183,7 +1183,7 @@ function XpActivityFeed() {
   );
 }
 
-function PREVIewSafe(n: number, len: number) { return Math.min(n, len); }
+function clampLen(n: number, len: number) { return Math.min(n, len); }
 
 function rowKey(row: FeedRow, i: number) {
   return row.kind === "single" ? row.item.id : `g-${row.reason}-${row.latest}-${i}`;
