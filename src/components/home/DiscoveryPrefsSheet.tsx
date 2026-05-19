@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useMotivationCardEnabled } from "@/lib/home-card-prefs";
 
 const BAND_META: Record<TimeBand, { label: string; hint: string; icon: typeof Sun }> = {
   morning: { label: "Morning", hint: "5–11 AM", icon: Sunrise },
@@ -85,6 +86,7 @@ export function DiscoveryPrefsSheet({
   const [distance, setDistance] = useState<number>(15);
   const [bands, setBands] = useState<string[]>(["evening"]);
   const [barakah, setBarakah] = useState<boolean>(false);
+  const [showMotivation, setShowMotivation] = useMotivationCardEnabled();
   const [confirmingReset, setConfirmingReset] = useState(false);
 
   // Hydrate local state when sheet opens with fresh data.
@@ -475,6 +477,18 @@ export function DiscoveryPrefsSheet({
               </div>
               <Switch checked={barakah} onCheckedChange={setBarakah} />
             </section>
+
+            {/* Motivation card on Home */}
+            <section className="flex items-center justify-between rounded-2xl border border-emerald-core/25 bg-emerald-core/5 p-4">
+              <div className="min-w-0 pr-3">
+                <p className="font-display text-sm font-bold text-pearl">Motivation card on Home</p>
+                <p className="mt-0.5 text-[11px] text-mist">
+                  Show the AI-personalized motivation pill above the live rail.
+                </p>
+              </div>
+              <Switch checked={showMotivation} onCheckedChange={setShowMotivation} />
+            </section>
+
 
             {!canSave && (
               <div
