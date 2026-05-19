@@ -237,51 +237,6 @@ export function PlayerCard({
           </div>
 
 
-          {/* stat grid */}
-          <div className="relative mt-4 grid grid-cols-3 gap-2">
-            {stats.map((stat) => (
-              <button
-                key={stat.key}
-                type="button"
-                onClick={() => setOpenStat(stat)}
-                className="group relative overflow-hidden rounded-xl border border-border/60 bg-background/40 px-3 py-2 text-left backdrop-blur-md transition-colors hover:border-gold/50"
-              >
-                <div className="flex items-center justify-between">
-                  <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">
-                    {stat.key}
-                  </p>
-                  <Info className="h-2.5 w-2.5 text-mist/60 group-hover:text-gold" />
-                </div>
-                <p
-                  className={cn(
-                    "font-display text-lg font-black leading-none",
-                    stat.value >= 85 ? "text-gold" : stat.value >= 70 ? "text-emerald-glow" : "text-pearl",
-                  )}
-                  style={
-                    stat.value >= 85
-                      ? { textShadow: "0 0 12px oklch(0.78 0.13 80 / 0.65)" }
-                      : undefined
-                  }
-                >
-                  {stat.value}
-                </p>
-                <span className="mt-1 block h-1 overflow-hidden rounded-full bg-muted/60" aria-hidden>
-                  <motion.span
-                    className="block h-full"
-                    initial={{ width: 0 }}
-                    animate={{ width: `${stat.value}%` }}
-                    transition={{ type: "spring", stiffness: 180, damping: 22 }}
-                    style={{
-                      background:
-                        stat.value >= 85
-                          ? "linear-gradient(90deg, var(--emerald-glow), var(--gold))"
-                          : "linear-gradient(90deg, var(--emerald-core), var(--emerald-glow))",
-                    }}
-                  />
-                </span>
-              </button>
-            ))}
-          </div>
 
           {/* AI insights */}
           {(data?.insights?.length ?? 0) > 0 && (
