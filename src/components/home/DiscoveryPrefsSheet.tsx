@@ -478,6 +478,18 @@ export function DiscoveryPrefsSheet({
               <Switch checked={barakah} onCheckedChange={setBarakah} />
             </section>
 
+            {/* Motivation card on Home */}
+            <section className="flex items-center justify-between rounded-2xl border border-emerald-core/25 bg-emerald-core/5 p-4">
+              <div className="min-w-0 pr-3">
+                <p className="font-display text-sm font-bold text-pearl">Motivation card on Home</p>
+                <p className="mt-0.5 text-[11px] text-mist">
+                  Show the AI-personalized motivation pill above the live rail.
+                </p>
+              </div>
+              <Switch checked={showMotivation} onCheckedChange={setShowMotivation} />
+            </section>
+
+
             {!canSave && (
               <div
                 role="alert"
