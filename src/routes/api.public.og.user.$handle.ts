@@ -25,31 +25,25 @@ function clip(s: string, n: number) {
 export const Route = createFileRoute("/api/public/og/user/$handle")({
   server: {
     handlers: {
-      GET: async ({ params }) => {
-        const handle = params.handle.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 32);
-        let displayName = handle;
-        const tier: string | null = null;
-        try {
+      GET: async ({ params }) =>
+        withOgFallback(async () => {
+          const handle = params.handle.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 32);
+          let displayName = handle;
           const { data: p } = await supabaseAdmin
             .from("profiles")
             .select("display_name, username")
             .eq("username", handle)
             .maybeSingle();
-          if (p) {
-            displayName = clip(p.display_name ?? p.username ?? handle, 40);
-          }
-        } catch { /* fallback */ }
+          if (p) displayName = clip(p.display_name ?? p.username ?? handle, 40);
 
-        const svg = `<?xml version="1.0" encoding="UTF-8"?>
+          return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0a1612"/>
-      <stop offset="100%" stop-color="#020604"/>
+      <stop offset="0%" stop-color="#0a1612"/><stop offset="100%" stop-color="#020604"/>
     </linearGradient>
     <radialGradient id="glow" cx="50%" cy="35%" r="55%">
-      <stop offset="0%" stop-color="#10b981" stop-opacity="0.55"/>
-      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.55"/><stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="1200" height="630" fill="url(#bg)"/>
@@ -59,18 +53,11 @@ export const Route = createFileRoute("/api/public/og/user/$handle")({
     <circle cx="600" cy="300" r="68" fill="none" stroke="#10b981" stroke-width="3" opacity="0.7"/>
     <text x="600" y="318" font-size="56" font-weight="800" fill="#d4a24c">@${escapeXml(handle)}</text>
     <text x="600" y="420" font-size="42" font-weight="700">${escapeXml(displayName)}</text>
-    ${tier ? `<text x="600" y="470" font-size="20" letter-spacing="5" fill="#7fc8a9" font-weight="700">${escapeXml(String(tier).toUpperCase())} VERIFIED</text>` : ""}
     <text x="600" y="560" font-size="18" letter-spacing="6" fill="#cbd5d1">NO EGO · JUST ILWIR</text>
     <text x="600" y="600" font-size="16" letter-spacing="4" fill="#7fc8a9" font-weight="700">ILWIRSPORTS.APP</text>
   </g>
 </svg>`;
-        return new Response(svg, {
-          headers: {
-            "content-type": "image/svg+xml; charset=utf-8",
-            "cache-control": "public, max-age=600, s-maxage=1800",
-          },
-        });
-      },
+        }, { cacheControl: "public, max-age=600, s-maxage=1800" }),
     },
   },
 });
