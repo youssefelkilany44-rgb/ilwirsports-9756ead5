@@ -119,6 +119,8 @@ function SettingsPage() {
           <SettingsRow icon={FileText} label={t("settings.row.terms")} to="/terms" />
         </SettingsGroup>
 
+        <ResetAllSettings />
+
         {/* Sign out */}
         <button
           type="button"
