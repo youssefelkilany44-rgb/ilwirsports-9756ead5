@@ -110,6 +110,7 @@ import { Route as AdminStorePreviewIndexRouteImport } from './routes/admin.store
 import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
+import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api/public/hooks/session-reminders'
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
@@ -632,6 +633,12 @@ const ApiPublicWebhooksHitpayRoute = ApiPublicWebhooksHitpayRouteImport.update({
   path: '/api/public/webhooks/hitpay',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksSessionRemindersRoute =
+  ApiPublicHooksSessionRemindersRouteImport.update({
+    id: '/api/public/hooks/session-reminders',
+    path: '/api/public/hooks/session-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksLockStaleChatsRoute =
   ApiPublicHooksLockStaleChatsRouteImport.update({
     id: '/api/public/hooks/lock-stale-chats',
@@ -789,6 +796,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
+  '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
@@ -899,6 +907,7 @@ export interface FileRoutesByTo {
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
+  '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
@@ -1013,6 +1022,7 @@ export interface FileRoutesById {
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
+  '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
@@ -1127,6 +1137,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/lock-stale-chats'
+    | '/api/public/hooks/session-reminders'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/queue/process'
     | '/tournaments/$tournamentId/matches/$matchId'
@@ -1237,6 +1248,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/lock-stale-chats'
+    | '/api/public/hooks/session-reminders'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/queue/process'
     | '/tournaments/$tournamentId/matches/$matchId'
@@ -1350,6 +1362,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/lock-stale-chats'
+    | '/api/public/hooks/session-reminders'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/queue/process'
     | '/tournaments/$tournamentId/matches/$matchId'
@@ -1414,6 +1427,7 @@ export interface RootRouteChildren {
   SessionsSessionIdScanRoute: typeof SessionsSessionIdScanRoute
   SessionsSessionIdSettingsRoute: typeof SessionsSessionIdSettingsRoute
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
+  ApiPublicHooksSessionRemindersRoute: typeof ApiPublicHooksSessionRemindersRoute
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
   LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
   ApiPublicOgInviteCodeRoute: typeof ApiPublicOgInviteCodeRoute
@@ -2132,6 +2146,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksHitpayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/session-reminders': {
+      id: '/api/public/hooks/session-reminders'
+      path: '/api/public/hooks/session-reminders'
+      fullPath: '/api/public/hooks/session-reminders'
+      preLoaderRoute: typeof ApiPublicHooksSessionRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/lock-stale-chats': {
       id: '/api/public/hooks/lock-stale-chats'
       path: '/api/public/hooks/lock-stale-chats'
@@ -2451,6 +2472,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsSessionIdScanRoute: SessionsSessionIdScanRoute,
   SessionsSessionIdSettingsRoute: SessionsSessionIdSettingsRoute,
   ApiPublicHooksLockStaleChatsRoute: ApiPublicHooksLockStaleChatsRoute,
+  ApiPublicHooksSessionRemindersRoute: ApiPublicHooksSessionRemindersRoute,
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
   LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
   ApiPublicOgInviteCodeRoute: ApiPublicOgInviteCodeRoute,
@@ -2462,13 +2484,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
