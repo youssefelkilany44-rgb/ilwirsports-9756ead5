@@ -796,50 +796,65 @@ export type Database = {
       gallery_albums: {
         Row: {
           album_type: string
+          archived_at: string | null
           club_id: string | null
           cover_seed: string | null
           cover_url: string | null
           created_at: string
           created_by: string
+          deleted_at: string | null
           description: string | null
+          hidden_at: string | null
           id: string
           is_public: boolean
+          purge_after: string | null
           session_id: string | null
           sponsor_id: string | null
           sport: string | null
           title: string
+          updated_at: string
           visibility: Database["public"]["Enums"]["album_visibility"]
         }
         Insert: {
           album_type?: string
+          archived_at?: string | null
           club_id?: string | null
           cover_seed?: string | null
           cover_url?: string | null
           created_at?: string
           created_by: string
+          deleted_at?: string | null
           description?: string | null
+          hidden_at?: string | null
           id?: string
           is_public?: boolean
+          purge_after?: string | null
           session_id?: string | null
           sponsor_id?: string | null
           sport?: string | null
           title: string
+          updated_at?: string
           visibility?: Database["public"]["Enums"]["album_visibility"]
         }
         Update: {
           album_type?: string
+          archived_at?: string | null
           club_id?: string | null
           cover_seed?: string | null
           cover_url?: string | null
           created_at?: string
           created_by?: string
+          deleted_at?: string | null
           description?: string | null
+          hidden_at?: string | null
           id?: string
           is_public?: boolean
+          purge_after?: string | null
           session_id?: string | null
           sponsor_id?: string | null
           sport?: string | null
           title?: string
+          updated_at?: string
           visibility?: Database["public"]["Enums"]["album_visibility"]
         }
         Relationships: [
@@ -4567,6 +4582,7 @@ export type Database = {
       }
       process_scheduled_store_publishes: { Args: never; Returns: undefined }
       process_session_chat_archives: { Args: never; Returns: Json }
+      purge_expired_albums: { Args: never; Returns: number }
       record_player_share: {
         Args: {
           _caption?: string
@@ -4595,6 +4611,7 @@ export type Database = {
         }
         Returns: string
       }
+      restore_album: { Args: { _album_id: string }; Returns: undefined }
       revoke_session_mvp: { Args: { _award_id: string }; Returns: boolean }
       rollback_store_version: { Args: { _version_id: string }; Returns: Json }
       send_weekly_plan_reminders: { Args: never; Returns: undefined }
@@ -4602,6 +4619,7 @@ export type Database = {
         Args: { _session_id: string }
         Returns: string
       }
+      soft_delete_album: { Args: { _album_id: string }; Returns: undefined }
       suggest_mvp_candidates: {
         Args: { _session_id: string }
         Returns: {
@@ -4628,7 +4646,15 @@ export type Database = {
       }
     }
     Enums: {
-      album_visibility: "private" | "session_only" | "club_only" | "public"
+      album_visibility:
+        | "private"
+        | "session_only"
+        | "club_only"
+        | "public"
+        | "followers_only"
+        | "invite_only"
+        | "link_access"
+        | "premium_only"
       app_role:
         | "admin"
         | "moderator"
@@ -4861,7 +4887,16 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      album_visibility: ["private", "session_only", "club_only", "public"],
+      album_visibility: [
+        "private",
+        "session_only",
+        "club_only",
+        "public",
+        "followers_only",
+        "invite_only",
+        "link_access",
+        "premium_only",
+      ],
       app_role: [
         "admin",
         "moderator",

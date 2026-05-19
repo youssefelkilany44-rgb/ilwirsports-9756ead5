@@ -45,6 +45,9 @@ import { validateMedia, formatDuration, type MediaMeta } from "@/lib/media-valid
 
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
+import { supabase } from "@/integrations/supabase/client";
+import { AlbumManageMenu } from "@/components/gallery/AlbumManageMenu";
+
 
 export const Route = createFileRoute("/gallery")({
   validateSearch: (
@@ -294,11 +297,14 @@ function GalleryIndex() {
                   });
                   nav({ to: "/gallery/$albumId", params: { albumId: a.id } });
                 }}
+                onChanged={(patch) => setAlbums((prev) => prev?.map((x) => x.id === a.id ? { ...x, ...patch } : x) ?? prev)}
+                onDeleted={() => setAlbums((prev) => prev?.filter((x) => x.id !== a.id) ?? prev)}
                 delay={i * 0.04}
               />
             ))}
           </div>
         )}
+
       </div>
 
       {open && (
@@ -319,14 +325,22 @@ function GalleryIndex() {
 function AlbumCard({
   album,
   onClick,
+  onChanged,
+  onDeleted,
   delay,
 }: {
   album: Album;
   onClick: () => void;
+  onChanged?: (patch: Partial<Album>) => void;
+  onDeleted?: () => void;
   delay: number;
 }) {
+  const [me, setMe] = useState<string | null>(null);
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null)); }, []);
+  const isOwner = !!me && me === album.created_by;
   const cat = CATEGORIES.find((c) => c.key === album.album_type);
   const Icon = cat?.icon ?? Sparkles;
+
   return (
     <motion.button
       initial={{ opacity: 0, y: 12 }}
@@ -397,9 +411,23 @@ function AlbumCard({
           <Icon className="h-2.5 w-2.5" />
           {cat?.label ?? album.album_type}
         </span>
-        <span className="grid h-6 w-6 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-md">
-          {album.is_public ? <Globe2 className="h-3 w-3" /> : <Lock className="h-3 w-3 text-amber-300" />}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="grid h-6 w-6 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-md">
+            {album.is_public ? <Globe2 className="h-3 w-3" /> : <Lock className="h-3 w-3 text-amber-300" />}
+          </span>
+          {isOwner && (
+            <span onClick={(e) => e.stopPropagation()}>
+              <AlbumManageMenu
+                album={album}
+                isOwner={isOwner}
+                variant="inline"
+                onChanged={(patch) => onChanged?.(patch)}
+                onDeleted={() => onDeleted?.()}
+              />
+            </span>
+          )}
+        </div>
+
       </div>
 
       {album.cover_url && (
@@ -504,7 +532,7 @@ function PremiumEmptyState({ onCreate }: { onCreate: () => void }) {
   );
 }
 
-type Visibility = "private" | "session_only" | "club_only" | "public";
+type Visibility = AlbumVisibility;
 
 const TYPE_TAGLINE: Record<AlbumType, string> = {
   session: "Relive the energy.",
@@ -516,27 +544,16 @@ const TYPE_TAGLINE: Record<AlbumType, string> = {
 };
 
 const VIS_COPY: Record<Visibility, { label: string; help: string; icon: React.ElementType }> = {
-  private: {
-    label: "Private vault",
-    help: "Stored privately in your personal vault.",
-    icon: Lock,
-  },
-  session_only: {
-    label: "Session only",
-    help: "Only players from this session can relive this memory.",
-    icon: Calendar,
-  },
-  club_only: {
-    label: "Club only",
-    help: "Visible only inside your club brotherhood.",
-    icon: Users,
-  },
-  public: {
-    label: "Public",
-    help: "Shared with the whole ILWIR community.",
-    icon: Globe2,
-  },
+  private: { label: "Private vault", help: "Stored privately in your personal vault.", icon: Lock },
+  session_only: { label: "Session only", help: "Only players from this session can relive this memory.", icon: Calendar },
+  club_only: { label: "Club only", help: "Visible only inside your club brotherhood.", icon: Users },
+  public: { label: "Public", help: "Shared with the whole ILWIR community.", icon: Globe2 },
+  followers_only: { label: "Followers only", help: "Visible to people who follow you.", icon: Users },
+  invite_only: { label: "Invite only", help: "Only people you invite by link can view.", icon: Lock },
+  link_access: { label: "Anyone with the link", help: "Unlisted — only accessible via direct link.", icon: Globe2 },
+  premium_only: { label: "Premium members", help: "Reserved for ILWIR premium members.", icon: Sparkles },
 };
+
 
 function CreateAlbumSheet({
   suggestion,

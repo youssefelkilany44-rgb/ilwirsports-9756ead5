@@ -13,7 +13,15 @@ export type AlbumType =
   | "achievement"
   | "deen";
 
-export type AlbumVisibility = "private" | "session_only" | "club_only" | "public";
+export type AlbumVisibility =
+  | "private"
+  | "session_only"
+  | "club_only"
+  | "public"
+  | "followers_only"
+  | "invite_only"
+  | "link_access"
+  | "premium_only";
 
 export type Album = {
   id: string;
@@ -30,8 +38,13 @@ export type Album = {
   cover_seed: string | null;
   created_by: string;
   created_at: string;
+  archived_at?: string | null;
+  hidden_at?: string | null;
+  deleted_at?: string | null;
+  purge_after?: string | null;
   item_count?: number;
 };
+
 
 
 export type GalleryItem = {
@@ -63,11 +76,15 @@ export async function listAlbums(): Promise<Album[]> {
   const { data, error } = await supabase
     .from("gallery_albums")
     .select("*")
+    .is("deleted_at", null)
+    .is("archived_at", null)
+    .is("hidden_at", null)
     .order("created_at", { ascending: false })
     .limit(100);
   if (error) throw new Error(error.message);
   return (data ?? []) as Album[];
 }
+
 
 export async function getAlbum(id: string): Promise<Album> {
   const { data, error } = await supabase
@@ -169,9 +186,102 @@ export async function clearAlbumCover(albumId: string): Promise<void> {
 
 
 export async function deleteAlbum(id: string) {
+  // Hard delete — kept for admin paths. Prefer softDeleteAlbum for users.
   const { error } = await supabase.from("gallery_albums").delete().eq("id", id);
   if (error) throw new Error(error.message);
 }
+
+export async function softDeleteAlbum(id: string) {
+  const { error } = await supabase.rpc("soft_delete_album", { _album_id: id });
+  if (error) throw new Error(error.message);
+}
+
+export async function restoreAlbum(id: string) {
+  const { error } = await supabase.rpc("restore_album", { _album_id: id });
+  if (error) throw new Error(error.message);
+}
+
+export async function updateAlbum(
+  id: string,
+  patch: Partial<Pick<Album, "title" | "description" | "sport" | "album_type">>,
+): Promise<void> {
+  const next: {
+    title?: string;
+    description?: string | null;
+    sport?: string | null;
+    album_type?: AlbumType;
+  } = {};
+  if (patch.title !== undefined) next.title = patch.title.trim().slice(0, 80);
+  if (patch.description !== undefined)
+    next.description = patch.description?.trim().slice(0, 500) ?? null;
+  if (patch.sport !== undefined)
+    next.sport = patch.sport?.trim().toLowerCase().slice(0, 32) || null;
+  if (patch.album_type !== undefined) next.album_type = patch.album_type;
+  if (Object.keys(next).length === 0) return;
+  const { error } = await supabase.from("gallery_albums").update(next).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+
+export async function setAlbumVisibility(id: string, visibility: AlbumVisibility): Promise<void> {
+  const { error } = await supabase
+    .from("gallery_albums")
+    .update({ visibility, is_public: visibility === "public" })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function archiveAlbum(id: string, archived: boolean): Promise<void> {
+  const { error } = await supabase
+    .from("gallery_albums")
+    .update({ archived_at: archived ? new Date().toISOString() : null })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function hideAlbum(id: string, hidden: boolean): Promise<void> {
+  const { error } = await supabase
+    .from("gallery_albums")
+    .update({ hidden_at: hidden ? new Date().toISOString() : null })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export type AlbumLifecycleScope = "active" | "archived" | "hidden" | "deleted";
+
+export async function listAlbumsByScope(scope: AlbumLifecycleScope): Promise<Album[]> {
+  const { data: u } = await supabase.auth.getUser();
+  const userId = u.user?.id;
+  if (!userId) return [];
+  let q = supabase
+    .from("gallery_albums")
+    .select("*")
+    .eq("created_by", userId)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (scope === "active") {
+    q = q.is("archived_at", null).is("hidden_at", null).is("deleted_at", null);
+  } else if (scope === "archived") {
+    q = q.not("archived_at", "is", null).is("deleted_at", null);
+  } else if (scope === "hidden") {
+    q = q.not("hidden_at", "is", null).is("deleted_at", null);
+  } else if (scope === "deleted") {
+    q = q.not("deleted_at", "is", null);
+  }
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Album[];
+}
+
+export async function getAlbumMediaCount(albumId: string): Promise<number> {
+  const { count, error } = await supabase
+    .from("gallery_items")
+    .select("id", { count: "exact", head: true })
+    .eq("album_id", albumId);
+  if (error) return 0;
+  return count ?? 0;
+}
+
 
 export type LinkOption = { id: string; label: string; sport?: string | null };
 
