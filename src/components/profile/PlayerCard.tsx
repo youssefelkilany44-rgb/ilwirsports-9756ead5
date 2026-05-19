@@ -138,15 +138,6 @@ export function PlayerCard({
             style={{ background: "oklch(0.78 0.13 80 / 0.35)" }}
           />
 
-          {/* ILWIR watermark */}
-          <img
-            src={logoUrl}
-            alt=""
-            aria-hidden
-            className="pointer-events-none absolute right-3 top-3 h-9 w-9 opacity-90"
-            style={{ filter: "drop-shadow(0 0 8px oklch(0.78 0.17 156 / 0.6))" }}
-          />
-
           {/* header row */}
           <div className="relative flex items-start gap-4">
             <div
@@ -182,19 +173,22 @@ export function PlayerCard({
                   <Sparkles className="mr-1 inline h-3 w-3" />
                   Player Card
                 </p>
-                <span
-                  className="ml-auto flex items-center gap-1.5 rounded-full border border-border/50 bg-background/50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.22em]"
-                  style={{ color: liveDot.color }}
-                >
-                  <motion.span
-                    className="block h-1.5 w-1.5 rounded-full"
-                    style={{ background: liveDot.color, boxShadow: `0 0 8px ${liveDot.color}` }}
-                    animate={live === "live" || live === "upcoming" ? { opacity: [1, 0.4, 1] } : undefined}
-                    transition={{ duration: 1.4, repeat: Infinity }}
-                  />
-                  {liveDot.label}
-                </span>
+                {liveDot && (
+                  <span
+                    className="ml-auto flex items-center gap-1.5 rounded-full border border-border/50 bg-background/50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.22em]"
+                    style={{ color: liveDot.color }}
+                  >
+                    <motion.span
+                      className="block h-1.5 w-1.5 rounded-full"
+                      style={{ background: liveDot.color, boxShadow: `0 0 8px ${liveDot.color}` }}
+                      animate={{ opacity: [1, 0.4, 1] }}
+                      transition={{ duration: 1.4, repeat: Infinity }}
+                    />
+                    {liveDot.label}
+                  </span>
+                )}
               </div>
+
               <h3 className="mt-1 flex items-center gap-1.5 truncate font-display text-xl font-black leading-tight text-pearl">
                 <span className="truncate">{name}</span>
                 {verified && (
