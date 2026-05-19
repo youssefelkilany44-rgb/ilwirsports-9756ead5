@@ -22,7 +22,7 @@ function AccountSettingsPage() {
       groupIcon={User}
       basePath="/settings/account"
       rows={[
-        { icon: User, labelKey: "settings.row.editProfile", to: "/onboarding" as any },
+        { icon: User, labelKey: "settings.row.editProfile", to: "/profile" as any },
         { icon: KeyRound, labelKey: "settings.row.changePassword", to: "/settings/account/change-password" as any },
         { icon: MonitorSmartphone, labelKey: "settings.row.sessions", to: "/settings/account/sessions" as any },
         { icon: Link2, labelKey: "settings.row.connected", to: "/settings/account/connections" as any },
