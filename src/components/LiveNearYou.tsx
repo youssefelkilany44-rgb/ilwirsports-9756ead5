@@ -169,6 +169,7 @@ export function LiveNearYou({
   const lng = useGeoStore((s) => s.lng);
   const area = useGeoStore((s) => s.area);
   const storeStatus = useGeoStore((s) => s.status);
+  const confidence = useGeoStore((s) => s.confidence);
   const status = locationStatus ?? storeStatus;
 
   // Quantize coords to a ~1km grid so tiny GPS drift doesn't churn the list.
