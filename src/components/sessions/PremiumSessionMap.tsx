@@ -684,9 +684,9 @@ export function PremiumSessionMap(props: Props) {
       });
       if (res?.sent && res.sent > 0) {
         toast.success(`Weather alert sent to ${res.sent} player${res.sent === 1 ? "" : "s"}.`);
-      } else if (res?.skipped === "cooldown") {
-        toast("Same alert was already sent recently.", {
-          description: "We won't repeat it within 30 minutes.",
+      } else if (res?.skipped === "filtered") {
+        toast("Alert filtered for some players.", {
+          description: "Quiet hours, cooldowns, or notification preferences applied.",
         });
       } else {
         toast("No one to notify yet.");

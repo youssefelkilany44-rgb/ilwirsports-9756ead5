@@ -48,21 +48,8 @@ export const notifyOutdoorWeatherRisk = createServerFn({ method: "POST" })
       return { sent: 0, skipped: "tone_not_actionable" as const };
     }
 
-    // Dedup: skip if we already sent the same tone for this session recently.
-    const cooldownSince = new Date(
-      Date.now() - DEDUPE_MINUTES * 60_000,
-    ).toISOString();
-    const dedupKey = `weather:${data.sessionId}:${data.tone}`;
-    const { data: recent } = await supabaseAdmin
-      .from("notifications")
-      .select("id")
-      .eq("type", "weather_alert")
-      .ilike("title", `${dedupKey}%`)
-      .gte("created_at", cooldownSince)
-      .limit(1);
-    if ((recent ?? []).length > 0) {
-      return { sent: 0, skipped: "cooldown" as const };
-    }
+    // Dedupe is enforced per-recipient by `enqueue_notification` via dedupKey.
+
 
     // Resolve recipients: host + every joined / active participant.
     const { data: parts } = await supabaseAdmin
@@ -82,19 +69,19 @@ export const notifyOutdoorWeatherRisk = createServerFn({ method: "POST" })
     const titleVisible =
       data.tone === "storm" ? `⚡ Weather alert · ${session.title}` : `🌧 Weather note · ${session.title}`;
 
-    const inserts = Array.from(recipients).map((uid) => ({
-      user_id: uid,
+    // Route through the central notification dispatcher so quiet hours,
+    // fatigue caps, and dedupe apply per recipient.
+    const { enqueueMany } = await import("@/lib/notify.server");
+    const result = await enqueueMany(Array.from(recipients), {
+      category: "weather",
       type: "weather_alert",
-      // Prepend dedup key so the ilike check above can find it on re-send.
-      title: `${dedupKey} · ${titleVisible}`,
+      title: titleVisible,
       body: data.message,
       link: `/sessions/${data.sessionId}`,
-    }));
+      dedupKey: `${data.sessionId}:${data.tone}`,
+      priority: data.tone === "storm" ? 9 : 7,
+      metadata: { tone: data.tone, badge: data.badge },
+    });
 
-    const { error: insErr } = await supabaseAdmin
-      .from("notifications")
-      .insert(inserts);
-    if (insErr) throw new Error(insErr.message);
-
-    return { sent: inserts.length, skipped: null };
+    return { sent: result.sent, skipped: result.skipped === 0 ? null : ("filtered" as const) };
   });
