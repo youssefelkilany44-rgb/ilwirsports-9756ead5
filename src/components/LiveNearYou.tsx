@@ -641,11 +641,8 @@ export function LiveNearYou({
         />
         <Stat
           icon={<Users className="h-3 w-3" />}
-          label={
-            progressive.tonight.expanded
-              ? `Tonight · ${progressive.tonight.radiusKm} km`
-              : "Tonight"
-          }
+          label={progressive.tonight.expanded ? "Expanded nearby" : "Tonight"}
+          subLabel={progressive.tonight.expanded ? `${progressive.tonight.radiusKm} km` : undefined}
           value={tonightN}
           tone="gold"
           pulse={progressive.tonight.count > 0}
@@ -653,11 +650,8 @@ export function LiveNearYou({
         />
         <Stat
           icon={<Sparkles className="h-3 w-3" />}
-          label={
-            progressive.week.expanded
-              ? `This week · ${progressive.week.radiusKm} km`
-              : "This week"
-          }
+          label={progressive.week.expanded ? "Broader discovery" : "This week"}
+          subLabel={progressive.week.expanded ? `${progressive.week.radiusKm} km` : undefined}
           value={weekN}
           tone="emerald"
           pulse={progressive.week.count > 0}
@@ -670,7 +664,7 @@ export function LiveNearYou({
         <div className="relative mt-3 rounded-2xl border border-emerald-core/25 bg-onyx/40 p-3">
           <p className="font-display text-[13px] font-semibold text-pearl">
             {geo
-              ? `Your area is waiting for energy — be the first to host within ${radiusKm} km.`
+              ? `Be the first to spark momentum within ${radiusKm} km — the network is listening.`
               : status === "denied" || status === "unavailable"
                 ? "Turn on location to light up the athlete network around you."
                 : "Live athlete activity updates in real time."}
@@ -682,6 +676,24 @@ export function LiveNearYou({
       <p className="relative mt-3 text-[12px] leading-snug text-mist">{insight}</p>
 
       <div className="relative mt-3 flex flex-wrap items-center gap-1.5">
+        {/* Live discovery state pill — premium AI confidence signal */}
+        <motion.span
+          initial={reduced ? false : { opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          className={
+            "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] " +
+            discoveryState.cls
+          }
+        >
+          <span className="relative inline-flex h-1.5 w-1.5">
+            {!reduced && (
+              <span className={`absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping ${discoveryState.dot}`} />
+            )}
+            <span className={`relative inline-flex h-1.5 w-1.5 rounded-full ${discoveryState.dot}`} />
+          </span>
+          {discoveryState.label}
+        </motion.span>
         <span className="flex items-center gap-1 text-[10px] uppercase tracking-[0.18em] text-mist">
           <MapPin className="h-3 w-3" /> {cityLabel}
         </span>
