@@ -158,8 +158,10 @@ export function PersonalMotivation({
         <button
           type="button"
           onClick={handleReroll}
+          onKeyDown={handleRerollKey}
           disabled={showSkeleton || isFetching || routing}
           aria-label="Re-roll motivational line"
+          aria-busy={isFetching || undefined}
           title="Generate a new AI motivational line"
           className={cn(
             "relative z-20 ml-1 inline-flex h-9 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border border-border/70 bg-onyx/60 px-2.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition",
@@ -167,7 +169,7 @@ export function PersonalMotivation({
             "disabled:cursor-not-allowed disabled:opacity-60",
           )}
         >
-          <RefreshCw className={cn("h-3 w-3", isFetching && !reduced && "animate-spin")} />
+          <RefreshCw aria-hidden className={cn("h-3 w-3", isFetching && !reduced && "animate-spin")} />
         </button>
       </div>
 
