@@ -130,10 +130,16 @@ function LoginPage() {
   }, [cooldown]);
 
   const signInGoogle = async () => {
-    if (tab === "signup" && !agreed) {
-      return toast.error("Please accept the Terms & Privacy Policy to continue.");
+    if (tab === "signup" && !allAgreed(consents)) {
+      return toast.error("Please accept all three agreements to continue.");
     }
     setBusy(true);
+    track("signup.consent_accepted_oauth", {
+      provider: "google",
+      terms_version: CURRENT_TERMS_VERSION,
+      privacy_version: CURRENT_PRIVACY_VERSION,
+      guidelines_version: CURRENT_GUIDELINES_VERSION,
+    });
     const result = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: window.location.origin,
     });
