@@ -278,6 +278,56 @@ export function LiveNearYou({
     };
   }, [queryClient]);
 
+  // Analytics: discovery latency + GPS confidence accuracy.
+  // Tracks how often cached vs precise location drives the nearby list.
+  const lastUpdated = useGeoStore((s) => s.lastUpdated);
+  const ttffMs = useGeoStore((s) => s.ttffMs);
+  const reportedConfidenceRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!geo) return;
+    const key = `${confidence}::${stableLat}::${stableLng}::${facts.nearby}`;
+    if (reportedConfidenceRef.current === key) return;
+    reportedConfidenceRef.current = key;
+    track("discovery.nearby_rendered", {
+      confidence,
+      from_cache: confidence === "cached",
+      nearby_count: facts.nearby,
+      tonight_count: progressive.tonight.count,
+      week_count: progressive.week.count,
+      radius_km: radiusKm,
+      tonight_expanded_to_km: progressive.tonight.expanded ? progressive.tonight.radiusKm : null,
+      week_expanded_to_km: progressive.week.expanded ? progressive.week.radiusKm : null,
+      ttff_ms: ttffMs,
+      gps_age_ms: lastUpdated ? Date.now() - lastUpdated : null,
+      __dedupe_key: `${confidence}::${radiusKm}`,
+      __dedupe_ms: 4000,
+    });
+  }, [
+    confidence,
+    geo,
+    stableLat,
+    stableLng,
+    facts.nearby,
+    progressive.tonight.count,
+    progressive.tonight.expanded,
+    progressive.tonight.radiusKm,
+    progressive.week.count,
+    progressive.week.expanded,
+    progressive.week.radiusKm,
+    radiusKm,
+    ttffMs,
+    lastUpdated,
+  ]);
+
+  // GPS diagnostics panel (opened from badge tap).
+  const [diagOpen, setDiagOpen] = React.useState(false);
+  function openDiag(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    track("discovery.gps_diag_opened", { confidence, status });
+    setDiagOpen(true);
+  }
+
 
 
   if (loading) {
