@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Settings, Award, BarChart3, Image as ImageIcon, ChevronRight, LogOut,
   Flame, Trophy, Users, Sparkles, Crown, Zap, Calendar, Target,
@@ -988,10 +988,57 @@ function PlanColumn({
 }
 
 
+type FeedItem = {
+  id: string;
+  reason: string;
+  amount: number;
+  created_at: string;
+  metadata?: { title?: string } | null;
+};
+type FeedRow =
+  | { kind: "single"; item: FeedItem }
+  | { kind: "group"; reason: string; items: FeedItem[]; total: number; latest: string };
+
+const PREVIEW_COUNT = 5;
+const GROUP_WINDOW_MS = 1000 * 60 * 60 * 24; // group same-reason items within 24h
+
+function groupFeed(items: FeedItem[]): FeedRow[] {
+  const rows: FeedRow[] = [];
+  for (const it of items) {
+    const last = rows[rows.length - 1];
+    if (
+      last &&
+      ((last.kind === "single" && last.item.reason === it.reason &&
+        Math.abs(new Date(last.item.created_at).getTime() - new Date(it.created_at).getTime()) < GROUP_WINDOW_MS) ||
+        (last.kind === "group" && last.reason === it.reason &&
+          Math.abs(new Date(last.latest).getTime() - new Date(it.created_at).getTime()) < GROUP_WINDOW_MS))
+    ) {
+      if (last.kind === "single") {
+        rows[rows.length - 1] = {
+          kind: "group",
+          reason: it.reason,
+          items: [last.item, it],
+          total: last.item.amount + it.amount,
+          latest: last.item.created_at,
+        };
+      } else {
+        last.items.push(it);
+        last.total += it.amount;
+      }
+    } else {
+      rows.push({ kind: "single", item: it });
+    }
+  }
+  return rows;
+}
+
 function XpActivityFeed() {
   const { user } = useAuth();
+  const reduced = useReducedMotion();
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState<"newest" | "oldest">("newest");
+  const [expanded, setExpanded] = useState(false);
+  const [compact, setCompact] = useState(true);
   const fn = useServerFn(getXpFeedPage);
   const reasons = FEED_FILTERS.find((x) => x.key === filter)?.reasons ?? [];
 
@@ -1005,37 +1052,60 @@ function XpActivityFeed() {
     staleTime: 15_000,
   });
 
-  const items = useMemo(
+  const items: FeedItem[] = useMemo(
     () => (data?.pages ?? []).flatMap((p: any) => p.items ?? []),
     [data],
   );
 
+  const rows = useMemo(() => groupFeed(items), [items]);
+  const preview = rows.slice(0, clampLen(PREVIEW_COUNT, rows.length));
+  const overflowCount = Math.max(0, items.length - PREVIEW_COUNT);
+
+  // Lazy load only when expanded
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = sentinelRef.current;
-    if (!el || !hasNextPage) return;
+    if (!el || !hasNextPage || !expanded) return;
     const io = new IntersectionObserver((entries) => {
       if (entries[0].isIntersecting && !isFetchingNextPage) fetchNextPage();
     }, { rootMargin: "200px" });
     io.observe(el);
     return () => io.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, expanded]);
+
+  const totalLabel = `${items.length}${hasNextPage ? "+" : ""} ${items.length === 1 ? "Activity" : "Activities"}`;
 
   return (
     <>
       <div className="mt-6 flex items-end justify-between gap-3 px-5">
-        <div>
-          <h2 className="font-display text-lg font-bold text-pearl">XP Activity</h2>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h2 className="font-display text-lg font-bold text-pearl">XP Activity</h2>
+            <span className="rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-glow">
+              {totalLabel}
+            </span>
+          </div>
           <p className="text-[12px] text-mist">Every action that built your identity.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setSort((s) => (s === "newest" ? "oldest" : "newest"))}
-          className="flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist hover:text-pearl"
-          aria-label="Toggle sort"
-        >
-          <ArrowUpDown className="h-3 w-3" /> {sort}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setCompact((c) => !c)}
+            className="rounded-full border border-border bg-card/60 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist hover:text-pearl"
+            aria-label="Toggle compact"
+            aria-pressed={compact}
+          >
+            {compact ? "Compact" : "Cozy"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSort((s) => (s === "newest" ? "oldest" : "newest"))}
+            className="flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist hover:text-pearl"
+            aria-label="Toggle sort"
+          >
+            <ArrowUpDown className="h-3 w-3" /> {sort}
+          </button>
+        </div>
       </div>
 
       <div className="mt-3 flex gap-2 overflow-x-auto px-5 pb-1">
@@ -1043,7 +1113,7 @@ function XpActivityFeed() {
           <button
             key={f.key}
             type="button"
-            onClick={() => setFilter(f.key)}
+            onClick={() => { setFilter(f.key); setExpanded(false); }}
             className={cn(
               "shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] transition",
               filter === f.key
@@ -1060,61 +1130,122 @@ function XpActivityFeed() {
         {isLoading && (
           <div className="px-5 py-6 text-center text-[12px] text-mist">Loading…</div>
         )}
-        {!isLoading && items.length === 0 && (
+        {!isLoading && rows.length === 0 && (
           <div className="px-5 py-6 text-center text-[12px] text-mist">No XP yet for this filter.</div>
         )}
+
         <ul className="divide-y divide-border/60">
-          {items.map((e: any) => {
-            const meta = REASON_META[e.reason] ?? REASON_META.manual;
-            const Icon = meta.icon;
-            const subtitle = e.metadata?.title as string | undefined;
-            return (
-              <li key={e.id} className="flex items-center gap-3 px-4 py-3">
-                <div className={cn(
-                  "grid h-9 w-9 place-items-center rounded-xl",
-                  meta.tone === "gold" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
-                )}>
-                  <Icon className="h-4 w-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="truncate font-display text-sm font-semibold text-pearl">{meta.label}</p>
-                  <p className="truncate text-[11px] text-mist">
-                    {subtitle ? <span className="text-pearl/70">{subtitle} · </span> : null}
-                    {timeAgo(e.created_at)}
-                  </p>
-                </div>
-                <p className={cn(
-                  "font-mono text-sm font-bold",
-                  e.amount >= 0 ? "text-emerald-glow" : "text-destructive",
-                )}>
-                  {e.amount >= 0 ? "+" : ""}{e.amount} XP
-                </p>
-              </li>
-            );
-          })}
+          {preview.map((row, i) => (
+            <FeedRowItem key={rowKey(row, i)} row={row} compact={compact} />
+          ))}
         </ul>
-        <div ref={sentinelRef} />
-        {hasNextPage && (
-          <div className="flex items-center justify-center px-4 py-4">
-            {isFetchingNextPage ? (
-              <Loader2 className="h-4 w-4 animate-spin text-mist" />
-            ) : (
-              <button
-                onClick={() => fetchNextPage()}
-                className="rounded-full border border-border bg-card/60 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist hover:text-pearl"
-              >
-                Load more
-              </button>
-            )}
+
+        <AnimatePresence initial={false}>
+          {expanded && rows.length > PREVIEW_COUNT && (
+            <motion.div
+              key="more"
+              initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+              animate={reduced ? { opacity: 1 } : { height: "auto", opacity: 1 }}
+              exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 220, damping: 28 }}
+              className="overflow-hidden"
+            >
+              <ul className="divide-y divide-border/60 border-t border-border/60">
+                {rows.slice(PREVIEW_COUNT).map((row, i) => (
+                  <FeedRowItem key={rowKey(row, i + PREVIEW_COUNT)} row={row} compact={compact} />
+                ))}
+              </ul>
+              <div ref={sentinelRef} />
+              {isFetchingNextPage && (
+                <div className="flex items-center justify-center px-4 py-3">
+                  <Loader2 className="h-4 w-4 animate-spin text-mist" />
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {(rows.length > PREVIEW_COUNT || hasNextPage) && (
+          <div className="flex items-center justify-center border-t border-border/60 px-4 py-3">
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="rounded-full border border-emerald-glow/40 bg-emerald-core/10 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow transition hover:bg-emerald-core/20"
+            >
+              {expanded
+                ? "Collapse"
+                : `Show more${overflowCount > 0 ? ` · ${overflowCount}${hasNextPage ? "+" : ""}` : ""}`}
+            </button>
           </div>
-        )}
-        {!hasNextPage && items.length > 0 && (
-          <div className="px-4 py-3 text-center text-[10px] uppercase tracking-[0.22em] text-mist/60">End of feed</div>
         )}
       </section>
     </>
   );
 }
+
+function clampLen(n: number, len: number) { return Math.min(n, len); }
+
+function rowKey(row: FeedRow, i: number) {
+  return row.kind === "single" ? row.item.id : `g-${row.reason}-${row.latest}-${i}`;
+}
+
+function FeedRowItem({ row, compact }: { row: FeedRow; compact: boolean }) {
+  const reason = row.kind === "single" ? row.item.reason : row.reason;
+  const meta = REASON_META[reason] ?? REASON_META.manual;
+  const Icon = meta.icon;
+  const amount = row.kind === "single" ? row.item.amount : row.total;
+  const when = row.kind === "single" ? row.item.created_at : row.latest;
+  const subtitle = row.kind === "single" ? row.item.metadata?.title : undefined;
+  const count = row.kind === "group" ? row.items.length : 0;
+  const pad = compact ? "px-4 py-2" : "px-4 py-3";
+  const iconSize = compact ? "h-8 w-8" : "h-9 w-9";
+
+  return (
+    <motion.li
+      layout
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18 }}
+      className={cn("flex items-center gap-3", pad)}
+    >
+      <div className={cn(
+        "grid place-items-center rounded-xl",
+        iconSize,
+        meta.tone === "gold" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
+      )}>
+        <Icon className="h-4 w-4" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="truncate font-display text-sm font-semibold text-pearl">
+          {count > 1 ? `${pluralLabel(meta.label)} ×${count}` : meta.label}
+        </p>
+        <p className="truncate text-[11px] text-mist">
+          {subtitle && count <= 1 ? <span className="text-pearl/70">{subtitle} · </span> : null}
+          {timeAgo(when)}
+        </p>
+      </div>
+      <p className={cn(
+        "font-mono text-sm font-bold tabular-nums",
+        amount >= 0 ? "text-emerald-glow" : "text-destructive",
+      )}>
+        {amount >= 0 ? "+" : ""}{amount} XP
+      </p>
+    </motion.li>
+  );
+}
+
+function pluralLabel(label: string) {
+  // crude pluralization for grouped row titles
+  if (/done$/i.test(label)) return label.replace(/done$/i, "completed");
+  if (/joined a session$/i.test(label)) return "Sessions joined";
+  if (/hosted a session$/i.test(label)) return "Sessions hosted";
+  if (/attended bonus$/i.test(label)) return "Attendance bonuses";
+  if (/prayer logged$/i.test(label)) return "Prayers logged";
+  if (/streak bonus$/i.test(label)) return "Streak bonuses";
+  if (/match mvp$/i.test(label)) return "MVP awards";
+  return label;
+}
+
 
 function ReminderSettingsCard({ profile }: { profile: any }) {
   const { user } = useAuth();
