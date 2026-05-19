@@ -292,6 +292,11 @@ function NotificationsSettingsPage() {
             );
           })}
         </SettingsGroup>
+
+        {/* Test push */}
+        <SettingsGroup title="Try it" icon={Send}>
+          <TestPushRow />
+        </SettingsGroup>
       </main>
     </div>
   );
