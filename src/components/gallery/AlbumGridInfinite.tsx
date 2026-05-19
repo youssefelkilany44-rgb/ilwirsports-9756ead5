@@ -227,7 +227,7 @@ export function AlbumGridInfinite({
       <div className="flex items-center justify-between gap-2 px-1 pb-2">
         <SortBar sort={sort} onChange={setSort} />
         <div className="flex items-center gap-2">
-          {items.length > 0 && (
+          {items.length > 0 && scope === "deleted" && (
             <button
               onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
               className={`rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] transition ${
