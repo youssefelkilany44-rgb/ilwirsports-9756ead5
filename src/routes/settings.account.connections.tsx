@@ -1,0 +1,180 @@
+import { useEffect, useState } from "react";
+import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { ArrowLeft, Link2, Loader2, Check, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable";
+import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
+
+export const Route = createFileRoute("/settings/account/connections")({
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/login" });
+  },
+  head: () => ({ meta: [{ title: "Connected accounts · Settings — ILWIR" }] }),
+  component: ConnectionsPage,
+});
+
+type Identity = { id: string; provider: string; identity_data?: any; created_at?: string };
+
+function ConnectionsPage() {
+  const { t } = useI18n();
+  const [identities, setIdentities] = useState<Identity[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function refresh() {
+    const { data } = await supabase.auth.getUserIdentities();
+    setIdentities((data?.identities as Identity[]) ?? []);
+  }
+
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  async function connectGoogle() {
+    setBusy("google");
+    try {
+      const res = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: window.location.origin + "/settings/account/connections",
+      });
+      if ((res as any).error) toast.error("Couldn't connect Google.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function unlink(identity: Identity) {
+    if (!identities || identities.length <= 1) {
+      toast.error("Add a password or another sign-in method before unlinking your last one.");
+      return;
+    }
+    if (!confirm(`Unlink ${identity.provider}? You'll lose this sign-in method.`)) return;
+    setBusy(identity.id);
+    const { error } = await supabase.auth.unlinkIdentity(identity as any);
+    setBusy(null);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(`Unlinked ${identity.provider}.`);
+    refresh();
+  }
+
+  const has = (p: string) => identities?.some((i) => i.provider === p);
+
+  return (
+    <div className="relative min-h-dvh bg-background pb-24">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
+        style={{
+          background:
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
+        }}
+      />
+      <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
+        <Link
+          to="/settings/account"
+          aria-label={t("settings.back")}
+          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist hover:text-pearl"
+        >
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
+        </Link>
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+            Sign-in methods
+          </p>
+          <h1 className="font-display text-2xl font-bold text-pearl">Connected accounts</h1>
+        </div>
+      </header>
+
+      <main className="relative z-10 mt-4 space-y-3 px-5">
+        {identities === null ? (
+          <div className="grid place-items-center py-12 text-mist">
+            <Loader2 className="h-5 w-5 animate-spin" />
+          </div>
+        ) : (
+          <>
+            <ProviderRow
+              name="Google"
+              connected={!!has("google")}
+              busy={busy === "google"}
+              onConnect={connectGoogle}
+              onDisconnect={() => {
+                const id = identities.find((i) => i.provider === "google");
+                if (id) unlink(id);
+              }}
+            />
+            <ProviderRow
+              name="Email & password"
+              connected={!!has("email")}
+              busy={false}
+              onConnect={() => toast("Already enabled — sign in with email & password.")}
+              onDisconnect={() => {
+                const id = identities.find((i) => i.provider === "email");
+                if (id) unlink(id);
+              }}
+            />
+            <p className="px-2 pt-2 text-[11px] text-mist">
+              You always need at least one way to sign in. Add another before unlinking your last
+              method.
+            </p>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function ProviderRow({
+  name,
+  connected,
+  busy,
+  onConnect,
+  onDisconnect,
+}: {
+  name: string;
+  connected: boolean;
+  busy: boolean;
+  onConnect: () => void;
+  onDisconnect: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/50 px-5 py-4">
+      <div className="flex min-w-0 items-center gap-3">
+        <Link2 className="h-4 w-4 text-emerald-glow" />
+        <div className="min-w-0">
+          <p className="truncate font-display text-sm text-pearl">{name}</p>
+          <p
+            className={`mt-0.5 flex items-center gap-1 text-[11px] ${
+              connected ? "text-emerald-300" : "text-mist"
+            }`}
+          >
+            {connected ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+            {connected ? "Connected" : "Not connected"}
+          </p>
+        </div>
+      </div>
+      {connected ? (
+        <button
+          type="button"
+          onClick={onDisconnect}
+          disabled={busy}
+          className="rounded-full border border-rose-500/30 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.15em] text-rose-300 active:scale-[0.97] disabled:opacity-50"
+        >
+          Unlink
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={onConnect}
+          disabled={busy}
+          className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.15em] text-emerald-100 active:scale-[0.97] disabled:opacity-50"
+        >
+          {busy ? "…" : "Connect"}
+        </button>
+      )}
+    </div>
+  );
+}
