@@ -119,12 +119,22 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
       return { ok: false, reason: "no_recipients", message: "No active participants to email yet." } as const;
     }
 
-    // 5. Resolve emails + per-user prefs (minimal_mode / quiet hours)
+    // 5. Resolve emails (from auth.users via admin) + per-user prefs
     const ids = Array.from(recipientIds);
     const { data: profs } = await supabaseAdmin
       .from("profiles_private")
-      .select("user_id, email, notif_minimal_mode, notif_quiet_start, notif_quiet_end, notif_sessions")
+      .select("user_id, notif_minimal_mode, notif_quiet_start, notif_quiet_end, notif_sessions")
       .in("user_id", ids);
+    const prefByUser = new Map<string, any>(
+      (profs ?? []).map((p: any) => [p.user_id, p]),
+    );
+    // Fetch emails one-by-one via admin API (small recipient sets).
+    const emailByUser = new Map<string, string>();
+    for (const uid of ids) {
+      const { data: u } = await supabaseAdmin.auth.admin.getUserById(uid);
+      const e = u?.user?.email;
+      if (e) emailByUser.set(uid, e);
+    }
 
     let sent = 0;
     let skipped = 0;
