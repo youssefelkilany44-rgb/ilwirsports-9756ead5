@@ -317,13 +317,27 @@ export function LiveNearYou({
   }
 
 
-  const headline = pickHeadline(facts, cityLabel);
-  const insight = pickInsight(facts, cityLabel);
+  // Premium copy overrides: never show "quiet right now" in UI. Pure helpers
+  // (pickHeadline/pickInsight) keep their test-bound strings.
+  const allZero =
+    facts.nearby === 0 && progressive.tonight.count === 0 && progressive.week.count === 0;
+  const rawHeadline = pickHeadline(facts, cityLabel);
+  const headline = allZero
+    ? `${cityLabel} is waiting for energy`
+    : rawHeadline.endsWith("quiet right now")
+      ? `${progressive.week.count} ${progressive.week.count === 1 ? "session" : "sessions"} within ${progressive.week.radiusKm} km this week`
+      : rawHeadline;
+  const rawInsight = pickInsight(facts, cityLabel);
+  const insight = allZero
+    ? "Live athlete activity updates in real time — be the first to host nearby."
+    : progressive.week.expanded && facts.nearby === 0
+      ? `Broader athlete discovery active — expanding beyond ${radiusKm} km.`
+      : rawInsight;
 
-  // Animated stat counters
+  // Animated stat counters — use progressive values for tonight/this-week.
   const nearbyN = useCountUp(facts.nearby, reduced);
-  const weekN = useCountUp(facts.thisWeek, reduced);
-  const tonightN = useCountUp(facts.tonight, reduced);
+  const weekN = useCountUp(progressive.week.count, reduced);
+  const tonightN = useCountUp(progressive.tonight.count, reduced);
 
   // Parallax for background typography
   const drift = useMotionValue(0);
