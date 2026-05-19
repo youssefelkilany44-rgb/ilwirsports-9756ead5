@@ -197,8 +197,33 @@ function ProfilePage() {
 
   return (
     <div className="pb-[calc(env(safe-area-inset-bottom)+6rem)]">
+      <LevelUpToast level={id?.level ?? 1} />
+
+      {/* ============ Brand Header ============ */}
+      <header className="flex items-center gap-3 px-5 pt-5">
+        <div
+          className="grid h-11 w-11 place-items-center rounded-2xl border border-gold/40 bg-onyx p-1.5"
+          style={{ boxShadow: "0 0 0 1px oklch(0.86 0.08 84 / 0.25), 0 14px 30px -14px oklch(0.78 0.17 156 / 0.5)" }}
+        >
+          <img src={ilwirLogo} alt="ILWIR Sports" className="h-full w-full object-contain" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-mono text-[10px] uppercase tracking-[0.32em] text-gold">ILWIR Sports</p>
+          <h1 className="font-display text-base font-black uppercase tracking-[0.18em] text-pearl">
+            Athlete Identity
+          </h1>
+        </div>
+        <Link
+          to="/settings"
+          aria-label="Open settings"
+          className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-gold/50 hover:text-gold"
+        >
+          <Settings className="h-4 w-4" />
+        </Link>
+      </header>
+
       {/* ============ Identity Hero ============ */}
-      <section className="relative px-5 pt-5">
+      <section className="relative px-5 pt-4">
         {/* ambient aura */}
         <div
           aria-hidden
