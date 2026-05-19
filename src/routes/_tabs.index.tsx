@@ -918,7 +918,7 @@ function DiscoveryFeed() {
           className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-glow transition-colors hover:border-emerald-core hover:bg-emerald-core/15 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {savingPrefs ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sliders className="h-3.5 w-3.5" />}
-          {savingPrefs ? "Updating…" : "Tune feed"}
+          {savingPrefs ? "Updating…" : "Your Play Style"}
         </button>
       </div>
       <TunedFiltersChips

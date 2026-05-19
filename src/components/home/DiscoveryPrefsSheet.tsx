@@ -408,7 +408,7 @@ export function DiscoveryPrefsSheet({
             <section id="prefs-field-distance">
               <div className="flex items-baseline justify-between">
                 <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
-                  Preferred distance
+                  Discovery radius
                 </Label>
                 <span className="font-display text-base font-bold text-pearl">{distance} km</span>
               </div>
@@ -421,7 +421,7 @@ export function DiscoveryPrefsSheet({
                 onValueChange={(v) => setDistance(v[0] ?? 15)}
               />
               <p className="mt-1 text-[11px] text-mist">
-                We'll prioritise sessions within {distance} km of you.
+                We prioritize sessions inside this range first — broader discovery still expands when needed.
               </p>
             </section>
 
