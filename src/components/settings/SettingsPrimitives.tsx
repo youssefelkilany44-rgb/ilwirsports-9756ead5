@@ -31,7 +31,7 @@ export function SettingsRow({ icon: Icon, label, hint, to, onClick, badge, destr
             {badge}
           </span>
         )}
-        <ChevronRight className="h-4 w-4 text-mist" />
+        <ChevronRight className="h-4 w-4 text-mist rtl:rotate-180" />
       </span>
     </>
   );

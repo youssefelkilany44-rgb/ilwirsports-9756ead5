@@ -16,7 +16,7 @@ export const Route = createFileRoute("/settings/sports")({
 function SportsSettingsPage() {
   return (
     <SettingsCategoryShell
-      eyebrow="Identity"
+      eyebrowKey="settings.eyebrow.identity"
       titleKey="settings.section.sportsIdentity"
       groupTitleKey="settings.section.sportsIdentity"
       groupIcon={Trophy}

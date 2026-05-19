@@ -12,7 +12,10 @@ interface RowItem {
 }
 
 interface Props {
-  eyebrow: string;
+  /** Plain text eyebrow. Prefer `eyebrowKey` for i18n. */
+  eyebrow?: string;
+  /** i18n key for the eyebrow; takes priority over `eyebrow`. */
+  eyebrowKey?: string;
   titleKey: string;
   groupTitleKey: string;
   groupIcon?: LucideIcon;
@@ -26,13 +29,19 @@ interface Props {
  */
 export function SettingsCategoryShell({
   eyebrow,
+  eyebrowKey,
   titleKey,
   groupTitleKey,
   groupIcon,
   rows,
   extra,
 }: Props) {
-  const { t } = useI18n();
+  const { t, dir } = useI18n();
+  const eyebrowText = eyebrowKey ? t(eyebrowKey) : eyebrow ?? "";
+  // Arabic does not use uppercase letter-spacing tracking convention; keep
+  // tracking subtle so the eyebrow doesn't look broken when letters can't
+  // separate.
+  const eyebrowTracking = dir === "rtl" ? "tracking-[0.1em]" : "tracking-[0.3em]";
   return (
     <div className="relative min-h-dvh bg-background pb-24">
       <div
@@ -50,11 +59,13 @@ export function SettingsCategoryShell({
           aria-label={t("settings.back")}
           className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist hover:text-pearl"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
         </Link>
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-            {eyebrow}
+          <p
+            className={`text-[10px] font-semibold uppercase ${eyebrowTracking} text-emerald-glow`}
+          >
+            {eyebrowText}
           </p>
           <h1 className="font-display text-2xl font-bold text-pearl">{t(titleKey)}</h1>
         </div>

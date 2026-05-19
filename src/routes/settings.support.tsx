@@ -16,7 +16,7 @@ export const Route = createFileRoute("/settings/support")({
 function SupportSettingsPage() {
   return (
     <SettingsCategoryShell
-      eyebrow="Help"
+      eyebrowKey="settings.eyebrow.help"
       titleKey="settings.section.support"
       groupTitleKey="settings.section.support"
       groupIcon={LifeBuoy}

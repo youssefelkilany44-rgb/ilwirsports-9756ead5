@@ -120,6 +120,14 @@ const en: Dict = {
   "settings.row.region": "Region",
   "settings.row.currency": "Currency",
 
+  "settings.eyebrow.account": "Account",
+  "settings.eyebrow.identity": "Identity",
+  "settings.eyebrow.experience": "Experience",
+  "settings.eyebrow.safety": "Safety",
+  "settings.eyebrow.alerts": "Alerts",
+  "settings.eyebrow.vault": "Vault",
+  "settings.eyebrow.help": "Help",
+
   "settings.soon": "Coming soon",
   "settings.back": "Back",
   "settings.save": "Save",
@@ -211,6 +219,14 @@ const ms: Dict = {
   "settings.row.region": "Wilayah",
   "settings.row.currency": "Mata wang",
 
+  "settings.eyebrow.account": "Akaun",
+  "settings.eyebrow.identity": "Identiti",
+  "settings.eyebrow.experience": "Pengalaman",
+  "settings.eyebrow.safety": "Keselamatan",
+  "settings.eyebrow.alerts": "Amaran",
+  "settings.eyebrow.vault": "Bilik Kebal",
+  "settings.eyebrow.help": "Bantuan",
+
   "settings.soon": "Akan datang",
   "settings.back": "Kembali",
   "settings.save": "Simpan",
@@ -301,6 +317,14 @@ const ar: Dict = {
   "settings.row.language": "لغة التطبيق",
   "settings.row.region": "المنطقة",
   "settings.row.currency": "العملة",
+
+  "settings.eyebrow.account": "الحساب",
+  "settings.eyebrow.identity": "الهوية",
+  "settings.eyebrow.experience": "التجربة",
+  "settings.eyebrow.safety": "السلامة",
+  "settings.eyebrow.alerts": "التنبيهات",
+  "settings.eyebrow.vault": "الخزينة",
+  "settings.eyebrow.help": "المساعدة",
 
   "settings.soon": "قريباً",
   "settings.back": "رجوع",
