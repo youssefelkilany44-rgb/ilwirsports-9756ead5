@@ -14,6 +14,7 @@ import { RegionSettings } from "@/components/settings/RegionSettings";
 import { ConsentManagementSettings } from "@/components/settings/ConsentManagementSettings";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsPrimitives";
 import { SettingsSearch } from "@/components/settings/SettingsSearch";
+import { ResetAllSettings } from "@/components/settings/ResetAllSettings";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/settings")({
