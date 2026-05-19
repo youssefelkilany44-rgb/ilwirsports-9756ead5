@@ -96,6 +96,7 @@ function HostDashboard() {
   const [tab, setTab] = useState<"overview" | "people" | "mvp" | "xp" | "polls">(
     "overview",
   );
+  const [notifyOpen, setNotifyOpen] = useState(false);
 
   // Realtime: refresh dashboard the moment a scan, payment, or audit lands.
   useEffect(() => {
@@ -182,6 +183,15 @@ function HostDashboard() {
             {data?.session?.title ?? "Session"}
           </h1>
         </div>
+        <button
+          type="button"
+          onClick={() => setNotifyOpen(true)}
+          aria-label="Notify participants"
+          className="flex items-center gap-1.5 rounded-full border border-[var(--border-active-emerald)] bg-gradient-onyx px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+        >
+          <Send className="h-3.5 w-3.5" />
+          Notify
+        </button>
         <Link
           to="/sessions/$sessionId/scan"
           params={{ sessionId }}
