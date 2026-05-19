@@ -28,6 +28,7 @@ export function PersonalMotivation({
   const { reduced } = useMotionPreference();
   const { user } = useAuth();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const message = data?.message;
   const tier = data?.tier ?? "Rookie";
   const level = data?.level ?? 1;
@@ -35,12 +36,32 @@ export function PersonalMotivation({
   const showSkeleton = isLoading || (!data && isFetching);
 
   const handleReroll = (e: React.MouseEvent) => {
-    // Stop the surrounding <Link> from also navigating to /profile.
+    // Stop the surrounding anchor from also navigating to /rewards.
     e.preventDefault();
     e.stopPropagation();
     // Drop the cached value so the AI line is regenerated fresh.
     qc.removeQueries({ queryKey: ["personal-motivation", user?.id, surface] });
     refetch();
+  };
+
+  const handleOpen = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    // Let cmd/ctrl/middle-clicks open a new tab normally.
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+    e.preventDefault();
+    const target = typeof document !== "undefined"
+      ? document.getElementById("rewards-section")
+      : null;
+    if (target) {
+      const prefersReduced = reduced;
+      target.scrollIntoView({
+        behavior: prefersReduced ? "auto" : "smooth",
+        block: "start",
+      });
+      const delay = prefersReduced ? 0 : 600;
+      window.setTimeout(() => navigate({ to: "/rewards" }), delay);
+    } else {
+      navigate({ to: "/rewards" });
+    }
   };
 
   return (
