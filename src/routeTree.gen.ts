@@ -79,6 +79,7 @@ import { Route as AdminImportAuditRouteImport } from './routes/admin.import-audi
 import { Route as AdminFunnelRouteImport } from './routes/admin.funnel'
 import { Route as AdminFeaturesRouteImport } from './routes/admin.features'
 import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
+import { Route as AdminAnnouncementsRouteImport } from './routes/admin.announcements'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
 import { Route as TabsSessionsRouteImport } from './routes/_tabs.sessions'
@@ -112,6 +113,7 @@ import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/e
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
 import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api/public/hooks/session-reminders'
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
+import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
@@ -471,6 +473,11 @@ const AdminErrorsRoute = AdminErrorsRouteImport.update({
   path: '/errors',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
+  id: '/announcements',
+  path: '/announcements',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
@@ -645,6 +652,12 @@ const ApiPublicHooksLockStaleChatsRoute =
     path: '/api/public/hooks/lock-stale-chats',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksBroadcastDispatchRoute =
+  ApiPublicHooksBroadcastDispatchRouteImport.update({
+    id: '/api/public/hooks/broadcast-dispatch',
+    path: '/api/public/hooks/broadcast-dispatch',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminStorePreviewCheckoutRoute =
   AdminStorePreviewCheckoutRouteImport.update({
     id: '/checkout',
@@ -728,6 +741,7 @@ export interface FileRoutesByFullPath {
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/funnel': typeof AdminFunnelRoute
@@ -795,6 +809,7 @@ export interface FileRoutesByFullPath {
   '/sessions/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
@@ -839,6 +854,7 @@ export interface FileRoutesByTo {
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/funnel': typeof AdminFunnelRoute
@@ -906,6 +922,7 @@ export interface FileRoutesByTo {
   '/sessions/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
@@ -953,6 +970,7 @@ export interface FileRoutesById {
   '/_tabs/sessions': typeof TabsSessionsRoute
   '/_tabs/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/funnel': typeof AdminFunnelRoute
@@ -1021,6 +1039,7 @@ export interface FileRoutesById {
   '/sessions_/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
@@ -1069,6 +1088,7 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/store'
     | '/admin/analytics'
+    | '/admin/announcements'
     | '/admin/errors'
     | '/admin/features'
     | '/admin/funnel'
@@ -1136,6 +1156,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/settings'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/webhooks/hitpay'
@@ -1180,6 +1201,7 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/store'
     | '/admin/analytics'
+    | '/admin/announcements'
     | '/admin/errors'
     | '/admin/features'
     | '/admin/funnel'
@@ -1247,6 +1269,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/settings'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/webhooks/hitpay'
@@ -1293,6 +1316,7 @@ export interface FileRouteTypes {
     | '/_tabs/sessions'
     | '/_tabs/store'
     | '/admin/analytics'
+    | '/admin/announcements'
     | '/admin/errors'
     | '/admin/features'
     | '/admin/funnel'
@@ -1361,6 +1385,7 @@ export interface FileRouteTypes {
     | '/sessions_/$sessionId/settings'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/webhooks/hitpay'
@@ -1426,6 +1451,7 @@ export interface RootRouteChildren {
   SessionsSessionIdRecapRoute: typeof SessionsSessionIdRecapRoute
   SessionsSessionIdScanRoute: typeof SessionsSessionIdScanRoute
   SessionsSessionIdSettingsRoute: typeof SessionsSessionIdSettingsRoute
+  ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicHooksSessionRemindersRoute: typeof ApiPublicHooksSessionRemindersRoute
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
@@ -1929,6 +1955,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminErrorsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/announcements': {
+      id: '/admin/announcements'
+      path: '/announcements'
+      fullPath: '/admin/announcements'
+      preLoaderRoute: typeof AdminAnnouncementsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/analytics': {
       id: '/admin/analytics'
       path: '/analytics'
@@ -2160,6 +2193,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksLockStaleChatsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/broadcast-dispatch': {
+      id: '/api/public/hooks/broadcast-dispatch'
+      path: '/api/public/hooks/broadcast-dispatch'
+      fullPath: '/api/public/hooks/broadcast-dispatch'
+      preLoaderRoute: typeof ApiPublicHooksBroadcastDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/store/preview/checkout': {
       id: '/admin/store/preview/checkout'
       path: '/checkout'
@@ -2293,6 +2333,7 @@ const AdminStoreRouteWithChildren = AdminStoreRoute._addFileChildren(
 
 interface AdminRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
+  AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
   AdminErrorsRoute: typeof AdminErrorsRoute
   AdminFeaturesRoute: typeof AdminFeaturesRoute
   AdminFunnelRoute: typeof AdminFunnelRoute
@@ -2319,6 +2360,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
+  AdminAnnouncementsRoute: AdminAnnouncementsRoute,
   AdminErrorsRoute: AdminErrorsRoute,
   AdminFeaturesRoute: AdminFeaturesRoute,
   AdminFunnelRoute: AdminFunnelRoute,
@@ -2471,6 +2513,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsSessionIdRecapRoute: SessionsSessionIdRecapRoute,
   SessionsSessionIdScanRoute: SessionsSessionIdScanRoute,
   SessionsSessionIdSettingsRoute: SessionsSessionIdSettingsRoute,
+  ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
   ApiPublicHooksLockStaleChatsRoute: ApiPublicHooksLockStaleChatsRoute,
   ApiPublicHooksSessionRemindersRoute: ApiPublicHooksSessionRemindersRoute,
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,

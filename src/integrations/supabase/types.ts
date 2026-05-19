@@ -1181,6 +1181,66 @@ export type Database = {
           },
         ]
       }
+      notification_campaigns: {
+        Row: {
+          audience: Json
+          body: string | null
+          created_at: string
+          created_by: string | null
+          error: string | null
+          finished_at: string | null
+          id: string
+          link: string | null
+          priority: number
+          recipient_count: number
+          scheduled_for: string | null
+          sent_count: number
+          skipped_count: number
+          started_at: string | null
+          status: Database["public"]["Enums"]["broadcast_status"]
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          audience?: Json
+          body?: string | null
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          link?: string | null
+          priority?: number
+          recipient_count?: number
+          scheduled_for?: string | null
+          sent_count?: number
+          skipped_count?: number
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["broadcast_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          audience?: Json
+          body?: string | null
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          link?: string | null
+          priority?: number
+          recipient_count?: number
+          scheduled_for?: string | null
+          sent_count?: number
+          skipped_count?: number
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["broadcast_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       notification_deliveries: {
         Row: {
           campaign_id: string | null
@@ -4892,6 +4952,13 @@ export type Database = {
         | "super_admin"
         | "store_manager"
         | "tournament_manager"
+      broadcast_status:
+        | "draft"
+        | "queued"
+        | "sending"
+        | "sent"
+        | "cancelled"
+        | "failed"
       chat_kind: "text" | "image" | "voice" | "system"
       club_role: "owner" | "admin" | "member"
       discount_kind: "percent" | "amount" | "xp_redeem" | "free_shipping"
@@ -5146,6 +5213,14 @@ export const Constants = {
         "super_admin",
         "store_manager",
         "tournament_manager",
+      ],
+      broadcast_status: [
+        "draft",
+        "queued",
+        "sending",
+        "sent",
+        "cancelled",
+        "failed",
       ],
       chat_kind: ["text", "image", "voice", "system"],
       club_role: ["owner", "admin", "member"],
