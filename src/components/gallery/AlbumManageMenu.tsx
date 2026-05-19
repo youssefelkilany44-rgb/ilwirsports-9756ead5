@@ -44,7 +44,7 @@ export function AlbumManageMenu({ album, isOwner, onChanged, onDeleted, variant 
   function openMenu(e: React.MouseEvent) {
     e.stopPropagation();
     e.preventDefault();
-    haptic("light");
+    haptic(10);
     setOpen(true);
     setSheet("main");
   }
@@ -94,7 +94,7 @@ export function AlbumManageMenu({ album, isOwner, onChanged, onDeleted, variant 
                   try {
                     await archiveAlbum(album.id, !isArchived);
                     onChanged({ archived_at: isArchived ? null : new Date().toISOString() });
-                    haptic("medium");
+                    haptic(20);
                     toast.success(isArchived ? "Album unarchived" : "Album archived");
                     setOpen(false);
                   } catch (e) { toast.error((e as Error).message); }
@@ -109,7 +109,7 @@ export function AlbumManageMenu({ album, isOwner, onChanged, onDeleted, variant 
                   try {
                     await hideAlbum(album.id, !isHidden);
                     onChanged({ hidden_at: isHidden ? null : new Date().toISOString() });
-                    haptic("medium");
+                    haptic(20);
                     toast.success(isHidden ? "Album visible again" : "Album hidden");
                     setOpen(false);
                   } catch (e) { toast.error((e as Error).message); }
