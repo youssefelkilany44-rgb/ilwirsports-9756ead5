@@ -81,6 +81,7 @@ import { Route as AdminImportAuditRouteImport } from './routes/admin.import-audi
 import { Route as AdminFunnelRouteImport } from './routes/admin.funnel'
 import { Route as AdminFeaturesRouteImport } from './routes/admin.features'
 import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
+import { Route as AdminEmailHealthRouteImport } from './routes/admin.email-health'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin.announcements'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
@@ -489,6 +490,11 @@ const AdminErrorsRoute = AdminErrorsRouteImport.update({
   path: '/errors',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminEmailHealthRoute = AdminEmailHealthRouteImport.update({
+  id: '/email-health',
+  path: '/email-health',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
   id: '/announcements',
   path: '/announcements',
@@ -782,6 +788,7 @@ export interface FileRoutesByFullPath {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/funnel': typeof AdminFunnelRoute
@@ -901,6 +908,7 @@ export interface FileRoutesByTo {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/funnel': typeof AdminFunnelRoute
@@ -1023,6 +1031,7 @@ export interface FileRoutesById {
   '/_tabs/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/funnel': typeof AdminFunnelRoute
@@ -1147,6 +1156,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/email-health'
     | '/admin/errors'
     | '/admin/features'
     | '/admin/funnel'
@@ -1266,6 +1276,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/email-health'
     | '/admin/errors'
     | '/admin/features'
     | '/admin/funnel'
@@ -1387,6 +1398,7 @@ export interface FileRouteTypes {
     | '/_tabs/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/email-health'
     | '/admin/errors'
     | '/admin/features'
     | '/admin/funnel'
@@ -2050,6 +2062,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminErrorsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/email-health': {
+      id: '/admin/email-health'
+      path: '/email-health'
+      fullPath: '/admin/email-health'
+      preLoaderRoute: typeof AdminEmailHealthRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/announcements': {
       id: '/admin/announcements'
       path: '/announcements'
@@ -2457,6 +2476,7 @@ const AdminStoreRouteWithChildren = AdminStoreRoute._addFileChildren(
 interface AdminRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
+  AdminEmailHealthRoute: typeof AdminEmailHealthRoute
   AdminErrorsRoute: typeof AdminErrorsRoute
   AdminFeaturesRoute: typeof AdminFeaturesRoute
   AdminFunnelRoute: typeof AdminFunnelRoute
@@ -2484,6 +2504,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
+  AdminEmailHealthRoute: AdminEmailHealthRoute,
   AdminErrorsRoute: AdminErrorsRoute,
   AdminFeaturesRoute: AdminFeaturesRoute,
   AdminFunnelRoute: AdminFunnelRoute,
