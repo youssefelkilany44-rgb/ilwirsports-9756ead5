@@ -38,9 +38,11 @@ import {
 import {
   filterVenuesForSport,
   formatDistance,
+  formatDriveTime,
   getRecentsForSport,
   loadRecentQueries,
   loadRecentVenues,
+  pickProgressiveRadius,
   pushRecentQuery,
   pushRecentVenue,
   clearRecentQueries,
@@ -620,20 +622,34 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {popular.length > 0 && (
-                <Section title={geo ? "Popular nearby" : "Popular venues"} accent>
-                  {popular.map((v) => (
-                    <VenueRowItem
-                      key={v.id}
-                      v={v}
-                      selected={selectedId === v.id}
-                      isFavorite={favIds.has(v.id)}
-                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
-                      onClick={() => pickRow(v)}
-                    />
-                  ))}
-                </Section>
-              )}
+              {popular.length > 0 && (() => {
+                const bucket = geo
+                  ? pickProgressiveRadius(popular, 15, 1)
+                  : { radiusKm: 15, expanded: false, rows: popular };
+                const shown = geo && bucket.rows.length > 0 ? bucket.rows : popular;
+                return (
+                  <Section title={geo ? "Popular nearby" : "Popular venues"} accent>
+                    {geo && (
+                      <div className="mb-2 flex items-center gap-2 rounded-xl border border-emerald-core/20 bg-emerald-core/[0.06] px-3 py-1.5 text-[11px] text-emerald-core">
+                        <MapPin className="h-3 w-3" />
+                        {bucket.expanded
+                          ? `Expanding beyond 15 km — showing within ${bucket.radiusKm} km`
+                          : `Showing venues within ${bucket.radiusKm} km of you`}
+                      </div>
+                    )}
+                    {shown.map((v) => (
+                      <VenueRowItem
+                        key={v.id}
+                        v={v}
+                        selected={selectedId === v.id}
+                        isFavorite={favIds.has(v.id)}
+                        onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                        onClick={() => pickRow(v)}
+                      />
+                    ))}
+                  </Section>
+                );
+              })()}
 
               {all.length > 0 && (
                 <Section title="All venues">
@@ -877,6 +893,7 @@ function VenueRowItem({
   onClick: () => void;
 }) {
   const dist = formatDistance(v.distance_km ?? null);
+  const drive = formatDriveTime(v.distance_km ?? null);
   const displayName = v.nickname || v.name;
   const sub = v.nickname ? v.name : null;
   const loc =
@@ -933,7 +950,16 @@ function VenueRowItem({
         </div>
       </div>
       <div className="flex flex-col items-end gap-1 shrink-0">
-        {dist && <div className="text-[11px] text-muted-foreground">{dist}</div>}
+        {dist && (
+          <div className="text-[11px] text-emerald-core font-medium leading-tight">
+            {dist}
+            {drive && (
+              <span className="block text-[10px] text-muted-foreground font-normal">
+                {drive}
+              </span>
+            )}
+          </div>
+        )}
         {onToggleFavorite && (
           <span
             role="button"
@@ -1170,6 +1196,7 @@ function WebResultRow({
   onClick: () => void;
 }) {
   const dist = formatDistance(w.distance_km ?? null);
+  const drive = formatDriveTime(w.distance_km ?? null);
   const mapsUrl = buildMapsLink(w.lat, w.lng, w.name);
   return (
     <motion.div
@@ -1206,7 +1233,16 @@ function WebResultRow({
         </div>
       </button>
       <div className="flex flex-col items-end gap-1 shrink-0">
-        {dist && <div className="text-[11px] text-muted-foreground">{dist}</div>}
+        {dist && (
+          <div className="text-[11px] text-sky-300 font-medium leading-tight text-right">
+            {dist}
+            {drive && (
+              <span className="block text-[10px] text-muted-foreground font-normal">
+                {drive}
+              </span>
+            )}
+          </div>
+        )}
         <a
           href={mapsUrl}
           target="_blank"

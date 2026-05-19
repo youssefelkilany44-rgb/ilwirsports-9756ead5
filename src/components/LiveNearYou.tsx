@@ -1,10 +1,12 @@
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
-import { Radar, MapPin, Flame, Users, Sparkles, TrendingUp } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Radar, MapPin, Flame, Users, Sparkles, TrendingUp, Satellite, WifiOff } from "lucide-react";
 import { motion, useMotionValue, useTransform, animate } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useGeoStore } from "@/lib/geo";
 import { haversine } from "@/lib/geo";
+import { supabase } from "@/integrations/supabase/client";
 import type { DiscoverySession } from "@/lib/discovery";
 import { fillPct } from "@/lib/discovery";
 
@@ -247,6 +249,34 @@ export function LiveNearYou({
     return { tonight, week };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessions, stableLat, stableLng, radiusKm]);
+
+  // Realtime: invalidate discovery feed when sessions or participants change.
+  // Debounced so a burst of joins doesn't thrash the query.
+  const queryClient = useQueryClient();
+  React.useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const invalidate = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ["discovery-feed"] });
+      }, 600);
+    };
+    const channel = supabase
+      .channel("live-near-you")
+      .on("postgres_changes", { event: "*", schema: "public", table: "sessions" }, invalidate)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "session_participants" },
+        invalidate,
+      )
+      .subscribe();
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
+
+
 
   if (loading) {
     return (
@@ -504,7 +534,9 @@ export function LiveNearYou({
             </p>
           </div>
         </div>
+        <GpsBadge confidence={confidence} status={status} reduced={reduced} />
       </div>
+
 
       {/* Stat row — always render the premium dashboard, even at zero. */}
       <div className="relative mt-4 grid grid-cols-3 gap-2">
@@ -513,6 +545,8 @@ export function LiveNearYou({
           label={`Within ${radiusKm} km`}
           value={nearbyN}
           tone="emerald"
+          pulse={facts.nearby > 0}
+          reduced={reduced}
         />
         <Stat
           icon={<Users className="h-3 w-3" />}
@@ -523,6 +557,8 @@ export function LiveNearYou({
           }
           value={tonightN}
           tone="gold"
+          pulse={progressive.tonight.count > 0}
+          reduced={reduced}
         />
         <Stat
           icon={<Sparkles className="h-3 w-3" />}
@@ -533,7 +569,10 @@ export function LiveNearYou({
           }
           value={weekN}
           tone="emerald"
+          pulse={progressive.week.count > 0}
+          reduced={reduced}
         />
+
       </div>
 
       {allZero && (
@@ -584,27 +623,92 @@ function Stat({
   label,
   value,
   tone,
+  pulse,
+  reduced,
 }: {
   icon: React.ReactNode;
   label: string;
   value: number;
   tone: "emerald" | "gold";
+  pulse?: boolean;
+  reduced?: boolean;
 }) {
   const toneCls =
     tone === "gold"
       ? "border-gold/30 text-gold"
       : "border-emerald-core/30 text-emerald-glow";
+  const glowCls =
+    tone === "gold"
+      ? "0 0 0 1px rgba(212,175,84,0.0), 0 0 18px rgba(212,175,84,0.18)"
+      : "0 0 0 1px rgba(16,185,129,0.0), 0 0 18px rgba(16,185,129,0.22)";
   return (
-    <div
+    <motion.div
+      animate={
+        !reduced && pulse
+          ? { boxShadow: ["0 0 0 rgba(0,0,0,0)", glowCls, "0 0 0 rgba(0,0,0,0)"] }
+          : undefined
+      }
+      transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
       className={
-        "rounded-2xl border bg-onyx/40 px-2.5 py-2 backdrop-blur-md " + toneCls
+        "relative overflow-hidden rounded-2xl border bg-onyx/40 px-2.5 py-2 backdrop-blur-md " +
+        toneCls
       }
     >
       <p className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-mist">
         {icon}
         {label}
       </p>
-      <p className="mt-0.5 font-display text-[18px] font-bold leading-none">{value}</p>
-    </div>
+      <motion.p
+        key={value}
+        initial={reduced ? false : { opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        className="mt-0.5 font-display text-[18px] font-bold leading-none"
+      >
+        {value}
+      </motion.p>
+    </motion.div>
+  );
+}
+
+function GpsBadge({
+  confidence,
+  status,
+  reduced,
+}: {
+  confidence: "precise" | "approximate" | "cached" | "none";
+  status: "idle" | "loading" | "granted" | "denied" | "unavailable";
+  reduced: boolean;
+}) {
+  const off = status === "denied" || status === "unavailable";
+  const tone =
+    off
+      ? { ring: "border-rose-400/40 text-rose-200 bg-rose-500/10", label: "GPS off", Icon: WifiOff, dotCls: "bg-rose-300" }
+      : confidence === "precise"
+        ? { ring: "border-emerald-core/40 text-emerald-glow bg-emerald-core/10", label: "Live GPS", Icon: Satellite, dotCls: "bg-emerald-glow" }
+        : confidence === "approximate"
+          ? { ring: "border-emerald-core/30 text-emerald-glow bg-emerald-core/[0.06]", label: "Approximate", Icon: Satellite, dotCls: "bg-emerald-glow/70" }
+          : confidence === "cached"
+            ? { ring: "border-gold/40 text-gold bg-gold/10", label: "Cached", Icon: Radar, dotCls: "bg-gold" }
+            : { ring: "border-border text-mist bg-onyx/40", label: "Locating", Icon: Radar, dotCls: "bg-mist" };
+  const { Icon } = tone;
+  return (
+    <span
+      className={
+        "relative inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.2em] shrink-0 " +
+        tone.ring
+      }
+      aria-label={`Location: ${tone.label}`}
+      title={tone.label}
+    >
+      <span className="relative inline-flex h-1.5 w-1.5">
+        {!reduced && confidence === "precise" && (
+          <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-glow opacity-75 animate-ping" />
+        )}
+        <span className={`relative inline-flex h-1.5 w-1.5 rounded-full ${tone.dotCls}`} />
+      </span>
+      <Icon className="h-3 w-3" />
+      {tone.label}
+    </span>
   );
 }

@@ -201,3 +201,40 @@ export function formatDistance(km: number | null | undefined) {
   if (km < 10) return `${km.toFixed(1)} km`;
   return `${Math.round(km)} km`;
 }
+
+/**
+ * Rough drive-time estimate. Urban (<15km) assumes 30km/h, longer trips
+ * 50km/h — close enough for an at-a-glance hint, no routing API needed.
+ */
+export function formatDriveTime(km: number | null | undefined): string | null {
+  if (km == null || !Number.isFinite(km) || km <= 0) return null;
+  const avgKmh = km < 15 ? 30 : 50;
+  const mins = Math.max(1, Math.round((km / avgKmh) * 60));
+  if (mins < 60) return `${mins} min drive`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m === 0 ? `${h} h drive` : `${h} h ${m} min drive`;
+}
+
+/** Progressive-radius ladder used across nearby discovery surfaces. */
+export const VENUE_RADIUS_LADDER_KM = [15, 25, 50, 100] as const;
+
+/**
+ * Pick the tightest radius from the ladder that yields >= minResults rows.
+ * Returns the radius actually used and whether it expanded past the start.
+ */
+export function pickProgressiveRadius<T extends { distance_km?: number | null }>(
+  rows: T[],
+  startKm = 15,
+  minResults = 1,
+): { radiusKm: number; expanded: boolean; rows: T[] } {
+  const ladder = VENUE_RADIUS_LADDER_KM.filter((r) => r >= startKm);
+  if (ladder[0] !== startKm) (ladder as number[]).unshift(startKm);
+  for (const r of ladder) {
+    const matched = rows.filter((v) => v.distance_km != null && v.distance_km <= r);
+    if (matched.length >= minResults) {
+      return { radiusKm: r, expanded: r > startKm, rows: matched };
+    }
+  }
+  return { radiusKm: ladder[ladder.length - 1], expanded: true, rows: [] };
+}
