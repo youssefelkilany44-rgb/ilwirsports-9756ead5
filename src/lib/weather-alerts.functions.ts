@@ -82,19 +82,19 @@ export const notifyOutdoorWeatherRisk = createServerFn({ method: "POST" })
     const titleVisible =
       data.tone === "storm" ? `⚡ Weather alert · ${session.title}` : `🌧 Weather note · ${session.title}`;
 
-    const inserts = Array.from(recipients).map((uid) => ({
-      user_id: uid,
+    // Route through the central notification dispatcher so quiet hours,
+    // fatigue caps, and dedupe apply per recipient.
+    const { enqueueMany } = await import("@/lib/notify.server");
+    const result = await enqueueMany(Array.from(recipients), {
+      category: "weather",
       type: "weather_alert",
-      // Prepend dedup key so the ilike check above can find it on re-send.
-      title: `${dedupKey} · ${titleVisible}`,
+      title: titleVisible,
       body: data.message,
       link: `/sessions/${data.sessionId}`,
-    }));
+      dedupKey: `${data.sessionId}:${data.tone}`,
+      priority: data.tone === "storm" ? 9 : 7,
+      metadata: { tone: data.tone, badge: data.badge },
+    });
 
-    const { error: insErr } = await supabaseAdmin
-      .from("notifications")
-      .insert(inserts);
-    if (insErr) throw new Error(insErr.message);
-
-    return { sent: inserts.length, skipped: null };
+    return { sent: result.sent, skipped: result.skipped === 0 ? null : ("filtered" as const) };
   });
