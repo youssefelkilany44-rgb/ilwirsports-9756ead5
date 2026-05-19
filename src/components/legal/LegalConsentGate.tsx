@@ -2,28 +2,63 @@
  * LegalConsentGate
  *
  * Mounted once at the app root. When an authenticated user's stored
- * Terms/Privacy versions don't match the current ones, blocks the UI with a
- * premium modal asking them to re-accept. On acceptance we write the new
- * version strings + timestamps to `profiles_private` and emit analytics.
- *
- * Cheap: a single targeted select on session change.
+ * Terms / Privacy / Guidelines versions don't match the current ones, blocks
+ * the UI with a premium cinematic modal asking them to re-accept. On
+ * acceptance we write the new version strings + timestamps + audit context
+ * (IP, region, language, device) to `profiles_private` and emit analytics.
  */
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "@tanstack/react-router";
-import { FileText, ShieldCheck, Sparkles } from "lucide-react";
+import { FileText, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/legal-versions";
+import {
+  CURRENT_GUIDELINES_VERSION,
+  CURRENT_PRIVACY_VERSION,
+  CURRENT_TERMS_VERSION,
+  COMPANY,
+} from "@/lib/legal-versions";
 import { track } from "@/lib/analytics";
+import { useI18n } from "@/lib/i18n";
 
-type Pending = { terms: boolean; privacy: boolean };
+type Pending = { terms: boolean; privacy: boolean; guidelines: boolean };
+
+async function collectAuditContext() {
+  let ip: string | null = null;
+  try {
+    // Best-effort, non-blocking. ipify is free, no key.
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 2500);
+    const res = await fetch("https://api.ipify.org?format=json", {
+      signal: ctrl.signal,
+    });
+    clearTimeout(t);
+    if (res.ok) {
+      const j = (await res.json()) as { ip?: string };
+      ip = j.ip ?? null;
+    }
+  } catch {
+    // ignore — IP is opportunistic, not required
+  }
+  const tz =
+    typeof Intl !== "undefined"
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone
+      : null;
+  const language =
+    typeof navigator !== "undefined" ? navigator.language : null;
+  const device =
+    typeof navigator !== "undefined"
+      ? `${navigator.platform ?? ""} · ${navigator.userAgent ?? ""}`.slice(0, 240)
+      : null;
+  return { ip, region: tz, language, device };
+}
 
 export function LegalConsentGate() {
   const [userId, setUserId] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const { locale } = useI18n();
 
-  // Track auth state — re-check on sign in / sign out.
   useEffect(() => {
     let active = true;
     supabase.auth.getSession().then(({ data }) => {
@@ -40,28 +75,43 @@ export function LegalConsentGate() {
     };
   }, []);
 
-  // When we have a user, check their accepted versions.
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
     (async () => {
       const { data, error } = await supabase
         .from("profiles_private")
-        .select("terms_version_accepted, privacy_version_accepted")
+        .select(
+          "terms_version_accepted, privacy_version_accepted, guidelines_version_accepted",
+        )
         .eq("id", userId)
         .maybeSingle();
       if (cancelled || error || !data) return;
-      const needsTerms = data.terms_version_accepted !== CURRENT_TERMS_VERSION;
-      const needsPrivacy = data.privacy_version_accepted !== CURRENT_PRIVACY_VERSION;
-      if (needsTerms || needsPrivacy) {
-        setPending({ terms: needsTerms, privacy: needsPrivacy });
+      const row = data as {
+        terms_version_accepted: string | null;
+        privacy_version_accepted: string | null;
+        guidelines_version_accepted: string | null;
+      };
+      const needsTerms = row.terms_version_accepted !== CURRENT_TERMS_VERSION;
+      const needsPrivacy = row.privacy_version_accepted !== CURRENT_PRIVACY_VERSION;
+      const needsGuidelines =
+        row.guidelines_version_accepted !== CURRENT_GUIDELINES_VERSION;
+      if (needsTerms || needsPrivacy || needsGuidelines) {
+        setPending({
+          terms: needsTerms,
+          privacy: needsPrivacy,
+          guidelines: needsGuidelines,
+        });
         track("legal.consent_prompt_shown", {
-          terms_from: data.terms_version_accepted ?? null,
-          privacy_from: data.privacy_version_accepted ?? null,
+          terms_from: row.terms_version_accepted ?? null,
+          privacy_from: row.privacy_version_accepted ?? null,
+          guidelines_from: row.guidelines_version_accepted ?? null,
           terms_to: CURRENT_TERMS_VERSION,
           privacy_to: CURRENT_PRIVACY_VERSION,
+          guidelines_to: CURRENT_GUIDELINES_VERSION,
           needs_terms: needsTerms,
           needs_privacy: needsPrivacy,
+          needs_guidelines: needsGuidelines,
         });
       } else {
         setPending(null);
@@ -76,12 +126,13 @@ export function LegalConsentGate() {
     if (!userId || !pending) return;
     setSubmitting(true);
     const now = new Date().toISOString();
-    const patch: {
-      terms_version_accepted?: string;
-      terms_accepted_at?: string;
-      privacy_version_accepted?: string;
-      privacy_accepted_at?: string;
-    } = {};
+    const ctx = await collectAuditContext();
+    const patch: Record<string, string | null> = {
+      legal_accepted_ip: ctx.ip,
+      legal_accepted_region: ctx.region,
+      legal_accepted_language: ctx.language ?? locale,
+      legal_accepted_device: ctx.device,
+    };
     if (pending.terms) {
       patch.terms_version_accepted = CURRENT_TERMS_VERSION;
       patch.terms_accepted_at = now;
@@ -90,9 +141,13 @@ export function LegalConsentGate() {
       patch.privacy_version_accepted = CURRENT_PRIVACY_VERSION;
       patch.privacy_accepted_at = now;
     }
+    if (pending.guidelines) {
+      patch.guidelines_version_accepted = CURRENT_GUIDELINES_VERSION;
+      patch.guidelines_accepted_at = now;
+    }
     const { error } = await supabase
       .from("profiles_private")
-      .update(patch)
+      .update(patch as never)
       .eq("id", userId);
     setSubmitting(false);
     if (error) {
@@ -102,6 +157,9 @@ export function LegalConsentGate() {
     track("legal.consent_accepted", {
       terms_to: pending.terms ? CURRENT_TERMS_VERSION : null,
       privacy_to: pending.privacy ? CURRENT_PRIVACY_VERSION : null,
+      guidelines_to: pending.guidelines ? CURRENT_GUIDELINES_VERSION : null,
+      region: ctx.region,
+      language: ctx.language ?? locale,
     });
     setPending(null);
   }
@@ -148,66 +206,49 @@ export function LegalConsentGate() {
                 A quick re-confirmation
               </h2>
               <p className="mt-2 text-sm text-mist">
-                We've updated the documents below. Please review and accept to
-                continue using ILWIR with no interruption.
+                {COMPANY.brand} has updated the documents below. Please review
+                and accept to continue with no interruption.
               </p>
 
               <ul className="mt-5 space-y-2">
                 {pending.terms && (
-                  <li className="flex items-center justify-between rounded-2xl border border-border bg-card/60 px-4 py-3">
-                    <span className="flex items-center gap-3">
-                      <FileText className="h-4 w-4 text-emerald-glow" />
-                      <span>
-                        <span className="block text-sm text-pearl">
-                          Terms of Service
-                        </span>
-                        <span className="block text-[11px] text-mist">
-                          v{CURRENT_TERMS_VERSION}
-                        </span>
-                      </span>
-                    </span>
-                    <Link
-                      to="/terms"
-                      onClick={() =>
-                        track("legal.doc_opened", { doc: "terms" })
-                      }
-                      className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold hover:underline"
-                    >
-                      Read
-                    </Link>
-                  </li>
+                  <DocRow
+                    icon={<FileText className="h-4 w-4 text-emerald-glow" />}
+                    title="Terms of Service"
+                    version={CURRENT_TERMS_VERSION}
+                    to="/terms"
+                    docKey="terms"
+                  />
                 )}
                 {pending.privacy && (
-                  <li className="flex items-center justify-between rounded-2xl border border-border bg-card/60 px-4 py-3">
-                    <span className="flex items-center gap-3">
-                      <ShieldCheck className="h-4 w-4 text-emerald-glow" />
-                      <span>
-                        <span className="block text-sm text-pearl">
-                          Privacy Policy
-                        </span>
-                        <span className="block text-[11px] text-mist">
-                          v{CURRENT_PRIVACY_VERSION}
-                        </span>
-                      </span>
-                    </span>
-                    <Link
-                      to="/privacy"
-                      onClick={() =>
-                        track("legal.doc_opened", { doc: "privacy" })
-                      }
-                      className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold hover:underline"
-                    >
-                      Read
-                    </Link>
-                  </li>
+                  <DocRow
+                    icon={<ShieldCheck className="h-4 w-4 text-emerald-glow" />}
+                    title="Privacy Policy"
+                    version={CURRENT_PRIVACY_VERSION}
+                    to="/privacy"
+                    docKey="privacy"
+                  />
+                )}
+                {pending.guidelines && (
+                  <DocRow
+                    icon={<Users className="h-4 w-4 text-emerald-glow" />}
+                    title="Community Guidelines"
+                    version={CURRENT_GUIDELINES_VERSION}
+                    to="/guidelines"
+                    docKey="guidelines"
+                  />
                 )}
               </ul>
+
+              <p className="mt-5 text-center text-[10px] uppercase tracking-[0.25em] text-mist/80">
+                Operated by {COMPANY.legalName}
+              </p>
 
               <button
                 type="button"
                 onClick={accept}
                 disabled={submitting}
-                className="mt-6 flex w-full items-center justify-center rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-background shadow-[0_10px_30px_-10px_oklch(0.42_0.12_160/0.6)] transition disabled:opacity-60"
+                className="mt-4 flex w-full items-center justify-center rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-background shadow-[0_10px_30px_-10px_oklch(0.42_0.12_160/0.6)] transition disabled:opacity-60"
               >
                 {submitting ? "Saving…" : "I accept"}
               </button>
@@ -223,5 +264,38 @@ export function LegalConsentGate() {
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+function DocRow({
+  icon,
+  title,
+  version,
+  to,
+  docKey,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  version: string;
+  to: "/terms" | "/privacy" | "/guidelines";
+  docKey: string;
+}) {
+  return (
+    <li className="flex items-center justify-between rounded-2xl border border-border bg-card/60 px-4 py-3">
+      <span className="flex items-center gap-3">
+        {icon}
+        <span>
+          <span className="block text-sm text-pearl">{title}</span>
+          <span className="block text-[11px] text-mist">v{version}</span>
+        </span>
+      </span>
+      <Link
+        to={to}
+        onClick={() => track("legal.doc_opened", { doc: docKey })}
+        className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold hover:underline"
+      >
+        Read
+      </Link>
+    </li>
   );
 }
