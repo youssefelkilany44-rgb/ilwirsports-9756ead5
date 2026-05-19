@@ -5,6 +5,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { PageTransition } from "@/components/ui/page-transition";
 import { FullPageLoader } from "@/components/ui/loading";
 import { supabase } from "@/integrations/supabase/client";
+import { useGeoStore } from "@/lib/geo";
 
 export const Route = createFileRoute("/_tabs")({
   beforeLoad: async () => {
@@ -48,6 +49,23 @@ function TabsLayout() {
       cancelled = true;
     };
   }, [navigate]);
+
+  // Warm location instantly: hydrate from last-known cache so nearby surfaces
+  // render with content on first paint, then silently upgrade to a fresh fix
+  // if the user previously granted permission (no prompt is shown).
+  useEffect(() => {
+    const store = useGeoStore.getState();
+    store.hydrateFromCache();
+    if (typeof navigator === "undefined" || !navigator.permissions) {
+      return;
+    }
+    navigator.permissions
+      .query({ name: "geolocation" as PermissionName })
+      .then((p) => {
+        if (p.state === "granted") store.request();
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <AppShell>

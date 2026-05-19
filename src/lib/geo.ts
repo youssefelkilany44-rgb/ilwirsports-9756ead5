@@ -1,15 +1,29 @@
 import { create } from "zustand";
 
+/**
+ * Confidence buckets used by UI copy & badges.
+ *  - precise:     fresh high-accuracy GPS fix (<= 100m)
+ *  - approximate: fast low-accuracy fix or coarse network position
+ *  - cached:      restored from last-known location, no fresh fix yet
+ *  - none:        nothing known
+ */
+export type GeoConfidence = "precise" | "approximate" | "cached" | "none";
+
 type GeoState = {
   lat: number | null;
   lng: number | null;
+  /** Reported horizontal accuracy in meters, when known. */
+  accuracy: number | null;
   status: "idle" | "loading" | "granted" | "denied" | "unavailable";
   /** True when lat/lng came from a persisted last-known location (not a fresh fix). */
   fromCache: boolean;
+  /** Derived confidence — read this in UI instead of fromCache+accuracy directly. */
+  confidence: GeoConfidence;
   area: string | null;
   areaStatus: "idle" | "loading" | "ready" | "error";
   /** Hydrate from persisted last-known location without prompting. */
   hydrateFromCache: () => boolean;
+  /** Trigger geolocation. Two-stage: fast coarse fix, then upgrade to precise. */
   request: () => void;
   set: (lat: number, lng: number) => void;
   loadArea: () => Promise<void>;
@@ -134,8 +148,10 @@ export async function reverseGeocodeArea(
 export const useGeoStore = create<GeoState>((set, get) => ({
   lat: null,
   lng: null,
+  accuracy: null,
   status: "idle",
   fromCache: false,
+  confidence: "none",
   area: null,
   areaStatus: "idle",
   hydrateFromCache: () => {
@@ -144,12 +160,25 @@ export const useGeoStore = create<GeoState>((set, get) => ({
     // Don't override a fresh fix.
     const cur = get();
     if (cur.lat != null && cur.lng != null && !cur.fromCache) return true;
-    set({ lat: cached.lat, lng: cached.lng, fromCache: true, status: cur.status });
+    set({
+      lat: cached.lat,
+      lng: cached.lng,
+      fromCache: true,
+      confidence: "cached",
+      status: cur.status,
+    });
     get().loadArea();
     return true;
   },
   set: (lat, lng) => {
-    set({ lat, lng, status: "granted", fromCache: false });
+    set({
+      lat,
+      lng,
+      accuracy: null,
+      status: "granted",
+      fromCache: false,
+      confidence: "approximate",
+    });
     writeLastKnown(lat, lng);
     get().loadArea();
   },
@@ -158,20 +187,50 @@ export const useGeoStore = create<GeoState>((set, get) => ({
       set({ status: "unavailable" });
       return;
     }
+    // Prime UI immediately with last-known cache so nearby views are instant.
+    get().hydrateFromCache();
     set({ status: "loading" });
+
+    let upgraded = false;
+    const applyFix = (pos: GeolocationPosition, precise: boolean) => {
+      const acc = pos.coords.accuracy ?? null;
+      set({
+        lat: pos.coords.latitude,
+        lng: pos.coords.longitude,
+        accuracy: acc,
+        status: "granted",
+        fromCache: false,
+        confidence:
+          precise || (acc != null && acc <= 100) ? "precise" : "approximate",
+      });
+      writeLastKnown(pos.coords.latitude, pos.coords.longitude);
+      get().loadArea();
+    };
+
+    // Stage 1 — fast, low-accuracy fix. Accepts a reasonably fresh cached
+    // position from the platform so the user sees nearby content in <1s.
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        set({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          status: "granted",
-          fromCache: false,
-        });
-        writeLastKnown(pos.coords.latitude, pos.coords.longitude);
-        get().loadArea();
+        if (!upgraded) applyFix(pos, false);
       },
-      () => set({ status: "denied" }),
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 },
+      (err) => {
+        // Only surface "denied" on actual permission failure. Timeout/unavailable
+        // still lets stage 2 try.
+        if (err.code === err.PERMISSION_DENIED) set({ status: "denied" });
+      },
+      { enableHighAccuracy: false, timeout: 4000, maximumAge: 5 * 60_000 },
+    );
+
+    // Stage 2 — high-accuracy upgrade. Replaces the coarse fix when ready.
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        upgraded = true;
+        applyFix(pos, true);
+      },
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) set({ status: "denied" });
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 },
     );
   },
   loadArea: async () => {

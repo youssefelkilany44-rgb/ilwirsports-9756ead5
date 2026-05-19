@@ -169,6 +169,7 @@ export function LiveNearYou({
   const lng = useGeoStore((s) => s.lng);
   const area = useGeoStore((s) => s.area);
   const storeStatus = useGeoStore((s) => s.status);
+  const confidence = useGeoStore((s) => s.confidence);
   const status = locationStatus ?? storeStatus;
 
   // Quantize coords to a ~1km grid so tiny GPS drift doesn't churn the list.
@@ -254,11 +255,10 @@ export function LiveNearYou({
               Live near you
             </p>
             <p className="mt-0.5 font-display text-[16px] font-bold leading-tight text-pearl">
-              Detecting your location…
+              Finding live sessions near you…
             </p>
             <p className="mt-1 text-[11px] leading-snug text-mist">
-              We&rsquo;ll show live sessions within {radiusKm} km once we know
-              where you are.
+              Locking onto your GPS to surface sessions within {radiusKm} km.
             </p>
           </div>
         </div>
@@ -430,7 +430,13 @@ export function LiveNearYou({
               {headline}
             </p>
             <p className="mt-1 text-[11px] leading-snug text-mist">
-              Showing live sessions within {radiusKm} km of your location
+              {confidence === "precise"
+                ? `Live accurate sessions within ${radiusKm} km of you`
+                : confidence === "approximate"
+                  ? `Approximate discovery active — within ~${radiusKm} km`
+                  : confidence === "cached"
+                    ? `Using your last known area — refreshing in the background`
+                    : `Showing live sessions within ${radiusKm} km of your location`}
             </p>
           </div>
         </div>
