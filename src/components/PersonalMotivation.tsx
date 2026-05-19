@@ -67,8 +67,8 @@ export function PersonalMotivation({
       )}
       <div className="relative flex items-center gap-3">
         <Link
-          to="/profile"
-          aria-label={message ? `${message}. Open your identity.` : "Open your identity"}
+          to="/rewards"
+          aria-label={message ? `${message}. Open rewards.` : "Open rewards"}
           aria-busy={showSkeleton || undefined}
           className="flex min-w-0 flex-1 items-center gap-3 focus:outline-none"
         >
