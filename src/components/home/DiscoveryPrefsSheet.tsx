@@ -86,6 +86,7 @@ export function DiscoveryPrefsSheet({
   const [distance, setDistance] = useState<number>(15);
   const [bands, setBands] = useState<string[]>(["evening"]);
   const [barakah, setBarakah] = useState<boolean>(false);
+  const [showMotivation, setShowMotivation] = useMotivationCardEnabled();
   const [confirmingReset, setConfirmingReset] = useState(false);
 
   // Hydrate local state when sheet opens with fresh data.
