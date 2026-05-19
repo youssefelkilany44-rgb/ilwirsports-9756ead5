@@ -39,10 +39,13 @@ export function AlbumGridInfinite({
   renderItem,
   emptyState,
   onChanged,
+  filter,
 }: {
   scope: AlbumLifecycleScope;
   renderItem: (album: Album, index: number) => React.ReactNode;
   emptyState: React.ReactNode;
+  /** Optional client-side filter (applied to currently loaded pages). */
+  filter?: (album: Album) => boolean;
   /** Called when bulk actions mutate albums so parents can refresh counts/etc. */
   onChanged?: () => void;
 }) {
