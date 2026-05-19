@@ -21,15 +21,15 @@ function PrivacySettingsPage() {
       groupTitleKey="settings.section.privacy"
       groupIcon={ShieldAlert}
       rows={[
-        { icon: Ban, labelKey: "settings.row.blocked" },
+        { icon: Ban, labelKey: "settings.row.blocked", to: "/settings/privacy/blocked" as any },
+        { icon: Eye, labelKey: "settings.row.visibility", to: "/settings/privacy/visibility" as any },
+        { icon: Wifi, labelKey: "settings.row.online", to: "/settings/privacy/online" as any },
+        { icon: UserPlus, labelKey: "settings.row.invites", to: "/settings/privacy/invites" as any },
+        { icon: FileWarning, labelKey: "settings.row.reportHistory", to: "/my-reports" as any },
         { icon: EyeOff, labelKey: "settings.row.hiddenClubs", soon: true },
-        { icon: Eye, labelKey: "settings.row.visibility" },
-        { icon: Wifi, labelKey: "settings.row.online" },
-        { icon: UserPlus, labelKey: "settings.row.invites" },
         { icon: Bot, labelKey: "settings.row.aiModeration", soon: true },
-        { icon: FileWarning, labelKey: "settings.row.reportHistory" },
         { icon: Gavel, labelKey: "settings.row.appeal", soon: true },
-        { icon: ShieldAlert, labelKey: "settings.row.safety" },
+        { icon: ShieldAlert, labelKey: "settings.row.safety", soon: true },
       ]}
     />
   );
