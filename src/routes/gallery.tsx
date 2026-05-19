@@ -45,6 +45,9 @@ import { validateMedia, formatDuration, type MediaMeta } from "@/lib/media-valid
 
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
+import { supabase } from "@/integrations/supabase/client";
+import { AlbumManageMenu } from "@/components/gallery/AlbumManageMenu";
+
 
 export const Route = createFileRoute("/gallery")({
   validateSearch: (
