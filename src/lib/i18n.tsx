@@ -377,6 +377,28 @@ const ar: Dict = {
   "lang.choose": "اختر اللغة",
   "lang.helper": "تُستخدم لنص التطبيق. المنطقة والعملة منفصلتان.",
   "lang.suggested": "مقترح لك",
+
+  "region.helper": "للعملة والتواريخ واقتراحات اللغة. لا ترتبط بالموقع الجغرافي أو اكتشاف الجلسات.",
+  "region.suggested": "مقترح لك",
+  "region.applySuggested": "استخدم هذا",
+  "region.refineFromIp": "تحسين من الاتصال",
+  "region.refining": "جارٍ الكشف…",
+  "region.current": "الحالي",
+  "region.auto": "مكتشف تلقائياً",
+  "region.manual": "يدوي",
+
+  "consent.title": "خزينة الموافقات",
+  "consent.subtitle": "راجع المستندات القانونية التي وافقت عليها. أعد القبول عند نشر تحديث.",
+  "consent.current": "الحالي",
+  "consent.accepted": "مقبول",
+  "consent.upToDate": "محدث",
+  "consent.updateAvailable": "تحديث متاح",
+  "consent.read": "اقرأ",
+  "consent.reaccept": "إعادة القبول",
+  "consent.reacceptAll": "إعادة قبول جميع المستندات المحدثة",
+  "consent.saving": "جارٍ الحفظ…",
+  "consent.accepted_toast": "تم تحديث الموافقة",
+  "consent.acceptFailed": "تعذّر الحفظ — يرجى المحاولة مرة أخرى",
 };
 
 const DICTS: Partial<Record<Locale, Dict>> = { en, ms, ar };
