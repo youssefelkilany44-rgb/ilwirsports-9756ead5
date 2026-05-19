@@ -14,6 +14,7 @@ import { RegionSettings } from "@/components/settings/RegionSettings";
 import { ConsentManagementSettings } from "@/components/settings/ConsentManagementSettings";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsPrimitives";
 import { SettingsSearch } from "@/components/settings/SettingsSearch";
+import { ResetAllSettings } from "@/components/settings/ResetAllSettings";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/settings")({
@@ -117,6 +118,8 @@ function SettingsPage() {
           <SettingsRow icon={ShieldCheck} label={t("settings.row.privacyPolicy")} to="/privacy" />
           <SettingsRow icon={FileText} label={t("settings.row.terms")} to="/terms" />
         </SettingsGroup>
+
+        <ResetAllSettings />
 
         {/* Sign out */}
         <button
