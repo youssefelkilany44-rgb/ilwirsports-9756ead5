@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useMotivationCardEnabled } from "@/lib/home-card-prefs";
 
 const BAND_META: Record<TimeBand, { label: string; hint: string; icon: typeof Sun }> = {
   morning: { label: "Morning", hint: "5–11 AM", icon: Sunrise },
