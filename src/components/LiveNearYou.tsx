@@ -43,11 +43,40 @@ const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 /** Default radius when the user hasn't tuned a preferred distance yet. */
 const DEFAULT_RADIUS_KM = 15;
+/** Progressive expansion ladder for tonight / this-week fallbacks. */
+const RADIUS_LADDER_KM = [15, 25, 50, 100];
 /**
  * Snap raw GPS coords to ~1km grid so micro-jitter (walking/standing) doesn't
  * recompute the nearby list. Only meaningful movement crosses a grid cell.
  */
 const STABLE_GRID_DECIMALS = 2; // ~1.1km at the equator
+
+/** Progressive radius search — returns the first radius that yields >0 results. */
+function progressiveCount(
+  sessions: DiscoverySession[],
+  geo: { lat: number; lng: number } | null,
+  predicate: (s: DiscoverySession) => boolean,
+  startKm: number,
+): { count: number; radiusKm: number; expanded: boolean } {
+  const ladder = RADIUS_LADDER_KM.filter((r) => r >= startKm);
+  if (ladder[0] !== startKm) ladder.unshift(startKm);
+  // No geo — predicate-only count, no expansion.
+  if (!geo) {
+    let c = 0;
+    for (const s of sessions) if (predicate(s)) c += 1;
+    return { count: c, radiusKm: startKm, expanded: false };
+  }
+  for (const r of ladder) {
+    let c = 0;
+    for (const s of sessions) {
+      if (!predicate(s)) continue;
+      if (s.lat == null || s.lng == null) continue;
+      if (haversine(geo.lat, geo.lng, s.lat, s.lng) <= r) c += 1;
+    }
+    if (c > 0) return { count: c, radiusKm: r, expanded: r > startKm };
+  }
+  return { count: 0, radiusKm: ladder[ladder.length - 1], expanded: true };
+}
 
 type Facts = {
   thisWeek: number;
