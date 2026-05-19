@@ -19,6 +19,12 @@ type GeoState = {
   fromCache: boolean;
   /** Derived confidence — read this in UI instead of fromCache+accuracy directly. */
   confidence: GeoConfidence;
+  /** Epoch ms when current lat/lng was last applied (fresh fix or cache hydrate). */
+  lastUpdated: number | null;
+  /** Epoch ms when request() was last invoked. */
+  lastRequestedAt: number | null;
+  /** Time-to-first-fix in ms (stage 1 coarse fix). null until measured. */
+  ttffMs: number | null;
   area: string | null;
   areaStatus: "idle" | "loading" | "ready" | "error";
   /** Hydrate from persisted last-known location without prompting. */
