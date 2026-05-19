@@ -869,6 +869,12 @@ function OnboardingPage() {
                     />
                   ))}
                 </div>
+                <div className="mt-6 mb-2 flex items-center gap-3">
+                  <span className="h-px flex-1 bg-gradient-to-r from-transparent to-border" />
+                  <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-emerald-glow">Live discovery</span>
+                  <span className="h-px flex-1 bg-gradient-to-l from-transparent to-border" />
+                </div>
+                <LocationBenefitCard variant="block" />
               </Step>
             )}
           </motion.div>
