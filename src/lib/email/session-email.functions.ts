@@ -142,29 +142,23 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
       Date.now() / 60_000,
     )}`;
 
-    for (const profile of profs ?? []) {
-      const email = (profile as any).email as string | undefined;
+    for (const uid of ids) {
+      const email = emailByUser.get(uid);
       if (!email) {
         skipped += 1;
         continue;
       }
-      // Skip non-critical sends for users in minimal mode, quiet hours, or
-      // who muted the sessions category.
+      const profile: any = prefByUser.get(uid) ?? {};
       if (!isCritical) {
-        if ((profile as any).notif_minimal_mode) {
+        if (profile.notif_minimal_mode) {
           skipped += 1;
           continue;
         }
-        if ((profile as any).notif_sessions === false) {
+        if (profile.notif_sessions === false) {
           skipped += 1;
           continue;
         }
-        if (
-          isInQuietHours(
-            (profile as any).notif_quiet_start,
-            (profile as any).notif_quiet_end,
-          )
-        ) {
+        if (isInQuietHours(profile.notif_quiet_start, profile.notif_quiet_end)) {
           skipped += 1;
           continue;
         }
@@ -177,7 +171,7 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
           sessionUrl: `https://ilwirsports.app/sessions/${session.id}`,
           ...(data.template_data ?? {}),
         },
-        idempotencyKey: `${idempotencyBase}:${(profile as any).user_id}`,
+        idempotencyKey: `${idempotencyBase}:${uid}`,
       });
       if (res.sent) sent += 1;
       else skipped += 1;
