@@ -1033,15 +1033,43 @@ function groupFeed(items: FeedItem[]): FeedRow[] {
   return rows;
 }
 
+const XP_PREFS_KEY = "ilwir.xpFeed.prefs.v1";
+type XpPrefs = { filter: string; sort: "newest" | "oldest"; compact: boolean };
+function loadPrefs(): XpPrefs {
+  if (typeof window === "undefined") return { filter: "all", sort: "newest", compact: true };
+  try {
+    const raw = localStorage.getItem(XP_PREFS_KEY);
+    if (!raw) return { filter: "all", sort: "newest", compact: true };
+    const p = JSON.parse(raw);
+    return {
+      filter: typeof p.filter === "string" ? p.filter : "all",
+      sort: p.sort === "oldest" ? "oldest" : "newest",
+      compact: typeof p.compact === "boolean" ? p.compact : true,
+    };
+  } catch {
+    return { filter: "all", sort: "newest", compact: true };
+  }
+}
+
 function XpActivityFeed() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const reduced = useReducedMotion();
-  const [filter, setFilter] = useState("all");
-  const [sort, setSort] = useState<"newest" | "oldest">("newest");
+  const initial = useMemo(loadPrefs, []);
+  const [filter, setFilter] = useState(initial.filter);
+  const [sort, setSort] = useState<"newest" | "oldest">(initial.sort);
   const [expanded, setExpanded] = useState(false);
-  const [compact, setCompact] = useState(true);
+  const [compact, setCompact] = useState(initial.compact);
+  const [pendingNew, setPendingNew] = useState(0);
   const fn = useServerFn(getXpFeedPage);
   const reasons = FEED_FILTERS.find((x) => x.key === filter)?.reasons ?? [];
+
+  // Persist prefs
+  useEffect(() => {
+    try {
+      localStorage.setItem(XP_PREFS_KEY, JSON.stringify({ filter, sort, compact }));
+    } catch {}
+  }, [filter, sort, compact]);
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useInfiniteQuery({
     queryKey: ["xp-feed", user?.id, filter, sort],
@@ -1057,10 +1085,27 @@ function XpActivityFeed() {
     () => (data?.pages ?? []).flatMap((p: any) => p.items ?? []),
     [data],
   );
-
   const rows = useMemo(() => groupFeed(items), [items]);
-  const preview = rows.slice(0, clampLen(PREVIEW_COUNT, rows.length));
+  const previewRows = rows.slice(0, clampLen(PREVIEW_COUNT, rows.length));
+  const moreRows = rows.slice(PREVIEW_COUNT);
   const overflowCount = Math.max(0, items.length - PREVIEW_COUNT);
+
+  // Realtime: count new xp_events while collapsed; invalidate feed query on insert.
+  useEffect(() => {
+    if (!user?.id) return;
+    const ch = supabase
+      .channel(`xp-feed-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "xp_events", filter: `user_id=eq.${user.id}` },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["xp-feed", user.id] });
+          if (!expanded) setPendingNew((n) => Math.min(n + 1, 99));
+        },
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [user?.id, expanded, queryClient]);
 
   // Lazy load only when expanded
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -1074,17 +1119,74 @@ function XpActivityFeed() {
     return () => io.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage, expanded]);
 
+  // Scroll preservation: keep the toggle button at the same viewport y across expand/collapse
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
+  const preToggleTop = useRef<number | null>(null);
+  const onToggleExpand = () => {
+    preToggleTop.current = toggleRef.current?.getBoundingClientRect().top ?? null;
+    setExpanded((v) => {
+      const next = !v;
+      if (next) setPendingNew(0);
+      return next;
+    });
+  };
+  useLayoutEffect(() => {
+    if (preToggleTop.current == null) return;
+    const after = toggleRef.current?.getBoundingClientRect().top ?? null;
+    if (after != null) {
+      const delta = after - preToggleTop.current;
+      if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: "auto" });
+    }
+    preToggleTop.current = null;
+  }, [expanded]);
+
+  // Keyboard nav for filter tablist
+  const onFilterKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "Home" && e.key !== "End") return;
+    e.preventDefault();
+    const last = FEED_FILTERS.length - 1;
+    let next = idx;
+    if (e.key === "ArrowRight") next = idx === last ? 0 : idx + 1;
+    if (e.key === "ArrowLeft") next = idx === 0 ? last : idx - 1;
+    if (e.key === "Home") next = 0;
+    if (e.key === "End") next = last;
+    const key = FEED_FILTERS[next].key;
+    setFilter(key);
+    setExpanded(false);
+    requestAnimationFrame(() => {
+      const btn = document.getElementById(`xp-filter-${key}`) as HTMLButtonElement | null;
+      btn?.focus();
+    });
+  };
+
   const totalLabel = `${items.length}${hasNextPage ? "+" : ""} ${items.length === 1 ? "Activity" : "Activities"}`;
+  const regionId = "xp-activity-collapsible";
 
   return (
-    <>
+    <section aria-labelledby="xp-activity-heading" role="region">
       <div className="mt-6 flex items-end justify-between gap-3 px-5">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="font-display text-lg font-bold text-pearl">XP Activity</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="xp-activity-heading" className="font-display text-lg font-bold text-pearl">XP Activity</h2>
             <span className="rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-glow">
               {totalLabel}
             </span>
+            {!expanded && pendingNew > 0 && (
+              <motion.span
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 320, damping: 22 }}
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-glow/60 bg-emerald-glow/15 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-glow shadow-[0_0_14px_rgba(74,222,128,0.4)]"
+              >
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-glow opacity-75" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-glow" />
+                </span>
+                {pendingNew} new
+              </motion.span>
+            )}
           </div>
           <p className="text-[12px] text-mist">Every action that built your identity.</p>
         </div>
@@ -1092,8 +1194,8 @@ function XpActivityFeed() {
           <button
             type="button"
             onClick={() => setCompact((c) => !c)}
-            className="rounded-full border border-border bg-card/60 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist hover:text-pearl"
-            aria-label="Toggle compact"
+            className="rounded-full border border-border bg-card/60 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist hover:text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow"
+            aria-label={compact ? "Switch to cozy density" : "Switch to compact density"}
             aria-pressed={compact}
           >
             {compact ? "Compact" : "Cozy"}
@@ -1101,33 +1203,45 @@ function XpActivityFeed() {
           <button
             type="button"
             onClick={() => setSort((s) => (s === "newest" ? "oldest" : "newest"))}
-            className="flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist hover:text-pearl"
-            aria-label="Toggle sort"
+            className="flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist hover:text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow"
+            aria-label={`Sort ${sort === "newest" ? "newest first" : "oldest first"} — click to toggle`}
           >
             <ArrowUpDown className="h-3 w-3" /> {sort}
           </button>
         </div>
       </div>
 
-      <div className="mt-3 flex gap-2 overflow-x-auto px-5 pb-1">
-        {FEED_FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            onClick={() => { setFilter(f.key); setExpanded(false); }}
-            className={cn(
-              "shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] transition",
-              filter === f.key
-                ? "border-emerald-glow bg-emerald-core/20 text-emerald-glow"
-                : "border-border bg-card/40 text-mist hover:text-pearl",
-            )}
-          >
-            {f.label}
-          </button>
-        ))}
+      <div
+        className="mt-3 flex gap-2 overflow-x-auto px-5 pb-1"
+        role="tablist"
+        aria-label="Filter XP activity"
+      >
+        {FEED_FILTERS.map((f, i) => {
+          const active = filter === f.key;
+          return (
+            <button
+              key={f.key}
+              id={`xp-filter-${f.key}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              onKeyDown={(e) => onFilterKeyDown(e, i)}
+              onClick={() => { setFilter(f.key); setExpanded(false); }}
+              className={cn(
+                "shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow",
+                active
+                  ? "border-emerald-glow bg-emerald-core/20 text-emerald-glow"
+                  : "border-border bg-card/40 text-mist hover:text-pearl",
+              )}
+            >
+              {f.label}
+            </button>
+          );
+        })}
       </div>
 
-      <section className="mx-5 mt-3 overflow-hidden rounded-3xl border border-border bg-card/60 backdrop-blur-xl">
+      <div className="mx-5 mt-3 overflow-hidden rounded-3xl border border-border bg-card/60 backdrop-blur-xl">
         {isLoading && (
           <div className="px-5 py-6 text-center text-[12px] text-mist">Loading…</div>
         )}
@@ -1136,26 +1250,23 @@ function XpActivityFeed() {
         )}
 
         <ul className="divide-y divide-border/60">
-          {preview.map((row, i) => (
+          {previewRows.map((row, i) => (
             <FeedRowItem key={rowKey(row, i)} row={row} compact={compact} />
           ))}
         </ul>
 
         <AnimatePresence initial={false}>
-          {expanded && rows.length > PREVIEW_COUNT && (
+          {expanded && moreRows.length > 0 && (
             <motion.div
+              id={regionId}
               key="more"
               initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
               animate={reduced ? { opacity: 1 } : { height: "auto", opacity: 1 }}
               exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
               transition={{ type: "spring", stiffness: 220, damping: 28 }}
-              className="overflow-hidden"
+              className="overflow-hidden border-t border-border/60"
             >
-              <ul className="divide-y divide-border/60 border-t border-border/60">
-                {rows.slice(PREVIEW_COUNT).map((row, i) => (
-                  <FeedRowItem key={rowKey(row, i + PREVIEW_COUNT)} row={row} compact={compact} />
-                ))}
-              </ul>
+              <VirtualizedRows rows={moreRows} compact={compact} />
               <div ref={sentinelRef} />
               {isFetchingNextPage && (
                 <div className="flex items-center justify-center px-4 py-3">
@@ -1169,9 +1280,12 @@ function XpActivityFeed() {
         {(rows.length > PREVIEW_COUNT || hasNextPage) && (
           <div className="flex items-center justify-center border-t border-border/60 px-4 py-3">
             <button
+              ref={toggleRef}
               type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className="rounded-full border border-emerald-glow/40 bg-emerald-core/10 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow transition hover:bg-emerald-core/20"
+              onClick={onToggleExpand}
+              aria-expanded={expanded}
+              aria-controls={regionId}
+              className="rounded-full border border-emerald-glow/40 bg-emerald-core/10 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow transition hover:bg-emerald-core/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow"
             >
               {expanded
                 ? "Collapse"
@@ -1179,12 +1293,54 @@ function XpActivityFeed() {
             </button>
           </div>
         )}
-      </section>
-    </>
+      </div>
+    </section>
   );
 }
 
-function clampLen(n: number, len: number) { return Math.min(n, len); }
+function VirtualizedRows({ rows, compact }: { rows: FeedRow[]; compact: boolean }) {
+  const parentRef = useRef<HTMLDivElement | null>(null);
+  const estimate = compact ? 52 : 64;
+  const virt = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => estimate,
+    overscan: 8,
+  });
+  // Cap height around ~7 rows so the page doesn't grow unbounded; inner scroll virtualizes.
+  const maxH = Math.min(rows.length * estimate, estimate * 7 + 16);
+  return (
+    <div
+      ref={parentRef}
+      style={{ height: maxH }}
+      className="overflow-y-auto"
+      role="list"
+      aria-label="Older XP activity"
+    >
+      <div style={{ height: virt.getTotalSize(), position: "relative", width: "100%" }}>
+        {virt.getVirtualItems().map((vi) => {
+          const row = rows[vi.index];
+          return (
+            <div
+              key={rowKey(row, vi.index)}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "100%",
+                transform: `translateY(${vi.start}px)`,
+              }}
+              className="border-b border-border/60 last:border-b-0"
+            >
+              <FeedRowItem row={row} compact={compact} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 
 function rowKey(row: FeedRow, i: number) {
   return row.kind === "single" ? row.item.id : `g-${row.reason}-${row.latest}-${i}`;
