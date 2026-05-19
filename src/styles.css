@@ -377,6 +377,40 @@
   [data-tab-accent="onboarding"]{ --tab-accent: var(--emerald-core); --tab-accent-glow: var(--gold); }
   [data-tab-accent="admin"]     { --tab-accent: var(--mist);          --tab-accent-glow: var(--mist); }
 
+  /* ────────────────────────────────────────────────────────────────
+   * Barakah ambience — controlled by /settings/barakah toggles.
+   * Applied as data attributes on <html> by BarakahAmbience.
+   * ──────────────────────────────────────────────────────────────── */
+  html[data-glow="on"] body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+      radial-gradient(70% 50% at 50% 0%, oklch(0.78 0.12 82 / 0.10), transparent 70%),
+      radial-gradient(50% 40% at 100% 100%, oklch(0.78 0.12 82 / 0.06), transparent 70%);
+    mix-blend-mode: screen;
+  }
+  html[data-ramadan="on"] body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+      radial-gradient(80% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.18), transparent 70%),
+      radial-gradient(60% 40% at 50% 100%, oklch(0.78 0.12 82 / 0.10), transparent 75%);
+  }
+  /* Barakah-off → desaturate the gold accent slightly for calmer pacing */
+  html[data-barakah="on"] {
+    --barakah-active: 1;
+  }
+  html[data-friday="on"] {
+    --jumuah-accent: var(--gold);
+  }
+
+
   /* Calm, dense feel for the admin console */
   .admin-shell {
     --dur-base: var(--dur-fast);
