@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Download, Archive, Trash2, Lock, Bot, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SettingsCategoryShell } from "@/components/settings/SettingsCategoryShell";
