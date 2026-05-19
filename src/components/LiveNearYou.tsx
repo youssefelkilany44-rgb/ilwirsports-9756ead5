@@ -250,6 +250,34 @@ export function LiveNearYou({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessions, stableLat, stableLng, radiusKm]);
 
+  // Realtime: invalidate discovery feed when sessions or participants change.
+  // Debounced so a burst of joins doesn't thrash the query.
+  const queryClient = useQueryClient();
+  React.useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const invalidate = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ["discovery-feed"] });
+      }, 600);
+    };
+    const channel = supabase
+      .channel("live-near-you")
+      .on("postgres_changes", { event: "*", schema: "public", table: "sessions" }, invalidate)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "session_participants" },
+        invalidate,
+      )
+      .subscribe();
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
+
+
+
   if (loading) {
     return (
       <div
