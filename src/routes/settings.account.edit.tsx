@@ -1,0 +1,424 @@
+import * as React from "react";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { motion } from "framer-motion";
+import { ArrowLeft, Camera, Image as ImageIcon, Loader2, Check, User } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AvatarCropModal } from "@/components/onboarding/AvatarCropModal";
+import { requestCameraAccess } from "@/lib/camera-permission";
+import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/settings/account/edit")({
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/login" });
+  },
+  head: () => ({ meta: [{ title: "Edit profile · Settings — ILWIR" }] }),
+  component: EditProfilePage,
+});
+
+interface ProfileRow {
+  id: string;
+  display_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+}
+
+const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+
+async function fetchMyProfile(): Promise<ProfileRow | null> {
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return null;
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, display_name, username, avatar_url, bio")
+    .eq("id", auth.user.id)
+    .maybeSingle();
+  return (data as ProfileRow) ?? { id: auth.user.id, display_name: null, username: null, avatar_url: null, bio: null };
+}
+
+function EditProfilePage() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const { data: profile, isLoading } = useQuery({
+    queryKey: ["settings", "account", "edit-profile"],
+    queryFn: fetchMyProfile,
+    staleTime: 30_000,
+  });
+
+  const [displayName, setDisplayName] = React.useState("");
+  const [username, setUsername] = React.useState("");
+  const [bio, setBio] = React.useState("");
+  const [avatarUrl, setAvatarUrl] = React.useState<string | null>(null);
+  const [pendingFile, setPendingFile] = React.useState<File | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const [usernameError, setUsernameError] = React.useState<string | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const cameraInputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    if (!profile) return;
+    setDisplayName(profile.display_name ?? "");
+    setUsername(profile.username ?? "");
+    setBio(profile.bio ?? "");
+    setAvatarUrl(profile.avatar_url ?? null);
+  }, [profile]);
+
+  const initials = (displayName || username || "IL")
+    .split(/\s+/).map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+
+  const dirty =
+    !!profile &&
+    (displayName !== (profile.display_name ?? "") ||
+      username !== (profile.username ?? "") ||
+      bio !== (profile.bio ?? ""));
+
+  const usernameValid = username === "" || USERNAME_RE.test(username);
+  const displayValid = displayName.trim().length >= 1 && displayName.trim().length <= 60;
+  const bioValid = bio.length <= 160;
+  const canSave = dirty && !!username && usernameValid && displayValid && bioValid && !saving;
+
+  const invalidateEverywhere = React.useCallback(async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["settings", "account", "edit-profile"] }),
+      qc.invalidateQueries({ queryKey: ["settings", "account", "profile-header"] }),
+      qc.invalidateQueries({ queryKey: ["identity"] }),
+      qc.invalidateQueries({
+        predicate: (q) =>
+          Array.isArray(q.queryKey) &&
+          q.queryKey.some((k) => typeof k === "string" && /profile|identity|me|chat|club|session|comment|message/i.test(k)),
+      }),
+    ]);
+    try { await notifyProfileUpdated({ data: {} }); } catch { /* best-effort */ }
+  }, [qc]);
+
+  const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (!f.type.startsWith("image/")) {
+      toast.error("Please choose an image file");
+      return;
+    }
+    if (f.size > MAX_AVATAR_BYTES) {
+      toast.error("Image too large", { description: "Maximum 5 MB." });
+      return;
+    }
+    setPendingFile(f);
+  };
+
+  const openCamera = async () => {
+    const ok = await requestCameraAccess();
+    if (!ok) return;
+    cameraInputRef.current?.click();
+  };
+
+  const onCropConfirm = async (blob: Blob) => {
+    setPendingFile(null);
+    setUploadingAvatar(true);
+    const previous = avatarUrl;
+    try {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error("Session expired");
+      const uid = auth.user.id;
+      const path = `${uid}/avatar-${Date.now()}.jpg`;
+      const { error: upErr } = await supabase.storage
+        .from("avatars")
+        .upload(path, blob, { contentType: "image/jpeg", upsert: false });
+      if (upErr) throw upErr;
+      const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
+      const newUrl = pub.publicUrl;
+
+      const { error: dbErr } = await supabase
+        .from("profiles")
+        .update({ avatar_url: newUrl })
+        .eq("id", uid);
+      if (dbErr) throw dbErr;
+
+      await supabase.auth.updateUser({ data: { avatar_url: newUrl } }).catch(() => null);
+
+      // best-effort delete previous avatar
+      if (previous && previous.includes("/avatars/")) {
+        const oldPath = previous.split("/avatars/")[1]?.split("?")[0];
+        if (oldPath && oldPath.startsWith(uid + "/")) {
+          supabase.storage.from("avatars").remove([oldPath]).catch(() => null);
+        }
+      }
+
+      setAvatarUrl(newUrl);
+      await invalidateEverywhere();
+      toast.success("Avatar updated");
+    } catch (err: any) {
+      setAvatarUrl(previous);
+      toast.error("Avatar upload failed", { description: err?.message ?? "Try again in a moment." });
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const onSave = async () => {
+    setUsernameError(null);
+    if (!canSave) return;
+    setSaving(true);
+    try {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) {
+        toast.error("Session expired");
+        navigate({ to: "/login" });
+        return;
+      }
+      const uid = auth.user.id;
+
+      if (username !== (profile?.username ?? "")) {
+        const { data: clash } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("username", username)
+          .neq("id", uid)
+          .maybeSingle();
+        if (clash) {
+          setUsernameError("Username already taken");
+          toast.error("Username already taken");
+          setSaving(false);
+          return;
+        }
+      }
+
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          display_name: displayName.trim(),
+          username,
+          bio: bio.trim() || null,
+        })
+        .eq("id", uid);
+      if (error) {
+        if (/duplicate|unique/i.test(error.message)) {
+          setUsernameError("Username already taken");
+          toast.error("Username already taken");
+        } else {
+          toast.error("Couldn't save changes", { description: error.message });
+        }
+        return;
+      }
+
+      await supabase.auth
+        .updateUser({ data: { display_name: displayName.trim(), username } })
+        .catch(() => null);
+
+      await invalidateEverywhere();
+      toast.success("Profile updated");
+    } catch (err: any) {
+      toast.error("Couldn't save changes", { description: err?.message ?? "Try again." });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="relative min-h-dvh bg-background pb-32">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[42vh]"
+        style={{
+          background:
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.32), transparent 70%)",
+        }}
+      />
+
+      <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
+        <Link
+          to="/settings/account"
+          aria-label="Back"
+          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:text-pearl hover:border-emerald-glow/50"
+        >
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
+        </Link>
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+            Account
+          </p>
+          <h1 className="font-display text-2xl font-bold text-pearl">Edit profile</h1>
+        </div>
+      </header>
+
+      <main className="relative z-10 px-5">
+        {isLoading || !profile ? (
+          <div className="mt-5 space-y-4">
+            <Skeleton className="h-32 w-full rounded-3xl" />
+            <Skeleton className="h-48 w-full rounded-3xl" />
+          </div>
+        ) : (
+          <>
+            {/* Avatar card */}
+            <motion.section
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35 }}
+              className="mt-5 rounded-3xl border border-border bg-card/50 p-5 backdrop-blur-2xl"
+              style={{ boxShadow: "0 1px 0 0 oklch(1 0 0 / 0.05) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.45)" }}
+            >
+              <div className="flex flex-col items-center gap-4">
+                <div className="relative">
+                  <div
+                    aria-hidden
+                    className="absolute -inset-1 rounded-full opacity-70 blur-md"
+                    style={{
+                      background:
+                        "conic-gradient(from 90deg, oklch(0.78 0.18 160 / 0.7), oklch(0.42 0.12 160 / 0.2), oklch(0.78 0.18 160 / 0.7))",
+                    }}
+                  />
+                  <Avatar className="relative h-28 w-28 border-2 border-emerald-glow/40">
+                    {avatarUrl && <AvatarImage src={avatarUrl} alt={displayName} className="object-cover" />}
+                    <AvatarFallback className="bg-card font-display text-xl font-bold text-emerald-glow">
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+                  {uploadingAvatar && (
+                    <div className="absolute inset-0 grid place-items-center rounded-full bg-obsidian/70 backdrop-blur-sm">
+                      <Loader2 className="h-6 w-6 animate-spin text-emerald-glow" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex w-full gap-2">
+                  <button
+                    type="button"
+                    onClick={openCamera}
+                    disabled={uploadingAvatar}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-full border border-border bg-card/60 px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.18em] text-mist transition hover:border-emerald-core/40 hover:text-pearl disabled:opacity-60"
+                  >
+                    <Camera className="h-4 w-4" /> Camera
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingAvatar}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-full border border-border bg-card/60 px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.18em] text-mist transition hover:border-emerald-core/40 hover:text-pearl disabled:opacity-60"
+                  >
+                    <ImageIcon className="h-4 w-4" /> Gallery
+                  </button>
+                </div>
+                <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onPickFile} />
+                <input ref={cameraInputRef} type="file" accept="image/*" capture="user" className="hidden" onChange={onPickFile} />
+              </div>
+            </motion.section>
+
+            {/* Fields */}
+            <motion.section
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.05 }}
+              className="mt-5 rounded-3xl border border-border bg-card/50 p-5 backdrop-blur-2xl"
+              style={{ boxShadow: "0 1px 0 0 oklch(1 0 0 / 0.05) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.45)" }}
+            >
+              <header className="mb-4 flex items-center gap-2">
+                <User className="h-3.5 w-3.5 text-gold" />
+                <h2 className="font-display text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                  Personal info
+                </h2>
+              </header>
+
+              <Field label="Display name" hint={`${displayName.trim().length}/60`} error={!displayValid ? "Required (1–60 chars)" : null}>
+                <input
+                  type="text"
+                  value={displayName}
+                  maxLength={60}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Your full name"
+                  className="w-full rounded-xl border border-border bg-background/60 px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-glow/50 focus:outline-none"
+                />
+              </Field>
+
+              <Field
+                label="Username"
+                hint={`${username.length}/20`}
+                error={usernameError ?? (username && !usernameValid ? "3–20 chars: a-z, 0-9, _" : null)}
+              >
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-mist">@</span>
+                  <input
+                    type="text"
+                    value={username}
+                    maxLength={20}
+                    onChange={(e) => {
+                      setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""));
+                      setUsernameError(null);
+                    }}
+                    placeholder="yourhandle"
+                    className="w-full rounded-xl border border-border bg-background/60 pl-8 pr-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-glow/50 focus:outline-none"
+                  />
+                </div>
+              </Field>
+
+              <Field label="Bio" hint={`${bio.length}/160`} error={!bioValid ? "Max 160 chars" : null}>
+                <Textarea
+                  value={bio}
+                  maxLength={160}
+                  onChange={(e) => setBio(e.target.value)}
+                  placeholder="Tell others a bit about you (optional)"
+                  rows={3}
+                  className="resize-none rounded-xl border-border bg-background/60 text-pearl placeholder:text-mist focus-visible:ring-emerald-glow/40"
+                />
+              </Field>
+            </motion.section>
+
+            <motion.button
+              type="button"
+              onClick={onSave}
+              disabled={!canSave}
+              whileTap={{ scale: 0.985 }}
+              className={cn(
+                "mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition",
+                !canSave && "opacity-50",
+              )}
+            >
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              {saving ? "Saving" : "Save changes"}
+            </motion.button>
+          </>
+        )}
+      </main>
+
+      <AvatarCropModal
+        file={pendingFile}
+        ringFrom="oklch(0.78 0.18 160)"
+        ringTo="oklch(0.42 0.12 160)"
+        onCancel={() => setPendingFile(null)}
+        onConfirm={(blob) => onCropConfirm(blob)}
+      />
+    </div>
+  );
+}
+
+function Field({
+  label,
+  hint,
+  error,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  error?: string | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="mb-4 last:mb-0">
+      <div className="mb-1.5 flex items-center justify-between">
+        <label className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist">{label}</label>
+        {hint && <span className="text-[10px] text-mist/70">{hint}</span>}
+      </div>
+      {children}
+      {error && <p className="mt-1.5 text-[11px] text-rose-400">{error}</p>}
+    </div>
+  );
+}
