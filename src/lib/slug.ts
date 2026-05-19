@@ -1,0 +1,94 @@
+/**
+ * ILWIR slug grammar — the only sanctioned shape for vanity URLs.
+ *
+ *   3–48 chars, lowercase a-z 0-9 and dashes, must start & end alphanumeric.
+ *
+ * Mirrors the Postgres check constraint on `sessions.slug` / `clubs.slug`
+ * exactly. Keep both in sync if you ever loosen one.
+ */
+export const SLUG_REGEX = /^[a-z0-9]([a-z0-9-]{1,46})[a-z0-9]$/;
+export const SLUG_MIN = 3;
+export const SLUG_MAX = 48;
+
+/**
+ * Convert any string into a kebab-case slug. Strips diacritics, removes
+ * everything outside [a-z0-9 -], collapses dashes, and trims to SLUG_MAX.
+ */
+export function slugify(input: string): string {
+  return input
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "") // strip diacritics
+    .toLowerCase()
+    .replace(/['']/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-{2,}/g, "-")
+    .slice(0, SLUG_MAX);
+}
+
+/** Fast client-side format check (matches DB constraint). */
+export function isValidSlug(slug: string): boolean {
+  return SLUG_REGEX.test(slug);
+}
+
+/**
+ * Reserved system words that must NEVER be claimed as a vanity slug
+ * (mirrors the seed in `reserved_slugs`). Authoritative copy is the DB —
+ * this list is only used for instant client-side feedback.
+ */
+export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
+  "admin", "api", "app", "auth", "cart", "checkout", "clubs", "deen",
+  "discover", "elite", "forgot-password", "gallery", "guidelines", "host",
+  "invite", "join", "login", "me", "new", "notifications", "onboarding",
+  "orders", "privacy", "profile", "ref", "reset-password", "rewards",
+  "saved", "session", "sessions", "settings", "share", "store", "support",
+  "terms", "u", "verify", "well-known",
+]);
+
+/** Minimal client-side profanity guard — DB / moderation handles the rest. */
+const PROFANITY = ["fuck", "shit", "bitch", "asshole", "nigger", "faggot"];
+
+export type SlugError =
+  | "too_short" | "too_long" | "invalid_chars"
+  | "reserved" | "profane";
+
+export function validateSlugStrict(raw: string): { ok: true; slug: string } | { ok: false; error: SlugError } {
+  const slug = raw.trim().toLowerCase();
+  if (slug.length < SLUG_MIN) return { ok: false, error: "too_short" };
+  if (slug.length > SLUG_MAX) return { ok: false, error: "too_long" };
+  if (!SLUG_REGEX.test(slug)) return { ok: false, error: "invalid_chars" };
+  if (RESERVED_SLUGS.has(slug)) return { ok: false, error: "reserved" };
+  if (PROFANITY.some((p) => slug.includes(p))) return { ok: false, error: "profane" };
+  return { ok: true, slug };
+}
+
+export function slugErrorMessage(err: SlugError): string {
+  switch (err) {
+    case "too_short": return `At least ${SLUG_MIN} characters`;
+    case "too_long":  return `At most ${SLUG_MAX} characters`;
+    case "invalid_chars": return "Only lowercase letters, numbers and dashes — no leading/trailing dash";
+    case "reserved":  return "This name is reserved by ILWIR";
+    case "profane":   return "Choose a name that fits the ILWIR tone";
+  }
+}
+
+/**
+ * Build a collision-safe slug from a free-form title. Appends a short
+ * disambiguator if the base is reserved or already taken (caller passes
+ * an `exists` predicate; usually the server fn that checks the DB).
+ */
+export async function uniqueSlugFrom(
+  title: string,
+  exists: (candidate: string) => Promise<boolean>,
+): Promise<string> {
+  const base = slugify(title) || "session";
+  let candidate = base.length < SLUG_MIN ? base.padEnd(SLUG_MIN, "0") : base;
+  if (!RESERVED_SLUGS.has(candidate) && !(await exists(candidate))) return candidate;
+  for (let i = 0; i < 6; i++) {
+    const suffix = Math.random().toString(36).slice(2, 6);
+    candidate = `${base}-${suffix}`.slice(0, SLUG_MAX);
+    if (!RESERVED_SLUGS.has(candidate) && !(await exists(candidate))) return candidate;
+  }
+  // last-resort timestamp tail
+  return `${base.slice(0, SLUG_MAX - 7)}-${Date.now().toString(36).slice(-6)}`;
+}

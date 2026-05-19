@@ -20,9 +20,12 @@ import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as HostRouteImport } from './routes/host'
 import { Route as GuidelinesRouteImport } from './routes/guidelines'
 import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as EliteRouteImport } from './routes/elite'
+import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as AdminRouteImport } from './routes/admin'
@@ -30,6 +33,8 @@ import { Route as TabsRouteImport } from './routes/_tabs'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
+import { Route as VerifyTierRouteImport } from './routes/verify.$tier'
+import { Route as UHandleRouteImport } from './routes/u.$handle'
 import { Route as TournamentsNewRouteImport } from './routes/tournaments.new'
 import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments.$tournamentId'
 import { Route as SettingsSupportRouteImport } from './routes/settings.support'
@@ -43,7 +48,11 @@ import { Route as SessionsNewRouteImport } from './routes/sessions.new'
 import { Route as SessionsMineRouteImport } from './routes/sessions.mine'
 import { Route as SessionsMapRouteImport } from './routes/sessions.map'
 import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessionId'
+import { Route as SessionSlugRouteImport } from './routes/session.$slug'
 import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achievements'
+import { Route as RefHandleRouteImport } from './routes/ref.$handle'
+import { Route as JoinSlugRouteImport } from './routes/join.$slug'
+import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as GalleryAlbumIdRouteImport } from './routes/gallery_.$albumId'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
@@ -158,6 +167,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HostRoute = HostRouteImport.update({
+  id: '/host',
+  path: '/host',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GuidelinesRoute = GuidelinesRouteImport.update({
   id: '/guidelines',
   path: '/guidelines',
@@ -171,6 +185,16 @@ const GalleryRoute = GalleryRouteImport.update({
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EliteRoute = EliteRouteImport.update({
+  id: '/elite',
+  path: '/elite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DiscoverRoute = DiscoverRouteImport.update({
+  id: '/discover',
+  path: '/discover',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CheckoutRoute = CheckoutRouteImport.update({
@@ -206,6 +230,16 @@ const TabsIndexRoute = TabsIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => TabsRoute,
+} as any)
+const VerifyTierRoute = VerifyTierRouteImport.update({
+  id: '/verify/$tier',
+  path: '/verify/$tier',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UHandleRoute = UHandleRouteImport.update({
+  id: '/u/$handle',
+  path: '/u/$handle',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const TournamentsNewRoute = TournamentsNewRouteImport.update({
   id: '/tournaments/new',
@@ -272,10 +306,30 @@ const SessionsSessionIdRoute = SessionsSessionIdRouteImport.update({
   path: '/sessions/$sessionId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SessionSlugRoute = SessionSlugRouteImport.update({
+  id: '/session/$slug',
+  path: '/session/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RewardsAchievementsRoute = RewardsAchievementsRouteImport.update({
   id: '/achievements',
   path: '/achievements',
   getParentRoute: () => RewardsRoute,
+} as any)
+const RefHandleRoute = RefHandleRouteImport.update({
+  id: '/ref/$handle',
+  path: '/ref/$handle',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinSlugRoute = JoinSlugRouteImport.update({
+  id: '/join/$slug',
+  path: '/join/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InviteCodeRoute = InviteCodeRouteImport.update({
+  id: '/invite/$code',
+  path: '/invite/$code',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const GalleryAlbumIdRoute = GalleryAlbumIdRouteImport.update({
   id: '/gallery_/$albumId',
@@ -582,9 +636,12 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
+  '/discover': typeof DiscoverRoute
+  '/elite': typeof EliteRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/gallery': typeof GalleryRoute
   '/guidelines': typeof GuidelinesRoute
+  '/host': typeof HostRoute
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
@@ -627,7 +684,11 @@ export interface FileRoutesByFullPath {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
+  '/invite/$code': typeof InviteCodeRoute
+  '/join/$slug': typeof JoinSlugRoute
+  '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
+  '/session/$slug': typeof SessionSlugRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
@@ -641,6 +702,8 @@ export interface FileRoutesByFullPath {
   '/settings/support': typeof SettingsSupportRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
+  '/u/$handle': typeof UHandleRoute
+  '/verify/$tier': typeof VerifyTierRoute
   '/admin/': typeof AdminIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
@@ -674,9 +737,12 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
+  '/discover': typeof DiscoverRoute
+  '/elite': typeof EliteRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/gallery': typeof GalleryRoute
   '/guidelines': typeof GuidelinesRoute
+  '/host': typeof HostRoute
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
@@ -719,7 +785,11 @@ export interface FileRoutesByTo {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
+  '/invite/$code': typeof InviteCodeRoute
+  '/join/$slug': typeof JoinSlugRoute
+  '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
+  '/session/$slug': typeof SessionSlugRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
@@ -733,6 +803,8 @@ export interface FileRoutesByTo {
   '/settings/support': typeof SettingsSupportRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
+  '/u/$handle': typeof UHandleRoute
+  '/verify/$tier': typeof VerifyTierRoute
   '/': typeof TabsIndexRoute
   '/admin': typeof AdminIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
@@ -769,9 +841,12 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
+  '/discover': typeof DiscoverRoute
+  '/elite': typeof EliteRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/gallery': typeof GalleryRoute
   '/guidelines': typeof GuidelinesRoute
+  '/host': typeof HostRoute
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
@@ -814,7 +889,11 @@ export interface FileRoutesById {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/gallery_/$albumId': typeof GalleryAlbumIdRoute
+  '/invite/$code': typeof InviteCodeRoute
+  '/join/$slug': typeof JoinSlugRoute
+  '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
+  '/session/$slug': typeof SessionSlugRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
@@ -828,6 +907,8 @@ export interface FileRoutesById {
   '/settings/support': typeof SettingsSupportRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
+  '/u/$handle': typeof UHandleRoute
+  '/verify/$tier': typeof VerifyTierRoute
   '/_tabs/': typeof TabsIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
@@ -866,9 +947,12 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cart'
     | '/checkout'
+    | '/discover'
+    | '/elite'
     | '/forgot-password'
     | '/gallery'
     | '/guidelines'
+    | '/host'
     | '/login'
     | '/notifications'
     | '/onboarding'
@@ -911,7 +995,11 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/gallery/$albumId'
+    | '/invite/$code'
+    | '/join/$slug'
+    | '/ref/$handle'
     | '/rewards/achievements'
+    | '/session/$slug'
     | '/sessions/$sessionId'
     | '/sessions/map'
     | '/sessions/mine'
@@ -925,6 +1013,8 @@ export interface FileRouteTypes {
     | '/settings/support'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
+    | '/u/$handle'
+    | '/verify/$tier'
     | '/admin/'
     | '/tournaments/'
     | '/admin/invite/$token'
@@ -958,9 +1048,12 @@ export interface FileRouteTypes {
   to:
     | '/cart'
     | '/checkout'
+    | '/discover'
+    | '/elite'
     | '/forgot-password'
     | '/gallery'
     | '/guidelines'
+    | '/host'
     | '/login'
     | '/notifications'
     | '/onboarding'
@@ -1003,7 +1096,11 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/gallery/$albumId'
+    | '/invite/$code'
+    | '/join/$slug'
+    | '/ref/$handle'
     | '/rewards/achievements'
+    | '/session/$slug'
     | '/sessions/$sessionId'
     | '/sessions/map'
     | '/sessions/mine'
@@ -1017,6 +1114,8 @@ export interface FileRouteTypes {
     | '/settings/support'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
+    | '/u/$handle'
+    | '/verify/$tier'
     | '/'
     | '/admin'
     | '/tournaments'
@@ -1052,9 +1151,12 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cart'
     | '/checkout'
+    | '/discover'
+    | '/elite'
     | '/forgot-password'
     | '/gallery'
     | '/guidelines'
+    | '/host'
     | '/login'
     | '/notifications'
     | '/onboarding'
@@ -1097,7 +1199,11 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/gallery_/$albumId'
+    | '/invite/$code'
+    | '/join/$slug'
+    | '/ref/$handle'
     | '/rewards/achievements'
+    | '/session/$slug'
     | '/sessions/$sessionId'
     | '/sessions/map'
     | '/sessions/mine'
@@ -1111,6 +1217,8 @@ export interface FileRouteTypes {
     | '/settings/support'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
+    | '/u/$handle'
+    | '/verify/$tier'
     | '/_tabs/'
     | '/admin/'
     | '/tournaments/'
@@ -1148,9 +1256,12 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRouteWithChildren
+  DiscoverRoute: typeof DiscoverRoute
+  EliteRoute: typeof EliteRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   GalleryRoute: typeof GalleryRoute
   GuidelinesRoute: typeof GuidelinesRoute
+  HostRoute: typeof HostRoute
   LoginRoute: typeof LoginRoute
   NotificationsRoute: typeof NotificationsRoute
   OnboardingRoute: typeof OnboardingRoute
@@ -1166,12 +1277,18 @@ export interface RootRouteChildren {
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
   GalleryAlbumIdRoute: typeof GalleryAlbumIdRoute
+  InviteCodeRoute: typeof InviteCodeRoute
+  JoinSlugRoute: typeof JoinSlugRoute
+  RefHandleRoute: typeof RefHandleRoute
+  SessionSlugRoute: typeof SessionSlugRoute
   SessionsSessionIdRoute: typeof SessionsSessionIdRouteWithChildren
   SessionsMapRoute: typeof SessionsMapRoute
   SessionsMineRoute: typeof SessionsMineRoute
   SessionsNewRoute: typeof SessionsNewRoute
   TournamentsTournamentIdRoute: typeof TournamentsTournamentIdRouteWithChildren
   TournamentsNewRoute: typeof TournamentsNewRoute
+  UHandleRoute: typeof UHandleRoute
+  VerifyTierRoute: typeof VerifyTierRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
   SessionsSessionIdChatRoute: typeof SessionsSessionIdChatRoute
@@ -1265,6 +1382,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/host': {
+      id: '/host'
+      path: '/host'
+      fullPath: '/host'
+      preLoaderRoute: typeof HostRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/guidelines': {
       id: '/guidelines'
       path: '/guidelines'
@@ -1284,6 +1408,20 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/elite': {
+      id: '/elite'
+      path: '/elite'
+      fullPath: '/elite'
+      preLoaderRoute: typeof EliteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/discover': {
+      id: '/discover'
+      path: '/discover'
+      fullPath: '/discover'
+      preLoaderRoute: typeof DiscoverRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/checkout': {
@@ -1334,6 +1472,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof TabsIndexRouteImport
       parentRoute: typeof TabsRoute
+    }
+    '/verify/$tier': {
+      id: '/verify/$tier'
+      path: '/verify/$tier'
+      fullPath: '/verify/$tier'
+      preLoaderRoute: typeof VerifyTierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/u/$handle': {
+      id: '/u/$handle'
+      path: '/u/$handle'
+      fullPath: '/u/$handle'
+      preLoaderRoute: typeof UHandleRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/tournaments/new': {
       id: '/tournaments/new'
@@ -1426,12 +1578,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/session/$slug': {
+      id: '/session/$slug'
+      path: '/session/$slug'
+      fullPath: '/session/$slug'
+      preLoaderRoute: typeof SessionSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/rewards/achievements': {
       id: '/rewards/achievements'
       path: '/achievements'
       fullPath: '/rewards/achievements'
       preLoaderRoute: typeof RewardsAchievementsRouteImport
       parentRoute: typeof RewardsRoute
+    }
+    '/ref/$handle': {
+      id: '/ref/$handle'
+      path: '/ref/$handle'
+      fullPath: '/ref/$handle'
+      preLoaderRoute: typeof RefHandleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join/$slug': {
+      id: '/join/$slug'
+      path: '/join/$slug'
+      fullPath: '/join/$slug'
+      preLoaderRoute: typeof JoinSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite/$code': {
+      id: '/invite/$code'
+      path: '/invite/$code'
+      fullPath: '/invite/$code'
+      preLoaderRoute: typeof InviteCodeRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/gallery_/$albumId': {
       id: '/gallery_/$albumId'
@@ -2039,9 +2219,12 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRouteWithChildren,
+  DiscoverRoute: DiscoverRoute,
+  EliteRoute: EliteRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   GalleryRoute: GalleryRoute,
   GuidelinesRoute: GuidelinesRoute,
+  HostRoute: HostRoute,
   LoginRoute: LoginRoute,
   NotificationsRoute: NotificationsRoute,
   OnboardingRoute: OnboardingRoute,
@@ -2057,12 +2240,18 @@ const rootRouteChildren: RootRouteChildren = {
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
   GalleryAlbumIdRoute: GalleryAlbumIdRoute,
+  InviteCodeRoute: InviteCodeRoute,
+  JoinSlugRoute: JoinSlugRoute,
+  RefHandleRoute: RefHandleRoute,
+  SessionSlugRoute: SessionSlugRoute,
   SessionsSessionIdRoute: SessionsSessionIdRouteWithChildren,
   SessionsMapRoute: SessionsMapRoute,
   SessionsMineRoute: SessionsMineRoute,
   SessionsNewRoute: SessionsNewRoute,
   TournamentsTournamentIdRoute: TournamentsTournamentIdRouteWithChildren,
   TournamentsNewRoute: TournamentsNewRoute,
+  UHandleRoute: UHandleRoute,
+  VerifyTierRoute: VerifyTierRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
   SessionsSessionIdChatRoute: SessionsSessionIdChatRoute,
