@@ -13,7 +13,7 @@ export const BRAND = {
   tagline: "Iman · Leadership · Workrate · Ikhlās · Respect",
   motto: "No Ego. Just ILWIR.",
   url: "https://ilwirsports.app",
-  supportEmail: "hello@notify.ilwirsports.app",
+  supportEmail: "support@mail.ilwirsports.app",
   signature: "JazakAllahu khair for being part of ILWIR.",
 };
 
