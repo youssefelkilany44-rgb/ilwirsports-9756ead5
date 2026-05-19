@@ -37,7 +37,7 @@ export const listMyNotifications = createServerFn({ method: "GET" })
     z
       .object({
         limit: z.number().int().min(1).max(50).optional(),
-        before: z.string().datetime({ offset: true, precision: 6 }).optional(), // ISO created_at cursor
+        before: z.string().datetime({ offset: true }).optional(), // ISO created_at cursor
       })
       .optional()
       .parse(input ?? {}),
