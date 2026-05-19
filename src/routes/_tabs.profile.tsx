@@ -102,6 +102,41 @@ function ProfilePage() {
 
   const pct = id ? Math.min(100, Math.round((id.xpIntoLevel / id.xpForNext) * 100)) : 0;
 
+  // Athlete stats (real-time synced)
+  const statsFn = useServerFn(getAthleteStats);
+  const athleteStatsQ = useQuery({
+    queryKey: ["athlete-stats", user?.id],
+    queryFn: () => statsFn({}),
+    enabled: !!user,
+    staleTime: 30_000,
+  });
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!user?.id) return;
+    const ch = supabase
+      .channel(`athlete-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "xp_events", filter: `user_id=eq.${user.id}` },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["athlete-stats", user.id] });
+          queryClient.invalidateQueries({ queryKey: ["identity", user.id] });
+          queryClient.invalidateQueries({ queryKey: ["player-insights", user.id] });
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "session_participants", filter: `user_id=eq.${user.id}` },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["athlete-stats", user.id] });
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [user?.id, queryClient]);
+
   const fetchBuilderStats = useServerFn(getCommunityBuilderStats);
   const fetchBreakdown = useServerFn(getPlayerShareBreakdown);
   const fetchTimeline = useServerFn(getShareActivityTimeline);
