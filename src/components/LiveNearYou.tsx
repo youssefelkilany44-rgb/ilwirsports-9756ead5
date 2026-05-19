@@ -747,7 +747,45 @@ export function LiveNearYou({
       )}
 
       {/* Insight + chips */}
-      <p className="relative mt-3 text-[12px] leading-snug text-mist">{insight}</p>
+      <div className="relative mt-3 flex items-start gap-1.5">
+        <p className="flex-1 text-[12px] leading-snug text-mist">{insight}</p>
+        {isExpandedDiscovery && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  track("discovery.expanded_info_opened", {
+                    radius_km: radiusKm,
+                    expanded_to_km: expandedToKm,
+                    nearby: facts.nearby,
+                  });
+                }}
+                aria-label="Why is discovery expanded?"
+                className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-gold transition hover:brightness-110"
+              >
+                <Info className="h-3 w-3" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              side="top"
+              onClick={(e) => e.stopPropagation()}
+              className="w-64 rounded-2xl border-gold/30 bg-onyx/95 p-3 text-[12px] leading-snug text-pearl shadow-elegant backdrop-blur-xl"
+            >
+              <p className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
+                Expanded discovery
+              </p>
+              <p className="mt-1.5 text-mist">
+                Only {facts.nearby} {facts.nearby === 1 ? "session is" : "sessions are"} live within your preferred {radiusKm} km radius right now,
+                so the radar widened to {expandedToKm} km to surface more brotherhood energy nearby.
+              </p>
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
 
       <div className="relative mt-3 flex flex-wrap items-center gap-1.5">
         {/* Live discovery state pill — premium AI confidence signal */}
@@ -755,6 +793,9 @@ export function LiveNearYou({
           initial={reduced ? false : { opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
           className={
             "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] " +
             discoveryState.cls
@@ -768,6 +809,7 @@ export function LiveNearYou({
           </span>
           {discoveryState.label}
         </motion.span>
+
         <span className="flex items-center gap-1 text-[10px] uppercase tracking-[0.18em] text-mist">
           <MapPin className="h-3 w-3" /> {cityLabel}
         </span>
