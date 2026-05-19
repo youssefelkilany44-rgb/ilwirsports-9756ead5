@@ -51,6 +51,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AlbumManageMenu } from "@/components/gallery/AlbumManageMenu";
 import { AlbumLifecycleTabs } from "@/components/gallery/AlbumLifecycleTabs";
 import { DeletedAlbumCard } from "@/components/gallery/DeletedAlbumCard";
+import { AlbumGridInfinite } from "@/components/gallery/AlbumGridInfinite";
 
 
 export const Route = createFileRoute("/gallery")({

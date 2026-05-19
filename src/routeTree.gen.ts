@@ -19,6 +19,7 @@ import { Route as PosterDiffRouteImport } from './routes/poster-diff'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as MyReportsRouteImport } from './routes/my-reports'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as HostRouteImport } from './routes/host'
 import { Route as GuidelinesRouteImport } from './routes/guidelines'
@@ -167,6 +168,11 @@ const OnboardingRoute = OnboardingRouteImport.update({
 const NotificationsRoute = NotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MyReportsRoute = MyReportsRouteImport.update({
+  id: '/my-reports',
+  path: '/my-reports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -688,6 +694,7 @@ export interface FileRoutesByFullPath {
   '/guidelines': typeof GuidelinesRoute
   '/host': typeof HostRoute
   '/login': typeof LoginRoute
+  '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
@@ -796,6 +803,7 @@ export interface FileRoutesByTo {
   '/guidelines': typeof GuidelinesRoute
   '/host': typeof HostRoute
   '/login': typeof LoginRoute
+  '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
@@ -907,6 +915,7 @@ export interface FileRoutesById {
   '/guidelines': typeof GuidelinesRoute
   '/host': typeof HostRoute
   '/login': typeof LoginRoute
+  '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
@@ -1020,6 +1029,7 @@ export interface FileRouteTypes {
     | '/guidelines'
     | '/host'
     | '/login'
+    | '/my-reports'
     | '/notifications'
     | '/onboarding'
     | '/orders'
@@ -1128,6 +1138,7 @@ export interface FileRouteTypes {
     | '/guidelines'
     | '/host'
     | '/login'
+    | '/my-reports'
     | '/notifications'
     | '/onboarding'
     | '/orders'
@@ -1238,6 +1249,7 @@ export interface FileRouteTypes {
     | '/guidelines'
     | '/host'
     | '/login'
+    | '/my-reports'
     | '/notifications'
     | '/onboarding'
     | '/orders'
@@ -1350,6 +1362,7 @@ export interface RootRouteChildren {
   GuidelinesRoute: typeof GuidelinesRoute
   HostRoute: typeof HostRoute
   LoginRoute: typeof LoginRoute
+  MyReportsRoute: typeof MyReportsRoute
   NotificationsRoute: typeof NotificationsRoute
   OnboardingRoute: typeof OnboardingRoute
   OrdersRoute: typeof OrdersRoute
@@ -1466,6 +1479,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/notifications'
       preLoaderRoute: typeof NotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/my-reports': {
+      id: '/my-reports'
+      path: '/my-reports'
+      fullPath: '/my-reports'
+      preLoaderRoute: typeof MyReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -2370,6 +2390,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuidelinesRoute: GuidelinesRoute,
   HostRoute: HostRoute,
   LoginRoute: LoginRoute,
+  MyReportsRoute: MyReportsRoute,
   NotificationsRoute: NotificationsRoute,
   OnboardingRoute: OnboardingRoute,
   OrdersRoute: OrdersRoute,
