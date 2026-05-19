@@ -122,7 +122,7 @@ export function PersonalMotivation({
             )}
           </div>
           <ArrowUpRight className="h-4 w-4 shrink-0 text-mist transition group-hover:text-pearl" />
-        </Link>
+        </a>
         <button
           type="button"
           onClick={handleReroll}
