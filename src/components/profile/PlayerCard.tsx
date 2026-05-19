@@ -236,6 +236,28 @@ export function PlayerCard({
             </div>
           </div>
 
+          {/* triple stat strip */}
+          <div className="relative mt-4 grid grid-cols-3 gap-2">
+            {[
+              { k: "Streak", v: `${s?.streak.current ?? 0}d`, sub: `Best ${s?.streak.best ?? 0}` },
+              { k: "Wins", v: `${s?.wins ?? 0}`, sub: "MVPs" },
+              { k: "Consistency", v: `${s?.consistency ?? 0}%`, sub: "60d" },
+            ].map((t) => (
+              <div
+                key={t.k}
+                className="rounded-xl border border-gold/20 bg-background/40 px-2.5 py-2 text-center backdrop-blur-md"
+              >
+                <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">{t.k}</p>
+                <p
+                  className="font-display text-base font-black leading-tight text-pearl"
+                  style={{ textShadow: "0 0 10px oklch(0.78 0.17 156 / 0.35)" }}
+                >
+                  {t.v}
+                </p>
+                <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-gold/70">{t.sub}</p>
+              </div>
+            ))}
+          </div>
 
           {/* stat grid */}
           <div className="relative mt-4 grid grid-cols-3 gap-2">
