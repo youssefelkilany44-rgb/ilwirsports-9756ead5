@@ -879,6 +879,7 @@ function VenueRowItem({
   onClick: () => void;
 }) {
   const dist = formatDistance(v.distance_km ?? null);
+  const drive = formatDriveTime(v.distance_km ?? null);
   const displayName = v.nickname || v.name;
   const sub = v.nickname ? v.name : null;
   const loc =
