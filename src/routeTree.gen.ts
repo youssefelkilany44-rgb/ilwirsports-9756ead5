@@ -71,6 +71,7 @@ import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminMvpRouteImport } from './routes/admin.mvp'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
+import { Route as AdminInviteTokensRouteImport } from './routes/admin.invite-tokens'
 import { Route as AdminInviteAnalyticsRouteImport } from './routes/admin.invite-analytics'
 import { Route as AdminImportVerifyRouteImport } from './routes/admin.import-verify'
 import { Route as AdminImportAuditRouteImport } from './routes/admin.import-audit'
@@ -427,6 +428,11 @@ const AdminLoginRoute = AdminLoginRouteImport.update({
   path: '/login',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminInviteTokensRoute = AdminInviteTokensRouteImport.update({
+  id: '/invite-tokens',
+  path: '/invite-tokens',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminInviteAnalyticsRoute = AdminInviteAnalyticsRouteImport.update({
   id: '/invite-analytics',
   path: '/invite-analytics',
@@ -707,6 +713,7 @@ export interface FileRoutesByFullPath {
   '/admin/import-audit': typeof AdminImportAuditRoute
   '/admin/import-verify': typeof AdminImportVerifyRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
+  '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/orders': typeof AdminOrdersRoute
@@ -814,6 +821,7 @@ export interface FileRoutesByTo {
   '/admin/import-audit': typeof AdminImportAuditRoute
   '/admin/import-verify': typeof AdminImportVerifyRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
+  '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/orders': typeof AdminOrdersRoute
@@ -924,6 +932,7 @@ export interface FileRoutesById {
   '/admin/import-audit': typeof AdminImportAuditRoute
   '/admin/import-verify': typeof AdminImportVerifyRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
+  '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/orders': typeof AdminOrdersRoute
@@ -1036,6 +1045,7 @@ export interface FileRouteTypes {
     | '/admin/import-audit'
     | '/admin/import-verify'
     | '/admin/invite-analytics'
+    | '/admin/invite-tokens'
     | '/admin/login'
     | '/admin/mvp'
     | '/admin/orders'
@@ -1143,6 +1153,7 @@ export interface FileRouteTypes {
     | '/admin/import-audit'
     | '/admin/import-verify'
     | '/admin/invite-analytics'
+    | '/admin/invite-tokens'
     | '/admin/login'
     | '/admin/mvp'
     | '/admin/orders'
@@ -1252,6 +1263,7 @@ export interface FileRouteTypes {
     | '/admin/import-audit'
     | '/admin/import-verify'
     | '/admin/invite-analytics'
+    | '/admin/invite-tokens'
     | '/admin/login'
     | '/admin/mvp'
     | '/admin/orders'
@@ -1820,6 +1832,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLoginRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/invite-tokens': {
+      id: '/admin/invite-tokens'
+      path: '/invite-tokens'
+      fullPath: '/admin/invite-tokens'
+      preLoaderRoute: typeof AdminInviteTokensRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/invite-analytics': {
       id: '/admin/invite-analytics'
       path: '/invite-analytics'
@@ -2218,6 +2237,7 @@ interface AdminRouteChildren {
   AdminImportAuditRoute: typeof AdminImportAuditRoute
   AdminImportVerifyRoute: typeof AdminImportVerifyRoute
   AdminInviteAnalyticsRoute: typeof AdminInviteAnalyticsRoute
+  AdminInviteTokensRoute: typeof AdminInviteTokensRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminMvpRoute: typeof AdminMvpRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
@@ -2243,6 +2263,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminImportAuditRoute: AdminImportAuditRoute,
   AdminImportVerifyRoute: AdminImportVerifyRoute,
   AdminInviteAnalyticsRoute: AdminInviteAnalyticsRoute,
+  AdminInviteTokensRoute: AdminInviteTokensRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminMvpRoute: AdminMvpRoute,
   AdminOrdersRoute: AdminOrdersRoute,
