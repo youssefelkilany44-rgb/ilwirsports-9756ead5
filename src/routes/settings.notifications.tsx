@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   Bell,
@@ -14,6 +15,11 @@ import {
   Sparkles,
   Clock,
   Send,
+  ChevronRight,
+  Check,
+  Loader2,
+  AlertTriangle,
+  ShieldAlert,
   type LucideIcon,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -44,31 +50,113 @@ type NotifKey =
   | "notif_drops"
   | "notif_achievements";
 
-type Prefs = Record<NotifKey, boolean>;
-
-const ROWS: { key: NotifKey; icon: LucideIcon; labelKey: string; hintKey?: string }[] = [
-  { key: "notif_sessions",       icon: Bell,          labelKey: "settings.row.notifSessions" },
-  { key: "notif_session_emails", icon: Bell,          labelKey: "settings.row.notifSessionEmails", hintKey: "settings.hint.notifSessionEmails" },
-  { key: "notif_clubs",          icon: Users,         labelKey: "settings.row.notifClubs" },
-  { key: "notif_messages",       icon: MessageCircle, labelKey: "settings.row.notifMessages" },
-  { key: "notif_mentions",       icon: AtSign,        labelKey: "settings.row.notifMentions" },
-  { key: "notif_nearby",         icon: MapPin,        labelKey: "settings.row.notifNearby" },
-  { key: "notif_silent_prayer",  icon: Moon,          labelKey: "settings.row.notifSilent" },
-  { key: "notif_drops",          icon: ShoppingBag,   labelKey: "settings.row.notifDrops" },
-  { key: "notif_achievements",   icon: Award,         labelKey: "settings.row.notifAch" },
-];
-
 type ModeKey = "notif_minimal_mode" | "notif_digest_mode";
-type AnyKey = NotifKey | ModeKey;
+type AnyKey = NotifKey | ModeKey | "quiet_hours" | "digest_time";
+type SaveState = "idle" | "saving" | "saved" | "error";
+type Prefs = Record<NotifKey, boolean>;
+type Modes = Record<ModeKey, boolean>;
+
+const ROWS: {
+  key: NotifKey;
+  icon: LucideIcon;
+  label: string;
+  hint: string;
+  to?: string;
+  needsPermission?: "geolocation";
+}[] = [
+  {
+    key: "notif_sessions",
+    icon: Bell,
+    label: "Sessions",
+    hint: "Joins, updates, cancellations — deep link to the session.",
+    to: "/sessions",
+  },
+  {
+    key: "notif_session_emails",
+    icon: Send,
+    label: "Session emails from hosts",
+    hint: "Email alerts from organizers (respects email prefs).",
+  },
+  {
+    key: "notif_clubs",
+    icon: Users,
+    label: "Clubs",
+    hint: "Updates from clubs you've joined.",
+    to: "/clubs",
+  },
+  {
+    key: "notif_messages",
+    icon: MessageCircle,
+    label: "Messages",
+    hint: "Chat notifications with unread badge sync.",
+    to: "/chats",
+  },
+  {
+    key: "notif_mentions",
+    icon: AtSign,
+    label: "Mentions",
+    hint: "When you're tagged — deep link to the comment.",
+    to: "/notifications",
+  },
+  {
+    key: "notif_nearby",
+    icon: MapPin,
+    label: "Nearby matches",
+    hint: "Location-aware alerts. Needs location permission.",
+    to: "/discover",
+    needsPermission: "geolocation",
+  },
+  {
+    key: "notif_silent_prayer",
+    icon: Moon,
+    label: "Prayer-aware silent hours",
+    hint: "Auto-mute during salah windows. Tune in Barakah settings.",
+    to: "/settings/barakah",
+  },
+  {
+    key: "notif_drops",
+    icon: ShoppingBag,
+    label: "Store drops",
+    hint: "Launches & restocks with smart frequency.",
+    to: "/store",
+  },
+  {
+    key: "notif_achievements",
+    icon: Award,
+    label: "Achievement alerts",
+    hint: "Trophies, streaks, and milestones — realtime.",
+    to: "/profile",
+  },
+];
 
 function NotificationsSettingsPage() {
   const { t, dir } = useI18n();
   const [userId, setUserId] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<Prefs | null>(null);
-  const [modes, setModes] = useState<{ notif_minimal_mode: boolean; notif_digest_mode: boolean } | null>(null);
-  const [quietStart, setQuietStart] = useState<string>(""); // "HH:MM"
+  const [modes, setModes] = useState<Modes | null>(null);
+  const [quietStart, setQuietStart] = useState<string>("");
   const [quietEnd, setQuietEnd] = useState<string>("");
-  const [savingKey, setSavingKey] = useState<AnyKey | "quiet_hours" | null>(null);
+  const [digestTime, setDigestTime] = useState<string>("09:00");
+  const [tz, setTz] = useState<string>("UTC");
+  const [state, setState] = useState<Record<string, SaveState>>({});
+  const [geoState, setGeoState] = useState<PermissionState | "unsupported" | "unknown">("unknown");
+
+  useEffect(() => {
+    try {
+      setTz(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+    } catch {}
+    if (typeof navigator !== "undefined" && "permissions" in navigator) {
+      navigator.permissions
+        .query({ name: "geolocation" as PermissionName })
+        .then((p) => {
+          setGeoState(p.state);
+          p.onchange = () => setGeoState(p.state);
+        })
+        .catch(() => setGeoState("unsupported"));
+    } else {
+      setGeoState("unsupported");
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,151 +165,242 @@ function NotificationsSettingsPage() {
       const uid = sess.session?.user.id ?? null;
       if (!uid || cancelled) return;
       setUserId(uid);
-      const { data, error } = await supabase
+      const { data } = await supabase
         .from("profiles_private")
         .select(
-          "notif_sessions, notif_session_emails, notif_clubs, notif_messages, notif_mentions, notif_nearby, notif_silent_prayer, notif_drops, notif_achievements, notif_minimal_mode, notif_digest_mode, notif_quiet_start, notif_quiet_end",
+          "notif_sessions, notif_session_emails, notif_clubs, notif_messages, notif_mentions, notif_nearby, notif_silent_prayer, notif_drops, notif_achievements, notif_minimal_mode, notif_digest_mode, notif_quiet_start, notif_quiet_end, reminder_time, reminder_timezone",
         )
         .eq("id", uid)
         .maybeSingle();
-      if (cancelled || error || !data) return;
+      if (cancelled || !data) return;
+      const d = data as Record<string, unknown>;
       setPrefs({
-        notif_sessions: data.notif_sessions,
-        notif_session_emails: (data as any).notif_session_emails ?? true,
-        notif_clubs: data.notif_clubs,
-        notif_messages: data.notif_messages,
-        notif_mentions: data.notif_mentions,
-        notif_nearby: data.notif_nearby,
-        notif_silent_prayer: data.notif_silent_prayer,
-        notif_drops: data.notif_drops,
-        notif_achievements: data.notif_achievements,
+        notif_sessions: (d.notif_sessions as boolean) ?? true,
+        notif_session_emails: (d.notif_session_emails as boolean) ?? true,
+        notif_clubs: (d.notif_clubs as boolean) ?? true,
+        notif_messages: (d.notif_messages as boolean) ?? true,
+        notif_mentions: (d.notif_mentions as boolean) ?? true,
+        notif_nearby: (d.notif_nearby as boolean) ?? true,
+        notif_silent_prayer: (d.notif_silent_prayer as boolean) ?? true,
+        notif_drops: (d.notif_drops as boolean) ?? false,
+        notif_achievements: (d.notif_achievements as boolean) ?? true,
       });
       setModes({
-        notif_minimal_mode: !!data.notif_minimal_mode,
-        notif_digest_mode: !!data.notif_digest_mode,
+        notif_minimal_mode: !!d.notif_minimal_mode,
+        notif_digest_mode: !!d.notif_digest_mode,
       });
-      setQuietStart((data.notif_quiet_start ?? "").toString().slice(0, 5));
-      setQuietEnd((data.notif_quiet_end ?? "").toString().slice(0, 5));
+      setQuietStart(((d.notif_quiet_start as string) ?? "").toString().slice(0, 5));
+      setQuietEnd(((d.notif_quiet_end as string) ?? "").toString().slice(0, 5));
+      setDigestTime(((d.reminder_time as string) ?? "09:00").toString().slice(0, 5));
+      // Persist detected timezone silently if different
+      try {
+        const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (detected && detected !== (d.reminder_timezone as string)) {
+          await supabase
+            .from("profiles_private")
+            .update({ reminder_timezone: detected } as never)
+            .eq("id", uid);
+        }
+      } catch {}
     })();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  async function toggle(key: NotifKey, next: boolean) {
-    if (!userId || !prefs) return;
-    const prev = prefs[key];
-    setPrefs({ ...prefs, [key]: next });
-    setSavingKey(key);
+  function setSaveState(key: string, s: SaveState, autoReset = true) {
+    setState((cur) => ({ ...cur, [key]: s }));
+    if (autoReset && (s === "saved" || s === "error")) {
+      window.setTimeout(
+        () => setState((cur) => ({ ...cur, [key]: "idle" })),
+        s === "saved" ? 1400 : 1800,
+      );
+    }
+  }
+
+  async function patch(key: AnyKey, fields: Record<string, unknown>) {
+    if (!userId) return false;
+    setSaveState(key, "saving", false);
     const { error } = await supabase
       .from("profiles_private")
-      .update({ [key]: next } as any)
+      .update(fields as never)
       .eq("id", userId);
-    setSavingKey(null);
     if (error) {
-      setPrefs({ ...prefs, [key]: prev });
+      setSaveState(key, "error");
       toast.error("Couldn't save preference");
-      track("settings.notif_toggle_failed", { key, message: error.message });
-      return;
+      return false;
     }
-    track("settings.notif_toggled", { key, enabled: next });
+    setSaveState(key, "saved");
+    return true;
+  }
+
+  async function toggle(key: NotifKey, next: boolean) {
+    if (!prefs) return;
+    const prev = prefs[key];
+    setPrefs({ ...prefs, [key]: next });
+    if (key === "notif_nearby" && next && geoState === "denied") {
+      // Try to re-request through geolocation API which surfaces UA prompt
+      try {
+        navigator.geolocation.getCurrentPosition(
+          () => setGeoState("granted"),
+          () => {
+            toast.warning("Location permission denied — enable in browser to receive nearby alerts");
+          },
+        );
+      } catch {}
+    }
+    const ok = await patch(key, { [key]: next });
+    if (!ok) setPrefs({ ...prefs, [key]: prev });
+    else track("settings.notif_toggled", { key, enabled: next });
   }
 
   async function toggleMode(key: ModeKey, next: boolean) {
-    if (!userId || !modes) return;
+    if (!modes) return;
     const prev = modes[key];
     setModes({ ...modes, [key]: next });
-    setSavingKey(key);
-    const { error } = await supabase
-      .from("profiles_private")
-      .update({ [key]: next } as any)
-      .eq("id", userId);
-    setSavingKey(null);
-    if (error) {
-      setModes({ ...modes, [key]: prev });
-      toast.error("Couldn't save preference");
-      return;
-    }
-    track("settings.notif_mode_toggled", { key, enabled: next });
+    const ok = await patch(key, { [key]: next });
+    if (!ok) setModes({ ...modes, [key]: prev });
+    else track("settings.notif_mode_toggled", { key, enabled: next });
   }
 
   async function saveQuietHours(start: string, end: string) {
-    if (!userId) return;
-    setSavingKey("quiet_hours");
-    const patch: any = {
+    const ok = await patch("quiet_hours", {
       notif_quiet_start: start || null,
       notif_quiet_end: end || null,
-    };
-    const { error } = await supabase
-      .from("profiles_private")
-      .update(patch)
-      .eq("id", userId);
-    setSavingKey(null);
-    if (error) {
-      toast.error("Couldn't save quiet hours");
-      return;
+    });
+    if (ok) {
+      toast.success("Quiet hours saved");
+      track("settings.quiet_hours_saved", { start, end });
     }
-    toast.success("Quiet hours saved");
-    track("settings.quiet_hours_saved", { start, end });
+  }
+
+  async function saveDigestTime(time: string) {
+    const ok = await patch("digest_time", { reminder_time: time });
+    if (ok) track("settings.digest_time_saved", { time });
   }
 
   const tracking = dir === "rtl" ? "tracking-[0.1em]" : "tracking-[0.3em]";
+  const loading = !prefs || !modes;
+  const minimal = modes?.notif_minimal_mode ?? false;
+
+  const quietHelper = useMemo(() => {
+    if (!quietStart && !quietEnd) return `Off — set a window to mute non-urgent alerts. (${tz})`;
+    if (quietStart && quietEnd) return `Active ${quietStart}–${quietEnd} ${tz}. Auto-resumes after.`;
+    return `Set both From and To to enable. (${tz})`;
+  }, [quietStart, quietEnd, tz]);
 
   return (
     <div className="relative min-h-dvh bg-background pb-24">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[42vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.78 0.14 85 / 0.15), transparent 70%)",
         }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <Link
           to="/settings"
           aria-label={t("settings.back")}
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist hover:text-pearl"
+          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-xl transition hover:text-pearl hover:border-emerald-glow/40"
         >
           <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
         </Link>
-        <div>
+        <div className="min-w-0 flex-1">
           <p className={`text-[10px] font-semibold uppercase ${tracking} text-emerald-glow`}>
             {t("settings.eyebrow.alerts")}
           </p>
           <h1 className="font-display text-2xl font-bold text-pearl">
             {t("settings.section.notifications")}
           </h1>
+          <p className="mt-0.5 text-[11px] text-mist">
+            Realtime sync · timezone {tz} · autosaved.
+          </p>
         </div>
       </header>
 
       <main className="relative z-10 px-5 space-y-4">
-        {/* Defaults / modes */}
+        {/* Minimal-mode banner */}
+        <AnimatePresence>
+          {minimal && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ type: "spring", stiffness: 260, damping: 22 }}
+              className="mt-4 flex items-center gap-2 rounded-2xl border border-gold/30 bg-gold/10 px-4 py-2.5 backdrop-blur-xl"
+            >
+              <ShieldAlert className="h-3.5 w-3.5 text-gold" />
+              <p className="text-[11px] text-gold/90">
+                Minimal mode is on — only critical alerts will reach you.
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Modes */}
         <SettingsGroup title="Defaults" icon={Sparkles}>
-          <ModeRow
+          <ToggleRow
             icon={VolumeX}
             label="Minimal mode"
-            hint="Only critical alerts — silences everything else."
+            hint="Only critical alerts. Mutes everything else, instantly."
             checked={modes?.notif_minimal_mode ?? false}
-            disabled={!modes || savingKey === "notif_minimal_mode"}
+            state={state.notif_minimal_mode ?? "idle"}
+            loading={loading}
             onChange={(v) => toggleMode("notif_minimal_mode", v)}
           />
-          <ModeRow
+          <ToggleRow
             icon={Clock}
             label="Daily digest"
-            hint="Batch non-urgent notifications into one daily summary."
+            hint="Combine low-priority notifications into one daily summary."
             checked={modes?.notif_digest_mode ?? false}
-            disabled={!modes || savingKey === "notif_digest_mode"}
+            state={state.notif_digest_mode ?? "idle"}
+            loading={loading}
             onChange={(v) => toggleMode("notif_digest_mode", v)}
           />
+          <AnimatePresence initial={false}>
+            {modes?.notif_digest_mode && (
+              <motion.div
+                key="digest-time"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ type: "spring", stiffness: 220, damping: 26 }}
+                className="overflow-hidden"
+              >
+                <div className="flex items-center justify-between gap-3 px-5 py-3.5">
+                  <span className="min-w-0">
+                    <span className="block text-sm text-pearl">Delivery time</span>
+                    <span className="block text-[11px] text-mist">
+                      Sent daily at this local time ({tz}).
+                    </span>
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <SaveBadge state={state.digest_time ?? "idle"} />
+                    <input
+                      type="time"
+                      value={digestTime}
+                      onChange={(e) => {
+                        setDigestTime(e.target.value);
+                      }}
+                      onBlur={() => digestTime && saveDigestTime(digestTime)}
+                      className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm text-pearl focus:border-emerald-glow/60 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </SettingsGroup>
 
         {/* Quiet hours */}
         <SettingsGroup title="Quiet hours" icon={Moon}>
           <div className="px-5 py-4 space-y-3">
-            <p className="text-[11px] text-mist">
-              During these hours we'll hold non-urgent notifications until morning.
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] text-mist">{quietHelper}</p>
+              <SaveBadge state={state.quiet_hours ?? "idle"} />
+            </div>
             <div className="flex items-end gap-3">
               <label className="flex flex-1 flex-col gap-1">
                 <span className="text-[10px] uppercase tracking-[0.2em] text-mist">From</span>
@@ -229,7 +408,7 @@ function NotificationsSettingsPage() {
                   type="time"
                   value={quietStart}
                   onChange={(e) => setQuietStart(e.target.value)}
-                  className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm text-pearl"
+                  className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm text-pearl focus:border-emerald-glow/60 focus:outline-none"
                 />
               </label>
               <label className="flex flex-1 flex-col gap-1">
@@ -238,59 +417,70 @@ function NotificationsSettingsPage() {
                   type="time"
                   value={quietEnd}
                   onChange={(e) => setQuietEnd(e.target.value)}
-                  className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm text-pearl"
+                  className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm text-pearl focus:border-emerald-glow/60 focus:outline-none"
                 />
               </label>
             </div>
             <div className="flex gap-2 justify-end">
-              <button
+              <motion.button
+                whileTap={{ scale: 0.96 }}
                 type="button"
                 onClick={() => {
                   setQuietStart("");
                   setQuietEnd("");
                   saveQuietHours("", "");
                 }}
-                className="rounded-full border border-border px-3 py-1.5 text-xs text-mist hover:text-pearl"
+                className="rounded-full border border-border px-3 py-1.5 text-xs text-mist transition hover:text-pearl hover:border-mist/40"
               >
                 Clear
-              </button>
-              <button
+              </motion.button>
+              <motion.button
+                whileTap={{ scale: 0.96 }}
                 type="button"
-                disabled={savingKey === "quiet_hours"}
-                onClick={() => saveQuietHours(quietStart, quietEnd)}
-                className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-xs text-emerald-100 disabled:opacity-50"
+                disabled={state.quiet_hours === "saving"}
+                onClick={() => {
+                  if (quietStart && !quietEnd) {
+                    toast.error("Set an end time too");
+                    return;
+                  }
+                  if (!quietStart && quietEnd) {
+                    toast.error("Set a start time too");
+                    return;
+                  }
+                  saveQuietHours(quietStart, quietEnd);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/15 px-3 py-1.5 text-xs font-semibold text-pearl shadow-[0_0_18px_-6px_var(--emerald-glow)] transition disabled:opacity-50"
               >
-                {savingKey === "quiet_hours" ? "Saving…" : "Save"}
-              </button>
+                {state.quiet_hours === "saving" && <Loader2 className="h-3 w-3 animate-spin" />}
+                {state.quiet_hours === "saving" ? "Saving" : "Save"}
+              </motion.button>
             </div>
           </div>
         </SettingsGroup>
 
         {/* Per-category toggles */}
         <SettingsGroup title={t("settings.section.notifications")} icon={Bell}>
-          {ROWS.map(({ key, icon: Icon, labelKey }) => {
-            const checked = prefs?.[key] ?? false;
-            const loading = !prefs;
-            return (
-              <div
-                key={key}
-                className="flex items-center justify-between gap-3 px-5 py-3.5"
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <Icon className="h-4 w-4 shrink-0 text-emerald-glow" />
-                  <span className="block min-w-0 truncate text-sm text-pearl">
-                    {t(labelKey)}
-                  </span>
-                </span>
-                <Switch
-                  aria-label={t(labelKey)}
-                  checked={checked}
-                  disabled={loading || savingKey === key}
-                  onCheckedChange={(v) => toggle(key, v)}
-                />
-              </div>
-            );
-          })}
+          {ROWS.map((row) => (
+            <CategoryRow
+              key={row.key}
+              icon={row.icon}
+              label={row.label}
+              hint={row.hint}
+              to={row.to}
+              checked={prefs?.[row.key] ?? false}
+              state={state[row.key] ?? "idle"}
+              loading={loading}
+              dimmed={minimal && row.key !== "notif_messages" && row.key !== "notif_mentions"}
+              warning={
+                row.needsPermission === "geolocation" &&
+                (prefs?.[row.key] ?? false) &&
+                geoState === "denied"
+                  ? "Location permission denied"
+                  : undefined
+              }
+              onChange={(v) => toggle(row.key, v)}
+            />
+          ))}
         </SettingsGroup>
 
         {/* Test push */}
@@ -302,45 +492,245 @@ function NotificationsSettingsPage() {
   );
 }
 
-function ModeRow({
+function CategoryRow({
+  icon: Icon,
+  label,
+  hint,
+  to,
+  checked,
+  state,
+  loading,
+  dimmed,
+  warning,
+  onChange,
+}: {
+  icon: LucideIcon;
+  label: string;
+  hint: string;
+  to?: string;
+  checked: boolean;
+  state: SaveState;
+  loading?: boolean;
+  dimmed?: boolean;
+  warning?: string;
+  onChange: (v: boolean) => void;
+}) {
+  if (loading) {
+    return (
+      <div className="flex items-center justify-between gap-3 px-5 py-3.5">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="mt-0.5 h-7 w-7 shrink-0 animate-pulse rounded-xl bg-card" />
+          <div className="min-w-0 space-y-1.5">
+            <div className="h-3 w-32 animate-pulse rounded bg-card" />
+            <div className="h-2.5 w-48 animate-pulse rounded bg-card/70" />
+          </div>
+        </div>
+        <div className="h-5 w-9 animate-pulse rounded-full bg-card" />
+      </div>
+    );
+  }
+
+  return (
+    <motion.div
+      initial={false}
+      animate={{
+        boxShadow: checked
+          ? "0 0 28px -10px oklch(0.42 0.12 160 / 0.55)"
+          : "0 0 0 0 transparent",
+        opacity: dimmed ? 0.55 : 1,
+      }}
+      transition={{ type: "spring", stiffness: 220, damping: 24 }}
+      className="relative flex items-center justify-between gap-3 px-5 py-3.5"
+    >
+      <AnimatePresence>
+        {checked && (
+          <motion.span
+            initial={{ opacity: 0, scaleY: 0.4 }}
+            animate={{ opacity: 1, scaleY: 1 }}
+            exit={{ opacity: 0, scaleY: 0.4 }}
+            transition={{ type: "spring", stiffness: 260, damping: 22 }}
+            className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-emerald-glow"
+            aria-hidden
+          />
+        )}
+      </AnimatePresence>
+
+      <span className="flex min-w-0 items-start gap-3">
+        <motion.span
+          whileHover={{ scale: 1.08, rotate: -3 }}
+          transition={{ type: "spring", stiffness: 320, damping: 18 }}
+          className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-xl border ${
+            checked
+              ? "border-emerald-glow/40 bg-emerald-glow/10"
+              : "border-border bg-onyx/40"
+          }`}
+        >
+          <Icon className="h-3.5 w-3.5 text-emerald-glow" />
+        </motion.span>
+        <span className="min-w-0">
+          <span className="flex items-center gap-2">
+            <span className="block truncate text-sm text-pearl">{label}</span>
+            <SaveBadge state={state} />
+          </span>
+          <span className="mt-0.5 block text-[11px] leading-snug text-mist">{hint}</span>
+          {warning && (
+            <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-rose-300">
+              <AlertTriangle className="h-2.5 w-2.5" /> {warning}
+            </span>
+          )}
+        </span>
+      </span>
+      <div className="flex items-center gap-2">
+        {to && (
+          <Link
+            to={to}
+            aria-label={`Open ${label}`}
+            className="grid h-7 w-7 place-items-center rounded-full border border-border bg-onyx/40 text-mist transition hover:text-pearl hover:border-emerald-glow/40"
+          >
+            <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
+          </Link>
+        )}
+        <Switch
+          aria-label={label}
+          checked={checked}
+          disabled={state === "saving"}
+          onCheckedChange={onChange}
+        />
+      </div>
+    </motion.div>
+  );
+}
+
+function ToggleRow({
   icon: Icon,
   label,
   hint,
   checked,
-  disabled,
+  loading,
+  state,
   onChange,
 }: {
   icon: LucideIcon;
   label: string;
   hint?: string;
   checked: boolean;
-  disabled?: boolean;
+  loading?: boolean;
+  state: SaveState;
   onChange: (v: boolean) => void;
 }) {
+  if (loading) {
+    return (
+      <div className="flex items-center justify-between gap-3 px-5 py-3.5">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="mt-0.5 h-7 w-7 shrink-0 animate-pulse rounded-xl bg-card" />
+          <div className="min-w-0 space-y-1.5">
+            <div className="h-3 w-32 animate-pulse rounded bg-card" />
+            <div className="h-2.5 w-48 animate-pulse rounded bg-card/70" />
+          </div>
+        </div>
+        <div className="h-5 w-9 animate-pulse rounded-full bg-card" />
+      </div>
+    );
+  }
+
   return (
-    <div className="flex items-center justify-between gap-3 px-5 py-3.5">
+    <motion.div
+      initial={false}
+      animate={{
+        boxShadow: checked
+          ? "0 0 28px -10px oklch(0.42 0.12 160 / 0.6)"
+          : "0 0 0 0 transparent",
+      }}
+      transition={{ type: "spring", stiffness: 220, damping: 24 }}
+      className="relative flex items-center justify-between gap-3 px-5 py-3.5"
+    >
+      <AnimatePresence>
+        {checked && (
+          <motion.span
+            initial={{ opacity: 0, scaleY: 0.4 }}
+            animate={{ opacity: 1, scaleY: 1 }}
+            exit={{ opacity: 0, scaleY: 0.4 }}
+            transition={{ type: "spring", stiffness: 260, damping: 22 }}
+            className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-emerald-glow"
+            aria-hidden
+          />
+        )}
+      </AnimatePresence>
       <span className="flex min-w-0 items-start gap-3">
-        <Icon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />
+        <motion.span
+          whileHover={{ scale: 1.08, rotate: -3 }}
+          transition={{ type: "spring", stiffness: 320, damping: 18 }}
+          className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-xl border ${
+            checked
+              ? "border-emerald-glow/40 bg-emerald-glow/10"
+              : "border-border bg-onyx/40"
+          }`}
+        >
+          <Icon className="h-3.5 w-3.5 text-emerald-glow" />
+        </motion.span>
         <span className="min-w-0">
-          <span className="block truncate text-sm text-pearl">{label}</span>
-          {hint && <span className="block text-[11px] text-mist">{hint}</span>}
+          <span className="flex items-center gap-2">
+            <span className="block truncate text-sm text-pearl">{label}</span>
+            <SaveBadge state={state} />
+          </span>
+          {hint && <span className="mt-0.5 block text-[11px] leading-snug text-mist">{hint}</span>}
         </span>
       </span>
       <Switch
         aria-label={label}
         checked={checked}
-        disabled={disabled}
+        disabled={state === "saving"}
         onCheckedChange={onChange}
       />
-    </div>
+    </motion.div>
+  );
+}
+
+function SaveBadge({ state }: { state: SaveState }) {
+  return (
+    <AnimatePresence mode="wait">
+      {state === "saving" && (
+        <motion.span
+          key="saving"
+          initial={{ opacity: 0, y: -2 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -2 }}
+          className="inline-flex items-center gap-1 text-[9px] uppercase tracking-[0.18em] text-mist"
+        >
+          <Loader2 className="h-2.5 w-2.5 animate-spin" /> Saving
+        </motion.span>
+      )}
+      {state === "saved" && (
+        <motion.span
+          key="saved"
+          initial={{ opacity: 0, scale: 0.7 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.7 }}
+          transition={{ type: "spring", stiffness: 320, damping: 18 }}
+          className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
+        >
+          <Check className="h-2.5 w-2.5" /> Saved
+        </motion.span>
+      )}
+      {state === "error" && (
+        <motion.span
+          key="err"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.18em] text-rose-300"
+        >
+          <AlertTriangle className="h-2.5 w-2.5" /> Retry
+        </motion.span>
+      )}
+    </AnimatePresence>
   );
 }
 
 function TestPushRow() {
+  const supported = typeof window !== "undefined" && "Notification" in window;
   const [status, setStatus] = useState<NotificationPermission | "unsupported">(
-    typeof window !== "undefined" && "Notification" in window
-      ? Notification.permission
-      : "unsupported",
+    supported ? Notification.permission : "unsupported",
   );
   const [sending, setSending] = useState(false);
 
@@ -365,38 +755,59 @@ function TestPushRow() {
         icon: "/favicon.ico",
         tag: "ilwir-test",
       });
-      toast.success("Sent");
+      toast.success("Test notification sent");
       track("settings.test_notification_sent", {});
-    } catch (e: any) {
-      toast.error(e?.message ?? "Couldn't send");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't send");
     } finally {
       setSending(false);
     }
   }
 
-  const label =
+  const disabled = sending || status === "unsupported" || status === "denied";
+  const statusLabel =
     status === "unsupported"
-      ? "Notifications unavailable"
+      ? "Unavailable on this device"
       : status === "denied"
-        ? "Permission denied — re-enable in browser settings"
+        ? "Blocked — enable in browser settings"
         : status === "granted"
-          ? "Send a test notification"
-          : "Allow & send a test notification";
+          ? "Permission granted"
+          : "Permission not requested yet";
+
+  const statusColor =
+    status === "granted"
+      ? "text-emerald-glow"
+      : status === "denied" || status === "unsupported"
+        ? "text-rose-300"
+        : "text-mist";
 
   return (
-    <button
-      type="button"
-      onClick={send}
-      disabled={sending || status === "unsupported" || status === "denied"}
-      className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition hover:bg-card disabled:opacity-50"
-    >
-      <span className="flex min-w-0 items-center gap-3">
-        <Send className="h-4 w-4 shrink-0 text-emerald-glow" />
-        <span className="block min-w-0 truncate text-sm text-pearl">{label}</span>
-      </span>
-      <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
-        {sending ? "Sending…" : status}
-      </span>
-    </button>
+    <div className="px-5 py-4 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] text-mist">
+          Preview a notification with your current settings.
+        </p>
+        <span className={`text-[9px] font-bold uppercase tracking-[0.2em] ${statusColor}`}>
+          {status}
+        </span>
+      </div>
+      <p className="text-[11px] text-mist/80">{statusLabel}</p>
+      <motion.button
+        whileTap={{ scale: 0.97 }}
+        type="button"
+        onClick={send}
+        disabled={disabled}
+        className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-emerald-glow/40 bg-emerald-glow/15 px-4 py-2.5 text-sm font-semibold text-pearl shadow-[0_0_22px_-8px_var(--emerald-glow)] transition disabled:opacity-50"
+      >
+        {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+        {sending
+          ? "Sending"
+          : status === "granted"
+            ? "Send test notification"
+            : status === "denied" || status === "unsupported"
+              ? "Notifications unavailable"
+              : "Allow & send a test"}
+      </motion.button>
+    </div>
   );
 }
