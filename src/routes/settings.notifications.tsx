@@ -94,9 +94,22 @@ function NotificationsSettingsPage() {
     const prev = prefs[key];
     setPrefs({ ...prefs, [key]: next });
     setSavingKey(key);
+    // Build a single-field patch with the proper static type per key.
+    const patch = (() => {
+      switch (key) {
+        case "notif_sessions": return { notif_sessions: next };
+        case "notif_clubs": return { notif_clubs: next };
+        case "notif_messages": return { notif_messages: next };
+        case "notif_mentions": return { notif_mentions: next };
+        case "notif_nearby": return { notif_nearby: next };
+        case "notif_silent_prayer": return { notif_silent_prayer: next };
+        case "notif_drops": return { notif_drops: next };
+        case "notif_achievements": return { notif_achievements: next };
+      }
+    })();
     const { error } = await supabase
       .from("profiles_private")
-      .update({ [key]: next })
+      .update(patch)
       .eq("id", userId);
     setSavingKey(null);
     if (error) {
