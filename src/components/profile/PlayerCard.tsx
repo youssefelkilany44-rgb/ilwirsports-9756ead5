@@ -78,7 +78,8 @@ export function PlayerCard({
       ? { color: "var(--emerald-glow)", label: "LIVE" }
       : live === "upcoming"
         ? { color: "var(--gold)", label: "TODAY" }
-        : { color: "var(--mist)", label: "IDLE" };
+        : null;
+
 
   return (
     <section className="px-5 pt-5">
