@@ -1,0 +1,222 @@
+/**
+ * LegalConsentGate
+ *
+ * Mounted once at the app root. When an authenticated user's stored
+ * Terms/Privacy versions don't match the current ones, blocks the UI with a
+ * premium modal asking them to re-accept. On acceptance we write the new
+ * version strings + timestamps to `profiles_private` and emit analytics.
+ *
+ * Cheap: a single targeted select on session change.
+ */
+import { useEffect, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Link } from "@tanstack/react-router";
+import { FileText, ShieldCheck, Sparkles } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/legal-versions";
+import { track } from "@/lib/analytics";
+
+type Pending = { terms: boolean; privacy: boolean };
+
+export function LegalConsentGate() {
+  const [userId, setUserId] = useState<string | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Track auth state — re-check on sign in / sign out.
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      setUserId(data.session?.user.id ?? null);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_evt, session) => {
+      setUserId(session?.user?.id ?? null);
+      if (!session) setPending(null);
+    });
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  // When we have a user, check their accepted versions.
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from("profiles_private")
+        .select("terms_version_accepted, privacy_version_accepted")
+        .eq("id", userId)
+        .maybeSingle();
+      if (cancelled || error || !data) return;
+      const needsTerms = data.terms_version_accepted !== CURRENT_TERMS_VERSION;
+      const needsPrivacy = data.privacy_version_accepted !== CURRENT_PRIVACY_VERSION;
+      if (needsTerms || needsPrivacy) {
+        setPending({ terms: needsTerms, privacy: needsPrivacy });
+        track("legal.consent_prompt_shown", {
+          terms_from: data.terms_version_accepted ?? null,
+          privacy_from: data.privacy_version_accepted ?? null,
+          terms_to: CURRENT_TERMS_VERSION,
+          privacy_to: CURRENT_PRIVACY_VERSION,
+          needs_terms: needsTerms,
+          needs_privacy: needsPrivacy,
+        });
+      } else {
+        setPending(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  async function accept() {
+    if (!userId || !pending) return;
+    setSubmitting(true);
+    const now = new Date().toISOString();
+    const patch: Record<string, string> = {};
+    if (pending.terms) {
+      patch.terms_version_accepted = CURRENT_TERMS_VERSION;
+      patch.terms_accepted_at = now;
+    }
+    if (pending.privacy) {
+      patch.privacy_version_accepted = CURRENT_PRIVACY_VERSION;
+      patch.privacy_accepted_at = now;
+    }
+    const { error } = await supabase
+      .from("profiles_private")
+      .update(patch)
+      .eq("id", userId);
+    setSubmitting(false);
+    if (error) {
+      track("legal.consent_accept_failed", { message: error.message });
+      return;
+    }
+    track("legal.consent_accepted", {
+      terms_to: pending.terms ? CURRENT_TERMS_VERSION : null,
+      privacy_to: pending.privacy ? CURRENT_PRIVACY_VERSION : null,
+    });
+    setPending(null);
+  }
+
+  return (
+    <AnimatePresence>
+      {pending && (
+        <motion.div
+          key="legal-gate"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-[200] grid place-items-center bg-background/85 px-5 backdrop-blur-xl"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="legal-gate-title"
+        >
+          <motion.div
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 12, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 220, damping: 22 }}
+            className="w-full max-w-md overflow-hidden rounded-3xl border border-emerald-core/30 bg-card shadow-[0_30px_60px_-20px_oklch(0.42_0.12_160/0.35)]"
+          >
+            <div
+              aria-hidden
+              className="h-[3px] w-full"
+              style={{
+                background:
+                  "linear-gradient(90deg, transparent, oklch(0.78 0.15 92), transparent)",
+              }}
+            />
+            <div className="px-6 py-6">
+              <div className="flex items-center gap-2 text-emerald-glow">
+                <Sparkles className="h-4 w-4" />
+                <p className="text-[10px] font-bold uppercase tracking-[0.3em]">
+                  Updated agreements
+                </p>
+              </div>
+              <h2
+                id="legal-gate-title"
+                className="mt-2 font-display text-2xl font-bold text-pearl"
+              >
+                A quick re-confirmation
+              </h2>
+              <p className="mt-2 text-sm text-mist">
+                We've updated the documents below. Please review and accept to
+                continue using ILWIR with no interruption.
+              </p>
+
+              <ul className="mt-5 space-y-2">
+                {pending.terms && (
+                  <li className="flex items-center justify-between rounded-2xl border border-border bg-card/60 px-4 py-3">
+                    <span className="flex items-center gap-3">
+                      <FileText className="h-4 w-4 text-emerald-glow" />
+                      <span>
+                        <span className="block text-sm text-pearl">
+                          Terms of Service
+                        </span>
+                        <span className="block text-[11px] text-mist">
+                          v{CURRENT_TERMS_VERSION}
+                        </span>
+                      </span>
+                    </span>
+                    <Link
+                      to="/terms"
+                      onClick={() =>
+                        track("legal.doc_opened", { doc: "terms" })
+                      }
+                      className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold hover:underline"
+                    >
+                      Read
+                    </Link>
+                  </li>
+                )}
+                {pending.privacy && (
+                  <li className="flex items-center justify-between rounded-2xl border border-border bg-card/60 px-4 py-3">
+                    <span className="flex items-center gap-3">
+                      <ShieldCheck className="h-4 w-4 text-emerald-glow" />
+                      <span>
+                        <span className="block text-sm text-pearl">
+                          Privacy Policy
+                        </span>
+                        <span className="block text-[11px] text-mist">
+                          v{CURRENT_PRIVACY_VERSION}
+                        </span>
+                      </span>
+                    </span>
+                    <Link
+                      to="/privacy"
+                      onClick={() =>
+                        track("legal.doc_opened", { doc: "privacy" })
+                      }
+                      className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold hover:underline"
+                    >
+                      Read
+                    </Link>
+                  </li>
+                )}
+              </ul>
+
+              <button
+                type="button"
+                onClick={accept}
+                disabled={submitting}
+                className="mt-6 flex w-full items-center justify-center rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-background shadow-[0_10px_30px_-10px_oklch(0.42_0.12_160/0.6)] transition disabled:opacity-60"
+              >
+                {submitting ? "Saving…" : "I accept"}
+              </button>
+              <button
+                type="button"
+                onClick={() => supabase.auth.signOut()}
+                className="mt-2 w-full py-2 text-[11px] uppercase tracking-[0.2em] text-mist hover:text-pearl"
+              >
+                Sign out
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
