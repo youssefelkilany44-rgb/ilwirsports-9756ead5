@@ -967,3 +967,10 @@ function DiscoveryFeed() {
     </>
   );
 }
+
+function MotivationCardSlot() {
+  const [enabled] = useMotivationCardEnabled();
+  if (!enabled) return null;
+  return <PersonalMotivation surface="home" className="mx-5 mt-4" />;
+}
+
