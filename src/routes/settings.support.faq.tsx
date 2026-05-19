@@ -44,7 +44,7 @@ const FAQ: Array<{ q: string; a: string }> = [
   },
   {
     q: "I found a bug or have feedback. How do I reach you?",
-    a: "Email support@ilwir.app and we'll respond within two business days.",
+    a: "Email support@ilwirsports.app and we'll respond within two business days.",
   },
 ];
 
@@ -102,7 +102,7 @@ function FaqPage() {
         </section>
 
         <a
-          href="mailto:support@ilwir.app?subject=ILWIR%20Support"
+          href="mailto:support@ilwirsports.app?subject=ILWIR%20Support"
           className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-emerald-glow/30 bg-emerald-glow/5 px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-emerald-glow transition hover:bg-emerald-glow/10"
         >
           <Mail className="h-4 w-4" />
