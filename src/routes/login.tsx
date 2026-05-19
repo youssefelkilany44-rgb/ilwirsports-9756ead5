@@ -204,11 +204,30 @@ function LoginPage() {
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!agreed) return toast.error("Please accept the Terms & Privacy Policy to continue.");
+    if (!allAgreed(consents)) {
+      return toast.error("Please accept all three agreements to continue.");
+    }
     const parsed = signUpSchema.safeParse({ email, password, displayName });
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     setBusy(true);
     const acceptedAt = new Date().toISOString();
+    const tz =
+      typeof Intl !== "undefined"
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone
+        : null;
+    const language =
+      typeof navigator !== "undefined" ? navigator.language : null;
+    const device =
+      typeof navigator !== "undefined"
+        ? `${navigator.platform ?? ""} · ${navigator.userAgent ?? ""}`.slice(0, 240)
+        : null;
+    track("signup.consent_accepted", {
+      terms_version: CURRENT_TERMS_VERSION,
+      privacy_version: CURRENT_PRIVACY_VERSION,
+      guidelines_version: CURRENT_GUIDELINES_VERSION,
+      region: tz,
+      language,
+    });
     const { data, error } = await supabase.auth.signUp({
       email: parsed.data.email,
       password: parsed.data.password,
@@ -218,7 +237,14 @@ function LoginPage() {
           display_name: parsed.data.displayName,
           // Persisted to profiles_private by the create_profile_private trigger.
           terms_accepted_at: acceptedAt,
+          terms_version_accepted: CURRENT_TERMS_VERSION,
           privacy_accepted_at: acceptedAt,
+          privacy_version_accepted: CURRENT_PRIVACY_VERSION,
+          guidelines_accepted_at: acceptedAt,
+          guidelines_version_accepted: CURRENT_GUIDELINES_VERSION,
+          legal_accepted_region: tz,
+          legal_accepted_language: language,
+          legal_accepted_device: device,
         },
       },
     });
