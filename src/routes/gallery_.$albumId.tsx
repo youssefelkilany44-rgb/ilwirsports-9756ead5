@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2, Camera, Video, Share2, Trash2, Copy, CheckCircle2, X, Download, Info, ImagePlus, Sparkles, RefreshCw, Sparkle } from "lucide-react";
+import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2, Camera, Video, Share2, Trash2, Copy, CheckCircle2, X, Download, Info, ImagePlus, Sparkles, RefreshCw, Sparkle, AlertTriangle } from "lucide-react";
 
 import { validateMedia } from "@/lib/media-validation";
 import { focalPointToObjectPosition } from "@/lib/focal-point";
