@@ -259,6 +259,7 @@ function RootComponent() {
         <RealtimeNotifications />
         <I18nDirEffect />
         <LegalConsentGate />
+        <BarakahAmbience />
         </RegionProvider>
       </FeatureFlagsProvider>
     </QueryClientProvider>
