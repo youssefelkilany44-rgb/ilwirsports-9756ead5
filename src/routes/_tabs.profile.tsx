@@ -293,8 +293,8 @@ function ProfilePage() {
         level={id?.level ?? 1}
         sport={(data as any)?.topSport ?? null}
         position={(data as any)?.position ?? null}
-        attendancePct={id?.consistency ?? 0}
         energy={(data as any)?.energy ?? null}
+        verified={(profile as any)?.verified ?? false}
       />
 
 

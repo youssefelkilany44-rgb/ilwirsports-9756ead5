@@ -258,7 +258,7 @@ export const getAthleteStats = createServerFn({ method: "POST" })
 
     // --- Live status ---
     const hasToday = (todayRes.data ?? []).some((p: any) => p?.session?.starts_at);
-    const liveStatus: "live" | "upcoming" | "idle" = hasToday ? "upcoming" : sessions30 > 0 ? "idle" : "idle";
+    const liveStatus: AthleteStatsOutput["liveStatus"] = hasToday ? "upcoming" : "idle";
 
     return {
       stats,
