@@ -404,17 +404,55 @@ export function LiveNearYou({
   const allZero =
     facts.nearby === 0 && progressive.tonight.count === 0 && progressive.week.count === 0;
   const rawHeadline = pickHeadline(facts, cityLabel);
+
+  // Rotating intelligent empty-state headlines — alive, sporty, energetic.
+  const ENERGY_HEADLINES = React.useMemo(
+    () => [
+      "Live athlete radar active",
+      `${cityLabel} is ready for the next kickoff`,
+      "Brotherhood energy starts nearby",
+      "Nearby players are waiting for momentum",
+      "Start the energy tonight",
+    ],
+    [cityLabel],
+  );
+  const rotatingHeadline = React.useMemo(() => {
+    // Stable per ~30s window so it doesn't flicker on every render.
+    const bucket = Math.floor(Date.now() / 30000);
+    return ENERGY_HEADLINES[bucket % ENERGY_HEADLINES.length];
+  }, [ENERGY_HEADLINES]);
+
   const headline = allZero
-    ? `${cityLabel} is waiting for energy`
+    ? rotatingHeadline
     : rawHeadline.endsWith("quiet right now")
       ? `${progressive.week.count} ${progressive.week.count === 1 ? "session" : "sessions"} within ${progressive.week.radiusKm} km this week`
       : rawHeadline;
+
+  // AI-style helper line explaining WHY content appears.
   const rawInsight = pickInsight(facts, cityLabel);
   const insight = allZero
-    ? "Live athlete activity updates in real time — be the first to host nearby."
-    : progressive.week.expanded && facts.nearby === 0
-      ? `Broader athlete discovery active — expanding beyond ${radiusKm} km.`
-      : rawInsight;
+    ? "Scanning the athlete network around you — the radar stays live 24/7."
+    : facts.nearby > 0 && facts.topSport
+      ? `Prioritizing ${facts.topSport.toLowerCase()} within ${radiusKm} km`
+      : progressive.week.expanded && facts.nearby === 0
+        ? `Showing broader nearby discovery — expanding beyond ${radiusKm} km`
+        : progressive.tonight.count > 0
+          ? "Trending evening sessions nearby"
+          : rawInsight;
+
+  // Live confidence pill — premium AI-intelligence state.
+  type DiscoveryState = {
+    label: string;
+    dot: string;
+    cls: string;
+  };
+  const discoveryState: DiscoveryState = facts.nearby >= 3
+    ? { label: "Strong nearby match", dot: "bg-emerald-glow", cls: "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow" }
+    : progressive.tonight.count > 0 && !progressive.tonight.expanded
+      ? { label: "Trending tonight", dot: "bg-fuchsia-300", cls: "border-fuchsia-400/40 bg-fuchsia-500/10 text-fuchsia-200" }
+      : progressive.week.expanded || progressive.tonight.expanded
+        ? { label: "Expanding discovery", dot: "bg-gold", cls: "border-gold/40 bg-gold/10 text-gold" }
+        : { label: "Live radar active", dot: "bg-sky-300", cls: "border-sky-400/40 bg-sky-500/10 text-sky-200" };
 
   // Animated stat counters — use progressive values for tonight/this-week.
   const nearbyN = useCountUp(facts.nearby, reduced);
