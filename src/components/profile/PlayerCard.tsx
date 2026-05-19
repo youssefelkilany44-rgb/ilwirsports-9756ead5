@@ -12,7 +12,7 @@ import { getPlayerInsights } from "@/lib/player-insights.functions";
 import { getAthleteStats, type StatBlock } from "@/lib/athlete-stats.functions";
 import { StatInfoSheet } from "@/components/profile/StatInfoSheet";
 import { cn } from "@/lib/utils";
-import logoUrl from "@/assets/ilwir-sports-logo.png";
+
 
 const ICONS = { calendar: Calendar, map: MapPin, bolt: Zap, trophy: Trophy, shield: Shield } as const;
 
