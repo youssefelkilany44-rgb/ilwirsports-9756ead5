@@ -437,7 +437,13 @@ function HomePage() {
 
       <LocationConfirmPrompt className="mx-5 mt-4" />
       <SmartRegionSuggestion className="mx-5 mt-4" />
-      
+
+      <ForYouSpotlight
+        sessions={sessions as any}
+        joinedCounts={joinedCounts}
+        className="mx-5 mt-4"
+      />
+      <MotivationCardSlot />
 
       <LiveNearYou
         sessions={sessions as any}
