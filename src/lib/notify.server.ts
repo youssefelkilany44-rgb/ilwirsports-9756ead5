@@ -54,11 +54,11 @@ export async function enqueueNotification(args: EnqueueArgs): Promise<EnqueueRes
     _category: args.category,
     _type: args.type,
     _title: args.title,
-    _body: args.body ?? null,
-    _link: args.link ?? null,
-    _dedup_key: args.dedupKey ?? null,
+    _body: args.body ?? undefined,
+    _link: args.link ?? undefined,
+    _dedup_key: args.dedupKey ?? undefined,
     _priority: Math.max(1, Math.min(10, Math.round(args.priority ?? 5))),
-    _campaign_id: args.campaignId ?? null,
+    _campaign_id: args.campaignId ?? undefined,
     _metadata: (args.metadata ?? {}) as never,
   });
   if (error) {
