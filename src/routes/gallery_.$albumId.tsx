@@ -38,6 +38,7 @@ export const Route = createFileRoute("/gallery_/$albumId")({
 
 function AlbumPage() {
   const { albumId } = Route.useParams();
+  const nav = useNavigate();
   const [album, setAlbum] = useState<Album | null>(null);
   const [links, setLinks] = useState<AlbumLinkContext | null>(null);
   const [items, setItems] = useState<GalleryItem[] | null>(null);
