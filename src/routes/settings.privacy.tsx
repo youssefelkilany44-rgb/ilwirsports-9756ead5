@@ -83,7 +83,7 @@ function PrivacySettingsPage() {
           .from("reports")
           .select("id", { count: "exact", head: true })
           .eq("reporter_id", uid)
-          .in("status", ["open", "pending", "received"]),
+          .in("status", ["open", "reviewing"]),
       ]);
 
       if (cancelled) return;
