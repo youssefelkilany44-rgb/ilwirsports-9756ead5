@@ -7,8 +7,10 @@ import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useGeoStore } from "@/lib/geo";
 import { haversine } from "@/lib/geo";
 import { supabase } from "@/integrations/supabase/client";
+import { track } from "@/lib/analytics";
 import type { DiscoverySession } from "@/lib/discovery";
 import { fillPct } from "@/lib/discovery";
+import { GpsDiagnosticsPanel } from "@/components/location/GpsDiagnosticsPanel";
 
 /**
  * "LIVE NEAR YOU" — premium discovery surface.
