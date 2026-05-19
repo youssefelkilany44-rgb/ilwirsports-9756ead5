@@ -102,6 +102,7 @@ import { Route as SettingsPrivacyBlockedRouteImport } from './routes/settings.pr
 import { Route as SettingsDataExportRouteImport } from './routes/settings.data.export'
 import { Route as SettingsDataDeleteRouteImport } from './routes/settings.data.delete'
 import { Route as SettingsAccountSessionsRouteImport } from './routes/settings.account.sessions'
+import { Route as SettingsAccountEditRouteImport } from './routes/settings.account.edit'
 import { Route as SettingsAccountConnectionsRouteImport } from './routes/settings.account.connections'
 import { Route as SettingsAccountChangePasswordRouteImport } from './routes/settings.account.change-password'
 import { Route as SessionsSessionIdSettingsRouteImport } from './routes/sessions_.$sessionId.settings'
@@ -610,6 +611,11 @@ const SettingsAccountSessionsRoute = SettingsAccountSessionsRouteImport.update({
   path: '/sessions',
   getParentRoute: () => SettingsAccountRoute,
 } as any)
+const SettingsAccountEditRoute = SettingsAccountEditRouteImport.update({
+  id: '/edit',
+  path: '/edit',
+  getParentRoute: () => SettingsAccountRoute,
+} as any)
 const SettingsAccountConnectionsRoute =
   SettingsAccountConnectionsRouteImport.update({
     id: '/connections',
@@ -934,6 +940,7 @@ export interface FileRoutesByFullPath {
   '/sessions/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/settings/account/change-password': typeof SettingsAccountChangePasswordRoute
   '/settings/account/connections': typeof SettingsAccountConnectionsRoute
+  '/settings/account/edit': typeof SettingsAccountEditRoute
   '/settings/account/sessions': typeof SettingsAccountSessionsRoute
   '/settings/data/delete': typeof SettingsDataDeleteRoute
   '/settings/data/export': typeof SettingsDataExportRoute
@@ -1066,6 +1073,7 @@ export interface FileRoutesByTo {
   '/sessions/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/settings/account/change-password': typeof SettingsAccountChangePasswordRoute
   '/settings/account/connections': typeof SettingsAccountConnectionsRoute
+  '/settings/account/edit': typeof SettingsAccountEditRoute
   '/settings/account/sessions': typeof SettingsAccountSessionsRoute
   '/settings/data/delete': typeof SettingsDataDeleteRoute
   '/settings/data/export': typeof SettingsDataExportRoute
@@ -1202,6 +1210,7 @@ export interface FileRoutesById {
   '/sessions_/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/settings/account/change-password': typeof SettingsAccountChangePasswordRoute
   '/settings/account/connections': typeof SettingsAccountConnectionsRoute
+  '/settings/account/edit': typeof SettingsAccountEditRoute
   '/settings/account/sessions': typeof SettingsAccountSessionsRoute
   '/settings/data/delete': typeof SettingsDataDeleteRoute
   '/settings/data/export': typeof SettingsDataExportRoute
@@ -1338,6 +1347,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/settings'
     | '/settings/account/change-password'
     | '/settings/account/connections'
+    | '/settings/account/edit'
     | '/settings/account/sessions'
     | '/settings/data/delete'
     | '/settings/data/export'
@@ -1470,6 +1480,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/settings'
     | '/settings/account/change-password'
     | '/settings/account/connections'
+    | '/settings/account/edit'
     | '/settings/account/sessions'
     | '/settings/data/delete'
     | '/settings/data/export'
@@ -1605,6 +1616,7 @@ export interface FileRouteTypes {
     | '/sessions_/$sessionId/settings'
     | '/settings/account/change-password'
     | '/settings/account/connections'
+    | '/settings/account/edit'
     | '/settings/account/sessions'
     | '/settings/data/delete'
     | '/settings/data/export'
@@ -2356,6 +2368,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsAccountSessionsRouteImport
       parentRoute: typeof SettingsAccountRoute
     }
+    '/settings/account/edit': {
+      id: '/settings/account/edit'
+      path: '/edit'
+      fullPath: '/settings/account/edit'
+      preLoaderRoute: typeof SettingsAccountEditRouteImport
+      parentRoute: typeof SettingsAccountRoute
+    }
     '/settings/account/connections': {
       id: '/settings/account/connections'
       path: '/connections'
@@ -2790,12 +2809,14 @@ const RewardsRouteWithChildren =
 interface SettingsAccountRouteChildren {
   SettingsAccountChangePasswordRoute: typeof SettingsAccountChangePasswordRoute
   SettingsAccountConnectionsRoute: typeof SettingsAccountConnectionsRoute
+  SettingsAccountEditRoute: typeof SettingsAccountEditRoute
   SettingsAccountSessionsRoute: typeof SettingsAccountSessionsRoute
 }
 
 const SettingsAccountRouteChildren: SettingsAccountRouteChildren = {
   SettingsAccountChangePasswordRoute: SettingsAccountChangePasswordRoute,
   SettingsAccountConnectionsRoute: SettingsAccountConnectionsRoute,
+  SettingsAccountEditRoute: SettingsAccountEditRoute,
   SettingsAccountSessionsRoute: SettingsAccountSessionsRoute,
 }
 
