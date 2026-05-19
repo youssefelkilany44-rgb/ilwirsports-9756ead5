@@ -411,9 +411,23 @@ function AlbumCard({
           <Icon className="h-2.5 w-2.5" />
           {cat?.label ?? album.album_type}
         </span>
-        <span className="grid h-6 w-6 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-md">
-          {album.is_public ? <Globe2 className="h-3 w-3" /> : <Lock className="h-3 w-3 text-amber-300" />}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="grid h-6 w-6 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-md">
+            {album.is_public ? <Globe2 className="h-3 w-3" /> : <Lock className="h-3 w-3 text-amber-300" />}
+          </span>
+          {isOwner && (
+            <span onClick={(e) => e.stopPropagation()}>
+              <AlbumManageMenu
+                album={album}
+                isOwner={isOwner}
+                variant="inline"
+                onChanged={(patch) => onChanged?.(patch)}
+                onDeleted={() => onDeleted?.()}
+              />
+            </span>
+          )}
+        </div>
+
       </div>
 
       {album.cover_url && (
