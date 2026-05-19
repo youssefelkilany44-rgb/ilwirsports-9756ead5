@@ -7,8 +7,10 @@ import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useGeoStore } from "@/lib/geo";
 import { haversine } from "@/lib/geo";
 import { supabase } from "@/integrations/supabase/client";
+import { track } from "@/lib/analytics";
 import type { DiscoverySession } from "@/lib/discovery";
 import { fillPct } from "@/lib/discovery";
+import { GpsDiagnosticsPanel } from "@/components/location/GpsDiagnosticsPanel";
 
 /**
  * "LIVE NEAR YOU" — premium discovery surface.
@@ -276,6 +278,56 @@ export function LiveNearYou({
     };
   }, [queryClient]);
 
+  // Analytics: discovery latency + GPS confidence accuracy.
+  // Tracks how often cached vs precise location drives the nearby list.
+  const lastUpdated = useGeoStore((s) => s.lastUpdated);
+  const ttffMs = useGeoStore((s) => s.ttffMs);
+  const reportedConfidenceRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!geo) return;
+    const key = `${confidence}::${stableLat}::${stableLng}::${facts.nearby}`;
+    if (reportedConfidenceRef.current === key) return;
+    reportedConfidenceRef.current = key;
+    track("discovery.nearby_rendered", {
+      confidence,
+      from_cache: confidence === "cached",
+      nearby_count: facts.nearby,
+      tonight_count: progressive.tonight.count,
+      week_count: progressive.week.count,
+      radius_km: radiusKm,
+      tonight_expanded_to_km: progressive.tonight.expanded ? progressive.tonight.radiusKm : null,
+      week_expanded_to_km: progressive.week.expanded ? progressive.week.radiusKm : null,
+      ttff_ms: ttffMs,
+      gps_age_ms: lastUpdated ? Date.now() - lastUpdated : null,
+      __dedupe_key: `${confidence}::${radiusKm}`,
+      __dedupe_ms: 4000,
+    });
+  }, [
+    confidence,
+    geo,
+    stableLat,
+    stableLng,
+    facts.nearby,
+    progressive.tonight.count,
+    progressive.tonight.expanded,
+    progressive.tonight.radiusKm,
+    progressive.week.count,
+    progressive.week.expanded,
+    progressive.week.radiusKm,
+    radiusKm,
+    ttffMs,
+    lastUpdated,
+  ]);
+
+  // GPS diagnostics panel (opened from badge tap).
+  const [diagOpen, setDiagOpen] = React.useState(false);
+  function openDiag(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    track("discovery.gps_diag_opened", { confidence, status });
+    setDiagOpen(true);
+  }
+
 
 
   if (loading) {
@@ -534,7 +586,8 @@ export function LiveNearYou({
             </p>
           </div>
         </div>
-        <GpsBadge confidence={confidence} status={status} reduced={reduced} />
+        <GpsBadge confidence={confidence} status={status} reduced={reduced} onClick={openDiag} />
+        <GpsDiagnosticsPanel open={diagOpen} onClose={() => setDiagOpen(false)} />
       </div>
 
 
@@ -675,10 +728,12 @@ function GpsBadge({
   confidence,
   status,
   reduced,
+  onClick,
 }: {
   confidence: "precise" | "approximate" | "cached" | "none";
   status: "idle" | "loading" | "granted" | "denied" | "unavailable";
   reduced: boolean;
+  onClick?: (e: React.MouseEvent) => void;
 }) {
   const off = status === "denied" || status === "unavailable";
   const tone =
@@ -693,13 +748,15 @@ function GpsBadge({
             : { ring: "border-border text-mist bg-onyx/40", label: "Locating", Icon: Radar, dotCls: "bg-mist" };
   const { Icon } = tone;
   return (
-    <span
+    <button
+      type="button"
+      onClick={onClick}
       className={
-        "relative inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.2em] shrink-0 " +
+        "relative inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.2em] shrink-0 transition hover:brightness-110 " +
         tone.ring
       }
-      aria-label={`Location: ${tone.label}`}
-      title={tone.label}
+      aria-label={`Location: ${tone.label}. Tap for diagnostics`}
+      title={`${tone.label} — tap for diagnostics`}
     >
       <span className="relative inline-flex h-1.5 w-1.5">
         {!reduced && confidence === "precise" && (
@@ -709,6 +766,6 @@ function GpsBadge({
       </span>
       <Icon className="h-3 w-3" />
       {tone.label}
-    </span>
+    </button>
   );
 }

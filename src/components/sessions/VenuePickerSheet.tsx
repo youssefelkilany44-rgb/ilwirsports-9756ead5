@@ -378,6 +378,40 @@ export function VenuePickerSheet({
 
   const queryClient = useQueryClient();
 
+  // Realtime: when venues are added / edited (e.g. another athlete pins a new
+  // spot, or favorites churn while the sheet is open), refresh the lists so
+  // results stay in sync with the live network. Debounced to ride out bursts.
+  useEffect(() => {
+    if (!open) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const invalidate = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ["venues"] });
+        queryClient.invalidateQueries({ queryKey: ["venues-mine"] });
+        queryClient.invalidateQueries({ queryKey: ["venues-favs"] });
+      }, 500);
+    };
+    const channel = supabase
+      .channel("venue-picker-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "venues" },
+        invalidate,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "user_favorite_venues" },
+        invalidate,
+      )
+      .subscribe();
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [open, queryClient]);
+
+
   function commit(v: SelectedVenue) {
     onSelect(v);
     if (v.id) {

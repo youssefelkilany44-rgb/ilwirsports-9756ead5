@@ -19,6 +19,12 @@ type GeoState = {
   fromCache: boolean;
   /** Derived confidence — read this in UI instead of fromCache+accuracy directly. */
   confidence: GeoConfidence;
+  /** Epoch ms when current lat/lng was last applied (fresh fix or cache hydrate). */
+  lastUpdated: number | null;
+  /** Epoch ms when request() was last invoked. */
+  lastRequestedAt: number | null;
+  /** Time-to-first-fix in ms (stage 1 coarse fix). null until measured. */
+  ttffMs: number | null;
   area: string | null;
   areaStatus: "idle" | "loading" | "ready" | "error";
   /** Hydrate from persisted last-known location without prompting. */
@@ -152,6 +158,9 @@ export const useGeoStore = create<GeoState>((set, get) => ({
   status: "idle",
   fromCache: false,
   confidence: "none",
+  lastUpdated: null,
+  lastRequestedAt: null,
+  ttffMs: null,
   area: null,
   areaStatus: "idle",
   hydrateFromCache: () => {
@@ -166,6 +175,7 @@ export const useGeoStore = create<GeoState>((set, get) => ({
       fromCache: true,
       confidence: "cached",
       status: cur.status,
+      lastUpdated: Date.now(),
     });
     get().loadArea();
     return true;
@@ -178,6 +188,7 @@ export const useGeoStore = create<GeoState>((set, get) => ({
       status: "granted",
       fromCache: false,
       confidence: "approximate",
+      lastUpdated: Date.now(),
     });
     writeLastKnown(lat, lng);
     get().loadArea();
@@ -189,11 +200,15 @@ export const useGeoStore = create<GeoState>((set, get) => ({
     }
     // Prime UI immediately with last-known cache so nearby views are instant.
     get().hydrateFromCache();
-    set({ status: "loading" });
+    const requestedAt = Date.now();
+    set({ status: "loading", lastRequestedAt: requestedAt });
 
     let upgraded = false;
+    let firstFixAt: number | null = null;
     const applyFix = (pos: GeolocationPosition, precise: boolean) => {
       const acc = pos.coords.accuracy ?? null;
+      const now = Date.now();
+      if (firstFixAt == null) firstFixAt = now;
       set({
         lat: pos.coords.latitude,
         lng: pos.coords.longitude,
@@ -202,23 +217,25 @@ export const useGeoStore = create<GeoState>((set, get) => ({
         fromCache: false,
         confidence:
           precise || (acc != null && acc <= 100) ? "precise" : "approximate",
+        lastUpdated: now,
+        ttffMs: get().ttffMs ?? (firstFixAt - requestedAt),
       });
       writeLastKnown(pos.coords.latitude, pos.coords.longitude);
       get().loadArea();
     };
 
-    // Stage 1 — fast, low-accuracy fix. Accepts a reasonably fresh cached
-    // position from the platform so the user sees nearby content in <1s.
+    // Stage 1 — fast, low-accuracy fix. Short timeout so the badge can flip
+    // from "Locating" → "Cached"/"Approximate" quickly rather than spinning.
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         if (!upgraded) applyFix(pos, false);
       },
       (err) => {
         // Only surface "denied" on actual permission failure. Timeout/unavailable
-        // still lets stage 2 try.
+        // keeps any cached value visible; stage 2 still tries.
         if (err.code === err.PERMISSION_DENIED) set({ status: "denied" });
       },
-      { enableHighAccuracy: false, timeout: 4000, maximumAge: 5 * 60_000 },
+      { enableHighAccuracy: false, timeout: 2500, maximumAge: 5 * 60_000 },
     );
 
     // Stage 2 — high-accuracy upgrade. Replaces the coarse fix when ready.
@@ -230,7 +247,7 @@ export const useGeoStore = create<GeoState>((set, get) => ({
       (err) => {
         if (err.code === err.PERMISSION_DENIED) set({ status: "denied" });
       },
-      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 },
+      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 30_000 },
     );
   },
   loadArea: async () => {
