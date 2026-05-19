@@ -23,8 +23,8 @@ function AccountSettingsPage() {
       groupTitleKey="settings.section.account"
       groupIcon={User}
       rows={[
-        { icon: User, labelKey: "settings.row.editProfile" },
-        { icon: KeyRound, labelKey: "settings.row.changePassword" },
+        { icon: User, labelKey: "settings.row.editProfile", to: "/onboarding" as any },
+        { icon: KeyRound, labelKey: "settings.row.changePassword", to: "/forgot-password" as any },
         { icon: MonitorSmartphone, labelKey: "settings.row.sessions", soon: true },
         { icon: Smartphone, labelKey: "settings.row.devices", soon: true },
         { icon: Fingerprint, labelKey: "settings.row.biometric", soon: true },

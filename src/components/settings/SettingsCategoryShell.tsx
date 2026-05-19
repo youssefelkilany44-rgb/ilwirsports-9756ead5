@@ -1,6 +1,7 @@
 import * as React from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, type LinkProps } from "@tanstack/react-router";
 import { ArrowLeft, type LucideIcon } from "lucide-react";
+import { toast } from "sonner";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsPrimitives";
 import { useI18n } from "@/lib/i18n";
 
@@ -9,6 +10,8 @@ interface RowItem {
   labelKey: string;
   hint?: string;
   soon?: boolean;
+  to?: LinkProps["to"];
+  onClick?: () => void;
 }
 
 interface Props {
@@ -80,7 +83,12 @@ export function SettingsCategoryShell({
               label={t(r.labelKey)}
               hint={r.hint}
               badge={r.soon ? t("settings.soon") : undefined}
-              onClick={() => {}}
+              to={!r.soon ? r.to : undefined}
+              onClick={
+                r.soon
+                  ? () => toast(t("settings.soon"))
+                  : r.onClick ?? (r.to ? undefined : () => toast(t("settings.soon")))
+              }
             />
           ))}
         </SettingsGroup>
