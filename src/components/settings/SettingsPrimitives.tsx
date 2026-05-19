@@ -1,4 +1,4 @@
-import { Link, type LinkProps } from "@tanstack/react-router";
+import { Link, useNavigate, type LinkProps } from "@tanstack/react-router";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import * as React from "react";
 
@@ -14,6 +14,7 @@ interface RowProps {
 
 /** Reusable settings row — used by every section sheet. */
 export function SettingsRow({ icon: Icon, label, hint, to, onClick, badge, destructive }: RowProps) {
+  const navigate = useNavigate();
   const content = (
     <>
       <span className="flex min-w-0 items-center gap-3">
@@ -40,8 +41,22 @@ export function SettingsRow({ icon: Icon, label, hint, to, onClick, badge, destr
     "flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition hover:bg-card";
 
   if (to) {
+    // `preload={false}` sidesteps a TanStack Router intent-preload crash
+    // (`_nonReactive` undefined) that was otherwise intercepting clicks.
+    // The onClick fallback uses programmatic navigate so the row still works
+    // even if the <a>'s default behavior is swallowed (e.g. by an extension).
     return (
-      <Link to={to} className={cls}>
+      <Link
+        to={to}
+        preload={false}
+        className={cls}
+        onClick={(e) => {
+          if (e.defaultPrevented) return;
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          navigate({ to: to as any });
+        }}
+      >
         {content}
       </Link>
     );
