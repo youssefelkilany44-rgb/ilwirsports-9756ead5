@@ -728,10 +728,12 @@ function GpsBadge({
   confidence,
   status,
   reduced,
+  onClick,
 }: {
   confidence: "precise" | "approximate" | "cached" | "none";
   status: "idle" | "loading" | "granted" | "denied" | "unavailable";
   reduced: boolean;
+  onClick?: (e: React.MouseEvent) => void;
 }) {
   const off = status === "denied" || status === "unavailable";
   const tone =
@@ -746,13 +748,15 @@ function GpsBadge({
             : { ring: "border-border text-mist bg-onyx/40", label: "Locating", Icon: Radar, dotCls: "bg-mist" };
   const { Icon } = tone;
   return (
-    <span
+    <button
+      type="button"
+      onClick={onClick}
       className={
-        "relative inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.2em] shrink-0 " +
+        "relative inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.2em] shrink-0 transition hover:brightness-110 " +
         tone.ring
       }
-      aria-label={`Location: ${tone.label}`}
-      title={tone.label}
+      aria-label={`Location: ${tone.label}. Tap for diagnostics`}
+      title={`${tone.label} — tap for diagnostics`}
     >
       <span className="relative inline-flex h-1.5 w-1.5">
         {!reduced && confidence === "precise" && (
@@ -762,6 +766,6 @@ function GpsBadge({
       </span>
       <Icon className="h-3 w-3" />
       {tone.label}
-    </span>
+    </button>
   );
 }
