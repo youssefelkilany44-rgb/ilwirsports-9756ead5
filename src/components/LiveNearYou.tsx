@@ -545,6 +545,8 @@ export function LiveNearYou({
           label={`Within ${radiusKm} km`}
           value={nearbyN}
           tone="emerald"
+          pulse={facts.nearby > 0}
+          reduced={reduced}
         />
         <Stat
           icon={<Users className="h-3 w-3" />}
@@ -555,6 +557,8 @@ export function LiveNearYou({
           }
           value={tonightN}
           tone="gold"
+          pulse={progressive.tonight.count > 0}
+          reduced={reduced}
         />
         <Stat
           icon={<Sparkles className="h-3 w-3" />}
@@ -565,7 +569,10 @@ export function LiveNearYou({
           }
           value={weekN}
           tone="emerald"
+          pulse={progressive.week.count > 0}
+          reduced={reduced}
         />
+
       </div>
 
       {allZero && (
