@@ -10,6 +10,8 @@ import { MotionPreferenceSettings } from "@/components/settings/MotionPreference
 import { ThemeSettings } from "@/components/settings/ThemeSettings";
 import { HapticsSettings } from "@/components/settings/HapticsSettings";
 import { LanguageSettings } from "@/components/settings/LanguageSettings";
+import { RegionSettings } from "@/components/settings/RegionSettings";
+import { ConsentManagementSettings } from "@/components/settings/ConsentManagementSettings";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsPrimitives";
 import { useI18n } from "@/lib/i18n";
 
@@ -97,8 +99,12 @@ function SettingsPage() {
         {/* Inline preference cards (kept from existing premium DNA) */}
         <ThemeSettings />
         <LanguageSettings />
+        <RegionSettings />
         <MotionPreferenceSettings />
         <HapticsSettings />
+
+        {/* Consent vault — view & re-accept current legal versions */}
+        <ConsentManagementSettings />
 
         {/* Support & legal */}
         <SettingsGroup title={t("settings.section.support")} icon={LifeBuoy}>
