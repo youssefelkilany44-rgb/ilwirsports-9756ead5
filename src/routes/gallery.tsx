@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import {
   listAlbums,
+  listAlbumsByScope,
   createAlbum,
   uploadItems,
   listMyRecentSessions,
@@ -32,6 +33,7 @@ import {
   type Album,
   type AlbumType,
   type AlbumVisibility,
+  type AlbumLifecycleScope,
   type LinkOption,
   type MemorySuggestion,
 } from "@/lib/gallery";
@@ -47,6 +49,8 @@ import { toast } from "sonner";
 import { track } from "@/lib/analytics";
 import { supabase } from "@/integrations/supabase/client";
 import { AlbumManageMenu } from "@/components/gallery/AlbumManageMenu";
+import { AlbumLifecycleTabs } from "@/components/gallery/AlbumLifecycleTabs";
+import { DeletedAlbumCard } from "@/components/gallery/DeletedAlbumCard";
 
 
 export const Route = createFileRoute("/gallery")({
