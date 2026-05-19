@@ -122,6 +122,7 @@ export function SettingsSearch() {
                   <li key={`${e.to}-${e.label}`}>
                     <Link
                       to={e.to as any}
+                      preload={false}
                       className="flex items-center justify-between gap-3 px-5 py-3.5 transition hover:bg-card"
                       onClick={() => setQ("")}
                     >
