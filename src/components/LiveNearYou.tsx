@@ -534,7 +534,9 @@ export function LiveNearYou({
             </p>
           </div>
         </div>
+        <GpsBadge confidence={confidence} status={status} reduced={reduced} />
       </div>
+
 
       {/* Stat row — always render the premium dashboard, even at zero. */}
       <div className="relative mt-4 grid grid-cols-3 gap-2">
