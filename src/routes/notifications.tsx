@@ -23,6 +23,7 @@ import {
   X,
   Settings as SettingsIcon,
   Check,
+  Mail,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -640,6 +641,14 @@ function NotificationRow({
           )}
           <div className="mt-1.5 flex items-center gap-2">
             <span className={"text-[10px] uppercase tracking-wider " + m.tone}>{m.label}</span>
+            {row.email_idempotency_key && (
+              <span
+                title={`Email reference · ${row.email_idempotency_key.slice(-12)}`}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/5 px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-emerald-200/70"
+              >
+                <Mail className="h-2.5 w-2.5" /> Email sent
+              </span>
+            )}
             <div className="ml-auto flex items-center gap-3 opacity-0 group-hover:opacity-100 transition">
               {unread && (
                 <button
