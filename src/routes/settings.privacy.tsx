@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { Ban, EyeOff, Eye, Wifi, UserPlus, Bot, FileWarning, Gavel, ShieldAlert } from "lucide-react";
+import { Ban, Eye, Wifi, UserPlus, FileWarning, ShieldAlert } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SettingsCategoryShell } from "@/components/settings/SettingsCategoryShell";
 
@@ -26,10 +26,7 @@ function PrivacySettingsPage() {
         { icon: Wifi, labelKey: "settings.row.online", to: "/settings/privacy/online" as any },
         { icon: UserPlus, labelKey: "settings.row.invites", to: "/settings/privacy/invites" as any },
         { icon: FileWarning, labelKey: "settings.row.reportHistory", to: "/my-reports" as any },
-        { icon: EyeOff, labelKey: "settings.row.hiddenClubs", soon: true },
-        { icon: Bot, labelKey: "settings.row.aiModeration", soon: true },
-        { icon: Gavel, labelKey: "settings.row.appeal", soon: true },
-        { icon: ShieldAlert, labelKey: "settings.row.safety", soon: true },
+        { icon: ShieldAlert, labelKey: "settings.row.safety", to: "/guidelines" as any },
       ]}
     />
   );
