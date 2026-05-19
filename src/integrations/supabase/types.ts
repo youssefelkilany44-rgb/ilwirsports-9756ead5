@@ -154,6 +154,24 @@ export type Database = {
         }
         Relationships: []
       }
+      app_secrets: {
+        Row: {
+          created_at: string
+          key: string
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          key: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          key?: string
+          value?: string
+        }
+        Relationships: []
+      }
       attendance_audit_log: {
         Row: {
           action: string
@@ -954,6 +972,59 @@ export type Database = {
             columns: ["item_id"]
             isOneToOne: false
             referencedRelation: "gallery_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invite_short_codes: {
+        Row: {
+          club_id: string | null
+          code_hash: string
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          kind: string
+          max_uses: number
+          revoked_at: string | null
+          session_id: string | null
+          signature: string
+          uses: number
+        }
+        Insert: {
+          club_id?: string | null
+          code_hash: string
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: string
+          kind?: string
+          max_uses?: number
+          revoked_at?: string | null
+          session_id?: string | null
+          signature: string
+          uses?: number
+        }
+        Update: {
+          club_id?: string | null
+          code_hash?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          kind?: string
+          max_uses?: number
+          revoked_at?: string | null
+          session_id?: string | null
+          signature?: string
+          uses?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invite_short_codes_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
             referencedColumns: ["id"]
           },
         ]
