@@ -17,6 +17,7 @@ import {
   type GalleryItem,
   type AlbumLinkContext,
 } from "@/lib/gallery";
+import { AlbumManageMenu } from "@/components/gallery/AlbumManageMenu";
 import { GalleryLightbox } from "@/components/gallery/GalleryLightbox";
 import { DynamicCover } from "@/components/gallery/DynamicCover";
 import { SmartImage } from "@/components/SmartImage";
