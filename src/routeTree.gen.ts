@@ -110,7 +110,11 @@ import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
+import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
+import { Route as ApiPublicOgSessionSlugSlugRouteImport } from './routes/api.public.og.session-slug.$slug'
+import { Route as ApiPublicOgJoinSlugRouteImport } from './routes/api.public.og.join.$slug'
+import { Route as ApiPublicOgInviteCodeRouteImport } from './routes/api.public.og.invite.$code'
 import { Route as AdminStorePreviewProductSlugRouteImport } from './routes/admin.store.preview.product.$slug'
 import { Route as AdminStorePreviewOrderIdRouteImport } from './routes/admin.store.preview.order.$id'
 
@@ -626,12 +630,33 @@ const AdminStorePreviewCartRoute = AdminStorePreviewCartRouteImport.update({
   path: '/cart',
   getParentRoute: () => AdminStorePreviewRoute,
 } as any)
+const ApiPublicOgUserHandleRoute = ApiPublicOgUserHandleRouteImport.update({
+  id: '/api/public/og/user/$handle',
+  path: '/api/public/og/user/$handle',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicOgSessionSessionIdRoute =
   ApiPublicOgSessionSessionIdRouteImport.update({
     id: '/api/public/og/session/$sessionId',
     path: '/api/public/og/session/$sessionId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicOgSessionSlugSlugRoute =
+  ApiPublicOgSessionSlugSlugRouteImport.update({
+    id: '/api/public/og/session-slug/$slug',
+    path: '/api/public/og/session-slug/$slug',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicOgJoinSlugRoute = ApiPublicOgJoinSlugRouteImport.update({
+  id: '/api/public/og/join/$slug',
+  path: '/api/public/og/join/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicOgInviteCodeRoute = ApiPublicOgInviteCodeRouteImport.update({
+  id: '/api/public/og/invite/$code',
+  path: '/api/public/og/invite/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminStorePreviewProductSlugRoute =
   AdminStorePreviewProductSlugRouteImport.update({
     id: '/product/$slug',
@@ -748,7 +773,11 @@ export interface FileRoutesByFullPath {
   '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
   '/admin/store/preview/order/$id': typeof AdminStorePreviewOrderIdRoute
   '/admin/store/preview/product/$slug': typeof AdminStorePreviewProductSlugRoute
+  '/api/public/og/invite/$code': typeof ApiPublicOgInviteCodeRoute
+  '/api/public/og/join/$slug': typeof ApiPublicOgJoinSlugRoute
+  '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
+  '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
 }
 export interface FileRoutesByTo {
   '/cart': typeof CartRoute
@@ -851,7 +880,11 @@ export interface FileRoutesByTo {
   '/admin/store/preview': typeof AdminStorePreviewIndexRoute
   '/admin/store/preview/order/$id': typeof AdminStorePreviewOrderIdRoute
   '/admin/store/preview/product/$slug': typeof AdminStorePreviewProductSlugRoute
+  '/api/public/og/invite/$code': typeof ApiPublicOgInviteCodeRoute
+  '/api/public/og/join/$slug': typeof ApiPublicOgJoinSlugRoute
+  '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
+  '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -958,7 +991,11 @@ export interface FileRoutesById {
   '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
   '/admin/store/preview/order/$id': typeof AdminStorePreviewOrderIdRoute
   '/admin/store/preview/product/$slug': typeof AdminStorePreviewProductSlugRoute
+  '/api/public/og/invite/$code': typeof ApiPublicOgInviteCodeRoute
+  '/api/public/og/join/$slug': typeof ApiPublicOgJoinSlugRoute
+  '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
+  '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1065,7 +1102,11 @@ export interface FileRouteTypes {
     | '/admin/store/preview/'
     | '/admin/store/preview/order/$id'
     | '/admin/store/preview/product/$slug'
+    | '/api/public/og/invite/$code'
+    | '/api/public/og/join/$slug'
+    | '/api/public/og/session-slug/$slug'
     | '/api/public/og/session/$sessionId'
+    | '/api/public/og/user/$handle'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/cart'
@@ -1168,7 +1209,11 @@ export interface FileRouteTypes {
     | '/admin/store/preview'
     | '/admin/store/preview/order/$id'
     | '/admin/store/preview/product/$slug'
+    | '/api/public/og/invite/$code'
+    | '/api/public/og/join/$slug'
+    | '/api/public/og/session-slug/$slug'
     | '/api/public/og/session/$sessionId'
+    | '/api/public/og/user/$handle'
   id:
     | '__root__'
     | '/_tabs'
@@ -1274,7 +1319,11 @@ export interface FileRouteTypes {
     | '/admin/store/preview/'
     | '/admin/store/preview/order/$id'
     | '/admin/store/preview/product/$slug'
+    | '/api/public/og/invite/$code'
+    | '/api/public/og/join/$slug'
+    | '/api/public/og/session-slug/$slug'
     | '/api/public/og/session/$sessionId'
+    | '/api/public/og/user/$handle'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1328,7 +1377,11 @@ export interface RootRouteChildren {
   SessionsSessionIdSettingsRoute: typeof SessionsSessionIdSettingsRoute
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
+  ApiPublicOgInviteCodeRoute: typeof ApiPublicOgInviteCodeRoute
+  ApiPublicOgJoinSlugRoute: typeof ApiPublicOgJoinSlugRoute
+  ApiPublicOgSessionSlugSlugRoute: typeof ApiPublicOgSessionSlugSlugRoute
   ApiPublicOgSessionSessionIdRoute: typeof ApiPublicOgSessionSessionIdRoute
+  ApiPublicOgUserHandleRoute: typeof ApiPublicOgUserHandleRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -2040,11 +2093,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStorePreviewCartRouteImport
       parentRoute: typeof AdminStorePreviewRoute
     }
+    '/api/public/og/user/$handle': {
+      id: '/api/public/og/user/$handle'
+      path: '/api/public/og/user/$handle'
+      fullPath: '/api/public/og/user/$handle'
+      preLoaderRoute: typeof ApiPublicOgUserHandleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/og/session/$sessionId': {
       id: '/api/public/og/session/$sessionId'
       path: '/api/public/og/session/$sessionId'
       fullPath: '/api/public/og/session/$sessionId'
       preLoaderRoute: typeof ApiPublicOgSessionSessionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/og/session-slug/$slug': {
+      id: '/api/public/og/session-slug/$slug'
+      path: '/api/public/og/session-slug/$slug'
+      fullPath: '/api/public/og/session-slug/$slug'
+      preLoaderRoute: typeof ApiPublicOgSessionSlugSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/og/join/$slug': {
+      id: '/api/public/og/join/$slug'
+      path: '/api/public/og/join/$slug'
+      fullPath: '/api/public/og/join/$slug'
+      preLoaderRoute: typeof ApiPublicOgJoinSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/og/invite/$code': {
+      id: '/api/public/og/invite/$code'
+      path: '/api/public/og/invite/$code'
+      fullPath: '/api/public/og/invite/$code'
+      preLoaderRoute: typeof ApiPublicOgInviteCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/store/preview/product/$slug': {
@@ -2308,7 +2389,11 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsSessionIdSettingsRoute: SessionsSessionIdSettingsRoute,
   ApiPublicHooksLockStaleChatsRoute: ApiPublicHooksLockStaleChatsRoute,
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
+  ApiPublicOgInviteCodeRoute: ApiPublicOgInviteCodeRoute,
+  ApiPublicOgJoinSlugRoute: ApiPublicOgJoinSlugRoute,
+  ApiPublicOgSessionSlugSlugRoute: ApiPublicOgSessionSlugSlugRoute,
   ApiPublicOgSessionSessionIdRoute: ApiPublicOgSessionSessionIdRoute,
+  ApiPublicOgUserHandleRoute: ApiPublicOgUserHandleRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

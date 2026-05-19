@@ -31,12 +31,11 @@ export const Route = createFileRoute("/api/public/og/user/$handle")({
         try {
           const { data: p } = await supabaseAdmin
             .from("profiles")
-            .select("display_name, handle, verification_tier")
-            .eq("handle", handle)
+            .select("display_name, username")
+            .eq("username", handle)
             .maybeSingle();
           if (p) {
-            displayName = clip(p.display_name ?? p.handle ?? handle, 40);
-            tier = (p as { verification_tier?: string | null }).verification_tier ?? null;
+            displayName = clip(p.display_name ?? p.username ?? handle, 40);
           }
         } catch { /* fallback */ }
 
