@@ -55,11 +55,17 @@ const ROWS: { key: NotifKey; icon: LucideIcon; labelKey: string; hintKey?: strin
   { key: "notif_achievements",  icon: Award,         labelKey: "settings.row.notifAch" },
 ];
 
+type ModeKey = "notif_minimal_mode" | "notif_digest_mode";
+type AnyKey = NotifKey | ModeKey;
+
 function NotificationsSettingsPage() {
   const { t, dir } = useI18n();
   const [userId, setUserId] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<Prefs | null>(null);
-  const [savingKey, setSavingKey] = useState<NotifKey | null>(null);
+  const [modes, setModes] = useState<{ notif_minimal_mode: boolean; notif_digest_mode: boolean } | null>(null);
+  const [quietStart, setQuietStart] = useState<string>(""); // "HH:MM"
+  const [quietEnd, setQuietEnd] = useState<string>("");
+  const [savingKey, setSavingKey] = useState<AnyKey | "quiet_hours" | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,7 +77,7 @@ function NotificationsSettingsPage() {
       const { data, error } = await supabase
         .from("profiles_private")
         .select(
-          "notif_sessions, notif_clubs, notif_messages, notif_mentions, notif_nearby, notif_silent_prayer, notif_drops, notif_achievements",
+          "notif_sessions, notif_clubs, notif_messages, notif_mentions, notif_nearby, notif_silent_prayer, notif_drops, notif_achievements, notif_minimal_mode, notif_digest_mode, notif_quiet_start, notif_quiet_end",
         )
         .eq("id", uid)
         .maybeSingle();
@@ -86,6 +92,12 @@ function NotificationsSettingsPage() {
         notif_drops: data.notif_drops,
         notif_achievements: data.notif_achievements,
       });
+      setModes({
+        notif_minimal_mode: !!data.notif_minimal_mode,
+        notif_digest_mode: !!data.notif_digest_mode,
+      });
+      setQuietStart((data.notif_quiet_start ?? "").toString().slice(0, 5));
+      setQuietEnd((data.notif_quiet_end ?? "").toString().slice(0, 5));
     })();
     return () => {
       cancelled = true;
@@ -97,22 +109,9 @@ function NotificationsSettingsPage() {
     const prev = prefs[key];
     setPrefs({ ...prefs, [key]: next });
     setSavingKey(key);
-    // Build a single-field patch with the proper static type per key.
-    const patch = (() => {
-      switch (key) {
-        case "notif_sessions": return { notif_sessions: next };
-        case "notif_clubs": return { notif_clubs: next };
-        case "notif_messages": return { notif_messages: next };
-        case "notif_mentions": return { notif_mentions: next };
-        case "notif_nearby": return { notif_nearby: next };
-        case "notif_silent_prayer": return { notif_silent_prayer: next };
-        case "notif_drops": return { notif_drops: next };
-        case "notif_achievements": return { notif_achievements: next };
-      }
-    })();
     const { error } = await supabase
       .from("profiles_private")
-      .update(patch)
+      .update({ [key]: next } as any)
       .eq("id", userId);
     setSavingKey(null);
     if (error) {
@@ -122,6 +121,44 @@ function NotificationsSettingsPage() {
       return;
     }
     track("settings.notif_toggled", { key, enabled: next });
+  }
+
+  async function toggleMode(key: ModeKey, next: boolean) {
+    if (!userId || !modes) return;
+    const prev = modes[key];
+    setModes({ ...modes, [key]: next });
+    setSavingKey(key);
+    const { error } = await supabase
+      .from("profiles_private")
+      .update({ [key]: next } as any)
+      .eq("id", userId);
+    setSavingKey(null);
+    if (error) {
+      setModes({ ...modes, [key]: prev });
+      toast.error("Couldn't save preference");
+      return;
+    }
+    track("settings.notif_mode_toggled", { key, enabled: next });
+  }
+
+  async function saveQuietHours(start: string, end: string) {
+    if (!userId) return;
+    setSavingKey("quiet_hours");
+    const patch: any = {
+      notif_quiet_start: start || null,
+      notif_quiet_end: end || null,
+    };
+    const { error } = await supabase
+      .from("profiles_private")
+      .update(patch)
+      .eq("id", userId);
+    setSavingKey(null);
+    if (error) {
+      toast.error("Couldn't save quiet hours");
+      return;
+    }
+    toast.success("Quiet hours saved");
+    track("settings.quiet_hours_saved", { start, end });
   }
 
   const tracking = dir === "rtl" ? "tracking-[0.1em]" : "tracking-[0.3em]";
@@ -154,7 +191,78 @@ function NotificationsSettingsPage() {
         </div>
       </header>
 
-      <main className="relative z-10 px-5">
+      <main className="relative z-10 px-5 space-y-4">
+        {/* Defaults / modes */}
+        <SettingsGroup title="Defaults" icon={Sparkles}>
+          <ModeRow
+            icon={VolumeX}
+            label="Minimal mode"
+            hint="Only critical alerts — silences everything else."
+            checked={modes?.notif_minimal_mode ?? false}
+            disabled={!modes || savingKey === "notif_minimal_mode"}
+            onChange={(v) => toggleMode("notif_minimal_mode", v)}
+          />
+          <ModeRow
+            icon={Clock}
+            label="Daily digest"
+            hint="Batch non-urgent notifications into one daily summary."
+            checked={modes?.notif_digest_mode ?? false}
+            disabled={!modes || savingKey === "notif_digest_mode"}
+            onChange={(v) => toggleMode("notif_digest_mode", v)}
+          />
+        </SettingsGroup>
+
+        {/* Quiet hours */}
+        <SettingsGroup title="Quiet hours" icon={Moon}>
+          <div className="px-5 py-4 space-y-3">
+            <p className="text-[11px] text-mist">
+              During these hours we'll hold non-urgent notifications until morning.
+            </p>
+            <div className="flex items-end gap-3">
+              <label className="flex flex-1 flex-col gap-1">
+                <span className="text-[10px] uppercase tracking-[0.2em] text-mist">From</span>
+                <input
+                  type="time"
+                  value={quietStart}
+                  onChange={(e) => setQuietStart(e.target.value)}
+                  className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm text-pearl"
+                />
+              </label>
+              <label className="flex flex-1 flex-col gap-1">
+                <span className="text-[10px] uppercase tracking-[0.2em] text-mist">To</span>
+                <input
+                  type="time"
+                  value={quietEnd}
+                  onChange={(e) => setQuietEnd(e.target.value)}
+                  className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm text-pearl"
+                />
+              </label>
+            </div>
+            <div className="flex gap-2 justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setQuietStart("");
+                  setQuietEnd("");
+                  saveQuietHours("", "");
+                }}
+                className="rounded-full border border-border px-3 py-1.5 text-xs text-mist hover:text-pearl"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                disabled={savingKey === "quiet_hours"}
+                onClick={() => saveQuietHours(quietStart, quietEnd)}
+                className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-xs text-emerald-100 disabled:opacity-50"
+              >
+                {savingKey === "quiet_hours" ? "Saving…" : "Save"}
+              </button>
+            </div>
+          </div>
+        </SettingsGroup>
+
+        {/* Per-category toggles */}
         <SettingsGroup title={t("settings.section.notifications")} icon={Bell}>
           {ROWS.map(({ key, icon: Icon, labelKey }) => {
             const checked = prefs?.[key] ?? false;
@@ -181,6 +289,40 @@ function NotificationsSettingsPage() {
           })}
         </SettingsGroup>
       </main>
+    </div>
+  );
+}
+
+function ModeRow({
+  icon: Icon,
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  icon: LucideIcon;
+  label: string;
+  hint?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-5 py-3.5">
+      <span className="flex min-w-0 items-start gap-3">
+        <Icon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />
+        <span className="min-w-0">
+          <span className="block truncate text-sm text-pearl">{label}</span>
+          {hint && <span className="block text-[11px] text-mist">{hint}</span>}
+        </span>
+      </span>
+      <Switch
+        aria-label={label}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onChange}
+      />
     </div>
   );
 }
