@@ -76,7 +76,12 @@ export function LegalConsentGate() {
     if (!userId || !pending) return;
     setSubmitting(true);
     const now = new Date().toISOString();
-    const patch: Record<string, string> = {};
+    const patch: {
+      terms_version_accepted?: string;
+      terms_accepted_at?: string;
+      privacy_version_accepted?: string;
+      privacy_accepted_at?: string;
+    } = {};
     if (pending.terms) {
       patch.terms_version_accepted = CURRENT_TERMS_VERSION;
       patch.terms_accepted_at = now;
