@@ -495,7 +495,7 @@ function ProfilePage() {
       <section id="rewards-section" className="mx-5 mt-6 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant scroll-mt-24">
         {[
           { icon: Gift, label: "Rewards & discounts", value: id ? `Lv ${id.level} unlocks` : "—", to: "/rewards" as const },
-          { icon: BarChart3, label: "Match history", value: `${stats?.sessions ?? 0} played`, to: null as null | "/gallery" | "/rewards" },
+          { icon: BarChart3, label: "Match history", value: `${stats?.sessions ?? 0} played`, to: "/sessions/mine" as const },
           { icon: ImageIcon, label: "Gallery", value: "Albums & media", to: "/gallery" as const },
           { icon: Award, label: "ILWIR+ membership", value: id && id.level >= 6 ? "Active" : "Locked", to: null },
         ].map((row) => {
