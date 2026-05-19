@@ -30,14 +30,17 @@ function DataSettingsPage() {
         { icon: Bot, labelKey: "settings.row.aiData", soon: true },
       ]}
       extra={
-        <Link
-          to="/settings"
-          search={{ deletion: "1" }}
+        <button
+          type="button"
+          onClick={() => {
+            // Deletion flow lives in a future modal; surface intent for now.
+            alert(t("settings.row.deleteAccount") + " — " + t("settings.soon"));
+          }}
           className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-rose-500/30 bg-rose-500/5 px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-rose-300 transition hover:bg-rose-500/10"
         >
           <UserX className="h-4 w-4" />
           {t("settings.row.deleteAccount")}
-        </Link>
+        </button>
       }
     />
   );
