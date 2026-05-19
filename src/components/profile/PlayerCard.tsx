@@ -71,7 +71,7 @@ export function PlayerCard({
   const s = statsQ.data;
   const stats = s?.stats ?? [];
   const rank = s?.rank ?? { title: "Rising Rookie", tier: "bronze" as const };
-  const live = s?.liveStatus ?? "idle";
+  const live: "live" | "upcoming" | "idle" = s?.liveStatus ?? "idle";
 
   const liveDot =
     live === "live"
