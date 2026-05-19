@@ -81,6 +81,10 @@ function SettingsPage() {
           </p>
         </section>
 
+        <SettingsSearch />
+
+
+
         {/* Premium ecosystem groups — each links to its own category page */}
         <SettingsGroup title={t("settings.section.account")} icon={User}>
           <SettingsRow icon={User} label={t("settings.section.account")} to="/settings/account" />
