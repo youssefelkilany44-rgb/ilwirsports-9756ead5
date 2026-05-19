@@ -87,8 +87,9 @@ export function PersonalMotivation({
         />
       )}
       <div className="relative flex items-center gap-3">
-        <Link
-          to="/rewards"
+        <a
+          href="/rewards"
+          onClick={handleOpen}
           aria-label={message ? `${message}. Open rewards.` : "Open rewards"}
           aria-busy={showSkeleton || undefined}
           className="flex min-w-0 flex-1 items-center gap-3 focus:outline-none"
