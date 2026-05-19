@@ -622,20 +622,34 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {popular.length > 0 && (
-                <Section title={geo ? "Popular nearby" : "Popular venues"} accent>
-                  {popular.map((v) => (
-                    <VenueRowItem
-                      key={v.id}
-                      v={v}
-                      selected={selectedId === v.id}
-                      isFavorite={favIds.has(v.id)}
-                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
-                      onClick={() => pickRow(v)}
-                    />
-                  ))}
-                </Section>
-              )}
+              {popular.length > 0 && (() => {
+                const bucket = geo
+                  ? pickProgressiveRadius(popular, 15, 1)
+                  : { radiusKm: 15, expanded: false, rows: popular };
+                const shown = geo && bucket.rows.length > 0 ? bucket.rows : popular;
+                return (
+                  <Section title={geo ? "Popular nearby" : "Popular venues"} accent>
+                    {geo && (
+                      <div className="mb-2 flex items-center gap-2 rounded-xl border border-emerald-core/20 bg-emerald-core/[0.06] px-3 py-1.5 text-[11px] text-emerald-core">
+                        <MapPin className="h-3 w-3" />
+                        {bucket.expanded
+                          ? `Expanding beyond 15 km — showing within ${bucket.radiusKm} km`
+                          : `Showing venues within ${bucket.radiusKm} km of you`}
+                      </div>
+                    )}
+                    {shown.map((v) => (
+                      <VenueRowItem
+                        key={v.id}
+                        v={v}
+                        selected={selectedId === v.id}
+                        isFavorite={favIds.has(v.id)}
+                        onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                        onClick={() => pickRow(v)}
+                      />
+                    ))}
+                  </Section>
+                );
+              })()}
 
               {all.length > 0 && (
                 <Section title="All venues">
