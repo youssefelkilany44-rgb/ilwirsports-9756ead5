@@ -27,7 +27,7 @@ export const Route = createFileRoute("/api/public/og/user/$handle")({
       GET: async ({ params }) => {
         const handle = params.handle.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 32);
         let displayName = handle;
-        let tier: string | null = null;
+        const tier: string | null = null;
         try {
           const { data: p } = await supabaseAdmin
             .from("profiles")
