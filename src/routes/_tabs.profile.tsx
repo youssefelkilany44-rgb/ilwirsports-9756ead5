@@ -446,42 +446,8 @@ function ProfilePage() {
       {/* ============ MVP History ============ */}
       <MvpHistorySection userId={user?.id ?? null} />
 
-      {/* ============ Achievements ============ */}
-      <h2 className="mt-6 px-5 font-display text-lg font-bold text-pearl">Achievements</h2>
-      <div className="mt-2 flex gap-3 overflow-x-auto px-5 pb-2">
-        {(data?.achievements ?? []).map((a) => (
-          <div key={a.key} className="flex w-20 shrink-0 flex-col items-center gap-1.5">
-            <div
-              className={cn(
-                "relative grid h-16 w-16 place-items-center rounded-2xl shadow-elegant",
-                a.unlocked
-                  ? a.tone === "gold"
-                    ? "bg-gradient-gold"
-                    : "bg-gradient-emerald"
-                  : "bg-card border border-border",
-              )}
-            >
-              <Award className={cn("h-7 w-7", a.unlocked ? "text-onyx" : "text-mist/50")} />
-              {a.unlocked && !reduced && (
-                <motion.div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 rounded-2xl"
-                  style={{ boxShadow: "0 0 0 0 color-mix(in oklab, var(--gold) 40%, transparent)" }}
-                  animate={{ boxShadow: [
-                    "0 0 0 0 color-mix(in oklab, var(--gold) 40%, transparent)",
-                    "0 0 0 8px transparent",
-                  ] }}
-                  transition={{ duration: 2.4, repeat: Infinity, ease: "easeOut" }}
-                />
-              )}
-            </div>
-            <p className={cn(
-              "text-center text-[10px] uppercase tracking-[0.18em]",
-              a.unlocked ? "text-pearl" : "text-mist/60",
-            )}>{a.label}</p>
-          </div>
-        ))}
-      </div>
+      {/* Achievements live in a single unified <AchievementBadges> grid above. */}
+
 
       {/* ============ Clubs ============ */}
       {(data?.clubs?.length ?? 0) > 0 && (
