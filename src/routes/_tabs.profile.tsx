@@ -1342,6 +1342,7 @@ function VirtualizedRows({ rows, compact }: { rows: FeedRow[]; compact: boolean 
 }
 
 
+function clampLen(n: number, len: number) { return Math.min(n, len); }
 function rowKey(row: FeedRow, i: number) {
   return row.kind === "single" ? row.item.id : `g-${row.reason}-${row.latest}-${i}`;
 }
