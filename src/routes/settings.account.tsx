@@ -52,7 +52,7 @@ function AccountSettingsPage() {
       icon: User,
       label: "Edit profile",
       subtitle: "Manage your profile and personal info.",
-      to: "/profile",
+      to: "/settings/account/edit",
     },
     {
       icon: KeyRound,
