@@ -171,6 +171,54 @@ async function handler() {
       else skipped += 1;
     }
 
+    // Premium email cadence — only at 24h (prep) and 3h (arrival) windows.
+    // Best-effort, idempotent per (session, window, user): even if cron
+    // overlaps a tick, dispatcher dedupe + token reuse prevents doubles.
+    const emailTemplate = EMAIL_TEMPLATE_BY_WINDOW[match.key];
+    if (emailTemplate) {
+      const targetIds = Array.from(recipients).filter((id) => !suppressIds.has(id));
+      if (targetIds.length > 0) {
+        const { data: profs } = await supabaseAdmin
+          .from("profiles_private")
+          .select("id, notif_minimal_mode, notif_sessions")
+          .in("id", targetIds);
+        const prefById = new Map<string, any>(
+          (profs ?? []).map((p: any) => [p.id, p]),
+        );
+        const startDate = new Date(s.start_at);
+        const whenLine = startDate.toLocaleString("en-GB", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        const startTime = match.key === "3h" ? "in 3 hours" : whenLine;
+        for (const uid of targetIds) {
+          const pref = prefById.get(uid);
+          if (pref?.notif_minimal_mode || pref?.notif_sessions === false) continue;
+          try {
+            const { data: u } = await supabaseAdmin.auth.admin.getUserById(uid);
+            const email = u?.user?.email;
+            if (!email) continue;
+            await sendTransactionalEmailServer({
+              templateName: emailTemplate,
+              recipientEmail: email,
+              templateData: {
+                sessionTitle: s.title,
+                whenLine,
+                startTime,
+                sessionUrl: `https://ilwirsports.app${link}`,
+              },
+              idempotencyKey: `reminder-email:${s.id}:${match.key}:${uid}`,
+            });
+          } catch (err) {
+            console.error("[session-reminders] email failed", err);
+          }
+        }
+      }
+    }
+
     totalSent += sent;
     totalSkipped += skipped;
     perSession.push({ id: s.id, window: match.key, sent, skipped });
