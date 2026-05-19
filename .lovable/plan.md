@@ -1,67 +1,64 @@
-## Scope (5 features, last one is a duplicate)
 
-1. **Test-mode endpoint** to simulate the 24h prep and 3h arrival cron windows for one session, end-to-end.
-2. **Admin dashboard** for transactional email send failures (filter by session, template, recipient).
-3. **Per-attempt dispatch record** with status (`queued | sent | skipped | failed`), reason, idempotency key, recipient, template, session.
-4. **Per-recipient toggle** to suppress operational session emails (minimal-mode aware), separate from existing `notif_sessions` (which gates pushes/in-app).
-5. **Link reminder notification → email**: store `dispatch_id` on `notification_deliveries.metadata` and surface a "View email" link in the notifications history.
+## Goal
 
-## Database changes (one migration)
+The "Edit profile" row on `/settings/account` currently links to `/profile` (the public profile tab), which is wrong. Replace it with a dedicated Edit Profile screen that lets the user update avatar, username, display name and bio, saves to the backend, and refreshes the avatar/name everywhere in the app.
 
-Replace the aggregate `session_email_dispatches` schema with a per-recipient row:
+## Scope (what changes)
 
-```text
-session_email_dispatches
-  id                uuid PK
-  session_id        uuid -> sessions
-  host_id           uuid                       (null for cron-sourced)
-  template_name     text
-  window_key        text                       ('24h' | '3h' | 'host' | 'test:24h' | 'test:3h')
-  source            text                       ('host' | 'cron' | 'test')
-  recipient_user_id uuid
-  recipient_email   text                       (lowercased)
-  status            text                       ('queued' | 'sent' | 'skipped' | 'failed')
-  reason            text                       (skip/fail reason; null on sent)
-  idempotency_key   text
-  message_id        text                       (links to email_send_log.message_id)
-  is_test           boolean default false
-  created_at        timestamptz default now()
-```
+1. **Route fix** — `src/routes/settings.account.tsx`
+   - Change the first row `to: "/profile"` → `to: "/settings/account/edit"`.
 
-- Drop the old aggregate columns (`recipient_count`, `skipped_count`); keep the table name.
-- Indexes: `(session_id, created_at desc)`, `(status, created_at desc)`, `(template_name, status)`, `(message_id)`.
-- RLS: keep host-can-view-own; add admin-can-view-all via `has_role(auth.uid(), 'admin')`.
-- Add `notif_session_emails boolean default true` to `profiles_private` — the new per-recipient operational-email switch.
+2. **New route** — `src/routes/settings.account.edit.tsx`
+   - Auth-gated (same `beforeLoad` pattern as siblings).
+   - Loads current profile (`profiles`: `display_name`, `username`, `avatar_url`, `bio`) via the existing browser supabase client.
+   - Form fields:
+     - **Avatar** — tap to choose camera or gallery, reuse `src/components/onboarding/AvatarCropModal.tsx` for square 512×512 crop (already handles centering, zoom, compression, JPEG @0.9). Shows live preview inside a circular `Avatar` with loading overlay during upload.
+     - **Username** — lowercase, 3–20 chars, `[a-z0-9_]`. Live validation. On save, check uniqueness via `select id from profiles where username = ? and id <> me` and surface "Username already taken".
+     - **Display name** — 1–60 chars, required.
+     - **Bio** — optional, 0–160 chars, counter.
+   - **Save** button: disabled until dirty + valid; shows loading / success / error states with `sonner` toasts and inline field errors. Autosaves the avatar immediately on crop confirm; text fields save on explicit Save tap (prevents accidental username churn).
+   - Matches existing premium dark / glassmorphism / emerald styling used in `settings.account.tsx` (same header, gradient glow, card with `bg-card/50 backdrop-blur-2xl`, framer-motion entry).
 
-## Server-side changes
+3. **Avatar upload pipeline** (inside the new route, all client-side via `@/integrations/supabase/client`)
+   - Bucket `avatars` already exists and is public (confirmed).
+   - Path: `${user.id}/avatar-${Date.now()}.jpg` (timestamp prevents CDN cache staleness).
+   - `supabase.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: false })`.
+   - Get public URL, write to `profiles.avatar_url` and `auth.updateUser({ data: { avatar_url } })` so Supabase user metadata is in sync.
+   - Best-effort delete the previous avatar object for the same user (parse path from old URL); failures are swallowed (don't block save).
+   - Errors: invalid type / >5 MB / network / storage permission → user-facing toast + inline state, no partial DB write.
 
-- `src/lib/email/send.server.ts` — return `messageId` already; no change.
-- `src/lib/email/session-email.functions.ts` (host send):
-  - Honor `notif_session_emails` (non-critical only) alongside existing checks.
-  - Insert one `session_email_dispatches` row **per recipient** with status/reason and the `messageId` returned by the dispatcher.
-  - Cap check now counts distinct `(session_id, template_name, source='host')` rows in 24h.
-- `src/routes/api/public/hooks/session-reminders.ts`:
-  - Same per-recipient logging with `source='cron'`, `window_key=match.key`, `is_test=false`.
-  - On enqueue, attach `dispatch_id` to the matching `enqueueNotification` call so the notification row links back to the email.
-- **New cron-callable test endpoint** `src/routes/api/public/hooks/session-reminders-test.ts`:
-  - POST `{ session_id, window: '24h'|'3h'|'both', dry_run?: boolean, target_email?: string }`.
-  - Requires either admin JWT in `Authorization` (`has_role(uid,'admin')`) **or** the project `apikey` header (cron pattern).
-  - Runs the reminder pipeline against the given session, forcing the chosen window, marking rows `is_test=true`, `source='test'`. If `target_email` is set, sends only to that address (admin's own).
-- **New** `src/lib/admin/email-failures.functions.ts` — `listEmailFailures({ status?, session_id?, template?, recipient?, since?, limit })` joined with `email_send_log` for latest status, gated by `requireSupabaseAuth` + admin check.
+4. **App-wide refresh**
+   - After any successful save, invalidate the React Query keys already used elsewhere so the avatar/name re-fetch everywhere (Profile tab, chats, clubs, sessions, comments):
+     - `queryClient.invalidateQueries({ queryKey: ["settings", "account", "profile-header"] })`
+     - `queryClient.invalidateQueries({ queryKey: ["identity"] })` (used by `/profile`)
+     - `queryClient.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && q.queryKey.some((k) => typeof k === "string" && /profile|identity|me|chat|club|session/i.test(k)) })` as a belt-and-braces sweep.
+   - Call existing `notifyProfileUpdated` server fn (`src/lib/profile-cache.functions.ts`) to drop the server-side profile cache used by payments/participant lists.
+   - Auth state already broadcasts via `onAuthStateChange` from `auth.tsx`; `updateUser` metadata change triggers it for live header refresh.
 
-## Frontend
+5. **Error / edge handling**
+   - Empty username → inline error, save disabled.
+   - Duplicate username → toast + inline error after the uniqueness check; no DB write.
+   - Image > 5 MB or non-image MIME → toast, modal stays closed.
+   - Upload failure → toast, avatar reverts to previous URL, no DB update.
+   - 401 / session expired → redirect to `/login` via the same pattern as siblings.
+   - All updates are transactional from the user's POV: avatar saved separately, text saved together; partial failures roll the UI back.
 
-- `src/routes/admin.email-health.tsx` — new admin page:
-  - Filter bar (status, template, session id, recipient, time range).
-  - KPI cards (queued / sent / skipped / failed last 24h).
-  - Failures table: time, session, template, recipient (redacted), status, reason, message_id, idempotency_key, "Resend test" button (opens the test endpoint with that template/session).
-  - "Run test cadence" panel: pick a session + window, fire the test endpoint to the admin's own email.
-  - Add to `admin.tsx` nav under Overview as "Email Health".
-- `src/routes/settings.notifications.tsx` — add a row toggle `notif_session_emails` ("Session emails from hosts") under the existing session row; auto-off when minimal mode is on (visually disabled, mirrors existing pattern).
-- `src/routes/notifications.tsx` — when a row's `metadata.dispatch_id` exists, render a small "View email" affordance that opens an admin-only details popover for staff (regular users see no link); for non-staff, surface "Email sent" badge when `metadata.email_message_id` is present.
+## Out of scope
 
-## Out of scope / non-goals
+- No changes to the public `/profile` tab UI.
+- No schema migrations (the `profiles` table already has `display_name`, `username`, `avatar_url`, `bio`; the `avatars` storage bucket already exists and is public).
+- No new server functions beyond the existing `notifyProfileUpdated`.
+- No changes to onboarding, chat, clubs, sessions code — they already read `profiles.avatar_url` / `display_name` and will pick up the new values via their existing queries once invalidated.
 
-- No retry button (failures auto-retry via the existing email queue).
-- No DLQ surfacing here (already in `email_send_log` with status `dlq`).
-- No public email-template editor.
+## Files touched
+
+- `src/routes/settings.account.tsx` — single-line change to the "Edit profile" `to` target.
+- `src/routes/settings.account.edit.tsx` — **new** file containing the edit form, avatar pipeline, save logic, validation, and toasts. Reuses `AvatarCropModal`, `Avatar`, `Textarea`, `requestCameraAccess`, `notifyProfileUpdated`.
+
+## Verification
+
+- Tap **Edit profile** from `/settings/account` → lands on `/settings/account/edit` (not `/profile`).
+- Change avatar → cropper opens → confirm → spinner → new avatar shows immediately on the edit screen AND on `/settings/account` header AND on `/profile` tab.
+- Change username to one already taken → inline error, no write.
+- Change display name + bio → Save → success toast → values persist after refresh.
+- Hard refresh `/settings/account/edit` → all fields rehydrate from DB.
