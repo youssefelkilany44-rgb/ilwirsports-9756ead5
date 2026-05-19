@@ -298,10 +298,12 @@ export function ReminderCompanionCard({
     return "Most consistent at night — finish strong.";
   }, [mounted, nowTick, weeklyProgress?.done, weeklyProgress?.total]);
 
+  // Defer tz suffix until mount to avoid SSR/client hydration mismatch
+  // (server has no Intl tz; client resolves to e.g. Asia/Kuala_Lumpur).
   const statusLine = !enabled
     ? "Paused — toggle on to schedule your next nudge."
     : nextReminder
-      ? `${frequency === "once" ? "Weekly" : "Daily"} · ${time} · ${tz}`
+      ? `${frequency === "once" ? "Weekly" : "Daily"} · ${time}${mounted ? ` · ${tz}` : ""}`
       : "Companion active — adjust your time below.";
 
   return (

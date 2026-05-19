@@ -23,6 +23,7 @@ import { useThemePrefsStore, applyThemeMode } from "@/lib/theme-prefs";
 import "@/lib/haptics-prefs";
 import { useRealtimeNotifications } from "@/hooks/use-realtime-notifications";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
+import { I18nDirEffect } from "@/lib/i18n";
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
@@ -254,6 +255,7 @@ function RootComponent() {
         <AnalyticsDebugOverlay />
         <IntroSplash />
         <RealtimeNotifications />
+        <I18nDirEffect />
         </RegionProvider>
       </FeatureFlagsProvider>
     </QueryClientProvider>

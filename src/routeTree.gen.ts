@@ -31,6 +31,13 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
 import { Route as TournamentsNewRouteImport } from './routes/tournaments.new'
 import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments.$tournamentId'
+import { Route as SettingsSupportRouteImport } from './routes/settings.support'
+import { Route as SettingsSportsRouteImport } from './routes/settings.sports'
+import { Route as SettingsPrivacyRouteImport } from './routes/settings.privacy'
+import { Route as SettingsNotificationsRouteImport } from './routes/settings.notifications'
+import { Route as SettingsDataRouteImport } from './routes/settings.data'
+import { Route as SettingsBarakahRouteImport } from './routes/settings.barakah'
+import { Route as SettingsAccountRouteImport } from './routes/settings.account'
 import { Route as SessionsNewRouteImport } from './routes/sessions.new'
 import { Route as SessionsMineRouteImport } from './routes/sessions.mine'
 import { Route as SessionsMapRouteImport } from './routes/sessions.map'
@@ -203,6 +210,41 @@ const TournamentsTournamentIdRoute = TournamentsTournamentIdRouteImport.update({
   id: '/tournaments/$tournamentId',
   path: '/tournaments/$tournamentId',
   getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsSupportRoute = SettingsSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsSportsRoute = SettingsSportsRouteImport.update({
+  id: '/sports',
+  path: '/sports',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsPrivacyRoute = SettingsPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsNotificationsRoute = SettingsNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsDataRoute = SettingsDataRouteImport.update({
+  id: '/data',
+  path: '/data',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsBarakahRoute = SettingsBarakahRouteImport.update({
+  id: '/barakah',
+  path: '/barakah',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsAccountRoute = SettingsAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => SettingsRoute,
 } as any)
 const SessionsNewRoute = SessionsNewRouteImport.update({
   id: '/sessions/new',
@@ -545,7 +587,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/terms': typeof TermsRoute
   '/chats': typeof TabsChatsRoute
   '/clubs': typeof TabsClubsRoute
@@ -583,6 +625,13 @@ export interface FileRoutesByFullPath {
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRoute
+  '/settings/account': typeof SettingsAccountRoute
+  '/settings/barakah': typeof SettingsBarakahRoute
+  '/settings/data': typeof SettingsDataRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/privacy': typeof SettingsPrivacyRoute
+  '/settings/sports': typeof SettingsSportsRoute
+  '/settings/support': typeof SettingsSupportRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/admin/': typeof AdminIndexRoute
@@ -629,7 +678,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/terms': typeof TermsRoute
   '/chats': typeof TabsChatsRoute
   '/clubs': typeof TabsClubsRoute
@@ -667,6 +716,13 @@ export interface FileRoutesByTo {
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRoute
+  '/settings/account': typeof SettingsAccountRoute
+  '/settings/barakah': typeof SettingsBarakahRoute
+  '/settings/data': typeof SettingsDataRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/privacy': typeof SettingsPrivacyRoute
+  '/settings/sports': typeof SettingsSportsRoute
+  '/settings/support': typeof SettingsSupportRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/': typeof TabsIndexRoute
@@ -716,7 +772,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/terms': typeof TermsRoute
   '/_tabs/chats': typeof TabsChatsRoute
   '/_tabs/clubs': typeof TabsClubsRoute
@@ -754,6 +810,13 @@ export interface FileRoutesById {
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRoute
+  '/settings/account': typeof SettingsAccountRoute
+  '/settings/barakah': typeof SettingsBarakahRoute
+  '/settings/data': typeof SettingsDataRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/privacy': typeof SettingsPrivacyRoute
+  '/settings/sports': typeof SettingsSportsRoute
+  '/settings/support': typeof SettingsSupportRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/_tabs/': typeof TabsIndexRoute
@@ -843,6 +906,13 @@ export interface FileRouteTypes {
     | '/sessions/map'
     | '/sessions/mine'
     | '/sessions/new'
+    | '/settings/account'
+    | '/settings/barakah'
+    | '/settings/data'
+    | '/settings/notifications'
+    | '/settings/privacy'
+    | '/settings/sports'
+    | '/settings/support'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
     | '/admin/'
@@ -927,6 +997,13 @@ export interface FileRouteTypes {
     | '/sessions/map'
     | '/sessions/mine'
     | '/sessions/new'
+    | '/settings/account'
+    | '/settings/barakah'
+    | '/settings/data'
+    | '/settings/notifications'
+    | '/settings/privacy'
+    | '/settings/sports'
+    | '/settings/support'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
     | '/'
@@ -1013,6 +1090,13 @@ export interface FileRouteTypes {
     | '/sessions/map'
     | '/sessions/mine'
     | '/sessions/new'
+    | '/settings/account'
+    | '/settings/barakah'
+    | '/settings/data'
+    | '/settings/notifications'
+    | '/settings/privacy'
+    | '/settings/sports'
+    | '/settings/support'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
     | '/_tabs/'
@@ -1063,7 +1147,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RewardsRoute: typeof RewardsRouteWithChildren
-  SettingsRoute: typeof SettingsRoute
+  SettingsRoute: typeof SettingsRouteWithChildren
   TermsRoute: typeof TermsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   ClubsClubIdRoute: typeof ClubsClubIdRoute
@@ -1244,6 +1328,55 @@ declare module '@tanstack/react-router' {
       fullPath: '/tournaments/$tournamentId'
       preLoaderRoute: typeof TournamentsTournamentIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/settings/support': {
+      id: '/settings/support'
+      path: '/support'
+      fullPath: '/settings/support'
+      preLoaderRoute: typeof SettingsSupportRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/sports': {
+      id: '/settings/sports'
+      path: '/sports'
+      fullPath: '/settings/sports'
+      preLoaderRoute: typeof SettingsSportsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/privacy': {
+      id: '/settings/privacy'
+      path: '/privacy'
+      fullPath: '/settings/privacy'
+      preLoaderRoute: typeof SettingsPrivacyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/notifications': {
+      id: '/settings/notifications'
+      path: '/notifications'
+      fullPath: '/settings/notifications'
+      preLoaderRoute: typeof SettingsNotificationsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/data': {
+      id: '/settings/data'
+      path: '/data'
+      fullPath: '/settings/data'
+      preLoaderRoute: typeof SettingsDataRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/barakah': {
+      id: '/settings/barakah'
+      path: '/barakah'
+      fullPath: '/settings/barakah'
+      preLoaderRoute: typeof SettingsBarakahRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/account': {
+      id: '/settings/account'
+      path: '/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof SettingsAccountRouteImport
+      parentRoute: typeof SettingsRoute
     }
     '/sessions/new': {
       id: '/sessions/new'
@@ -1829,6 +1962,30 @@ const RewardsRouteChildren: RewardsRouteChildren = {
 const RewardsRouteWithChildren =
   RewardsRoute._addFileChildren(RewardsRouteChildren)
 
+interface SettingsRouteChildren {
+  SettingsAccountRoute: typeof SettingsAccountRoute
+  SettingsBarakahRoute: typeof SettingsBarakahRoute
+  SettingsDataRoute: typeof SettingsDataRoute
+  SettingsNotificationsRoute: typeof SettingsNotificationsRoute
+  SettingsPrivacyRoute: typeof SettingsPrivacyRoute
+  SettingsSportsRoute: typeof SettingsSportsRoute
+  SettingsSupportRoute: typeof SettingsSupportRoute
+}
+
+const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsAccountRoute: SettingsAccountRoute,
+  SettingsBarakahRoute: SettingsBarakahRoute,
+  SettingsDataRoute: SettingsDataRoute,
+  SettingsNotificationsRoute: SettingsNotificationsRoute,
+  SettingsPrivacyRoute: SettingsPrivacyRoute,
+  SettingsSportsRoute: SettingsSportsRoute,
+  SettingsSupportRoute: SettingsSupportRoute,
+}
+
+const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
+  SettingsRouteChildren,
+)
+
 interface SessionsSessionIdRouteChildren {
   SessionsSessionIdCheckinRoute: typeof SessionsSessionIdCheckinRoute
   SessionsSessionIdQrRoute: typeof SessionsSessionIdQrRoute
@@ -1873,7 +2030,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RewardsRoute: RewardsRouteWithChildren,
-  SettingsRoute: SettingsRoute,
+  SettingsRoute: SettingsRouteWithChildren,
   TermsRoute: TermsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   ClubsClubIdRoute: ClubsClubIdRoute,
