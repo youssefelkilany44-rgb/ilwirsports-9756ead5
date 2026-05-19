@@ -306,13 +306,11 @@ function ProfilePage() {
                 )}
               </div>
             </div>
-            <Link
-              to="/settings"
-              aria-label="Open settings"
-              className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-emerald-core/40 hover:text-pearl"
-            >
-              <Settings className="h-4 w-4" />
-            </Link>
+            {athleteStatsQ.data?.ilwirId && (
+              <span className="self-start rounded-full border border-gold/30 bg-background/50 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.22em] text-gold">
+                ILW-{athleteStatsQ.data.ilwirId}
+              </span>
+            )}
           </div>
 
           <PersonalMotivation surface="profile" variant="inline" className="mt-4" />
@@ -325,6 +323,7 @@ function ProfilePage() {
               </p>
               <p className="font-mono text-[11px] text-pearl/80">
                 {id?.xpIntoLevel ?? 0}<span className="text-mist"> / {id?.xpForNext ?? 0} XP</span>
+
               </p>
             </div>
             <div className="relative mt-2 h-3 overflow-hidden rounded-full border border-border/60 bg-background/60">
