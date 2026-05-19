@@ -364,6 +364,37 @@ function ProfilePage() {
         verified={(profile as any)?.verified ?? false}
       />
 
+      {/* ============ Athlete Stats System ============ */}
+      {athleteStatsQ.data && (
+        <section className="mx-5 mt-5 space-y-4">
+          <div
+            className="relative overflow-hidden rounded-3xl border border-gold/25 p-5 backdrop-blur-md"
+            style={{
+              background:
+                "linear-gradient(160deg, oklch(0.12 0.02 160 / 0.85) 0%, oklch(0.08 0.005 160 / 0.85) 100%)",
+            }}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <p className="font-display text-[11px] font-bold uppercase tracking-[0.28em] text-gold">
+                Stat Radar
+              </p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-glow">
+                Tap a stat to learn how it grows
+              </p>
+            </div>
+            <div className="flex justify-center">
+              <AthleteRadar stats={athleteStatsQ.data.stats} size={240} />
+            </div>
+          </div>
+
+          <AchievementBadges items={athleteStatsQ.data.achievements} />
+          <SessionHeatmap cells={athleteStatsQ.data.heatmap} />
+          <ProgressionChart data={athleteStatsQ.data.progression} />
+        </section>
+      )}
+
+
+
 
       <section className="mx-5 mt-4 grid grid-cols-4 gap-2">
         {[
