@@ -1,15 +1,29 @@
 import { create } from "zustand";
 
+/**
+ * Confidence buckets used by UI copy & badges.
+ *  - precise:     fresh high-accuracy GPS fix (<= 100m)
+ *  - approximate: fast low-accuracy fix or coarse network position
+ *  - cached:      restored from last-known location, no fresh fix yet
+ *  - none:        nothing known
+ */
+export type GeoConfidence = "precise" | "approximate" | "cached" | "none";
+
 type GeoState = {
   lat: number | null;
   lng: number | null;
+  /** Reported horizontal accuracy in meters, when known. */
+  accuracy: number | null;
   status: "idle" | "loading" | "granted" | "denied" | "unavailable";
   /** True when lat/lng came from a persisted last-known location (not a fresh fix). */
   fromCache: boolean;
+  /** Derived confidence — read this in UI instead of fromCache+accuracy directly. */
+  confidence: GeoConfidence;
   area: string | null;
   areaStatus: "idle" | "loading" | "ready" | "error";
   /** Hydrate from persisted last-known location without prompting. */
   hydrateFromCache: () => boolean;
+  /** Trigger geolocation. Two-stage: fast coarse fix, then upgrade to precise. */
   request: () => void;
   set: (lat: number, lng: number) => void;
   loadArea: () => Promise<void>;
