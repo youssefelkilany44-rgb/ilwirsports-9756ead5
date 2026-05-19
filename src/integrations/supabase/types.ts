@@ -2320,6 +2320,7 @@ export type Database = {
           barakah_mode: boolean
           checkin_reminders_enabled: boolean
           deletion_requested_at: string | null
+          dominant_foot: string | null
           expiry_alert_channel: string
           expiry_alert_days: number
           friday_reminder: boolean
@@ -2378,6 +2379,7 @@ export type Database = {
           barakah_mode?: boolean
           checkin_reminders_enabled?: boolean
           deletion_requested_at?: string | null
+          dominant_foot?: string | null
           expiry_alert_channel?: string
           expiry_alert_days?: number
           friday_reminder?: boolean
@@ -2436,6 +2438,7 @@ export type Database = {
           barakah_mode?: boolean
           checkin_reminders_enabled?: boolean
           deletion_requested_at?: string | null
+          dominant_foot?: string | null
           expiry_alert_channel?: string
           expiry_alert_days?: number
           friday_reminder?: boolean
@@ -4217,6 +4220,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      user_custom_achievements: {
+        Row: {
+          achieved_at: string
+          created_at: string
+          description: string | null
+          id: string
+          kind: string
+          stat_value: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          achieved_at?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          kind: string
+          stat_value?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          achieved_at?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          kind?: string
+          stat_value?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       user_deen_settings: {
         Row: {
