@@ -254,6 +254,7 @@ function RootComponent() {
         <AnalyticsDebugOverlay />
         <IntroSplash />
         <RealtimeNotifications />
+        <I18nDirEffect />
         </RegionProvider>
       </FeatureFlagsProvider>
     </QueryClientProvider>
