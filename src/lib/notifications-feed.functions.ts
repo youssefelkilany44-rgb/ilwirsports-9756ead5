@@ -28,6 +28,7 @@ export type NotifFeedRow = {
   category: string | null;
   priority: number | null;
   campaign_id: string | null;
+  email_idempotency_key: string | null;
 };
 
 export const listMyNotifications = createServerFn({ method: "GET" })
@@ -75,7 +76,7 @@ export const listMyNotifications = createServerFn({ method: "GET" })
     const ids = rows.map((r) => r.id);
     const { data: dels } = await supabase
       .from("notification_deliveries")
-      .select("notification_id, category, priority, campaign_id")
+      .select("notification_id, category, priority, campaign_id, metadata")
       .in("notification_id", ids);
     const byId = new Map<string, any>();
     for (const d of dels ?? []) {
@@ -84,6 +85,7 @@ export const listMyNotifications = createServerFn({ method: "GET" })
 
     const merged: NotifFeedRow[] = rows.map((r) => {
       const d = byId.get(r.id);
+      const meta = (d?.metadata ?? null) as Record<string, any> | null;
       return {
         id: r.id,
         type: r.type,
@@ -95,6 +97,10 @@ export const listMyNotifications = createServerFn({ method: "GET" })
         category: d?.category ?? null,
         priority: d?.priority ?? null,
         campaign_id: d?.campaign_id ?? null,
+        email_idempotency_key:
+          (meta?.email_idempotency_key as string | undefined) ??
+          (meta?.email_message_id as string | undefined) ??
+          null,
       };
     });
     return {
