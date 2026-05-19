@@ -48,21 +48,8 @@ export const notifyOutdoorWeatherRisk = createServerFn({ method: "POST" })
       return { sent: 0, skipped: "tone_not_actionable" as const };
     }
 
-    // Dedup: skip if we already sent the same tone for this session recently.
-    const cooldownSince = new Date(
-      Date.now() - DEDUPE_MINUTES * 60_000,
-    ).toISOString();
-    const dedupKey = `weather:${data.sessionId}:${data.tone}`;
-    const { data: recent } = await supabaseAdmin
-      .from("notifications")
-      .select("id")
-      .eq("type", "weather_alert")
-      .ilike("title", `${dedupKey}%`)
-      .gte("created_at", cooldownSince)
-      .limit(1);
-    if ((recent ?? []).length > 0) {
-      return { sent: 0, skipped: "cooldown" as const };
-    }
+    // Dedupe is enforced per-recipient by `enqueue_notification` via dedupKey.
+
 
     // Resolve recipients: host + every joined / active participant.
     const { data: parts } = await supabaseAdmin
