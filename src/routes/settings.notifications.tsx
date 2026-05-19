@@ -10,6 +10,9 @@ import {
   Moon,
   ShoppingBag,
   Award,
+  VolumeX,
+  Sparkles,
+  Clock,
   type LucideIcon,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
