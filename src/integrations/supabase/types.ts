@@ -2044,6 +2044,14 @@ export type Database = {
           last_reminder_week: string | null
           location: string | null
           location_source: string | null
+          notif_achievements: boolean
+          notif_clubs: boolean
+          notif_drops: boolean
+          notif_mentions: boolean
+          notif_messages: boolean
+          notif_nearby: boolean
+          notif_sessions: boolean
+          notif_silent_prayer: boolean
           phone: string | null
           prayer_reminders_enabled: boolean
           prayer_streak_optin: boolean
@@ -2051,6 +2059,7 @@ export type Database = {
           preferred_country: string | null
           preferred_currency: string | null
           privacy_accepted_at: string | null
+          privacy_version_accepted: string | null
           reminder_frequency: string
           reminder_personality: string
           reminder_time: string
@@ -2058,6 +2067,7 @@ export type Database = {
           reminders_enabled: boolean
           reward_expiry_alerts_enabled: boolean
           terms_accepted_at: string | null
+          terms_version_accepted: string | null
           updated_at: string
         }
         Insert: {
@@ -2071,6 +2081,14 @@ export type Database = {
           last_reminder_week?: string | null
           location?: string | null
           location_source?: string | null
+          notif_achievements?: boolean
+          notif_clubs?: boolean
+          notif_drops?: boolean
+          notif_mentions?: boolean
+          notif_messages?: boolean
+          notif_nearby?: boolean
+          notif_sessions?: boolean
+          notif_silent_prayer?: boolean
           phone?: string | null
           prayer_reminders_enabled?: boolean
           prayer_streak_optin?: boolean
@@ -2078,6 +2096,7 @@ export type Database = {
           preferred_country?: string | null
           preferred_currency?: string | null
           privacy_accepted_at?: string | null
+          privacy_version_accepted?: string | null
           reminder_frequency?: string
           reminder_personality?: string
           reminder_time?: string
@@ -2085,6 +2104,7 @@ export type Database = {
           reminders_enabled?: boolean
           reward_expiry_alerts_enabled?: boolean
           terms_accepted_at?: string | null
+          terms_version_accepted?: string | null
           updated_at?: string
         }
         Update: {
@@ -2098,6 +2118,14 @@ export type Database = {
           last_reminder_week?: string | null
           location?: string | null
           location_source?: string | null
+          notif_achievements?: boolean
+          notif_clubs?: boolean
+          notif_drops?: boolean
+          notif_mentions?: boolean
+          notif_messages?: boolean
+          notif_nearby?: boolean
+          notif_sessions?: boolean
+          notif_silent_prayer?: boolean
           phone?: string | null
           prayer_reminders_enabled?: boolean
           prayer_streak_optin?: boolean
@@ -2105,6 +2133,7 @@ export type Database = {
           preferred_country?: string | null
           preferred_currency?: string | null
           privacy_accepted_at?: string | null
+          privacy_version_accepted?: string | null
           reminder_frequency?: string
           reminder_personality?: string
           reminder_time?: string
@@ -2112,6 +2141,7 @@ export type Database = {
           reminders_enabled?: boolean
           reward_expiry_alerts_enabled?: boolean
           terms_accepted_at?: string | null
+          terms_version_accepted?: string | null
           updated_at?: string
         }
         Relationships: [

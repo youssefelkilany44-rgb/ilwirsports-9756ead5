@@ -24,6 +24,7 @@ import "@/lib/haptics-prefs";
 import { useRealtimeNotifications } from "@/hooks/use-realtime-notifications";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { I18nDirEffect } from "@/lib/i18n";
+import { LegalConsentGate } from "@/components/legal/LegalConsentGate";
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
@@ -256,6 +257,7 @@ function RootComponent() {
         <IntroSplash />
         <RealtimeNotifications />
         <I18nDirEffect />
+        <LegalConsentGate />
         </RegionProvider>
       </FeatureFlagsProvider>
     </QueryClientProvider>
