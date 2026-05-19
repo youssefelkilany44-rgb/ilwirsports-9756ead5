@@ -21,16 +21,27 @@ export const Route = createFileRoute("/join/$slug")({
       search: { source: "join", join: params.slug } as never,
     });
   },
-  head: ({ params }) => ({
-    meta: [
-      { title: `Join on ${APP_BRAND}` },
-      { name: "description", content: "You've been invited to an ILWIR session." },
-      { property: "og:title", content: `You're invited — ${APP_BRAND}` },
-      { property: "og:description", content: "A premium, prayer-aware sports community is waiting." },
-      { property: "og:url", content: shareUrl.join(params.slug) },
-    ],
-    links: [{ rel: "canonical", href: shareUrl.join(params.slug) }],
-  }),
+  head: ({ params }) => {
+    const ogImage = `https://ilwirsports.app/api/public/og/join/${params.slug}`;
+    return {
+      meta: [
+        { title: `Join on ${APP_BRAND}` },
+        { name: "description", content: "You've been invited to an ILWIR session." },
+        { property: "og:title", content: `You're invited — ${APP_BRAND}` },
+        { property: "og:description", content: "A premium, prayer-aware sports community is waiting." },
+        { property: "og:url", content: shareUrl.join(params.slug) },
+        { property: "og:image", content: ogImage },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: `You're invited — ${APP_BRAND}` },
+        { name: "twitter:description", content: "A premium, prayer-aware sports community is waiting." },
+        { name: "twitter:image", content: ogImage },
+      ],
+      links: [{ rel: "canonical", href: shareUrl.join(params.slug) }],
+    };
+  },
   notFoundComponent: () => (
     <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
       <div>
