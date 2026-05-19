@@ -679,9 +679,14 @@ export function LiveNearYou({
               </span>
               Live near you
             </p>
-            <p className="mt-0.5 font-display text-[17px] font-bold leading-tight text-pearl">
+            <p
+              className="mt-0.5 font-display text-[17px] font-bold leading-tight text-pearl"
+              aria-live="polite"
+              aria-atomic="true"
+            >
               {headline}
             </p>
+
             <p className="mt-1 text-[11px] leading-snug text-mist">
               {confidence === "precise"
                 ? `Live accurate sessions within ${radiusKm} km of you`
