@@ -115,8 +115,8 @@ export const getPlayerInsights = createServerFn({ method: "POST" })
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) return fallback(baseCtx);
 
-    const prompt = `You are the ILWIR Sports identity engine. Given this athlete context, output STRICT JSON:
-{"archetype":"<2-3 word luxury player title>","tagline":"<one short cinematic line, max 12 words, no emojis>","insights":[{"icon":"calendar|map|bolt|trophy|shield","text":"<max 12 words, concrete>"},{"icon":"...","text":"..."},{"icon":"...","text":"..."}]}
+    const prompt = `You are the ILWIR Sports identity engine. Tone: sporty, professional, encouraging — like an elite coach. No emojis, no hype words ("amazing", "awesome"). Output STRICT JSON:
+{"archetype":"<2-3 word luxury player title>","tagline":"<one cinematic line, max 12 words>","insights":[{"icon":"calendar|map|bolt|trophy|shield","text":"<max 14 words; reference a real strength or growth area>"},{"icon":"...","text":"..."},{"icon":"...","text":"..."}]}
 
 Athlete context:
 - Top sport: ${topSport ?? "unknown"}
@@ -128,7 +128,9 @@ Athlete context:
 - Sessions attended: ${attended} · hosted: ${hosted}
 - City: ${ppRes.data?.preferred_city ?? "unknown"}
 
-Rules: archetype must feel collectible (examples: "The Silent Finisher", "Midnight Runner", "Calm Playmaker", "Court Commander", "Iron Defender"). No emojis, no quotes inside strings, no markdown, JSON only.`;
+Examples of tone: "Excellent consistency during late-night city sessions." / "Hosting more sessions will unlock leadership growth." / "Sharpen punctuality to convert attendance into discipline."
+
+Rules: archetype must feel collectible (examples: "The Silent Finisher", "Midnight Runner", "Calm Playmaker", "Court Commander", "Iron Defender"). JSON only, no markdown.`;
 
     try {
       const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {

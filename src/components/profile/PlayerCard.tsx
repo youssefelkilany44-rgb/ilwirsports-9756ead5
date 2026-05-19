@@ -1,15 +1,18 @@
 /**
- * Luxury holographic Player Card — FIFA Ultimate Team / NBA 2K inspired,
- * ILWIR emerald + gold identity. Plug into Profile after the hero card.
+ * Luxury ILWIR Sports Player Card — obsidian + gold frame, neon-green glow,
+ * holographic shine sweep, real stats with tap-to-explain tiles.
  */
-import { useMemo } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
-import { Calendar, MapPin, Zap, Trophy, Shield, Sparkles } from "lucide-react";
+import { Calendar, MapPin, Zap, Trophy, Shield, Sparkles, BadgeCheck, Info } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getPlayerInsights } from "@/lib/player-insights.functions";
+import { getAthleteStats, type StatBlock } from "@/lib/athlete-stats.functions";
+import { StatInfoSheet } from "@/components/profile/StatInfoSheet";
 import { cn } from "@/lib/utils";
+import logoUrl from "@/assets/ilwir-sports-logo.png";
 
 const ICONS = { calendar: Calendar, map: MapPin, bolt: Zap, trophy: Trophy, shield: Shield } as const;
 
@@ -20,8 +23,15 @@ type Props = {
   level: number;
   sport?: string | null;
   position?: string | null;
-  attendancePct?: number;
   energy?: string | null;
+  verified?: boolean;
+};
+
+const TIER_RING: Record<string, string> = {
+  bronze: "from-amber-700 via-amber-500 to-amber-700",
+  silver: "from-zinc-300 via-zinc-100 to-zinc-300",
+  gold: "from-yellow-700 via-yellow-300 to-yellow-700",
+  obsidian: "from-zinc-700 via-emerald-400 to-yellow-400",
 };
 
 export function PlayerCard({
@@ -31,34 +41,44 @@ export function PlayerCard({
   level,
   sport,
   position,
-  attendancePct = 0,
   energy,
+  verified = false,
 }: Props) {
   const { user } = useAuth();
   const reduced = useReducedMotion();
-  const fn = useServerFn(getPlayerInsights);
-  const { data } = useQuery({
+  const insightsFn = useServerFn(getPlayerInsights);
+  const statsFn = useServerFn(getAthleteStats);
+  const [openStat, setOpenStat] = useState<StatBlock | null>(null);
+
+  const insightsQ = useQuery({
     queryKey: ["player-insights", user?.id],
     enabled: !!user,
     staleTime: 30 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
     retry: 1,
     refetchOnWindowFocus: false,
-    queryFn: () => fn({}),
+    queryFn: () => insightsFn({}),
   });
 
-  // Radar-style mini stats — derived from attendance/level/energy for v1.
-  const stats = useMemo(() => {
-    const e = energy === "competitive" ? 90 : energy === "casual" ? 55 : 75;
-    return [
-      { label: "ATT", value: Math.min(99, Math.round(attendancePct)) || 60 },
-      { label: "PAC", value: Math.min(99, 50 + level * 4) },
-      { label: "STA", value: Math.min(99, 55 + level * 3) },
-      { label: "DIS", value: Math.min(99, 60 + Math.round(level * 2.5)) },
-      { label: "ENG", value: e },
-      { label: "IMN", value: Math.min(99, 70 + level) },
-    ];
-  }, [attendancePct, level, energy]);
+  const statsQ = useQuery({
+    queryKey: ["athlete-stats", user?.id],
+    enabled: !!user,
+    staleTime: 30_000,
+    queryFn: () => statsFn({}),
+  });
+
+  const data = insightsQ.data;
+  const s = statsQ.data;
+  const stats = s?.stats ?? [];
+  const rank = s?.rank ?? { title: "Rising Rookie", tier: "bronze" as const };
+  const live = (s?.liveStatus ?? "idle") as "live" | "upcoming" | "idle";
+
+  const liveDot =
+    live === "live"
+      ? { color: "var(--emerald-glow)", label: "LIVE" }
+      : live === "upcoming"
+        ? { color: "var(--gold)", label: "TODAY" }
+        : { color: "var(--mist)", label: "IDLE" };
 
   return (
     <section className="px-5 pt-5">
@@ -66,17 +86,30 @@ export function PlayerCard({
         initial={{ opacity: 0, y: 10, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-        className="relative overflow-hidden rounded-[28px] border border-gold/30 p-[1.5px]"
+        className="relative overflow-hidden rounded-[28px] p-[2px]"
         style={{
           background:
-            "conic-gradient(from 140deg at 50% 50%, oklch(0.78 0.13 80 / 0.9), oklch(0.55 0.14 160 / 0.9), oklch(0.78 0.13 80 / 0.9))",
+            "conic-gradient(from 140deg at 50% 50%, oklch(0.86 0.08 84 / 0.95), oklch(0.55 0.14 160 / 0.9), oklch(0.78 0.13 80 / 0.95), oklch(0.78 0.17 156 / 0.85), oklch(0.86 0.08 84 / 0.95))",
+          boxShadow:
+            "0 0 0 1px oklch(0.86 0.08 84 / 0.3), 0 30px 70px -25px oklch(0.78 0.17 156 / 0.45)",
         }}
       >
+        {/* floating outer glow */}
+        {!reduced && (
+          <motion.span
+            aria-hidden
+            className="pointer-events-none absolute -inset-4 rounded-[34px] blur-2xl"
+            style={{ background: "oklch(0.78 0.17 156 / 0.18)" }}
+            animate={{ opacity: [0.4, 0.7, 0.4] }}
+            transition={{ duration: 4.2, repeat: Infinity, ease: "easeInOut" }}
+          />
+        )}
+
         <div
           className="relative overflow-hidden rounded-[26px] p-5"
           style={{
             background:
-              "linear-gradient(160deg, oklch(0.13 0.02 160) 0%, oklch(0.09 0.01 160) 55%, oklch(0.11 0.04 80 / 0.92) 100%)",
+              "linear-gradient(160deg, oklch(0.13 0.02 160) 0%, oklch(0.07 0.005 160) 55%, oklch(0.11 0.04 80 / 0.95) 100%)",
           }}
         >
           {/* holographic sweep */}
@@ -86,53 +119,102 @@ export function PlayerCard({
               className="pointer-events-none absolute inset-0"
               style={{
                 background:
-                  "linear-gradient(115deg, transparent 30%, oklch(1 0 0 / 0.08) 50%, transparent 70%)",
+                  "linear-gradient(115deg, transparent 30%, oklch(1 0 0 / 0.12) 50%, transparent 70%)",
               }}
               animate={{ x: ["-40%", "60%"] }}
-              transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut", repeatDelay: 1.6 }}
+              transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut", repeatDelay: 1.4 }}
             />
           )}
           {/* corner glows */}
           <span
             aria-hidden
             className="pointer-events-none absolute -left-12 -top-12 h-40 w-40 rounded-full blur-3xl"
-            style={{ background: "oklch(0.68 0.16 158 / 0.35)" }}
+            style={{ background: "oklch(0.68 0.16 158 / 0.4)" }}
           />
           <span
             aria-hidden
             className="pointer-events-none absolute -right-12 -bottom-12 h-40 w-40 rounded-full blur-3xl"
-            style={{ background: "oklch(0.78 0.13 80 / 0.3)" }}
+            style={{ background: "oklch(0.78 0.13 80 / 0.35)" }}
+          />
+
+          {/* ILWIR watermark */}
+          <img
+            src={logoUrl}
+            alt=""
+            aria-hidden
+            className="pointer-events-none absolute right-3 top-3 h-9 w-9 opacity-90"
+            style={{ filter: "drop-shadow(0 0 8px oklch(0.78 0.17 156 / 0.6))" }}
           />
 
           {/* header row */}
           <div className="relative flex items-start gap-4">
             <div
-              className="relative h-20 w-16 shrink-0 overflow-hidden rounded-2xl border border-gold/50"
-              style={{
-                background:
-                  "linear-gradient(160deg, oklch(0.2 0.02 160), oklch(0.12 0.01 160))",
-              }}
-            >
-              {avatarUrl ? (
-                <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <div className="grid h-full w-full place-items-center font-display text-3xl font-black text-pearl">
-                  {initial}
-                </div>
+              className={cn(
+                "relative h-20 w-16 shrink-0 overflow-hidden rounded-2xl p-[1.5px]",
+                "bg-gradient-to-br",
+                TIER_RING[rank.tier],
               )}
-              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-onyx/85 to-transparent px-1 py-1 text-center font-display text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
-                LV {level}
-              </span>
+            >
+              <div
+                className="relative h-full w-full overflow-hidden rounded-[14px]"
+                style={{
+                  background:
+                    "linear-gradient(160deg, oklch(0.2 0.02 160), oklch(0.1 0.01 160))",
+                }}
+              >
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="grid h-full w-full place-items-center font-display text-3xl font-black text-pearl">
+                    {initial}
+                  </div>
+                )}
+                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-onyx/90 to-transparent px-1 py-1 text-center font-display text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                  LV {level}
+                </span>
+              </div>
             </div>
 
             <div className="min-w-0 flex-1">
-              <p className="font-display text-[10px] font-bold uppercase tracking-[0.32em] text-gold">
-                <Sparkles className="mr-1 inline h-3 w-3" />
-                Player Card
-              </p>
-              <h3 className="mt-1 truncate font-display text-xl font-black leading-tight text-pearl">
-                {name}
+              <div className="flex items-center gap-2">
+                <p className="font-display text-[10px] font-bold uppercase tracking-[0.32em] text-gold">
+                  <Sparkles className="mr-1 inline h-3 w-3" />
+                  Player Card
+                </p>
+                <span
+                  className="ml-auto flex items-center gap-1.5 rounded-full border border-border/50 bg-background/50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.22em]"
+                  style={{ color: liveDot.color }}
+                >
+                  <motion.span
+                    className="block h-1.5 w-1.5 rounded-full"
+                    style={{ background: liveDot.color, boxShadow: `0 0 8px ${liveDot.color}` }}
+                    animate={live === "live" || live === "upcoming" ? { opacity: [1, 0.4, 1] } : undefined}
+                    transition={{ duration: 1.4, repeat: Infinity }}
+                  />
+                  {liveDot.label}
+                </span>
+              </div>
+              <h3 className="mt-1 flex items-center gap-1.5 truncate font-display text-xl font-black leading-tight text-pearl">
+                <span className="truncate">{name}</span>
+                {verified && (
+                  <BadgeCheck
+                    className="h-4 w-4 shrink-0 text-emerald-glow"
+                    style={{ filter: "drop-shadow(0 0 6px oklch(0.78 0.17 156 / 0.8))" }}
+                  />
+                )}
               </h3>
+              <div className="mt-0.5 flex items-center gap-2 text-[10px]">
+                <span className="font-mono uppercase tracking-[0.2em] text-mist">
+                  ID · ILW-{s?.ilwirId ?? "•••••"}
+                </span>
+                <span className="text-gold/60">·</span>
+                <span
+                  className="font-display font-bold uppercase tracking-[0.18em] text-gold"
+                  style={{ textShadow: "0 0 12px oklch(0.86 0.08 84 / 0.4)" }}
+                >
+                  {rank.title}
+                </span>
+              </div>
               <p
                 className="mt-1 line-clamp-1 font-display text-sm font-bold text-emerald-glow"
                 style={{ textShadow: "0 0 18px oklch(0.78 0.16 160 / 0.55)" }}
@@ -159,49 +241,76 @@ export function PlayerCard({
             </div>
           </div>
 
-          {/* radar stat grid */}
-          <div className="relative mt-5 grid grid-cols-3 gap-2">
-            {stats.map((s) => (
+          {/* triple stat strip */}
+          <div className="relative mt-4 grid grid-cols-3 gap-2">
+            {[
+              { k: "Streak", v: `${s?.streak.current ?? 0}d`, sub: `Best ${s?.streak.best ?? 0}` },
+              { k: "Wins", v: `${s?.wins ?? 0}`, sub: "MVPs" },
+              { k: "Consistency", v: `${s?.consistency ?? 0}%`, sub: "60d" },
+            ].map((t) => (
               <div
-                key={s.label}
-                className="relative overflow-hidden rounded-xl border border-border/60 bg-background/40 px-3 py-2 backdrop-blur-md"
+                key={t.k}
+                className="rounded-xl border border-gold/20 bg-background/40 px-2.5 py-2 text-center backdrop-blur-md"
               >
-                <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">{s.label}</p>
+                <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">{t.k}</p>
+                <p
+                  className="font-display text-base font-black leading-tight text-pearl"
+                  style={{ textShadow: "0 0 10px oklch(0.78 0.17 156 / 0.35)" }}
+                >
+                  {t.v}
+                </p>
+                <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-gold/70">{t.sub}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* stat grid */}
+          <div className="relative mt-4 grid grid-cols-3 gap-2">
+            {stats.map((stat) => (
+              <button
+                key={stat.key}
+                type="button"
+                onClick={() => setOpenStat(stat)}
+                className="group relative overflow-hidden rounded-xl border border-border/60 bg-background/40 px-3 py-2 text-left backdrop-blur-md transition-colors hover:border-gold/50"
+              >
+                <div className="flex items-center justify-between">
+                  <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">
+                    {stat.key}
+                  </p>
+                  <Info className="h-2.5 w-2.5 text-mist/60 group-hover:text-gold" />
+                </div>
                 <p
                   className={cn(
                     "font-display text-lg font-black leading-none",
-                    s.value >= 85 ? "text-gold" : s.value >= 70 ? "text-emerald-glow" : "text-pearl",
+                    stat.value >= 85 ? "text-gold" : stat.value >= 70 ? "text-emerald-glow" : "text-pearl",
                   )}
                   style={
-                    s.value >= 85
+                    stat.value >= 85
                       ? { textShadow: "0 0 12px oklch(0.78 0.13 80 / 0.65)" }
                       : undefined
                   }
                 >
-                  {s.value}
+                  {stat.value}
                 </p>
-                <span
-                  className="mt-1 block h-1 overflow-hidden rounded-full bg-muted/60"
-                  aria-hidden
-                >
+                <span className="mt-1 block h-1 overflow-hidden rounded-full bg-muted/60" aria-hidden>
                   <motion.span
                     className="block h-full"
                     initial={{ width: 0 }}
-                    animate={{ width: `${s.value}%` }}
-                    transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
+                    animate={{ width: `${stat.value}%` }}
+                    transition={{ type: "spring", stiffness: 180, damping: 22 }}
                     style={{
                       background:
-                        s.value >= 85
+                        stat.value >= 85
                           ? "linear-gradient(90deg, var(--emerald-glow), var(--gold))"
                           : "linear-gradient(90deg, var(--emerald-core), var(--emerald-glow))",
                     }}
                   />
                 </span>
-              </div>
+              </button>
             ))}
           </div>
 
-          {/* insights */}
+          {/* AI insights */}
           {(data?.insights?.length ?? 0) > 0 && (
             <div className="relative mt-5 space-y-2">
               <p className="font-display text-[10px] font-bold uppercase tracking-[0.32em] text-emerald-glow">
@@ -234,6 +343,8 @@ export function PlayerCard({
           )}
         </div>
       </motion.div>
+
+      <StatInfoSheet stat={openStat} onClose={() => setOpenStat(null)} />
     </section>
   );
 }

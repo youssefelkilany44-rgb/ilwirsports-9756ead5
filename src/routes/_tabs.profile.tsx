@@ -28,6 +28,13 @@ import { MvpHistorySection } from "@/components/profile/MvpHistorySection";
 import { CompletionRing } from "@/components/profile/CompletionRing";
 import { XpFlyUpLayer, type XpBurst } from "@/components/profile/XpFlyUp";
 import { ReminderCompanionCard } from "@/components/profile/ReminderCompanionCard";
+import { AthleteRadar } from "@/components/profile/AthleteRadar";
+import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
+import { ProgressionChart } from "@/components/profile/ProgressionChart";
+import { AchievementBadges } from "@/components/profile/AchievementBadges";
+import { LevelUpToast } from "@/components/profile/LevelUpToast";
+import { getAthleteStats } from "@/lib/athlete-stats.functions";
+import ilwirLogo from "@/assets/ilwir-sports-logo.png";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined:   { label: "Joined a session", icon: Calendar, tone: "emerald" },
@@ -95,6 +102,41 @@ function ProfilePage() {
 
   const pct = id ? Math.min(100, Math.round((id.xpIntoLevel / id.xpForNext) * 100)) : 0;
 
+  // Athlete stats (real-time synced)
+  const statsFn = useServerFn(getAthleteStats);
+  const athleteStatsQ = useQuery({
+    queryKey: ["athlete-stats", user?.id],
+    queryFn: () => statsFn({}),
+    enabled: !!user,
+    staleTime: 30_000,
+  });
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!user?.id) return;
+    const ch = supabase
+      .channel(`athlete-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "xp_events", filter: `user_id=eq.${user.id}` },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["athlete-stats", user.id] });
+          queryClient.invalidateQueries({ queryKey: ["identity", user.id] });
+          queryClient.invalidateQueries({ queryKey: ["player-insights", user.id] });
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "session_participants", filter: `user_id=eq.${user.id}` },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["athlete-stats", user.id] });
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [user?.id, queryClient]);
+
   const fetchBuilderStats = useServerFn(getCommunityBuilderStats);
   const fetchBreakdown = useServerFn(getPlayerShareBreakdown);
   const fetchTimeline = useServerFn(getShareActivityTimeline);
@@ -155,8 +197,33 @@ function ProfilePage() {
 
   return (
     <div className="pb-[calc(env(safe-area-inset-bottom)+6rem)]">
+      <LevelUpToast level={id?.level ?? 1} />
+
+      {/* ============ Brand Header ============ */}
+      <header className="flex items-center gap-3 px-5 pt-5">
+        <div
+          className="grid h-11 w-11 place-items-center rounded-2xl border border-gold/40 bg-onyx p-1.5"
+          style={{ boxShadow: "0 0 0 1px oklch(0.86 0.08 84 / 0.25), 0 14px 30px -14px oklch(0.78 0.17 156 / 0.5)" }}
+        >
+          <img src={ilwirLogo} alt="ILWIR Sports" className="h-full w-full object-contain" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-mono text-[10px] uppercase tracking-[0.32em] text-gold">ILWIR Sports</p>
+          <h1 className="font-display text-base font-black uppercase tracking-[0.18em] text-pearl">
+            Athlete Identity
+          </h1>
+        </div>
+        <Link
+          to="/settings"
+          aria-label="Open settings"
+          className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-gold/50 hover:text-gold"
+        >
+          <Settings className="h-4 w-4" />
+        </Link>
+      </header>
+
       {/* ============ Identity Hero ============ */}
-      <section className="relative px-5 pt-5">
+      <section className="relative px-5 pt-4">
         {/* ambient aura */}
         <div
           aria-hidden
@@ -293,9 +360,40 @@ function ProfilePage() {
         level={id?.level ?? 1}
         sport={(data as any)?.topSport ?? null}
         position={(data as any)?.position ?? null}
-        attendancePct={id?.consistency ?? 0}
         energy={(data as any)?.energy ?? null}
+        verified={(profile as any)?.verified ?? false}
       />
+
+      {/* ============ Athlete Stats System ============ */}
+      {athleteStatsQ.data && (
+        <section className="mx-5 mt-5 space-y-4">
+          <div
+            className="relative overflow-hidden rounded-3xl border border-gold/25 p-5 backdrop-blur-md"
+            style={{
+              background:
+                "linear-gradient(160deg, oklch(0.12 0.02 160 / 0.85) 0%, oklch(0.08 0.005 160 / 0.85) 100%)",
+            }}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <p className="font-display text-[11px] font-bold uppercase tracking-[0.28em] text-gold">
+                Stat Radar
+              </p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-glow">
+                Tap a stat to learn how it grows
+              </p>
+            </div>
+            <div className="flex justify-center">
+              <AthleteRadar stats={athleteStatsQ.data.stats} size={240} />
+            </div>
+          </div>
+
+          <AchievementBadges items={athleteStatsQ.data.achievements} />
+          <SessionHeatmap cells={athleteStatsQ.data.heatmap} />
+          <ProgressionChart data={athleteStatsQ.data.progression} />
+        </section>
+      )}
+
+
 
 
       <section className="mx-5 mt-4 grid grid-cols-4 gap-2">
