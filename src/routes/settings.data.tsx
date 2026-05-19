@@ -22,6 +22,7 @@ function DataSettingsPage() {
       titleKey="settings.section.data"
       groupTitleKey="settings.section.data"
       groupIcon={Lock}
+      basePath="/settings/data"
       rows={[
         { icon: Download, labelKey: "settings.row.export", to: "/settings/data/export" as any },
         { icon: Lock, labelKey: "settings.row.privacyControls", to: "/settings/privacy" as any },

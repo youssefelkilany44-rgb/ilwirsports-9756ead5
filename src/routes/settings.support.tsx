@@ -20,6 +20,7 @@ function SupportSettingsPage() {
       titleKey="settings.section.support"
       groupTitleKey="settings.section.support"
       groupIcon={LifeBuoy}
+      basePath="/settings/support"
       rows={[
         { icon: FileWarning, labelKey: "settings.row.reports", to: "/my-reports" as any },
         { icon: HelpCircle, labelKey: "settings.row.faq", to: "/settings/support/faq" as any },

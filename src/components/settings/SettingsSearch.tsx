@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import {
   Search,
   User,
@@ -120,9 +119,8 @@ export function SettingsSearch() {
                 const Icon = e.icon;
                 return (
                   <li key={`${e.to}-${e.label}`}>
-                    <Link
-                      to={e.to as any}
-                      preload={false}
+                    <a
+                      href={e.to}
                       className="flex items-center justify-between gap-3 px-5 py-3.5 transition hover:bg-card"
                       onClick={() => setQ("")}
                     >
@@ -133,7 +131,7 @@ export function SettingsSearch() {
                           <span className="block truncate text-[11px] text-mist">{e.hint}</span>
                         </span>
                       </span>
-                    </Link>
+                    </a>
                   </li>
                 );
               })}

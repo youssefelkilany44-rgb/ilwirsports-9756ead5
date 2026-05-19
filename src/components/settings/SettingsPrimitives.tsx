@@ -1,4 +1,3 @@
-import { Link, useNavigate, type LinkProps } from "@tanstack/react-router";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import * as React from "react";
 
@@ -6,7 +5,7 @@ interface RowProps {
   icon: LucideIcon;
   label: string;
   hint?: string;
-  to?: LinkProps["to"];
+  to?: string;
   onClick?: () => void;
   badge?: string;
   destructive?: boolean;
@@ -14,7 +13,6 @@ interface RowProps {
 
 /** Reusable settings row — used by every section sheet. */
 export function SettingsRow({ icon: Icon, label, hint, to, onClick, badge, destructive }: RowProps) {
-  const navigate = useNavigate();
   const content = (
     <>
       <span className="flex min-w-0 items-center gap-3">
@@ -46,19 +44,9 @@ export function SettingsRow({ icon: Icon, label, hint, to, onClick, badge, destr
     // The onClick fallback uses programmatic navigate so the row still works
     // even if the <a>'s default behavior is swallowed (e.g. by an extension).
     return (
-      <Link
-        to={to}
-        preload={false}
-        className={cls}
-        onClick={(e) => {
-          if (e.defaultPrevented) return;
-          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-          e.preventDefault();
-          navigate({ to: to as any });
-        }}
-      >
+      <a href={to} className={cls}>
         {content}
-      </Link>
+      </a>
     );
   }
   return (

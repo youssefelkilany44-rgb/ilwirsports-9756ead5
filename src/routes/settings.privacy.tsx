@@ -20,6 +20,7 @@ function PrivacySettingsPage() {
       titleKey="settings.section.privacy"
       groupTitleKey="settings.section.privacy"
       groupIcon={ShieldAlert}
+      basePath="/settings/privacy"
       rows={[
         { icon: Ban, labelKey: "settings.row.blocked", to: "/settings/privacy/blocked" as any },
         { icon: Eye, labelKey: "settings.row.visibility", to: "/settings/privacy/visibility" as any },
