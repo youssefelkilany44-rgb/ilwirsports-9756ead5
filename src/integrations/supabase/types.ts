@@ -2290,6 +2290,24 @@ export type Database = {
         }
         Relationships: []
       }
+      reserved_slugs: {
+        Row: {
+          created_at: string
+          reason: string
+          slug: string
+        }
+        Insert: {
+          created_at?: string
+          reason?: string
+          slug: string
+        }
+        Update: {
+          created_at?: string
+          reason?: string
+          slug?: string
+        }
+        Relationships: []
+      }
       reviews: {
         Row: {
           body: string | null
@@ -3025,6 +3043,8 @@ export type Database = {
           play_format: string | null
           qr_token: string | null
           recurrence_rule: string | null
+          slug: string | null
+          slug_updated_at: string | null
           sport_id: string | null
           sport_settings: Json
           start_at: string
@@ -3069,6 +3089,8 @@ export type Database = {
           play_format?: string | null
           qr_token?: string | null
           recurrence_rule?: string | null
+          slug?: string | null
+          slug_updated_at?: string | null
           sport_id?: string | null
           sport_settings?: Json
           start_at: string
@@ -3113,6 +3135,8 @@ export type Database = {
           play_format?: string | null
           qr_token?: string | null
           recurrence_rule?: string | null
+          slug?: string | null
+          slug_updated_at?: string | null
           sport_id?: string | null
           sport_settings?: Json
           start_at?: string
