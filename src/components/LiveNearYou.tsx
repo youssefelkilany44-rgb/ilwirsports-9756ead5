@@ -724,6 +724,7 @@ export function LiveNearYou({
 function Stat({
   icon,
   label,
+  subLabel,
   value,
   tone,
   pulse,
@@ -731,6 +732,7 @@ function Stat({
 }: {
   icon: React.ReactNode;
   label: string;
+  subLabel?: string;
   value: number;
   tone: "emerald" | "gold";
   pulse?: boolean;
@@ -761,15 +763,22 @@ function Stat({
         {icon}
         {label}
       </p>
-      <motion.p
-        key={value}
-        initial={reduced ? false : { opacity: 0, y: 4 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="mt-0.5 font-display text-[18px] font-bold leading-none"
-      >
-        {value}
-      </motion.p>
+      <div className="mt-0.5 flex items-baseline gap-1">
+        <motion.p
+          key={value}
+          initial={reduced ? false : { opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          className="font-display text-[18px] font-bold leading-none"
+        >
+          {value}
+        </motion.p>
+        {subLabel && (
+          <span className="text-[9px] font-medium uppercase tracking-[0.18em] text-mist/80">
+            {subLabel}
+          </span>
+        )}
+      </div>
     </motion.div>
   );
 }
