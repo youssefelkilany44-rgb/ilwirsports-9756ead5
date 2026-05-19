@@ -20,6 +20,7 @@ export const Route = createFileRoute("/u/$handle")({
   },
   head: ({ params, loaderData }) => {
     const name = loaderData?.displayName ?? params.handle;
+    const ogImage = `https://ilwirsports.app/api/public/og/user/${params.handle}`;
     return {
       meta: [
         { title: `${name} — ${APP_BRAND}` },
@@ -27,7 +28,14 @@ export const Route = createFileRoute("/u/$handle")({
         { property: "og:title", content: `${name} — ${APP_BRAND}` },
         { property: "og:description", content: "A premium, prayer-aware sports identity on ILWIR." },
         { property: "og:url", content: shareUrl.user(params.handle) },
+        { property: "og:image", content: ogImage },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
         { property: "og:type", content: "profile" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: `${name} — ${APP_BRAND}` },
+        { name: "twitter:description", content: "A premium, prayer-aware sports identity on ILWIR." },
+        { name: "twitter:image", content: ogImage },
       ],
       links: [{ rel: "canonical", href: shareUrl.user(params.handle) }],
     };

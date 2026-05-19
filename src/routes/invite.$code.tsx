@@ -1,87 +1,220 @@
 /**
- * /invite/<CODE> — short signed invite reader.
+ * /invite/<TOKEN> — premium signed-invite reader.
  *
- * This slice ships the reader UI; the cryptographically-signed token +
- * deferred deep-link redemption lives in the next slice. For now we map
- * the code through the existing session-invite redemption pipeline.
+ * Token shape: `<CODE>-<SIG>` (see `src/lib/invite-tokens.ts`).
+ * Flow:
+ *   1. Parse + signature-verify (HMAC) before any DB lookup.
+ *   2. Preview server fn fetches a cinematic card without consuming a use.
+ *   3. If unauthenticated, stash a deferred deep-link and route to /login;
+ *      the auth listener replays the redemption after sign-in.
+ *   4. If authenticated, redeem (atomic-ish use counter) and redirect to
+ *      the canonical session screen.
  */
-import { createFileRoute, Navigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, ShieldCheck } from "lucide-react";
-import { APP_BRAND, shareUrl } from "@/lib/routes";
-import { redeemSessionInvite } from "@/lib/sessions.functions";
+import { useQuery } from "@tanstack/react-query";
+import { Loader2, ShieldCheck, ShieldAlert, Sparkles } from "lucide-react";
+import { APP_BRAND, APP_ORIGIN, shareUrl } from "@/lib/routes";
+import { parseInviteToken } from "@/lib/invite-tokens";
+import {
+  previewShortInvite,
+  redeemShortInvite,
+} from "@/lib/invite-tokens.functions";
+import { stashDeepLink } from "@/lib/deferred-deeplink";
+import { useAuth } from "@/lib/auth";
 import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/invite/$code")({
-  head: ({ params }) => ({
-    meta: [
-      { title: `Invite ${params.code.toUpperCase()} — ${APP_BRAND}` },
-      { name: "description", content: "A premium ILWIR invite is waiting." },
-      { property: "og:title", content: `${APP_BRAND} invite — ${params.code.toUpperCase()}` },
-      { property: "og:description", content: "Tap to accept. No Ego. Just ILWIR." },
-      { property: "og:url", content: shareUrl.invite(params.code) },
-    ],
-    links: [{ rel: "canonical", href: shareUrl.invite(params.code) }],
-  }),
+  head: ({ params }) => {
+    const token = params.code;
+    const ogImage = `${APP_ORIGIN}/api/public/og/invite/${token}`;
+    return {
+      meta: [
+        { title: `Invite ${token.toUpperCase()} — ${APP_BRAND}` },
+        { name: "description", content: "A premium ILWIR invite is waiting. No Ego. Just ILWIR." },
+        { property: "og:title", content: `You're invited — ${APP_BRAND}` },
+        { property: "og:description", content: "Tap to accept your ILWIR invite." },
+        { property: "og:url", content: shareUrl.invite(token) },
+        { property: "og:image", content: ogImage },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: `You're invited — ${APP_BRAND}` },
+        { name: "twitter:description", content: "Tap to accept your ILWIR invite." },
+        { name: "twitter:image", content: ogImage },
+        { name: "robots", content: "noindex, nofollow" },
+      ],
+      links: [{ rel: "canonical", href: shareUrl.invite(token) }],
+    };
+  },
   component: InviteReader,
 });
 
+type Phase =
+  | { phase: "parsing" }
+  | { phase: "invalid"; reason: string }
+  | { phase: "previewing" }
+  | { phase: "ready"; sessionTitle: string | null; venue: string | null; startAt: string | null }
+  | { phase: "needs-auth" }
+  | { phase: "redeeming" }
+  | { phase: "redeemed"; sessionId: string }
+  | { phase: "error"; message: string };
+
 function InviteReader() {
-  const { code } = Route.useParams();
-  const redeem = useServerFn(redeemSessionInvite);
-  const [state, setState] = useState<
-    | { phase: "loading" }
-    | { phase: "ok"; sessionId: string }
-    | { phase: "error"; message: string }
-  >({ phase: "loading" });
+  const { code: raw } = Route.useParams();
+  const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
+  const parsed = useMemo(() => parseInviteToken(raw), [raw]);
+  const preview = useServerFn(previewShortInvite);
+  const redeem = useServerFn(redeemShortInvite);
+  const [state, setState] = useState<Phase>({ phase: "parsing" });
+  const redeemedOnce = useRef(false);
 
+  const previewQuery = useQuery({
+    queryKey: ["invite-preview", parsed?.code, parsed?.signature],
+    enabled: !!parsed,
+    queryFn: () =>
+      preview({ data: { code: parsed!.code, signature: parsed!.signature } }),
+    staleTime: 60_000,
+  });
+
+  // Stage 1: parse
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      track("invite.opened", { code });
-      try {
-        const res = await redeem({ data: { token: code } });
-        if (cancelled) return;
-        if (res && typeof res === "object" && "sessionId" in res && res.sessionId) {
-          setState({ phase: "ok", sessionId: String(res.sessionId) });
-        } else {
-          setState({ phase: "error", message: "This invite isn't valid anymore." });
-        }
-      } catch (e) {
-        if (cancelled) return;
-        setState({
-          phase: "error",
-          message: e instanceof Error ? e.message : "Invite couldn't be opened.",
-        });
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [code, redeem]);
+    if (!parsed) {
+      setState({ phase: "invalid", reason: "This invite link looks malformed." });
+      track("invite.invalid", { reason: "parse" });
+      return;
+    }
+    track("invite.opened", { code: parsed.code });
+    setState({ phase: "previewing" });
+  }, [parsed]);
 
-  if (state.phase === "ok") {
+  // Stage 2: preview result
+  useEffect(() => {
+    if (!parsed) return;
+    if (previewQuery.isLoading) return;
+    if (previewQuery.error) {
+      setState({ phase: "error", message: "We couldn't reach the invite service." });
+      return;
+    }
+    const res = previewQuery.data;
+    if (!res) return;
+    if (res.status !== "ok") {
+      const reason =
+        res.status === "expired" ? "This invite has expired." :
+        res.status === "exhausted" ? "This invite has reached its limit." :
+        res.status === "revoked" ? "This invite has been revoked." :
+        "This invite isn't valid.";
+      setState({ phase: "invalid", reason });
+      track("invite.invalid", { status: res.status });
+      return;
+    }
+    setState({
+      phase: "ready",
+      sessionTitle: res.session?.title ?? null,
+      venue: res.session?.venueName ?? null,
+      startAt: res.session?.startAt ?? null,
+    });
+  }, [parsed, previewQuery.isLoading, previewQuery.error, previewQuery.data]);
+
+  // Stage 3: gated redeem on auth + ready
+  useEffect(() => {
+    if (state.phase !== "ready" || !parsed) return;
+    if (authLoading) return;
+    if (!user) {
+      // Park intent and route to login. After auth, the next mount of
+      // this route will see `user` populated and redeem automatically.
+      stashDeepLink({
+        kind: "invite",
+        token: raw,
+        href: `/invite/${raw}`,
+      });
+      track("invite.deferred", { code: parsed.code });
+      setState({ phase: "needs-auth" });
+      return;
+    }
+    if (redeemedOnce.current) return;
+    redeemedOnce.current = true;
+    setState({ phase: "redeeming" });
+    redeem({ data: { code: parsed.code, signature: parsed.signature } })
+      .then((res) => {
+        if (res.sessionId) {
+          track("invite.redeemed", { code: parsed.code, sessionId: res.sessionId });
+          setState({ phase: "redeemed", sessionId: res.sessionId });
+        } else {
+          setState({ phase: "error", message: "Invite redeemed but no destination was returned." });
+        }
+      })
+      .catch((e: unknown) => {
+        const msg = e instanceof Error ? e.message : "Couldn't redeem this invite.";
+        track("invite.error", { code: parsed.code, message: msg });
+        setState({ phase: "error", message: msg });
+      });
+  }, [state.phase, parsed, raw, user, authLoading, redeem]);
+
+  if (state.phase === "redeemed") {
     return <Navigate to="/sessions/$sessionId" params={{ sessionId: state.sessionId }} />;
   }
+
+  const title =
+    state.phase === "invalid" || state.phase === "error" ? "Invite unavailable" :
+    state.phase === "needs-auth" ? "Sign in to accept" :
+    state.phase === "ready" && state.sessionTitle ? state.sessionTitle :
+    "Opening your invite";
+
+  const subtitle =
+    state.phase === "invalid" ? state.reason :
+    state.phase === "error" ? state.message :
+    state.phase === "needs-auth" ? "Your invite is ready and will open automatically after you sign in." :
+    state.phase === "ready" && state.venue ? state.venue :
+    "Verifying premium signature…";
+
+  const Icon =
+    state.phase === "invalid" || state.phase === "error" ? ShieldAlert :
+    state.phase === "ready" ? Sparkles :
+    state.phase === "needs-auth" ? ShieldCheck :
+    Loader2;
+
+  const spinning =
+    state.phase === "parsing" || state.phase === "previewing" || state.phase === "redeeming";
 
   return (
     <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
       <div className="max-w-sm">
-        <p className="text-[10px] font-bold uppercase tracking-[0.35em] text-emerald-glow">{APP_BRAND}</p>
-        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">
-          {state.phase === "loading" ? "Opening your invite" : "Invite unavailable"}
-        </h1>
+        <p className="text-[10px] font-bold uppercase tracking-[0.35em] text-emerald-glow">
+          {APP_BRAND}
+        </p>
+        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">{title}</h1>
         <div className="mx-auto mt-6 grid h-14 w-14 place-items-center rounded-full bg-emerald-core/15">
-          {state.phase === "loading" ? (
-            <Loader2 className="h-6 w-6 animate-spin text-emerald-glow" />
-          ) : (
-            <ShieldCheck className="h-6 w-6 text-rose-300" />
-          )}
+          <Icon
+            className={`h-6 w-6 ${
+              state.phase === "invalid" || state.phase === "error"
+                ? "text-rose-300"
+                : "text-emerald-glow"
+            } ${spinning ? "animate-spin" : ""}`}
+          />
         </div>
-        {state.phase === "error" && (
-          <p className="mt-4 text-sm text-mist">{state.message}</p>
+        <p className="mt-4 text-sm text-mist">{subtitle}</p>
+        {state.phase === "needs-auth" && (
+          <button
+            onClick={() => navigate({ to: "/login" })}
+            className="mt-6 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"
+          >
+            Continue to sign in
+          </button>
+        )}
+        {(state.phase === "invalid" || state.phase === "error") && (
+          <Link
+            to="/"
+            className="mt-6 inline-block rounded-full border border-emerald-core/30 px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-pearl"
+          >
+            Back to ILWIR
+          </Link>
         )}
         <p className="mt-6 text-[10px] uppercase tracking-[0.25em] text-mist">
-          Code · {code.toUpperCase()}
+          Code · {raw.toUpperCase()}
         </p>
       </div>
     </div>
