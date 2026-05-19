@@ -255,11 +255,10 @@ export function LiveNearYou({
               Live near you
             </p>
             <p className="mt-0.5 font-display text-[16px] font-bold leading-tight text-pearl">
-              Detecting your location…
+              Finding live sessions near you…
             </p>
             <p className="mt-1 text-[11px] leading-snug text-mist">
-              We&rsquo;ll show live sessions within {radiusKm} km once we know
-              where you are.
+              Locking onto your GPS to surface sessions within {radiusKm} km.
             </p>
           </div>
         </div>
