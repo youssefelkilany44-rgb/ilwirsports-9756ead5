@@ -50,6 +50,23 @@ function TabsLayout() {
     };
   }, [navigate]);
 
+  // Warm location instantly: hydrate from last-known cache so nearby surfaces
+  // render with content on first paint, then silently upgrade to a fresh fix
+  // if the user previously granted permission (no prompt is shown).
+  useEffect(() => {
+    const store = useGeoStore.getState();
+    store.hydrateFromCache();
+    if (typeof navigator === "undefined" || !navigator.permissions) {
+      return;
+    }
+    navigator.permissions
+      .query({ name: "geolocation" as PermissionName })
+      .then((p) => {
+        if (p.state === "granted") store.request();
+      })
+      .catch(() => {});
+  }, []);
+
   return (
     <AppShell>
       <AnimatePresence mode="wait" initial={false}>
