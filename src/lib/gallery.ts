@@ -76,11 +76,15 @@ export async function listAlbums(): Promise<Album[]> {
   const { data, error } = await supabase
     .from("gallery_albums")
     .select("*")
+    .is("deleted_at", null)
+    .is("archived_at", null)
+    .is("hidden_at", null)
     .order("created_at", { ascending: false })
     .limit(100);
   if (error) throw new Error(error.message);
   return (data ?? []) as Album[];
 }
+
 
 export async function getAlbum(id: string): Promise<Album> {
   const { data, error } = await supabase
