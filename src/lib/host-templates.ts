@@ -224,10 +224,10 @@ export function interpolateTemplate(
   sessionTitle: string,
   vars: Record<string, string> = {},
 ): { title: string; body: string } {
-  const merged = { ...vars, sessionTitle };
+  const merged: Record<string, string> = { ...vars, sessionTitle };
   const replace = (s: string) =>
-    s.replace(/\{(\w+)\}/g, (_m, k) =>
-      merged[k] != null ? String(merged[k]) : `{${k}}`,
+    s.replace(/\{(\w+)\}/g, (_m, k: string) =>
+      merged[k] != null ? merged[k] : `{${k}}`,
     );
   return { title: replace(template.title), body: replace(template.body) };
 }
