@@ -256,6 +256,28 @@ const ms: Dict = {
   "lang.choose": "Pilih bahasa",
   "lang.helper": "Untuk teks aplikasi. Wilayah dan mata wang berasingan.",
   "lang.suggested": "Disyorkan untuk anda",
+
+  "region.helper": "Untuk mata wang, tarikh, dan cadangan bahasa. Tidak dikaitkan dengan GPS atau penemuan sesi.",
+  "region.suggested": "Disyorkan untuk anda",
+  "region.applySuggested": "Guna ini",
+  "region.refineFromIp": "Halusi dari sambungan",
+  "region.refining": "Mengesan…",
+  "region.current": "Semasa",
+  "region.auto": "auto-dikesan",
+  "region.manual": "manual",
+
+  "consent.title": "Bilik kebal persetujuan",
+  "consent.subtitle": "Semak dokumen undang-undang yang telah anda terima. Terima semula apabila kemas kini diterbitkan.",
+  "consent.current": "Semasa",
+  "consent.accepted": "Diterima",
+  "consent.upToDate": "Terkini",
+  "consent.updateAvailable": "Kemas kini tersedia",
+  "consent.read": "Baca",
+  "consent.reaccept": "Terima semula",
+  "consent.reacceptAll": "Terima semua dokumen yang dikemas kini",
+  "consent.saving": "Menyimpan…",
+  "consent.accepted_toast": "Persetujuan dikemas kini",
+  "consent.acceptFailed": "Tidak dapat disimpan — sila cuba lagi",
 };
 
 const ar: Dict = {
