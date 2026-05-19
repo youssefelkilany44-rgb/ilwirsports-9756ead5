@@ -290,6 +290,113 @@ export async function listAlbumsByScope(scope: AlbumLifecycleScope): Promise<Alb
   return (data ?? []) as Album[];
 }
 
+export type AlbumSort = "recent" | "oldest" | "title_asc" | "title_desc";
+
+/**
+ * Cursor-paginated scoped list. Cursor is the ISO `created_at` of the last row
+ * (for recent/oldest sorts) or the last `title` (for title sorts). Stable enough
+ * for client-side infinite scroll and avoids the 1000-row default Supabase limit.
+ */
+export async function listAlbumsByScopePage(opts: {
+  scope: AlbumLifecycleScope;
+  sort?: AlbumSort;
+  limit?: number;
+  cursor?: string | null;
+}): Promise<{ items: Album[]; nextCursor: string | null }> {
+  const { scope, sort = "recent", limit = 24, cursor = null } = opts;
+  const { data: u } = await supabase.auth.getUser();
+  const userId = u.user?.id;
+  if (!userId) return { items: [], nextCursor: null };
+
+  let q = supabase
+    .from("gallery_albums")
+    .select("*")
+    .eq("created_by", userId)
+    .limit(limit + 1);
+
+  if (scope === "active") q = q.is("archived_at", null).is("hidden_at", null).is("deleted_at", null);
+  else if (scope === "archived") q = q.not("archived_at", "is", null).is("deleted_at", null);
+  else if (scope === "hidden") q = q.not("hidden_at", "is", null).is("deleted_at", null);
+  else if (scope === "deleted") q = q.not("deleted_at", "is", null);
+
+  if (sort === "recent") {
+    q = q.order("created_at", { ascending: false });
+    if (cursor) q = q.lt("created_at", cursor);
+  } else if (sort === "oldest") {
+    q = q.order("created_at", { ascending: true });
+    if (cursor) q = q.gt("created_at", cursor);
+  } else if (sort === "title_asc") {
+    q = q.order("title", { ascending: true });
+    if (cursor) q = q.gt("title", cursor);
+  } else if (sort === "title_desc") {
+    q = q.order("title", { ascending: false });
+    if (cursor) q = q.lt("title", cursor);
+  }
+
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as Album[];
+  const hasMore = rows.length > limit;
+  const items = hasMore ? rows.slice(0, limit) : rows;
+  const last = items[items.length - 1];
+  const nextCursor = hasMore && last
+    ? (sort.startsWith("title") ? last.title : last.created_at)
+    : null;
+  return { items, nextCursor };
+}
+
+/** Bulk restore soft-deleted albums (owner-scoped via the RPC). */
+export async function bulkRestoreAlbums(ids: string[]): Promise<void> {
+  for (const id of ids) {
+    const { error } = await supabase.rpc("restore_album", { _album_id: id });
+    if (error) throw new Error(error.message);
+  }
+}
+
+/** Bulk permanently delete albums. Best-effort storage cleanup, then delete rows. */
+export async function bulkPurgeAlbums(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  try {
+    const { data: rows } = await supabase
+      .from("gallery_items")
+      .select("storage_path")
+      .in("album_id", ids);
+    const paths = (rows ?? []).map((r) => r.storage_path).filter(Boolean) as string[];
+    if (paths.length) await supabase.storage.from(BUCKET).remove(paths).catch(() => {});
+  } catch { /* non-fatal */ }
+  const { error } = await supabase.from("gallery_albums").delete().in("id", ids);
+  if (error) throw new Error(error.message);
+}
+
+export type MyReport = {
+  id: string;
+  target_type: string;
+  target_id: string;
+  reason: string;
+  details: string | null;
+  status: "open" | "reviewing" | "resolved" | "dismissed";
+  resolution_note: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** List the current user's submitted reports (RLS already restricts to reporter). */
+export async function listMyReports(status?: MyReport["status"]): Promise<MyReport[]> {
+  const { data: u } = await supabase.auth.getUser();
+  const userId = u.user?.id;
+  if (!userId) return [];
+  let q = supabase
+    .from("reports")
+    .select("id,target_type,target_id,reason,details,status,resolution_note,created_at,updated_at")
+    .eq("reporter_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (status) q = q.eq("status", status);
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  return (data ?? []) as MyReport[];
+}
+
 export async function getAlbumMediaCount(albumId: string): Promise<number> {
   const { count, error } = await supabase
     .from("gallery_items")

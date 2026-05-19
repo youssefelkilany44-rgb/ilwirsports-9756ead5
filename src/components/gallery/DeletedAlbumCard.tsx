@@ -7,10 +7,21 @@ import { DynamicCover } from "@/components/gallery/DynamicCover";
 import {
   restoreAlbum,
   purgeAlbum,
+  softDeleteAlbum,
   getAlbumMediaCount,
   type Album,
 } from "@/lib/gallery";
 import { haptic } from "@/lib/haptics";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 function daysLeft(purgeAfter?: string | null): number | null {
   if (!purgeAfter) return null;
@@ -31,7 +42,7 @@ export function DeletedAlbumCard({
 }) {
   const [count, setCount] = useState<number | null>(null);
   const [busy, setBusy] = useState<"none" | "restore" | "purge">("none");
-  const [confirmPurge, setConfirmPurge] = useState(false);
+  const [confirm, setConfirm] = useState<null | "restore" | "purge">(null);
 
   useEffect(() => {
     getAlbumMediaCount(album.id).then(setCount).catch(() => setCount(0));
@@ -44,27 +55,56 @@ export function DeletedAlbumCard({
     try {
       await restoreAlbum(album.id);
       haptic(18);
-      toast.success("Album restored");
+      toast.success("Album restored", {
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            try {
+              await softDeleteAlbum(album.id);
+              toast.success("Moved back to Recently Deleted");
+            } catch (e) {
+              toast.error((e as Error).message);
+            }
+          },
+        },
+      });
       onRestored();
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
       setBusy("none");
+      setConfirm(null);
     }
   };
 
-  const doPurge = async () => {
+  // Deferred purge so the user has a real undo window.
+  const doPurge = () => {
     setBusy("purge");
-    try {
-      await purgeAlbum(album.id);
-      haptic([12, 60, 24]);
-      toast.success("Album permanently deleted");
-      onPurged();
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setBusy("none");
-    }
+    setConfirm(null);
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      if (cancelled) return;
+      try {
+        await purgeAlbum(album.id);
+      } catch (e) {
+        toast.error((e as Error).message);
+      }
+    }, 5000);
+    haptic([12, 60, 24]);
+    toast(`"${album.title}" will be deleted forever`, {
+      duration: 5000,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          cancelled = true;
+          window.clearTimeout(timer);
+          toast.success("Cancelled");
+          setBusy("none");
+        },
+      },
+    });
+    // Optimistically remove from the parent list.
+    onPurged();
   };
 
   return (
@@ -116,7 +156,7 @@ export function DeletedAlbumCard({
 
       <div className="flex items-center gap-2 border-t border-rose-400/15 bg-onyx/60 p-2.5">
         <button
-          onClick={doRestore}
+          onClick={() => setConfirm("restore")}
           disabled={busy !== "none"}
           className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/10 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-glow transition active:scale-[0.98] disabled:opacity-50"
         >
@@ -128,28 +168,51 @@ export function DeletedAlbumCard({
           Restore
         </button>
         <button
-          onClick={() => {
-            if (confirmPurge) void doPurge();
-            else {
-              setConfirmPurge(true);
-              setTimeout(() => setConfirmPurge(false), 3500);
-            }
-          }}
+          onClick={() => setConfirm("purge")}
           disabled={busy !== "none"}
-          className={`flex flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-[11px] font-bold uppercase tracking-[0.16em] transition active:scale-[0.98] disabled:opacity-50 ${
-            confirmPurge
-              ? "border-rose-400/70 bg-rose-500/20 text-rose-100 shadow-[0_0_24px_-8px_rgba(244,114,182,0.7)]"
-              : "border-rose-400/40 bg-rose-500/10 text-rose-200"
-          }`}
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.16em] text-rose-200 transition active:scale-[0.98] disabled:opacity-50"
         >
           {busy === "purge" ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
             <Trash2 className="h-3.5 w-3.5" />
           )}
-          {confirmPurge ? "Confirm purge" : "Delete forever"}
+          Delete forever
         </button>
       </div>
+
+      <AlertDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)}>
+        <AlertDialogContent className="border-border/60 bg-onyx/95 text-pearl backdrop-blur-xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display">
+              {confirm === "restore"
+                ? `Restore "${album.title}"?`
+                : `Permanently delete "${album.title}"?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-mist">
+              {confirm === "restore"
+                ? "This album will move back to your active gallery. You can undo from the toast."
+                : `This will remove ${count ?? "all"} media item${count === 1 ? "" : "s"} forever. You'll have 5 seconds to undo.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-border/50 bg-card/40 text-pearl hover:bg-card/60">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirm === "restore" ? doRestore : doPurge}
+              className={
+                confirm === "purge"
+                  ? "bg-rose-500 text-white hover:bg-rose-500/90"
+                  : "bg-emerald-core text-onyx hover:bg-emerald-core/90"
+              }
+            >
+              {confirm === "restore" ? "Restore" : "Delete forever"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </motion.div>
   );
 }
+
