@@ -201,6 +201,23 @@ export async function restoreAlbum(id: string) {
   if (error) throw new Error(error.message);
 }
 
+/** Permanently delete an album and its rows (RLS enforces ownership). */
+export async function purgeAlbum(id: string) {
+  // Best-effort: remove storage objects associated with this album.
+  try {
+    const { data: rows } = await supabase
+      .from("gallery_items")
+      .select("storage_path")
+      .eq("album_id", id);
+    const paths = (rows ?? []).map((r) => r.storage_path).filter(Boolean) as string[];
+    if (paths.length) {
+      await supabase.storage.from(BUCKET).remove(paths).catch(() => {});
+    }
+  } catch { /* non-fatal */ }
+  const { error } = await supabase.from("gallery_albums").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
 export async function updateAlbum(
   id: string,
   patch: Partial<Pick<Album, "title" | "description" | "sport" | "album_type">>,
