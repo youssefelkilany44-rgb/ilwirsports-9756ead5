@@ -1094,6 +1094,56 @@ export type Database = {
           },
         ]
       }
+      notification_deliveries: {
+        Row: {
+          campaign_id: string | null
+          category: Database["public"]["Enums"]["notification_category"]
+          dedup_key: string | null
+          id: string
+          metadata: Json
+          notification_id: string | null
+          opened_at: string | null
+          priority: number
+          sent_at: string
+          skipped_reason: string | null
+          user_id: string
+        }
+        Insert: {
+          campaign_id?: string | null
+          category: Database["public"]["Enums"]["notification_category"]
+          dedup_key?: string | null
+          id?: string
+          metadata?: Json
+          notification_id?: string | null
+          opened_at?: string | null
+          priority?: number
+          sent_at?: string
+          skipped_reason?: string | null
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string | null
+          category?: Database["public"]["Enums"]["notification_category"]
+          dedup_key?: string | null
+          id?: string
+          metadata?: Json
+          notification_id?: string | null
+          opened_at?: string | null
+          priority?: number
+          sent_at?: string
+          skipped_reason?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_deliveries_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           body: string | null
@@ -2138,10 +2188,16 @@ export type Database = {
           location_source: string | null
           notif_achievements: boolean
           notif_clubs: boolean
+          notif_digest_mode: boolean
           notif_drops: boolean
+          notif_engagement_score: number
+          notif_ignored_streak: number
           notif_mentions: boolean
           notif_messages: boolean
+          notif_minimal_mode: boolean
           notif_nearby: boolean
+          notif_quiet_end: string | null
+          notif_quiet_start: string | null
           notif_sessions: boolean
           notif_silent_prayer: boolean
           phone: string | null
@@ -2181,10 +2237,16 @@ export type Database = {
           location_source?: string | null
           notif_achievements?: boolean
           notif_clubs?: boolean
+          notif_digest_mode?: boolean
           notif_drops?: boolean
+          notif_engagement_score?: number
+          notif_ignored_streak?: number
           notif_mentions?: boolean
           notif_messages?: boolean
+          notif_minimal_mode?: boolean
           notif_nearby?: boolean
+          notif_quiet_end?: string | null
+          notif_quiet_start?: string | null
           notif_sessions?: boolean
           notif_silent_prayer?: boolean
           phone?: string | null
@@ -2224,10 +2286,16 @@ export type Database = {
           location_source?: string | null
           notif_achievements?: boolean
           notif_clubs?: boolean
+          notif_digest_mode?: boolean
           notif_drops?: boolean
+          notif_engagement_score?: number
+          notif_ignored_streak?: number
           notif_mentions?: boolean
           notif_messages?: boolean
+          notif_minimal_mode?: boolean
           notif_nearby?: boolean
+          notif_quiet_end?: string | null
+          notif_quiet_start?: string | null
           notif_sessions?: boolean
           notif_silent_prayer?: boolean
           phone?: string | null
@@ -4418,6 +4486,13 @@ export type Database = {
       }
     }
     Functions: {
+      _notif_category_allowed: {
+        Args: {
+          _cat: Database["public"]["Enums"]["notification_category"]
+          _uid: string
+        }
+        Returns: boolean
+      }
       admin_broadcast_notification: {
         Args: { _body: string; _link?: string; _title: string }
         Returns: number
@@ -4461,6 +4536,21 @@ export type Database = {
       }
       deploy_store_live: {
         Args: { _label: string; _notes?: string }
+        Returns: Json
+      }
+      enqueue_notification: {
+        Args: {
+          _body?: string
+          _campaign_id?: string
+          _category: Database["public"]["Enums"]["notification_category"]
+          _dedup_key?: string
+          _link?: string
+          _metadata?: Json
+          _priority?: number
+          _title: string
+          _type: string
+          _user_id: string
+        }
         Returns: Json
       }
       gen_participant_reference: {
@@ -4580,6 +4670,10 @@ export type Database = {
         }
         Returns: string
       }
+      mark_notification_opened: {
+        Args: { _notification_id: string }
+        Returns: undefined
+      }
       process_scheduled_store_publishes: { Args: never; Returns: undefined }
       process_session_chat_archives: { Args: never; Returns: Json }
       purge_expired_albums: { Args: never; Returns: number }
@@ -4672,6 +4766,18 @@ export type Database = {
         | "respect"
         | "most_improved"
         | "brotherhood"
+      notification_category:
+        | "system"
+        | "session_reminder"
+        | "host_op"
+        | "club"
+        | "tournament"
+        | "mvp"
+        | "weather"
+        | "admin_broadcast"
+        | "promo"
+        | "security"
+        | "achievement"
       order_status:
         | "pending"
         | "paid"
@@ -4915,6 +5021,19 @@ export const Constants = {
         "respect",
         "most_improved",
         "brotherhood",
+      ],
+      notification_category: [
+        "system",
+        "session_reminder",
+        "host_op",
+        "club",
+        "tournament",
+        "mvp",
+        "weather",
+        "admin_broadcast",
+        "promo",
+        "security",
+        "achievement",
       ],
       order_status: [
         "pending",
