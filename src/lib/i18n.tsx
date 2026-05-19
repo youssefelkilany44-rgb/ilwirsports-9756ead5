@@ -1,0 +1,389 @@
+/**
+ * Lightweight i18n for ILWIR.
+ *
+ * Goals:
+ *  - Zero deps (no i18next bloat).
+ *  - SSR-safe (no window access at module load).
+ *  - Persistent language choice via localStorage.
+ *  - RTL handling for Arabic, applied to <html dir>.
+ *  - Smart region inference (locale → language suggestion) without GPS.
+ *
+ * Coverage in this pass: EN (full), MS (Settings + Legal), AR (Settings + Legal).
+ * Other locales (id, tr, ur, fr) are scaffolded — keys fall back to EN.
+ */
+import * as React from "react";
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+
+export const LOCALES = ["en", "ms", "ar", "id", "tr", "ur", "fr"] as const;
+export type Locale = (typeof LOCALES)[number];
+
+export const LOCALE_META: Record<
+  Locale,
+  { label: string; native: string; dir: "ltr" | "rtl"; flag: string }
+> = {
+  en: { label: "English", native: "English", dir: "ltr", flag: "🇬🇧" },
+  ms: { label: "Malay", native: "Bahasa Melayu", dir: "ltr", flag: "🇲🇾" },
+  ar: { label: "Arabic", native: "العربية", dir: "rtl", flag: "🇸🇦" },
+  id: { label: "Indonesian", native: "Bahasa Indonesia", dir: "ltr", flag: "🇮🇩" },
+  tr: { label: "Turkish", native: "Türkçe", dir: "ltr", flag: "🇹🇷" },
+  ur: { label: "Urdu", native: "اردو", dir: "rtl", flag: "🇵🇰" },
+  fr: { label: "French", native: "Français", dir: "ltr", flag: "🇫🇷" },
+};
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Dictionaries — flat keys, dot-namespaced. Missing keys fall back to EN.
+// Keep this file modest; deeper screens can register their own namespaces later.
+// ──────────────────────────────────────────────────────────────────────────────
+
+type Dict = Record<string, string>;
+
+const en: Dict = {
+  "settings.title": "Settings",
+  "settings.eyebrow": "Account",
+  "settings.signedInAs": "Signed in as",
+  "settings.signOut": "Sign out",
+  "settings.tagline": "ILWIR · No Ego. Just ILWIR.",
+
+  "settings.section.account": "Account",
+  "settings.section.sportsIdentity": "Sports Identity",
+  "settings.section.barakah": "Barakah Experience",
+  "settings.section.privacy": "Privacy & Safety",
+  "settings.section.notifications": "Notifications",
+  "settings.section.data": "Data & Security",
+  "settings.section.support": "Support & Legal",
+  "settings.section.appearance": "Appearance",
+  "settings.section.language": "Language & Region",
+
+  "settings.row.editProfile": "Edit profile",
+  "settings.row.changePassword": "Change password",
+  "settings.row.sessions": "Login sessions",
+  "settings.row.devices": "Device management",
+  "settings.row.biometric": "Biometric login",
+  "settings.row.twoFactor": "Two-factor authentication",
+  "settings.row.connected": "Connected accounts",
+
+  "settings.row.skill": "Skill levels",
+  "settings.row.positions": "Preferred positions",
+  "settings.row.foot": "Dominant foot",
+  "settings.row.personality": "Sports personality",
+  "settings.row.badges": "Club badges",
+  "settings.row.achievements": "Achievement history",
+  "settings.row.attendance": "Attendance reputation",
+  "settings.row.sportsmanship": "Sportsmanship score",
+
+  "settings.row.barakahMode": "Barakah mode",
+  "settings.row.islamicReminders": "Islamic reminders",
+  "settings.row.quietMode": "Quiet mode",
+  "settings.row.prayerAware": "Prayer-aware notifications",
+  "settings.row.ramadan": "Ramadan mode",
+  "settings.row.friday": "Friday ambience",
+  "settings.row.motion": "Motion intensity",
+  "settings.row.glow": "Ambient glow",
+
+  "settings.row.blocked": "Blocked users",
+  "settings.row.hiddenClubs": "Hidden clubs",
+  "settings.row.visibility": "Session visibility",
+  "settings.row.online": "Online status",
+  "settings.row.invites": "Invite permissions",
+  "settings.row.aiModeration": "AI moderation",
+  "settings.row.reportHistory": "Report history",
+  "settings.row.appeal": "Appeal centre",
+  "settings.row.safety": "Safety preferences",
+
+  "settings.row.notifSessions": "Sessions",
+  "settings.row.notifClubs": "Clubs",
+  "settings.row.notifMessages": "Messages",
+  "settings.row.notifMentions": "Mentions",
+  "settings.row.notifNearby": "Nearby matches",
+  "settings.row.notifSilent": "Prayer-aware silent hours",
+  "settings.row.notifDrops": "Store drops",
+  "settings.row.notifAch": "Achievement alerts",
+
+  "settings.row.export": "Export my data",
+  "settings.row.archive": "Download archive",
+  "settings.row.deleteData": "Delete specific data",
+  "settings.row.privacyControls": "Privacy controls",
+  "settings.row.aiData": "AI data preferences",
+  "settings.row.deleteAccount": "Delete account",
+
+  "settings.row.help": "Help centre",
+  "settings.row.contact": "Contact support",
+  "settings.row.faq": "FAQ",
+  "settings.row.guidelines": "Community guidelines",
+  "settings.row.privacyPolicy": "Privacy policy",
+  "settings.row.terms": "Terms of service",
+  "settings.row.deletionGuide": "Account deletion guide",
+  "settings.row.reports": "Reports",
+
+  "settings.row.language": "App language",
+  "settings.row.region": "Region",
+  "settings.row.currency": "Currency",
+
+  "settings.soon": "Coming soon",
+  "settings.back": "Back",
+  "settings.save": "Save",
+
+  "lang.choose": "Choose language",
+  "lang.helper": "Used for app text. Region and currency stay separate.",
+  "lang.suggested": "Suggested for you",
+};
+
+const ms: Dict = {
+  "settings.title": "Tetapan",
+  "settings.eyebrow": "Akaun",
+  "settings.signedInAs": "Log masuk sebagai",
+  "settings.signOut": "Log keluar",
+  "settings.tagline": "ILWIR · Tiada Ego. Hanya ILWIR.",
+
+  "settings.section.account": "Akaun",
+  "settings.section.sportsIdentity": "Identiti Sukan",
+  "settings.section.barakah": "Pengalaman Barakah",
+  "settings.section.privacy": "Privasi & Keselamatan",
+  "settings.section.notifications": "Pemberitahuan",
+  "settings.section.data": "Data & Keselamatan",
+  "settings.section.support": "Sokongan & Undang-Undang",
+  "settings.section.appearance": "Rupa",
+  "settings.section.language": "Bahasa & Wilayah",
+
+  "settings.row.editProfile": "Sunting profil",
+  "settings.row.changePassword": "Tukar kata laluan",
+  "settings.row.sessions": "Sesi log masuk",
+  "settings.row.devices": "Pengurusan peranti",
+  "settings.row.biometric": "Log masuk biometrik",
+  "settings.row.twoFactor": "Pengesahan dua faktor",
+  "settings.row.connected": "Akaun bersambung",
+
+  "settings.row.skill": "Tahap kemahiran",
+  "settings.row.positions": "Posisi pilihan",
+  "settings.row.foot": "Kaki dominan",
+  "settings.row.personality": "Personaliti sukan",
+  "settings.row.badges": "Lencana kelab",
+  "settings.row.achievements": "Sejarah pencapaian",
+  "settings.row.attendance": "Reputasi kehadiran",
+  "settings.row.sportsmanship": "Skor kesukanan",
+
+  "settings.row.barakahMode": "Mod Barakah",
+  "settings.row.islamicReminders": "Peringatan Islam",
+  "settings.row.quietMode": "Mod senyap",
+  "settings.row.prayerAware": "Pemberitahuan sedar solat",
+  "settings.row.ramadan": "Mod Ramadan",
+  "settings.row.friday": "Suasana Jumaat",
+  "settings.row.motion": "Intensiti animasi",
+  "settings.row.glow": "Cahaya ambien",
+
+  "settings.row.blocked": "Pengguna disekat",
+  "settings.row.hiddenClubs": "Kelab tersembunyi",
+  "settings.row.visibility": "Keterlihatan sesi",
+  "settings.row.online": "Status dalam talian",
+  "settings.row.invites": "Kebenaran jemputan",
+  "settings.row.aiModeration": "Moderasi AI",
+  "settings.row.reportHistory": "Sejarah laporan",
+  "settings.row.appeal": "Pusat rayuan",
+  "settings.row.safety": "Pilihan keselamatan",
+
+  "settings.row.notifSessions": "Sesi",
+  "settings.row.notifClubs": "Kelab",
+  "settings.row.notifMessages": "Mesej",
+  "settings.row.notifMentions": "Sebutan",
+  "settings.row.notifNearby": "Perlawanan berdekatan",
+  "settings.row.notifSilent": "Waktu senyap solat",
+  "settings.row.notifDrops": "Pelancaran kedai",
+  "settings.row.notifAch": "Amaran pencapaian",
+
+  "settings.row.export": "Eksport data saya",
+  "settings.row.archive": "Muat turun arkib",
+  "settings.row.deleteData": "Padam data tertentu",
+  "settings.row.privacyControls": "Kawalan privasi",
+  "settings.row.aiData": "Pilihan data AI",
+  "settings.row.deleteAccount": "Padam akaun",
+
+  "settings.row.help": "Pusat bantuan",
+  "settings.row.contact": "Hubungi sokongan",
+  "settings.row.faq": "Soalan lazim",
+  "settings.row.guidelines": "Garis panduan komuniti",
+  "settings.row.privacyPolicy": "Dasar privasi",
+  "settings.row.terms": "Terma perkhidmatan",
+  "settings.row.deletionGuide": "Panduan pemadaman akaun",
+  "settings.row.reports": "Laporan",
+
+  "settings.row.language": "Bahasa aplikasi",
+  "settings.row.region": "Wilayah",
+  "settings.row.currency": "Mata wang",
+
+  "settings.soon": "Akan datang",
+  "settings.back": "Kembali",
+  "settings.save": "Simpan",
+
+  "lang.choose": "Pilih bahasa",
+  "lang.helper": "Untuk teks aplikasi. Wilayah dan mata wang berasingan.",
+  "lang.suggested": "Disyorkan untuk anda",
+};
+
+const ar: Dict = {
+  "settings.title": "الإعدادات",
+  "settings.eyebrow": "الحساب",
+  "settings.signedInAs": "مسجَّل الدخول باسم",
+  "settings.signOut": "تسجيل الخروج",
+  "settings.tagline": "ILWIR · لا غرور. فقط ILWIR.",
+
+  "settings.section.account": "الحساب",
+  "settings.section.sportsIdentity": "الهوية الرياضية",
+  "settings.section.barakah": "تجربة البركة",
+  "settings.section.privacy": "الخصوصية والسلامة",
+  "settings.section.notifications": "الإشعارات",
+  "settings.section.data": "البيانات والأمان",
+  "settings.section.support": "الدعم والقانون",
+  "settings.section.appearance": "المظهر",
+  "settings.section.language": "اللغة والمنطقة",
+
+  "settings.row.editProfile": "تعديل الملف الشخصي",
+  "settings.row.changePassword": "تغيير كلمة المرور",
+  "settings.row.sessions": "جلسات الدخول",
+  "settings.row.devices": "إدارة الأجهزة",
+  "settings.row.biometric": "الدخول البيومتري",
+  "settings.row.twoFactor": "المصادقة الثنائية",
+  "settings.row.connected": "الحسابات المرتبطة",
+
+  "settings.row.skill": "مستويات المهارة",
+  "settings.row.positions": "المراكز المفضلة",
+  "settings.row.foot": "القدم المسيطرة",
+  "settings.row.personality": "الشخصية الرياضية",
+  "settings.row.badges": "شارات النادي",
+  "settings.row.achievements": "سجل الإنجازات",
+  "settings.row.attendance": "سمعة الحضور",
+  "settings.row.sportsmanship": "درجة الروح الرياضية",
+
+  "settings.row.barakahMode": "وضع البركة",
+  "settings.row.islamicReminders": "تذكيرات إسلامية",
+  "settings.row.quietMode": "الوضع الهادئ",
+  "settings.row.prayerAware": "إشعارات تراعي الصلاة",
+  "settings.row.ramadan": "وضع رمضان",
+  "settings.row.friday": "أجواء الجمعة",
+  "settings.row.motion": "كثافة الحركة",
+  "settings.row.glow": "التوهج المحيط",
+
+  "settings.row.blocked": "المستخدمون المحظورون",
+  "settings.row.hiddenClubs": "الأندية المخفية",
+  "settings.row.visibility": "ظهور الجلسات",
+  "settings.row.online": "حالة الاتصال",
+  "settings.row.invites": "أذونات الدعوة",
+  "settings.row.aiModeration": "إشراف الذكاء الاصطناعي",
+  "settings.row.reportHistory": "سجل البلاغات",
+  "settings.row.appeal": "مركز الطعون",
+  "settings.row.safety": "تفضيلات السلامة",
+
+  "settings.row.notifSessions": "الجلسات",
+  "settings.row.notifClubs": "الأندية",
+  "settings.row.notifMessages": "الرسائل",
+  "settings.row.notifMentions": "الإشارات",
+  "settings.row.notifNearby": "المباريات القريبة",
+  "settings.row.notifSilent": "ساعات صمت الصلاة",
+  "settings.row.notifDrops": "إصدارات المتجر",
+  "settings.row.notifAch": "تنبيهات الإنجازات",
+
+  "settings.row.export": "تصدير بياناتي",
+  "settings.row.archive": "تنزيل الأرشيف",
+  "settings.row.deleteData": "حذف بيانات محددة",
+  "settings.row.privacyControls": "ضوابط الخصوصية",
+  "settings.row.aiData": "تفضيلات بيانات الذكاء الاصطناعي",
+  "settings.row.deleteAccount": "حذف الحساب",
+
+  "settings.row.help": "مركز المساعدة",
+  "settings.row.contact": "تواصل مع الدعم",
+  "settings.row.faq": "الأسئلة الشائعة",
+  "settings.row.guidelines": "إرشادات المجتمع",
+  "settings.row.privacyPolicy": "سياسة الخصوصية",
+  "settings.row.terms": "شروط الخدمة",
+  "settings.row.deletionGuide": "دليل حذف الحساب",
+  "settings.row.reports": "البلاغات",
+
+  "settings.row.language": "لغة التطبيق",
+  "settings.row.region": "المنطقة",
+  "settings.row.currency": "العملة",
+
+  "settings.soon": "قريباً",
+  "settings.back": "رجوع",
+  "settings.save": "حفظ",
+
+  "lang.choose": "اختر اللغة",
+  "lang.helper": "تُستخدم لنص التطبيق. المنطقة والعملة منفصلتان.",
+  "lang.suggested": "مقترح لك",
+};
+
+const DICTS: Partial<Record<Locale, Dict>> = { en, ms, ar };
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Store
+// ──────────────────────────────────────────────────────────────────────────────
+
+interface State {
+  locale: Locale;
+  setLocale: (l: Locale) => void;
+}
+
+export const useLocaleStore = create<State>()(
+  persist(
+    (set) => ({
+      locale: "en",
+      setLocale: (locale) => set({ locale }),
+    }),
+    { name: "ilwir.locale" },
+  ),
+);
+
+/**
+ * Pure: infer a preferred locale from device hints. Decoupled from GPS.
+ * Falls back to "en".
+ */
+export function inferLocale(opts?: { navigatorLanguage?: string }): Locale {
+  const raw =
+    opts?.navigatorLanguage ??
+    (typeof navigator !== "undefined" ? navigator.language : undefined);
+  if (!raw) return "en";
+  const lang = raw.toLowerCase().split("-")[0];
+  switch (lang) {
+    case "ms":
+    case "id":
+    case "tr":
+    case "ur":
+    case "fr":
+    case "ar":
+    case "en":
+      return lang as Locale;
+    default:
+      return "en";
+  }
+}
+
+export function translate(locale: Locale, key: string): string {
+  return DICTS[locale]?.[key] ?? en[key] ?? key;
+}
+
+/**
+ * React hook + provider effect: applies <html lang> + <html dir>.
+ * Use anywhere; mount once at the root.
+ */
+export function useI18n() {
+  const locale = useLocaleStore((s) => s.locale);
+  const setLocale = useLocaleStore((s) => s.setLocale);
+
+  const t = React.useCallback((key: string) => translate(locale, key), [locale]);
+  const dir = LOCALE_META[locale].dir;
+
+  return { locale, setLocale, t, dir };
+}
+
+/**
+ * Side-effect provider: mount once near the root so <html lang/dir> tracks
+ * the chosen locale. SSR-safe (no-op on server).
+ */
+export function I18nDirEffect() {
+  const { locale, dir } = useI18n();
+  React.useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.setAttribute("lang", locale);
+    document.documentElement.setAttribute("dir", dir);
+  }, [locale, dir]);
+  return null;
+}
