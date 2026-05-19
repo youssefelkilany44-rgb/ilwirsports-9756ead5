@@ -214,7 +214,7 @@ export const joinSession = createServerFn({ method: "POST" })
           const { data: pref } = await supabaseAdmin
             .from("profiles_private")
             .select("notif_minimal_mode, notif_sessions")
-            .eq("user_id", userId)
+            .eq("id", userId)
             .maybeSingle();
           if (pref?.notif_minimal_mode || pref?.notif_sessions === false) return;
           const startAt = sess.start_at ? new Date(sess.start_at) : null;
