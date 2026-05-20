@@ -28,11 +28,15 @@ export function PersonalMotivation({
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [routing, setRouting] = useState(false);
+  // Avoid SSR/client hydration mismatches: until the component has mounted on
+  // the client, render the same deterministic skeleton state the server emitted.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const message = data?.message;
   const tier = data?.tier ?? "Rookie";
   const level = data?.level ?? 1;
   const next = data?.next;
-  const showSkeleton = isLoading || (!data && isFetching);
+  const showSkeleton = !mounted || isLoading || (!data && isFetching);
 
   const handleReroll = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.preventDefault();
