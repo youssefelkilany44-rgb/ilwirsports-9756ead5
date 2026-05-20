@@ -2515,7 +2515,9 @@ export type Database = {
           cooldown_days: number
           enabled: boolean
           id: boolean
+          max_reminders: number
           min_sessions: number
+          reminder_interval_hours: number
           subtitle: string
           title: string
           updated_at: string
@@ -2524,7 +2526,9 @@ export type Database = {
           cooldown_days?: number
           enabled?: boolean
           id?: boolean
+          max_reminders?: number
           min_sessions?: number
+          reminder_interval_hours?: number
           subtitle?: string
           title?: string
           updated_at?: string
@@ -2533,7 +2537,9 @@ export type Database = {
           cooldown_days?: number
           enabled?: boolean
           id?: boolean
+          max_reminders?: number
           min_sessions?: number
+          reminder_interval_hours?: number
           subtitle?: string
           title?: string
           updated_at?: string
