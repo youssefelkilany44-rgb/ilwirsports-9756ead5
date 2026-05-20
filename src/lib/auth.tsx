@@ -9,12 +9,28 @@ import { authBoot, type AuthBootState } from "@/lib/auth-boot";
  * On a successful sign-in, replay any stashed premium deep link (e.g.
  * /invite/<TOKEN>) so the user lands on the cinematic flow they
  * originally tapped — not a generic dashboard. Best-effort, fail-quiet.
+ *
+ * IMPORTANT: only fire when the user is still parked on a public auth
+ * page (/login, /forgot-password, /reset-password, /auth/*). Anywhere
+ * else, the form/handler that initiated sign-in has already started a
+ * soft router navigation to the redirect target — a hard
+ * `window.location.assign` here would race that navigation and leave
+ * the app in a half-rendered, frozen state (tabs unclickable, overlays
+ * stuck). On auth pages, a hard nav is safe because there is no
+ * in-flight app state to preserve.
  */
 function replayDeferredDeepLink() {
   if (typeof window === "undefined") return;
+  const path = window.location.pathname;
+  const onAuthPage =
+    path === "/login" ||
+    path === "/forgot-password" ||
+    path === "/reset-password" ||
+    path.startsWith("/auth");
+  if (!onAuthPage) return;
   const intent = consumeDeepLink();
   if (!intent?.href) return;
-  if (window.location.pathname + window.location.search === intent.href) return;
+  if (path + window.location.search === intent.href) return;
   window.location.assign(intent.href);
 }
 
