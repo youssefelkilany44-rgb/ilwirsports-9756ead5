@@ -33,6 +33,7 @@ import {
   type PlayerShareMood,
   type PlayerShareChannel,
 } from "@/lib/player-share.functions";
+import { getSessionShareInvite } from "@/lib/sessions.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
 import { openWhatsAppShare } from "@/lib/external-open";
 import { buildSessionShareUrl } from "@/lib/routes";
