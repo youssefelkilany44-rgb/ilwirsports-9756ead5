@@ -55,12 +55,15 @@ import {
 export const Route = createFileRoute("/_tabs/")({
   head: () => ({
     meta: [
-      { title: "ILWIR Sports — No Ego. Just ILWIR." },
-      { name: "description", content: "Premium Islamic sports super-app: sessions, clubs, tournaments, deen, brotherhood, commerce." },
+      { title: "ILWIR Sports — Your home for Muslim brotherhood in sport" },
+      { name: "description", content: "Find prayer-aware football, futsal and pickup sessions near you. Join clubs, climb rankings, and play with the ummah — your home feed for sport, deen and crew." },
+      { property: "og:title", content: "ILWIR Sports — Home" },
+      { property: "og:description", content: "Find prayer-aware sessions, join clubs, and play with the ummah. Your personalised home feed for sport, deen and crew." },
       { property: "og:url", content: "https://ilwirsports.app/" },
     ],
     links: [{ rel: "canonical", href: "https://ilwirsports.app/" }],
   }),
+
   component: () => (<FeatureGate feature="home"><HomeRoute /></FeatureGate>),
 });
 
