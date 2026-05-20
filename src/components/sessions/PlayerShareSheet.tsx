@@ -35,9 +35,12 @@ import {
 } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
 import { openWhatsAppShare } from "@/lib/external-open";
+import { buildSessionShareUrl } from "@/lib/routes";
 
 type SessionLite = {
   id: string;
+  /** Premium vanity slug — preferred for shareable URLs. */
+  slug?: string | null;
   title: string;
   venue_name?: string | null;
   venue_address?: string | null;
