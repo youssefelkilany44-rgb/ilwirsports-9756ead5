@@ -491,7 +491,7 @@ export function SessionChipsGrouped({
     return m;
   }, [chips]);
 
-  const order: Group[] = ["access", "payment", "format", "skill", "gender", "extras", "tag"];
+  const order: Group[] = ["access", "payment", "format", "skill", "gender", "extras", "setting", "tag"];
 
   return (
     <div className={cn("space-y-3", className)} data-testid="session-chips-grouped">
