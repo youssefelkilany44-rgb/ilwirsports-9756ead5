@@ -18,7 +18,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
 const SNAPSHOT_KEY = "ilwir.auth.snapshot.v1";
-const BOOT_TIMEOUT_MS = 2000;
+const BOOT_TIMEOUT_MS = 2500;
 
 type Snapshot = {
   userId: string;
