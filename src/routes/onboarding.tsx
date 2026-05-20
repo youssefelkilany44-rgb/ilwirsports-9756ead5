@@ -653,6 +653,22 @@ function OnboardingPage() {
         },
         { onConflict: "user_id" },
       );
+
+      // Seed the "tune your feed" prefs cache so favorites appear instantly
+      // the first time the home discovery sheet opens — no fetch flicker.
+      const seededPrefs = {
+        favorite_sport_ids: sports.map((s) => s.id),
+        skill_level: skillForPrefs,
+        preferred_distance_km: 15,
+        preferred_time_bands: ["evening"],
+        barakah_mode: false,
+        session_energy: "balanced",
+        preferred_position: picked.position || null,
+      };
+      qc.setQueryData(["my-sport-prefs"], (old: any) => ({
+        sports: old?.sports ?? sports.map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
+        prefs: seededPrefs,
+      }));
     }
     setBusy(false);
     trackOnce(`onboarding_completed:${userId}`, "onboarding_completed", completedProps);
