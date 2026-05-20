@@ -32,29 +32,42 @@ function TabsLayout() {
   const navigate = useNavigate();
   const onboardingCheckedFor = useRef<string | null>(null);
 
-  // Defensive redirect: if our optimistic guard let the user in but the real
-  // auth boot resolves with no session (or an unconfirmed email), bounce to
-  // /login while preserving the intended destination.
+  // Defensive redirect — but only on an EXPLICIT sign-out event from
+  // Supabase. A null user after boot can also mean a transient refresh
+  // failure (e.g. "Invalid Refresh Token: Refresh Token Not Found") which
+  // should NOT eject a user that never asked to sign out. In that case we
+  // keep the optimistic snapshot and let Supabase retry in the background.
   useEffect(() => {
+    const goLogin = () =>
+      navigate({
+        to: "/login",
+        search: { redirect: window.location.pathname + window.location.search } as never,
+      });
+
     const handle = (s: ReturnType<typeof authBoot.getState>) => {
       if (!s.ready) return;
-      if (!s.user) {
-        navigate({
-          to: "/login",
-          search: { redirect: window.location.pathname + window.location.search } as never,
-        });
+      // Email not confirmed → still a real, explicit problem; sign out + bounce.
+      if (s.user && !s.user.email_confirmed_at) {
+        void supabase.auth.signOut().finally(() => navigate({ to: "/login" }));
         return;
       }
-      if (!s.user.email_confirmed_at) {
-        void supabase.auth.signOut().finally(() => {
-          navigate({ to: "/login" });
-        });
-      }
+      // Live user OR an optimistic snapshot → stay put. Don't redirect on a
+      // transient null; the SIGNED_OUT listener below handles real sign-outs.
+      if (!s.user && !authBoot.hasOptimisticUser()) goLogin();
     };
-    // Fire once for the current snapshot, then subscribe.
     handle(authBoot.getState());
-    return authBoot.subscribe(handle);
+    const unsubBoot = authBoot.subscribe(handle);
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT" || event === "USER_DELETED") goLogin();
+    });
+
+    return () => {
+      unsubBoot();
+      subscription.unsubscribe();
+    };
   }, [navigate]);
+
 
   // Onboarding check — runs once per authenticated user, not on every nav.
   useEffect(() => {
