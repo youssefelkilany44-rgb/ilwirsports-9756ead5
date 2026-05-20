@@ -6,6 +6,7 @@ import { FullPageLoader } from "@/components/ui/loading";
 import { supabase } from "@/integrations/supabase/client";
 import { authBoot } from "@/lib/auth-boot";
 import { useGeoStore } from "@/lib/geo";
+import { withTimeout } from "@/lib/timeout";
 
 export const Route = createFileRoute("/_tabs")({
   beforeLoad: async ({ location }) => {
@@ -44,18 +45,17 @@ function TabsLayout() {
       const auth = authBoot.getState();
       const userId = auth.user?.id;
       if (!userId) return;
-      if (!u.user) return;
-      const profilePromise = supabase
-        .from("profiles")
-        .select("onboarded")
-        .eq("id", userId)
-        .maybeSingle()
-        .then(({ data }) => data ?? { onboarded: false })
-        .catch(() => null);
-      const p = await Promise.race([
-        profilePromise,
-        new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 2500)),
-      ]);
+      const p = await withTimeout(
+        Promise.resolve(
+          supabase
+            .from("profiles")
+            .select("onboarded")
+            .eq("id", userId)
+            .maybeSingle(),
+        ).then(({ data }) => data ?? { onboarded: false }),
+        2500,
+        "profile onboarding check",
+      ).catch(() => null);
       if (!cancelled && p && !p.onboarded) navigate({ to: "/onboarding" });
     };
     check();
