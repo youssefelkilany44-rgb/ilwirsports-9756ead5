@@ -54,11 +54,34 @@ export const setRegionFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const getMyRegionFn = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
-    const { data } = await supabase
+const EMPTY_REGION = {
+  country: null as string | null,
+  city: null as string | null,
+  currency: null as string | null,
+  source: null as string | null,
+};
+
+export const getMyRegionFn = createServerFn({ method: "GET" }).handler(async () => {
+  try {
+    const req = getRequest();
+    const authHeader = req?.headers?.get("authorization") ?? "";
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+    if (!token) return EMPTY_REGION;
+
+    const { createClient } = await import("@supabase/supabase-js");
+    const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+    const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    if (!url || !key) return EMPTY_REGION;
+
+    const sb = createClient(url, key, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: userRes } = await sb.auth.getUser();
+    const userId = userRes?.user?.id;
+    if (!userId) return EMPTY_REGION;
+
+    const { data } = await sb
       .from("profiles_private")
       .select("preferred_country,preferred_city,preferred_currency,location_source")
       .eq("id", userId)
@@ -69,7 +92,11 @@ export const getMyRegionFn = createServerFn({ method: "GET" })
       currency: (data?.preferred_currency as string | null) ?? null,
       source: (data?.location_source as string | null) ?? null,
     };
-  });
+  } catch (err) {
+    console.error("[getMyRegionFn]", err);
+    return EMPTY_REGION;
+  }
+});
 
 const CountryProfileInput = z.object({
   country: z.string().regex(/^[A-Z]{2}$/),
