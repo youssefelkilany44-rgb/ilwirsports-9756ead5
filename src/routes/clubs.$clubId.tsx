@@ -325,9 +325,17 @@ function ClubDetailPage() {
           </div>
         )}
       </div>
+
+      {shareOpen && (
+        <ClubShareSheet
+          club={{ id: c.id, slug: c.slug, name: c.name }}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
     </div>
   );
 }
+
 
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: number | string }) {
   return (
