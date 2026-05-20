@@ -33,6 +33,7 @@ import {
   type PlayerShareMood,
   type PlayerShareChannel,
 } from "@/lib/player-share.functions";
+import { getSessionShareInvite } from "@/lib/sessions.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
 import { openWhatsAppShare } from "@/lib/external-open";
 import { buildSessionShareUrl } from "@/lib/routes";
@@ -188,9 +189,24 @@ export function PlayerShareSheet({
   const captionFn = useServerFn(generatePlayerShareCaption);
   const recordFn = useServerFn(recordPlayerShare);
   const statsFn = useServerFn(getCommunityBuilderStats);
+  const ensureInviteFn = useServerFn(getSessionShareInvite);
 
   const capacity = session.capacity ?? 0;
   const spotsLeft = Math.max(0, capacity - joinedCount);
+
+  // Gated sessions (private / club / unlisted) require an invite TOKEN
+  // in the canonical `/invite/<TOKEN>` URL. Fetch (or, for the host,
+  // mint) it server-side so we never fall back to `/sessions/<uuid>`.
+  const isGated =
+    session.visibility != null && session.visibility !== "public";
+  const inviteQ = useQuery({
+    enabled: open && isGated,
+    queryKey: ["share-invite-token", session.id],
+    queryFn: () => ensureInviteFn({ data: { session_id: session.id } }),
+    staleTime: 60 * 60 * 1000,
+  });
+  const resolvedInviteCode =
+    session.inviteCode ?? inviteQ.data?.token ?? null;
 
   // AI caption (re-fetch on mood change)
   const captionQ = useQuery({
@@ -218,15 +234,25 @@ export function PlayerShareSheet({
         id: session.id,
         slug: session.slug ?? null,
         visibility: session.visibility ?? null,
-        inviteCode: session.inviteCode ?? null,
+        inviteCode: resolvedInviteCode,
       }),
-    [session.id, session.slug, session.visibility, session.inviteCode],
+    [session.id, session.slug, session.visibility, resolvedInviteCode],
+  );
+
+  // Enrich `session` with the resolved invite code so every downstream
+  // URL builder (deep link, poster QR, WhatsApp body) emits the canonical
+  // `/invite/<TOKEN>` shape for gated sessions.
+  const sessionWithInvite = useMemo<SessionLite>(
+    () => ({ ...session, inviteCode: resolvedInviteCode }),
+    [session, resolvedInviteCode],
   );
 
   const whatsappText = useMemo(() => {
-    const link = tokenRef.current ? buildDeepLink(session, tokenRef.current) : fallbackLink;
+    const link = tokenRef.current
+      ? buildDeepLink(sessionWithInvite, tokenRef.current)
+      : fallbackLink;
     return `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${link}`;
-  }, [captionQ.data?.line, fallbackLink, mood, session]);
+  }, [captionQ.data?.line, fallbackLink, mood, sessionWithInvite]);
 
   // Builder stats
   const statsQ = useQuery({
@@ -278,13 +304,8 @@ export function PlayerShareSheet({
         spotsLeft,
         capacity,
         deepLink: tokenRef.current
-          ? buildDeepLink(session, tokenRef.current)
-          : buildSessionShareUrl({
-              id: session.id,
-              slug: session.slug ?? null,
-              visibility: session.visibility ?? null,
-              inviteCode: session.inviteCode ?? null,
-            }),
+          ? buildDeepLink(sessionWithInvite, tokenRef.current)
+          : fallbackLink,
 
       });
       if (cancelled) return;
@@ -331,7 +352,7 @@ export function PlayerShareSheet({
 
   async function handleCopy() {
     const res = await shareMut.mutateAsync("copy");
-    const link = buildDeepLink(session, res.token);
+    const link = buildDeepLink(sessionWithInvite, res.token);
     const body = [
       `${MOOD_META[mood].label} · ${session.title}`,
       captionQ.data?.line ?? MOOD_META[mood].subline,
@@ -356,7 +377,7 @@ export function PlayerShareSheet({
 
     void shareMut.mutateAsync("whatsapp")
       .then((res) => {
-        const trackedLink = buildDeepLink(session, res.token);
+        const trackedLink = buildDeepLink(sessionWithInvite, res.token);
         if (posterBlob) return posterBlob;
         return renderPoster({
           session,
@@ -376,7 +397,7 @@ export function PlayerShareSheet({
 
   async function handleNative() {
     const res = await shareMut.mutateAsync("native");
-    const link = buildDeepLink(session, res.token);
+    const link = buildDeepLink(sessionWithInvite, res.token);
     const text = captionQ.data?.line ?? MOOD_META[mood].subline;
     if (navigator.share && posterBlob) {
       try {
