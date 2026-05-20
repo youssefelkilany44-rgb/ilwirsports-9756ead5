@@ -252,7 +252,10 @@ export function ShareSheet({
   isHost?: boolean;
   joinedCount?: number;
 }) {
-  const url = useMemo(() => buildSessionUrl(session.id), [session.id]);
+  const url = useMemo(
+    () => buildSessionUrl({ id: session.id, slug: session.slug ?? null }),
+    [session.id, session.slug],
+  );
   const state = useMemo(() => deriveState(session), [session]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const posterPromiseRef = useRef<Promise<Blob> | null>(null);
