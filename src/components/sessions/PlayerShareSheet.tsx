@@ -203,13 +203,13 @@ export function PlayerShareSheet({
     staleTime: 60_000,
   });
   const fallbackLink = useMemo(
-    () => `${typeof window !== "undefined" ? window.location.origin : ""}/sessions/${session.id}`,
-    [session.id],
+    () => buildSessionShareUrl({ id: session.id, slug: session.slug ?? null }),
+    [session.id, session.slug],
   );
   const whatsappText = useMemo(() => {
-    const link = tokenRef.current ? buildDeepLink(session.id, tokenRef.current) : fallbackLink;
+    const link = tokenRef.current ? buildDeepLink(session, tokenRef.current) : fallbackLink;
     return `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${link}`;
-  }, [captionQ.data?.line, fallbackLink, mood, session.id]);
+  }, [captionQ.data?.line, fallbackLink, mood, session]);
 
   // Builder stats
   const statsQ = useQuery({
