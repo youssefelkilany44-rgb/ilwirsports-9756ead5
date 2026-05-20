@@ -213,9 +213,16 @@ export function PlayerShareSheet({
     staleTime: 60_000,
   });
   const fallbackLink = useMemo(
-    () => buildSessionShareUrl({ id: session.id, slug: session.slug ?? null }),
-    [session.id, session.slug],
+    () =>
+      buildSessionShareUrl({
+        id: session.id,
+        slug: session.slug ?? null,
+        visibility: session.visibility ?? null,
+        inviteCode: session.inviteCode ?? null,
+      }),
+    [session.id, session.slug, session.visibility, session.inviteCode],
   );
+
   const whatsappText = useMemo(() => {
     const link = tokenRef.current ? buildDeepLink(session, tokenRef.current) : fallbackLink;
     return `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${link}`;
