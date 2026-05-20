@@ -279,12 +279,50 @@ export function ShareSheet({
   const isGated =
     session.visibility != null && session.visibility !== "public";
   const ensureInvite = useServerFn(ensureSessionShareInvite);
+  const qc = useQueryClient();
+  const inviteQueryKey = ["share-invite-token", session.id] as const;
   const inviteQ = useQuery({
     enabled: isGated && isHost,
-    queryKey: ["share-invite-token", session.id],
+    queryKey: inviteQueryKey,
     queryFn: () => ensureInvite({ data: { session_id: session.id } }),
     staleTime: 60 * 60 * 1000,
   });
+
+  // Auto-refresh when the cached invite token expires while the sheet is
+  // mounted. Server-side filters expired tokens out, so a refetch
+  // transparently mints a fresh `/invite/<TOKEN>` URL.
+  useEffect(() => {
+    const exp = inviteQ.data?.expires_at;
+    if (!exp) return;
+    const ms = Date.parse(exp) - Date.now();
+    if (!Number.isFinite(ms)) return;
+    if (ms <= 0) {
+      void qc.invalidateQueries({ queryKey: inviteQueryKey });
+      return;
+    }
+    // Refetch a hair after expiry; cap the timer so SetTimeout doesn't
+    // overflow on `expires_at` years in the future.
+    const delay = Math.min(ms + 1_000, 6 * 60 * 60 * 1000);
+    const t = setTimeout(() => {
+      void qc.invalidateQueries({ queryKey: inviteQueryKey });
+    }, delay);
+    return () => clearTimeout(t);
+  }, [inviteQ.data?.expires_at, qc, session.id]);
+
+  // Host-only: rotate (revoke + remint) the primary invite link. Kills
+  // any leaked URL instantly and the query refetches the new token.
+  const rotateMut = useMutation({
+    mutationFn: () => ensureInvite({ data: { session_id: session.id, rotate: true } }),
+    onSuccess: (res) => {
+      qc.setQueryData(inviteQueryKey, res);
+      toast.success("Invite link rotated", {
+        description: "Old link revoked. A fresh /invite link is ready to share.",
+      });
+    },
+    onError: (e: any) =>
+      toast.error(e?.message ?? "Couldn't rotate the invite link"),
+  });
+
   const sessionForUrl = useMemo<SessionLite>(
     () => ({ ...session, inviteCode: session.inviteCode ?? inviteQ.data?.token ?? null }),
     [session, inviteQ.data?.token],
