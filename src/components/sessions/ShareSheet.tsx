@@ -474,6 +474,24 @@ export function ShareSheet({
         </span>
       </button>
 
+      {/* Host-only: rotate the primary invite link. Revokes the current
+          /invite/<TOKEN> URL and mints a fresh one — instant kill switch
+          for a leaked or stale link. */}
+      {isHost && isGated && (
+        <button
+          type="button"
+          onClick={() => rotateMut.mutate()}
+          disabled={rotateMut.isPending || inviteQ.isFetching}
+          className="mt-2 inline-flex items-center gap-1.5 self-start rounded-full border border-[var(--hairline-soft)] bg-card/60 px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-mist transition-colors hover:text-pearl hover:border-[var(--hairline-strong)] disabled:opacity-60"
+          aria-label="Rotate invite link — revoke the current /invite link and mint a fresh one"
+        >
+          <RotateCw
+            className={`h-3 w-3 ${rotateMut.isPending ? "animate-spin" : ""}`}
+          />
+          {rotateMut.isPending ? "Rotating…" : "Rotate invite link"}
+        </button>
+      )}
+
       <SharePreviewDialog
         open={previewOpen}
         onOpenChange={setPreviewOpen}
