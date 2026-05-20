@@ -59,7 +59,7 @@ function TabsLayout() {
     const unsubBoot = authBoot.subscribe(handle);
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT" || event === "USER_DELETED") goLogin();
+      if (event === "SIGNED_OUT") goLogin();
     });
 
     return () => {
