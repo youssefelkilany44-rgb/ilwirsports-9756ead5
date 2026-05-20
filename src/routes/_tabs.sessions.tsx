@@ -42,7 +42,6 @@ import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
 import { HostingBadge } from "@/components/sessions/HostingBadge";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SessionBadgeLegend } from "@/components/sessions/SessionBadgeLegend";
-import { SessionBadgeOnboardingModal } from "@/components/sessions/SessionBadgeOnboardingModal";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -614,8 +613,6 @@ function SessionsPage() {
 
         <SessionBadgeLegend className="mt-4" />
       </section>
-
-      <SessionBadgeOnboardingModal />
 
       {/* Screen-reader announcement of result counts and loading state */}
       <p className="sr-only" role="status" aria-live="polite">
