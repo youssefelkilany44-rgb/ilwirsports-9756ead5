@@ -194,6 +194,19 @@ function RootComponent() {
   const themeMode = useThemePrefsStore((s) => s.mode);
   useEffect(() => { applyThemeMode(themeMode); }, [themeMode]);
 
+  // Listen for PWA install signals so future browser opens can offer the
+  // "Open in ILWIR app" handoff banner on shared invite/session links.
+  useEffect(() => {
+    let cancelled = false;
+    import("@/lib/app-handoff").then((m) => {
+      if (cancelled) return;
+      m.bindInstallSignals();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Soft auth-lapse handler. When a query observes 401/403 we previously
   // hard-reloaded to /login, which destroyed all client state (modals,
   // forms, scroll, filters). Now we attempt a single session refresh; if a
