@@ -124,15 +124,20 @@ function fmtWhen(iso: string) {
   };
 }
 
-function buildDeepLink(
-  session: { id: string; slug?: string | null },
-  token: string,
-) {
+function buildDeepLink(session: SessionLite, token: string) {
   // Premium canonical share URL with a `?r=<token>` referral attribution
-  // tail. NEVER uses window.location.origin or `?invite=` query strings.
-  const base = buildSessionShareUrl({ id: session.id, slug: session.slug ?? null });
+  // tail. Visibility drives shape — public sessions ship `/join/<slug>`,
+  // gated sessions ship `/invite/<CODE>`. NEVER uses window.location.origin
+  // or `?invite=` query strings.
+  const base = buildSessionShareUrl({
+    id: session.id,
+    slug: session.slug ?? null,
+    visibility: session.visibility ?? null,
+    inviteCode: session.inviteCode ?? null,
+  });
   return `${base}?r=${encodeURIComponent(token)}`;
 }
+
 
 function sportEmoji(sport: string | null | undefined) {
   const s = (sport ?? "").toLowerCase();
