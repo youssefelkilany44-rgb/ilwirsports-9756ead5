@@ -147,14 +147,21 @@ function deriveState(session: SessionLite): SessionState {
 }
 
 /* Premium, shareable session URL — always on the canonical production
- * origin (https://ilwirsports.app). Never uses window.location.origin or
- * raw UUIDs in the path when a slug exists. */
+ * origin (https://ilwirsports.app). Visibility drives the shape:
+ * public → /join/<slug>, otherwise → /invite/<CODE>. Never uses
+ * window.location.origin or raw UUIDs when a slug / code is available. */
 import { buildSessionShareUrl } from "@/lib/routes";
-function buildSessionUrl(session: { id: string; slug?: string | null }): string {
+function buildSessionUrl(session: SessionLite): string {
   const id = (session.id ?? "").trim();
   if (!id) throw new Error("Missing session id");
-  return buildSessionShareUrl({ id, slug: session.slug ?? null });
+  return buildSessionShareUrl({
+    id,
+    slug: session.slug ?? null,
+    visibility: session.visibility ?? null,
+    inviteCode: session.inviteCode ?? null,
+  });
 }
+
 
 function ctaForState(state: SessionState): string {
   if (state === "live") return "Live now — drop in:";
