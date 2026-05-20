@@ -381,30 +381,33 @@ function HomePage() {
       // pinning the user on an infinite skeleton. Real data fills in on the
       // next successful refetch.
       degradedRef.current = null;
+      // Wrap the server-fn call so that if the timeout wins the race, a
+      // later rejection (e.g. 401 thrown Response → "[object Response]")
+      // does NOT surface as an unhandledrejection / blank-screen runtime
+      // error. We log auth errors quietly and other errors via the logger.
+      const feedPromise = fetchFeed({ data: {} as any }).catch((err) => {
+        if (isAuthError(err)) {
+          degradedRef.current = degradedRef.current ?? "error";
+          return null;
+        }
+        logQueryError(["home-feed"], err, { source: "home-feed.query" });
+        degradedRef.current = "error";
+        return null;
+      });
       const timeout = new Promise<null>((resolve) =>
         setTimeout(() => resolve(null), 7000)
       );
-      try {
-        const result = await Promise.race([
-          fetchFeed({ data: {} as any }),
-          timeout,
-        ]);
-        if (result === null) {
+      const result = await Promise.race([feedPromise, timeout]);
+      if (result == null) {
+        if (degradedRef.current == null) {
           logQueryError(["home-feed"], new Error("home-feed timeout (7s)"), {
             source: "home-feed.timeout",
           });
           degradedRef.current = "timeout";
-          return normalizeHomeFeed(null);
         }
-        return result;
-      } catch (err) {
-        if (isAuthError(err)) return normalizeHomeFeed(null);
-        logQueryError(["home-feed"], err, { source: "home-feed.query" });
-        degradedRef.current = "error";
-        // Don't throw — render the shell with empty data so the user always
-        // sees the app chrome and can navigate away.
         return normalizeHomeFeed(null);
       }
+      return result;
     },
     retry: (count, err) => !isAuthError(err) && count < 2,
     staleTime: 60_000,
