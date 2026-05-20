@@ -113,7 +113,6 @@ export function PremiumSheet({
                 transition={transitions.spring}
                 onClick={(e) => {
                   e.stopPropagation();
-                  console.log("[PremiumSheet] close clicked");
                   onClose();
                 }}
                 className="absolute right-4 top-4 z-10 grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl"
@@ -122,6 +121,7 @@ export function PremiumSheet({
                 <X className="h-4 w-4" />
               </motion.button>
             )}
+
 
 
             {(eyebrow || title) && (
