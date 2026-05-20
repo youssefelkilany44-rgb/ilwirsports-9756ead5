@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { markTabSwitchStart } from "@/lib/perf";
 import { transitions, tapStrong } from "@/lib/motion";
 import { useFeatureFlags, type FeatureKey } from "@/lib/feature-flags";
+import { navLog } from "@/lib/nav-log";
 
 type Tab = {
   to: string;
@@ -69,7 +70,10 @@ export function BottomNav() {
                 <Link
                   to={to as "/"}
                   preload={false}
-                  onClick={() => markTabSwitchStart(to)}
+                  onClick={() => {
+                    navLog("tab", `click ${label}`, { to, from: path, disabled });
+                    markTabSwitchStart(to);
+                  }}
                   aria-current={active ? "page" : undefined}
                   aria-label={
                     disabled
