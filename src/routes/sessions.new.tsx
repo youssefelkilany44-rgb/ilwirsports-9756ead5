@@ -139,6 +139,7 @@ const DEFAULT_FORM = {
   visibility: "public" as "public" | "private" | "club" | "unlisted",
   min_skill: null as string | null,
   access: "open" as "open" | "private",
+  requires_approval: false,
   gender: "mixed" as "mixed" | "men" | "women",
   recurrence_rule: null as string | null,
   game_template: null as null | "casual" | "king_stay" | "league" | "mini_playoff",
