@@ -793,6 +793,102 @@ export const ensureSessionShareInvite = createServerFn({ method: "POST" })
     return { token };
   });
 
+/**
+ * Access-checked: return the current active link-mode invite TOKEN for a
+ * session to any viewer who already has access (host, joined participant,
+ * holder of a personal invite, or club member for club-gated sessions).
+ *
+ * If the caller is the HOST and no active token exists yet, it is minted
+ * (idempotent). For non-host viewers we never mint — we only surface the
+ * existing host-issued share token. This is what lets the player-side
+ * share sheet emit `/invite/<TOKEN>` for gated sessions instead of
+ * falling back to `/sessions/<uuid>`.
+ *
+ * Returns `{ token: null }` when no token is available (e.g. host hasn't
+ * minted one and the viewer isn't the host) so the caller can degrade
+ * gracefully.
+ */
+export const getSessionShareInvite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id, club_id, visibility")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (!sess) return { token: null as string | null };
+
+    const isHost = sess.host_id === userId;
+
+    // Access check (only matters for non-public sessions; for public we
+    // always allow surfacing the token since the URL itself is public).
+    let hasAccess = isHost || (sess.visibility ?? "public") === "public";
+    if (!hasAccess) {
+      const { data: part } = await supabase
+        .from("session_participants")
+        .select("id")
+        .eq("session_id", data.session_id)
+        .eq("user_id", userId)
+        .limit(1)
+        .maybeSingle();
+      if (part) hasAccess = true;
+    }
+    if (!hasAccess) {
+      try {
+        const { data: hi } = await supabase.rpc("has_session_invite", {
+          _session_id: data.session_id,
+          _user_id: userId,
+        });
+        if (hi) hasAccess = true;
+      } catch { /* ignore */ }
+    }
+    if (!hasAccess && sess.club_id) {
+      try {
+        const { data: ic } = await supabase.rpc("is_club_member", {
+          _club_id: sess.club_id,
+          _user_id: userId,
+        });
+        if (ic) hasAccess = true;
+      } catch { /* ignore */ }
+    }
+    if (!hasAccess) return { token: null as string | null };
+
+    const nowIso = new Date().toISOString();
+    const { data: existing } = await supabase
+      .from("session_invites")
+      .select("token")
+      .eq("session_id", data.session_id)
+      .is("invited_user_id", null)
+      .is("revoked_at", null)
+      .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (existing?.token) return { token: existing.token as string };
+
+    if (!isHost) return { token: null as string | null };
+
+    // Host fallback — mint a fresh primary link-mode token.
+    const bytes = new Uint8Array(18);
+    crypto.getRandomValues(bytes);
+    const token = Buffer.from(bytes).toString("base64url");
+    const { error } = await supabase
+      .from("session_invites")
+      .insert({
+        session_id: data.session_id,
+        created_by: userId,
+        token,
+        expires_at: new Date(Date.now() + 30 * 86400_000).toISOString(),
+      });
+    if (error) throw new Error(error.message);
+    return { token };
+  });
+
 
 
 export const listSessionInvites = createServerFn({ method: "POST" })
