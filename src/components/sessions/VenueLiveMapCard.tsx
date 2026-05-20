@@ -235,7 +235,7 @@ export function VenueLiveMapCard({
       iconSize: [48, 48],
       iconAnchor: [24, 24],
     });
-    const marker = L.marker([lat!, lng!], { icon, interactive: true, keyboard: true, riseOnHover: true })
+    const marker = L.marker([lat!, lng!], { icon, interactive: true, keyboard: true, riseOnHover: true, zIndexOffset: 1000 })
       .addTo(venueLayerRef.current)
       .on("click", () => {
         haptic(12);
