@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { authBoot } from "@/lib/auth-boot";
 
 const SESSION_KEY = "ilwir:intro-shown";
+const MIN_MS = 600;
+const MAX_MS = 1800;
 
 export function IntroSplash() {
   const [show, setShow] = useState(false);
@@ -11,8 +14,25 @@ export function IntroSplash() {
     if (sessionStorage.getItem(SESSION_KEY)) return;
     setShow(true);
     sessionStorage.setItem(SESSION_KEY, "1");
-    const t = setTimeout(() => setShow(false), 2400);
-    return () => clearTimeout(t);
+
+    const start = Date.now();
+    let cancelled = false;
+    const hide = () => {
+      if (cancelled) return;
+      const elapsed = Date.now() - start;
+      const wait = Math.max(0, MIN_MS - elapsed);
+      setTimeout(() => !cancelled && setShow(false), wait);
+    };
+
+    // Hide as soon as auth boot resolves, but never sooner than MIN_MS and
+    // never later than MAX_MS — guarantees a premium, predictable splash.
+    const hard = setTimeout(hide, MAX_MS);
+    void authBoot.ready().then(hide);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(hard);
+    };
   }, []);
 
   return (

@@ -1,0 +1,175 @@
+/**
+ * Auth boot — single source of truth for "is the Supabase session ready?".
+ *
+ * The Supabase client restores the session asynchronously from localStorage.
+ * If we render protected routes before that completes we either:
+ *  - bounce a signed-in user to /login (visible flash), or
+ *  - sit on a skeleton forever when the network/refresh hangs.
+ *
+ * This module guarantees `ready` resolves within ~2s no matter what,
+ * exposes an "optimistic" snapshot of the last-known user so the very
+ * first paint after a cold open isn't a skeleton, and emits change
+ * events the React layer can subscribe to.
+ *
+ * Safe to import from both client and server modules — the work only
+ * happens in the browser.
+ */
+import type { Session, User } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+
+const SNAPSHOT_KEY = "ilwir.auth.snapshot.v1";
+const BOOT_TIMEOUT_MS = 2000;
+
+type Snapshot = {
+  userId: string;
+  email: string | null;
+  emailConfirmedAt: string | null;
+  displayName: string | null;
+  savedAt: number;
+};
+
+type Listener = (state: AuthBootState) => void;
+
+export type AuthBootState = {
+  ready: boolean;
+  session: Session | null;
+  user: User | null;
+  /** Last-known user from before this tab was opened. Survives reloads. */
+  optimisticUser: Snapshot | null;
+};
+
+function safeStorage(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function readSnapshot(): Snapshot | null {
+  const s = safeStorage();
+  if (!s) return null;
+  try {
+    const raw = s.getItem(SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Snapshot;
+    if (!parsed?.userId) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeSnapshot(user: User | null) {
+  const s = safeStorage();
+  if (!s) return;
+  try {
+    if (!user) {
+      s.removeItem(SNAPSHOT_KEY);
+      return;
+    }
+    const snap: Snapshot = {
+      userId: user.id,
+      email: user.email ?? null,
+      emailConfirmedAt: user.email_confirmed_at ?? null,
+      displayName:
+        (user.user_metadata?.display_name as string | undefined) ?? null,
+      savedAt: Date.now(),
+    };
+    s.setItem(SNAPSHOT_KEY, JSON.stringify(snap));
+  } catch {
+    /* ignore */
+  }
+}
+
+const initialSnapshot = readSnapshot();
+
+const state: AuthBootState = {
+  ready: false,
+  session: null,
+  user: null,
+  optimisticUser: initialSnapshot,
+};
+
+const listeners = new Set<Listener>();
+
+function emit() {
+  for (const fn of listeners) {
+    try {
+      fn(state);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function setState(patch: Partial<AuthBootState>) {
+  Object.assign(state, patch);
+  emit();
+}
+
+let readyPromise: Promise<void> | null = null;
+
+function startBoot(): Promise<void> {
+  if (typeof window === "undefined") {
+    // SSR — never block, never claim ready (the client takes over on hydrate).
+    return Promise.resolve();
+  }
+  if (readyPromise) return readyPromise;
+
+  readyPromise = new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (!state.ready) setState({ ready: true });
+      resolve();
+    };
+
+    // Hard timeout — UI must never be blocked > BOOT_TIMEOUT_MS.
+    const timer = window.setTimeout(finish, BOOT_TIMEOUT_MS);
+
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        const session = data.session ?? null;
+        const user = session?.user ?? null;
+        setState({ session, user });
+        writeSnapshot(user);
+        window.clearTimeout(timer);
+        finish();
+      })
+      .catch(() => {
+        window.clearTimeout(timer);
+        finish();
+      });
+
+    // Keep state in sync with subsequent auth changes.
+    supabase.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user ?? null;
+      setState({ session: session ?? null, user });
+      writeSnapshot(user);
+      // Any auth event also implies "we know the answer now".
+      if (!state.ready) finish();
+    });
+  });
+
+  return readyPromise;
+}
+
+// Kick off as soon as this module is imported in the browser.
+if (typeof window !== "undefined") {
+  void startBoot();
+}
+
+export const authBoot = {
+  ready: () => startBoot(),
+  getState: (): AuthBootState => state,
+  subscribe(fn: Listener): () => void {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  },
+  /** Best-effort sync read — true if a Supabase session was ever persisted. */
+  hasOptimisticUser: (): boolean => !!state.optimisticUser,
+};

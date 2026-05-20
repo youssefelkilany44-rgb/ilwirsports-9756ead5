@@ -1,188 +1,88 @@
-## Goal
+# Premium Startup, Auth, Deep Link & Install Flow
 
-Rebuild `/profile` into ONE unified luxury athlete identity system. Same tokens, same radii, same glow, same spacing everywhere. Remove duplicates and confusing labels. Connect every section to real activity with realtime sync.
+Fixes the "stuck on skeleton", login bounce, weak invite preview, and missing installed‑app handoff. No backend schema changes — purely client/route logic, plus tightening the well‑known files.
 
-## Global design system (locked, used by every section)
+## Root causes (today)
 
-Centralize tokens in `src/styles.css` so every card on the page renders identically:
+1. **`_tabs.tsx` `beforeLoad` calls `supabase.auth.getSession()` before the session is hydrated from storage** → fresh tab loads sometimes redirect a signed‑in user to `/login`, especially right after opening a WhatsApp link.
+2. **`useAuth` never times out** → if `getSession()` hangs (cold network, expired refresh token), `loading` stays `true` forever and `_tabs.index` shows the skeleton indefinitely.
+3. **`/invite/$code` does not render the cinematic preview before auth** → it just shows a small "Sign in to accept" card. No host, no players, no venue, no date.
+4. **`/login` doesn't honor a `?redirect=` param** → after sign‑in users land on `/` instead of resuming the invite/session deep link (we have `deferred-deeplink.ts`, but only OAuth path replays it).
+5. **No installed‑PWA handoff** from external links → WhatsApp/Telegram open the browser; if the user has the PWA installed we should jump into it.
+6. **Splash + auth split** → `IntroSplash` is a fixed 2.4s timer; not coupled to "auth ready", so users see splash → blank → skeleton → finally content.
 
-```text
---profile-radius:      28px   (cards) / 16px (chips)
---profile-border:      1px solid color-mix(in oklab, var(--gold) 22%, transparent)
---profile-bg:          linear-gradient(160deg, oklch(0.12 .02 160 / .85), oklch(0.07 .005 160 / .85))
---profile-glow-gold:   0 14px 30px -14px oklch(.86 .08 84 / .35)
---profile-glow-emerald:0 14px 30px -14px oklch(.78 .17 156 / .35)
---profile-pad:         20px
---profile-gap:         20px (between sections), 12px (inside)
-Type: display BLACK uppercase tracking-[0.22em] for section labels,
-      mono [10px] tracking-[0.28em] for meta, pearl for primary, mist for secondary.
-Accent rule: gold = identity/prestige, emerald = activity/progression. No purple, no red.
-```
+## What we'll build
 
-A new wrapper `<ProfileSection title eyebrow icon>` (in `src/components/profile/ProfileSection.tsx`) standardizes border / background / padding / header. Every existing section is migrated to it so there is exactly ONE card style.
+### 1. Auth core (`src/lib/auth.tsx`, new `src/lib/auth-boot.ts`)
+- `useAuth` becomes a tiny consumer of a single **boot context** that resolves in ≤2s:
+  - `getSession()` race with a **2s timeout** → if it loses, we treat the user as "anonymous, unhydrated" and unblock the UI; a background refresh continues and flips state when it lands.
+  - Persist a `ilwir:auth:last` snapshot (id + expiry, no token) in `localStorage` so we can render an "optimistic signed‑in" shell on the very next cold load while `getSession()` resolves — eliminates skeleton flash.
+  - Always set `loading=false` within 2s, no exceptions.
+- New `useAuthReady()` hook: `{ ready, user, optimisticUser }`. Routes use `ready` instead of `loading`.
 
-## Header (one settings icon only)
+### 2. Route guards (`src/routes/_tabs.tsx`, new `_authenticated` pattern is already on `_tabs`)
+- `beforeLoad` no longer calls `getSession()` directly. Instead it awaits `authBoot.ready` (a promise resolved by the boot module within 2s).
+- If the optimistic snapshot says "was signed in", let the route render and let queries revalidate; the soft auth‑lapse listener already handles 401.
+- Email‑unverified branch keeps current behavior (sign out + redirect to `/login`).
 
-`src/routes/_tabs.profile.tsx` header rewritten to:
+### 3. Premium splash → auth‑aware (`src/components/intro/IntroSplash.tsx`)
+- Replace the fixed 2.4s timer with: show until `authBoot.ready` **or** 2s max (whichever is first), then fade.
+- Adds neon‑green/gold accents + subtle progress ring during boot. Cinematic only — no auth UI inside the splash.
 
-```text
-[ILWIR logo] [username · ✓ verified · Lv N]      [🔔]  [☪ Barakah]  [⚙ Settings]
-```
+### 4. `/login` (`src/routes/login.tsx`)
+- Read `?redirect=` search param via `validateSearch`.
+- On successful sign‑in / OAuth callback, navigate to `redirect ?? "/"`.
+- Replay `consumeDeepLink()` if `redirect` is empty but a deep link was stashed.
+- Add a "← back" affordance and a subtle "Continuing your invite" banner when `redirect` is present.
 
-- Logo + username/level on left, three icon-buttons on right.
-- The Settings button INSIDE the hero card is removed (line ~294-300 in current file).
-- Bell links to `/notifications`, Barakah to `/deen`, Settings to `/settings`.
-- Notification dot wired to existing `useRealtimeNotifications` unread count.
+### 5. Cinematic invite preview (`src/routes/invite.$code.tsx`)
+- When `phase === "ready"` AND `!user`, render the full premium card:
+  - Session banner image (from preview server fn — extend `previewShortInvite` shape if needed: title, venue, startAt already present; add host name, joinedCount, vibe, skillLevel — these already live on sessions).
+  - Sticky bottom CTA: **"Sign in to join"** → `/login?redirect=/invite/<token>` and also stashes deep link as fallback.
+  - Secondary CTA: "Open in app" if installed‑PWA is detected (see §7).
+- Authenticated path unchanged (auto‑redeem → session route).
 
-## Hero card (merged identity + progression + KPIs)
+### 6. Premium browser preview for `/join/$slug` and `/session/$slug`
+- Make sure both routes render a public premium preview (banner, host, players, venue, date, vibe, skill) without forcing login. Add `?redirect=` CTA identical to invite.
+- (If preview server fns don't already exist for these we'll add light read‑only variants using `supabaseAdmin` scoped by slug + `published=true`/visibility flag.)
 
-One card replacing both the current "Identity Hero" and the separate "Player Card luxury" + ring grid. Layout:
+### 7. Installed‑PWA / app handoff (new `src/lib/app-handoff.ts`)
+- Detect:
+  - `standalone` display mode (already in `use-pwa-install.ts`)
+  - `navigator.getInstalledRelatedApps()` (Android Chrome) → if PWA installed, attempt `intent://…#Intent;scheme=https;package=app.ilwirsports;end;` for native, else just reload inside standalone scope.
+  - iOS: rely on Universal Links (AASA already served) — no JS bypass possible; we just show "Open in app" button that uses the canonical https URL (iOS will route to the app if installed).
+- Trigger on `/invite/*`, `/join/*`, `/session/*`, `/u/*` entry pages when opened in a normal mobile browser. Surface a single discreet "Open in ILWIR app" pill at the top (not a modal) — premium, not aggressive.
 
-```text
-┌─ Hero (gold conic frame, emerald aura) ─────────────────┐
-│  AVATAR   Display name  ✓                                │
-│  Lv 12    @username · ILWIR-A3F9K                        │
-│  ▸ Rank: Silver Striker      LIVE · UPCOMING · —         │
-│                                                          │
-│  Motivational subtitle (AI taglines, 1 line)             │
-│                                                          │
-│  XP  ████████████░░░░  340 / 600    "60 XP to Lv 13"     │
-│                                                          │
-│  ┌──── Streak ────┬──── Wins ────┬── Consistency ──┐    │
-│  │  🔥 7 days     │  🏆 12 MVPs  │  📈 84%          │    │
-│  └────────────────┴──────────────┴──────────────────┘    │
-└──────────────────────────────────────────────────────────┘
-```
+### 8. Tighten well‑knowns
+- Note in code that `TEAMID.app.ilwirsports` and the Android SHA‑256 placeholder still need to be filled before universal/app links actually trigger. Leave structure intact; add a `TODO` block + console.warn in dev. (No real fix possible until the iOS/Android apps are signed — flagged for the user.)
 
-- Removes the separate `<PlayerCard>` rectangle (the "luxury card" with logo watermark + "IDLE" label).
-- Live status pill: only show when state ≠ idle ("LIVE NOW" emerald pulse, "TODAY" gold). When idle → omit entirely.
-- Floating subtle vertical bob (`y: [0,-3,0]`, 6s) + metallic shine sweep across XP bar (already exists, kept).
-- ILWIR ID rendered as small mono tag next to username, copy-on-tap.
+### 9. Performance polish
+- Add `<link rel="preload" as="fetch" href="/manifest.webmanifest">` and `rel="prefetch"` for `/login` chunk in `__root.tsx` head.
+- Router already has `defaultPreload: "intent"` — verify `/invite/$code`, `/login`, `/session/$slug`, `/join/$slug` are listed in the bottom nav prefetch list or have hover‑preload working.
 
-## Player card cleanup (`src/components/profile/PlayerCard.tsx`)
-
-Since the hero now carries identity, the old PlayerCard is REPLACED by a slimmer "Athlete tier badge strip" that lives ONLY where it adds value (top of Stats section). It shows: rank title · tier crest · top sport · position. Removes: floating logo watermark, "IDLE" pill, misaligned right column.
-
-## Stats system (radar + 6 bars, with tooltips)
-
-One unified card:
+## Files touched
 
 ```text
-STAT RADAR                      tap a stat for details
-   [hex radar SVG, 6 axes]
-ATT ████████░░ 78   PAC ███████░░░ 65
-STA █████████░ 82   ENG ██████░░░░ 60
-DIS ████████░░ 74   IMM ███████░░░ 68
+NEW   src/lib/auth-boot.ts
+NEW   src/lib/app-handoff.ts
+EDIT  src/lib/auth.tsx
+EDIT  src/components/intro/IntroSplash.tsx
+EDIT  src/routes/__root.tsx           (preloads + boot provider)
+EDIT  src/routes/_tabs.tsx            (guard uses authBoot)
+EDIT  src/routes/login.tsx            (redirect search param + deep link replay)
+EDIT  src/routes/invite.$code.tsx     (cinematic preview when unauthed)
+EDIT  src/routes/join.$slug.tsx       (premium public preview + CTA)
+EDIT  src/routes/session.$slug.tsx    (premium public preview + CTA)
+EDIT  src/hooks/use-pwa-install.ts    (expose app‑handoff hint)
 ```
 
-- Each bar is a `<button>` opening the existing `StatInfoSheet` with `tip` + `how` from `getAthleteStats`.
-- Add a small `(i)` icon next to the label for affordance.
-- Strings unified: ATT=Attack, PAC=Pace, STA=Stamina, ENG=Engagement, DIS=Discipline, IMM=Impact. Tooltip copy already returned by server fn — extend `tip` to include 1 line "How to improve" derived from the same reasons table.
-- Color logic: bar fill = emerald→gold gradient based on value (<40 mist, 40–70 emerald, 70+ gold). Consistent across radar dots.
+No DB migration. No new packages. All TanStack Start + Supabase client + Framer Motion already in‑project.
 
-## AI Insights (shorter, sportier)
+## Acceptance checks
 
-In `src/lib/player-insights.functions.ts`, tighten the prompt:
-
-```text
-You are an elite athletics coach. In ≤ 35 words total, write:
-- 1 archetype line (e.g. "Tempo Setter")
-- 1 strength line referencing the user's top 2 stats
-- 1 actionable next-step line
-Tone: confident, warm, sporty. No emojis. No fluff.
-```
-
-Render as 3 stacked one-liners in the hero card subtitle area (replacing PersonalMotivation here; PersonalMotivation moves down to the Weekly Momentum section to avoid duplication).
-
-## Unified Achievements (ONE section, no duplicates)
-
-- Delete the `<MvpHistorySection>` achievement grid (it duplicates badges).
-- Keep `<AchievementBadges>` as the single source, upgraded:
-  - Locked: greyscale icon + progress ring (have/need)
-  - Unlocked: tier color (bronze/silver/gold) + subtle glow
-  - Tap → modal sheet (reuse `StatInfoSheet` pattern) showing: title, "How to unlock", XP reward, current progress
-- Reward XP per tier added to `AthleteAchievement` in `src/lib/athlete-stats.functions.ts` (bronze 25, silver 75, gold 200 — no DB change, derived).
-
-## Heatmap & Progression chart
-
-- Move into ONE "Activity" section card (heatmap above, chart below, shared header).
-- Standardize axis labels (week labels become short `Mon W23` style; days become S M T W T F S).
-- Glow color = emerald to match Activity accent.
-
-## Community Builder
-
-Simplify `src/components/profile/...` (current builder section is inline in route): three rows only — Referrals count, Share Streak, Latest link with single "Copy" button. Remove the breakdown chart from this section; surface it inside the Activity section if needed.
-
-## Weekly Momentum
-
-Single card containing:
-- AI plan (sport + deen missions, checkable)
-- Weekly progress bar (done/total)
-- PersonalMotivation strip
-Drop the duplicate "AI plan card" rendered separately.
-
-## XP Activity feed
-
-- Group by day (`Today`, `Yesterday`, `Mon Dec 9`).
-- Each row: icon · label · `+N XP` (gold) · time-ago.
-- Animated count-up on new realtime XP (reuse `<XpFlyUpLayer>`).
-- Filter chips kept (All / Attendance / Hosting / MVP / Prayer / Plan).
-
-## Companion section
-
-Trim `<ReminderCompanionCard>` props/layout: one toggle row (Reminders on/off) + one inline time + timezone chip. Remove redundant copy.
-
-## Bottom links (Rewards / Match history / Gallery / Membership)
-
-Replace ad-hoc list with the standard `<ProfileSection>` containing four uniform rows: icon · title · subtitle · chevron, same hover/active state as the rest of the page.
-
-## Realtime wiring (already partly in place — extend)
-
-Existing channel subscribes to `xp_events` + `session_participants`. Extend to invalidate:
-- `community-builder-*` keys
-- `ai-plan`, `plan-completions`
-- `mvp-history`
-- Notifications unread
-
-No DB migrations required — all signals already exist.
-
-## Section order (final)
-
-```text
-1. Header (logo · name · 🔔 · ☪ · ⚙)
-2. Hero card (avatar · ID · level · rank · live · XP bar · streak/wins/consistency)
-3. AI Insights (3 one-liners, inside hero subtitle slot)
-4. Stats (radar + 6 tappable bars + tier strip)
-5. Achievements (unified grid, tap = modal)
-6. Activity (heatmap + XP chart, one card)
-7. Weekly Momentum (AI plan + progress + motivation)
-8. XP Activity feed (grouped, filterable)
-9. Community Builder (referrals · streak · copy link)
-10. Companion (reminders · time · timezone)
-11. Quick links (Rewards · History · Gallery · Membership)
-12. Sign out
-```
-
-## Files changed
-
-```text
-src/styles.css                                 (+ profile tokens)
-src/components/profile/ProfileSection.tsx      (new — shared wrapper)
-src/components/profile/HeroIdentityCard.tsx    (new — merged hero)
-src/components/profile/StatsPanel.tsx          (new — radar + tappable bars)
-src/components/profile/AchievementBadges.tsx   (upgrade: modal + XP reward + progress)
-src/components/profile/StatInfoSheet.tsx       (reused for achievements modal)
-src/components/profile/PlayerCard.tsx          (slimmed to tier strip OR removed)
-src/components/profile/ReminderCompanionCard.tsx (trim layout)
-src/lib/athlete-stats.functions.ts             (+ xpReward per achievement, + howToImprove per stat)
-src/lib/player-insights.functions.ts           (prompt tightened to ≤35 words / 3 lines)
-src/routes/_tabs.profile.tsx                   (full restructure to section order above)
-```
-
-No DB migrations. No backend schema changes. No new dependencies.
-
-## Out of scope
-
-- Onboarding, chat, clubs, sessions tabs
-- New stat formulas (existing ATT/PAC/STA/ENG/DIS/IMM math kept)
-- Auth, payments, notifications backend
+- Cold open with a valid session: splash ≤ 2s, lands on `/` with content, never the skeleton flash.
+- Cold open with no session: splash ≤ 2s, routes to `/login` directly (not skeleton).
+- Cold open with broken/expired refresh token: splash 2s timeout fires, lands on `/login`.
+- WhatsApp tap on `/invite/<code>` while signed out → cinematic preview card visible immediately → sign in → lands on the session (not `/`).
+- WhatsApp tap on `/session/<slug>` on a phone with the PWA installed → "Open in ILWIR app" pill appears; on Android it deep‑links into the standalone app; on iOS the Universal Link routes once AASA fingerprints are real.
+- Install sheet still respects cooldown/dismiss/max‑reminders from existing `pwa_install_config`.

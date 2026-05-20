@@ -124,8 +124,7 @@ function InviteReader() {
     if (state.phase !== "ready" || !parsed) return;
     if (authLoading) return;
     if (!user) {
-      // Park intent and route to login. After auth, the next mount of
-      // this route will see `user` populated and redeem automatically.
+      // Park intent (belt + suspenders alongside the explicit ?redirect= param).
       stashDeepLink({
         kind: "invite",
         token: raw,
@@ -158,23 +157,104 @@ function InviteReader() {
     return <Navigate to="/sessions/$sessionId" params={{ sessionId: state.sessionId }} />;
   }
 
+  // Cinematic preview when ready-but-unauthed: full session card + CTA.
+  if (state.phase === "needs-auth" || (state.phase === "ready" && !authLoading && !user)) {
+    const title = previewQuery.data?.status === "ok" ? previewQuery.data.session?.title : null;
+    const venue = previewQuery.data?.status === "ok" ? previewQuery.data.session?.venueName : null;
+    const startAt = previewQuery.data?.status === "ok" ? previewQuery.data.session?.startAt : null;
+    const when = startAt ? new Date(startAt) : null;
+    const whenLabel = when
+      ? when.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+      : null;
+    return (
+      <div className="relative min-h-dvh overflow-hidden bg-background">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(55% 45% at 50% 0%, oklch(0.55 0.16 160 / 0.35), transparent 70%), radial-gradient(60% 50% at 80% 110%, oklch(0.55 0.10 82 / 0.18), transparent 70%)",
+          }}
+        />
+        <div className="relative z-10 mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-[max(env(safe-area-inset-bottom),24px)] pt-12">
+          <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-emerald-glow">
+            {APP_BRAND} · You're invited
+          </p>
+          <h1 className="mt-3 font-display text-3xl font-bold leading-tight text-pearl">
+            {title ?? "A premium session is waiting"}
+          </h1>
+
+          <div className="mt-6 overflow-hidden rounded-3xl border border-emerald-core/20 bg-card/60 p-5 shadow-2xl backdrop-blur-xl">
+            <div className="flex items-start gap-3">
+              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-emerald shadow-emerald-soft">
+                <Sparkles className="h-5 w-5 text-primary-foreground" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] uppercase tracking-[0.25em] text-mist">Session</p>
+                <p className="mt-1 truncate font-display text-base font-bold text-pearl">
+                  {title ?? "Loading session details…"}
+                </p>
+              </div>
+            </div>
+            {venue && (
+              <div className="mt-4 flex items-center gap-2 text-sm text-pearl/85">
+                <span className="text-[10px] uppercase tracking-[0.25em] text-mist">Venue</span>
+                <span className="truncate">{venue}</span>
+              </div>
+            )}
+            {whenLabel && (
+              <div className="mt-2 flex items-center gap-2 text-sm text-pearl/85">
+                <span className="text-[10px] uppercase tracking-[0.25em] text-mist">When</span>
+                <span>{whenLabel}</span>
+              </div>
+            )}
+            <div className="mt-4 flex items-center gap-2 rounded-2xl border border-emerald-core/20 bg-emerald-core/5 px-3 py-2 text-[11px] text-emerald-glow">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Premium signed invite · verified
+            </div>
+          </div>
+
+          <div className="mt-auto pt-8">
+            <p className="text-center text-[11px] text-mist">
+              Sign in to instantly join. Your invite stays attached.
+            </p>
+            <button
+              onClick={() =>
+                navigate({ to: "/login", search: { redirect: `/invite/${raw}` } as never })
+              }
+              className="mt-3 block w-full rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow py-3.5 font-display text-xs font-bold uppercase tracking-[0.25em] text-background shadow-emerald-soft"
+            >
+              Sign in to join
+            </button>
+            <Link
+              to="/"
+              className="mt-3 block text-center text-[10px] uppercase tracking-[0.3em] text-mist hover:text-pearl"
+            >
+              Browse ILWIR first
+            </Link>
+            <p className="mt-6 text-center text-[10px] uppercase tracking-[0.25em] text-mist">
+              Code · {raw.toUpperCase()}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const title =
     state.phase === "invalid" || state.phase === "error" ? "Invite unavailable" :
-    state.phase === "needs-auth" ? "Sign in to accept" :
     state.phase === "ready" && state.sessionTitle ? state.sessionTitle :
     "Opening your invite";
 
   const subtitle =
     state.phase === "invalid" ? state.reason :
     state.phase === "error" ? state.message :
-    state.phase === "needs-auth" ? "Your invite is ready and will open automatically after you sign in." :
     state.phase === "ready" && state.venue ? state.venue :
     "Verifying premium signature…";
 
   const Icon =
     state.phase === "invalid" || state.phase === "error" ? ShieldAlert :
     state.phase === "ready" ? Sparkles :
-    state.phase === "needs-auth" ? ShieldCheck :
     Loader2;
 
   const spinning =
@@ -197,14 +277,6 @@ function InviteReader() {
           />
         </div>
         <p className="mt-4 text-sm text-mist">{subtitle}</p>
-        {state.phase === "needs-auth" && (
-          <button
-            onClick={() => navigate({ to: "/login" })}
-            className="mt-6 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"
-          >
-            Continue to sign in
-          </button>
-        )}
         {(state.phase === "invalid" || state.phase === "error") && (
           <Link
             to="/"

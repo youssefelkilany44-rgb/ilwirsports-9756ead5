@@ -4,17 +4,23 @@ import { AppShell } from "@/components/layout/AppShell";
 import { PageTransition } from "@/components/ui/page-transition";
 import { FullPageLoader } from "@/components/ui/loading";
 import { supabase } from "@/integrations/supabase/client";
+import { authBoot } from "@/lib/auth-boot";
 import { useGeoStore } from "@/lib/geo";
 
 export const Route = createFileRoute("/_tabs")({
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
-      throw redirect({ to: "/login" });
+    // Wait for the auth boot module (hard 2s timeout inside) so we never
+    // bounce a signed-in user whose session is still hydrating, and never
+    // stall a signed-out user on a skeleton.
+    await authBoot.ready();
+    const { user, optimisticUser } = authBoot.getState();
+    // Optimistic path: snapshot says "was signed in" → let the route render.
+    // The soft auth-lapse listener will catch a true 401 and redirect.
+    if (!user && !optimisticUser) {
+      throw redirect({ to: "/login", search: { redirect: location.href } as never });
     }
-    // Enforce email verification before granting app access.
-    if (!data.session.user.email_confirmed_at) {
+    if (user && !user.email_confirmed_at) {
       await supabase.auth.signOut();
       throw redirect({ to: "/login" });
     }
