@@ -6,6 +6,7 @@
  * Authenticated visitors are redirected to the canonical /sessions/<id>.
  */
 import { createFileRoute, Navigate, Link } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Compass } from "lucide-react";
@@ -13,6 +14,8 @@ import { previewSessionBySlug } from "@/lib/slug.functions";
 import { APP_BRAND, APP_ORIGIN, shareUrl } from "@/lib/routes";
 import { useAuth } from "@/lib/auth";
 import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview";
+import { stashDeepLink } from "@/lib/deferred-deeplink";
+import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/session/$slug")({
   head: ({ params }) => {
