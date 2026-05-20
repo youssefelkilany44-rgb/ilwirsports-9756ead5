@@ -57,7 +57,9 @@ export const Route = createFileRoute("/_tabs/")({
     meta: [
       { title: "ILWIR Sports — No Ego. Just ILWIR." },
       { name: "description", content: "Premium Islamic sports super-app: sessions, clubs, tournaments, deen, brotherhood, commerce." },
+      { property: "og:url", content: "https://ilwirsports.app/" },
     ],
+    links: [{ rel: "canonical", href: "https://ilwirsports.app/" }],
   }),
   component: () => (<FeatureGate feature="home"><HomeRoute /></FeatureGate>),
 });
