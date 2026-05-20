@@ -39,8 +39,10 @@ import {
   Banknote,
   Check,
   Zap,
+  Settings2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getSportSchema } from "@/lib/sport-settings";
 
 // ---------------------------------------------------------------------------
 // Types
