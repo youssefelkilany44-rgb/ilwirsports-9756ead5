@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 export type SponsorDTO = {
   id: string;
@@ -13,12 +13,14 @@ export type SponsorDTO = {
   sort_order: number;
 };
 
-/** Active + homepage-visible sponsors, ordered for display in the SponsorDock. */
+/**
+ * Active + homepage-visible sponsors, ordered for display in the SponsorDock.
+ * Public marketing data — no auth required, served via the admin client so
+ * the home page renders for guests and during SSR without a 401.
+ */
 export const listVisibleSponsors = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<SponsorDTO[]> => {
-    const { supabase } = context as any;
-    const { data, error } = await supabase
+  .handler(async (): Promise<SponsorDTO[]> => {
+    const { data, error } = await supabaseAdmin
       .from("sponsors")
       .select("id,name,tagline,description,logo_url,website,tier,glow_color,sort_order")
       .eq("active", true)
@@ -26,6 +28,9 @@ export const listVisibleSponsors = createServerFn({ method: "GET" })
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false })
       .limit(24);
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("listVisibleSponsors:", error.message);
+      return [];
+    }
     return (data ?? []) as SponsorDTO[];
   });
