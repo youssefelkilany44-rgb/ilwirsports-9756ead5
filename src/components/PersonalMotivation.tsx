@@ -165,7 +165,7 @@ export function PersonalMotivation({
           onKeyDown={handleRerollKey}
           disabled={showSkeleton || isFetching || routing}
           aria-label="Re-roll motivational line"
-          aria-busy={isFetching || undefined}
+          aria-busy={(mounted && isFetching) || undefined}
           title="Generate a new AI motivational line"
           className={cn(
             "relative z-20 ml-1 inline-flex h-9 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border border-border/70 bg-onyx/60 px-2.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition",
