@@ -323,6 +323,7 @@ export function VenuePickerSheet({
   });
   const aiSuggestions: AiVenueSuggestion[] = aiData?.suggestions ?? [];
   const [resolvingAi, setResolvingAi] = useState<string | null>(null);
+  const [pinPrefillName, setPinPrefillName] = useState<string>("");
 
   async function pickAiSuggestion(s: AiVenueSuggestion) {
     setResolvingAi(s.name);
