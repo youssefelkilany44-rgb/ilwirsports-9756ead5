@@ -31,9 +31,12 @@ beforeAll(() => {
  *  reading the trailing CREATE; if a policy is dropped and never recreated
  *  the corresponding assertion fails — which is the desired signal). */
 function profilesPolicies(): string[] {
+  // `[^;]` so the match cannot cross statement boundaries into adjacent
+  // CREATE FUNCTION / DROP TRIGGER blocks (which can also mention
+  // `ON public.profiles`).
   return [
     ...allSql.matchAll(
-      /CREATE\s+POLICY[\s\S]*?ON\s+public\.profiles(?!_)[\s\S]*?;/gi,
+      /CREATE\s+POLICY[^;]+ON\s+public\.profiles\b(?!_)[^;]*;/gi,
     ),
   ].map((m) => m[0]);
 }
