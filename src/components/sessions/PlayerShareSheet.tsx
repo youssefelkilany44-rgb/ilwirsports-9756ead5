@@ -48,9 +48,14 @@ type SessionLite = {
   end_at?: string | null;
   status?: string | null;
   capacity?: number | null;
+  /** Visibility drives canonical URL shape (public → join, else invite). */
+  visibility?: "public" | "private" | "club" | "unlisted" | null;
+  /** Short signed invite code for non-public sessions. */
+  inviteCode?: string | null;
   sports?: { name?: string | null } | null;
   host?: { display_name?: string | null } | null;
 };
+
 
 type Props = {
   open: boolean;
