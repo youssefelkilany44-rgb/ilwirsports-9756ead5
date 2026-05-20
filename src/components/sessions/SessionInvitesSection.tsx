@@ -373,7 +373,7 @@ export function SessionInvitesSection({
   }
 
   function inviteUrl(token?: string | null) {
-    return token ? `${linkOrigin}/sessions/${sessionId}?invite=${token}` : "";
+    return token ? buildSessionInviteShareUrl(token) : "";
   }
 
   function flashPulse(id: string) {
