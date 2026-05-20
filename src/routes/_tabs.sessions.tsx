@@ -173,6 +173,7 @@ function SessionsPage() {
   const { skill, gender, visibility, radiusKm, sortMode, barakah, liveOnly } = filters;
   const setGender = (v: SessionsFilterValues["gender"]) => setFilters((p) => ({ ...p, gender: v }));
   const activeAdvanced = activeFilterCount(filters);
+  const qc = useQueryClient();
 
   useEffect(() => {
     if (geo.status === "idle") geo.request();
