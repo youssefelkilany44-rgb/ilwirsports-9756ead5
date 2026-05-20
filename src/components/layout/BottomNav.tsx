@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { markTabSwitchStart } from "@/lib/perf";
 import { transitions, tapStrong } from "@/lib/motion";
 import { useFeatureFlags, type FeatureKey } from "@/lib/feature-flags";
+import { navLog } from "@/lib/nav-log";
 
 type Tab = {
   to: string;
