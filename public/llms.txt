@@ -1,0 +1,18 @@
+# ILWIR Sports
+
+> Premium Islamic sports super-app: sessions, clubs, tournaments, deen, brotherhood, and commerce. No Ego. Just ILWIR.
+
+ILWIR Sports connects Muslim athletes and communities through live sessions, clubs, tournaments, and a values-aligned store. The platform blends sport with deen — prayer-aware scheduling, brotherhood, and a calm, energetic mainstream-app experience.
+
+## Pages
+
+- [Home](/): Overview of ILWIR Sports and entry into the app.
+- [Sessions](/sessions): Browse and join nearby sports sessions.
+- [Clubs](/clubs): Discover and follow clubs.
+- [Deen](/deen): Prayer times, qibla, and faith-aligned content.
+- [Store](/store): Athletic apparel and gear aligned with ILWIR values.
+- [Host](/host): Information for session and club hosts.
+
+## Optional
+
+- [Login](/login): Sign in to the app.
