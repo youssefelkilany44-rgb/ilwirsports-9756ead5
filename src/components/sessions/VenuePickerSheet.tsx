@@ -368,6 +368,7 @@ export function VenuePickerSheet({
         // of the text-only manual form. That way "auto pinpoint" still
         // gives them a map to confirm the spot in one tap.
         toast.message("Drop a pin to confirm this spot");
+        setPinPrefillName(s.name);
         setPinMode(true);
       }
     } catch (e: any) {
