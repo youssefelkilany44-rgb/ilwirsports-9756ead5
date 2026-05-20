@@ -148,6 +148,8 @@ type Config = {
   enabled: boolean;
   cooldown_days: number;
   min_sessions: number;
+  max_reminders: number;
+  reminder_interval_hours: number;
   title: string;
   subtitle: string;
 };
@@ -156,6 +158,8 @@ const DEFAULT_CFG: Config = {
   enabled: true,
   cooldown_days: 7,
   min_sessions: 2,
+  max_reminders: 3,
+  reminder_interval_hours: 24,
   title: "Install ILWIR SPORTS",
   subtitle: "Faster, full-screen, real app experience.",
 };
