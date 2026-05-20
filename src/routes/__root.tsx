@@ -273,6 +273,7 @@ function RootComponent() {
         <LegalConsentGate />
         <BarakahAmbience />
         <PwaInstallSheet />
+        <PwaUnsupportedSheet />
         </RegionProvider>
       </FeatureFlagsProvider>
     </QueryClientProvider>
