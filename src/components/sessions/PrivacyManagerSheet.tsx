@@ -93,7 +93,7 @@ export function PrivacyManagerSheet({
   }
 
   async function copyExisting(token: string) {
-    const url = `${linkOrigin}/sessions/${sessionId}?invite=${token}`;
+    const url = buildSessionInviteShareUrl(token);
     try {
       await navigator.clipboard.writeText(url);
       toast.success("Link copied");
