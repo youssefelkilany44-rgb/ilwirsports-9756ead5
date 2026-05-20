@@ -189,9 +189,24 @@ export function PlayerShareSheet({
   const captionFn = useServerFn(generatePlayerShareCaption);
   const recordFn = useServerFn(recordPlayerShare);
   const statsFn = useServerFn(getCommunityBuilderStats);
+  const ensureInviteFn = useServerFn(getSessionShareInvite);
 
   const capacity = session.capacity ?? 0;
   const spotsLeft = Math.max(0, capacity - joinedCount);
+
+  // Gated sessions (private / club / unlisted) require an invite TOKEN
+  // in the canonical `/invite/<TOKEN>` URL. Fetch (or, for the host,
+  // mint) it server-side so we never fall back to `/sessions/<uuid>`.
+  const isGated =
+    session.visibility != null && session.visibility !== "public";
+  const inviteQ = useQuery({
+    enabled: open && isGated,
+    queryKey: ["share-invite-token", session.id],
+    queryFn: () => ensureInviteFn({ data: { session_id: session.id } }),
+    staleTime: 60 * 60 * 1000,
+  });
+  const resolvedInviteCode =
+    session.inviteCode ?? inviteQ.data?.token ?? null;
 
   // AI caption (re-fetch on mood change)
   const captionQ = useQuery({
@@ -219,9 +234,9 @@ export function PlayerShareSheet({
         id: session.id,
         slug: session.slug ?? null,
         visibility: session.visibility ?? null,
-        inviteCode: session.inviteCode ?? null,
+        inviteCode: resolvedInviteCode,
       }),
-    [session.id, session.slug, session.visibility, session.inviteCode],
+    [session.id, session.slug, session.visibility, resolvedInviteCode],
   );
 
   const whatsappText = useMemo(() => {
