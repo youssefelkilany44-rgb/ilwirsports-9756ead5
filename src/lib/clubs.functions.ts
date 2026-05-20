@@ -1,6 +1,34 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+/**
+ * Unauthenticated public preview for a club. Returns name, description, logo
+ * and member count — enough to build dynamic head metadata and JSON-LD for
+ * SEO crawlers. Used by the club detail route's loader.
+ */
+export const getClubPublicPreview = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const { data: row } = await supabaseAdmin
+      .from("clubs")
+      .select("id, name, slug, description, logo_url, region, member_count")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!row) return { found: false as const };
+    return {
+      found: true as const,
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      description: row.description,
+      logoUrl: row.logo_url,
+      region: row.region,
+      memberCount: row.member_count,
+    };
+  });
+
 
 const slugRe = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$/;
 

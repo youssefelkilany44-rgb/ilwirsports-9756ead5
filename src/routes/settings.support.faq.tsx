@@ -3,16 +3,6 @@ import { ArrowLeft, ChevronDown, HelpCircle, Mail } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
-export const Route = createFileRoute("/settings/support/faq")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
-  head: () => ({ meta: [{ title: "Help & FAQ · ILWIR" }] }),
-  component: FaqPage,
-});
-
 const FAQ: Array<{ q: string; a: string }> = [
   {
     q: "What is ILWIR?",
@@ -47,6 +37,33 @@ const FAQ: Array<{ q: string; a: string }> = [
     a: "Email support@ilwirsports.app and we'll respond within two business days.",
   },
 ];
+
+export const Route = createFileRoute("/settings/support/faq")({
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/login" });
+  },
+  head: () => ({
+    meta: [{ title: "Help & FAQ · ILWIR" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: FAQ.map((item) => ({
+            "@type": "Question",
+            name: item.q,
+            acceptedAnswer: { "@type": "Answer", text: item.a },
+          })),
+        }),
+      },
+    ],
+  }),
+  component: FaqPage,
+});
+
 
 function FaqPage() {
   const [open, setOpen] = useState<number | null>(0);

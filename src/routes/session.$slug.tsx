@@ -41,6 +41,26 @@ export const Route = createFileRoute("/session/$slug")({
     const ogImage = `${APP_ORIGIN}/api/public/og/session-slug/${params.slug}`;
     const canonical = shareUrl.session(params.slug);
     const p = loaderData?.preview ?? null;
+    // Build content-specific title + description from loader data.
+    const fmtDate = (iso?: string) => {
+      if (!iso) return "";
+      try {
+        return new Date(iso).toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "short",
+        });
+      } catch {
+        return "";
+      }
+    };
+    const titleCore = p
+      ? [p.sportName, p.venueName, fmtDate(p.startAt)].filter(Boolean).join(" · ")
+      : "Session";
+    const title = `${titleCore} — ${APP_BRAND}`.slice(0, 60);
+    const descCore = p
+      ? (p.description?.slice(0, 155) ??
+          `Join ${p.sportName ?? "this session"}${p.venueName ? ` at ${p.venueName}` : ""}${p.hostName ? ` · hosted by ${p.hostName}` : ""}. No Ego. Just ILWIR.`)
+      : "Join this ILWIR session. Premium, prayer-aware, no ego.";
     const scripts = p
       ? [
           {
@@ -68,24 +88,25 @@ export const Route = createFileRoute("/session/$slug")({
       : undefined;
     return {
       meta: [
-        { title: `Session — ${APP_BRAND}` },
-        { name: "description", content: "Join this ILWIR session. Premium, prayer-aware, no ego." },
-        { property: "og:title", content: `Session on ${APP_BRAND}` },
-        { property: "og:description", content: "Join this ILWIR session. No Ego. Just ILWIR." },
+        { title },
+        { name: "description", content: descCore },
+        { property: "og:title", content: titleCore },
+        { property: "og:description", content: descCore },
         { property: "og:url", content: canonical },
         { property: "og:image", content: ogImage },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: `Session on ${APP_BRAND}` },
-        { name: "twitter:description", content: "Join this ILWIR session." },
+        { name: "twitter:title", content: titleCore },
+        { name: "twitter:description", content: descCore },
         { name: "twitter:image", content: ogImage },
       ],
       links: [{ rel: "canonical", href: canonical }],
       ...(scripts ? { scripts } : {}),
     };
   },
+
   component: SessionSlugPage,
 });
 
