@@ -60,6 +60,7 @@ import { Route as GalleryAlbumIdRouteImport } from './routes/gallery_.$albumId'
 import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
+import { Route as ClubClubIdRouteImport } from './routes/club.$clubId'
 import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AdminSupportRouteImport } from './routes/admin.support'
@@ -398,6 +399,11 @@ const ClubsNewRoute = ClubsNewRouteImport.update({
 const ClubsClubIdRoute = ClubsClubIdRouteImport.update({
   id: '/clubs/$clubId',
   path: '/clubs/$clubId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClubClubIdRoute = ClubClubIdRouteImport.update({
+  id: '/club/$clubId',
+  path: '/club/$clubId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CheckoutSuccessRoute = CheckoutSuccessRouteImport.update({
@@ -907,6 +913,7 @@ export interface FileRoutesByFullPath {
   '/admin/support': typeof AdminSupportRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/success': typeof CheckoutSuccessRoute
+  '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
@@ -1042,6 +1049,7 @@ export interface FileRoutesByTo {
   '/admin/support': typeof AdminSupportRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/success': typeof CheckoutSuccessRoute
+  '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
@@ -1180,6 +1188,7 @@ export interface FileRoutesById {
   '/admin/support': typeof AdminSupportRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/success': typeof CheckoutSuccessRoute
+  '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
@@ -1320,6 +1329,7 @@ export interface FileRouteTypes {
     | '/admin/support'
     | '/auth/callback'
     | '/checkout/success'
+    | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/email/unsubscribe'
@@ -1455,6 +1465,7 @@ export interface FileRouteTypes {
     | '/admin/support'
     | '/auth/callback'
     | '/checkout/success'
+    | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/email/unsubscribe'
@@ -1592,6 +1603,7 @@ export interface FileRouteTypes {
     | '/admin/support'
     | '/auth/callback'
     | '/checkout/success'
+    | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/email/unsubscribe'
@@ -1699,6 +1711,7 @@ export interface RootRouteChildren {
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  ClubClubIdRoute: typeof ClubClubIdRoute
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
@@ -2097,6 +2110,13 @@ declare module '@tanstack/react-router' {
       path: '/clubs/$clubId'
       fullPath: '/clubs/$clubId'
       preLoaderRoute: typeof ClubsClubIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/club/$clubId': {
+      id: '/club/$clubId'
+      path: '/club/$clubId'
+      fullPath: '/club/$clubId'
+      preLoaderRoute: typeof ClubClubIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/checkout/success': {
@@ -2992,6 +3012,7 @@ const rootRouteChildren: RootRouteChildren = {
     DotwellKnownAppleAppSiteAssociationRoute,
   DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  ClubClubIdRoute: ClubClubIdRoute,
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
