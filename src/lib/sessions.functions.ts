@@ -498,6 +498,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       if (!(session as any).slug) {
         try {
           const { uniqueSlugFrom } = await import("@/lib/slug");
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const titleSeed =
             (session as any).title?.toString().trim() || "session";
           const exists = async (candidate: string): Promise<boolean> => {
