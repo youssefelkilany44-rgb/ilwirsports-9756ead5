@@ -1,5 +1,4 @@
 import { createFileRoute, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
-import { AnimatePresence } from "framer-motion";
 import { useEffect } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageTransition } from "@/components/ui/page-transition";
@@ -67,13 +66,15 @@ function TabsLayout() {
       .catch(() => {});
   }, []);
 
+  // NOTE: no AnimatePresence + no mode="wait". The previous setup blocked the
+  // incoming tab on the outgoing tab's exit animation, which is the single
+  // biggest source of "tab switching feels laggy". Keeping a keyed fade-in
+  // gives a subtle polish without ever delaying the new content paint.
   return (
     <AppShell>
-      <AnimatePresence mode="wait" initial={false}>
-        <PageTransition key={pathname}>
-          <Outlet />
-        </PageTransition>
-      </AnimatePresence>
+      <PageTransition key={pathname}>
+        <Outlet />
+      </PageTransition>
     </AppShell>
   );
 }
