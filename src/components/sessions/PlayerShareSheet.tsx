@@ -239,10 +239,20 @@ export function PlayerShareSheet({
     [session.id, session.slug, session.visibility, resolvedInviteCode],
   );
 
+  // Enrich `session` with the resolved invite code so every downstream
+  // URL builder (deep link, poster QR, WhatsApp body) emits the canonical
+  // `/invite/<TOKEN>` shape for gated sessions.
+  const sessionWithInvite = useMemo<SessionLite>(
+    () => ({ ...session, inviteCode: resolvedInviteCode }),
+    [session, resolvedInviteCode],
+  );
+
   const whatsappText = useMemo(() => {
-    const link = tokenRef.current ? buildDeepLink(session, tokenRef.current) : fallbackLink;
+    const link = tokenRef.current
+      ? buildDeepLink(sessionWithInvite, tokenRef.current)
+      : fallbackLink;
     return `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${link}`;
-  }, [captionQ.data?.line, fallbackLink, mood, session]);
+  }, [captionQ.data?.line, fallbackLink, mood, sessionWithInvite]);
 
   // Builder stats
   const statsQ = useQuery({
