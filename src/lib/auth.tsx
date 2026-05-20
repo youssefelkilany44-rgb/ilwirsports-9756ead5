@@ -60,7 +60,7 @@ export function useAuth() {
   return {
     session,
     user,
-    loading: !snapshot.ready,
+    loading: !snapshot.ready && !watchdogReady,
     isAuthenticated: !!user || optimisticAuthenticated,
     isConfirmedAuthenticated: !!user,
     signOut: () => supabase.auth.signOut(),
