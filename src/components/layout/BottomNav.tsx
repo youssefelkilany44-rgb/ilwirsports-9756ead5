@@ -1,9 +1,8 @@
-import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, Calendar, MessageCircle, Shield, BookOpen, ShoppingBag, User } from "lucide-react";
 import { motion, LayoutGroup } from "framer-motion";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { usePrefetchTabs } from "@/lib/prefetch";
 import { markTabSwitchStart } from "@/lib/perf";
 import { transitions, tapStrong } from "@/lib/motion";
 import { useFeatureFlags, type FeatureKey } from "@/lib/feature-flags";
@@ -26,8 +25,6 @@ const tabs: Tab[] = [
   { to: "/profile", label: "Profile", icon: User, accent: "profile" },
 ];
 
-const TAB_PATHS = tabs.map((t) => t.to);
-
 const FEATURE_FOR_TAB: Partial<Record<Tab["accent"], FeatureKey>> = {
   home: "home",
   sessions: "sessions",
@@ -38,7 +35,6 @@ const FEATURE_FOR_TAB: Partial<Record<Tab["accent"], FeatureKey>> = {
 
 export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const router = useRouter();
   const flags = useFeatureFlags();
   // Optimistic "pending" tab: set the instant the user taps a tab so the
   // active pill / underline / color move to the destination tab *before*
@@ -54,15 +50,6 @@ export function BottomNav() {
     const t = window.setTimeout(() => setPendingTo(null), 600);
     return () => window.clearTimeout(t);
   }, [path, pendingTo]);
-
-  usePrefetchTabs(
-    tabs
-      .filter((t) => {
-        const fk = FEATURE_FOR_TAB[t.accent];
-        return (!fk || flags[fk]?.enabled) && t.to !== path;
-      })
-      .map((t) => t.to),
-  );
 
   return (
     <nav
@@ -102,12 +89,8 @@ export function BottomNav() {
               <li key={to} className="flex-1" data-tab-accent={accent}>
                 <Link
                   to={to as "/"}
-                  preload="intent"
-                  preloadDelay={0}
+                  preload={false}
                   onPointerDown={() => {
-                    // Kick the route preload off as soon as the finger lands —
-                    // navigation feels instant instead of waiting for click.
-                    router.preloadRoute({ to: to as any }).catch(() => {});
                     // Optimistically mark this tab as active so the pill
                     // moves on touch-down, before the route resolves.
                     if (!disabled && to !== path) setPendingTo(to);

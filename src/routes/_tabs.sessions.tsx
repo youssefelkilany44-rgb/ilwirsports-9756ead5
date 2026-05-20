@@ -173,6 +173,7 @@ function SessionsPage() {
   const { skill, gender, visibility, radiusKm, sortMode, barakah, liveOnly } = filters;
   const setGender = (v: SessionsFilterValues["gender"]) => setFilters((p) => ({ ...p, gender: v }));
   const activeAdvanced = activeFilterCount(filters);
+  const qc = useQueryClient();
 
   useEffect(() => {
     if (geo.status === "idle") geo.request();
@@ -253,97 +254,6 @@ function SessionsPage() {
     placeholderData: (prev) => prev,
     staleTime: 30_000,
   });
-
-  // Background-prefetch the most likely next filter combinations on idle so
-  // tapping a different fee/when/sport pill shows results instantly.
-  //
-  // Hardening:
-  //  - When deps change we ABORT any prefetch still in-flight (AbortController)
-  //    AND call qc.cancelQueries on each scheduled key so React Query stops
-  //    pushing stale data into the cache.
-  //  - Skip queries whose data is already in the cache and still fresh
-  //    (`getQueryState`) — no redundant network.
-  const qc = useQueryClient();
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const controller = new AbortController();
-    const scheduledKeys: any[] = [];
-
-    const ric: (cb: () => void) => number =
-      "requestIdleCallback" in window
-        ? (window as any).requestIdleCallback.bind(window)
-        : (cb: () => void) => window.setTimeout(cb, 250) as unknown as number;
-
-    const handle = ric(() => {
-      if (controller.signal.aborted) return;
-      const variants: Array<{ fee: typeof fee; when: typeof when }> = [];
-      const fees: Array<typeof fee> = ["any", "free", "paid"];
-      const whens: Array<typeof when> = ["any", "today", "tomorrow", "week"];
-      for (const f of fees) for (const w of whens) {
-        if (f === fee && w === when) continue;
-        variants.push({ fee: f, when: w });
-      }
-      // Cap to keep memory + bandwidth bounded.
-      for (const v of variants.slice(0, 6)) {
-        if (controller.signal.aborted) return;
-        const key = ["nearby-sessions", { sportId, fee: v.fee, when: v.when, query: debouncedQuery, radiusKm, lat: geo.lat, lng: geo.lng }];
-
-        // Dedupe: skip if a recent successful result is already cached.
-        const state = qc.getQueryState(key);
-        const FRESH_MS = 30_000;
-        if (state?.data && state.dataUpdatedAt && Date.now() - state.dataUpdatedAt < FRESH_MS) {
-          continue;
-        }
-        // Dedupe: skip if a fetch is already in flight.
-        if (state?.fetchStatus === "fetching") continue;
-
-        scheduledKeys.push(key);
-        qc.prefetchInfiniteQuery({
-          queryKey: key,
-          initialPageParam: null as string | null,
-          queryFn: ({ signal }) => {
-            // Race the React-Query signal with our own cleanup signal.
-            if (controller.signal.aborted) {
-              return Promise.reject(new DOMException("aborted", "AbortError"));
-            }
-            const onAbort = () => {
-              // Forward our cleanup to the in-flight fetch.
-              try {
-                (signal as any)?.dispatchEvent?.(new Event("abort"));
-              } catch {
-                /* noop */
-              }
-            };
-            controller.signal.addEventListener("abort", onAbort, { once: true });
-            return (fetchNearby({
-              data: {
-                lat: geo.lat,
-                lng: geo.lng,
-                radius_km: radiusKm,
-                sport_id: sportId,
-                fee: v.fee,
-                when: v.when,
-                query: debouncedQuery || null,
-                limit: 30,
-                cursor: null,
-              },
-              signal,
-            }) as any);
-          },
-        }).catch(() => {
-          /* aborted or transient — ignore */
-        });
-      }
-    });
-    return () => {
-      controller.abort();
-      if ("cancelIdleCallback" in window) (window as any).cancelIdleCallback(handle);
-      // Tell React Query to drop in-flight fetches we scheduled.
-      for (const key of scheduledKeys) {
-        qc.cancelQueries({ queryKey: key }).catch(() => {});
-      }
-    };
-  }, [sportId, fee, when, query, radiusKm, geo.lat, geo.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Grouped "my sessions" query — drives My Sessions tab.
   const fetchGrouped = useServerFn(listMySessionsGrouped);
