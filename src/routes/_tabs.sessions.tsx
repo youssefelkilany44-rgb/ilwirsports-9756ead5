@@ -42,7 +42,6 @@ import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
 import { HostingBadge } from "@/components/sessions/HostingBadge";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SessionBadgeLegend } from "@/components/sessions/SessionBadgeLegend";
-import { SessionBadgeOnboardingModal } from "@/components/sessions/SessionBadgeOnboardingModal";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -148,6 +147,7 @@ function SessionsPage() {
   //  - URL holds the shareable subset so a copied link reproduces the view
   useEffect(() => {
     savePersistedSessionsState({ filters, fee, when, query, showMap });
+    if (typeof window !== "undefined" && window.location.pathname !== "/sessions") return;
     const next: Record<string, string | undefined> = {
       ...search,
       fee: fee === "any" ? undefined : fee,
@@ -158,6 +158,12 @@ function SessionsPage() {
       visibility: filters.visibility === "any" ? undefined : filters.visibility,
     };
     Object.keys(next).forEach((k) => next[k] === undefined && delete next[k]);
+    const current = new URLSearchParams(window.location.search);
+    const currentComparable: Record<string, string> = {};
+    current.forEach((value, key) => {
+      currentComparable[key] = value;
+    });
+    if (JSON.stringify(currentComparable) === JSON.stringify(next)) return;
     void navigate({ search: next as any, replace: true, resetScroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters, fee, when, query, showMap]);
@@ -614,8 +620,6 @@ function SessionsPage() {
 
         <SessionBadgeLegend className="mt-4" />
       </section>
-
-      <SessionBadgeOnboardingModal />
 
       {/* Screen-reader announcement of result counts and loading state */}
       <p className="sr-only" role="status" aria-live="polite">
