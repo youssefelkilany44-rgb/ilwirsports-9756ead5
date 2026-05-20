@@ -55,6 +55,7 @@ import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
+import { buildGeocodeCascadeAttempts } from "@/lib/geocode-cascade";
 import { Clock, Map as MapIcon } from "lucide-react";
 
 /** Build a Google Maps link for a coordinate (and optional label). */
