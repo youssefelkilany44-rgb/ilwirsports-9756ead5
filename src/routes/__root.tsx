@@ -260,7 +260,10 @@ function RootComponent() {
           path === "/reset-password" ||
           path.startsWith("/auth");
         if (!isPublic) {
-          router.navigate({ to: "/login" });
+          router.navigate({
+            to: "/login",
+            search: { redirect: path + window.location.search } as never,
+          });
         }
         // Once we've navigated (or determined we're already on a public
         // route) the lapse has done its job — clear the flag so queries
