@@ -20,9 +20,13 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { ensureSessionShareInvite } from "@/lib/sessions.functions";
 import { buildIcs, downloadIcs } from "@/lib/ics";
 import { openWhatsAppShare } from "@/lib/external-open";
 import { tap, transitions } from "@/lib/motion";
+
 import {
   Dialog,
   DialogContent,
