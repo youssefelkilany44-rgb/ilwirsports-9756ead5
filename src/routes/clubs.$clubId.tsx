@@ -9,6 +9,7 @@ import { ClubShareSheet } from "@/components/clubs/ClubShareSheet";
 
 import {
   getClubDetail,
+  getClubPublicPreview,
   joinClub,
   leaveClub,
   postAnnouncement,
@@ -26,9 +27,56 @@ export const Route = createFileRoute("/clubs/$clubId")({
       });
     }
   },
-  head: () => ({ meta: [{ title: "Club — ILWIR" }] }),
+  loader: async ({ params }) => {
+    try {
+      const res = await getClubPublicPreview({ data: { id: params.clubId } });
+      return { preview: res.found ? res : null };
+    } catch {
+      return { preview: null };
+    }
+  },
+  head: ({ params, loaderData }) => {
+    const p = loaderData?.preview;
+    const url = `https://ilwirsports.app/clubs/${params.clubId}`;
+    const title = p ? `${p.name} — Club on ILWIR SPORTS` : "Club — ILWIR SPORTS";
+    const desc = p
+      ? (p.description?.slice(0, 155) ??
+          `${p.name}${p.region ? ` · ${p.region}` : ""} · ${p.memberCount ?? 0} members on ILWIR SPORTS.`)
+      : "A club on ILWIR SPORTS — sessions, crew, rankings, announcements.";
+    const meta = [
+      { title },
+      { name: "description", content: desc },
+      { property: "og:title", content: title },
+      { property: "og:description", content: desc },
+      { property: "og:url", content: url },
+      { property: "og:type", content: "website" },
+      ...(p?.logoUrl ? [{ property: "og:image", content: p.logoUrl }] : []),
+    ];
+    const scripts = p
+      ? [
+          {
+            type: "application/ld+json",
+            children: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "SportsOrganization",
+              name: p.name,
+              url,
+              ...(p.logoUrl ? { logo: p.logoUrl } : {}),
+              ...(p.description ? { description: p.description } : {}),
+              ...(p.region ? { areaServed: p.region } : {}),
+            }),
+          },
+        ]
+      : undefined;
+    return {
+      meta,
+      links: [{ rel: "canonical", href: url }],
+      ...(scripts ? { scripts } : {}),
+    };
+  },
   component: ClubDetailPage,
 });
+
 
 const TABS = ["Overview", "Crew", "Sessions", "Rankings", "Announcements"] as const;
 type Tab = (typeof TABS)[number];
