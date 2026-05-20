@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { getCart } from "@/lib/cart.functions";
+import { getIdentity } from "@/lib/profile.functions";
+import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { logQueryError } from "@/lib/query-logger";
 
@@ -16,18 +18,23 @@ const ric: IdleCb =
  * prefetch authed queries (like ["cart"]) until we know the user is signed in.
  */
 function useAuthReady() {
-  const [ready, setReady] = useState<{ checked: boolean; signedIn: boolean }>({
-    checked: false,
-    signedIn: false,
-  });
+  const [ready, setReady] = useState<{
+    checked: boolean;
+    signedIn: boolean;
+    userId: string | null;
+  }>({ checked: false, signedIn: false, userId: null });
   useEffect(() => {
     let cancelled = false;
     supabase.auth.getSession().then(({ data }) => {
       if (cancelled) return;
-      setReady({ checked: true, signedIn: !!data.session });
+      setReady({
+        checked: true,
+        signedIn: !!data.session,
+        userId: data.session?.user?.id ?? null,
+      });
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
-      setReady({ checked: true, signedIn: !!s });
+      setReady({ checked: true, signedIn: !!s, userId: s?.user?.id ?? null });
     });
     return () => {
       cancelled = true;
@@ -38,22 +45,25 @@ function useAuthReady() {
 }
 
 /**
- * Routes that aren't bottom tabs but are reached constantly from them.
- * Warming the chunks while the device is idle removes the "first-tap lag"
- * users feel when opening the host flow, the map, their hosting list, or
- * notifications. Safe — these are public route shells; loaders gate auth
- * themselves so prefetch never makes an authed request prematurely.
+ * Routes reached constantly from bottom tabs. Warming the chunks while the
+ * device is idle removes the "first-tap lag" users feel when opening the
+ * host flow, the map, hosting list, notifications, or the settings shell.
  */
 const SECONDARY_PRELOAD_PATHS = [
   "/sessions/new",
   "/sessions/map",
   "/sessions/mine",
   "/notifications",
+  "/settings",
+  "/settings/account",
+  "/settings/notifications",
+  "/settings/privacy",
 ] as const;
 
 /**
- * Background-prefetch the bottom-tab routes once the home tab is idle.
- * Preloads route components + loaders so swapping tabs feels instant.
+ * Background-prefetch the bottom-tab routes + warm the heaviest authed
+ * queries (cart, identity, my-sessions) once the home tab is idle, so
+ * swapping tabs feels instant on first view.
  */
 export function usePrefetchTabs(paths: string[]) {
   const router = useRouter();
@@ -64,27 +74,33 @@ export function usePrefetchTabs(paths: string[]) {
     ric(() => {
       if (cancelled) return;
       for (const to of paths) {
-        // preloadRoute pulls in the chunk + runs the loader (which warms Query cache).
         router.preloadRoute({ to: to as any }).catch(() => {});
       }
-      // Warm the heaviest secondary routes too, so the first tap on the
-      // host FAB / map / hosting list / bell never blocks on chunk fetch.
       for (const to of SECONDARY_PRELOAD_PATHS) {
         router.preloadRoute({ to: to as any }).catch(() => {});
       }
-      // Guard: only warm the cart cache once we know the user is signed in,
-      // otherwise getCart() throws 401 and pollutes the cache with errors.
       if (auth.checked && auth.signedIn) {
         qc
-          .prefetchQuery({
-            queryKey: ["cart"],
-            queryFn: () => getCart(),
-          })
+          .prefetchQuery({ queryKey: ["cart"], queryFn: () => getCart() })
           .catch((err) => logQueryError(["cart"], err, { source: "prefetch" }));
+        qc
+          .prefetchQuery({
+            queryKey: ["identity", auth.userId],
+            queryFn: () => getIdentity(),
+          })
+          .catch((err) => logQueryError(["identity"], err, { source: "prefetch" }));
+        qc
+          .prefetchQuery({
+            queryKey: ["my-sessions-grouped"],
+            queryFn: () => listMySessionsGrouped({ data: {} }),
+          })
+          .catch((err) =>
+            logQueryError(["my-sessions-grouped"], err, { source: "prefetch" }),
+          );
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [paths.join("|"), auth.checked, auth.signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [paths.join("|"), auth.checked, auth.signedIn, auth.userId]); // eslint-disable-line react-hooks/exhaustive-deps
 }
