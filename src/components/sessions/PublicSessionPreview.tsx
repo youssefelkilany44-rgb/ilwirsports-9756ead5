@@ -16,6 +16,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { APP_BRAND } from "@/lib/routes";
+import { InstalledAppBanner } from "@/components/InstalledAppBanner";
 
 export type PublicSessionPreviewData = {
   title: string;
@@ -160,6 +161,10 @@ export function PublicSessionPreview({
           >
             {kind === "join" ? "Sign in to join" : "Sign in to open"}
           </button>
+          <InstalledAppBanner
+            href={redirectPath}
+            source={kind === "join" ? "join-slug" : "session-slug"}
+          />
           <Link
             to="/"
             className="mt-3 block text-center text-[10px] uppercase tracking-[0.3em] text-mist hover:text-pearl"

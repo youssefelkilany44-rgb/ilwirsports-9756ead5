@@ -21,13 +21,20 @@ function replayDeferredDeepLink() {
 export function useAuth() {
   const initial = authBoot.getState();
   const [snapshot, setSnapshot] = useState<AuthBootState>(initial);
+  // Belt-and-suspenders: if `authBoot` itself somehow stalls (e.g. the
+  // module hot-reloaded mid-boot or `getSession` never resolves AND the
+  // internal timer was descheduled by a backgrounded tab), force a "ready"
+  // snapshot after 3s so no skeleton can ever lock the UI.
+  const [watchdogReady, setWatchdogReady] = useState(false);
 
   useEffect(() => {
-    // Subscribe first to catch the boot completion event, then ensure boot
-    // has actually been kicked off (idempotent).
     const unsub = authBoot.subscribe(setSnapshot);
     void authBoot.ready();
-    return unsub;
+    const t = window.setTimeout(() => setWatchdogReady(true), 3000);
+    return () => {
+      unsub();
+      window.clearTimeout(t);
+    };
   }, []);
 
   // Side effects tied to real auth events (sign-in/out). The boot module
@@ -53,7 +60,7 @@ export function useAuth() {
   return {
     session,
     user,
-    loading: !snapshot.ready,
+    loading: !snapshot.ready && !watchdogReady,
     isAuthenticated: !!user || optimisticAuthenticated,
     isConfirmedAuthenticated: !!user,
     signOut: () => supabase.auth.signOut(),

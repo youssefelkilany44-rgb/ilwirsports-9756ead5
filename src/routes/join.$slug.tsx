@@ -7,6 +7,7 @@
  * attribution flag for downstream analytics.
  */
 import { createFileRoute, Navigate, Link } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Compass } from "lucide-react";
@@ -14,6 +15,8 @@ import { previewSessionBySlug } from "@/lib/slug.functions";
 import { APP_BRAND, APP_ORIGIN, shareUrl } from "@/lib/routes";
 import { useAuth } from "@/lib/auth";
 import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview";
+import { stashDeepLink } from "@/lib/deferred-deeplink";
+import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/join/$slug")({
   head: ({ params }) => {
@@ -45,6 +48,10 @@ function JoinSlugPage() {
   const { user, loading: authLoading } = useAuth();
   const preview = useServerFn(previewSessionBySlug);
 
+  useEffect(() => {
+    track("deeplink.entry", { surface: "join-slug", slug });
+  }, [slug]);
+
   const q = useQuery({
     queryKey: ["join-slug-preview", slug],
     queryFn: () => preview({ data: { slug } }),
@@ -53,6 +60,7 @@ function JoinSlugPage() {
   });
 
   if (!authLoading && user && q.data?.found && q.data.id) {
+    track("deeplink.resolved", { surface: "join-slug", slug, sessionId: q.data.id });
     return (
       <Navigate
         to="/sessions/$sessionId"
@@ -60,6 +68,10 @@ function JoinSlugPage() {
         search={{ source: "join", join: slug } as never}
       />
     );
+  }
+
+  if (!authLoading && !user && q.data?.found) {
+    stashDeepLink({ kind: "join", slug, href: `/join/${slug}` });
   }
 
   if (!q.isLoading && q.data && !q.data.found) {

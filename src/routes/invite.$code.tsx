@@ -24,6 +24,7 @@ import {
 import { stashDeepLink } from "@/lib/deferred-deeplink";
 import { useAuth } from "@/lib/auth";
 import { track } from "@/lib/analytics";
+import { InstalledAppBanner } from "@/components/InstalledAppBanner";
 
 export const Route = createFileRoute("/invite/$code")({
   head: ({ params }) => {
@@ -226,6 +227,7 @@ function InviteReader() {
             >
               Sign in to join
             </button>
+            <InstalledAppBanner href={`/invite/${raw}`} source="invite" />
             <Link
               to="/"
               className="mt-3 block text-center text-[10px] uppercase tracking-[0.3em] text-mist hover:text-pearl"
