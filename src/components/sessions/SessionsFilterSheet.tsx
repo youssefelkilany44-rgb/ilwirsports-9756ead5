@@ -215,17 +215,9 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
 
           <Group label="Distance display">
             <div className="space-y-2">
-              <SegmentRow>
-                {(["auto", "km", "mi"] as DistanceUnit[]).map((u) => (
-                  <Seg
-                    key={u}
-                    active={draft.distanceUnit === u}
-                    onClick={() => setDraft({ ...draft, distanceUnit: u })}
-                  >
-                    {u === "auto" ? "Auto" : u.toUpperCase()}
-                  </Seg>
-                ))}
-              </SegmentRow>
+              <p className="text-[11px] uppercase tracking-[0.18em] text-mist/70">
+                Distances are shown in kilometers
+              </p>
               <SegmentRow>
                 {([0.1, 0.5, 1] as DistancePrecision[]).map((p) => (
                   <Seg
