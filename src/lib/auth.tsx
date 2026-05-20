@@ -3,6 +3,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { clearAuthLapse, markAuthLapse } from "@/lib/auth-lapse";
 import { consumeDeepLink } from "@/lib/deferred-deeplink";
+import { authBoot, type AuthBootState } from "@/lib/auth-boot";
 
 /**
  * On a successful sign-in, replay any stashed premium deep link (e.g.
@@ -13,46 +14,48 @@ function replayDeferredDeepLink() {
   if (typeof window === "undefined") return;
   const intent = consumeDeepLink();
   if (!intent?.href) return;
-  // Avoid loops: if we're already on the same path, do nothing.
   if (window.location.pathname + window.location.search === intent.href) return;
-  // Use a hard navigation so route loaders + head() re-evaluate cleanly.
   window.location.assign(intent.href);
 }
 
 export function useAuth() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initial = authBoot.getState();
+  const [snapshot, setSnapshot] = useState<AuthBootState>(initial);
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
-      setSession(s);
-      setUser(s?.user ?? null);
+    // Subscribe first to catch the boot completion event, then ensure boot
+    // has actually been kicked off (idempotent).
+    const unsub = authBoot.subscribe(setSnapshot);
+    void authBoot.ready();
+    return unsub;
+  }, []);
+
+  // Side effects tied to real auth events (sign-in/out). The boot module
+  // already updates session/user; we just layer lapse + deeplink replay.
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
       if (s?.user) {
         clearAuthLapse();
-        if (_event === "SIGNED_IN") {
-          // Defer to next tick so React state settles before navigation.
-          setTimeout(replayDeferredDeepLink, 0);
-        }
-      } else if (_event === "SIGNED_OUT") {
+        if (event === "SIGNED_IN") setTimeout(replayDeferredDeepLink, 0);
+      } else if (event === "SIGNED_OUT") {
         markAuthLapse();
       }
-    });
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
-      if (data.session?.user) clearAuthLapse();
-      setLoading(false);
     });
     return () => subscription.unsubscribe();
   }, []);
 
+  const user: User | null = snapshot.user;
+  const session: Session | null = snapshot.session;
+  // While the real session is still hydrating, treat the optimistic snapshot
+  // as "probably signed in" so protected UI doesn't flash a skeleton/login.
+  const optimisticAuthenticated = !!snapshot.optimisticUser && !snapshot.ready;
+
   return {
     session,
     user,
-    loading,
-    isAuthenticated: !!user,
+    loading: !snapshot.ready,
+    isAuthenticated: !!user || optimisticAuthenticated,
+    isConfirmedAuthenticated: !!user,
     signOut: () => supabase.auth.signOut(),
   };
 }
-
