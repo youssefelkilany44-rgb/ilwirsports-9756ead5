@@ -738,6 +738,63 @@ export const createSessionInvite = createServerFn({ method: "POST" })
     return inv;
   });
 
+/**
+ * Host-only: ensure a primary, non-revoked, non-expired link-mode invite
+ * exists for the session and return its plaintext token. Used by the
+ * Share Sheet so non-PUBLIC sessions (private / club / unlisted) can
+ * always emit the canonical `/invite/<TOKEN>` share URL instead of
+ * leaking `/sessions/<uuid>` as a fallback. Idempotent: reuses the most
+ * recent active token rather than minting a new one on every render.
+ */
+export const ensureSessionShareInvite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id, visibility")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (!sess) throw new Error("Session not found");
+    if (sess.host_id !== userId) {
+      throw new Error("Only the host can mint share invites");
+    }
+
+    const nowIso = new Date().toISOString();
+    const { data: existing } = await supabase
+      .from("session_invites")
+      .select("token, expires_at, revoked_at")
+      .eq("session_id", data.session_id)
+      .is("invited_user_id", null)
+      .is("revoked_at", null)
+      .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (existing?.token) return { token: existing.token as string };
+
+    const bytes = new Uint8Array(18);
+    crypto.getRandomValues(bytes);
+    const token = Buffer.from(bytes).toString("base64url");
+    const { error } = await supabase
+      .from("session_invites")
+      .insert({
+        session_id: data.session_id,
+        created_by: userId,
+        token,
+        // 30-day rolling TTL — the host can revoke from the invite vault.
+        expires_at: new Date(Date.now() + 30 * 86400_000).toISOString(),
+      });
+    if (error) throw new Error(error.message);
+    return { token };
+  });
+
+
+
 export const listSessionInvites = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { session_id: string }) =>
