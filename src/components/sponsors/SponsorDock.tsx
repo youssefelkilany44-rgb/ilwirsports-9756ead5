@@ -36,12 +36,23 @@ function SponsorDockInner({ className, label = "Powered by" }: SponsorDockProps)
   const fetchSponsors = useServerFn(listVisibleSponsors);
   const { data: sponsors } = useQuery({
     queryKey: ["sponsors-visible"],
-    queryFn: () => fetchSponsors(),
+    // Swallow auth/network errors here: the dock is decorative — never let it
+    // bubble a `Response` object up to the boundary and blank the home page.
+    queryFn: async () => {
+      try {
+        return await fetchSponsors();
+      } catch {
+        return [] as SponsorDTO[];
+      }
+    },
+    retry: false,
     staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,
   });
 
   if (!sponsors || sponsors.length === 0) return null;
+
+
 
   return (
     <PartnerWall sponsors={sponsors} className={className} label={label} />
