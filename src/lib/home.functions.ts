@@ -41,19 +41,24 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
   const request = getRequest();
   const authHeader = request?.headers?.get("authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-  if (!token) return EMPTY_FEED;
 
   const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
+    global: token ? { headers: { Authorization: `Bearer ${token}` } } : {},
     auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
   });
 
-  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
-  const userId = claimsData?.claims?.sub;
-  if (claimsError || !userId) return EMPTY_FEED;
+  // Public surfaces always render; user-scoped slots (profile, my joins,
+  // mvp count) only run when a valid token resolves to a userId.
+  let userId: string | null = null;
+  if (token) {
+    const { data: claimsData } = await supabase.auth.getClaims(token);
+    userId = claimsData?.claims?.sub ?? null;
+  }
 
   const nowIso = new Date().toISOString();
   const weekIso = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
+  const noopCount = Promise.resolve({ count: 0, error: null, data: null });
+  const noopMaybe = Promise.resolve({ data: null, error: null });
 
     // Helper: unwrap an allSettled result, returning `fallback` on rejection
     // or on Supabase's "data:null,error:non-null" shape. Logs to server for
@@ -110,16 +115,20 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
         .order("verified", { ascending: false })
         .order("members_estimate", { ascending: false })
         .limit(5),
-      supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
-      supabase
-        .from("session_participants")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", userId)
-        .in("status", ["joined", "attended"]),
-      supabase
-        .from("tournament_matches")
-        .select("id", { count: "exact", head: true })
-        .eq("mvp_user_id", userId),
+      userId ? supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle() : noopMaybe,
+      userId
+        ? supabase
+            .from("session_participants")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", userId)
+            .in("status", ["joined", "attended"])
+        : noopCount,
+      userId
+        ? supabase
+            .from("tournament_matches")
+            .select("id", { count: "exact", head: true })
+            .eq("mvp_user_id", userId)
+        : noopCount,
       supabase
         .from("tournaments")
         .select("id,name,starts_at,banner_url")
