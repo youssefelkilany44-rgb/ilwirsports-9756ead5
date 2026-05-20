@@ -544,7 +544,7 @@ function OnboardingPage() {
     // record the funnel completion (idempotent via trackOnce key).
     const { data: existing } = await supabase
       .from("profiles")
-      .select("onboarded")
+      .select("onboarded, display_name, avatar_url")
       .eq("id", userId)
       .maybeSingle();
     if (existing?.onboarded) {
@@ -578,12 +578,39 @@ function OnboardingPage() {
       }
     }
 
+    // Belt-and-braces: if the trigger missed it (e.g. legacy users predating
+    // the Google-metadata fix), fill display_name + avatar_url from auth
+    // metadata so edit-profile shows the Google name + photo on first visit.
+    const meta = (u.user?.user_metadata ?? {}) as Record<string, unknown>;
+    const metaName =
+      (typeof meta.display_name === "string" && meta.display_name) ||
+      (typeof meta.full_name === "string" && meta.full_name) ||
+      (typeof meta.name === "string" && meta.name) ||
+      null;
+    const metaAvatar =
+      (typeof meta.avatar_url === "string" && meta.avatar_url) ||
+      (typeof meta.picture === "string" && meta.picture) ||
+      null;
+    const fallbackDisplayName =
+      !existing?.display_name?.trim() && metaName ? metaName : null;
+    const fallbackAvatar =
+      !avatarUrl && !existing?.avatar_url && metaAvatar ? metaAvatar : null;
+
     // Ensure the public profile row exists before touching the private one
     // (profiles_private.id has a FK to profiles.id).
     const { error: pErr } = await supabase
       .from("profiles")
       .upsert(
-        { id: userId, onboarded: true, ...(avatarUrl ? { avatar_url: avatarUrl } : {}) },
+        {
+          id: userId,
+          onboarded: true,
+          ...(avatarUrl
+            ? { avatar_url: avatarUrl }
+            : fallbackAvatar
+              ? { avatar_url: fallbackAvatar }
+              : {}),
+          ...(fallbackDisplayName ? { display_name: fallbackDisplayName } : {}),
+        },
         { onConflict: "id" },
       );
     if (pErr) {
