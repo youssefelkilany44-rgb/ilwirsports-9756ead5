@@ -84,10 +84,17 @@ describe("every gated session emits /invite/<CODE> across share surfaces", () =>
 });
 
 describe("/invite/<code> OG + preview metadata point at canonical /invite/", () => {
-  const src = readFileSync(
+  const raw = readFileSync(
     resolve(process.cwd(), "src/routes/invite.$code.tsx"),
     "utf8",
   );
+  // Strip block comments AND line comments so doc references like
+  // "never `?invite=`" don't trigger false positives.
+  const src = raw
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .split("\n")
+    .filter((l) => !/^\s*\/\//.test(l))
+    .join("\n");
 
   it("og:url, canonical, and twitter:image are wired through shareUrl.invite()", () => {
     expect(src).toMatch(/property:\s*"og:url"[\s\S]*shareUrl\.invite\(/);
@@ -98,8 +105,6 @@ describe("/invite/<code> OG + preview metadata point at canonical /invite/", () 
 
   it("OG image route is /api/public/og/invite/<token>, never /sessions/", () => {
     expect(src).toMatch(/\/api\/public\/og\/invite\/\$\{?token/);
-    // The invite route must not advertise a session-id OG image, which
-    // would leak the UUID and break the canonical invite preview.
     expect(src).not.toMatch(/\/api\/public\/og\/session\//);
   });
 
