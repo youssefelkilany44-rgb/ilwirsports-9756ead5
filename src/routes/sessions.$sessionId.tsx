@@ -1005,6 +1005,8 @@ function SessionDetailPageInner() {
             <PlayerShareSheet
               open={playerShareOpen}
               onClose={() => setPlayerShareOpen(false)}
+
+
               session={s}
               joinedCount={joinedCount}
               player={{
