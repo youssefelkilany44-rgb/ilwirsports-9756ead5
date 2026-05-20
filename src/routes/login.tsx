@@ -428,7 +428,7 @@ function LoginPage() {
       </motion.div>
 
       <p className="relative z-10 pt-6 text-center text-[10px] uppercase tracking-[0.3em] text-mist">
-        Iman · Respect · Workrate
+        IMAN · LEADERSHIP · WORKRATE · IKHLAS · RESPECT
       </p>
     </div>
   );
