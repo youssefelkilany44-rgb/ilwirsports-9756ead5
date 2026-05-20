@@ -67,7 +67,40 @@ export const shareUrl = {
   terms: () => abs(PREMIUM_PATHS.terms),
   guidelines: () => abs(PREMIUM_PATHS.guidelines),
   root: () => APP_ORIGIN,
+  /**
+   * Canonical session URL by raw id. Used ONLY as a fallback when no
+   * slug has been claimed yet. Always returns the production origin so
+   * we never leak sandbox / preview hosts (lovableproject.com etc.).
+   */
+  sessionById: (id: string) => abs(`/sessions/${id}`),
 };
+
+/**
+ * Premium, shareable URL for a session. Always uses the canonical
+ * production origin — never `window.location.origin`. Prefers the
+ * vanity slug (e.g. `/session/friday-futsal-kl`) and falls back to the
+ * canonical `/sessions/<id>` path when no slug exists yet.
+ */
+export function buildSessionShareUrl(input: {
+  slug?: string | null;
+  id: string;
+}): string {
+  const slug = (input.slug ?? "").trim();
+  if (slug) return shareUrl.session(slug);
+  return shareUrl.sessionById(input.id);
+}
+
+/**
+ * Premium, shareable URL for a session invite TOKEN. Routes through
+ * `/invite/<TOKEN>` so the token lives in the path — never as a
+ * `?invite=` query string. The token may be either:
+ *   - a signed short code (`CODE-SIG`, see `invite-tokens.ts`), or
+ *   - a long base64url `session_invites.token`.
+ * Both are accepted by the `/invite/$code` route reader.
+ */
+export function buildSessionInviteShareUrl(token: string): string {
+  return abs(`${PREMIUM_PATHS.invite}/${token}`);
+}
 
 /**
  * Internal path builders for `<Link to>` etc. Identical to shareUrl but

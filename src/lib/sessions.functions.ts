@@ -492,6 +492,43 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       }
       if (!session) return { session: null, participants: [], host: null, error: "NOT_FOUND" };
 
+      // Lazy slug backfill — guarantees every shareable URL can render as
+      // the premium `/session/<slug>` form instead of leaking the raw UUID.
+      // Uses the admin client so it works for any viewer, not just the host.
+      if (!(session as any).slug) {
+        try {
+          const { uniqueSlugFrom } = await import("@/lib/slug");
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const titleSeed =
+            (session as any).title?.toString().trim() || "session";
+          const exists = async (candidate: string): Promise<boolean> => {
+            const { data: hit } = await supabaseAdmin
+              .from("sessions")
+              .select("id")
+              .ilike("slug", candidate)
+              .neq("id", data.id)
+              .maybeSingle();
+            return !!hit;
+          };
+          const nextSlug = await uniqueSlugFrom(titleSeed, exists);
+          const { error: upErr } = await supabaseAdmin
+            .from("sessions")
+            .update({
+              slug: nextSlug,
+              slug_updated_at: new Date().toISOString(),
+            } as never)
+            .eq("id", data.id);
+          if (!upErr) {
+            (session as any).slug = nextSlug;
+          }
+        } catch (slugErr) {
+          log("warn", "slug backfill failed", {
+            message: (slugErr as Error)?.message,
+          });
+        }
+      }
+
+
       const [{ data: parts, error: partsError }, { data: host, error: hostError }] = await Promise.all([
         supabase
           .from("session_participants")

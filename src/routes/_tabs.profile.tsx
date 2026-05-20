@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { buildSessionShareUrl } from "@/lib/routes";
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
@@ -1919,8 +1920,8 @@ function CommunityBuilderSection({
       toast.error("Share a session first to generate your invite link");
       return;
     }
-    const base = typeof window !== "undefined" ? window.location.origin : "";
-    const url = `${base}/sessions/${d.sessionId}?r=${d.token}`;
+    const base = buildSessionShareUrl({ id: d.sessionId, slug: (d as any).slug ?? null });
+    const url = `${base}?r=${encodeURIComponent(d.token)}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -2004,7 +2005,7 @@ function CommunityBuilderSection({
                   {latestLinkQ.isLoading
                     ? "Loading…"
                     : latestLinkQ.data?.token
-                    ? `${typeof window !== "undefined" ? window.location.origin : ""}/sessions/${latestLinkQ.data.sessionId}?r=${latestLinkQ.data.token}`
+                    ? `${buildSessionShareUrl({ id: latestLinkQ.data.sessionId, slug: (latestLinkQ.data as any).slug ?? null })}?r=${encodeURIComponent(latestLinkQ.data.token)}`
                     : "— share a session to generate one —"}
                 </p>
               </div>

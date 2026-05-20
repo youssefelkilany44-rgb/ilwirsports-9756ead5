@@ -21,6 +21,7 @@ import {
   previewShortInvite,
   redeemShortInvite,
 } from "@/lib/invite-tokens.functions";
+import { redeemSessionInvite } from "@/lib/sessions.functions";
 import { stashDeepLink } from "@/lib/deferred-deeplink";
 import { useAuth } from "@/lib/auth";
 import { track } from "@/lib/analytics";
@@ -79,8 +80,17 @@ function InviteReader() {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const parsed = useMemo(() => parseInviteToken(raw), [raw]);
+  // Long base64url session_invites tokens (`/invite/<longToken>`) don't fit
+  // the CODE-SIG shape. We accept them here so every premium invite share
+  // — signed short codes AND legacy session-invite link tokens — flows
+  // through `/invite/<TOKEN>` (never `?invite=` query strings).
+  const isLongToken = useMemo(
+    () => !parsed && /^[A-Za-z0-9_-]{16,120}$/.test(raw ?? ""),
+    [parsed, raw],
+  );
   const preview = useServerFn(previewShortInvite);
   const redeem = useServerFn(redeemShortInvite);
+  const redeemLong = useServerFn(redeemSessionInvite);
   const [state, setState] = useState<Phase>({ phase: "parsing" });
   const redeemedOnce = useRef(false);
 
@@ -94,14 +104,20 @@ function InviteReader() {
 
   // Stage 1: parse
   useEffect(() => {
-    if (!parsed) {
-      setState({ phase: "invalid", reason: "This invite link looks malformed." });
-      track("invite.invalid", { reason: "parse" });
+    if (parsed) {
+      track("invite.opened", { code: parsed.code });
+      setState({ phase: "previewing" });
       return;
     }
-    track("invite.opened", { code: parsed.code });
-    setState({ phase: "previewing" });
-  }, [parsed]);
+    if (isLongToken) {
+      // No signed preview for long tokens — go straight to the auth gate.
+      track("invite.opened", { code: "long-token" });
+      setState({ phase: "ready", sessionTitle: null, venue: null, startAt: null });
+      return;
+    }
+    setState({ phase: "invalid", reason: "This invite link looks malformed." });
+    track("invite.invalid", { reason: "parse" });
+  }, [parsed, isLongToken]);
 
   // Stage 2: preview result
   useEffect(() => {
@@ -133,7 +149,8 @@ function InviteReader() {
 
   // Stage 3: gated redeem on auth + ready
   useEffect(() => {
-    if (state.phase !== "ready" || !parsed) return;
+    if (state.phase !== "ready") return;
+    if (!parsed && !isLongToken) return;
     if (authLoading) return;
     if (!user) {
       // Park intent (belt + suspenders alongside the explicit ?redirect= param).
@@ -142,28 +159,36 @@ function InviteReader() {
         token: raw,
         href: `/invite/${raw}`,
       });
-      track("invite.deferred", { code: parsed.code });
+      track("invite.deferred", { code: parsed?.code ?? "long-token" });
       setState({ phase: "needs-auth" });
       return;
     }
     if (redeemedOnce.current) return;
     redeemedOnce.current = true;
     setState({ phase: "redeeming" });
-    redeem({ data: { code: parsed.code, signature: parsed.signature } })
-      .then((res) => {
-        if (res.sessionId) {
-          track("invite.redeemed", { code: parsed.code, sessionId: res.sessionId });
-          setState({ phase: "redeemed", sessionId: res.sessionId });
+    const redeemPromise = parsed
+      ? redeem({ data: { code: parsed.code, signature: parsed.signature } }).then(
+          (res) => res.sessionId ?? null,
+        )
+      : redeemLong({ data: { token: raw } }).then((res) => res.session_id ?? null);
+    redeemPromise
+      .then((sessionId) => {
+        if (sessionId) {
+          track("invite.redeemed", {
+            code: parsed?.code ?? "long-token",
+            sessionId,
+          });
+          setState({ phase: "redeemed", sessionId });
         } else {
           setState({ phase: "error", message: "Invite redeemed but no destination was returned." });
         }
       })
       .catch((e: unknown) => {
         const msg = e instanceof Error ? e.message : "Couldn't redeem this invite.";
-        track("invite.error", { code: parsed.code, message: msg });
+        track("invite.error", { code: parsed?.code ?? "long-token", message: msg });
         setState({ phase: "error", message: msg });
       });
-  }, [state.phase, parsed, raw, user, authLoading, redeem]);
+  }, [state.phase, parsed, isLongToken, raw, user, authLoading, redeem, redeemLong]);
 
   if (state.phase === "redeemed") {
     return <Navigate to="/sessions/$sessionId" params={{ sessionId: state.sessionId }} />;

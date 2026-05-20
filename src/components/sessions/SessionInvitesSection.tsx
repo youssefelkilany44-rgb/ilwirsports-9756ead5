@@ -36,6 +36,7 @@ import {
   revokeSessionInvite,
 } from "@/lib/sessions.functions";
 import { evaluateInviteState } from "@/lib/session-access";
+import { buildSessionInviteShareUrl } from "@/lib/routes";
 import { shareInviteToWhatsApp, type InviteImageInput } from "@/lib/invite-image";
 import { InviteQrTile } from "@/components/sessions/InviteQrTile";
 import { InviteSharePreviewModal } from "@/components/sessions/InviteSharePreviewModal";
@@ -323,10 +324,9 @@ export function SessionInvitesSection({
     retry: 1,
   });
 
-  const linkOrigin = useMemo(
-    () => (typeof window !== "undefined" ? window.location.origin : ""),
-    [],
-  );
+  // (Premium invite URLs are built via `buildSessionInviteShareUrl` below
+  //  — always canonical origin, `/invite/<TOKEN>`, no `?invite=` query.)
+
 
   const [pulseId, setPulseId] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
@@ -374,7 +374,7 @@ export function SessionInvitesSection({
   }
 
   function inviteUrl(token?: string | null) {
-    return token ? `${linkOrigin}/sessions/${sessionId}?invite=${token}` : "";
+    return token ? buildSessionInviteShareUrl(token) : "";
   }
 
   function flashPulse(id: string) {

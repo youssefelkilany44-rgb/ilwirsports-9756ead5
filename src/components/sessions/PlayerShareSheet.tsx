@@ -35,9 +35,12 @@ import {
 } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
 import { openWhatsAppShare } from "@/lib/external-open";
+import { buildSessionShareUrl } from "@/lib/routes";
 
 type SessionLite = {
   id: string;
+  /** Premium vanity slug — preferred for shareable URLs. */
+  slug?: string | null;
   title: string;
   venue_name?: string | null;
   venue_address?: string | null;
@@ -116,9 +119,14 @@ function fmtWhen(iso: string) {
   };
 }
 
-function buildDeepLink(sessionId: string, token: string) {
-  const base = typeof window !== "undefined" ? window.location.origin : "";
-  return `${base}/sessions/${sessionId}?r=${token}`;
+function buildDeepLink(
+  session: { id: string; slug?: string | null },
+  token: string,
+) {
+  // Premium canonical share URL with a `?r=<token>` referral attribution
+  // tail. NEVER uses window.location.origin or `?invite=` query strings.
+  const base = buildSessionShareUrl({ id: session.id, slug: session.slug ?? null });
+  return `${base}?r=${encodeURIComponent(token)}`;
 }
 
 function sportEmoji(sport: string | null | undefined) {
@@ -195,13 +203,13 @@ export function PlayerShareSheet({
     staleTime: 60_000,
   });
   const fallbackLink = useMemo(
-    () => `${typeof window !== "undefined" ? window.location.origin : ""}/sessions/${session.id}`,
-    [session.id],
+    () => buildSessionShareUrl({ id: session.id, slug: session.slug ?? null }),
+    [session.id, session.slug],
   );
   const whatsappText = useMemo(() => {
-    const link = tokenRef.current ? buildDeepLink(session.id, tokenRef.current) : fallbackLink;
+    const link = tokenRef.current ? buildDeepLink(session, tokenRef.current) : fallbackLink;
     return `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${link}`;
-  }, [captionQ.data?.line, fallbackLink, mood, session.id]);
+  }, [captionQ.data?.line, fallbackLink, mood, session]);
 
   // Builder stats
   const statsQ = useQuery({
@@ -253,8 +261,8 @@ export function PlayerShareSheet({
         spotsLeft,
         capacity,
         deepLink: tokenRef.current
-          ? buildDeepLink(session.id, tokenRef.current)
-          : `${typeof window !== "undefined" ? window.location.origin : ""}/sessions/${session.id}`,
+          ? buildDeepLink(session, tokenRef.current)
+          : buildSessionShareUrl({ id: session.id, slug: session.slug ?? null }),
       });
       if (cancelled) return;
       setPosterBlob(blob);
@@ -300,7 +308,7 @@ export function PlayerShareSheet({
 
   async function handleCopy() {
     const res = await shareMut.mutateAsync("copy");
-    const link = buildDeepLink(session.id, res.token);
+    const link = buildDeepLink(session, res.token);
     const body = [
       `${MOOD_META[mood].label} · ${session.title}`,
       captionQ.data?.line ?? MOOD_META[mood].subline,
@@ -325,7 +333,7 @@ export function PlayerShareSheet({
 
     void shareMut.mutateAsync("whatsapp")
       .then((res) => {
-        const trackedLink = buildDeepLink(session.id, res.token);
+        const trackedLink = buildDeepLink(session, res.token);
         if (posterBlob) return posterBlob;
         return renderPoster({
           session,
@@ -345,7 +353,7 @@ export function PlayerShareSheet({
 
   async function handleNative() {
     const res = await shareMut.mutateAsync("native");
-    const link = buildDeepLink(session.id, res.token);
+    const link = buildDeepLink(session, res.token);
     const text = captionQ.data?.line ?? MOOD_META[mood].subline;
     if (navigator.share && posterBlob) {
       try {

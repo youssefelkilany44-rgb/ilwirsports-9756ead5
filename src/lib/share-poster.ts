@@ -125,23 +125,23 @@ export function deriveState(session: SessionLite): SessionState {
   return "completed";
 }
 
-/* Deep-link validator: always returns an absolute, well-formed session URL.
- * Falls back to the canonical production URL when window is unavailable. */
-const PROD_ORIGIN = "https://ilwirsports.com";
-export function buildSessionUrl(sessionId: string): string {
-  const id = (sessionId ?? "").trim();
-  if (!id) throw new Error("Missing session id");
-  const origin =
-    typeof window !== "undefined" && window.location?.origin
-      ? window.location.origin
-      : PROD_ORIGIN;
-  const candidate = `${origin.replace(/\/+$/, "")}/sessions/${encodeURIComponent(id)}`;
-  try {
-    // Throws on malformed URLs; guarantees the caller receives a valid link.
-    return new URL(candidate).toString();
-  } catch {
-    return `${PROD_ORIGIN}/sessions/${encodeURIComponent(id)}`;
+/* Deep-link validator: always returns an absolute, premium session URL on
+ * the canonical production origin. NEVER uses `window.location.origin`,
+ * so sandbox / preview hosts (lovableproject.com) can never leak into a
+ * shareable link. Prefers the vanity slug; falls back to `/sessions/<id>`
+ * on the canonical domain when no slug has been claimed yet. */
+import { buildSessionShareUrl } from "@/lib/routes";
+export function buildSessionUrl(
+  sessionOrId: string | { id: string; slug?: string | null },
+): string {
+  if (typeof sessionOrId === "string") {
+    const id = sessionOrId.trim();
+    if (!id) throw new Error("Missing session id");
+    return buildSessionShareUrl({ id });
   }
+  const id = (sessionOrId.id ?? "").trim();
+  if (!id) throw new Error("Missing session id");
+  return buildSessionShareUrl({ id, slug: sessionOrId.slug ?? null });
 }
 
 export function ctaForState(state: SessionState): string {

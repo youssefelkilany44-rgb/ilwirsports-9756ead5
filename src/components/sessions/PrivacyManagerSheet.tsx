@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Globe2, Lock, Shield, Link2, Copy, Trash2, Loader2, X, Plus } from "lucide-react";
@@ -9,6 +9,7 @@ import {
   listSessionInvites,
   revokeSessionInvite,
 } from "@/lib/sessions.functions";
+import { buildSessionInviteShareUrl } from "@/lib/routes";
 import { PremiumButton } from "@/components/ui/ilwir";
 
 const VIS_OPTIONS = [
@@ -48,10 +49,10 @@ export function PrivacyManagerSheet({
     enabled: open,
   });
 
-  const linkOrigin = useMemo(
-    () => (typeof window !== "undefined" ? window.location.origin : ""),
-    [],
-  );
+  // Premium invite URLs are built via the shared helper so they always live
+  // on the canonical production origin as `/invite/<TOKEN>` — never as
+  // `?invite=` query strings on the current host.
+
 
   if (!open) return null;
 
@@ -76,7 +77,7 @@ export function PrivacyManagerSheet({
       const inv: any = await createInvite({
         data: { session_id: sessionId, mode: "link", expires_in_days: 14 },
       });
-      const url = `${linkOrigin}/sessions/${sessionId}?invite=${inv.token}`;
+      const url = buildSessionInviteShareUrl(inv.token);
       try {
         await navigator.clipboard.writeText(url);
         toast.success("Invite link copied");
@@ -92,7 +93,7 @@ export function PrivacyManagerSheet({
   }
 
   async function copyExisting(token: string) {
-    const url = `${linkOrigin}/sessions/${sessionId}?invite=${token}`;
+    const url = buildSessionInviteShareUrl(token);
     try {
       await navigator.clipboard.writeText(url);
       toast.success("Link copied");

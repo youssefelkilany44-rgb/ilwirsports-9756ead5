@@ -89,6 +89,8 @@ const SPORT_TAGLINES: Record<Mood, string[]> = {
 
 type SessionLite = {
   id: string;
+  /** Premium vanity slug — preferred for shareable URLs. */
+  slug?: string | null;
   title: string;
   description?: string | null;
   venue_address?: string | null;
@@ -139,23 +141,14 @@ function deriveState(session: SessionLite): SessionState {
   return "completed";
 }
 
-/* Deep-link validator: always returns an absolute, well-formed session URL.
- * Falls back to the canonical production URL when window is unavailable. */
-const PROD_ORIGIN = "https://ilwirsports.com";
-function buildSessionUrl(sessionId: string): string {
-  const id = (sessionId ?? "").trim();
+/* Premium, shareable session URL — always on the canonical production
+ * origin (https://ilwirsports.app). Never uses window.location.origin or
+ * raw UUIDs in the path when a slug exists. */
+import { buildSessionShareUrl } from "@/lib/routes";
+function buildSessionUrl(session: { id: string; slug?: string | null }): string {
+  const id = (session.id ?? "").trim();
   if (!id) throw new Error("Missing session id");
-  const origin =
-    typeof window !== "undefined" && window.location?.origin
-      ? window.location.origin
-      : PROD_ORIGIN;
-  const candidate = `${origin.replace(/\/+$/, "")}/sessions/${encodeURIComponent(id)}`;
-  try {
-    // Throws on malformed URLs; guarantees the caller receives a valid link.
-    return new URL(candidate).toString();
-  } catch {
-    return `${PROD_ORIGIN}/sessions/${encodeURIComponent(id)}`;
-  }
+  return buildSessionShareUrl({ id, slug: session.slug ?? null });
 }
 
 function ctaForState(state: SessionState): string {
@@ -259,7 +252,10 @@ export function ShareSheet({
   isHost?: boolean;
   joinedCount?: number;
 }) {
-  const url = useMemo(() => buildSessionUrl(session.id), [session.id]);
+  const url = useMemo(
+    () => buildSessionUrl({ id: session.id, slug: session.slug ?? null }),
+    [session.id, session.slug],
+  );
   const state = useMemo(() => deriveState(session), [session]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const posterPromiseRef = useRef<Promise<Blob> | null>(null);
