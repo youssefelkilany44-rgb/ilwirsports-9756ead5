@@ -18,15 +18,61 @@ import { stashDeepLink } from "@/lib/deferred-deeplink";
 import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/session/$slug")({
-  head: ({ params }) => {
+  loader: async ({ params }) => {
+    try {
+      const res = await previewSessionBySlug({ data: { slug: params.slug } });
+      if (!res.found) return { preview: null };
+      return {
+        preview: {
+          title: res.title,
+          startAt: res.startAt,
+          endAt: res.endAt,
+          venueName: res.venueName,
+          description: res.description,
+          sportName: res.sportName,
+          hostName: res.hostName,
+        },
+      };
+    } catch {
+      return { preview: null };
+    }
+  },
+  head: ({ params, loaderData }) => {
     const ogImage = `${APP_ORIGIN}/api/public/og/session-slug/${params.slug}`;
+    const canonical = shareUrl.session(params.slug);
+    const p = loaderData?.preview ?? null;
+    const scripts = p
+      ? [
+          {
+            type: "application/ld+json",
+            children: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "Event",
+              name: p.title,
+              startDate: p.startAt,
+              ...(p.endAt ? { endDate: p.endAt } : {}),
+              eventStatus: "https://schema.org/EventScheduled",
+              eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+              ...(p.description ? { description: p.description } : {}),
+              ...(p.venueName
+                ? { location: { "@type": "Place", name: p.venueName } }
+                : {}),
+              ...(p.hostName
+                ? { organizer: { "@type": "Person", name: p.hostName } }
+                : {}),
+              url: canonical,
+              image: ogImage,
+            }),
+          },
+        ]
+      : undefined;
     return {
       meta: [
         { title: `Session — ${APP_BRAND}` },
         { name: "description", content: "Join this ILWIR session. Premium, prayer-aware, no ego." },
         { property: "og:title", content: `Session on ${APP_BRAND}` },
         { property: "og:description", content: "Join this ILWIR session. No Ego. Just ILWIR." },
-        { property: "og:url", content: shareUrl.session(params.slug) },
+        { property: "og:url", content: canonical },
         { property: "og:image", content: ogImage },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
@@ -36,7 +82,8 @@ export const Route = createFileRoute("/session/$slug")({
         { name: "twitter:description", content: "Join this ILWIR session." },
         { name: "twitter:image", content: ogImage },
       ],
-      links: [{ rel: "canonical", href: shareUrl.session(params.slug) }],
+      links: [{ rel: "canonical", href: canonical }],
+      ...(scripts ? { scripts } : {}),
     };
   },
   component: SessionSlugPage,
