@@ -21,6 +21,7 @@ import {
   previewShortInvite,
   redeemShortInvite,
 } from "@/lib/invite-tokens.functions";
+import { redeemSessionInvite } from "@/lib/sessions.functions";
 import { stashDeepLink } from "@/lib/deferred-deeplink";
 import { useAuth } from "@/lib/auth";
 import { track } from "@/lib/analytics";
