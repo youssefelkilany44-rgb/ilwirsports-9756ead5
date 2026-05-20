@@ -66,11 +66,19 @@ function writeResendLog(email: string, log: ResendLog) {
 
 export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Sign in — ILWIR" }] }),
+  validateSearch: (search): { redirect?: string } => {
+    const r = (search as Record<string, unknown>).redirect;
+    if (typeof r !== "string" || !r.startsWith("/")) return {};
+    // Avoid open-redirect (only same-origin paths allowed).
+    return { redirect: r };
+  },
   component: LoginPage,
 });
 
 function LoginPage() {
   const navigate = useNavigate();
+  const search = Route.useSearch();
+  const redirectTo = search.redirect ?? "/";
   const [tab, setTab] = useState<Tab>("signin");
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
@@ -93,11 +101,11 @@ function LoginPage() {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
       if (session?.user?.email_confirmed_at) {
         setVerification({ state: "verified", email: session.user.email ?? "" });
-        navigate({ to: "/" });
+        navigate({ to: redirectTo as never });
       }
     });
     return () => sub.subscription.unsubscribe();
-  }, [navigate]);
+  }, [navigate, redirectTo]);
 
   // Whenever the active verification email changes, sync the cooldown from
   // the persisted log so refreshes / tab changes still respect the limit.
