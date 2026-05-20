@@ -1,50 +1,70 @@
 import { createFileRoute, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageTransition } from "@/components/ui/page-transition";
-import { FullPageLoader } from "@/components/ui/loading";
 import { supabase } from "@/integrations/supabase/client";
 import { authBoot } from "@/lib/auth-boot";
 import { useGeoStore } from "@/lib/geo";
 import { withTimeout } from "@/lib/timeout";
 
 export const Route = createFileRoute("/_tabs")({
-  beforeLoad: async ({ location }) => {
+  // Synchronous, optimistic guard. We do NOT await authBoot here — that
+  // caused tab navigation to block on a network round-trip when the session
+  // was being refreshed. Instead:
+  //   - If a live session is already known → allow.
+  //   - If an optimistic snapshot exists (signed-in last time) → allow and
+  //     let the in-component effect downgrade to /login if boot resolves
+  //     with no user.
+  //   - Otherwise → redirect to /login with the intended destination.
+  beforeLoad: ({ location }) => {
     if (typeof window === "undefined") return;
-    // Wait for the auth boot module (hard 2s timeout inside) so the real
-    // Supabase session is hydrated before we decide. We no longer trust the
-    // optimistic localStorage snapshot for the route guard — it caused stale
-    // visitors to land on /home with no session, queries silently disabled,
-    // and a skeleton that never resolved.
-    await authBoot.ready();
     const { user } = authBoot.getState();
-    if (!user) {
-      throw redirect({ to: "/login", search: { redirect: location.href } as never });
-    }
-    if (!user.email_confirmed_at) {
-      await supabase.auth.signOut();
-      throw redirect({ to: "/login" });
-    }
+    if (user) return;
+    if (authBoot.hasOptimisticUser()) return;
+    throw redirect({ to: "/login", search: { redirect: location.href } as never });
   },
   component: TabsLayout,
-  pendingComponent: () => (
-    <AppShell>
-      <FullPageLoader />
-    </AppShell>
-  ),
 });
 
 
 function TabsLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
+  const onboardingCheckedFor = useRef<string | null>(null);
 
+  // Defensive redirect: if our optimistic guard let the user in but the real
+  // auth boot resolves with no session (or an unconfirmed email), bounce to
+  // /login while preserving the intended destination.
+  useEffect(() => {
+    const handle = (s: ReturnType<typeof authBoot.getState>) => {
+      if (!s.ready) return;
+      if (!s.user) {
+        navigate({
+          to: "/login",
+          search: { redirect: window.location.pathname + window.location.search } as never,
+        });
+        return;
+      }
+      if (!s.user.email_confirmed_at) {
+        void supabase.auth.signOut().finally(() => {
+          navigate({ to: "/login" });
+        });
+      }
+    };
+    // Fire once for the current snapshot, then subscribe.
+    handle(authBoot.getState());
+    return authBoot.subscribe(handle);
+  }, [navigate]);
+
+  // Onboarding check — runs once per authenticated user, not on every nav.
   useEffect(() => {
     let cancelled = false;
     const check = async () => {
       const auth = authBoot.getState();
       const userId = auth.user?.id;
       if (!userId) return;
+      if (onboardingCheckedFor.current === userId) return;
+      onboardingCheckedFor.current = userId;
       const p = await withTimeout(
         Promise.resolve(
           supabase
@@ -62,7 +82,8 @@ function TabsLayout() {
     return () => {
       cancelled = true;
     };
-  }, [navigate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navigate, authBoot.getState().user?.id]);
 
   // Warm location instantly: hydrate from last-known cache so nearby surfaces
   // render with content on first paint, then silently upgrade to a fresh fix

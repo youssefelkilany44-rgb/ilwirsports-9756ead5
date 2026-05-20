@@ -196,10 +196,15 @@ function RootComponent() {
   const themeMode = useThemePrefsStore((s) => s.mode);
   useEffect(() => { applyThemeMode(themeMode); }, [themeMode]);
 
-  // Stability mode: ensure old PWA/service-worker installs cannot serve stale
-  // auth, server-function, protected-route, or dynamic app responses while the
-  // boot/auth flow is being hardened. Static assets continue to load normally
-  // through the browser HTTP cache.
+  // Stability policy: there is intentionally NO service worker registered.
+  // Static assets (icons, images, fonts) are cached by the browser HTTP cache
+  // via standard Cache-Control headers — no SW layer needed for that. We
+  // explicitly avoid SW caching of routes / Supabase / auth responses while
+  // the boot+auth flow is stabilized. The block below unregisters any legacy
+  // SW from older PWA installs so returning users get the live build. If a
+  // static-assets-only SW is desired later, wire it via vite-plugin-pwa with
+  // an injectManifest strategy and an allow-list limited to /assets/* and
+  // /icons/*.
   useEffect(() => {
     if (typeof window === "undefined") return;
     if ("serviceWorker" in navigator) {
@@ -255,7 +260,10 @@ function RootComponent() {
           path === "/reset-password" ||
           path.startsWith("/auth");
         if (!isPublic) {
-          router.navigate({ to: "/login" });
+          router.navigate({
+            to: "/login",
+            search: { redirect: path + window.location.search } as never,
+          });
         }
         // Once we've navigated (or determined we're already on a public
         // route) the lapse has done its job — clear the flag so queries
