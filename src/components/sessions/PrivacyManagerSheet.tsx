@@ -77,7 +77,7 @@ export function PrivacyManagerSheet({
       const inv: any = await createInvite({
         data: { session_id: sessionId, mode: "link", expires_in_days: 14 },
       });
-      const url = `${linkOrigin}/sessions/${sessionId}?invite=${inv.token}`;
+      const url = buildSessionInviteShareUrl(inv.token);
       try {
         await navigator.clipboard.writeText(url);
         toast.success("Invite link copied");
