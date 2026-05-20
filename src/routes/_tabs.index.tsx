@@ -446,6 +446,30 @@ function HomePage() {
 
   return (
     <div>
+      {isDegraded ? (
+        <div
+          data-testid="home-feed-degraded-banner"
+          role="status"
+          className="mx-5 mt-3 flex items-start gap-2 rounded-2xl border border-gold/30 bg-gold/5 px-3 py-2 text-[11.5px] text-pearl"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
+          <div className="flex-1">
+            <p className="font-semibold">
+              {degraded === "timeout" ? "Feed took too long to load" : "Couldn't load your feed"}
+            </p>
+            <p className="text-mist">Showing a limited view while we try again.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            data-testid="home-feed-retry"
+            className="shrink-0 rounded-full bg-gradient-emerald px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.18em] text-primary-foreground disabled:opacity-60"
+          >
+            {isFetching ? "Retrying…" : "Retry"}
+          </button>
+        </div>
+      ) : null}
       {/* Hero greeting */}
       <section className="relative px-5 pt-6">
         {/* Aurora wash */}
