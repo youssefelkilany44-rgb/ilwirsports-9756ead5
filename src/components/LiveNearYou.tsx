@@ -332,73 +332,8 @@ export function LiveNearYou({
 
 
 
-  if (loading) {
-    return (
-      <div
-        aria-busy="true"
-        aria-live="polite"
-        className="relative mx-5 mt-5 block min-h-[260px] overflow-hidden rounded-[28px] border border-border bg-gradient-onyx p-5 shadow-elegant"
-      >
-        <div className="flex items-center gap-3">
-          <div className="h-11 w-11 animate-pulse rounded-2xl bg-emerald-core/15" />
-          <div className="flex-1 space-y-2">
-            <div className="h-2 w-24 animate-pulse rounded bg-pearl/10" />
-            <div className="h-3 w-3/4 animate-pulse rounded bg-pearl/15" />
-          </div>
-        </div>
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className="h-[58px] animate-pulse rounded-2xl border border-border/60 bg-onyx/40"
-            />
-          ))}
-        </div>
-        <div className="mt-3 h-3 w-2/3 animate-pulse rounded bg-pearl/10" />
-        <div className="mt-3 flex gap-1.5">
-          <div className="h-4 w-20 animate-pulse rounded-full bg-pearl/10" />
-          <div className="h-4 w-24 animate-pulse rounded-full bg-pearl/10" />
-        </div>
-      </div>
-    );
-  }
-
-  // Locating state — geo not yet resolved AND we're actively trying / haven't tried.
-  // Distinct from generic skeleton: tells the user we're detecting their location.
-  if (!geo && (status === "loading" || status === "idle")) {
-    return (
-      <div
-        aria-busy="true"
-        aria-live="polite"
-        className="relative mx-5 mt-5 block min-h-[160px] overflow-hidden rounded-[28px] border border-border bg-gradient-onyx p-5 shadow-elegant"
-      >
-        <div className="flex items-center gap-3">
-          <div className="relative grid h-11 w-11 place-items-center rounded-2xl bg-emerald-core/10">
-            <Radar className="h-5 w-5 animate-pulse text-emerald-glow" />
-            {!reduced && (
-              <motion.span
-                aria-hidden
-                className="absolute inset-0 rounded-2xl border border-emerald-glow/40"
-                animate={{ scale: [1, 1.4, 1.7], opacity: [0.6, 0.1, 0] }}
-                transition={{ duration: 2, repeat: Infinity, ease: "easeOut" }}
-              />
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-              Live near you
-            </p>
-            <p className="mt-0.5 font-display text-[16px] font-bold leading-tight text-pearl">
-              Finding live sessions near you…
-            </p>
-            <p className="mt-1 text-[11px] leading-snug text-mist">
-              Locking onto your GPS to surface sessions within {radiusKm} km.
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // NOTE: loading / locating early returns moved AFTER all hooks below to
+  // keep hook order stable across renders (React error #310 regression).
 
 
   // Premium copy overrides: never show "quiet right now" in UI. Pure helpers
