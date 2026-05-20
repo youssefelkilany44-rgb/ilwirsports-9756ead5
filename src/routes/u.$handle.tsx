@@ -38,6 +38,23 @@ export const Route = createFileRoute("/u/$handle")({
         { name: "twitter:image", content: ogImage },
       ],
       links: [{ rel: "canonical", href: shareUrl.user(params.handle) }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "ProfilePage",
+            url: shareUrl.user(params.handle),
+            mainEntity: {
+              "@type": "Person",
+              name,
+              alternateName: `@${params.handle}`,
+              identifier: params.handle,
+              url: shareUrl.user(params.handle),
+            },
+          }),
+        },
+      ],
     };
   },
   notFoundComponent: () => (
