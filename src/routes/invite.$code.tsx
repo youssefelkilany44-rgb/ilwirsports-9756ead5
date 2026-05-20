@@ -25,6 +25,8 @@ import { stashDeepLink } from "@/lib/deferred-deeplink";
 import { useAuth } from "@/lib/auth";
 import { track } from "@/lib/analytics";
 import { InstalledAppBanner } from "@/components/InstalledAppBanner";
+import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
+import { TabErrorFallback } from "@/components/TabErrorFallback";
 
 export const Route = createFileRoute("/invite/$code")({
   head: ({ params }) => {
@@ -50,7 +52,16 @@ export const Route = createFileRoute("/invite/$code")({
       links: [{ rel: "canonical", href: shareUrl.invite(token) }],
     };
   },
-  component: InviteReader,
+  component: () => (
+    <ReportingErrorBoundary
+      source="invite-deep-link"
+      fallback={({ error, reset }) => (
+        <TabErrorFallback error={error} reset={reset} label="Invite" />
+      )}
+    >
+      <InviteReader />
+    </ReportingErrorBoundary>
+  ),
 });
 
 type Phase =
