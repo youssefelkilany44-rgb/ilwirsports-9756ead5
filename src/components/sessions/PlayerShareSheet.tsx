@@ -304,13 +304,8 @@ export function PlayerShareSheet({
         spotsLeft,
         capacity,
         deepLink: tokenRef.current
-          ? buildDeepLink(session, tokenRef.current)
-          : buildSessionShareUrl({
-              id: session.id,
-              slug: session.slug ?? null,
-              visibility: session.visibility ?? null,
-              inviteCode: session.inviteCode ?? null,
-            }),
+          ? buildDeepLink(sessionWithInvite, tokenRef.current)
+          : fallbackLink,
 
       });
       if (cancelled) return;
