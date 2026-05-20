@@ -164,6 +164,16 @@ function AdminPwaPage() {
         </button>
       </section>
 
+      <section className="space-y-3 rounded-2xl border border-emerald-400/20 bg-gradient-to-br from-emerald-500/10 to-transparent p-4">
+        <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+          Cross-device installs (server-synced)
+        </p>
+        <p className="text-4xl font-bold tabular-nums text-white">{installedUsers}</p>
+        <p className="text-xs text-muted-foreground">
+          Unique users with the app installed on at least one device.
+        </p>
+      </section>
+
       <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <BarChart3 className="h-5 w-5 text-amber-400" />
