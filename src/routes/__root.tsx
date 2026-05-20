@@ -15,6 +15,7 @@ import { reportClientError } from "@/lib/error-reporter";
 import { useTabSwitchTti } from "@/lib/perf";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { AnalyticsDebugOverlay } from "@/components/AnalyticsDebugOverlay";
+import { PerfLoggerOverlay } from "@/components/PerfLoggerOverlay";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { IntroSplash } from "@/components/intro/IntroSplash";
 import { FeatureFlagsProvider } from "@/lib/feature-flags";
@@ -263,6 +264,7 @@ function RootComponent() {
         {!hideBottomNav && <BottomNav />}
         <Toaster theme="dark" position="top-center" richColors />
         <AnalyticsDebugOverlay />
+        <PerfLoggerOverlay />
         <IntroSplash />
         <RealtimeNotifications />
         <I18nDirEffect />
