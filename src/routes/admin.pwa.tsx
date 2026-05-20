@@ -31,6 +31,7 @@ function AdminPwaPage() {
   const [cfg, setCfg] = useState<Config | null>(null);
   const [saving, setSaving] = useState(false);
   const [events, setEvents] = useState<EventRow[]>([]);
+  const [installedUsers, setInstalledUsers] = useState<number>(0);
 
   useEffect(() => {
     (async () => {
@@ -53,8 +54,14 @@ function AdminPwaPage() {
         .order("created_at", { ascending: false })
         .limit(100);
       setEvents(ev ?? []);
+      const { count } = await supabase
+        .from("pwa_user_install")
+        .select("user_id", { count: "exact", head: true })
+        .eq("installed", true);
+      setInstalledUsers(count ?? 0);
     })();
   }, []);
+
 
   const save = async () => {
     if (!cfg) return;
@@ -155,6 +162,16 @@ function AdminPwaPage() {
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           Save
         </button>
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-emerald-400/20 bg-gradient-to-br from-emerald-500/10 to-transparent p-4">
+        <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+          Cross-device installs (server-synced)
+        </p>
+        <p className="text-4xl font-bold tabular-nums text-white">{installedUsers}</p>
+        <p className="text-xs text-muted-foreground">
+          Unique users with the app installed on at least one device.
+        </p>
       </section>
 
       <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
