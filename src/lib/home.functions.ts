@@ -1,20 +1,59 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { getRequest } from "@tanstack/react-start/server";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+
+const EMPTY_FEED = {
+  sessions: [] as any[],
+  joinedCounts: {} as Record<string, number>,
+  preferredDistanceKm: null as number | null,
+  liveCount: 0,
+  liveSessionId: null as string | null,
+  clubs: [] as any[],
+  products: [] as any[],
+  sponsors: [] as any[],
+  whatsapp: [] as any[],
+  profile: null as any,
+  stats: { sessions: 0, mvps: 0 },
+  featuredTournament: null as any,
+};
 
 /**
  * Home feed loader.
  *
+ * Auth is checked INLINE (not via requireSupabaseAuth middleware) so an
+ * unauthenticated/transient-session call returns an empty feed with HTTP 200
+ * instead of throwing a Response 401. A thrown 401 surfaces in Lovable's
+ * runtime-error reporter as "[object Response]" + blank screen.
+ *
  * Each of the parallel queries is wrapped in Promise.allSettled so that a
  * single broken table, RLS regression, or transient error never collapses
- * the entire home page. Failed slots simply return their typed empty
- * default; the UI renders the rest of the shell normally.
+ * the entire home page.
  */
-export const getHomeFeed = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
-    const nowIso = new Date().toISOString();
-    const weekIso = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
+export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () => {
+  const SUPABASE_URL = process.env.SUPABASE_URL;
+  const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+    console.error("[home-feed] missing Supabase env");
+    return EMPTY_FEED;
+  }
+
+  const request = getRequest();
+  const authHeader = request?.headers?.get("authorization") ?? "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  if (!token) return EMPTY_FEED;
+
+  const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
+  const userId = claimsData?.claims?.sub;
+  if (claimsError || !userId) return EMPTY_FEED;
+
+  const nowIso = new Date().toISOString();
+  const weekIso = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
 
     // Helper: unwrap an allSettled result, returning `fallback` on rejection
     // or on Supabase's "data:null,error:non-null" shape. Logs to server for
