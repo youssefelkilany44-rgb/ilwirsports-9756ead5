@@ -98,6 +98,10 @@ type SessionLite = {
   start_at: string;
   end_at?: string | null;
   capacity?: number | null;
+  /** Visibility drives canonical URL shape (public → join, else invite). */
+  visibility?: "public" | "private" | "club" | "unlisted" | null;
+  /** Short signed invite code for non-public sessions. */
+  inviteCode?: string | null;
   sports?: { name?: string | null } | null;
   host?: { display_name?: string | null } | null;
   skill_level?: string | null;
@@ -105,6 +109,7 @@ type SessionLite = {
   tags?: string[] | null;
   photographer?: boolean | null;
 };
+
 
 function fmtWhen(iso: string) {
   const d = new Date(iso);
