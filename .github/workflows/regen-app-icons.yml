@@ -1,0 +1,79 @@
+name: Regenerate Capacitor Assets & Build Native Binaries
+
+# Triggers:
+#   - Manually from the Actions tab (workflow_dispatch)
+#   - Automatically when the source icon changes on main
+on:
+  workflow_dispatch:
+    inputs:
+      build_android:
+        description: "Build Android debug APK"
+        type: boolean
+        default: true
+      build_ios:
+        description: "Build iOS unsigned archive"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - "public/icon-1024.png"
+      - "scripts/regen-app-icons.sh"
+
+jobs:
+  android:
+    if: ${{ github.event_name == 'push' || inputs.build_android }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Make script executable
+        run: chmod +x scripts/regen-app-icons.sh
+      - name: Regenerate assets + build APK
+        run: ./scripts/regen-app-icons.sh --build-android
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ilwir-android-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Upload regenerated assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: capacitor-assets-android
+          path: |
+            android/app/src/main/res/mipmap-**/**
+            android/app/src/main/res/drawable*/**
+
+  ios:
+    if: ${{ inputs.build_ios }}
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - name: Make script executable
+        run: chmod +x scripts/regen-app-icons.sh
+      - name: Regenerate assets + archive iOS
+        run: ./scripts/regen-app-icons.sh --build-ios
+      - name: Upload iOS archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: ilwir-ios-archive
+          path: ios/App/build/App.xcarchive
+          if-no-files-found: error
+      - name: Upload regenerated assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: capacitor-assets-ios
+          path: ios/App/App/Assets.xcassets/**
