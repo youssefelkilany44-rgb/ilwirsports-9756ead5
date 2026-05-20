@@ -1,88 +1,86 @@
-# Premium Startup, Auth, Deep Link & Install Flow
+## Goal
 
-Fixes the "stuck on skeleton", login bounce, weak invite preview, and missing installed‑app handoff. No backend schema changes — purely client/route logic, plus tightening the well‑known files.
+From the moment anyone clicks **ilwirsports.app**, the app must:
+1. Either show the public landing/login (if not signed in), or
+2. Show real content on every tab (if signed in) — never an infinite skeleton, never a blank screen.
 
-## Root causes (today)
+No new features. No re-designs. Pure stabilization.
 
-1. **`_tabs.tsx` `beforeLoad` calls `supabase.auth.getSession()` before the session is hydrated from storage** → fresh tab loads sometimes redirect a signed‑in user to `/login`, especially right after opening a WhatsApp link.
-2. **`useAuth` never times out** → if `getSession()` hangs (cold network, expired refresh token), `loading` stays `true` forever and `_tabs.index` shows the skeleton indefinitely.
-3. **`/invite/$code` does not render the cinematic preview before auth** → it just shows a small "Sign in to accept" card. No host, no players, no venue, no date.
-4. **`/login` doesn't honor a `?redirect=` param** → after sign‑in users land on `/` instead of resuming the invite/session deep link (we have `deferred-deeplink.ts`, but only OAuth path replays it).
-5. **No installed‑PWA handoff** from external links → WhatsApp/Telegram open the browser; if the user has the PWA installed we should jump into it.
-6. **Splash + auth split** → `IntroSplash` is a fixed 2.4s timer; not coupled to "auth ready", so users see splash → blank → skeleton → finally content.
+---
 
-## What we'll build
+## What's actually wrong right now
 
-### 1. Auth core (`src/lib/auth.tsx`, new `src/lib/auth-boot.ts`)
-- `useAuth` becomes a tiny consumer of a single **boot context** that resolves in ≤2s:
-  - `getSession()` race with a **2s timeout** → if it loses, we treat the user as "anonymous, unhydrated" and unblock the UI; a background refresh continues and flips state when it lands.
-  - Persist a `ilwir:auth:last` snapshot (id + expiry, no token) in `localStorage` so we can render an "optimistic signed‑in" shell on the very next cold load while `getSession()` resolves — eliminates skeleton flash.
-  - Always set `loading=false` within 2s, no exceptions.
-- New `useAuthReady()` hook: `{ ready, user, optimisticUser }`. Routes use `ready` instead of `loading`.
+I verified this against the live site, the network tab, and the codebase:
 
-### 2. Route guards (`src/routes/_tabs.tsx`, new `_authenticated` pattern is already on `_tabs`)
-- `beforeLoad` no longer calls `getSession()` directly. Instead it awaits `authBoot.ready` (a promise resolved by the boot module within 2s).
-- If the optimistic snapshot says "was signed in", let the route render and let queries revalidate; the soft auth‑lapse listener already handles 401.
-- Email‑unverified branch keeps current behavior (sign out + redirect to `/login`).
+1. **Home is stuck on a skeleton on production.** The network shows zero `getHomeFeed` calls. That's because the user isn't authenticated (no Supabase session in this browser), so `useQuery({ enabled: isAuthenticated })` never fires.
+2. **But the route guard let them in anyway.** `_tabs.beforeLoad` accepts an "optimistic" snapshot from `localStorage`, so a fresh visitor with stale storage (or no storage) lands on `/` with the tab shell rendered. The query is disabled → empty data → `normalizeHomeFeed(null)` → skeleton-looking shell forever.
+3. **React error #310** (rendered fewer hooks) is firing on `_tabs.index.tsx` — the home page has a conditional hook order issue separate from the AtmosphereLayer one we already fixed.
+4. **React error #418** (hydration mismatch) — SSR renders one tree, client hydrates a different one. Almost certainly from auth-dependent rendering on the home route.
+5. **SponsorDock / sponsors fetch** still crashes occasionally on empty payloads and after the public-fn change.
+6. The `useGeoStore` `request()` runs on every tab mount, the `getUserLocation` serverFn is hit even on the home skeleton, and a `403` on `discovery_prefs` (already worked around) still spams the console.
 
-### 3. Premium splash → auth‑aware (`src/components/intro/IntroSplash.tsx`)
-- Replace the fixed 2.4s timer with: show until `authBoot.ready` **or** 2s max (whichever is first), then fade.
-- Adds neon‑green/gold accents + subtle progress ring during boot. Cinematic only — no auth UI inside the splash.
+---
 
-### 4. `/login` (`src/routes/login.tsx`)
-- Read `?redirect=` search param via `validateSearch`.
-- On successful sign‑in / OAuth callback, navigate to `redirect ?? "/"`.
-- Replay `consumeDeepLink()` if `redirect` is empty but a deep link was stashed.
-- Add a "← back" affordance and a subtle "Continuing your invite" banner when `redirect` is present.
+## Recovery plan
 
-### 5. Cinematic invite preview (`src/routes/invite.$code.tsx`)
-- When `phase === "ready"` AND `!user`, render the full premium card:
-  - Session banner image (from preview server fn — extend `previewShortInvite` shape if needed: title, venue, startAt already present; add host name, joinedCount, vibe, skillLevel — these already live on sessions).
-  - Sticky bottom CTA: **"Sign in to join"** → `/login?redirect=/invite/<token>` and also stashes deep link as fallback.
-  - Secondary CTA: "Open in app" if installed‑PWA is detected (see §7).
-- Authenticated path unchanged (auto‑redeem → session route).
+### Step 1 — Make the auth gate truthful
 
-### 6. Premium browser preview for `/join/$slug` and `/session/$slug`
-- Make sure both routes render a public premium preview (banner, host, players, venue, date, vibe, skill) without forcing login. Add `?redirect=` CTA identical to invite.
-- (If preview server fns don't already exist for these we'll add light read‑only variants using `supabaseAdmin` scoped by slug + `published=true`/visibility flag.)
+In `src/routes/_tabs.tsx`:
+- Stop trusting the optimistic snapshot for the route guard. Use it only to skip the *visual* skeleton, never to grant entry.
+- `beforeLoad` must `await authBoot.ready()` and then check the **real** `user`. If absent → `redirect({ to: "/login" })`. No more "let them in and hope for the best".
+- Keep the optimistic snapshot in `useAuth()` for first-paint UI hints only.
 
-### 7. Installed‑PWA / app handoff (new `src/lib/app-handoff.ts`)
-- Detect:
-  - `standalone` display mode (already in `use-pwa-install.ts`)
-  - `navigator.getInstalledRelatedApps()` (Android Chrome) → if PWA installed, attempt `intent://…#Intent;scheme=https;package=app.ilwirsports;end;` for native, else just reload inside standalone scope.
-  - iOS: rely on Universal Links (AASA already served) — no JS bypass possible; we just show "Open in app" button that uses the canonical https URL (iOS will route to the app if installed).
-- Trigger on `/invite/*`, `/join/*`, `/session/*`, `/u/*` entry pages when opened in a normal mobile browser. Surface a single discreet "Open in ILWIR app" pill at the top (not a modal) — premium, not aggressive.
+### Step 2 — Make Home render real content or fail loudly
 
-### 8. Tighten well‑knowns
-- Note in code that `TEAMID.app.ilwirsports` and the Android SHA‑256 placeholder still need to be filled before universal/app links actually trigger. Leave structure intact; add a `TODO` block + console.warn in dev. (No real fix possible until the iOS/Android apps are signed — flagged for the user.)
+In `src/routes/_tabs.index.tsx`:
+- Move all hooks (`useServerFn`, `useAuth`, `useGeoStore`, `useState`, `useRef`, `useQuery`, `useEffect`) above any conditional return. Fix the #310 hook-order crash.
+- Drop `enabled: isAuthenticated` — by the time we render Home, the guard guarantees auth. Always fetch.
+- Keep the existing 7s timeout + degraded banner + retry button (those are correct).
+- Render the shell with empty arrays when degraded, never a perpetual skeleton.
 
-### 9. Performance polish
-- Add `<link rel="preload" as="fetch" href="/manifest.webmanifest">` and `rel="prefetch"` for `/login` chunk in `__root.tsx` head.
-- Router already has `defaultPreload: "intent"` — verify `/invite/$code`, `/login`, `/session/$slug`, `/join/$slug` are listed in the bottom nav prefetch list or have hover‑preload working.
+### Step 3 — Eliminate the hydration mismatch (#418)
 
-## Files touched
+In `__root.tsx` and the home route:
+- Ensure any branch that depends on `window`, `localStorage`, or `navigator` is wrapped so SSR and the first client render agree. Render the neutral state on the server, swap to the auth-aware UI inside a `useEffect` / `ClientOnly`.
 
-```text
-NEW   src/lib/auth-boot.ts
-NEW   src/lib/app-handoff.ts
-EDIT  src/lib/auth.tsx
-EDIT  src/components/intro/IntroSplash.tsx
-EDIT  src/routes/__root.tsx           (preloads + boot provider)
-EDIT  src/routes/_tabs.tsx            (guard uses authBoot)
-EDIT  src/routes/login.tsx            (redirect search param + deep link replay)
-EDIT  src/routes/invite.$code.tsx     (cinematic preview when unauthed)
-EDIT  src/routes/join.$slug.tsx       (premium public preview + CTA)
-EDIT  src/routes/session.$slug.tsx    (premium public preview + CTA)
-EDIT  src/hooks/use-pwa-install.ts    (expose app‑handoff hint)
-```
+### Step 4 — Harden the data layer
 
-No DB migration. No new packages. All TanStack Start + Supabase client + Framer Motion already in‑project.
+- `getHomeFeed`: each of the 9 parallel queries already tolerates failure individually, but the function should never throw on a single broken table. Wrap in `Promise.allSettled` and return safe defaults per slot. This makes the feed survive any single bad table/policy.
+- `SponsorDock` + `SponsorMarquee`: render `null` when list is empty/undefined (already done — double-check and lock with the existing test).
+- `LiveNearYou`: defend against `sessions === undefined` and missing `joinedCounts`.
 
-## Acceptance checks
+### Step 5 — Stop redundant boot work
 
-- Cold open with a valid session: splash ≤ 2s, lands on `/` with content, never the skeleton flash.
-- Cold open with no session: splash ≤ 2s, routes to `/login` directly (not skeleton).
-- Cold open with broken/expired refresh token: splash 2s timeout fires, lands on `/login`.
-- WhatsApp tap on `/invite/<code>` while signed out → cinematic preview card visible immediately → sign in → lands on the session (not `/`).
-- WhatsApp tap on `/session/<slug>` on a phone with the PWA installed → "Open in ILWIR app" pill appears; on Android it deep‑links into the standalone app; on iOS the Universal Link routes once AASA fingerprints are real.
-- Install sheet still respects cooldown/dismiss/max‑reminders from existing `pwa_install_config`.
+- `_tabs.tsx` currently calls `useGeoStore.getState().request()` on every mount even when permission isn't granted. Only call after the permission query confirms `granted`.
+- Don't fire `getUserLocation` serverFn before auth is confirmed.
+
+### Step 6 — Verify the published flow end-to-end
+
+After the changes:
+- Open `https://ilwirsports.app` in an incognito browser → must redirect to `/login`.
+- Sign in → land on `/` with real content (sessions, clubs, stats) within ~2s, no skeleton freeze.
+- Click each bottom tab (Sessions, Chats, Clubs, Deen, Store, Profile) → each renders content or a clear empty state.
+- Force a timeout (block network) → degraded banner with working Retry button.
+- Reload mid-session → no #418, no #310, no blank screen.
+
+I'll run a build, hit each tab in the browser tool, and screenshot the result before declaring done.
+
+---
+
+## Technical details (for reference)
+
+- Files touched: `src/routes/_tabs.tsx`, `src/routes/_tabs.index.tsx`, `src/routes/__root.tsx`, `src/lib/home.functions.ts`, `src/components/sponsors/SponsorDock.tsx`, `src/components/LiveNearYou.tsx`, `src/lib/auth.tsx` (small).
+- No DB migrations needed — Lovable Cloud is healthy, schema is intact.
+- No new dependencies.
+- Existing tests in `src/test/home-feed-*.test.ts` and `sponsor-dock-null-safety.test.ts` continue to pass; I'll add one more for the hook-order regression.
+
+---
+
+## Out of scope (explicitly)
+
+- New visual design, new sections, new features.
+- Auth provider changes (Google OAuth stays exactly as configured).
+- Edge functions (none touched).
+- Anything cosmetic on tabs other than making them load real content.
+
+Once you approve, I'll implement in order, verify in the browser, and report each tab's status.
