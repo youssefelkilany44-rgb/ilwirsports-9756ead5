@@ -1,252 +1,112 @@
-# ILWIR — Full Product Implementation Plan
+# Google sign-up profile fix
 
-A complete, phase-ordered build plan covering every system already in the codebase plus what's needed to harden, finish, and ship the whole app. Nothing is skipped — every pillar, every supporting subsystem, every operational concern.
+## What's actually broken
 
----
+I confirmed it in the live DB. The 3 most recent profiles created today have **blank `display_name` and `username`**, even though `onboarded = true` and one of them has an avatar:
 
-## 0. Guiding Principles
-
-- **Faith-first, premium feel** — Barakah/atmosphere layers, Deen-aware UX, no haram surfaces.
-- **Optimistic, never blocking** — splash ≤600ms, optimistic auth guard, warm query cache, scroll restoration by pathname.
-- **TanStack Start everywhere** — `createServerFn` for app logic, `/api/public/*` only for webhooks + cron.
-- **Supabase RLS on every user-scoped table** — `has_role()` SECURITY DEFINER pattern, never store roles on profiles.
-- **Design tokens only** — `src/styles.css` oklch tokens, never raw color classes.
-- **Stabilize before extending** — finish `.lovable/plan.md` stabilization pass before net-new features.
-
----
-
-## 1. Phases (high-level order)
-
-```text
-P0  Foundation & Stabilization      (auth boot, splash, tab guard, hydration, SW policy)
-P1  Identity & Onboarding            (signup, OAuth, profiles, sport prefs, handle, verification)
-P2  Sessions Pillar                  (host wizard, detail, chips, realtime capacity, payments, recap)
-P3  Discovery & Home Feed            (geo, rails, friends-joined, prayer barakah rail, OG previews)
-P4  Chats                            (DM + session chat, unread, locks, realtime, moderation)
-P5  Clubs                            (browse, create, room, members, roles, paid clubs phase-gate)
-P6  Tournaments                      (creation, bracket, matches, scoring, live updates)
-P7  Deen                             (prayer times, log, qibla, duas, weekly plan, streaks)
-P8  Brotherhood                      (follows, profiles, referrals, gallery, u/$handle, ref/$handle)
-P9  Store                            (catalog, cart, checkout, HitPay, orders, shipping, admin)
-P10 Rewards & Gamification           (XP, achievements, weekly missions, leaderboards)
-P11 Notifications & Comms            (in-app, push, email queue, suppression, unsubscribe)
-P12 Admin Console                    (analytics, features, payments health, errors, roles, store ops)
-P13 PWA / Capacitor / Mobile         (manifest, install gating, universal links, app icons)
-P14 Observability & Ops              (perf overlay, hydration telemetry, error reporting, cron)
-P15 Launch Readiness                 (SEO, sitemap, legal, support, QA matrix, rollout)
+```
+b4840dcb…  display_name=""  username=""  has_avatar=t  onboarded=t
+627beb42…  display_name=""  username=""  has_avatar=f  onboarded=t
+244d91a3…  display_name=""  username=""  has_avatar=f  onboarded=t
 ```
 
-Each phase ships independently behind feature flags (`feature_flags` table already exists).
+Two root causes:
 
----
+**1. `handle_new_user` trigger reads the wrong metadata keys.**
+It looks for `raw_user_meta_data->>'display_name'` and `->>'username'`. Google OAuth never sends those keys — it sends `name`, `full_name`, `picture`, `avatar_url`, `email`. So for every Google user the trigger falls through to `split_part(email,'@',1)` for the name, and the avatar is never copied at all.
 
-## 2. Phase Detail
+**2. Onboarding step 5 only writes `avatar_url`, never `display_name`.**
+`src/routes/onboarding.tsx` (line 583) upserts `{id, onboarded, avatar_url?}`. It never copies the Google name into the profile, and the avatar from Google (the one the user already sees on the Google account) is never picked up unless they manually re-upload on step 5.
 
-### P0 — Foundation & Stabilization
-Execute `.lovable/plan.md` in full:
-- Splash 250/600ms timing.
-- `_tabs.tsx` optimistic guard (no `await authBoot.ready()` in `beforeLoad`).
-- `__root.tsx` auth-lapse preserves `redirect` search param.
-- SW policy: keep defensive unregister, no new SW.
-- Deep-link gating audit on `session.$slug`, `invite.$code`, `join.$slug`, `clubs.$clubId`, `u.$handle`, `ref.$handle` — `requireAuthAction` util for CTAs.
-- Hydration mismatch sweep (`mounted` gate pattern).
-- Loading deadlock audit on `_tabs.*.tsx` queries (`enabled: !!user`).
-- Bottom nav z-index + `hideBottomNav` rule verification.
-- Wire `attachSupabaseAuth` in `src/start.ts` (verify).
+## About the user ID (for chat)
 
-### P1 — Identity & Onboarding
-- `/login`, `/auth/callback`, `/forgot-password`, `/reset-password` — email + Google OAuth (call `configure_social_auth` providers: ["google"]). No anonymous sign-ups. Email confirmation required.
-- `/onboarding` flow: display name, handle, avatar, sport prefs (`user_sport_prefs`), location permission warm-up (`useGeoStore.hydrateFromCache`), notification opt-in.
-- `profiles` table: `onboarded` flag drives `_tabs.tsx` redirect (once-per-user-id ref).
-- `/verify/$tier` for verified hosts (Allamah, Imam, Coach tiers).
-- Settings: account, change password, connections, sessions list, edit profile, sports, privacy (blocked, invites, online, visibility), barakah, data export/delete, notifications, support.
+Good news: the ID is already correct and already stable.
 
-### P2 — Sessions Pillar
-- `/sessions` list (tab) — filters: sport, distance, date, fee, intensity, format, gender.
-- `/sessions/new` host wizard — 26 sports via `getSportSchema`, sport-specific `sport_settings` JSONB, venue picker (Leaflet + geocode), capacity, fee, visibility, invite rules.
-- `/sessions/$sessionId` detail — `SessionChips` renders ALL host-selected settings under "Match setup" group, realtime participants, capacity countdown, CTA matrix (join/waitlist/pay/leave/host-actions).
-- `/sessions/$sessionId/host` — host console (approve, kick, message all, broadcast).
-- `/sessions/$sessionId/chat`, `/info`, `/recap`, `/scan`, `/settings`, `/checkin`, `/qr`.
-- `/session/$slug` — public preview (OG-ready), gated CTAs via `requireAuthAction`.
-- `/sessions/map` — Leaflet cluster map.
-- `/sessions/mine` — hosted + joined.
-- Payments: HitPay flow, `api.public.webhooks.hitpay.ts` (verify signature), payment_notices, refund path, suspicious flag, needs-review queue.
-- Realtime: `session_participants`, `session_messages` via Supabase channels.
-- Server fns: ~40 in `src/lib/sessions.*.functions.ts` (already partially present).
-- Tests already exist: capacity, realtime, access, invites, unlock matrix, CTA, gender/format chips — keep green.
+- `profiles.id` = `auth.users.id` = a UUID generated by Supabase Auth on signup.
+- It is the **primary key**, set once, never changes — even if the user changes their display name, username, email, or avatar.
+- Every chat, message, club membership, session participant row already references this UUID. So once we fix the name/avatar, chats keep working with the exact same ID.
 
-### P3 — Discovery & Home Feed
-- `/_tabs/index.tsx` — rails: Live near you, Friends joined, Trending, For you (prefs), Barakah (prayer-streak gated), New from clubs you follow.
-- `getDiscoveryFeed` server fn (exists) — extend with: recommendation_text per session, weekly mission CTA, sponsor dock (null-safe).
-- `/discover` deep view.
-- OG endpoints: `api.public.og.*` for session, slug, invite, join, user.
-- Sitemap.xml, robots.txt, well-known apple/android universal links.
+So the model you want is already in place: **ID = immutable, username/display_name/avatar = user-editable**. We just need to populate name + avatar from Google instead of leaving them blank.
 
-### P4 — Chats
-- `/_tabs/chats` — DM + session chat list, unread badges, last message preview, sort by recency.
-- DM threads, session group chats, club room chats (`clubs_.$clubId.room`).
-- Lock-stale-chats cron (`api/public/hooks/lock-stale-chats.ts`).
-- Realtime via Supabase channels; typing indicators; read receipts; report/block; moderation queue → admin.support.
+## The fix
 
-### P5 — Clubs
-- `/_tabs/clubs` browse + search (debounced).
-- `/clubs/new`, `/clubs/$clubId` detail, `/clubs_/$clubId/room` chat.
-- Members table, roles (captain, co-captain, member), invite flow, paid-clubs feature flag (Phase 2).
-- Club-sponsored sessions.
+### 1. Rewrite the `handle_new_user` trigger (migration)
 
-### P6 — Tournaments
-- `/tournaments` index, `/tournaments/new`, `/tournaments/$id` detail (bracket SVG), `/tournaments/$id/matches/$matchId` scoring.
-- Bracket generation (single/double elim, round-robin), seeding, score entry, live updates via realtime.
-- Tournament director role.
+Read all the keys Google and Apple actually send, generate a unique username, and copy the avatar:
 
-### P7 — Deen
-- `/_tabs/deen` hub.
-- Prayer times (geo + method), prayer log (`prayer_logs`), streak calc.
-- Qibla compass (device orientation).
-- Duas library, bookmarks.
-- Weekly plan engine (`weekly-mission-engine` tests exist).
-- Quran of the day, hadith of the day (cached).
-- BarakahAmbience layer integration.
+```sql
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_name text;
+  v_avatar text;
+  v_base_username text;
+  v_username text;
+  v_suffix int := 0;
+begin
+  -- Name: prefer explicit, then Google's name/full_name, then email prefix
+  v_name := coalesce(
+    new.raw_user_meta_data->>'display_name',
+    new.raw_user_meta_data->>'full_name',
+    new.raw_user_meta_data->>'name',
+    split_part(new.email, '@', 1)
+  );
 
-### P8 — Brotherhood
-- `/u/$handle` public profile (OG-ready), `/ref/$handle` referral landing.
-- Follows (`user_follows`), followers/following lists.
-- Gallery (`/gallery`, `/gallery_/$albumId`) — albums, photos, RLS by owner + visibility.
-- `/elite`, `/guidelines`.
-- `/my-reports` user-submitted reports.
+  -- Avatar: Google sends 'picture'; Supabase normalises to 'avatar_url'
+  v_avatar := coalesce(
+    new.raw_user_meta_data->>'avatar_url',
+    new.raw_user_meta_data->>'picture'
+  );
 
-### P9 — Store
-- `/_tabs/store` catalog, collections, search.
-- Product detail, variants, inventory, shipping zones.
-- `/cart`, `/checkout`, `/checkout/success`, `/orders`.
-- HitPay payments; refunds; order status; tracking.
-- Admin store: products, collections, homepage, versions, audit, analytics, preview routes.
+  -- Username: slugify the chosen name, then dedupe with a numeric suffix
+  v_base_username := lower(regexp_replace(
+    coalesce(new.raw_user_meta_data->>'username', v_name),
+    '[^a-z0-9_]+', '_', 'g'
+  ));
+  v_base_username := substring(trim(both '_' from v_base_username) from 1 for 16);
+  if v_base_username = '' then v_base_username := 'player'; end if;
 
-### P10 — Rewards & Gamification
-- `award_xp` RPC (exists). XP events: session hosted/joined/attended, prayer logged, weekly mission done, referral, store purchase.
-- `/rewards`, `/rewards/achievements`.
-- Achievements catalog, progress, unlock animations (Framer Motion, milestone celebrations layer already present).
-- Weekly missions; double-award guard (test exists).
-- Leaderboards (weekly/all-time, scoped by club/region).
+  v_username := v_base_username;
+  while exists (select 1 from public.profiles where username = v_username) loop
+    v_suffix := v_suffix + 1;
+    v_username := substring(v_base_username from 1 for 16) || v_suffix::text;
+  end loop;
 
-### P11 — Notifications & Comms
-- `/notifications` inbox; realtime via `use-realtime-notifications`.
-- Push (Capacitor + web push later).
-- Email: Lovable Email queue (`lovable/email/queue/process.ts`, `transactional/send.ts`, `suppression.ts`, `unsubscribe.ts`). Templates scaffold via `email_domain` tools.
-- Broadcast dispatch cron (`api/public/hooks/broadcast-dispatch.ts`).
-- Session reminders cron (`api/public/hooks/session-reminders.ts`).
-- Announcements (admin → users).
+  insert into public.profiles (id, display_name, username, avatar_url)
+  values (new.id, v_name, v_username, v_avatar)
+  on conflict (id) do nothing;
 
-### P12 — Admin Console
-All routes already scaffolded — finish UIs + wire data:
-- `/admin` index, `/admin/login`, role-gated via `has_role('admin')`.
-- Analytics, funnel, perf, errors, email-health, payments + payments-health, orders, shipping, sponsors, store (+ analytics/audit/collections/homepage/products/versions/preview), reports, support, roles, permissions-test, features (flag toggles), import-audit, import-verify, invite-tokens (+ analytics + $token), MVP dashboard, QR, PWA, announcements.
+  insert into public.user_roles (user_id, role) values (new.id, 'user')
+  on conflict do nothing;
 
-### P13 — PWA / Capacitor / Mobile
-- `manifest.webmanifest` (exists), install gating (`use-pwa-install`, `PwaInstallSheet`, `PwaUnsupportedSheet` — hydration-safe).
-- Capacitor config, iOS/Android shells (`MOBILE_DEPLOYMENT.md`).
-- App icons regen workflow (`.github/workflows/regen-app-icons.yml`).
-- Universal links: `.well-known/apple-app-site-association`, `assetlinks.json`.
+  return new;
+end;
+$$;
+```
 
-### P14 — Observability & Ops
-- AnalyticsDebugOverlay, PerfLoggerOverlay (dev only, hydration-safe).
-- Hydration telemetry (`hydration-telemetry` tests).
-- Error reporting → `admin.errors`.
-- Cron schedule: session reminders, broadcast dispatch, stale-chat lock, email queue processor.
-- `cloud_status` check before heavy ops.
+### 2. Backfill the 3 affected rows
 
-### P15 — Launch Readiness
-- Per-route `head()` metadata (title, desc, og:*, twitter:*).
-- Sitemap.xml dynamic generation.
-- Legal: `/privacy`, `/terms`, `/guidelines`, LegalConsentGate.
-- Support: `/settings/support`, FAQ, contact form.
-- E2E matrix (Playwright specs already extensive — run in CI).
-- Rollout via feature_flags per pillar; staged enable.
+Run a one-off update that pulls `raw_user_meta_data` from `auth.users` for the rows where `display_name = ''` or `username = ''`, applying the same coalesce + slug + dedupe logic. Avatars too, where `profiles.avatar_url` is null.
 
----
+### 3. Belt-and-braces in onboarding (`src/routes/onboarding.tsx`)
 
-## 3. Data Model (≈120 tables, already present — finalize RLS)
+In the completion upsert, also write `display_name` from `auth.user.user_metadata.full_name ?? name` if the current profile row's display_name is empty. This protects users who signed up before the trigger fix lands. (Tiny edit, ~5 lines.)
 
-Groups: identity (profiles, user_roles, user_follows, user_sport_prefs, verifications), sports/venues, sessions (+ participants, messages, views, invites, payments, recaps), clubs (+ members, roles, room messages), tournaments (+ matches, scores), store (products, variants, collections, orders, shipments, refunds), deen (prayer_logs, dua_bookmarks, weekly_plans), gamification (xp_events, achievements, missions), comms (notifications, email_queue, suppressions, broadcasts), platform (feature_flags, announcements, audit logs, error_reports).
+### 4. No change needed to edit-profile UI
 
-**Action**: audit every table for RLS policies using `has_role()` SECURITY DEFINER; add validation triggers (no CHECK with `now()`); never touch `auth.*`, `storage.*`, `realtime.*`.
+`settings.account.edit` already lets the user change `display_name` and `username` and locks the ID. Once the trigger fills the row, the page will show the Google name + avatar on first visit, and the user can edit either.
 
----
+## Files touched
 
-## 4. Server Layer
+- New migration: rewrites `public.handle_new_user`, backfills the affected rows.
+- `src/routes/onboarding.tsx` — add display_name fallback to the final upsert (~5 lines).
+- No UI changes, no chat changes, no auth-client changes.
 
-- ~100+ `createServerFn` modules under `src/lib/*.functions.ts`, all using `requireSupabaseAuth` middleware + `attachSupabaseAuth` client middleware.
-- Public routes only under `/api/public/*`: HitPay webhook (HMAC verify), cron hooks (shared-secret header), OG image generators.
-- Never use Supabase Edge Functions on this stack.
-- Lovable AI Gateway for any AI (coach, recommendations) — no user API keys.
+## Verification after apply
 
----
-
-## 5. Design System
-
-- `src/styles.css` oklch tokens; semantic only.
-- shadcn/ui base + premium `src/components/ui/ilwir/*` (PremiumSheet etc.).
-- Framer Motion for transitions; respect `prefers-reduced-motion`.
-- Per-tab accent via `data-tab-accent` on AppShell (already wired).
-- Typography pair + palette already chosen; do not redesign.
-
----
-
-## 6. Cross-Cutting Concerns
-
-- **Auth lapse recovery**: e2e tests exist — keep green.
-- **Scroll restoration by pathname** (router config — done).
-- **Query cache**: 2-min stale / 30-min gc; warm; no refetch-on-mount.
-- **Geo**: hydrate from cache, silent upgrade if permission granted.
-- **Offline**: optimistic rollback tests; queue mutations where safe.
-- **i18n**: structure for future RTL/Arabic (Phase 2 roadmap).
-
----
-
-## 7. Verification Per Phase
-
-Each phase ships only when:
-1. Build passes (strict TS).
-2. Relevant Playwright + Vitest specs green.
-3. RLS regression test green.
-4. Manual smoke: signed-out deep link, signed-in tab switch, cold load ≤600ms splash.
-5. `cloud_status` ACTIVE_HEALTHY.
-
----
-
-## 8. Out of Scope (explicit)
-
-- Replacing TanStack Start, Tailwind, shadcn, Supabase, HitPay.
-- Native rewrite outside Capacitor.
-- New SW caching layer in P0 (deferred).
-- Rewriting admin UI shells.
-- Arabic/RTL localization (Phase 2 roadmap).
-
----
-
-## 9. Technical Section (for engineers)
-
-- **Routing**: file-based, flat dot convention; `_tabs.tsx` shell, `_authenticated` only where loader needs session. Never call protected serverFn in public route `loader`.
-- **Server fns**: `.middleware([requireSupabaseAuth])`, `.inputValidator(zod)`, `.handler` reads `process.env` inside.
-- **Supabase clients**: browser `client.ts` for auth/realtime; middleware-injected `supabase` in server fns; `client.server.ts` admin only inside verified webhook handlers.
-- **Migrations**: via migration tool only; no `ALTER DATABASE`; validation triggers over CHECK; never edit `types.ts`, `client.ts`, `client.server.ts`, `auth-middleware.ts`, `auth-attacher.ts`, `.env`.
-- **Secrets**: `add_secret` for HitPay, cron shared secrets, push keys; read via `process.env` in handlers.
-- **Cron URLs**: `project--30f83fcd-12f5-4c50-9ee3-df47d5332543.lovable.app/api/public/hooks/*`.
-
----
-
-## 10. Deliverable Checklist (ship gate)
-
-- [ ] P0 stabilization merged
-- [ ] Auth + onboarding complete, Google OAuth enabled
-- [ ] All 8 pillar tabs render content within 1 frame on tab switch
-- [ ] RLS audited on all 120 tables
-- [ ] HitPay live + webhook verified
-- [ ] Email queue + suppression + unsubscribe live
-- [ ] Cron hooks scheduled and idempotent
-- [ ] Admin console role-gated and functional
-- [ ] PWA installable; universal links resolve
-- [ ] All Playwright specs green in CI
-- [ ] Per-route SEO metadata + sitemap
-- [ ] Legal pages + consent gate
-- [ ] Feature flags allow staged rollout per pillar
+1. `SELECT id, display_name, username, avatar_url IS NOT NULL FROM profiles WHERE created_at > now() - interval '2 days';` — all rows populated.
+2. Sign in with a fresh Google account → land on `/settings/account/edit` → name + avatar prefilled.
+3. Open a chat → confirm the same UUID is used as before (no chat threads orphaned).
