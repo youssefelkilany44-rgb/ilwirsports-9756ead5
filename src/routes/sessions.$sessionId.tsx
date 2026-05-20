@@ -1004,7 +1004,8 @@ function SessionDetailPageInner() {
             </button>
             <PlayerShareSheet
               open={playerShareOpen}
-              onClose={() => { console.log("[Route] onClose called, was open=", playerShareOpen); setPlayerShareOpen(false); }}
+              onClose={() => setPlayerShareOpen(false)}
+
 
               session={s}
               joinedCount={joinedCount}
