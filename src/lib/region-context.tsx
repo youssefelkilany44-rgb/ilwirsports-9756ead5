@@ -23,6 +23,7 @@ import {
   type ReactNode,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { withAuthFallback } from "@/lib/query-client";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth";
 import { track } from "@/lib/analytics";
@@ -167,7 +168,7 @@ export function RegionProvider({ children }: { children: ReactNode }) {
   const { data: savedRegion } = useQuery({
     queryKey: ["location", "me"],
     enabled: isAuthenticated,
-    queryFn: () => getMyRegion({ data: undefined as any }),
+    queryFn: withAuthFallback(() => getMyRegion({ data: undefined as any }), null),
     staleTime: 60_000,
     retry: false,
   });
