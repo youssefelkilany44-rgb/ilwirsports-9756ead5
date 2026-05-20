@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalReader, type LegalSection } from "@/components/legal/LegalReader";
 import { COMPANY, CURRENT_GUIDELINES_VERSION } from "@/lib/legal-versions";
+import { shareUrl } from "@/lib/routes";
 
 export const Route = createFileRoute("/guidelines")({
   head: () => ({
@@ -10,7 +11,10 @@ export const Route = createFileRoute("/guidelines")({
         name: "description",
         content: `The shared code of conduct for the ILWIR SPORTS community. ${COMPANY.tagline}`,
       },
+      { property: "og:title", content: "Community Guidelines — ILWIR SPORTS" },
+      { property: "og:url", content: shareUrl.guidelines() },
     ],
+    links: [{ rel: "canonical", href: shareUrl.guidelines() }],
   }),
   component: GuidelinesPage,
 });

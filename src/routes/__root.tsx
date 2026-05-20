@@ -125,10 +125,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "format-detection", content: "telephone=no" },
       { title: "ILWIR Sports — No Ego. Just ILWIR." },
       { name: "description", content: "Premium Islamic sports super-app: sessions, clubs, tournaments, deen, brotherhood, commerce." },
+      { property: "og:site_name", content: "ILWIR SPORTS" },
       { property: "og:title", content: "ILWIR Sports — No Ego. Just ILWIR." },
       { property: "og:description", content: "The first premium Islamic sports super-app." },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: "https://ilwirsports.app/icon-1024.png" },
+      { property: "og:image:width", content: "1024" },
+      { property: "og:image:height", content: "1024" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://ilwirsports.app/icon-1024.png" },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -140,7 +145,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", type: "image/png", sizes: "192x192", href: "/icon-192.png" },
       { rel: "icon", type: "image/png", sizes: "512x512", href: "/icon-512.png" },
     ],
-
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          name: "ILWIR SPORTS",
+          url: "https://ilwirsports.app",
+          logo: "https://ilwirsports.app/icon-512.png",
+          sameAs: [],
+          description: "Premium Islamic sports super-app: sessions, clubs, tournaments, deen, brotherhood, commerce.",
+        }),
+      },
+    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,

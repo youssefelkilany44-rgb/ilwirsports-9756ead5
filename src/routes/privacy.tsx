@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalReader, type LegalSection } from "@/components/legal/LegalReader";
 import { COMPANY, CURRENT_PRIVACY_VERSION } from "@/lib/legal-versions";
+import { shareUrl } from "@/lib/routes";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
@@ -10,7 +11,10 @@ export const Route = createFileRoute("/privacy")({
         name: "description",
         content: `How ${COMPANY.legalName} collects, uses, and protects your personal data on ILWIR SPORTS.`,
       },
+      { property: "og:title", content: "Privacy Policy — ILWIR SPORTS" },
+      { property: "og:url", content: shareUrl.privacy() },
     ],
+    links: [{ rel: "canonical", href: shareUrl.privacy() }],
   }),
   component: PrivacyPage,
 });
