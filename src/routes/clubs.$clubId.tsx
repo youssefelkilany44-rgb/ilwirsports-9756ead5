@@ -40,6 +40,8 @@ function ClubDetailPage() {
   const [annTitle, setAnnTitle] = useState("");
   const [annBody, setAnnBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+
 
   const fetchDetail = useServerFn(getClubDetail);
   const join = useServerFn(joinClub);
