@@ -2510,6 +2510,63 @@ export type Database = {
           },
         ]
       }
+      pwa_install_config: {
+        Row: {
+          cooldown_days: number
+          enabled: boolean
+          id: boolean
+          min_sessions: number
+          subtitle: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          cooldown_days?: number
+          enabled?: boolean
+          id?: boolean
+          min_sessions?: number
+          subtitle?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          cooldown_days?: number
+          enabled?: boolean
+          id?: boolean
+          min_sessions?: number
+          subtitle?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pwa_install_events: {
+        Row: {
+          browser: string | null
+          created_at: string
+          event: string
+          id: string
+          platform: string | null
+          user_id: string | null
+        }
+        Insert: {
+          browser?: string | null
+          created_at?: string
+          event: string
+          id?: string
+          platform?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          browser?: string | null
+          created_at?: string
+          event?: string
+          id?: string
+          platform?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       quran_cards: {
         Row: {
           arabic: string
