@@ -323,19 +323,26 @@ export function VenuePickerSheet({
   });
   const aiSuggestions: AiVenueSuggestion[] = aiData?.suggestions ?? [];
   const [resolvingAi, setResolvingAi] = useState<string | null>(null);
+  const [pinPrefillName, setPinPrefillName] = useState<string>("");
 
   async function pickAiSuggestion(s: AiVenueSuggestion) {
     setResolvingAi(s.name);
     try {
+      // Strip parentheticals like "Sportizza (Setapak)" → "Sportizza Setapak"
+      // since Photon/Nominatim choke on punctuation-heavy brand names.
+      const cleanName = s.name.replace(/[()\[\]]/g, " ").replace(/\s+/g, " ").trim();
+      const cleanHint = (s.hint ?? "").replace(/[()\[\]]/g, " ").replace(/\s+/g, " ").trim();
+
       // Try a cascade of progressively looser queries so a single failed
-      // geocode never dead-ends the user into the manual form.
+      // geocode never dead-ends the user into the address-only manual form.
       const attempts = [
-        [s.name, s.hint, city, country].filter(Boolean).join(", "),
-        [s.name, city, country].filter(Boolean).join(", "),
-        [s.name, s.hint, country].filter(Boolean).join(", "),
-        [s.name, country].filter(Boolean).join(", "),
-        s.name,
-      ].filter((q, i, arr) => q && arr.indexOf(q) === i);
+        [cleanName, cleanHint, city, country].filter(Boolean).join(", "),
+        [cleanName, city, country].filter(Boolean).join(", "),
+        [cleanName, cleanHint, country].filter(Boolean).join(", "),
+        [cleanName, country].filter(Boolean).join(", "),
+        cleanHint && [cleanHint, city, country].filter(Boolean).join(", "),
+        cleanName,
+      ].filter((q, i, arr): q is string => !!q && arr.indexOf(q) === i);
 
       let hit: any = null;
       for (const q of attempts) {
@@ -356,8 +363,13 @@ export function VenuePickerSheet({
       if (hit) {
         setEditingWeb({ ...hit, name: s.name });
       } else {
-        toast.error("Couldn't pinpoint that place. Try the manual form.");
-        setShowManual(true);
+        // No geocoder could resolve the AI suggestion — drop the user
+        // straight into the map pin sheet with the name prefilled instead
+        // of the text-only manual form. That way "auto pinpoint" still
+        // gives them a map to confirm the spot in one tap.
+        toast.message("Drop a pin to confirm this spot");
+        setPinPrefillName(s.name);
+        setPinMode(true);
       }
     } catch (e: any) {
       toast.error(e?.message || "Lookup failed");
@@ -858,7 +870,7 @@ export function VenuePickerSheet({
               <PinDropPanel
                 sportId={sportId}
                 sportSlug={sportSlug}
-                initialName={debouncedQ.trim()}
+                initialName={pinPrefillName || debouncedQ.trim()}
                 addHost={addHost}
                 onCancel={() => setPinMode(false)}
                 onCreated={(row) => {
