@@ -104,45 +104,60 @@ export const listClubs = createServerFn({ method: "GET" })
     return rows ?? [];
   });
 
+const UUID_RE_CLUB = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const getClubDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  // Accepts either a club UUID (legacy `/clubs/<uuid>`) or a vanity slug
+  // (premium `/club/<slug>`). Both deep-link surfaces resolve to the same
+  // club record so shared canonical URLs always land correctly in-app.
+  .inputValidator((d) =>
+    z.object({ id: z.string().min(1).max(64) }).parse(d),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const [{ data: club }, { data: members }, { data: announcements }, { data: sessions }, { data: rankings }, { data: sponsorRows }] =
+    const isUuid = UUID_RE_CLUB.test(data.id);
+    const lookupQuery = supabase.from("clubs").select("*");
+    const { data: club } = await (isUuid
+      ? lookupQuery.eq("id", data.id).maybeSingle()
+      : lookupQuery.eq("slug", data.id).maybeSingle());
+
+    if (!club) throw new Error("Club not found");
+    const clubUuid = (club as { id: string }).id;
+
+    const [{ data: members }, { data: announcements }, { data: sessions }, { data: rankings }, { data: sponsorRows }] =
       await Promise.all([
-        supabase.from("clubs").select("*").eq("id", data.id).maybeSingle(),
         supabase
           .from("club_members")
           .select("user_id, role, joined_at, profiles:profiles(display_name, avatar_url)")
-          .eq("club_id", data.id),
+          .eq("club_id", clubUuid),
         supabase
           .from("club_announcements")
           .select("*")
-          .eq("club_id", data.id)
+          .eq("club_id", clubUuid)
           .order("pinned", { ascending: false })
           .order("created_at", { ascending: false })
           .limit(20),
         supabase
           .from("sessions")
           .select("id, title, start_at, venue_name, capacity")
-          .eq("club_id", data.id)
+          .eq("club_id", clubUuid)
           .gte("start_at", new Date().toISOString())
           .order("start_at", { ascending: true })
           .limit(10),
         supabase
           .from("club_rankings")
           .select("user_id, points, wins, losses, mvp_count, profiles:profiles(display_name, avatar_url)")
-          .eq("club_id", data.id)
+          .eq("club_id", clubUuid)
           .order("points", { ascending: false })
           .limit(20),
         supabase
           .from("club_sponsors")
           .select("sponsor:sponsors(id, name, logo_url, website, tier)")
-          .eq("club_id", data.id),
+          .eq("club_id", clubUuid),
       ]);
 
-    if (!club) throw new Error("Club not found");
+
 
     const myMember = (members ?? []).find((m) => m.user_id === userId);
     return {

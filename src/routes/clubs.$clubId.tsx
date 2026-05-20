@@ -2,9 +2,11 @@ import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, Megaphone, Trophy, Users, Calendar, Pin, Trash2 } from "lucide-react";
+import { ArrowLeft, Loader2, Megaphone, Trophy, Users, Calendar, Pin, Trash2, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { ClubShareSheet } from "@/components/clubs/ClubShareSheet";
+
 import {
   getClubDetail,
   joinClub,
@@ -38,6 +40,8 @@ function ClubDetailPage() {
   const [annTitle, setAnnTitle] = useState("");
   const [annBody, setAnnBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+
 
   const fetchDetail = useServerFn(getClubDetail);
   const join = useServerFn(joinClub);
@@ -67,10 +71,10 @@ function ClubDetailPage() {
     setBusy(true);
     try {
       if (isMember) {
-        await leave({ data: { clubId } });
+        await leave({ data: { clubId: c.id } });
         toast.success("Left club");
       } else {
-        await join({ data: { clubId } });
+        await join({ data: { clubId: c.id } });
         toast.success("Welcome to the crew");
       }
       qc.invalidateQueries({ queryKey: ["club", clubId] });
@@ -82,11 +86,12 @@ function ClubDetailPage() {
     }
   }
 
+
   async function submitAnnouncement() {
     if (!annTitle.trim()) return;
     setBusy(true);
     try {
-      await postAnn({ data: { clubId, title: annTitle.trim(), body: annBody.trim() || undefined } });
+      await postAnn({ data: { clubId: c.id, title: annTitle.trim(), body: annBody.trim() || undefined } });
       setAnnTitle("");
       setAnnBody("");
       qc.invalidateQueries({ queryKey: ["club", clubId] });
@@ -97,6 +102,7 @@ function ClubDetailPage() {
       setBusy(false);
     }
   }
+
 
   return (
     <div className="min-h-screen bg-background pb-28">
@@ -133,6 +139,13 @@ function ClubDetailPage() {
             </p>
           </div>
           <button
+            onClick={() => setShareOpen(true)}
+            aria-label="Share club"
+            className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
+          >
+            <Share2 className="h-4 w-4" />
+          </button>
+          <button
             onClick={toggleMembership}
             disabled={busy || data.meRole === "owner"}
             className={`rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] disabled:opacity-50 ${
@@ -143,6 +156,7 @@ function ClubDetailPage() {
           >
             {data.meRole === "owner" ? "Owner" : isMember ? "Leave" : "Join"}
           </button>
+
         </div>
         {c.description && (
           <p className="mt-3 text-sm leading-relaxed text-mist">{c.description}</p>
@@ -311,9 +325,17 @@ function ClubDetailPage() {
           </div>
         )}
       </div>
+
+      {shareOpen && (
+        <ClubShareSheet
+          club={{ id: c.id, slug: c.slug, name: c.name }}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
     </div>
   );
 }
+
 
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: number | string }) {
   return (

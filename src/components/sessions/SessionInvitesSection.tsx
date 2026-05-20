@@ -1165,8 +1165,11 @@ export function SessionInvitesSection({
                       <ActionBtn
                         onClick={() => {
                           const url = inviteUrl(inv.token);
+                          // Internal preview nav uses `token` / `u` query
+                          // params — never `?invite=`, which is reserved
+                          // for legacy public links we no longer emit.
                           window.open(
-                            `/sessions/${sessionId}/qr?invite=${encodeURIComponent(
+                            `/sessions/${sessionId}/qr?token=${encodeURIComponent(
                               inv.token,
                             )}&u=${encodeURIComponent(url)}`,
                             "_blank",
@@ -1176,6 +1179,7 @@ export function SessionInvitesSection({
                         tone="pearl"
                         icon={QrCode}
                       />
+
                       <button
                         onClick={() => revoke(inv.id)}
                         aria-label="Revoke invite"
