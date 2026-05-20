@@ -39,8 +39,10 @@ import {
   Banknote,
   Check,
   Zap,
+  Settings2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getSportSchema } from "@/lib/sport-settings";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -77,6 +79,8 @@ export type SessionChipInput = {
   barakah_mode?: boolean | null;
   ai_moderated?: boolean | null;
   tags?: string[] | null;
+  sport_name?: string | null;
+  sport_settings?: Record<string, string | string[] | boolean> | null;
 };
 
 type Tone =
@@ -99,6 +103,7 @@ type Group =
   | "skill"
   | "gender"
   | "extras"
+  | "setting"
   | "tag";
 
 type Chip = {
@@ -143,6 +148,11 @@ export function toSessionChipInput(s: any): SessionChipInput {
     barakah_mode: s.barakah_mode ?? null,
     ai_moderated: s.ai_moderated ?? null,
     tags: Array.isArray(s.tags) ? s.tags : null,
+    sport_name: sport ?? null,
+    sport_settings:
+      s.sport_settings && typeof s.sport_settings === "object"
+        ? (s.sport_settings as Record<string, string | string[] | boolean>)
+        : null,
   };
 }
 
@@ -262,6 +272,41 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
   if (input.ai_moderated) push({ key: "x:ai", label: "AI Moderated", group: "extras", tone: "violet", icon: Sparkles });
   if (input.prayer_break) push({ key: "x:prayer", label: "Prayer Break", group: "extras", tone: "gold", icon: Moon });
   if (input.recurrence_rule) push({ key: "x:weekly", label: "Weekly", group: "extras", tone: "muted", icon: Repeat });
+
+  // 8b. SPORT-SPECIFIC SETTINGS — resolve labels from the per-sport schema
+  // so every chip the host picked while creating shows up here too.
+  const settings = input.sport_settings;
+  if (settings && typeof settings === "object") {
+    const schema = getSportSchema(input.sport_name ?? null);
+    const groups = schema?.groups ?? [];
+    const seenIds = new Set<string>();
+    for (const g of groups) {
+      seenIds.add(g.id);
+      const raw = (settings as Record<string, unknown>)[g.id];
+      if (raw == null || raw === "" || raw === false) continue;
+      const optLabel = (v: string) =>
+        g.options?.find((o) => o.v === v)?.l ?? cap(v.replace(/_/g, " "));
+      if (g.kind === "toggle" && raw === true) {
+        push({ key: `ss:${g.id}`, label: g.label, group: "setting", tone: "violet", icon: Settings2 });
+      } else if (g.kind === "multi" && Array.isArray(raw)) {
+        for (const v of raw as string[]) {
+          if (!v) continue;
+          push({ key: `ss:${g.id}:${v}`, label: optLabel(v), group: "setting", tone: "violet", icon: Settings2 });
+        }
+      } else if (g.kind === "single" && typeof raw === "string") {
+        push({ key: `ss:${g.id}:${raw}`, label: optLabel(raw), group: "setting", tone: "violet", icon: Settings2 });
+      }
+    }
+    // Catch-all: any extra keys not in the schema — still surface them.
+    for (const [k, v] of Object.entries(settings)) {
+      if (seenIds.has(k) || v == null || v === "" || v === false) continue;
+      const values = Array.isArray(v) ? v : [v];
+      for (const val of values) {
+        const label = typeof val === "boolean" ? cap(k.replace(/_/g, " ")) : cap(String(val).replace(/_/g, " "));
+        push({ key: `ss:${k}:${String(val)}`, label, group: "setting", tone: "violet", icon: Settings2 });
+      }
+    }
+  }
 
   // 9. Free-form host tags (last priority)
   for (const t of input.tags ?? []) {
@@ -451,6 +496,7 @@ const GROUP_LABEL: Record<Group, string> = {
   skill: "Level",
   gender: "Players",
   extras: "Extras",
+  setting: "Match setup",
   tag: "Tags",
 };
 
@@ -485,7 +531,7 @@ export function SessionChipsGrouped({
     return m;
   }, [chips]);
 
-  const order: Group[] = ["access", "payment", "format", "skill", "gender", "extras", "tag"];
+  const order: Group[] = ["access", "payment", "format", "skill", "gender", "extras", "setting", "tag"];
 
   return (
     <div className={cn("space-y-3", className)} data-testid="session-chips-grouped">
