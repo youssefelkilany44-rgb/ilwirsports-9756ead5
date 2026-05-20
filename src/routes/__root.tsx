@@ -28,6 +28,7 @@ import { I18nDirEffect } from "@/lib/i18n";
 import { LegalConsentGate } from "@/components/legal/LegalConsentGate";
 import { BarakahAmbience } from "@/components/BarakahAmbience";
 import { PwaInstallSheet } from "@/components/PwaInstallSheet";
+import { PwaUnsupportedSheet } from "@/components/PwaUnsupportedSheet";
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
