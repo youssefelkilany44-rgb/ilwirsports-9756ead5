@@ -186,13 +186,32 @@ function SessionsPage() {
   const [showMap, setShowMap] = useState(false);
   const distancePrefs = useDistanceStore();
   const highlightRef = useRef<HTMLDivElement | null>(null);
+  const didMountFilterSyncRef = useRef(false);
 
   // Persist filter state across navigation + refresh:
   //  - localStorage holds the full advanced filter object
   //  - URL holds the shareable subset so a copied link reproduces the view
+  //
+  // Hardening: this effect MUST NEVER replace-navigate on initial mount or
+  // while the user is in the middle of leaving /sessions. A stray replace
+  // back to /sessions during tab-switch caused the post-login "frozen tabs"
+  // bug. We bail out unless (a) we've mounted at least once AND (b) the
+  // browser location is still /sessions at the exact moment we navigate AND
+  // (c) the search has actually changed.
   useEffect(() => {
     savePersistedSessionsState({ filters, fee, when, query, showMap });
-    if (typeof window !== "undefined" && window.location.pathname !== "/sessions") return;
+    if (typeof window === "undefined") return;
+    if (!didMountFilterSyncRef.current) {
+      didMountFilterSyncRef.current = true;
+      navLog("sessions", "filter-sync mount (no nav)");
+      return;
+    }
+    if (window.location.pathname !== "/sessions") {
+      navLog("sessions", "filter-sync skipped (left /sessions)", {
+        path: window.location.pathname,
+      });
+      return;
+    }
     const next: Record<string, string | undefined> = {
       ...search,
       fee: fee === "any" ? undefined : fee,
@@ -209,9 +228,14 @@ function SessionsPage() {
       currentComparable[key] = value;
     });
     if (JSON.stringify(currentComparable) === JSON.stringify(next)) return;
+    // Re-check synchronously right before navigating — guards against the
+    // race where another navigation has already pushed us off /sessions.
+    if (window.location.pathname !== "/sessions") return;
+    navLog("sessions", "filter-sync replace-navigate", next);
     void navigate({ search: next as any, replace: true, resetScroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters, fee, when, query, showMap]);
+
 
   // Mirror the sheet's distance display picks into the global distance store
   // so cards format their distance the same way.
