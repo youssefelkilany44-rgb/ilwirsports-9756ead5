@@ -49,10 +49,10 @@ export function PrivacyManagerSheet({
     enabled: open,
   });
 
-  const linkOrigin = useMemo(
-    () => (typeof window !== "undefined" ? window.location.origin : ""),
-    [],
-  );
+  // Premium invite URLs are built via the shared helper so they always live
+  // on the canonical production origin as `/invite/<TOKEN>` — never as
+  // `?invite=` query strings on the current host.
+
 
   if (!open) return null;
 
