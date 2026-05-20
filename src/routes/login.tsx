@@ -98,14 +98,32 @@ function LoginPage() {
   const [consents, setConsents] = useState<Consents>(EMPTY_CONSENTS);
 
   useEffect(() => {
+    if (search.redirect) {
+      track("auth.deeplink_login_landing", { redirect: search.redirect });
+    }
+  }, [search.redirect]);
+
+  useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
       if (session?.user?.email_confirmed_at) {
         setVerification({ state: "verified", email: session.user.email ?? "" });
+        if (search.redirect && search.redirect !== "/") {
+          track("auth.deeplink_redirect_success", {
+            redirect: search.redirect,
+            source: search.redirect.startsWith("/invite/")
+              ? "invite"
+              : search.redirect.startsWith("/join/")
+                ? "join"
+                : search.redirect.startsWith("/session/")
+                  ? "session"
+                  : "other",
+          });
+        }
         navigate({ to: redirectTo as never });
       }
     });
     return () => sub.subscription.unsubscribe();
-  }, [navigate, redirectTo]);
+  }, [navigate, redirectTo, search.redirect]);
 
   // Whenever the active verification email changes, sync the cooldown from
   // the persisted log so refreshes / tab changes still respect the limit.
