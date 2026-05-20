@@ -18,21 +18,26 @@ export type SportLite = { id: string; name: string; slug: string | null };
 export const getMySportPrefs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
-    const [prefsRes, sportsRes] = await Promise.all([
-      supabase
-        .from("user_sport_prefs")
-        .select(
-          "favorite_sport_ids,skill_level,preferred_distance_km,preferred_time_bands,barakah_mode",
-        )
-        .eq("user_id", userId)
-        .maybeSingle(),
-      supabase.from("sports").select("id,name,slug").order("name", { ascending: true }),
-    ]);
-    return {
-      prefs: (prefsRes.data ?? null) as MyPrefs,
-      sports: (sportsRes.data ?? []) as SportLite[],
-    };
+    try {
+      const { supabase, userId } = context as any;
+      const [prefsRes, sportsRes] = await Promise.all([
+        supabase
+          .from("user_sport_prefs")
+          .select(
+            "favorite_sport_ids,skill_level,preferred_distance_km,preferred_time_bands,barakah_mode",
+          )
+          .eq("user_id", userId)
+          .maybeSingle(),
+        supabase.from("sports").select("id,name,slug").order("name", { ascending: true }),
+      ]);
+      return {
+        prefs: (prefsRes.data ?? null) as MyPrefs,
+        sports: (sportsRes.data ?? []) as SportLite[],
+      };
+    } catch (error) {
+      console.error("getMySportPrefs failed:", error);
+      return { prefs: null as MyPrefs, sports: [] as SportLite[] };
+    }
   });
 
 function sanitize(input: unknown) {
