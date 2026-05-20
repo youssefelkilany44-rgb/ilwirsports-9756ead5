@@ -740,16 +740,29 @@ export const createSessionInvite = createServerFn({ method: "POST" })
 
 /**
  * Host-only: ensure a primary, non-revoked, non-expired link-mode invite
- * exists for the session and return its plaintext token. Used by the
- * Share Sheet so non-PUBLIC sessions (private / club / unlisted) can
- * always emit the canonical `/invite/<TOKEN>` share URL instead of
- * leaking `/sessions/<uuid>` as a fallback. Idempotent: reuses the most
- * recent active token rather than minting a new one on every render.
+ * exists for the session and return its plaintext token + expiry. Used
+ * by the Share Sheet so non-PUBLIC sessions (private / club / unlisted)
+ * can always emit the canonical `/invite/<TOKEN>` share URL instead of
+ * leaking `/sessions/<uuid>` as a fallback.
+ *
+ * Idempotent: reuses the most recent active token rather than minting a
+ * new one on every render. Expired or revoked tokens are filtered out
+ * server-side, so a refetch automatically mints a fresh link if the
+ * previous one lapsed.
+ *
+ * Pass `{ rotate: true }` to revoke ALL currently active link-mode
+ * tokens for this session before minting a fresh one — used by the
+ * host's "Rotate invite link" control to retire a leaked or stale URL.
  */
 export const ensureSessionShareInvite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { session_id: string }) =>
-    z.object({ session_id: z.string().uuid() }).parse(d),
+  .inputValidator((d: { session_id: string; rotate?: boolean }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        rotate: z.boolean().optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -765,21 +778,41 @@ export const ensureSessionShareInvite = createServerFn({ method: "POST" })
     }
 
     const nowIso = new Date().toISOString();
-    const { data: existing } = await supabase
-      .from("session_invites")
-      .select("token, expires_at, revoked_at")
-      .eq("session_id", data.session_id)
-      .is("invited_user_id", null)
-      .is("revoked_at", null)
-      .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (existing?.token) return { token: existing.token as string };
+
+    // Rotation path: revoke every active link-mode token so existing
+    // copies of the URL die immediately, then mint a fresh primary.
+    if (data.rotate) {
+      const { error: revokeErr } = await supabase
+        .from("session_invites")
+        .update({ revoked_at: nowIso, revoked_by: userId })
+        .eq("session_id", data.session_id)
+        .is("invited_user_id", null)
+        .is("revoked_at", null);
+      if (revokeErr) throw new Error(revokeErr.message);
+    } else {
+      const { data: existing } = await supabase
+        .from("session_invites")
+        .select("token, expires_at, revoked_at")
+        .eq("session_id", data.session_id)
+        .is("invited_user_id", null)
+        .is("revoked_at", null)
+        .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (existing?.token) {
+        return {
+          token: existing.token as string,
+          expires_at: (existing.expires_at as string | null) ?? null,
+          rotated: false,
+        };
+      }
+    }
 
     const bytes = new Uint8Array(18);
     crypto.getRandomValues(bytes);
     const token = Buffer.from(bytes).toString("base64url");
+    const expiresAt = new Date(Date.now() + 30 * 86400_000).toISOString();
     const { error } = await supabase
       .from("session_invites")
       .insert({
@@ -787,11 +820,12 @@ export const ensureSessionShareInvite = createServerFn({ method: "POST" })
         created_by: userId,
         token,
         // 30-day rolling TTL — the host can revoke from the invite vault.
-        expires_at: new Date(Date.now() + 30 * 86400_000).toISOString(),
+        expires_at: expiresAt,
       });
     if (error) throw new Error(error.message);
-    return { token };
+    return { token, expires_at: expiresAt, rotated: !!data.rotate };
   });
+
 
 /**
  * Access-checked: return the current active link-mode invite TOKEN for a
