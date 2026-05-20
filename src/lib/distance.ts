@@ -39,12 +39,13 @@ function detectLocale(): string {
   return navigator.language || (navigator as any).userLanguage || "en";
 }
 
-/** Locales that natively use miles for everyday road distance. */
-const MILE_LOCALES = /^(en-US|en-GB|en-LR|en-MM|my)\b/i;
-
-export function resolveUnit(unit: DistanceUnit, locale = detectLocale()): "km" | "mi" {
-  if (unit === "km" || unit === "mi") return unit;
-  return MILE_LOCALES.test(locale) ? "mi" : "km";
+/**
+ * App-wide policy: distances are always shown in km, regardless of locale or
+ * stored user preference. We keep the DistanceUnit type for back-compat but
+ * "auto" and "mi" both resolve to km here.
+ */
+export function resolveUnit(_unit: DistanceUnit, _locale = detectLocale()): "km" | "mi" {
+  return "km";
 }
 
 function roundTo(value: number, step: number): number {

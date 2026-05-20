@@ -27,15 +27,16 @@ describe("formatDistance", () => {
     expect(out).not.toMatch(/\./);
   });
 
-  it("converts to miles when unit is mi", () => {
+  it("always formats in km, even when caller requests miles", () => {
     const out = formatDistance(1.609344, { unit: "mi", precision: 0.1, locale: "en-US" });
-    expect(out).toMatch(/1\.0\s?mi/);
+    expect(out).toMatch(/1\.6\s?km/);
   });
 
-  it("auto-resolves miles for en-US locale and km elsewhere", () => {
-    expect(resolveUnit("auto", "en-US")).toBe("mi");
+  it("resolveUnit always returns km regardless of locale or preference", () => {
+    expect(resolveUnit("auto", "en-US")).toBe("km");
+    expect(resolveUnit("mi", "en-US")).toBe("km");
     expect(resolveUnit("auto", "fr-FR")).toBe("km");
-    expect(resolveUnit("auto", "ms-MY")).toBe("km");
+    expect(resolveUnit("km", "ms-MY")).toBe("km");
   });
 
   it("appends localized away wording when away=true", () => {
