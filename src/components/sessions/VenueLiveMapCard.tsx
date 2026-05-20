@@ -602,7 +602,7 @@ export function VenueLiveMapCard({
                 <span className="italic">{contextLine}</span>
               </p>
             )}
-          </motion.div>
+          </motion.button>
         </div>
       </motion.div>
 
