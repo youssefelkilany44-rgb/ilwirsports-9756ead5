@@ -14,10 +14,15 @@ import {
 } from "@/lib/clubs.functions";
 
 export const Route = createFileRoute("/clubs/$clubId")({
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
+    if (!data.session) {
+      throw redirect({
+        to: "/login",
+        search: { redirect: location.href } as never,
+      });
+    }
   },
   head: () => ({ meta: [{ title: "Club — ILWIR" }] }),
   component: ClubDetailPage,
