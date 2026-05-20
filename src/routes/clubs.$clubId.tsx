@@ -71,10 +71,10 @@ function ClubDetailPage() {
     setBusy(true);
     try {
       if (isMember) {
-        await leave({ data: { clubId } });
+        await leave({ data: { clubId: c.id } });
         toast.success("Left club");
       } else {
-        await join({ data: { clubId } });
+        await join({ data: { clubId: c.id } });
         toast.success("Welcome to the crew");
       }
       qc.invalidateQueries({ queryKey: ["club", clubId] });
@@ -85,6 +85,7 @@ function ClubDetailPage() {
       setBusy(false);
     }
   }
+
 
   async function submitAnnouncement() {
     if (!annTitle.trim()) return;
