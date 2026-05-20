@@ -1919,8 +1919,8 @@ function CommunityBuilderSection({
       toast.error("Share a session first to generate your invite link");
       return;
     }
-    const base = typeof window !== "undefined" ? window.location.origin : "";
-    const url = `${base}/sessions/${d.sessionId}?r=${d.token}`;
+    const base = buildSessionShareUrl({ id: d.sessionId, slug: (d as any).slug ?? null });
+    const url = `${base}?r=${encodeURIComponent(d.token)}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
