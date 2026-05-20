@@ -1,28 +1,23 @@
 /**
  * /join/<slug> — premium "you're invited" landing for a session.
  *
- * Same resolution as /session/<slug>, but stages the join intent in the
- * URL so deferred deep linking and analytics can attribute the join
- * source as `join_landing`. Redirects to the canonical session screen
- * with a `?source=join` flag for downstream tracking.
+ * Unauthenticated visitors see a cinematic public preview with a "Sign in
+ * to join" CTA that preserves the deep link via ?redirect=. Authenticated
+ * visitors are routed to the canonical session screen with a `?source=join`
+ * attribution flag for downstream analytics.
  */
-import { createFileRoute, redirect, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { Compass } from "lucide-react";
-import { resolveSessionSlug } from "@/lib/slug.functions";
-import { APP_BRAND, shareUrl } from "@/lib/routes";
+import { previewSessionBySlug } from "@/lib/slug.functions";
+import { APP_BRAND, APP_ORIGIN, shareUrl } from "@/lib/routes";
+import { useAuth } from "@/lib/auth";
+import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview";
 
 export const Route = createFileRoute("/join/$slug")({
-  loader: async ({ params }) => {
-    const res = await resolveSessionSlug({ data: { slug: params.slug } });
-    if (!res.id) throw notFound();
-    throw redirect({
-      to: "/sessions/$sessionId",
-      params: { sessionId: res.id },
-      search: { source: "join", join: params.slug } as never,
-    });
-  },
   head: ({ params }) => {
-    const ogImage = `https://ilwirsports.app/api/public/og/join/${params.slug}`;
+    const ogImage = `${APP_ORIGIN}/api/public/og/join/${params.slug}`;
     return {
       meta: [
         { title: `Join on ${APP_BRAND}` },
@@ -42,21 +37,56 @@ export const Route = createFileRoute("/join/$slug")({
       links: [{ rel: "canonical", href: shareUrl.join(params.slug) }],
     };
   },
-  notFoundComponent: () => (
-    <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
-      <div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">{APP_BRAND}</p>
-        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">This invite has expired</h1>
-        <p className="mt-2 text-sm text-mist">Ask your host for a fresh link, or discover other sessions nearby.</p>
-        <Link
-          to="/sessions/map"
-          className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"
-        >
-          <Compass className="h-4 w-4" />
-          Discover sessions
-        </Link>
-      </div>
-    </div>
-  ),
-  component: () => null,
+  component: JoinSlugPage,
 });
+
+function JoinSlugPage() {
+  const { slug } = Route.useParams();
+  const { user, loading: authLoading } = useAuth();
+  const preview = useServerFn(previewSessionBySlug);
+
+  const q = useQuery({
+    queryKey: ["join-slug-preview", slug],
+    queryFn: () => preview({ data: { slug } }),
+    staleTime: 60_000,
+    retry: 1,
+  });
+
+  if (!authLoading && user && q.data?.found && q.data.id) {
+    return (
+      <Navigate
+        to="/sessions/$sessionId"
+        params={{ sessionId: q.data.id }}
+        search={{ source: "join", join: slug } as never}
+      />
+    );
+  }
+
+  if (!q.isLoading && q.data && !q.data.found) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">{APP_BRAND}</p>
+          <h1 className="mt-3 font-display text-3xl font-bold text-pearl">This invite has expired</h1>
+          <p className="mt-2 text-sm text-mist">Ask your host for a fresh link, or discover other sessions nearby.</p>
+          <Link
+            to="/sessions/map"
+            className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"
+          >
+            <Compass className="h-4 w-4" />
+            Discover sessions
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <PublicSessionPreview
+      data={q.data?.found ? q.data : null}
+      loading={q.isLoading || authLoading}
+      redirectPath={`/join/${slug}`}
+      kind="join"
+    />
+  );
+}
