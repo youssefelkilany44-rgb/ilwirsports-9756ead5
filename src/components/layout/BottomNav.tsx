@@ -25,8 +25,6 @@ const tabs: Tab[] = [
   { to: "/profile", label: "Profile", icon: User, accent: "profile" },
 ];
 
-const TAB_PATHS = tabs.map((t) => t.to);
-
 const FEATURE_FOR_TAB: Partial<Record<Tab["accent"], FeatureKey>> = {
   home: "home",
   sessions: "sessions",
