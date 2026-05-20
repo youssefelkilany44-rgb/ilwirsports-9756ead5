@@ -220,6 +220,8 @@ function SponsorMarquee({ sponsors, animate }: { sponsors: SponsorDTO[]; animate
   }, [animate, sponsors.length]);
 
   const current = sponsors[idx] ?? sponsors[0];
+  if (!current) return null;
+
 
   return (
     <div className="relative mx-auto flex w-full flex-col items-center">
