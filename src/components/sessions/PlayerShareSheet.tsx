@@ -119,9 +119,14 @@ function fmtWhen(iso: string) {
   };
 }
 
-function buildDeepLink(sessionId: string, token: string) {
-  const base = typeof window !== "undefined" ? window.location.origin : "";
-  return `${base}/sessions/${sessionId}?r=${token}`;
+function buildDeepLink(
+  session: { id: string; slug?: string | null },
+  token: string,
+) {
+  // Premium canonical share URL with a `?r=<token>` referral attribution
+  // tail. NEVER uses window.location.origin or `?invite=` query strings.
+  const base = buildSessionShareUrl({ id: session.id, slug: session.slug ?? null });
+  return `${base}?r=${encodeURIComponent(token)}`;
 }
 
 function sportEmoji(sport: string | null | undefined) {
