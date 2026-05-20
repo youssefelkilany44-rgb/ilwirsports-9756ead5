@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalReader, type LegalSection } from "@/components/legal/LegalReader";
 import { COMPANY, CURRENT_TERMS_VERSION } from "@/lib/legal-versions";
+import { shareUrl } from "@/lib/routes";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
@@ -10,7 +11,10 @@ export const Route = createFileRoute("/terms")({
         name: "description",
         content: `ILWIR SPORTS Terms of Service. ${COMPANY.ownership}`,
       },
+      { property: "og:title", content: "Terms of Service — ILWIR SPORTS" },
+      { property: "og:url", content: shareUrl.terms() },
     ],
+    links: [{ rel: "canonical", href: shareUrl.terms() }],
   }),
   component: TermsPage,
 });
