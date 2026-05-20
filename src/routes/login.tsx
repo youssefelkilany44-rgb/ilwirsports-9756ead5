@@ -428,7 +428,7 @@ function LoginPage() {
       </motion.div>
 
       <p className="relative z-10 pt-6 text-center text-[10px] uppercase tracking-[0.3em] text-mist">
-        Iman · Respect · Workrate
+        IMAN · LEADERSHIP · WORKRATE · IKHLAS · RESPECT
       </p>
     </div>
   );
@@ -579,7 +579,7 @@ function ConsentBlock({
         version={CURRENT_GUIDELINES_VERSION}
       />
       <p className="px-1 pt-1 text-center text-[10px] uppercase tracking-[0.25em] text-mist/70">
-        {COMPANY.brand} is operated by {COMPANY.legalName}
+        NO EGO. JUST ILWIR.
       </p>
     </div>
   );
