@@ -16,9 +16,10 @@
  */
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { withTimeout } from "@/lib/timeout";
 
 const SNAPSHOT_KEY = "ilwir.auth.snapshot.v1";
-const BOOT_TIMEOUT_MS = 2500;
+const BOOT_TIMEOUT_MS = 900;
 
 type Snapshot = {
   userId: string;
@@ -130,8 +131,7 @@ function startBoot(): Promise<void> {
     // Hard timeout — UI must never be blocked > BOOT_TIMEOUT_MS.
     const timer = window.setTimeout(finish, BOOT_TIMEOUT_MS);
 
-    supabase.auth
-      .getSession()
+    withTimeout(supabase.auth.getSession(), BOOT_TIMEOUT_MS, "auth boot")
       .then(({ data }) => {
         const session = data.session ?? null;
         const user = session?.user ?? null;
@@ -142,6 +142,7 @@ function startBoot(): Promise<void> {
       })
       .catch(() => {
         window.clearTimeout(timer);
+        setState({ session: null, user: null });
         finish();
       });
 
