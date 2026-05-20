@@ -23,6 +23,7 @@ import {
   type ReactNode,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { withAuthFallback } from "@/lib/query-client";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth";
 import { track } from "@/lib/analytics";
