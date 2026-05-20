@@ -9,6 +9,7 @@ import {
   listSessionInvites,
   revokeSessionInvite,
 } from "@/lib/sessions.functions";
+import { buildSessionInviteShareUrl } from "@/lib/routes";
 import { PremiumButton } from "@/components/ui/ilwir";
 
 const VIS_OPTIONS = [
