@@ -15,10 +15,16 @@ import { useIsScrolling } from "@/hooks/use-is-scrolling";
  * backdrop, never blocks input.
  */
 export function AtmosphereLayer() {
+  // All hooks MUST run on every render — never put an early `return null`
+  // before a hook call, or React throws #310 ("rendered fewer hooks…")
+  // when the early-return condition flips between renders (e.g. navigating
+  // from /home to /login).
   const { reduced } = useMotionPreference();
   const isScrolling = useIsScrolling();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  // Hide on admin / onboarding / auth surfaces.
+  const { data } = usePersonalMotivation("home");
+
+  // Hide on admin / onboarding / auth surfaces (now AFTER all hooks).
   if (
     path.startsWith("/admin") ||
     path.startsWith("/onboarding") ||
@@ -30,7 +36,6 @@ export function AtmosphereLayer() {
     return null;
   }
 
-  const { data } = usePersonalMotivation("home");
   const level = data?.level ?? 1;
   const tier = data?.tier ?? "Rookie";
 
