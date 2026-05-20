@@ -115,16 +115,20 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
         .order("verified", { ascending: false })
         .order("members_estimate", { ascending: false })
         .limit(5),
-      supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
-      supabase
-        .from("session_participants")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", userId)
-        .in("status", ["joined", "attended"]),
-      supabase
-        .from("tournament_matches")
-        .select("id", { count: "exact", head: true })
-        .eq("mvp_user_id", userId),
+      userId ? supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle() : noopMaybe,
+      userId
+        ? supabase
+            .from("session_participants")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", userId)
+            .in("status", ["joined", "attended"])
+        : noopCount,
+      userId
+        ? supabase
+            .from("tournament_matches")
+            .select("id", { count: "exact", head: true })
+            .eq("mvp_user_id", userId)
+        : noopCount,
       supabase
         .from("tournaments")
         .select("id,name,starts_at,banner_url")
