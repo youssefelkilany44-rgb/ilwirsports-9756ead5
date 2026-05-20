@@ -33,12 +33,42 @@ describe("shareUrl hygiene", () => {
     expect(url).not.toMatch(/\?invite=/);
   });
 
-  it("buildSessionShareUrl prefers slug, falls back to canonical id path", () => {
-    expect(buildSessionShareUrl({ slug: "friday-futsal-kl", id: UUID }))
-      .toBe(`${APP_ORIGIN}/session/friday-futsal-kl`);
-    const fallback = buildSessionShareUrl({ slug: null, id: UUID });
-    expect(fallback).toBe(`${APP_ORIGIN}/sessions/${UUID}`);
-    expect(fallback).not.toMatch(/lovableproject\.com/);
+  it("PUBLIC visibility builds /join/<slug>, NEVER /session/", () => {
+    const url = buildSessionShareUrl({
+      slug: "friday-futsal-kl",
+      id: UUID,
+      visibility: "public",
+    });
+    expect(url).toBe(`${APP_ORIGIN}/join/friday-futsal-kl`);
+    expect(url).not.toMatch(/\/session\//);
+  });
+
+  it("PRIVATE / CLUB / UNLISTED visibility builds /invite/<CODE>", () => {
+    for (const v of ["private", "club", "unlisted"] as const) {
+      const url = buildSessionShareUrl({
+        slug: "friday-futsal-kl",
+        id: UUID,
+        visibility: v,
+        inviteCode: "A7K9QX",
+      });
+      expect(url).toBe(`${APP_ORIGIN}/invite/A7K9QX`);
+      expect(url).not.toMatch(/\/join\//);
+      expect(url).not.toMatch(/\/session\//);
+    }
+  });
+
+  it("fallbacks degrade to canonical /sessions/<id>, never window.location", () => {
+    const noSlug = buildSessionShareUrl({ slug: null, id: UUID, visibility: "public" });
+    expect(noSlug).toBe(`${APP_ORIGIN}/sessions/${UUID}`);
+    const noCode = buildSessionShareUrl({
+      slug: "x",
+      id: UUID,
+      visibility: "private",
+      inviteCode: null,
+    });
+    expect(noCode).toBe(`${APP_ORIGIN}/sessions/${UUID}`);
+    expect(noSlug).not.toMatch(/lovableproject\.com/);
+    expect(noCode).not.toMatch(/lovableproject\.com/);
   });
 
   it("buildSessionInviteShareUrl puts token in path, never in ?invite=", () => {
@@ -47,6 +77,7 @@ describe("shareUrl hygiene", () => {
     expect(url).not.toMatch(/\?invite=/);
     expect(url).not.toMatch(/\?/);
   });
+
 });
 
 describe("share surfaces never embed forbidden patterns", () => {
