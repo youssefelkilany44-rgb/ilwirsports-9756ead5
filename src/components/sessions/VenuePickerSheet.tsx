@@ -870,7 +870,7 @@ export function VenuePickerSheet({
               <PinDropPanel
                 sportId={sportId}
                 sportSlug={sportSlug}
-                initialName={debouncedQ.trim()}
+                initialName={pinPrefillName || debouncedQ.trim()}
                 addHost={addHost}
                 onCancel={() => setPinMode(false)}
                 onCreated={(row) => {
