@@ -493,9 +493,17 @@ export function VenueLiveMapCard({
 
         {/* bottom glassmorphism info card */}
         <div className="absolute inset-x-3 bottom-3">
-          <motion.div
+          <motion.button
+            type="button"
             layout
-            className="rounded-2xl border border-white/10 bg-black/55 p-4 backdrop-blur-2xl shadow-[0_10px_30px_-10px_oklch(0_0_0/0.6)]"
+            onClick={() => {
+              haptic(10);
+              recenter();
+              setSheetOpen(true);
+            }}
+            aria-label={`Focus ${venueName ?? "venue"} on map and open details`}
+            whileTap={{ scale: 0.985 }}
+            className="group block w-full text-left rounded-2xl border border-white/10 bg-black/55 p-4 backdrop-blur-2xl shadow-[0_10px_30px_-10px_oklch(0_0_0/0.6)] transition hover:border-emerald-core/50 hover:shadow-[0_14px_40px_-12px_oklch(0.78_0.16_156/0.45)]"
           >
             <div className="flex items-start gap-3">
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/30 to-emerald-core/5 text-emerald-glow shadow-emerald-soft">
