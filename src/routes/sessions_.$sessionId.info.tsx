@@ -1,5 +1,6 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { formatSessionRange } from "@/lib/format-datetime";
+import { buildSessionShareUrl } from "@/lib/routes";
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
