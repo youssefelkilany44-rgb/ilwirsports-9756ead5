@@ -308,7 +308,7 @@ export function PlayerShareSheet({
 
   async function handleCopy() {
     const res = await shareMut.mutateAsync("copy");
-    const link = buildDeepLink(session.id, res.token);
+    const link = buildDeepLink(session, res.token);
     const body = [
       `${MOOD_META[mood].label} · ${session.title}`,
       captionQ.data?.line ?? MOOD_META[mood].subline,
@@ -333,7 +333,7 @@ export function PlayerShareSheet({
 
     void shareMut.mutateAsync("whatsapp")
       .then((res) => {
-        const trackedLink = buildDeepLink(session.id, res.token);
+        const trackedLink = buildDeepLink(session, res.token);
         if (posterBlob) return posterBlob;
         return renderPoster({
           session,
@@ -353,7 +353,7 @@ export function PlayerShareSheet({
 
   async function handleNative() {
     const res = await shareMut.mutateAsync("native");
-    const link = buildDeepLink(session.id, res.token);
+    const link = buildDeepLink(session, res.token);
     const text = captionQ.data?.line ?? MOOD_META[mood].subline;
     if (navigator.share && posterBlob) {
       try {
