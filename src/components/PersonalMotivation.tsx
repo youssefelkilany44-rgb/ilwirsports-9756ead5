@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { Sparkles, ChevronRight, RefreshCw, Gift, Loader2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { usePersonalMotivation, type MotivationSurface } from "@/hooks/use-personal-motivation";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
@@ -28,11 +28,15 @@ export function PersonalMotivation({
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [routing, setRouting] = useState(false);
+  // Avoid SSR/client hydration mismatches: until the component has mounted on
+  // the client, render the same deterministic skeleton state the server emitted.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const message = data?.message;
   const tier = data?.tier ?? "Rookie";
   const level = data?.level ?? 1;
   const next = data?.next;
-  const showSkeleton = isLoading || (!data && isFetching);
+  const showSkeleton = !mounted || isLoading || (!data && isFetching);
 
   const handleReroll = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.preventDefault();
@@ -161,7 +165,7 @@ export function PersonalMotivation({
           onKeyDown={handleRerollKey}
           disabled={showSkeleton || isFetching || routing}
           aria-label="Re-roll motivational line"
-          aria-busy={isFetching || undefined}
+          aria-busy={(mounted && isFetching) || undefined}
           title="Generate a new AI motivational line"
           className={cn(
             "relative z-20 ml-1 inline-flex h-9 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border border-border/70 bg-onyx/60 px-2.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition",
