@@ -47,6 +47,10 @@ function SessionSlugPage() {
   const { user, loading: authLoading } = useAuth();
   const preview = useServerFn(previewSessionBySlug);
 
+  useEffect(() => {
+    track("deeplink.entry", { surface: "session-slug", slug });
+  }, [slug]);
+
   const q = useQuery({
     queryKey: ["session-slug-preview", slug],
     queryFn: () => preview({ data: { slug } }),
@@ -56,7 +60,13 @@ function SessionSlugPage() {
 
   // Authenticated → jump to canonical session route.
   if (!authLoading && user && q.data?.found && q.data.id) {
+    track("deeplink.resolved", { surface: "session-slug", slug, sessionId: q.data.id });
     return <Navigate to="/sessions/$sessionId" params={{ sessionId: q.data.id }} />;
+  }
+
+  // Park intent for OAuth flows that bounce off-origin.
+  if (!authLoading && !user && q.data?.found) {
+    stashDeepLink({ kind: "session", slug, href: `/session/${slug}` });
   }
 
   // Resolved + not found → cinematic 404.
