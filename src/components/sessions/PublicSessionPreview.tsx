@@ -161,6 +161,10 @@ export function PublicSessionPreview({
           >
             {kind === "join" ? "Sign in to join" : "Sign in to open"}
           </button>
+          <InstalledAppBanner
+            href={redirectPath}
+            source={kind === "join" ? "join-slug" : "session-slug"}
+          />
           <Link
             to="/"
             className="mt-3 block text-center text-[10px] uppercase tracking-[0.3em] text-mist hover:text-pearl"
