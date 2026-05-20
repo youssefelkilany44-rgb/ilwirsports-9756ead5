@@ -1,39 +1,127 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth";
 import { getPersonalMotivation } from "@/lib/personal-motivation.functions";
+import { navLog } from "@/lib/nav-log";
 
 export type MotivationSurface =
   | "profile" | "store" | "rewards" | "sessions"
   | "home" | "clubs" | "deen" | "chats" | "tournaments";
 
+export type MotivationErrorKind = "unauthorized" | "network" | "unknown";
+
+export interface MotivationError {
+  kind: MotivationErrorKind;
+  status: number | null;
+  message: string;
+}
+
+/**
+ * Best-effort: pull a status code out of whatever the serverFn rejected with.
+ * TanStack server functions throw a `Response` for HTTP errors (the
+ * `requireSupabaseAuth` middleware throws `new Response('Unauthorized', { status: 401 })`).
+ * Plain Errors from network failures or upstream issues come through too.
+ */
+function classifyError(err: unknown): MotivationError {
+  if (err instanceof Response) {
+    return {
+      kind: err.status === 401 || err.status === 403 ? "unauthorized" : "network",
+      status: err.status,
+      message: err.statusText || `HTTP ${err.status}`,
+    };
+  }
+  if (err && typeof err === "object") {
+    const anyErr = err as { status?: number; message?: string; cause?: unknown };
+    if (typeof anyErr.status === "number") {
+      return {
+        kind: anyErr.status === 401 || anyErr.status === 403 ? "unauthorized" : "network",
+        status: anyErr.status,
+        message: anyErr.message ?? `HTTP ${anyErr.status}`,
+      };
+    }
+    if (typeof anyErr.message === "string" && /unauthor/i.test(anyErr.message)) {
+      return { kind: "unauthorized", status: 401, message: anyErr.message };
+    }
+    if (typeof anyErr.message === "string") {
+      return { kind: "unknown", status: null, message: anyErr.message };
+    }
+  }
+  return { kind: "unknown", status: null, message: String(err) };
+}
+
 /**
  * AI-driven personal motivation line for any surface in the ILWIR ecosystem.
  * Cached for 30 minutes per (user, surface) so navigation doesn't re-fire AI.
+ *
+ * Error contract:
+ *  - The query NEVER throws — the screen must never go blank.
+ *  - On failure, `data` is `null` and `motivationError` describes the cause
+ *    so the UI can render a re-auth prompt for 401 / a neutral fallback for
+ *    everything else.
+ *  - 401s are NOT auto-retried inside react-query. Instead, the hook watches
+ *    `auth.session?.access_token`: the moment a bearer token becomes
+ *    available we trigger ONE targeted refetch. This avoids the
+ *    spam-401-during-boot loop that originally caused the freeze.
  */
 export function usePersonalMotivation(surface: MotivationSurface) {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const fn = useServerFn(getPersonalMotivation);
-  return useQuery({
-    queryKey: ["personal-motivation", user?.id, surface],
+  const qc = useQueryClient();
+  const queryKey = ["personal-motivation", user?.id, surface] as const;
+  const lastErrorRef = useRef<MotivationError | null>(null);
+
+  const query = useQuery({
+    queryKey,
     enabled: !!user,
     staleTime: 30 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
     retry: false,
     refetchOnWindowFocus: false,
-    // Swallow ALL errors (including thrown Response objects from auth middleware
-    // during the brief window before the bearer token is attached). Returning
-    // null keeps the UI silent — the component already renders nothing when
-    // there's no message, so the user never sees an error or blank screen.
     queryFn: async () => {
       try {
-        return await fn({ data: { surface } });
+        const res = await fn({ data: { surface } });
+        lastErrorRef.current = null;
+        return res;
       } catch (err) {
-        if (typeof console !== "undefined") {
-          console.warn("[personal-motivation] suppressed error:", err);
-        }
+        const classified = classifyError(err);
+        lastErrorRef.current = classified;
+        // Structured client log — grep `[personal-motivation]` in prod.
+        navLog("personal-motivation", `suppressed ${classified.kind}`, {
+          surface,
+          status: classified.status,
+          message: classified.message,
+          hasAccessToken: !!session?.access_token,
+          userId: user?.id ?? null,
+        });
+        // Resolve to null so react-query keeps `data: null` rather than an
+        // error state — components render the fallback / re-auth UI directly
+        // from `motivationError`, never from a thrown error.
         return null;
       }
     },
   });
+
+  // Targeted retry: when a 401 happened during boot and an access_token
+  // later appears, refetch exactly once for that token. Subsequent token
+  // refreshes don't re-trigger unless another 401 happens first.
+  const refetchedForTokenRef = useRef<string | null>(null);
+  useEffect(() => {
+    const token = session?.access_token ?? null;
+    if (!token) return;
+    if (lastErrorRef.current?.kind !== "unauthorized") return;
+    if (refetchedForTokenRef.current === token) return;
+    refetchedForTokenRef.current = token;
+    navLog("personal-motivation", "auth ready — targeted refetch after 401", {
+      surface,
+      userId: user?.id ?? null,
+    });
+    void qc.invalidateQueries({ queryKey });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.access_token, surface, user?.id]);
+
+  return {
+    ...query,
+    motivationError: query.data == null ? lastErrorRef.current : null,
+  };
 }

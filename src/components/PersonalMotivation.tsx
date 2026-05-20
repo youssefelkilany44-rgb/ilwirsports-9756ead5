@@ -1,6 +1,6 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Sparkles, ChevronRight, RefreshCw, Gift, Loader2 } from "lucide-react";
+import { Sparkles, ChevronRight, RefreshCw, Gift, Loader2, LogIn } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -22,7 +22,7 @@ export function PersonalMotivation({
   className?: string;
   variant?: "card" | "inline";
 }) {
-  const { data, isLoading, isFetching, refetch } = usePersonalMotivation(surface);
+  const { data, isLoading, isFetching, refetch, motivationError } = usePersonalMotivation(surface);
   const { reduced } = useMotionPreference();
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -36,7 +36,8 @@ export function PersonalMotivation({
   const tier = data?.tier ?? "Rookie";
   const level = data?.level ?? 1;
   const next = data?.next;
-  const showSkeleton = !mounted || isLoading || (!data && isFetching);
+  const isUnauthorized = motivationError?.kind === "unauthorized";
+  const showSkeleton = !mounted || isLoading || (!data && isFetching && !isUnauthorized);
 
   const handleReroll = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.preventDefault();
@@ -84,6 +85,45 @@ export function PersonalMotivation({
   const aria = message
     ? `${message}. Open Rewards page${next ? `, next unlock at level ${next.level}` : ""}.`
     : "Open Rewards page";
+
+  // 401 fallback: prompt the user to sign in instead of showing a blank card.
+  // Preserves the deep link so they bounce right back after auth.
+  if (isUnauthorized && !data) {
+    const redirect =
+      typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className={cn(
+          "relative overflow-hidden rounded-2xl border border-border/70 bg-card/60 px-3.5 py-3 backdrop-blur-xl",
+          className,
+        )}
+      >
+        <div className="flex items-center gap-3">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
+            <Sparkles className="h-3.5 w-3.5 text-onyx" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+              For you
+            </p>
+            <p className="mt-0.5 truncate text-[12.5px] leading-snug text-pearl">
+              Sign in to unlock your personalized line.
+            </p>
+          </div>
+          <Link
+            to="/login"
+            search={{ redirect }}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:text-pearl"
+          >
+            <LogIn className="h-3 w-3" />
+            Sign in
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -137,7 +177,7 @@ export function PersonalMotivation({
                 For you · {tier} · Lv {level}
               </p>
               <p className="mt-0.5 truncate text-[12.5px] leading-snug text-pearl">
-                {message ?? "Stay ready."}
+                {message ?? "Stay ready — your next milestone is closer than you think."}
               </p>
               {next && (
                 <p className="mt-0.5 truncate text-[10px] text-mist">
