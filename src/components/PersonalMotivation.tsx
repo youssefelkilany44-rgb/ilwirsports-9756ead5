@@ -22,7 +22,7 @@ export function PersonalMotivation({
   className?: string;
   variant?: "card" | "inline";
 }) {
-  const { data, isLoading, isFetching, refetch } = usePersonalMotivation(surface);
+  const { data, isLoading, isFetching, refetch, motivationError } = usePersonalMotivation(surface);
   const { reduced } = useMotionPreference();
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -36,7 +36,8 @@ export function PersonalMotivation({
   const tier = data?.tier ?? "Rookie";
   const level = data?.level ?? 1;
   const next = data?.next;
-  const showSkeleton = !mounted || isLoading || (!data && isFetching);
+  const isUnauthorized = motivationError?.kind === "unauthorized";
+  const showSkeleton = !mounted || isLoading || (!data && isFetching && !isUnauthorized);
 
   const handleReroll = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.preventDefault();
