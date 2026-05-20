@@ -79,6 +79,8 @@ export type SessionChipInput = {
   barakah_mode?: boolean | null;
   ai_moderated?: boolean | null;
   tags?: string[] | null;
+  sport_name?: string | null;
+  sport_settings?: Record<string, string | string[] | boolean> | null;
 };
 
 type Tone =
