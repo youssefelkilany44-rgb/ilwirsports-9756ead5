@@ -80,8 +80,17 @@ function InviteReader() {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const parsed = useMemo(() => parseInviteToken(raw), [raw]);
+  // Long base64url session_invites tokens (`/invite/<longToken>`) don't fit
+  // the CODE-SIG shape. We accept them here so every premium invite share
+  // — signed short codes AND legacy session-invite link tokens — flows
+  // through `/invite/<TOKEN>` (never `?invite=` query strings).
+  const isLongToken = useMemo(
+    () => !parsed && /^[A-Za-z0-9_-]{16,120}$/.test(raw ?? ""),
+    [parsed, raw],
+  );
   const preview = useServerFn(previewShortInvite);
   const redeem = useServerFn(redeemShortInvite);
+  const redeemLong = useServerFn(redeemSessionInvite);
   const [state, setState] = useState<Phase>({ phase: "parsing" });
   const redeemedOnce = useRef(false);
 
@@ -95,14 +104,20 @@ function InviteReader() {
 
   // Stage 1: parse
   useEffect(() => {
-    if (!parsed) {
-      setState({ phase: "invalid", reason: "This invite link looks malformed." });
-      track("invite.invalid", { reason: "parse" });
+    if (parsed) {
+      track("invite.opened", { code: parsed.code });
+      setState({ phase: "previewing" });
       return;
     }
-    track("invite.opened", { code: parsed.code });
-    setState({ phase: "previewing" });
-  }, [parsed]);
+    if (isLongToken) {
+      // No signed preview for long tokens — go straight to the auth gate.
+      track("invite.opened", { code: "long-token" });
+      setState({ phase: "ready", sessionTitle: null, venue: null, startAt: null });
+      return;
+    }
+    setState({ phase: "invalid", reason: "This invite link looks malformed." });
+    track("invite.invalid", { reason: "parse" });
+  }, [parsed, isLongToken]);
 
   // Stage 2: preview result
   useEffect(() => {
