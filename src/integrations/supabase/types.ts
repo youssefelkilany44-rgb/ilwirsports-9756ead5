@@ -2567,6 +2567,36 @@ export type Database = {
         }
         Relationships: []
       }
+      pwa_user_install: {
+        Row: {
+          browser: string | null
+          installed: boolean
+          installed_at: string | null
+          last_seen_at: string
+          platform: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          browser?: string | null
+          installed?: boolean
+          installed_at?: string | null
+          last_seen_at?: string
+          platform?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          browser?: string | null
+          installed?: boolean
+          installed_at?: string | null
+          last_seen_at?: string
+          platform?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       quran_cards: {
         Row: {
           arabic: string
