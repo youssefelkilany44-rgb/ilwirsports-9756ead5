@@ -2005,7 +2005,7 @@ function CommunityBuilderSection({
                   {latestLinkQ.isLoading
                     ? "Loading…"
                     : latestLinkQ.data?.token
-                    ? `${typeof window !== "undefined" ? window.location.origin : ""}/sessions/${latestLinkQ.data.sessionId}?r=${latestLinkQ.data.token}`
+                    ? `${buildSessionShareUrl({ id: latestLinkQ.data.sessionId, slug: (latestLinkQ.data as any).slug ?? null })}?r=${encodeURIComponent(latestLinkQ.data.token)}`
                     : "— share a session to generate one —"}
                 </p>
               </div>
