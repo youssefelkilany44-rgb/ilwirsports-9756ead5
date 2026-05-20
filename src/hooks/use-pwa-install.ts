@@ -23,6 +23,7 @@ type Persist = {
   silenced?: boolean;
   installed?: boolean;
   shownCount?: number;
+  lastShownAt?: number;
 };
 
 function readPersist(): Persist {
