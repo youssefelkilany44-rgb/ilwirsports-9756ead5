@@ -226,6 +226,7 @@ function InviteReader() {
             >
               Sign in to join
             </button>
+            <InstalledAppBanner href={`/invite/${raw}`} source="invite" />
             <Link
               to="/"
               className="mt-3 block text-center text-[10px] uppercase tracking-[0.3em] text-mist hover:text-pearl"
