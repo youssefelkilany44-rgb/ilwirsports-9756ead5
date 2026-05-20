@@ -91,7 +91,7 @@ function ClubDetailPage() {
     if (!annTitle.trim()) return;
     setBusy(true);
     try {
-      await postAnn({ data: { clubId, title: annTitle.trim(), body: annBody.trim() || undefined } });
+      await postAnn({ data: { clubId: c.id, title: annTitle.trim(), body: annBody.trim() || undefined } });
       setAnnTitle("");
       setAnnBody("");
       qc.invalidateQueries({ queryKey: ["club", clubId] });
@@ -102,6 +102,7 @@ function ClubDetailPage() {
       setBusy(false);
     }
   }
+
 
   return (
     <div className="min-h-screen bg-background pb-28">
