@@ -24,7 +24,7 @@ type DistanceState = {
 export const useDistanceStore = create<DistanceState>()(
   persist(
     (set) => ({
-      unit: "auto",
+      unit: "km",
       precision: 0.1,
       setUnit: (u) => set({ unit: u }),
       setPrecision: (p) => set({ precision: p }),
