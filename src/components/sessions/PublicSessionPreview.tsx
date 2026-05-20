@@ -1,0 +1,187 @@
+/**
+ * Cinematic, auth-free session preview rendered at /session/<slug> and
+ * /join/<slug> when the viewer is not signed in. Drives sign-in conversion
+ * with a session card (title, host, venue, when, sport, skill, fee) and a
+ * single primary CTA that preserves the deep link via ?redirect=.
+ */
+import { motion } from "framer-motion";
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  Sparkles,
+  MapPin,
+  Calendar,
+  Users,
+  ShieldCheck,
+  Trophy,
+  Loader2,
+} from "lucide-react";
+import { APP_BRAND } from "@/lib/routes";
+
+export type PublicSessionPreviewData = {
+  title: string;
+  description: string | null;
+  venueName: string | null;
+  startAt: string;
+  capacity: number;
+  feeCents: number;
+  currency: string;
+  hostName: string;
+  sportName: string | null;
+  minSkill: string | null;
+  isPublic: boolean;
+};
+
+export function PublicSessionPreview({
+  data,
+  loading,
+  redirectPath,
+  kind,
+}: {
+  data: PublicSessionPreviewData | null;
+  loading: boolean;
+  /** Path to resume after login, e.g. `/session/friday-futsal-kl`. */
+  redirectPath: string;
+  kind: "join" | "session";
+}) {
+  const navigate = useNavigate();
+  const when = data ? new Date(data.startAt) : null;
+  const whenLabel = when
+    ? when.toLocaleString(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : null;
+  const feeLabel = data
+    ? data.feeCents <= 0
+      ? "Free"
+      : `${data.currency} ${(data.feeCents / 100).toFixed(2)}`
+    : null;
+
+  return (
+    <div className="relative min-h-dvh overflow-hidden bg-background">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(55% 45% at 50% 0%, oklch(0.55 0.16 160 / 0.35), transparent 70%), radial-gradient(60% 50% at 80% 110%, oklch(0.55 0.10 82 / 0.18), transparent 70%)",
+        }}
+      />
+      <div className="relative z-10 mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-[max(env(safe-area-inset-bottom),24px)] pt-12">
+        <motion.p
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="text-[10px] font-bold uppercase tracking-[0.4em] text-emerald-glow"
+        >
+          {APP_BRAND} · {kind === "join" ? "You're invited" : "Session preview"}
+        </motion.p>
+
+        <motion.h1
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.05 }}
+          className="mt-3 font-display text-3xl font-bold leading-tight text-pearl"
+        >
+          {loading ? "Loading session…" : (data?.title ?? "Session unavailable")}
+        </motion.h1>
+
+        {data?.hostName && (
+          <p className="mt-2 text-sm text-mist">
+            Hosted by <span className="text-pearl">{data.hostName}</span>
+          </p>
+        )}
+
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.12 }}
+          className="mt-6 overflow-hidden rounded-3xl border border-emerald-core/20 bg-card/60 p-5 shadow-2xl backdrop-blur-xl"
+        >
+          <div className="flex items-start gap-3">
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-emerald shadow-emerald-soft">
+              {loading ? (
+                <Loader2 className="h-5 w-5 animate-spin text-primary-foreground" />
+              ) : (
+                <Sparkles className="h-5 w-5 text-primary-foreground" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase tracking-[0.25em] text-mist">
+                {data?.sportName ?? "Session"}
+              </p>
+              <p className="mt-1 truncate font-display text-base font-bold text-pearl">
+                {data?.title ?? "—"}
+              </p>
+            </div>
+          </div>
+
+          {data?.venueName && (
+            <Row icon={<MapPin className="h-3.5 w-3.5" />} label="Venue" value={data.venueName} />
+          )}
+          {whenLabel && (
+            <Row icon={<Calendar className="h-3.5 w-3.5" />} label="When" value={whenLabel} />
+          )}
+          {data && (
+            <Row
+              icon={<Users className="h-3.5 w-3.5" />}
+              label="Capacity"
+              value={`Up to ${data.capacity} players`}
+            />
+          )}
+          {data?.minSkill && (
+            <Row icon={<Trophy className="h-3.5 w-3.5" />} label="Skill" value={data.minSkill} />
+          )}
+          {feeLabel && (
+            <Row icon={<Sparkles className="h-3.5 w-3.5" />} label="Fee" value={feeLabel} />
+          )}
+
+          <div className="mt-4 flex items-center gap-2 rounded-2xl border border-emerald-core/20 bg-emerald-core/5 px-3 py-2 text-[11px] text-emerald-glow">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Premium · prayer-aware · no ego
+          </div>
+        </motion.div>
+
+        {data?.description && (
+          <p className="mt-5 text-sm leading-relaxed text-pearl/80">{data.description}</p>
+        )}
+
+        <div className="mt-auto pt-8">
+          <p className="text-center text-[11px] text-mist">
+            Sign in to join. Your spot stays attached to this link.
+          </p>
+          <button
+            onClick={() =>
+              navigate({ to: "/login", search: { redirect: redirectPath } as never })
+            }
+            className="mt-3 block w-full rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow py-3.5 font-display text-xs font-bold uppercase tracking-[0.25em] text-background shadow-emerald-soft"
+          >
+            {kind === "join" ? "Sign in to join" : "Sign in to open"}
+          </button>
+          <Link
+            to="/"
+            className="mt-3 block text-center text-[10px] uppercase tracking-[0.3em] text-mist hover:text-pearl"
+          >
+            Browse ILWIR first
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Row({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return (
+    <div className="mt-3 flex items-center gap-3 text-sm text-pearl/85">
+      <span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card/60 text-mist">
+        {icon}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] uppercase tracking-[0.25em] text-mist">{label}</p>
+        <p className="truncate">{value}</p>
+      </div>
+    </div>
+  );
+}

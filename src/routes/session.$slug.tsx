@@ -1,23 +1,22 @@
 /**
  * /session/<slug> — premium vanity URL for a session.
  *
- * Server-side resolves the slug to the canonical session id and redirects
- * to `/sessions/<id>` where the full UI lives. If the slug doesn't exist,
- * renders a cinematic 404 with a CTA back to discovery.
+ * Unauthenticated visitors see a cinematic public preview with a single
+ * "Sign in to open" CTA that preserves the deep link via ?redirect=.
+ * Authenticated visitors are redirected to the canonical /sessions/<id>.
  */
-import { createFileRoute, redirect, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { Compass } from "lucide-react";
-import { resolveSessionSlug } from "@/lib/slug.functions";
-import { APP_BRAND, shareUrl } from "@/lib/routes";
+import { previewSessionBySlug } from "@/lib/slug.functions";
+import { APP_BRAND, APP_ORIGIN, shareUrl } from "@/lib/routes";
+import { useAuth } from "@/lib/auth";
+import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview";
 
 export const Route = createFileRoute("/session/$slug")({
-  loader: async ({ params }) => {
-    const res = await resolveSessionSlug({ data: { slug: params.slug } });
-    if (!res.id) throw notFound();
-    throw redirect({ to: "/sessions/$sessionId", params: { sessionId: res.id } });
-  },
   head: ({ params }) => {
-    const ogImage = `https://ilwirsports.app/api/public/og/session-slug/${params.slug}`;
+    const ogImage = `${APP_ORIGIN}/api/public/og/session-slug/${params.slug}`;
     return {
       meta: [
         { title: `Session — ${APP_BRAND}` },
@@ -37,10 +36,40 @@ export const Route = createFileRoute("/session/$slug")({
       links: [{ rel: "canonical", href: shareUrl.session(params.slug) }],
     };
   },
-  notFoundComponent: () => <SlugNotFound kind="session" />,
-  errorComponent: () => <SlugNotFound kind="session" />,
-  component: () => null,
+  component: SessionSlugPage,
 });
+
+function SessionSlugPage() {
+  const { slug } = Route.useParams();
+  const { user, loading: authLoading } = useAuth();
+  const preview = useServerFn(previewSessionBySlug);
+
+  const q = useQuery({
+    queryKey: ["session-slug-preview", slug],
+    queryFn: () => preview({ data: { slug } }),
+    staleTime: 60_000,
+    retry: 1,
+  });
+
+  // Authenticated → jump to canonical session route.
+  if (!authLoading && user && q.data?.found && q.data.id) {
+    return <Navigate to="/sessions/$sessionId" params={{ sessionId: q.data.id }} />;
+  }
+
+  // Resolved + not found → cinematic 404.
+  if (!q.isLoading && q.data && !q.data.found) {
+    return <SlugNotFound kind="session" />;
+  }
+
+  return (
+    <PublicSessionPreview
+      data={q.data?.found ? q.data : null}
+      loading={q.isLoading || authLoading}
+      redirectPath={`/session/${slug}`}
+      kind="session"
+    />
+  );
+}
 
 function SlugNotFound({ kind }: { kind: string }) {
   return (
