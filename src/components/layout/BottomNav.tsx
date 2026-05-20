@@ -1,7 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, Calendar, MessageCircle, Shield, BookOpen, ShoppingBag, User } from "lucide-react";
 import { motion, LayoutGroup } from "framer-motion";
-import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { markTabSwitchStart } from "@/lib/perf";
 import { transitions, tapStrong } from "@/lib/motion";
@@ -36,20 +35,6 @@ const FEATURE_FOR_TAB: Partial<Record<Tab["accent"], FeatureKey>> = {
 export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const flags = useFeatureFlags();
-  // Optimistic "pending" tab: set the instant the user taps a tab so the
-  // active pill / underline / color move to the destination tab *before*
-  // the router has resolved the new route. Cleared once the real path
-  // matches (or after a 600ms safety timeout if navigation aborts).
-  const [pendingTo, setPendingTo] = useState<string | null>(null);
-  useEffect(() => {
-    if (pendingTo == null) return;
-    if (path === pendingTo || path.startsWith(`${pendingTo}/`)) {
-      setPendingTo(null);
-      return;
-    }
-    const t = window.setTimeout(() => setPendingTo(null), 600);
-    return () => window.clearTimeout(t);
-  }, [path, pendingTo]);
 
   return (
     <nav
@@ -69,13 +54,7 @@ export function BottomNav() {
       <LayoutGroup id="bottom-nav">
         <ul className="mx-auto flex max-w-screen-sm items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
           {tabs.map(({ to, label, icon: Icon, exact, accent }) => {
-            const realActive = exact ? path === to : path === to || path.startsWith(`${to}/`);
-            // Optimistic active: if the user just tapped a tab, treat it as
-            // active immediately. Any other tab's active state is suppressed
-            // until the navigation resolves so only one tab ever appears lit.
-            const active = pendingTo
-              ? pendingTo === to
-              : realActive;
+            const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
             const fk = FEATURE_FOR_TAB[accent];
             const flag = fk ? flags[fk] : null;
             const disabled = !!flag && !flag.enabled;
@@ -90,11 +69,6 @@ export function BottomNav() {
                 <Link
                   to={to as "/"}
                   preload={false}
-                  onPointerDown={() => {
-                    // Optimistically mark this tab as active so the pill
-                    // moves on touch-down, before the route resolves.
-                    if (!disabled && to !== path) setPendingTo(to);
-                  }}
                   onClick={() => markTabSwitchStart(to)}
                   aria-current={active ? "page" : undefined}
                   aria-label={
