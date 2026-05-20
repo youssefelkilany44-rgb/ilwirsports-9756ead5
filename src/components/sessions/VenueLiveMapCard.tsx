@@ -235,7 +235,7 @@ export function VenueLiveMapCard({
       iconSize: [48, 48],
       iconAnchor: [24, 24],
     });
-    const marker = L.marker([lat!, lng!], { icon, interactive: true, keyboard: true, riseOnHover: true })
+    const marker = L.marker([lat!, lng!], { icon, interactive: true, keyboard: true, riseOnHover: true, zIndexOffset: 1000 })
       .addTo(venueLayerRef.current)
       .on("click", () => {
         haptic(12);
@@ -281,13 +281,16 @@ export function VenueLiveMapCard({
       },
     ).addTo(userLayerRef.current);
 
-    // Fit both points with padding so the user can read the route.
+    // Fit both points with padding so the user can read the route — pad
+    // generously so neither marker gets hidden under the top pills or the
+    // bottom glassmorphism info card overlaying the map.
     const bounds = L.latLngBounds([
       [userLat, userLng],
       [lat!, lng!],
     ]);
     map.flyToBounds(bounds, {
-      padding: [60, 60],
+      paddingTopLeft: [70, 70],
+      paddingBottomRight: [70, 160],
       maxZoom: 15,
       duration: 1.0,
       easeLinearity: 0.25,
