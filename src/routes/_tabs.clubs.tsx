@@ -11,10 +11,23 @@ import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { ClubCardSkeleton } from "@/components/clubs/ClubCardSkeleton";
 import { useDebounce } from "@/hooks/use-debounce";
+import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
+import { TabErrorFallback } from "@/components/TabErrorFallback";
 
 export const Route = createFileRoute("/_tabs/clubs")({
   head: () => ({ meta: [{ title: "Clubs — ILWIR" }] }),
-  component: () => (<FeatureGate feature="clubs"><ClubsPage /></FeatureGate>),
+  component: () => (
+    <FeatureGate feature="clubs">
+      <ReportingErrorBoundary
+        source="clubs-tab"
+        fallback={({ error, reset }) => (
+          <TabErrorFallback error={error} reset={reset} label="Clubs" />
+        )}
+      >
+        <ClubsPage />
+      </ReportingErrorBoundary>
+    </FeatureGate>
+  ),
 });
 
 function ClubsPage() {
