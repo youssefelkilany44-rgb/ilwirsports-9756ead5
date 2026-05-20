@@ -1,4 +1,5 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -299,6 +300,7 @@ function deriveArchetype(sport: string, skill: string, position: string): string
 
 function OnboardingPage() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   // SSR-safe init: always start with defaults so the server-rendered HTML
   // matches the client's first render. Restore from localStorage in a
   // post-mount effect to avoid hydration mismatches (step/progress jumping
@@ -651,6 +653,22 @@ function OnboardingPage() {
         },
         { onConflict: "user_id" },
       );
+
+      // Seed the "tune your feed" prefs cache so favorites appear instantly
+      // the first time the home discovery sheet opens — no fetch flicker.
+      const seededPrefs = {
+        favorite_sport_ids: sports.map((s) => s.id),
+        skill_level: skillForPrefs,
+        preferred_distance_km: 15,
+        preferred_time_bands: ["evening"],
+        barakah_mode: false,
+        session_energy: "balanced",
+        preferred_position: picked.position || null,
+      };
+      qc.setQueryData(["my-sport-prefs"], (old: any) => ({
+        sports: old?.sports ?? sports.map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
+        prefs: seededPrefs,
+      }));
     }
     setBusy(false);
     trackOnce(`onboarding_completed:${userId}`, "onboarding_completed", completedProps);
