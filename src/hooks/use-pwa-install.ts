@@ -183,7 +183,9 @@ export function usePwaInstall() {
     queryFn: async (): Promise<Config> => {
       const { data } = await supabase
         .from("pwa_install_config")
-        .select("enabled,cooldown_days,min_sessions,title,subtitle")
+        .select(
+          "enabled,cooldown_days,min_sessions,max_reminders,reminder_interval_hours,title,subtitle",
+        )
         .maybeSingle();
       return { ...DEFAULT_CFG, ...(data ?? {}) };
     },
@@ -255,26 +257,50 @@ export function usePwaInstall() {
     return () => window.removeEventListener("ilwir:bip-ready", onReady);
   }, []);
 
+  // Is this a mobile browser context at all?
+  const isMobileBrowser = (platform === "ios" || platform === "android") && !isCap && !isPreview;
+
+  // Browser actually capable of installing as PWA
+  const browserSupported =
+    (platform === "android" && ["chrome", "edge", "brave", "samsung", "opera"].includes(browser)) ||
+    (platform === "ios" && browser === "safari");
+
   // Eligibility — pure check, no side effects
   const eligible = (() => {
-    if (installed || isCap || isPreview) return false;
+    if (installed || !isMobileBrowser) return false;
     if (!config.enabled) return false;
-    if (platform !== "ios" && platform !== "android") return false;
-    if (platform === "android") {
-      // need a chromium-family browser
-      if (!["chrome", "edge", "brave", "samsung", "opera"].includes(browser)) return false;
-    }
-    if (platform === "ios" && browser !== "safari") return false;
+    if (!browserSupported) return false;
     const p = readPersist();
     if (p.silenced) return false;
+    if ((p.shownCount ?? 0) >= config.max_reminders) return false;
     if (p.dismissedAt) {
       const ms = config.cooldown_days * 86400_000;
       if (Date.now() - p.dismissedAt < ms) return false;
+    }
+    if (p.lastShownAt) {
+      const ms = config.reminder_interval_hours * 3600_000;
+      if (Date.now() - p.lastShownAt < ms) return false;
     }
     const sessions = Number(localStorage.getItem(SESSION_KEY) || "0");
     if (sessions < config.min_sessions) return false;
     return true;
   })();
+
+  // Unsupported fallback eligibility: mobile browser, not installed, campaign enabled,
+  // but the browser cannot install — show the explainer ONCE per cooldown window.
+  const unsupportedEligible =
+    !installed &&
+    isMobileBrowser &&
+    config.enabled &&
+    !browserSupported &&
+    !readPersist().silenced &&
+    (() => {
+      const p = readPersist();
+      if (!p.dismissedAt) return true;
+      return Date.now() - p.dismissedAt >= config.cooldown_days * 86400_000;
+    })();
+
+  const [unsupportedOpen, setUnsupportedOpen] = useState(false);
 
   // Mark user engagement (a click, scroll, etc.)
   useEffect(() => {
@@ -295,21 +321,31 @@ export function usePwaInstall() {
 
   // Auto-show after engagement + delay
   useEffect(() => {
-    if (!eligible || shownRef.current) return;
+    if (shownRef.current) return;
     const t = setTimeout(() => {
-      if (!eligible) return;
       const engaged = localStorage.getItem(ENGAGED_KEY) === "1";
       if (!engaged) return;
-      shownRef.current = true;
-      const p = readPersist();
-      writePersist({ ...p, shownCount: (p.shownCount ?? 0) + 1 });
-      setOpen(true);
-      logEvent("shown", platform, browser);
+      if (eligible) {
+        shownRef.current = true;
+        const p = readPersist();
+        writePersist({
+          ...p,
+          shownCount: (p.shownCount ?? 0) + 1,
+          lastShownAt: Date.now(),
+        });
+        setOpen(true);
+        logEvent("shown", platform, browser);
+      } else if (unsupportedEligible) {
+        shownRef.current = true;
+        setUnsupportedOpen(true);
+        logEvent("unsupported_shown", platform, browser);
+      }
     }, 4500);
     return () => clearTimeout(t);
-  }, [eligible, platform, browser]);
+  }, [eligible, unsupportedEligible, platform, browser]);
 
   const acceptInstall = useCallback(async () => {
+    await logEvent("install_started", platform, browser);
     if (platform === "android" && cachedPrompt) {
       try {
         await cachedPrompt.prompt();
@@ -335,13 +371,16 @@ export function usePwaInstall() {
     writePersist({ ...readPersist(), dismissedAt: Date.now() });
     await logEvent("maybe_later", platform, browser);
     setOpen(false);
+    setUnsupportedOpen(false);
   }, [platform, browser]);
 
   const neverShow = useCallback(async () => {
     writePersist({ ...readPersist(), silenced: true });
     await logEvent("never", platform, browser);
     setOpen(false);
+    setUnsupportedOpen(false);
   }, [platform, browser]);
+
 
   return {
     open,
