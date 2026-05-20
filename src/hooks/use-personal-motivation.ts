@@ -19,11 +19,21 @@ export function usePersonalMotivation(surface: MotivationSurface) {
     enabled: !!user,
     staleTime: 30 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
-    // One safe silent retry on failure — the server already falls back to a
-    // hand-written line, so the user never sees an error state.
-    retry: 1,
-    retryDelay: 600,
+    retry: false,
     refetchOnWindowFocus: false,
-    queryFn: () => fn({ data: { surface } }),
+    // Swallow ALL errors (including thrown Response objects from auth middleware
+    // during the brief window before the bearer token is attached). Returning
+    // null keeps the UI silent — the component already renders nothing when
+    // there's no message, so the user never sees an error or blank screen.
+    queryFn: async () => {
+      try {
+        return await fn({ data: { surface } });
+      } catch (err) {
+        if (typeof console !== "undefined") {
+          console.warn("[personal-motivation] suppressed error:", err);
+        }
+        return null;
+      }
+    },
   });
 }
