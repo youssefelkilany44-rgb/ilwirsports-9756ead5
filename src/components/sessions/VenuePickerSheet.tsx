@@ -857,10 +857,6 @@ export function VenuePickerSheet({
               )}
             </div>
           )}
-                </div>
-              )}
-            </div>
-          )}
 
           {/* Always-on "Use as custom location" — guarantees no dead ends */}
           {sportId && debouncedQ.trim().length >= 3 && !editingWeb && (
