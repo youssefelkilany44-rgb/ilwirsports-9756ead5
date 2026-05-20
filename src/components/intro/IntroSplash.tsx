@@ -3,8 +3,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { authBoot } from "@/lib/auth-boot";
 
 const SESSION_KEY = "ilwir:intro-shown";
-const MIN_MS = 600;
-const MAX_MS = 1800;
+const MIN_MS = 350;
+const MAX_MS = 1000;
 
 export function IntroSplash() {
   const [show, setShow] = useState(false);
