@@ -845,10 +845,18 @@ export function VenuePickerSheet({
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium text-foreground truncate">{s.name}</div>
-                        <div className="text-[12px] text-muted-foreground truncate">{s.hint || "Tap to locate"}</div>
+                        <div className="text-[12px] text-muted-foreground truncate">
+                          {resolvingAi === s.name && cascadeProgress
+                            ? `Locating… try ${cascadeProgress.step} of ${cascadeProgress.total}`
+                            : s.hint || "Tap to locate"}
+                        </div>
                       </div>
                     </button>
                   ))}
+                </div>
+              )}
+            </div>
+          )}
                 </div>
               )}
             </div>
