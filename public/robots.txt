@@ -21,4 +21,4 @@ Disallow: /poster-diff
 Disallow: /poster-qa
 Disallow: /verify/
 
-Sitemap: https://ilwirsports.lovable.app/sitemap.xml
+Sitemap: https://ilwirsports.app/sitemap.xml
