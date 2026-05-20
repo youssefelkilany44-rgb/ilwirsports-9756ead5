@@ -70,7 +70,10 @@ export function BottomNav() {
                 <Link
                   to={to as "/"}
                   preload={false}
-                  onClick={() => markTabSwitchStart(to)}
+                  onClick={() => {
+                    navLog("tab", `click ${label}`, { to, from: path, disabled });
+                    markTabSwitchStart(to);
+                  }}
                   aria-current={active ? "page" : undefined}
                   aria-label={
                     disabled
