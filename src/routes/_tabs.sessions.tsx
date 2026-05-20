@@ -58,8 +58,51 @@ export const Route = createFileRoute("/_tabs/sessions")({
     visibility: typeof s.visibility === "string" ? s.visibility : undefined,
   }),
   head: () => ({ meta: [{ title: "Sessions — ILWIR" }] }),
-  component: () => (<FeatureGate feature="sessions"><SessionsPage /></FeatureGate>),
+  component: () => (
+    <FeatureGate feature="sessions">
+      <ReportingErrorBoundary
+        source="sessions-tab"
+        fallback={({ error, reset }) => <SessionsErrorFallback error={error} reset={reset} />}
+      >
+        <SessionsPage />
+      </ReportingErrorBoundary>
+    </FeatureGate>
+  ),
 });
+
+function SessionsErrorFallback({ error, reset }: { error: Error; reset: () => void }) {
+  return (
+    <section
+      role="alert"
+      aria-live="assertive"
+      className="mx-auto flex max-w-screen-sm flex-col items-center gap-4 px-6 py-16 text-center"
+    >
+      <h2 className="text-lg font-semibold text-pearl">Something went wrong on Sessions</h2>
+      <p className="max-w-xs text-sm text-mist">
+        The screen hit an unexpected error. Your other tabs are still working — try again, or jump
+        home.
+      </p>
+      <pre className="max-w-full overflow-hidden text-[10px] text-mist/70">
+        {error.message}
+      </pre>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={reset}
+          className="rounded-full bg-pearl px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-onyx"
+        >
+          Try again
+        </button>
+        <Link
+          to="/"
+          className="rounded-full border border-pearl/30 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-pearl"
+        >
+          Go home
+        </Link>
+      </div>
+    </section>
+  );
+}
 
 const PRIMARY_TABS = [
   { value: "mine" as const, label: "My Sessions" },
