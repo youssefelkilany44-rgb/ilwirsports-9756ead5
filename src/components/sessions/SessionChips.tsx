@@ -456,6 +456,7 @@ const GROUP_LABEL: Record<Group, string> = {
   skill: "Level",
   gender: "Players",
   extras: "Extras",
+  setting: "Match setup",
   tag: "Tags",
 };
 
