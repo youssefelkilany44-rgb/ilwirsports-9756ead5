@@ -323,10 +323,9 @@ export function SessionInvitesSection({
     retry: 1,
   });
 
-  const linkOrigin = useMemo(
-    () => (typeof window !== "undefined" ? window.location.origin : ""),
-    [],
-  );
+  // (Premium invite URLs are built via `buildSessionInviteShareUrl` below
+  //  — always canonical origin, `/invite/<TOKEN>`, no `?invite=` query.)
+
 
   const [pulseId, setPulseId] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
