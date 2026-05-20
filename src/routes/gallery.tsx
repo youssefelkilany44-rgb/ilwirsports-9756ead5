@@ -69,6 +69,28 @@ export const Route = createFileRoute("/gallery")({
           "Your athlete journey, brotherhood moments, session highlights and deen lifestyle — all in one premium memory ecosystem.",
       },
     ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          name: "Memories & Moments — ILWIR",
+          description:
+            "A curated collection of sports memories and moments: athlete journeys, brotherhood, session highlights, and deen lifestyle on ILWIR SPORTS.",
+          url: "https://ilwirsports.app/gallery",
+          isPartOf: {
+            "@type": "WebSite",
+            name: "ILWIR SPORTS",
+            url: "https://ilwirsports.app",
+          },
+          about: {
+            "@type": "Thing",
+            name: "Sports memories and moments",
+          },
+        }),
+      },
+    ],
   }),
   component: GalleryIndex,
 });
