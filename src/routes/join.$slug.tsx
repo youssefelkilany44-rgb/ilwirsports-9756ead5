@@ -48,6 +48,10 @@ function JoinSlugPage() {
   const { user, loading: authLoading } = useAuth();
   const preview = useServerFn(previewSessionBySlug);
 
+  useEffect(() => {
+    track("deeplink.entry", { surface: "join-slug", slug });
+  }, [slug]);
+
   const q = useQuery({
     queryKey: ["join-slug-preview", slug],
     queryFn: () => preview({ data: { slug } }),
@@ -56,6 +60,7 @@ function JoinSlugPage() {
   });
 
   if (!authLoading && user && q.data?.found && q.data.id) {
+    track("deeplink.resolved", { surface: "join-slug", slug, sessionId: q.data.id });
     return (
       <Navigate
         to="/sessions/$sessionId"
@@ -63,6 +68,10 @@ function JoinSlugPage() {
         search={{ source: "join", join: slug } as never}
       />
     );
+  }
+
+  if (!authLoading && !user && q.data?.found) {
+    stashDeepLink({ kind: "join", slug, href: `/join/${slug}` });
   }
 
   if (!q.isLoading && q.data && !q.data.found) {
