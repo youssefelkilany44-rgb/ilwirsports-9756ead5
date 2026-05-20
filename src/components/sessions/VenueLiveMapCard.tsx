@@ -421,12 +421,22 @@ export function VenueLiveMapCard({
           >
             <Crosshair className="h-4 w-4" />
           </button>
+          <a
+            href={`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => haptic(8)}
+            aria-label="Open in Maps"
+            title="Open in Maps"
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-xl transition active:scale-90 hover:border-amber-300/50 hover:text-amber-200"
+          >
+            <Navigation className="h-4 w-4" />
+          </a>
           <button
             type="button"
             onClick={() => {
               haptic(8);
               setExpanded((v) => !v);
-              // give CSS transition a tick, then invalidate so tiles fill
               setTimeout(() => mapRef.current?.invalidateSize(), 480);
             }}
             aria-label={expanded ? "Shrink map" : "Expand map"}
@@ -483,9 +493,17 @@ export function VenueLiveMapCard({
 
         {/* bottom glassmorphism info card */}
         <div className="absolute inset-x-3 bottom-3">
-          <motion.div
+          <motion.button
+            type="button"
             layout
-            className="rounded-2xl border border-white/10 bg-black/55 p-4 backdrop-blur-2xl shadow-[0_10px_30px_-10px_oklch(0_0_0/0.6)]"
+            onClick={() => {
+              haptic(10);
+              recenter();
+              setSheetOpen(true);
+            }}
+            aria-label={`Focus ${venueName ?? "venue"} on map and open details`}
+            whileTap={{ scale: 0.985 }}
+            className="group block w-full text-left rounded-2xl border border-white/10 bg-black/55 p-4 backdrop-blur-2xl shadow-[0_10px_30px_-10px_oklch(0_0_0/0.6)] transition hover:border-emerald-core/50 hover:shadow-[0_14px_40px_-12px_oklch(0.78_0.16_156/0.45)]"
           >
             <div className="flex items-start gap-3">
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/30 to-emerald-core/5 text-emerald-glow shadow-emerald-soft">
@@ -584,7 +602,7 @@ export function VenueLiveMapCard({
                 <span className="italic">{contextLine}</span>
               </p>
             )}
-          </motion.div>
+          </motion.button>
         </div>
       </motion.div>
 
@@ -698,14 +716,19 @@ export function VenueLiveMapCard({
       <style>{`
         .ilwir-marker { position: relative; width: 48px; height: 48px; display:grid; place-items:center; }
         .ilwir-marker__core {
-          position: absolute; width: 26px; height: 26px; border-radius: 9999px;
-          background: radial-gradient(circle at 30% 30%, oklch(0.95 0.05 156), oklch(0.62 0.16 156));
-          box-shadow: 0 0 18px 4px oklch(0.78 0.16 156 / 0.7), 0 0 0 2px oklch(0.18 0.02 240 / 0.85), 0 0 2px 1px #fff inset;
+          position: relative; width: 28px; height: 28px; border-radius: 9999px;
+          background: radial-gradient(circle at 30% 30%, oklch(0.22 0.01 240), oklch(0.10 0.01 240));
+          box-shadow:
+            0 0 0 1.5px oklch(0.82 0.14 88 / 0.95),
+            0 0 0 3px oklch(0.18 0.02 240 / 0.85),
+            0 0 22px 6px oklch(0.78 0.16 156 / 0.55),
+            0 6px 14px -2px rgba(0,0,0,0.6),
+            0 0 2px 1px rgba(255,255,255,0.08) inset;
           display: grid; place-items: center;
           z-index: 3;
         }
         .ilwir-marker__glyph {
-          font-size: 14px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5));
+          font-size: 14px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6));
         }
         .ilwir-mosque-pin {
           width: 28px; height: 28px; border-radius: 9999px;
@@ -716,7 +739,7 @@ export function VenueLiveMapCard({
         }
         .ilwir-mosque-pin span { font-size: 14px; line-height: 1; }
         .ilwir-marker__ring {
-          position: absolute; width: 26px; height: 26px; border-radius: 9999px;
+          position: absolute; width: 28px; height: 28px; border-radius: 9999px;
           border: 1.5px solid oklch(0.85 0.16 156 / 0.7);
           animation: ilwir-pulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
         }
