@@ -10,17 +10,17 @@ import { useGeoStore } from "@/lib/geo";
 export const Route = createFileRoute("/_tabs")({
   beforeLoad: async ({ location }) => {
     if (typeof window === "undefined") return;
-    // Wait for the auth boot module (hard 2s timeout inside) so we never
-    // bounce a signed-in user whose session is still hydrating, and never
-    // stall a signed-out user on a skeleton.
+    // Wait for the auth boot module (hard 2s timeout inside) so the real
+    // Supabase session is hydrated before we decide. We no longer trust the
+    // optimistic localStorage snapshot for the route guard — it caused stale
+    // visitors to land on /home with no session, queries silently disabled,
+    // and a skeleton that never resolved.
     await authBoot.ready();
-    const { user, optimisticUser } = authBoot.getState();
-    // Optimistic path: snapshot says "was signed in" → let the route render.
-    // The soft auth-lapse listener will catch a true 401 and redirect.
-    if (!user && !optimisticUser) {
+    const { user } = authBoot.getState();
+    if (!user) {
       throw redirect({ to: "/login", search: { redirect: location.href } as never });
     }
-    if (user && !user.email_confirmed_at) {
+    if (!user.email_confirmed_at) {
       await supabase.auth.signOut();
       throw redirect({ to: "/login" });
     }
@@ -32,6 +32,7 @@ export const Route = createFileRoute("/_tabs")({
     </AppShell>
   ),
 });
+
 
 function TabsLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });

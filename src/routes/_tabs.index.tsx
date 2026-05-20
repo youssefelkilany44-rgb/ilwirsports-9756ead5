@@ -371,7 +371,10 @@ function HomePage() {
 
   const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["home-feed"],
-    enabled: isAuthenticated,
+    // The _tabs route guard already enforces a real session before this
+    // component mounts. We always fetch — never gate on `isAuthenticated`,
+    // which would leave the UI stuck on a skeleton if the auth snapshot
+    // briefly disagrees with the guard's verdict.
     queryFn: async () => {
       // Hard 7s timeout: if the server fn hangs (cold worker, slow DB, one of
       // the parallel queries stalls) we degrade to an empty feed instead of
@@ -430,13 +433,15 @@ function HomePage() {
     if (!next) toastedDegradedRef.current = false;
   }, [data, isFetching, refetch]);
 
-  // Only show the skeleton while auth is genuinely hydrating OR the first
-  // fetch is in flight. If the query is disabled (unauthenticated edge case
-  // the route guard should have caught) or has resolved with no data,
-  // fall through to the rendered shell using an empty feed — never lock the
-  // UI on a skeleton.
-  if (authLoading) return <HomeSkeleton />;
-  if (isAuthenticated && isLoading && !data) return <HomeSkeleton />;
+  // Skeleton ONLY during the very first fetch with no cached data. Auth
+  // hydration is handled by the route guard, so we don't gate on authLoading
+  // here — otherwise a brief auth-snapshot race could lock the UI.
+  if (isLoading && !data) return <HomeSkeleton />;
+  // Defensive: if we somehow rendered with no auth (shouldn't happen since
+  // the guard redirects), still show a static skeleton instead of crashing.
+  if (!isAuthenticated && authLoading) return <HomeSkeleton />;
+
+
 
 
   const feed: HomeFeed = normalizeHomeFeed(data);

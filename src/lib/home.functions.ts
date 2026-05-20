@@ -1,6 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+/**
+ * Home feed loader.
+ *
+ * Each of the parallel queries is wrapped in Promise.allSettled so that a
+ * single broken table, RLS regression, or transient error never collapses
+ * the entire home page. Failed slots simply return their typed empty
+ * default; the UI renders the rest of the shell normally.
+ */
 export const getHomeFeed = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -8,17 +16,27 @@ export const getHomeFeed = createServerFn({ method: "POST" })
     const nowIso = new Date().toISOString();
     const weekIso = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
 
-    const [
-      sessionsRes,
-      clubsRes,
-      productsRes,
-      sponsorsRes,
-      whatsappRes,
-      profileRes,
-      myJoinsRes,
-      mvpRes,
-      tournamentRes,
-    ] = await Promise.all([
+    // Helper: unwrap an allSettled result, returning `fallback` on rejection
+    // or on Supabase's "data:null,error:non-null" shape. Logs to server for
+    // observability without breaking the request.
+    const safe = <T,>(
+      label: string,
+      r: PromiseSettledResult<{ data: T | null; error: unknown } | any>,
+      fallback: T,
+    ): T => {
+      if (r.status === "rejected") {
+        console.error(`[home-feed] ${label} rejected`, r.reason);
+        return fallback;
+      }
+      const v = r.value as any;
+      if (v && v.error) {
+        console.error(`[home-feed] ${label} error`, v.error?.message ?? v.error);
+        return (v.data as T) ?? fallback;
+      }
+      return ((v?.data as T) ?? fallback);
+    };
+
+    const results = await Promise.allSettled([
       supabase
         .from("sessions")
         .select(
@@ -73,46 +91,58 @@ export const getHomeFeed = createServerFn({ method: "POST" })
         .maybeSingle(),
     ]);
 
+    const sessions = safe<any[]>("sessions", results[0], []);
+    const clubs = safe<any[]>("clubs", results[1], []);
+    const products = safe<any[]>("products", results[2], []);
+    const sponsors = safe<any[]>("sponsors", results[3], []);
+    const whatsapp = safe<any[]>("whatsapp", results[4], []);
+    const profile = safe<any>("profile", results[5], null);
+    // For head:true count queries, the count lives on the value, not on data.
+    const myJoinsCount =
+      results[6].status === "fulfilled" ? Number((results[6].value as any)?.count ?? 0) : 0;
+    const mvpCount =
+      results[7].status === "fulfilled" ? Number((results[7].value as any)?.count ?? 0) : 0;
+    const featuredTournament = safe<any>("tournament", results[8], null);
+
     // live sessions = starting within next 90 minutes
     const cutoff = Date.now() + 90 * 60 * 1000;
-    const sessions = sessionsRes.data ?? [];
-    const live = sessions.filter((s: any) => new Date(s.start_at).getTime() <= cutoff);
+    const live = sessions.filter(
+      (s: any) => s?.start_at && new Date(s.start_at).getTime() <= cutoff,
+    );
 
-    // Compute joinedCounts for these sessions so the Live-Near-You card and
-    // home rails can size capacity bars / "almost full" chips against real data.
-    const sessionIds = sessions.map((s: any) => s.id).filter(Boolean);
+    // Compute joinedCounts for these sessions. Wrapped too — a failure here
+    // just means capacity chips render without "almost full" hints.
+    const sessionIds = sessions.map((s: any) => s?.id).filter(Boolean);
     const joinedCounts: Record<string, number> = {};
     if (sessionIds.length > 0) {
-      const { data: parts } = await supabase
-        .from("session_participants")
-        .select("session_id")
-        .in("session_id", sessionIds)
-        .in("status", ["joined", "attended"]);
-      for (const p of parts ?? []) {
-        const sid = (p as any).session_id as string;
-        if (sid) joinedCounts[sid] = (joinedCounts[sid] ?? 0) + 1;
+      try {
+        const { data: parts } = await supabase
+          .from("session_participants")
+          .select("session_id")
+          .in("session_id", sessionIds)
+          .in("status", ["joined", "attended"]);
+        for (const p of parts ?? []) {
+          const sid = (p as any).session_id as string;
+          if (sid) joinedCounts[sid] = (joinedCounts[sid] ?? 0) + 1;
+        }
+      } catch (err) {
+        console.error("[home-feed] joinedCounts error", err);
       }
     }
-
-    // NOTE: `discovery_prefs` is not yet provisioned in this environment.
-    // Skip the lookup so the home feed doesn't pay for a guaranteed error.
-    const preferredDistanceKm: number | null = null;
 
     return {
       sessions,
       joinedCounts,
-      preferredDistanceKm,
+      preferredDistanceKm: null as number | null,
       liveCount: live.length,
       liveSessionId: live[0]?.id ?? null,
-      clubs: clubsRes.data ?? [],
-      products: productsRes.data ?? [],
-      sponsors: sponsorsRes.data ?? [],
-      whatsapp: whatsappRes.data ?? [],
-      profile: profileRes.data ?? null,
-      stats: {
-        sessions: myJoinsRes.count ?? 0,
-        mvps: mvpRes.count ?? 0,
-      },
-      featuredTournament: tournamentRes.data ?? null,
+      clubs,
+      products,
+      sponsors,
+      whatsapp,
+      profile,
+      stats: { sessions: myJoinsCount, mvps: mvpCount },
+      featuredTournament,
     };
   });
+
