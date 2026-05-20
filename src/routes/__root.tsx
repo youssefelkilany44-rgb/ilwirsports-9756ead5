@@ -323,7 +323,7 @@ function RootComponent() {
             );
           }}
         >
-          <Outlet />
+          <main id="main-content"><Outlet /></main>
         </QueryErrorBoundary>
         {!hideBottomNav && <BottomNav />}
         <Toaster theme="dark" position="top-center" richColors />
