@@ -24,6 +24,7 @@ import {
 import { stashDeepLink } from "@/lib/deferred-deeplink";
 import { useAuth } from "@/lib/auth";
 import { track } from "@/lib/analytics";
+import { InstalledAppBanner } from "@/components/InstalledAppBanner";
 
 export const Route = createFileRoute("/invite/$code")({
   head: ({ params }) => {
