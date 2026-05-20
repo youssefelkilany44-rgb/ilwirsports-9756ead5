@@ -279,7 +279,13 @@ export function PlayerShareSheet({
         capacity,
         deepLink: tokenRef.current
           ? buildDeepLink(session, tokenRef.current)
-          : buildSessionShareUrl({ id: session.id, slug: session.slug ?? null }),
+          : buildSessionShareUrl({
+              id: session.id,
+              slug: session.slug ?? null,
+              visibility: session.visibility ?? null,
+              inviteCode: session.inviteCode ?? null,
+            }),
+
       });
       if (cancelled) return;
       setPosterBlob(blob);
