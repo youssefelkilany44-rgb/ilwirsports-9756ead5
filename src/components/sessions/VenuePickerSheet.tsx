@@ -327,17 +327,34 @@ export function VenuePickerSheet({
   async function pickAiSuggestion(s: AiVenueSuggestion) {
     setResolvingAi(s.name);
     try {
-      const q = [s.name, s.hint, city, country].filter(Boolean).join(", ");
-      const res = await geocode({
-        data: {
-          q,
-          lat: geo?.lat ?? null,
-          lng: geo?.lng ?? null,
-          country: country ?? null,
-        },
-      });
-      if (res.result) {
-        setEditingWeb({ ...res.result, name: s.name });
+      // Try a cascade of progressively looser queries so a single failed
+      // geocode never dead-ends the user into the manual form.
+      const attempts = [
+        [s.name, s.hint, city, country].filter(Boolean).join(", "),
+        [s.name, city, country].filter(Boolean).join(", "),
+        [s.name, s.hint, country].filter(Boolean).join(", "),
+        [s.name, country].filter(Boolean).join(", "),
+        s.name,
+      ].filter((q, i, arr) => q && arr.indexOf(q) === i);
+
+      let hit: any = null;
+      for (const q of attempts) {
+        const res = await geocode({
+          data: {
+            q,
+            lat: geo?.lat ?? null,
+            lng: geo?.lng ?? null,
+            country: country ?? null,
+          },
+        });
+        if (res.result) {
+          hit = res.result;
+          break;
+        }
+      }
+
+      if (hit) {
+        setEditingWeb({ ...hit, name: s.name });
       } else {
         toast.error("Couldn't pinpoint that place. Try the manual form.");
         setShowManual(true);
