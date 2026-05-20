@@ -31,6 +31,7 @@ function AdminPwaPage() {
   const [cfg, setCfg] = useState<Config | null>(null);
   const [saving, setSaving] = useState(false);
   const [events, setEvents] = useState<EventRow[]>([]);
+  const [installedUsers, setInstalledUsers] = useState<number>(0);
 
   useEffect(() => {
     (async () => {
@@ -53,8 +54,14 @@ function AdminPwaPage() {
         .order("created_at", { ascending: false })
         .limit(100);
       setEvents(ev ?? []);
+      const { count } = await supabase
+        .from("pwa_user_install")
+        .select("user_id", { count: "exact", head: true })
+        .eq("installed", true);
+      setInstalledUsers(count ?? 0);
     })();
   }, []);
+
 
   const save = async () => {
     if (!cfg) return;
