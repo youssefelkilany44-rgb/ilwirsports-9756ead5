@@ -245,7 +245,8 @@ function SessionInfoPage() {
   }
 
   async function handleShare() {
-    const url = `${window.location.origin}/sessions/${sessionId}/info`;
+    // Premium canonical URL — never the sandbox / preview host.
+    const url = `${buildSessionShareUrl({ id: sessionId, slug: (session as any)?.slug ?? null })}/info`;
     const startsLine = session?.start_at
       ? ` · ${new Date(session.start_at).toLocaleString(undefined, {
           weekday: "short",
