@@ -1,6 +1,6 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Sparkles, ChevronRight, RefreshCw, Gift, Loader2 } from "lucide-react";
+import { Sparkles, ChevronRight, RefreshCw, Gift, Loader2, LogIn } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
