@@ -111,13 +111,18 @@ export function PremiumSheet({
               <motion.button
                 whileTap={tap}
                 transition={transitions.spring}
-                onClick={onClose}
-                className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  console.log("[PremiumSheet] close clicked");
+                  onClose();
+                }}
+                className="absolute right-4 top-4 z-10 grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl"
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
               </motion.button>
             )}
+
 
             {(eyebrow || title) && (
               <header className="relative mb-4">
