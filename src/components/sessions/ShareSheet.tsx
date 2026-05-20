@@ -89,6 +89,8 @@ const SPORT_TAGLINES: Record<Mood, string[]> = {
 
 type SessionLite = {
   id: string;
+  /** Premium vanity slug — preferred for shareable URLs. */
+  slug?: string | null;
   title: string;
   description?: string | null;
   venue_address?: string | null;
