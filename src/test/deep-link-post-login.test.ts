@@ -83,4 +83,35 @@ describe("post-login deep-link replay (no freeze, no hard-reload race)", () => {
     expect(replayDeferredDeepLink()).toBe("skipped-same-href");
     expect((window.location.assign as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
   });
+
+  /**
+   * After the deep link replay completes and the user lands on a tab screen,
+   * tapping a bottom-nav tab (e.g. /clubs, /sessions, /chats) must NEVER
+   * trigger another `window.location.assign`. The stash was consumed on
+   * replay; any later call to `replayDeferredDeepLink()` after a tab switch
+   * must be a no-op so the SPA navigation stays soft (no browser reload).
+   */
+  it.each<[string, DeepLinkIntent, string]>([
+    ["invite", { kind: "invite", token: "A7K9QX-V8M3K2", href: "/invite/A7K9QX-V8M3K2" }, "/clubs"],
+    ["club", { kind: "club", slug: "kl-united", href: "/clubs/kl-united" }, "/sessions"],
+    ["invite", { kind: "invite", token: "Z1", href: "/invite/Z1" }, "/chats"],
+    ["club", { kind: "club", slug: "kl", href: "/clubs/kl" }, "/profile"],
+  ])(
+    "after replaying %s, switching bottom tab to %s does not hard-reload",
+    (_kind, intent, tabPath) => {
+      // 1. Initial replay from /auth/callback consumes the stash.
+      stashDeepLink(intent);
+      setLocation("/auth/callback");
+      expect(replayDeferredDeepLink()).toBe("replayed");
+      expect(peekDeepLink()).toBeNull();
+
+      // 2. User taps a bottom-nav tab — soft navigation in the SPA.
+      setLocation(tabPath);
+      const result = replayDeferredDeepLink();
+
+      // No second replay, no hard reload.
+      expect(result).toBe("skipped-no-intent");
+      expect((window.location.assign as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
+    },
+  );
 });
