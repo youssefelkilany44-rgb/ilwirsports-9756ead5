@@ -365,20 +365,35 @@ function HomePage() {
   const fetchFeed = useServerFn(getHomeFeed);
   const { isAuthenticated, loading: authLoading } = useAuth();
   const geoStatus = useGeoStore((s) => s.status);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["home-feed"],
-    // Only fire once the Supabase session has hydrated, otherwise the protected
-    // server fn 401s and the SSR/React tree shows an error state on first paint.
     enabled: isAuthenticated,
     queryFn: async () => {
+      // Hard 7s timeout: if the server fn hangs (cold worker, slow DB, one of
+      // the parallel queries stalls) we degrade to an empty feed instead of
+      // pinning the user on an infinite skeleton. Real data fills in on the
+      // next successful refetch.
+      const timeout = new Promise<null>((resolve) =>
+        setTimeout(() => resolve(null), 7000)
+      );
       try {
-        return await fetchFeed({ data: {} as any });
+        const result = await Promise.race([
+          fetchFeed({ data: {} as any }),
+          timeout,
+        ]);
+        if (result === null) {
+          logQueryError(["home-feed"], new Error("home-feed timeout (7s)"), {
+            source: "home-feed.timeout",
+          });
+          return normalizeHomeFeed(null);
+        }
+        return result;
       } catch (err) {
-        // 401/403 means the session lapsed — return an empty feed instead of
-        // throwing so the UI keeps rendering and the _tabs guard can redirect.
         if (isAuthError(err)) return normalizeHomeFeed(null);
         logQueryError(["home-feed"], err, { source: "home-feed.query" });
-        throw err;
+        // Don't throw — render the shell with empty data so the user always
+        // sees the app chrome and can navigate away.
+        return normalizeHomeFeed(null);
       }
     },
     retry: (count, err) => !isAuthError(err) && count < 2,
@@ -387,14 +402,14 @@ function HomePage() {
     placeholderData: (prev) => prev,
   });
 
-  // While auth is still resolving OR the first fetch is in-flight, show the
-  // skeleton — never the bare spinner — so the layout stays stable.
-  if (authLoading || (isLoading && !data)) {
-    return <HomeSkeleton />;
-  }
-  if (!data) {
-    return <HomeSkeleton />;
-  }
+  // Only show the skeleton while auth is genuinely hydrating OR the first
+  // fetch is in flight. If the query is disabled (unauthenticated edge case
+  // the route guard should have caught) or has resolved with no data,
+  // fall through to the rendered shell using an empty feed — never lock the
+  // UI on a skeleton.
+  if (authLoading) return <HomeSkeleton />;
+  if (isAuthenticated && isLoading && !data) return <HomeSkeleton />;
+
 
   const feed: HomeFeed = normalizeHomeFeed(data);
   const greetingName = feed.profile?.display_name?.split(" ")[0] ?? "akhi";
