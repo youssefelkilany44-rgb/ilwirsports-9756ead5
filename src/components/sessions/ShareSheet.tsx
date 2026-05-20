@@ -20,9 +20,13 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { ensureSessionShareInvite } from "@/lib/sessions.functions";
 import { buildIcs, downloadIcs } from "@/lib/ics";
 import { openWhatsAppShare } from "@/lib/external-open";
 import { tap, transitions } from "@/lib/motion";
+
 import {
   Dialog,
   DialogContent,
@@ -267,10 +271,27 @@ export function ShareSheet({
   isHost?: boolean;
   joinedCount?: number;
 }) {
-  const url = useMemo(
-    () => buildSessionUrl(session),
-    [session],
+  // For non-PUBLIC sessions the canonical share URL is `/invite/<TOKEN>`.
+  // When the host opens the sheet we ensure a primary, non-revoked link
+  // invite exists and feed its token into `buildSessionUrl` so we never
+  // fall back to a raw `/sessions/<uuid>` link.
+  const isGated =
+    session.visibility != null && session.visibility !== "public";
+  const ensureInvite = useServerFn(ensureSessionShareInvite);
+  const inviteQ = useQuery({
+    enabled: isGated && isHost,
+    queryKey: ["share-invite-token", session.id],
+    queryFn: () => ensureInvite({ data: { session_id: session.id } }),
+    staleTime: 60 * 60 * 1000,
+  });
+  const sessionForUrl = useMemo<SessionLite>(
+    () => ({ ...session, inviteCode: session.inviteCode ?? inviteQ.data?.token ?? null }),
+    [session, inviteQ.data?.token],
   );
+
+  const url = useMemo(() => buildSessionUrl(sessionForUrl), [sessionForUrl]);
+
+
 
   const state = useMemo(() => deriveState(session), [session]);
   const [previewOpen, setPreviewOpen] = useState(false);
