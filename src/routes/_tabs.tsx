@@ -17,11 +17,11 @@ export const Route = createFileRoute("/_tabs")({
     // visitors to land on /home with no session, queries silently disabled,
     // and a skeleton that never resolved.
     await authBoot.ready();
-    const { user, optimisticUser } = authBoot.getState();
-    if (!user && !optimisticUser) {
+    const { user } = authBoot.getState();
+    if (!user) {
       throw redirect({ to: "/login", search: { redirect: location.href } as never });
     }
-    if (user && !user.email_confirmed_at) {
+    if (!user.email_confirmed_at) {
       await supabase.auth.signOut();
       throw redirect({ to: "/login" });
     }
