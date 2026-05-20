@@ -325,57 +325,87 @@ export function VenuePickerSheet({
   const aiSuggestions: AiVenueSuggestion[] = aiData?.suggestions ?? [];
   const [resolvingAi, setResolvingAi] = useState<string | null>(null);
   const [pinPrefillName, setPinPrefillName] = useState<string>("");
+  const [cascadeProgress, setCascadeProgress] = useState<{ step: number; total: number } | null>(null);
 
   async function pickAiSuggestion(s: AiVenueSuggestion) {
     setResolvingAi(s.name);
+    const attempts = buildGeocodeCascadeAttempts({
+      name: s.name,
+      hint: s.hint,
+      city,
+      country,
+    });
+    setCascadeProgress({ step: 0, total: attempts.length });
+    track("venues.geocode_cascade_start", {
+      suggestion: s.name,
+      attempts: attempts.length,
+      city: city ?? null,
+      country: country ?? null,
+    });
+
     try {
-      // Strip parentheticals like "Sportizza (Setapak)" → "Sportizza Setapak"
-      // since Photon/Nominatim choke on punctuation-heavy brand names.
-      const cleanName = s.name.replace(/[()\[\]]/g, " ").replace(/\s+/g, " ").trim();
-      const cleanHint = (s.hint ?? "").replace(/[()\[\]]/g, " ").replace(/\s+/g, " ").trim();
-
-      // Try a cascade of progressively looser queries so a single failed
-      // geocode never dead-ends the user into the address-only manual form.
-      const attempts = [
-        [cleanName, cleanHint, city, country].filter(Boolean).join(", "),
-        [cleanName, city, country].filter(Boolean).join(", "),
-        [cleanName, cleanHint, country].filter(Boolean).join(", "),
-        [cleanName, country].filter(Boolean).join(", "),
-        cleanHint && [cleanHint, city, country].filter(Boolean).join(", "),
-        cleanName,
-      ].filter((q, i, arr): q is string => !!q && arr.indexOf(q) === i);
-
       let hit: any = null;
-      for (const q of attempts) {
-        const res = await geocode({
-          data: {
-            q,
-            lat: geo?.lat ?? null,
-            lng: geo?.lng ?? null,
-            country: country ?? null,
-          },
-        });
-        if (res.result) {
-          hit = res.result;
-          break;
+      let hitAt = -1;
+      for (let i = 0; i < attempts.length; i++) {
+        const q = attempts[i];
+        setCascadeProgress({ step: i + 1, total: attempts.length });
+        try {
+          const res = await geocode({
+            data: {
+              q,
+              lat: geo?.lat ?? null,
+              lng: geo?.lng ?? null,
+              country: country ?? null,
+            },
+          });
+          track("venues.geocode_attempt", {
+            suggestion: s.name,
+            step: i + 1,
+            total: attempts.length,
+            query: q,
+            ok: !!res.result,
+          });
+          if (res.result) {
+            hit = res.result;
+            hitAt = i + 1;
+            break;
+          }
+        } catch (err: any) {
+          track("venues.geocode_attempt_error", {
+            suggestion: s.name,
+            step: i + 1,
+            total: attempts.length,
+            query: q,
+            message: err?.message ?? "unknown",
+          });
         }
       }
 
       if (hit) {
+        track("venues.geocode_cascade_hit", {
+          suggestion: s.name,
+          step: hitAt,
+          total: attempts.length,
+        });
         setEditingWeb({ ...hit, name: s.name });
       } else {
-        // No geocoder could resolve the AI suggestion — drop the user
-        // straight into the map pin sheet with the name prefilled instead
-        // of the text-only manual form. That way "auto pinpoint" still
-        // gives them a map to confirm the spot in one tap.
-        toast.message("Drop a pin to confirm this spot");
+        track("venues.geocode_cascade_fallback_pin", {
+          suggestion: s.name,
+          attempts: attempts.length,
+        });
+        toast.message("Couldn't auto-locate — drop a pin to confirm");
         setPinPrefillName(s.name);
         setPinMode(true);
       }
     } catch (e: any) {
+      track("venues.geocode_cascade_error", {
+        suggestion: s.name,
+        message: e?.message ?? "unknown",
+      });
       toast.error(e?.message || "Lookup failed");
     } finally {
       setResolvingAi(null);
+      setCascadeProgress(null);
     }
   }
 
