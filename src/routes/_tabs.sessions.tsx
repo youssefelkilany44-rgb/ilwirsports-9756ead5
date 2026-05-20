@@ -1,4 +1,4 @@
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { formatSessionRange } from "@/lib/format-datetime";
@@ -58,11 +58,6 @@ export const Route = createFileRoute("/_tabs/sessions")({
     q: typeof s.q === "string" ? s.q : undefined,
     visibility: typeof s.visibility === "string" ? s.visibility : undefined,
   }),
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
   head: () => ({ meta: [{ title: "Sessions — ILWIR" }] }),
   component: () => (<FeatureGate feature="sessions"><SessionsPage /></FeatureGate>),
 });

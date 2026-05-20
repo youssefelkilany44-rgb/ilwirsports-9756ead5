@@ -196,6 +196,24 @@ function RootComponent() {
   const themeMode = useThemePrefsStore((s) => s.mode);
   useEffect(() => { applyThemeMode(themeMode); }, [themeMode]);
 
+  // Stability mode: ensure old PWA/service-worker installs cannot serve stale
+  // auth, server-function, protected-route, or dynamic app responses while the
+  // boot/auth flow is being hardened. Static assets continue to load normally
+  // through the browser HTTP cache.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistrations()
+        .then((regs) => Promise.all(regs.map((reg) => reg.unregister())))
+        .catch(() => {});
+    }
+    if ("caches" in window) {
+      caches.keys()
+        .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+        .catch(() => {});
+    }
+  }, []);
+
   // Listen for PWA install signals so future browser opens can offer the
   // "Open in ILWIR app" handoff banner on shared invite/session links.
   useEffect(() => {

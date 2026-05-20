@@ -7,12 +7,13 @@
 // restoring the persisted session from storage. Without a short retry/backoff
 // loop here, the very first server-fn call goes out without a Bearer token
 // and `requireSupabaseAuth` throws 401 → blank screen / false auth-lapse.
-// We wait up to ~600ms (4 attempts: 0, 50, 150, 400ms) for the session to
+// We wait up to ~250ms (3 attempts: 0, 50, 200ms) for the session to
 // hydrate before giving up and sending the request unauthenticated.
 import { createMiddleware } from "@tanstack/react-start";
 import { supabase } from "./client";
+import { withTimeout } from "@/lib/timeout";
 
-const RETRY_DELAYS_MS = [0, 50, 150, 400];
+const RETRY_DELAYS_MS = [0, 50, 200];
 
 // One-shot telemetry: log only the FIRST server-fn call that had to wait
 // for the Supabase session to hydrate. Subsequent calls reuse the warm
@@ -29,7 +30,7 @@ export async function getAccessTokenWithRetry(): Promise<string | null> {
     }
     attempts++;
     try {
-      const { data } = await supabase.auth.getSession();
+      const { data } = await withTimeout(supabase.auth.getSession(), 250, "server-fn auth header");
       const token = data.session?.access_token;
       if (token) {
         // Stop retrying immediately once a valid session is available.
