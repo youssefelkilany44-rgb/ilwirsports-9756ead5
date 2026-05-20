@@ -149,7 +149,7 @@ function LoginPage() {
       guidelines_version: CURRENT_GUIDELINES_VERSION,
     });
     const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
+      redirect_uri: `${window.location.origin}${redirectTo}`,
     });
     if (result.error) toast.error(result.error.message ?? "Google sign-in failed");
     setBusy(false);
