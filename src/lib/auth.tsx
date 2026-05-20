@@ -21,16 +21,14 @@ function replayDeferredDeepLink() {
 export function useAuth() {
   const initial = authBoot.getState();
   const [snapshot, setSnapshot] = useState<AuthBootState>(initial);
-  // Belt-and-suspenders: if `authBoot` itself somehow stalls (e.g. the
-  // module hot-reloaded mid-boot or `getSession` never resolves AND the
-  // internal timer was descheduled by a backgrounded tab), force a "ready"
-  // snapshot after 3s so no skeleton can ever lock the UI.
+  // Belt-and-suspenders: if `authBoot` itself somehow stalls, force a ready
+  // snapshot quickly so no skeleton can ever lock the UI.
   const [watchdogReady, setWatchdogReady] = useState(false);
 
   useEffect(() => {
     const unsub = authBoot.subscribe(setSnapshot);
     void authBoot.ready();
-    const t = window.setTimeout(() => setWatchdogReady(true), 3000);
+    const t = window.setTimeout(() => setWatchdogReady(true), 1200);
     return () => {
       unsub();
       window.clearTimeout(t);
