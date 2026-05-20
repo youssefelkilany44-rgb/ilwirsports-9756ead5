@@ -16,6 +16,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { APP_BRAND } from "@/lib/routes";
+import { InstalledAppBanner } from "@/components/InstalledAppBanner";
 
 export type PublicSessionPreviewData = {
   title: string;
