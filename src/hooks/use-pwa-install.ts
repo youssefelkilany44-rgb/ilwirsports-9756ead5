@@ -164,13 +164,15 @@ export function usePwaInstall() {
   const platform = detectPlatform();
   const browser = detectBrowser();
   const standalone = isStandalone();
-  const installed = standalone || readPersist().installed === true;
+  const [serverInstalled, setServerInstalled] = useState(false);
+  const installed = standalone || readPersist().installed === true || serverInstalled;
   const isCap = isCapacitor();
   const isPreview = isLovablePreview();
 
   const [bipReady, setBipReady] = useState<boolean>(!!cachedPrompt);
   const [open, setOpen] = useState(false);
   const shownRef = useRef(false);
+  const syncedRef = useRef(false);
 
   const { data: cfg } = useQuery({
     queryKey: ["pwa_install_config"],
@@ -185,6 +187,62 @@ export function usePwaInstall() {
   });
 
   const config = cfg ?? DEFAULT_CFG;
+
+  // Pull server-backed install status (cross-device sync)
+  useEffect(() => {
+    let cancel = false;
+    (async () => {
+      try {
+        const { data: u } = await supabase.auth.getUser();
+        const uid = u.user?.id;
+        if (!uid) return;
+        const { data } = await supabase
+          .from("pwa_user_install")
+          .select("installed")
+          .eq("user_id", uid)
+          .maybeSingle();
+        if (cancel) return;
+        if (data?.installed) {
+          setServerInstalled(true);
+          const p = readPersist();
+          if (!p.installed) writePersist({ ...p, installed: true });
+        }
+      } catch {
+        /* noop */
+      }
+    })();
+    return () => {
+      cancel = true;
+    };
+  }, []);
+
+  // Push install status to server when we detect standalone or install event
+  useEffect(() => {
+    if (!installed || syncedRef.current) return;
+    syncedRef.current = true;
+    (async () => {
+      try {
+        const { data: u } = await supabase.auth.getUser();
+        const uid = u.user?.id;
+        if (!uid) return;
+        await supabase.from("pwa_user_install").upsert(
+          {
+            user_id: uid,
+            installed: true,
+            installed_at: new Date().toISOString(),
+            platform,
+            browser,
+            last_seen_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id" },
+        );
+      } catch {
+        /* noop */
+      }
+    })();
+  }, [installed, platform, browser]);
+
 
   useEffect(() => {
     const onReady = () => setBipReady(true);
