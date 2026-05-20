@@ -103,6 +103,7 @@ type Group =
   | "skill"
   | "gender"
   | "extras"
+  | "setting"
   | "tag";
 
 type Chip = {
