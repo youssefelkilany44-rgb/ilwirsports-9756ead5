@@ -48,9 +48,14 @@ type SessionLite = {
   end_at?: string | null;
   status?: string | null;
   capacity?: number | null;
+  /** Visibility drives canonical URL shape (public → join, else invite). */
+  visibility?: "public" | "private" | "club" | "unlisted" | null;
+  /** Short signed invite code for non-public sessions. */
+  inviteCode?: string | null;
   sports?: { name?: string | null } | null;
   host?: { display_name?: string | null } | null;
 };
+
 
 type Props = {
   open: boolean;
@@ -119,15 +124,20 @@ function fmtWhen(iso: string) {
   };
 }
 
-function buildDeepLink(
-  session: { id: string; slug?: string | null },
-  token: string,
-) {
+function buildDeepLink(session: SessionLite, token: string) {
   // Premium canonical share URL with a `?r=<token>` referral attribution
-  // tail. NEVER uses window.location.origin or `?invite=` query strings.
-  const base = buildSessionShareUrl({ id: session.id, slug: session.slug ?? null });
+  // tail. Visibility drives shape — public sessions ship `/join/<slug>`,
+  // gated sessions ship `/invite/<CODE>`. NEVER uses window.location.origin
+  // or `?invite=` query strings.
+  const base = buildSessionShareUrl({
+    id: session.id,
+    slug: session.slug ?? null,
+    visibility: session.visibility ?? null,
+    inviteCode: session.inviteCode ?? null,
+  });
   return `${base}?r=${encodeURIComponent(token)}`;
 }
+
 
 function sportEmoji(sport: string | null | undefined) {
   const s = (sport ?? "").toLowerCase();
@@ -203,9 +213,16 @@ export function PlayerShareSheet({
     staleTime: 60_000,
   });
   const fallbackLink = useMemo(
-    () => buildSessionShareUrl({ id: session.id, slug: session.slug ?? null }),
-    [session.id, session.slug],
+    () =>
+      buildSessionShareUrl({
+        id: session.id,
+        slug: session.slug ?? null,
+        visibility: session.visibility ?? null,
+        inviteCode: session.inviteCode ?? null,
+      }),
+    [session.id, session.slug, session.visibility, session.inviteCode],
   );
+
   const whatsappText = useMemo(() => {
     const link = tokenRef.current ? buildDeepLink(session, tokenRef.current) : fallbackLink;
     return `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${link}`;
@@ -262,7 +279,13 @@ export function PlayerShareSheet({
         capacity,
         deepLink: tokenRef.current
           ? buildDeepLink(session, tokenRef.current)
-          : buildSessionShareUrl({ id: session.id, slug: session.slug ?? null }),
+          : buildSessionShareUrl({
+              id: session.id,
+              slug: session.slug ?? null,
+              visibility: session.visibility ?? null,
+              inviteCode: session.inviteCode ?? null,
+            }),
+
       });
       if (cancelled) return;
       setPosterBlob(blob);

@@ -77,17 +77,59 @@ export const shareUrl = {
 };
 
 /**
- * Premium, shareable URL for a session. Always uses the canonical
- * production origin — never `window.location.origin`. Prefers the
- * vanity slug (e.g. `/session/friday-futsal-kl`) and falls back to the
- * canonical `/sessions/<id>` path when no slug exists yet.
+ * Visibility, not access, drives the canonical share URL shape.
+ *
+ *   PUBLIC                    → `/join/<slug>`   — frictionless, social, viral
+ *   PRIVATE / CLUB / UNLISTED → `/invite/<CODE>` — exclusive, curated, VIP
+ *
+ * The session's `access` selector (open / request-approval / private)
+ * ONLY controls RSVP gating and the approval queue — it MUST NOT change
+ * which URL we ship to users.
+ */
+export type SessionVisibility = "public" | "private" | "club" | "unlisted";
+
+/** `/join/<slug>` — the canonical PUBLIC share URL. */
+export function buildJoinUrl(slug: string): string {
+  return abs(`${PREMIUM_PATHS.join}/${slug.trim()}`);
+}
+
+/** `/invite/<CODE>` — the canonical PRIVATE / CLUB / UNLISTED share URL. */
+export function buildInviteUrl(code: string): string {
+  return abs(`${PREMIUM_PATHS.invite}/${code.trim().toUpperCase()}`);
+}
+
+/**
+ * Premium, shareable URL for a session, chosen by VISIBILITY.
+ *
+ * - `public`                    → `/join/<slug>` when a slug exists.
+ * - `private` / `club` / `unlisted` → `/invite/<CODE>` when an invite
+ *   code is supplied.
+ *
+ * Fallbacks (slug missing for public, invite code missing for the
+ * gated tiers) degrade to `/sessions/<id>` so the URL is still
+ * canonical-origin and shareable, never `window.location.origin` and
+ * never a `?invite=` query token. Callers should fetch / mint an
+ * invite for non-public sessions whenever possible.
  */
 export function buildSessionShareUrl(input: {
-  slug?: string | null;
   id: string;
+  slug?: string | null;
+  /** Session visibility — drives URL shape. Defaults to `public`. */
+  visibility?: SessionVisibility | null;
+  /** Short signed invite code (e.g. `A7K9QX-V8M3K2`) or long token. */
+  inviteCode?: string | null;
 }): string {
   const slug = (input.slug ?? "").trim();
-  if (slug) return shareUrl.session(slug);
+  const code = (input.inviteCode ?? "").trim();
+  const visibility = (input.visibility ?? "public") as SessionVisibility;
+
+  if (visibility === "public") {
+    if (slug) return buildJoinUrl(slug);
+    return shareUrl.sessionById(input.id);
+  }
+
+  // private / club / unlisted — invite URL is canonical
+  if (code) return buildInviteUrl(code);
   return shareUrl.sessionById(input.id);
 }
 
@@ -100,8 +142,9 @@ export function buildSessionShareUrl(input: {
  * Both are accepted by the `/invite/$code` route reader.
  */
 export function buildSessionInviteShareUrl(token: string): string {
-  return abs(`${PREMIUM_PATHS.invite}/${token}`);
+  return buildInviteUrl(token);
 }
+
 
 /**
  * Internal path builders for `<Link to>` etc. Identical to shareUrl but
