@@ -123,6 +123,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "format-detection", content: "telephone=no" },
+      { name: "google-site-verification", content: "s5FabM1AClnfXAEwWeGx-_tdlC9Jkf5_S-yRhV1zUqM" },
       { title: "ILWIR Sports — No Ego. Just ILWIR." },
       { name: "description", content: "Premium Islamic sports super-app: sessions, clubs, tournaments, deen, brotherhood, commerce." },
       { property: "og:site_name", content: "ILWIR SPORTS" },
