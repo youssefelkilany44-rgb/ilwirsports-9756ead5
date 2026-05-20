@@ -94,20 +94,14 @@ export const getHomeFeed = createServerFn({ method: "POST" })
       }
     }
 
-    // User discovery prefs (just the radius — the rest is handled in DiscoveryFeed).
-    const { data: prefsRow } = await supabase
-      .from("discovery_prefs")
-      .select("preferred_distance_km")
-      .eq("user_id", userId)
-      .maybeSingle();
+    // NOTE: `discovery_prefs` is not yet provisioned in this environment.
+    // Skip the lookup so the home feed doesn't pay for a guaranteed error.
+    const preferredDistanceKm: number | null = null;
 
     return {
       sessions,
       joinedCounts,
-      preferredDistanceKm:
-        typeof prefsRow?.preferred_distance_km === "number"
-          ? prefsRow.preferred_distance_km
-          : null,
+      preferredDistanceKm,
       liveCount: live.length,
       liveSessionId: live[0]?.id ?? null,
       clubs: clubsRes.data ?? [],
