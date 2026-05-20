@@ -365,7 +365,11 @@ function HomePage() {
   const fetchFeed = useServerFn(getHomeFeed);
   const { isAuthenticated, loading: authLoading } = useAuth();
   const geoStatus = useGeoStore((s) => s.status);
-  const { data, isLoading, isError } = useQuery({
+  const degradedRef = useRef<null | "timeout" | "error">(null);
+  const [degraded, setDegraded] = useState<null | "timeout" | "error">(null);
+  const toastedDegradedRef = useRef(false);
+
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["home-feed"],
     enabled: isAuthenticated,
     queryFn: async () => {
@@ -373,6 +377,7 @@ function HomePage() {
       // the parallel queries stalls) we degrade to an empty feed instead of
       // pinning the user on an infinite skeleton. Real data fills in on the
       // next successful refetch.
+      degradedRef.current = null;
       const timeout = new Promise<null>((resolve) =>
         setTimeout(() => resolve(null), 7000)
       );
@@ -385,12 +390,14 @@ function HomePage() {
           logQueryError(["home-feed"], new Error("home-feed timeout (7s)"), {
             source: "home-feed.timeout",
           });
+          degradedRef.current = "timeout";
           return normalizeHomeFeed(null);
         }
         return result;
       } catch (err) {
         if (isAuthError(err)) return normalizeHomeFeed(null);
         logQueryError(["home-feed"], err, { source: "home-feed.query" });
+        degradedRef.current = "error";
         // Don't throw — render the shell with empty data so the user always
         // sees the app chrome and can navigate away.
         return normalizeHomeFeed(null);
@@ -401,6 +408,27 @@ function HomePage() {
     gcTime: 10 * 60_000,
     placeholderData: (prev) => prev,
   });
+
+  // Surface a degraded-feed banner + one-shot toast when the query falls back
+  // to an empty payload (timeout or non-auth error). Clears as soon as a
+  // successful refetch lands.
+  useEffect(() => {
+    if (isFetching) return;
+    const next = degradedRef.current;
+    setDegraded(next);
+    if (next && !toastedDegradedRef.current) {
+      toastedDegradedRef.current = true;
+      toast.error(
+        next === "timeout" ? "Your feed is taking too long" : "Couldn't load your feed",
+        {
+          description: "Showing a limited view. Tap Retry to try again.",
+          action: { label: "Retry", onClick: () => refetch() },
+          duration: 8_000,
+        },
+      );
+    }
+    if (!next) toastedDegradedRef.current = false;
+  }, [data, isFetching, refetch]);
 
   // Only show the skeleton while auth is genuinely hydrating OR the first
   // fetch is in flight. If the query is disabled (unauthenticated edge case
@@ -414,9 +442,34 @@ function HomePage() {
   const feed: HomeFeed = normalizeHomeFeed(data);
   const greetingName = feed.profile?.display_name?.split(" ")[0] ?? "akhi";
   const { sessions, joinedCounts, preferredDistanceKm, liveCount, liveSessionId, clubs, products, whatsapp, stats, featuredTournament } = feed;
+  const isDegraded = degraded !== null;
 
   return (
     <div>
+      {isDegraded ? (
+        <div
+          data-testid="home-feed-degraded-banner"
+          role="status"
+          className="mx-5 mt-3 flex items-start gap-2 rounded-2xl border border-gold/30 bg-gold/5 px-3 py-2 text-[11.5px] text-pearl"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
+          <div className="flex-1">
+            <p className="font-semibold">
+              {degraded === "timeout" ? "Feed took too long to load" : "Couldn't load your feed"}
+            </p>
+            <p className="text-mist">Showing a limited view while we try again.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            data-testid="home-feed-retry"
+            className="shrink-0 rounded-full bg-gradient-emerald px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.18em] text-primary-foreground disabled:opacity-60"
+          >
+            {isFetching ? "Retrying…" : "Retry"}
+          </button>
+        </div>
+      ) : null}
       {/* Hero greeting */}
       <section className="relative px-5 pt-6">
         {/* Aurora wash */}
