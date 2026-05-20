@@ -202,30 +202,33 @@ function buildCopyMessage(
 ) {
   const when = fmtWhen(session.start_at);
   const sport = session.sports?.name ?? "Session";
-  const emoji = sportEmoji(sport);
   const venue = session.venue_name ?? session.venue_address ?? "Venue TBA";
   const host = session.host?.display_name?.trim();
   const state = opts.state ?? deriveState(session);
   const stateBadge =
-    state === "live" ? "🔴 LIVE NOW\n\n" : state === "completed" ? "✅ Session ended\n\n" : "";
+    state === "live" ? "LIVE NOW\n\n" : state === "completed" ? "Session ended.\n\n" : "";
   const intro = opts.isHost
-    ? `${emoji} I'm hosting an ILWIR session — join the brotherhood.`
-    : `${emoji} You're invited to join our ILWIR session.`;
+    ? `I'm hosting an ILWIR session.`
+    : `You're invited to an ILWIR session.`;
   const hostBlock = host
     ? opts.isHost
-      ? `\n👤 Hosted by:\n${host} (me)\n`
-      : `\n👤 Hosted by:\n${host}\n`
-    : "";
-  return (
-    `${stateBadge}${intro}\n\n` +
-    `Session:\n${session.title}${sport ? ` • ${sport}` : ""}\n` +
-    `${hostBlock}\n` +
-    `📍 Venue:\n${venue}\n\n` +
-    `🕒 Time:\n${when.day} • ${when.time}\n\n` +
-    `Built around:\nIman • Leadership • Workrate • Ikhlas • Respect\n\n` +
-    `No ego. Just ILWIR.\n\n` +
-    `${ctaForState(state)}\n${url}`
-  );
+      ? `Hosted by ${host} (me).`
+      : `Hosted by ${host}.`
+    : null;
+  const lines = [
+    `${stateBadge}${intro}`,
+    "",
+    `${session.title}${sport ? ` · ${sport}` : ""}`,
+    `${when.day} · ${when.time}`,
+    venue,
+    hostBlock,
+    "",
+    "No ego. Just ILWIR.",
+    "",
+    ctaForState(state),
+    url,
+  ].filter((l): l is string => l !== null);
+  return lines.join("\n");
 }
 
 /* ── Poster canvas renderer ────────────────────────────────────────────

@@ -234,17 +234,28 @@ function buildAiInviteText(
   const variantIndex = seed % pool.length;
   const chosen = pool[variantIndex];
   const caption = chosen.text;
-  const full =
-    `${emoji} You're invited to ${title} on ILWIR.\n` +
-    `\n📍 ${venue}` +
-    `\n🕒 ${when}` +
-    (fmt ? `\n⚡ ${fmt} format` : "") +
-    (isPro ? `\n🔥 Advanced / Pro pace` : isBeginner ? `\n🌱 Beginner-friendly` : "") +
-    (spots != null && spots > 0 && spots <= 5
-      ? `\n🎯 Only ${spots} spot${spots === 1 ? "" : "s"} remaining.`
-      : `\n🎯 Limited spots — move fast.`) +
-    (s.host_name ? `\n👤 Hosted by ${s.host_name}` : "") +
-    `\n\n${caption}\n\nJoin now:\n${url}`;
+  // Premium share body — calm, athletic, minimal. Inspired by Nike Run
+  // Club / Strava social shares. No emoji barrage, no "move fast" panic.
+  const spotsLine =
+    spots != null && spots > 0 && spots <= 5
+      ? `${spots} spot${spots === 1 ? "" : "s"} left.`
+      : "Limited spots.";
+  const lines = [
+    title,
+    "",
+    when,
+    venue,
+    fmt ? `${fmt} format` : null,
+    isPro ? "Advanced pace." : isBeginner ? "Beginner-friendly." : null,
+    s.host_name ? `Hosted by ${s.host_name}.` : null,
+    spotsLine,
+    "",
+    caption,
+    "",
+    "Open in ILWIR:",
+    url,
+  ].filter((l): l is string => l !== null);
+  const full = lines.join("\n");
   return { caption, full, variant: chosen.variant, variantIndex };
 }
 

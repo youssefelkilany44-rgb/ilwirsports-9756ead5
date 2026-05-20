@@ -26,7 +26,8 @@ export const APP_BRAND = "ILWIR SPORTS";
 export const PREMIUM_PATHS = {
   user: "/u",            // /u/yusuf
   session: "/session",   // /session/friday-futsal-kl
-  club: "/clubs",        // /clubs/ikhlas-fc (canonical already; preserved)
+  club: "/club",         // /club/ikhlas-fc — singular canonical (alias of /clubs)
+  clubLegacy: "/clubs",  // /clubs/<id> — legacy in-app route, still resolves
   join: "/join",         // /join/barakah-cup — premium join landing
   invite: "/invite",     // /invite/A7K9QX  — signed short code
   ref: "/ref",           // /ref/yusuf      — referral pickup

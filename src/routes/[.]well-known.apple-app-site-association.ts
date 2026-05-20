@@ -19,6 +19,7 @@ const AASA = {
           "/u/*",
           "/session/*",
           "/join/*",
+          "/club/*",
           "/clubs/*",
           "/invite/*",
           "/ref/*",
