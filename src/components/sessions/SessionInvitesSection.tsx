@@ -36,6 +36,7 @@ import {
   revokeSessionInvite,
 } from "@/lib/sessions.functions";
 import { evaluateInviteState } from "@/lib/session-access";
+import { buildSessionInviteShareUrl } from "@/lib/routes";
 import { shareInviteToWhatsApp, type InviteImageInput } from "@/lib/invite-image";
 import { InviteQrTile } from "@/components/sessions/InviteQrTile";
 import { InviteSharePreviewModal } from "@/components/sessions/InviteSharePreviewModal";
