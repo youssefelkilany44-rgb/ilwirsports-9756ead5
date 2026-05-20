@@ -177,7 +177,7 @@ export function PersonalMotivation({
                 For you · {tier} · Lv {level}
               </p>
               <p className="mt-0.5 truncate text-[12.5px] leading-snug text-pearl">
-                {message ?? "Stay ready."}
+                {message ?? "Stay ready — your next milestone is closer than you think."}
               </p>
               {next && (
                 <p className="mt-0.5 truncate text-[10px] text-mist">
