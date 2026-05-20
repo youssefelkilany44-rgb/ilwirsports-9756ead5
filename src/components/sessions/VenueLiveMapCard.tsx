@@ -421,12 +421,22 @@ export function VenueLiveMapCard({
           >
             <Crosshair className="h-4 w-4" />
           </button>
+          <a
+            href={`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => haptic(8)}
+            aria-label="Open in Maps"
+            title="Open in Maps"
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-xl transition active:scale-90 hover:border-amber-300/50 hover:text-amber-200"
+          >
+            <Navigation className="h-4 w-4" />
+          </a>
           <button
             type="button"
             onClick={() => {
               haptic(8);
               setExpanded((v) => !v);
-              // give CSS transition a tick, then invalidate so tiles fill
               setTimeout(() => mapRef.current?.invalidateSize(), 480);
             }}
             aria-label={expanded ? "Shrink map" : "Expand map"}
