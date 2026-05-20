@@ -10,12 +10,14 @@ interface SitemapEntry {
 }
 
 // Curated set of publicly indexable, crawlable pages. Auth-gated app
-// surfaces (settings, checkout, admin, dynamic content behind login) are
-// intentionally excluded — they're listed in robots.txt as Disallow.
+// surfaces (cart, checkout, forgot-password, my-reports, settings, admin,
+// dynamic content behind login) are intentionally excluded — they're
+// listed in robots.txt as Disallow.
 const STATIC_ENTRIES: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
   { path: "/elite", changefreq: "weekly", priority: "0.9" },
   { path: "/discover", changefreq: "daily", priority: "0.8" },
+  { path: "/host", changefreq: "weekly", priority: "0.7" },
   { path: "/gallery", changefreq: "weekly", priority: "0.6" },
   { path: "/guidelines", changefreq: "monthly", priority: "0.5" },
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },
