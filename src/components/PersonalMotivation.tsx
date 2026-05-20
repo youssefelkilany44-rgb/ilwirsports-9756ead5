@@ -86,6 +86,45 @@ export function PersonalMotivation({
     ? `${message}. Open Rewards page${next ? `, next unlock at level ${next.level}` : ""}.`
     : "Open Rewards page";
 
+  // 401 fallback: prompt the user to sign in instead of showing a blank card.
+  // Preserves the deep link so they bounce right back after auth.
+  if (isUnauthorized && !data) {
+    const redirect =
+      typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className={cn(
+          "relative overflow-hidden rounded-2xl border border-border/70 bg-card/60 px-3.5 py-3 backdrop-blur-xl",
+          className,
+        )}
+      >
+        <div className="flex items-center gap-3">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
+            <Sparkles className="h-3.5 w-3.5 text-onyx" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+              For you
+            </p>
+            <p className="mt-0.5 truncate text-[12.5px] leading-snug text-pearl">
+              Sign in to unlock your personalized line.
+            </p>
+          </div>
+          <Link
+            to="/login"
+            search={{ redirect }}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:text-pearl"
+          >
+            <LogIn className="h-3 w-3" />
+            Sign in
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
