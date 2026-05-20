@@ -168,7 +168,7 @@ export function RegionProvider({ children }: { children: ReactNode }) {
   const { data: savedRegion } = useQuery({
     queryKey: ["location", "me"],
     enabled: isAuthenticated,
-    queryFn: () => getMyRegion({ data: undefined as any }),
+    queryFn: withAuthFallback(() => getMyRegion({ data: undefined as any }), null),
     staleTime: 60_000,
     retry: false,
   });
