@@ -148,6 +148,11 @@ export function toSessionChipInput(s: any): SessionChipInput {
     barakah_mode: s.barakah_mode ?? null,
     ai_moderated: s.ai_moderated ?? null,
     tags: Array.isArray(s.tags) ? s.tags : null,
+    sport_name: sport ?? null,
+    sport_settings:
+      s.sport_settings && typeof s.sport_settings === "object"
+        ? (s.sport_settings as Record<string, string | string[] | boolean>)
+        : null,
   };
 }
 
