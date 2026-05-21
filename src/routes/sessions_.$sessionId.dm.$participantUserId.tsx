@@ -122,7 +122,7 @@ function DmThreadPage() {
 
   // Realtime
   useEffect(() => {
-    if (!allowed) return;
+    if (!allowed || !meId) return;
     const ch = supabase
       .channel(`dm:${sessionId}:${participantUserId}`)
       .on(
@@ -137,6 +137,8 @@ function DmThreadPage() {
           const row = payload.new as Msg & { participant_user_id: string };
           if (row.participant_user_id !== participantUserId) return;
           setMessages((prev) => (prev.some((m) => m.id === row.id) ? prev : [...prev, row]));
+          // Sender stopped typing as soon as a message lands.
+          if (row.sender_id !== meId) setPeerTypingUntil(0);
         }
       )
       .on(
@@ -153,11 +155,18 @@ function DmThreadPage() {
           setMessages((prev) => prev.map((m) => (m.id === row.id ? { ...m, ...row } : m)));
         }
       )
+      .on("broadcast", { event: "typing" }, (payload) => {
+        const { user_id } = (payload.payload ?? {}) as { user_id?: string };
+        if (!user_id || user_id === meId) return;
+        setPeerTypingUntil(Date.now() + 3500);
+      })
       .subscribe();
+    dmChannelRef.current = ch;
     return () => {
+      dmChannelRef.current = null;
       supabase.removeChannel(ch);
     };
-  }, [sessionId, participantUserId, allowed]);
+  }, [sessionId, participantUserId, allowed, meId]);
 
   // Read receipts: mark this thread as read whenever a new message arrives
   // (or when first loaded), and observe peer's last_read_at to render "Seen".
