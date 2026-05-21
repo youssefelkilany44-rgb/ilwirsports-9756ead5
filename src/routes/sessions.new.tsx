@@ -130,6 +130,7 @@ const DEFAULT_FORM = {
   venue_name: "",
   venue_address: "",
   venue_city: null as string | null,
+  venue_type: "outdoor" as "indoor" | "outdoor",
   venue_sport_slugs: [] as string[],
   lat: null as number | null,
   lng: null as number | null,
@@ -361,6 +362,7 @@ function NewSessionPage() {
       end_at: form.end_at ? new Date(form.end_at).toISOString() : null,
       venue_name: form.venue_name || null,
       venue_address: form.venue_address || null,
+      venue_type: form.venue_type ?? "outdoor",
       lat: form.lat,
       lng: form.lng,
       capacity: Number(form.capacity) || 10,
@@ -420,6 +422,7 @@ function NewSessionPage() {
           end_at: optimisticRow.end_at,
           venue_name: optimisticRow.venue_name,
           venue_address: optimisticRow.venue_address,
+          venue_type: optimisticRow.venue_type,
           lat: form.lat,
           lng: form.lng,
           capacity: optimisticRow.capacity,
@@ -1009,6 +1012,40 @@ function VenueStep({
           />
         </Field>
       )}
+
+      <Field label="Venue environment">
+        <div className="grid grid-cols-2 gap-2">
+          {(["indoor", "outdoor"] as const).map((opt) => {
+            const active = form.venue_type === opt;
+            return (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => update({ venue_type: opt })}
+                className={`rounded-2xl border px-3 py-2.5 text-left transition ${
+                  active
+                    ? "border-emerald-core/60 bg-emerald-core/10 text-pearl"
+                    : "border-border bg-card/40 text-mist hover:text-pearl"
+                }`}
+              >
+                <p className="text-[10px] font-bold uppercase tracking-[0.24em]">
+                  {opt === "indoor" ? "Indoor" : "Outdoor"}
+                </p>
+                <p className="mt-0.5 text-xs leading-snug">
+                  {opt === "indoor"
+                    ? "Covered court or hall"
+                    : "Open-air pitch or park"}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-[11px] leading-snug text-mist/70">
+          {form.venue_type === "indoor"
+            ? "Protected from rain and weather interruptions."
+            : "Players may receive weather safety updates near session time."}
+        </p>
+      </Field>
     </div>
   );
 }

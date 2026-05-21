@@ -40,6 +40,8 @@ import {
   Check,
   Zap,
   Settings2,
+  Home,
+  CloudSun,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getSportSchema } from "@/lib/sport-settings";
@@ -51,6 +53,7 @@ export type SessionChipInput = {
   sport?: string | null;
   visibility?: "public" | "private" | "club" | "unlisted" | string | null;
   access?: "open" | "private" | string | null;
+  venue_type?: "indoor" | "outdoor" | string | null;
   fee_cents?: number | null;
   currency?: string | null;
   payment_mode?: "online" | "venue" | "free" | string | null;
@@ -126,6 +129,7 @@ export function toSessionChipInput(s: any): SessionChipInput {
     sport,
     visibility: s.visibility ?? null,
     access: s.access ?? null,
+    venue_type: s.venue_type ?? null,
     fee_cents: typeof s.fee_cents === "number" ? s.fee_cents : null,
     currency: s.currency ?? null,
     payment_mode: s.payment_mode ?? null,
@@ -191,6 +195,14 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
   } else {
     push({ key: "access:open", label: "Open", group: "access", tone: "emerald", icon: Unlock });
   }
+
+  // 2b. VENUE ENVIRONMENT — indoor/outdoor chip.
+  if (input.venue_type === "indoor") {
+    push({ key: "venue:indoor", label: "Indoor", group: "access", tone: "emerald", icon: Home });
+  } else if (input.venue_type === "outdoor") {
+    push({ key: "venue:outdoor", label: "Outdoor", group: "access", tone: "sky", icon: CloudSun });
+  }
+
 
 
   // 3. PAYMENT

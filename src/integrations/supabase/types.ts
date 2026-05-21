@@ -3623,6 +3623,7 @@ export type Database = {
           updated_at: string
           venue_address: string | null
           venue_name: string | null
+          venue_type: string
           visibility: Database["public"]["Enums"]["session_visibility"]
         }
         Insert: {
@@ -3669,6 +3670,7 @@ export type Database = {
           updated_at?: string
           venue_address?: string | null
           venue_name?: string | null
+          venue_type?: string
           visibility?: Database["public"]["Enums"]["session_visibility"]
         }
         Update: {
@@ -3715,6 +3717,7 @@ export type Database = {
           updated_at?: string
           venue_address?: string | null
           venue_name?: string | null
+          venue_type?: string
           visibility?: Database["public"]["Enums"]["session_visibility"]
         }
         Relationships: [

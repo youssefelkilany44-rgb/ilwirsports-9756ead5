@@ -59,6 +59,7 @@ const SessionInput = z.object({
   end_at: z.string().optional().nullable(),
   venue_name: z.string().max(200).optional().nullable(),
   venue_address: z.string().max(500).optional().nullable(),
+  venue_type: z.enum(["indoor", "outdoor"]).optional().default("outdoor"),
   lat: z.number().min(-90).max(90).optional().nullable(),
   lng: z.number().min(-180).max(180).optional().nullable(),
   capacity: z.number().int().min(2).max(200),

@@ -1,92 +1,79 @@
-## Goal
+## Premium weather-aware sports intelligence
 
-Collapse ILWIR's session access model from 3 overlapping concepts (visibility / access / approval) down to **2 orthogonal axes**: **VISIBILITY** (who discovers) and **ACCESS** (how they join). Approval becomes a derived behavior of `ACCESS = PRIVATE`, not its own setting. Update create flow, session chips, session detail copy, chat-unlock predicate, and notifications.
+A connected set of changes that adds venue environment awareness (indoor/outdoor) and a calm, athlete-tone weather companion to the session lifecycle.
 
-## Scope
+### 1. Data model
 
-### 1. Data model — `sessions` table
-Treat the existing columns as the source of truth:
-- `visibility` — keep, restrict to: `public | club_only | private_invite | unlisted`
-- `access` — keep / add as: `open | private`  (one column; derived from current `requires_approval` + invite-only flags)
-- Drop / stop reading: `requires_approval`, `approval_required`, any `approval_mode`, `invite_only` boolean used as a join gate.
+Migration on `public.sessions`:
 
-Migration:
-- Backfill `access`: `private` where today's session would have required approval OR was invite-only-as-gate; else `open`.
-- Keep old columns NULL-tolerant for one release (don't drop yet) so older clients don't crash. Stop writing them.
+- Add `venue_type text not null default 'outdoor'` with `CHECK (venue_type in ('indoor','outdoor'))`.
+- Backfill heuristically: existing rows stay `outdoor` (safer default — players still get alerts).
+- Index not needed (low-cardinality, queried with session row).
+
+No new tables. Weather data is fetched on demand (Open-Meteo, no API key) and cached in memory + React Query staleTime.
 
 ### 2. Session creation (`sessions.new.tsx`)
-- Delete the "APPROVAL ACCESS" sub-section entirely.
-- Two segmented controls:
-  - **Visibility** → Public / Club only / Private invite / Unlisted
-  - **Access** → Open / Private
-- Single live guidance line under the controls (4 combos, see prompt).
-- Paid toggle stays independent; guidance composes ("…Upload receipt to continue.").
 
-### 3. Chip system
-Central helper `src/lib/session-chips.ts` returning ordered chips:
-1. **Access** — `OPEN` (unlock, green) or `PRIVATE` (lock, emerald/gold)
-2. **Payment** — Free / Paid
-3. **Sport format**
-4. **Skill level**
-5. **Player type** (gender / open)
+- New required **Venue Environment** segmented control: **Indoor / Outdoor**, placed right under the Venue inputs.
+- Adds `venue_type` to form state, validates non-null, sends in insert.
+- Live host guidance line under the control:
+  - Indoor → "Protected from rain and weather interruptions."
+  - Outdoor → "Players may receive weather safety updates near session time."
 
-Remove from chip rows: "Visibility", "Invite only", duplicate lock badges. Visibility moves to a subtle secondary line inside session detail only.
+### 3. Weather companion (new module)
 
-Update: `PremiumSessionCard`, session detail header, sessions list rows, any other chip consumer found via grep.
+`src/lib/weather.ts` (client-safe):
+- `fetchVenueForecast({ lat, lng, at })` → Open-Meteo hourly forecast nearest to session start. Returns `{ tempC, precipitationProb, windKph, uvIndex, condition, summary }`.
+- `deriveRainTone(precipitationProb)` → `ideal | light | medium | high | storm`.
+- `getWeatherCopy({ tone, isRamadan })` → calm guidance string (athlete tone, softer copy if Ramadan).
 
-### 4. Session detail UX
-Player-facing state copy driven by one helper `getJoinStateCopy(session, membership)`:
-- Open + free → "You'll join instantly."
-- Private → "Host approval required before access unlocks."
-- Paid → "Upload your payment receipt to continue."
-- Approved → "You're approved. Squad chat unlocked."
-- Pending → "Request sent. Waiting for host approval."
-- Rejected → "Your request wasn't approved."
+`src/components/sessions/WeatherCompanion.tsx`:
+- Premium guidance card. Two variants:
+  - **Indoor** → emerald shield card, single reassurance line ("Indoor venue · rain won't affect gameplay"). No live data fetch.
+  - **Outdoor** → 5-cell grid: temp, rain %, wind, UV, condition icon. Soft amber/rose accent when tone ≥ medium. Footer guidance line.
+- Skeleton-first, never blocks render; uses TanStack Query with `staleTime: 10 min`.
 
-### 5. Chat unlock predicate (`src/lib/session-access.ts`)
-Single function `canAccessSessionChat(session, membership)`:
-- `access = open` & not paid → unlocked on join
-- `access = open` & paid → unlocked on payment verified
-- `access = private` → unlocked on `membership.status = approved` (and payment verified if paid)
+### 4. Session detail (`sessions.$sessionId.tsx`)
 
-Remove the old `requires_approval` branch. Update `session-unlock-matrix.test.ts` and `unlock-predicate-e2e.test.ts`.
+- Render `<WeatherCompanion />` between the existing visibility line and the venue Row.
+- Pass `venue_type`, `lat`, `lng`, `start_at`, plus Ramadan flag from existing barakah setting (if present, fallback false).
+- Replace generic outdoor weather banner (if any) with this single component.
 
-### 6. Notifications
-Add/confirm triggers (server fns invoked at the right call sites):
-- request created → notify host
-- approved → notify player
-- rejected → notify player
-- payment receipt uploaded → notify host
-- chat unlocked → notify player
+### 5. Chips (`SessionChips.tsx`)
 
-Reuse existing notifications table; one helper `notifySessionEvent(kind, …)`.
+- Add a small **INDOOR / OUTDOOR** chip:
+  - Indoor → emerald, Home/Shield icon.
+  - Outdoor → mist, CloudSun icon.
+- Insert after the Access chip; respects existing `max` slice.
 
-### 7. Tests to update
-- `session-access.test.ts`, `session-access-approval.test.ts` (delete approval-specific cases, fold relevant ones into access tests)
-- `session-unlock-matrix.test.ts`
-- `share-url-visibility-e2e.test.ts` — only check visibility, not approval
-- `session-invite-rules.test.ts`, `session-invite-flows.test.tsx` — invite is routing only
-- `session-detail-cta.test.tsx` — new copy
+### 6. Smart notifications (existing `weather-alerts.functions.ts`)
 
-### 8. Out of scope (this PR)
-- Dropping old DB columns (do in a follow-up after one release)
-- Redesigning create-flow visuals beyond the two segmented controls + guidance line
-- Reworking the notifications inbox UI
+- Add a scheduled trigger: `src/routes/api/public/hooks/weather-check.ts` that the existing cron pings (same pattern as `session-reminders.ts`). For each session starting in ~3h that has `venue_type='outdoor'`, fetch forecast, derive tone, call `notifyOutdoorWeatherRisk` server fn logic inline (refactored into a shared helper so the cron can call it without auth middleware).
+- Dedupe already handled (`enqueue_notification` 30-min window per `sessionId:tone`).
+- Indoor sessions are filtered out → no spam.
+- Tone copy aligned with brief (light / medium / high / storm + safe-journey wording on storm).
 
-## Technical notes
+### 7. Out of scope (named so users don't expect it)
 
-- Reads of `session.requires_approval` get replaced with `session.access === 'private'` everywhere.
-- One central type `SessionAccess = 'open' | 'private'` in `src/lib/session-access.ts`.
-- Chip helper returns `{ key, label, icon, tone }` so cards/detail render uniformly.
-- All copy strings centralized in `src/lib/i18n.tsx` under a new `sessionAccess` namespace so we can translate.
-- Migration uses an `UPDATE` to backfill `access`; no destructive `DROP COLUMN` yet.
+- **Map weather overlay**: deferred. The session map already uses Leaflet tiles; a rain radar layer adds runtime cost and a paid tile provider. Will deliver as a follow-up slice once provider is decided.
+- Air quality (AQI) — Open-Meteo's free AQI endpoint is a separate request; deferred to a follow-up to keep this slice tight. Brief lists it; I'll surface a "Air quality" cell as `—` placeholder so the layout is forward-compatible.
 
-## Confirmation
+### Files touched
 
-This is a multi-touch refactor (DB migration + ~15 files + tests). Approve and I'll implement in this order:
-1. Migration + types
-2. `session-access.ts` predicate + chip helper + i18n strings
-3. `sessions.new.tsx` create flow
-4. Chip consumers (cards, detail, list)
-5. Notifications wiring
-6. Tests
+- migration: add `venue_type`
+- `src/lib/weather.ts` (new)
+- `src/components/sessions/WeatherCompanion.tsx` (new)
+- `src/components/sessions/SessionChips.tsx` (indoor/outdoor chip)
+- `src/routes/sessions.new.tsx` (form field + guidance + insert)
+- `src/routes/sessions.$sessionId.tsx` (mount companion)
+- `src/lib/weather-alerts.functions.ts` (export shared `sendWeatherAlert` helper)
+- `src/routes/api/public/hooks/weather-check.ts` (new cron endpoint)
+
+### Implementation order
+
+1. Migration (venue_type).
+2. `weather.ts` helper + `WeatherCompanion` component.
+3. Wire into session creation + session detail + chips.
+4. Cron endpoint for proactive alerts.
+
+Awaiting approval before running the migration.

@@ -47,6 +47,7 @@ import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
 import { SessionChips, SessionChipsGrouped, toSessionChipInput } from "@/components/sessions/SessionChips";
+import { WeatherCompanion } from "@/components/sessions/WeatherCompanion";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
 import {
@@ -757,6 +758,14 @@ function SessionDetailPageInner() {
               {joinedCount} / {s.capacity} joined
             </Row>
           </div>
+
+          <WeatherCompanion
+            venueType={(s as any).venue_type ?? "outdoor"}
+            lat={s.lat}
+            lng={s.lng}
+            startAt={s.start_at}
+          />
+
 
           <div className="mt-4">
             <CapacityBar taken={joinedCount} total={s.capacity} />
