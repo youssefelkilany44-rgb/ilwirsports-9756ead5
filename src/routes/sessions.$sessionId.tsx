@@ -720,6 +720,22 @@ function SessionDetailPageInner() {
           )}
 
           <h2 className="mt-3 font-display text-2xl font-bold text-pearl">{s.title}</h2>
+          {(() => {
+            const v = (s.visibility ?? "public") as string;
+            const label =
+              v === "club"
+                ? "Club only · Visible to members"
+                : v === "private"
+                  ? "Private link · Hidden from feed"
+                  : v === "unlisted"
+                    ? "Unlisted · Hidden from feed"
+                    : "Public · Anyone can discover";
+            return (
+              <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.18em] text-mist/60">
+                {label}
+              </p>
+            );
+          })()}
           {heroMotivation && (
             <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
               <SparklesIcon className="h-3 w-3" />
