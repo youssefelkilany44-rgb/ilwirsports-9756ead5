@@ -867,7 +867,6 @@ function ChatPage() {
                     className="inline-flex items-center gap-1 rounded-full bg-[var(--emerald-core)]/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--emerald-glow)] ring-1 ring-[var(--emerald-glow)]/30"
                   >
                     <span className="relative inline-flex h-1.5 w-1.5">
-                      <span className="absolute inset-0 animate-ping rounded-full bg-[var(--emerald-glow)] opacity-70" />
                       <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--emerald-glow)]" />
                     </span>
                     Live
