@@ -29,6 +29,7 @@ import { LegalConsentGate } from "@/components/legal/LegalConsentGate";
 import { BarakahAmbience } from "@/components/BarakahAmbience";
 import { PwaInstallSheet } from "@/components/PwaInstallSheet";
 import { PwaUnsupportedSheet } from "@/components/PwaUnsupportedSheet";
+import { PlayerIdentityProvider } from "@/components/identity/PlayerIdentityProvider";
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
@@ -307,6 +308,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <FeatureFlagsProvider>
         <RegionProvider>
+        <PlayerIdentityProvider>
         <QueryErrorBoundary
           fallback={(reset, error) => {
             // Friendly "session expired" UI for any auth-related failure that
@@ -350,6 +352,7 @@ function RootComponent() {
         <BarakahAmbience />
         <PwaInstallSheet />
         <PwaUnsupportedSheet />
+        </PlayerIdentityProvider>
         </RegionProvider>
       </FeatureFlagsProvider>
     </QueryClientProvider>
