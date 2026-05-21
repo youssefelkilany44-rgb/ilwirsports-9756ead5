@@ -114,6 +114,7 @@ function SheetBody({
     ? new Date(profile.member_since).getFullYear()
     : null;
   const handle = profile.username ?? profile.id.slice(0, 8);
+  const presenceDot = presenceState(profile.edge.last_seen_at);
 
   return (
     <motion.div
