@@ -563,7 +563,7 @@ function ChatPage() {
     } else if (unreadDelta > 0) {
       setUnreadCount((n) => n + unreadDelta);
     }
-  }, [loading, messages, meId, rowVirtualizer]);
+  }, [loading, messages, meId, rowVirtualizer, initialReadAt]);
 
   // Mark read when window regains focus
   useEffect(() => {
