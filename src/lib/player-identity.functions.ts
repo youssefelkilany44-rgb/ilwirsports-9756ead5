@@ -28,6 +28,13 @@ export type PlayerQuickProfile = {
     sessions_joined: number;
     sessions_hosted: number;
   };
+  edge: {
+    friend_status: "pending" | "accepted" | "blocked" | null;
+    friend_direction: "out" | "in" | null;
+    is_following: boolean;
+    followed_by: boolean;
+    last_seen_at: string | null;
+  };
 };
 
 export const getPlayerQuickProfile = createServerFn({ method: "POST" })
