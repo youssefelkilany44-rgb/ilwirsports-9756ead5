@@ -122,3 +122,77 @@ export function isDiscoverableVisibility(v: string | null | undefined): boolean 
   return DISCOVERABLE_VISIBILITIES.includes((v ?? "public") as Visibility);
 }
 
+/**
+ * Single source of truth for the join-state copy shown on the session
+ * detail screen. Driven by the two-axis model:
+ *   - access:  open | private
+ *   - payment: free | paid (with optional receipt verification)
+ *   - request: null | pending | approved | rejected | cancelled
+ *
+ * Returned tone maps to chip colour (emerald/gold/rose/muted) so the
+ * detail page can render a consistent ribbon without re-deriving rules.
+ */
+export type JoinStateTone = "emerald" | "gold" | "rose" | "muted";
+
+export type JoinStateInput = {
+  access: "open" | "private" | string | null | undefined;
+  isHost: boolean;
+  isMember: boolean;
+  paid: boolean;
+  paymentVerified?: boolean;
+  requestStatus?: AccessRequestStatus;
+};
+
+export function getJoinStateCopy(input: JoinStateInput): {
+  title: string;
+  tone: JoinStateTone;
+} {
+  if (input.isHost) {
+    return { title: "You're the host. Squad chat unlocked.", tone: "emerald" };
+  }
+  if (input.isMember) {
+    if (input.paid && !input.paymentVerified) {
+      return {
+        title: "Upload your payment receipt to continue.",
+        tone: "gold",
+      };
+    }
+    return { title: "You're in. Squad chat unlocked.", tone: "emerald" };
+  }
+  if (input.access === "private") {
+    if (input.requestStatus === "pending") {
+      return {
+        title: "Request sent. Waiting for host approval.",
+        tone: "gold",
+      };
+    }
+    if (input.requestStatus === "rejected") {
+      return { title: "Your request wasn't approved.", tone: "rose" };
+    }
+    if (input.requestStatus === "approved") {
+      if (input.paid && !input.paymentVerified) {
+        return {
+          title: "Approved — upload your payment receipt to unlock chat.",
+          tone: "gold",
+        };
+      }
+      return { title: "You're approved. Squad chat unlocked.", tone: "emerald" };
+    }
+    return {
+      title: input.paid
+        ? "Host approval required. Upload receipt after your request."
+        : "Host approval required before access unlocks.",
+      tone: "muted",
+    };
+  }
+  // Open access
+  if (input.paid) {
+    return {
+      title: "Upload your payment receipt to join automatically.",
+      tone: "gold",
+    };
+  }
+  return { title: "You'll join instantly.", tone: "emerald" };
+}
+
+
