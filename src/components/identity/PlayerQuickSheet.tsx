@@ -510,9 +510,6 @@ function presenceState(lastSeenAt: string | null) {
   }
   return null;
 }
-    </motion.div>
-  );
-}
 
 function StatTile({ label, value }: { label: string; value: number }) {
   return (
