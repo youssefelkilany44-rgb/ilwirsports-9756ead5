@@ -233,6 +233,20 @@ function RootComponent() {
     };
   }, []);
 
+  // Capacitor native bridge — splash hide, status bar theming, native
+  // keyboard inset, deep-link routing, hardware back, app-resume refresh,
+  // network status. Pure no-op on web, SSR, and the Lovable preview iframe.
+  useEffect(() => {
+    let cancelled = false;
+    import("@/lib/native-bridge").then((m) => {
+      if (cancelled) return;
+      m.installNativeBridge(router).catch(() => {});
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
+
   // Soft auth-lapse handler. When a query observes 401/403 we previously
   // hard-reloaded to /login, which destroyed all client state (modals,
   // forms, scroll, filters). Now we attempt a single session refresh; if a
