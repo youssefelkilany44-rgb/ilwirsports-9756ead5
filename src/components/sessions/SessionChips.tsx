@@ -26,7 +26,7 @@ import {
   Shield,
   Lock,
   Unlock,
-  Link2,
+  // Link2 removed — visibility chips no longer rendered in the strip.
   Camera,
   Video,
   Moon,
