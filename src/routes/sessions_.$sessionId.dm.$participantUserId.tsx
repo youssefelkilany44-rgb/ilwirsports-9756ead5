@@ -4,6 +4,7 @@ import { ArrowLeft, Send, Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+import { TypingDots } from "@/components/chat/TypingDots";
 
 export const Route = createFileRoute("/sessions_/$sessionId/dm/$participantUserId")({
   beforeLoad: async () => {
@@ -41,9 +42,19 @@ function DmThreadPage() {
   const [mounted, setMounted] = useState(false);
   const [peerReadAt, setPeerReadAt] = useState<string | null>(null);
   const [initialReadAt, setInitialReadAt] = useState<string | null>(null);
+  const [peerTypingUntil, setPeerTypingUntil] = useState(0);
+  const [nowTick, setNowTick] = useState(() => Date.now());
   const firstUnreadScrolledRef = useRef(false);
   const firstUnreadAnchorRef = useRef<HTMLDivElement | null>(null);
+  const dmChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const lastTypingSentRef = useRef(0);
   useEffect(() => { setMounted(true); }, []);
+
+  // Tick to expire typing indicator
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   const isHost = !!meId && !!hostId && meId === hostId;
   const isParticipant = !!meId && meId === participantUserId;
@@ -112,7 +123,7 @@ function DmThreadPage() {
 
   // Realtime
   useEffect(() => {
-    if (!allowed) return;
+    if (!allowed || !meId) return;
     const ch = supabase
       .channel(`dm:${sessionId}:${participantUserId}`)
       .on(
@@ -127,6 +138,8 @@ function DmThreadPage() {
           const row = payload.new as Msg & { participant_user_id: string };
           if (row.participant_user_id !== participantUserId) return;
           setMessages((prev) => (prev.some((m) => m.id === row.id) ? prev : [...prev, row]));
+          // Sender stopped typing as soon as a message lands.
+          if (row.sender_id !== meId) setPeerTypingUntil(0);
         }
       )
       .on(
@@ -143,11 +156,18 @@ function DmThreadPage() {
           setMessages((prev) => prev.map((m) => (m.id === row.id ? { ...m, ...row } : m)));
         }
       )
+      .on("broadcast", { event: "typing" }, (payload) => {
+        const { user_id } = (payload.payload ?? {}) as { user_id?: string };
+        if (!user_id || user_id === meId) return;
+        setPeerTypingUntil(Date.now() + 3500);
+      })
       .subscribe();
+    dmChannelRef.current = ch;
     return () => {
+      dmChannelRef.current = null;
       supabase.removeChannel(ch);
     };
-  }, [sessionId, participantUserId, allowed]);
+  }, [sessionId, participantUserId, allowed, meId]);
 
   // Read receipts: mark this thread as read whenever a new message arrives
   // (or when first loaded), and observe peer's last_read_at to render "Seen".
@@ -431,6 +451,9 @@ function DmThreadPage() {
             );
           })()
         )}
+        {peerTypingUntil > nowTick && (
+          <TypingDots names={[peer?.display_name ?? "Player"]} />
+        )}
       </div>
 
       {/* Composer */}
@@ -444,7 +467,18 @@ function DmThreadPage() {
         <div className="flex items-end gap-2">
           <textarea
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (!meId || !dmChannelRef.current) return;
+              const now = Date.now();
+              if (now - lastTypingSentRef.current < 1500) return;
+              lastTypingSentRef.current = now;
+              void dmChannelRef.current.send({
+                type: "broadcast",
+                event: "typing",
+                payload: { user_id: meId },
+              });
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
