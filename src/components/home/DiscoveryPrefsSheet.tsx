@@ -134,7 +134,7 @@ export function DiscoveryPrefsSheet({
   }, [open, focusField, isLoading]);
 
 
-  const sports = data?.sports ?? [];
+  const sports = catalog?.sports?.length ? catalog.sports : (data?.sports ?? []);
   const favSet = useMemo(() => new Set(favorites), [favorites]);
 
   const toggleFav = (id: string) => {
