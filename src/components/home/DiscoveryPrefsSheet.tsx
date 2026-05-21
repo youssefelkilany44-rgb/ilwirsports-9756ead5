@@ -68,6 +68,7 @@ export function DiscoveryPrefsSheet({
   initialReset?: boolean;
 }) {
   const fetchPrefs = useServerFn(getMySportPrefs);
+  const fetchSportsCatalog = useServerFn(getSportsCatalog);
   const savePrefs = useServerFn(upsertMySportPrefs);
   const resetPrefs = useServerFn(resetMySportPrefs);
   const qc = useQueryClient();
@@ -79,6 +80,15 @@ export function DiscoveryPrefsSheet({
     staleTime: 60_000,
     gcTime: 30 * 60_000,
     placeholderData: (prev) => prev,
+  });
+
+  // Public catalog: always loads even when the auth header hasn't hydrated.
+  const { data: catalog } = useQuery({
+    queryKey: ["sports-catalog"],
+    queryFn: () => fetchSportsCatalog({ data: {} as any }),
+    enabled: open,
+    staleTime: 10 * 60_000,
+    gcTime: 60 * 60_000,
   });
 
   const [favorites, setFavorites] = useState<string[]>([]);
