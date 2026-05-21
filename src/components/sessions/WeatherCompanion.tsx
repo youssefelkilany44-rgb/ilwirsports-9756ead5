@@ -1,11 +1,15 @@
 /**
  * WeatherCompanion — a calm, premium weather card shown on session detail.
  *
- * Two variants:
- *  - Indoor: emerald reassurance card, no network call.
- *  - Outdoor: 5-cell snapshot (temp / rain / wind / UV / condition) +
- *    athlete-tone guidance footer. Driven by Open-Meteo via React Query.
+ * Indoor variant: emerald reassurance card. Air cell is still rendered as an
+ *   informational chip below (no advisory line — indoor athletes are sheltered).
+ * Outdoor variant: 5-cell snapshot (temp / rain / wind / UV / air) + athlete-tone
+ *   guidance. Air supports EU / US AQI scales via a small inline toggle.
+ *
+ * AQI caching is long-lived (2h staleTime, 6h gcTime) — air quality changes
+ * slowly relative to a session window and the toggle should feel instant.
  */
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Cloud,
@@ -17,12 +21,15 @@ import {
   Wind,
 } from "lucide-react";
 import {
+  type AqiScale,
+  type VenueAirQuality,
   aqiAccent,
   aqiLabel,
   fetchVenueAirQuality,
   fetchVenueForecast,
   getAirQualityCopy,
   getWeatherCopy,
+  pickAqi,
   toneAccent,
 } from "@/lib/weather";
 import { cn } from "@/lib/utils";
@@ -35,6 +42,30 @@ type Props = {
   isRamadan?: boolean;
 };
 
+/* AQI query is shared across indoor + outdoor variants. */
+function useVenueAirQuality(
+  lat: number | null | undefined,
+  lng: number | null | undefined,
+  startAt: string | null | undefined,
+) {
+  return useQuery({
+    enabled: lat != null && lng != null && !!startAt,
+    queryKey: [
+      "venue-aqi",
+      lat?.toFixed(2),
+      lng?.toFixed(2),
+      startAt?.slice(0, 13),
+    ],
+    queryFn: ({ signal }) =>
+      fetchVenueAirQuality({ lat: lat!, lng: lng!, at: startAt!, signal }),
+    // Air quality moves slowly — cache aggressively so the cell + toggle feel
+    // instant and we avoid hammering the upstream endpoint.
+    staleTime: 2 * 60 * 60 * 1000,
+    gcTime: 6 * 60 * 60 * 1000,
+    retry: 1,
+  });
+}
+
 export function WeatherCompanion({
   venueType,
   lat,
@@ -46,19 +77,7 @@ export function WeatherCompanion({
 
   if (isIndoor) {
     return (
-      <div className="mt-4 flex items-start gap-3 rounded-2xl border border-emerald-core/25 bg-emerald-core/[0.06] p-3.5">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
-          <Home className="h-4 w-4" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-glow">
-            Indoor venue
-          </p>
-          <p className="mt-0.5 text-sm leading-snug text-pearl">
-            Protected from weather — session continues regardless of rain.
-          </p>
-        </div>
-      </div>
+      <IndoorWeather lat={lat} lng={lng} startAt={startAt} />
     );
   }
 
@@ -81,6 +100,56 @@ export function WeatherCompanion({
   );
 }
 
+function IndoorWeather({
+  lat,
+  lng,
+  startAt,
+}: {
+  lat: number | null | undefined;
+  lng: number | null | undefined;
+  startAt: string | null | undefined;
+}) {
+  const [scale, setScale] = useState<AqiScale>("eu");
+  const { data: air, isLoading } = useVenueAirQuality(lat, lng, startAt);
+  const showAir = lat != null && lng != null && !!startAt;
+
+  return (
+    <div className="mt-4 space-y-2">
+      <div className="flex items-start gap-3 rounded-2xl border border-emerald-core/25 bg-emerald-core/[0.06] p-3.5">
+        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
+          <Home className="h-4 w-4" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-glow">
+            Indoor venue
+          </p>
+          <p className="mt-0.5 text-sm leading-snug text-pearl">
+            Protected from weather — session continues regardless of rain.
+          </p>
+        </div>
+      </div>
+
+      {showAir ? (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/30 px-3.5 py-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Leaf className="h-3.5 w-3.5 text-mist/70 shrink-0" />
+            <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-mist">
+              Air near venue
+            </span>
+            <AirReadout
+              air={air ?? null}
+              scale={scale}
+              isLoading={isLoading}
+              compact
+            />
+          </div>
+          <AqiScaleToggle scale={scale} onChange={setScale} disabled={!air} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function OutdoorWeather({
   lat,
   lng,
@@ -92,12 +161,14 @@ function OutdoorWeather({
   startAt: string;
   isRamadan: boolean;
 }) {
+  const [scale, setScale] = useState<AqiScale>("eu");
+
   const { data, isLoading } = useQuery({
     queryKey: [
       "venue-weather",
       lat.toFixed(2),
       lng.toFixed(2),
-      startAt.slice(0, 13), // hour granularity
+      startAt.slice(0, 13),
     ],
     queryFn: ({ signal }) =>
       fetchVenueForecast({ lat, lng, at: startAt, signal }),
@@ -106,21 +177,11 @@ function OutdoorWeather({
     retry: 1,
   });
 
-  // Air quality runs as a parallel, independent query. If it fails or is
-  // missing the weather card still renders — air is additive, never blocking.
-  const { data: air } = useQuery({
-    queryKey: [
-      "venue-aqi",
-      lat.toFixed(2),
-      lng.toFixed(2),
-      startAt.slice(0, 13),
-    ],
-    queryFn: ({ signal }) =>
-      fetchVenueAirQuality({ lat, lng, at: startAt, signal }),
-    staleTime: 30 * 60 * 1000,
-    gcTime: 60 * 60 * 1000,
-    retry: 1,
-  });
+  const { data: air, isLoading: airLoading } = useVenueAirQuality(
+    lat,
+    lng,
+    startAt,
+  );
 
   if (isLoading) {
     return (
@@ -131,8 +192,9 @@ function OutdoorWeather({
 
   const accent = toneAccent(data.tone);
   const copy = getWeatherCopy({ tone: data.tone, isRamadan });
-  const airCopy = air ? getAirQualityCopy(air.band) : null;
-  const airAcc = air ? aqiAccent(air.band) : null;
+  const picked = air ? pickAqi(air, scale) : null;
+  const airCopy = picked ? getAirQualityCopy(picked.band) : null;
+  const airAcc = picked ? aqiAccent(picked.band) : null;
 
   return (
     <div
@@ -184,32 +246,181 @@ function OutdoorWeather({
           label="UV"
           value={data.uvIndex != null ? `${Math.round(data.uvIndex)}` : "—"}
         />
-        <Cell
-          icon={<Leaf className="h-3.5 w-3.5" />}
-          label="Air"
-          value={air?.aqi != null ? aqiLabel(air.band) : "—"}
-          valueClass={airAcc?.text}
+        <AirCell
+          air={air ?? null}
+          scale={scale}
+          isLoading={airLoading}
+          accentText={airAcc?.text}
         />
       </div>
       <p className={cn("px-4 py-2.5 text-[12px] leading-snug", accent.text)}>
         {copy}
       </p>
-      {airCopy ? (
-        <p
+
+      {/* Outdoor-only AQI footer: scale toggle + advisory (when air is moderate+). */}
+      <div className="flex items-center justify-between gap-3 border-t border-white/5 px-4 py-2">
+        <div className="min-w-0 flex-1">
+          {airLoading && !air ? (
+            <AqiAdvisorySkeleton />
+          ) : airCopy ? (
+            <p
+              className={cn(
+                "flex items-center gap-1.5 text-[11px] leading-snug",
+                airAcc?.text,
+              )}
+            >
+              <span
+                className={cn(
+                  "inline-block h-1.5 w-1.5 rounded-full",
+                  airAcc?.dot,
+                )}
+              />
+              {airCopy}
+            </p>
+          ) : (
+            <p className="text-[11px] text-mist/60">
+              Air quality looks healthy near kickoff.
+            </p>
+          )}
+        </div>
+        <AqiScaleToggle scale={scale} onChange={setScale} disabled={!air} />
+      </div>
+    </div>
+  );
+}
+
+function AirCell({
+  air,
+  scale,
+  isLoading,
+  accentText,
+}: {
+  air: VenueAirQuality | null;
+  scale: AqiScale;
+  isLoading: boolean;
+  accentText?: string;
+}) {
+  const picked = air ? pickAqi(air, scale) : null;
+  return (
+    <div className="flex flex-col items-center gap-0.5 px-2 py-3">
+      <span className="text-mist/70">
+        <Leaf className="h-3.5 w-3.5" />
+      </span>
+      {isLoading && !picked ? (
+        <span className="mt-1 h-3 w-9 animate-pulse rounded bg-mist/15" />
+      ) : (
+        <span
           className={cn(
-            "border-t border-white/5 px-4 py-2 text-[11px] leading-snug",
-            airAcc?.text,
+            "font-display text-base font-bold text-pearl",
+            accentText,
           )}
         >
-          <span className="mr-1.5 inline-block align-middle">
-            <span
-              className={cn("inline-block h-1.5 w-1.5 rounded-full", airAcc?.dot)}
-            />
-          </span>
-          {airCopy}
-        </p>
-      ) : null}
+          {picked ? aqiLabel(picked.band) : "—"}
+        </span>
+      )}
+      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist/60">
+        Air
+      </span>
     </div>
+  );
+}
+
+function AirReadout({
+  air,
+  scale,
+  isLoading,
+  compact,
+}: {
+  air: VenueAirQuality | null;
+  scale: AqiScale;
+  isLoading: boolean;
+  compact?: boolean;
+}) {
+  const picked = air ? pickAqi(air, scale) : null;
+  const acc = picked ? aqiAccent(picked.band) : null;
+
+  if (isLoading && !picked) {
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <span className="h-1.5 w-1.5 rounded-full bg-mist/30 animate-pulse" />
+        <span className="h-3 w-12 animate-pulse rounded bg-mist/15" />
+      </span>
+    );
+  }
+
+  if (!picked) {
+    return <span className="text-[12px] text-mist/60">Unavailable</span>;
+  }
+
+  return (
+    <span className={cn("inline-flex items-center gap-1.5", acc?.text)}>
+      <span className={cn("h-1.5 w-1.5 rounded-full", acc?.dot)} />
+      <span
+        className={cn(
+          "font-semibold",
+          compact ? "text-[12px]" : "text-sm",
+        )}
+      >
+        {aqiLabel(picked.band)}
+      </span>
+      {picked.value != null ? (
+        <span className="text-[11px] text-mist/60">
+          {Math.round(picked.value)}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function AqiScaleToggle({
+  scale,
+  onChange,
+  disabled,
+}: {
+  scale: AqiScale;
+  onChange: (s: AqiScale) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="AQI scale"
+      className={cn(
+        "inline-flex shrink-0 rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[10px] font-bold uppercase tracking-[0.18em]",
+        disabled && "opacity-50",
+      )}
+    >
+      {(["eu", "us"] as const).map((s) => {
+        const active = scale === s;
+        return (
+          <button
+            key={s}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            disabled={disabled}
+            onClick={() => onChange(s)}
+            className={cn(
+              "rounded-full px-2.5 py-1 transition-colors",
+              active
+                ? "bg-emerald-core/20 text-emerald-glow"
+                : "text-mist/60 hover:text-pearl",
+            )}
+          >
+            {s === "eu" ? "EU" : "US"}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function AqiAdvisorySkeleton() {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="h-1.5 w-1.5 rounded-full bg-mist/30 animate-pulse" />
+      <span className="h-3 w-40 max-w-full animate-pulse rounded bg-mist/15" />
+    </span>
   );
 }
 
