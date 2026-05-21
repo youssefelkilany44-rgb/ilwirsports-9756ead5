@@ -309,54 +309,82 @@ function DmThreadPage() {
               : "Send the host a private message. Only the two of you can see this thread."}
           </div>
         ) : (
-          <ul className="space-y-1.5">
-            {messages.map((m, idx) => {
-              const mine = m.sender_id === meId;
-              const hidden = !!m.hidden_at;
-              const prev = messages[idx - 1];
-              const next = messages[idx + 1];
-              const showDay =
-                !prev || !isSameDay(prev.created_at, m.created_at);
-              const showTime =
-                !next ||
-                next.sender_id !== m.sender_id ||
-                minutesBetween(m.created_at, next.created_at) >= 5;
-              return (
-                <div key={m.id}>
-                  {showDay && (
-                    <div className="my-3 flex items-center justify-center">
-                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                        {formatDayLabel(m.created_at)}
-                      </span>
-                    </div>
-                  )}
-                  <li
-                    className={cn(
-                      "flex flex-col",
-                      mine ? "items-end" : "items-start"
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        "max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed",
-                        mine
-                          ? "bg-gradient-emerald text-primary-foreground"
-                          : "border border-border bg-card text-pearl",
-                        hidden && "italic opacity-60"
+          (() => {
+            // Last own message id that the peer has read.
+            let lastSeenMineId: string | null = null;
+            if (peerReadAt) {
+              const peerReadMs = new Date(peerReadAt).getTime();
+              for (let i = messages.length - 1; i >= 0; i--) {
+                const mm = messages[i];
+                if (mm.sender_id !== meId) continue;
+                if (new Date(mm.created_at).getTime() <= peerReadMs) {
+                  lastSeenMineId = mm.id;
+                  break;
+                }
+              }
+            }
+            return (
+              <ul className="space-y-1.5">
+                {messages.map((m, idx) => {
+                  const mine = m.sender_id === meId;
+                  const hidden = !!m.hidden_at;
+                  const prev = messages[idx - 1];
+                  const next = messages[idx + 1];
+                  const showDay =
+                    !prev || !isSameDay(prev.created_at, m.created_at);
+                  const showTime =
+                    !next ||
+                    next.sender_id !== m.sender_id ||
+                    minutesBetween(m.created_at, next.created_at) >= 5;
+                  const showSeen = mine && m.id === lastSeenMineId;
+                  return (
+                    <div key={m.id}>
+                      {showDay && (
+                        <div className="my-3 flex items-center justify-center">
+                          <span className="rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                            {formatDayLabel(m.created_at)}
+                          </span>
+                        </div>
                       )}
-                    >
-                      {hidden ? "Message hidden" : m.body}
+                      <li
+                        className={cn(
+                          "flex flex-col",
+                          mine ? "items-end" : "items-start"
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed",
+                            mine
+                              ? "bg-gradient-emerald text-primary-foreground"
+                              : "border border-border bg-card text-pearl",
+                            hidden && "italic opacity-60"
+                          )}
+                        >
+                          {hidden ? "Message hidden" : m.body}
+                        </div>
+                        {showTime && (
+                          <span className="mt-0.5 px-1 text-[10px] text-muted-foreground">
+                            {formatTime(m.created_at)}
+                            {showSeen && (
+                              <span className="ml-1.5 font-semibold text-emerald-glow">
+                                · Seen
+                              </span>
+                            )}
+                          </span>
+                        )}
+                        {!showTime && showSeen && (
+                          <span className="mt-0.5 px-1 text-[10px] font-semibold text-emerald-glow">
+                            Seen
+                          </span>
+                        )}
+                      </li>
                     </div>
-                    {showTime && (
-                      <span className="mt-0.5 px-1 text-[10px] text-muted-foreground">
-                        {formatTime(m.created_at)}
-                      </span>
-                    )}
-                  </li>
-                </div>
-              );
-            })}
-          </ul>
+                  );
+                })}
+              </ul>
+            );
+          })()
         )}
       </div>
 
