@@ -146,6 +146,69 @@ function DmThreadPage() {
     };
   }, [sessionId, participantUserId, allowed]);
 
+  // Read receipts: mark this thread as read whenever a new message arrives
+  // (or when first loaded), and observe peer's last_read_at to render "Seen".
+  useEffect(() => {
+    if (!allowed || !meId || !peerId) return;
+
+    const markRead = () => {
+      void supabase
+        .from("session_dm_reads")
+        .upsert(
+          {
+            session_id: sessionId,
+            reader_user_id: meId,
+            peer_user_id: peerId,
+            last_read_at: new Date().toISOString(),
+          },
+          { onConflict: "session_id,reader_user_id,peer_user_id" },
+        );
+    };
+    markRead();
+
+    // Initial peer read marker
+    void supabase
+      .from("session_dm_reads")
+      .select("last_read_at")
+      .eq("session_id", sessionId)
+      .eq("reader_user_id", peerId)
+      .eq("peer_user_id", meId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.last_read_at) setPeerReadAt(data.last_read_at);
+      });
+
+    const ch = supabase
+      .channel(`dm-reads:${sessionId}:${meId}:${peerId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_dm_reads",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload: any) => {
+          const row = (payload.new ?? payload.old) as {
+            reader_user_id: string;
+            peer_user_id: string;
+            last_read_at: string;
+          };
+          if (row.reader_user_id === peerId && row.peer_user_id === meId) {
+            setPeerReadAt(row.last_read_at);
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [sessionId, allowed, meId, peerId, messages.length]);
+
+  // (autoscroll below stays as is)
+  const _ignored = peerReadAt;
+
   // Autoscroll
   useEffect(() => {
     const el = scrollRef.current;
