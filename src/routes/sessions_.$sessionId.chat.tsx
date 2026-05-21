@@ -1397,15 +1397,7 @@ function ChatPage() {
                     "linear-gradient(90deg, transparent, color-mix(in oklab, var(--emerald-glow) 55%, transparent), transparent)",
                 }}
               />
-              <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-onyx/70 p-1.5 shadow-[0_22px_50px_-22px_rgba(0,0,0,0.85),0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_18%,transparent)] backdrop-blur-2xl">
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 -z-10 rounded-2xl opacity-70"
-                  style={{
-                    background:
-                      "radial-gradient(60% 100% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 16%, transparent), transparent 70%)",
-                  }}
-                />
+              <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-onyx/90 p-1.5 shadow-[0_22px_50px_-22px_rgba(0,0,0,0.85)] backdrop-blur-md">
                 <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
                 <input
                   value={text}
