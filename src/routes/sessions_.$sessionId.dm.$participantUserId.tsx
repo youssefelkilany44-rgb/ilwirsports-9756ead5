@@ -273,8 +273,11 @@ function DmThreadPage() {
 
       {/* Composer */}
       <div
-        className="sticky bottom-0 z-20 border-t border-border/60 bg-background/95 px-3 py-2 backdrop-blur-md"
-        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 0.5rem)" }}
+        className="sticky bottom-0 z-20 border-t border-border/60 bg-background/95 px-3 pt-2 backdrop-blur-md transition-[padding] duration-300 ease-[var(--ease-spring)]"
+        style={{
+          paddingBottom:
+            "calc(env(safe-area-inset-bottom) + var(--kb-inset, 0px) + 0.5rem)",
+        }}
       >
         <div className="flex items-end gap-2">
           <textarea
@@ -295,7 +298,7 @@ function DmThreadPage() {
             onClick={send}
             disabled={!text.trim() || sending}
             className={cn(
-              "inline-flex h-10 w-10 items-center justify-center rounded-full transition",
+              "inline-flex h-10 w-10 items-center justify-center rounded-full transition active:scale-95",
               text.trim() && !sending
                 ? "bg-primary text-primary-foreground"
                 : "bg-muted text-muted-foreground"
@@ -303,7 +306,7 @@ function DmThreadPage() {
             aria-label="Send"
           >
             {sending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className={cn("h-4 w-4", mounted && "animate-spin")} />
             ) : (
               <Send className="h-4 w-4" />
             )}
