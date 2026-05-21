@@ -899,20 +899,21 @@ function SessionDetailPageInner() {
             </p>
           </Link>
           {(s as any).access === "private" && (
-            <a
-              href="#access-requests"
+            <Link
+              to="/sessions/$sessionId/requests"
+              params={{ sessionId }}
               className="rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 transition hover:border-gold/80"
             >
               <div className="grid h-10 w-10 place-items-center rounded-full bg-gold/15 text-gold">
                 <ShieldQuestion className="h-4 w-4" />
               </div>
               <p className="mt-3 font-display text-sm font-bold text-pearl">
-                Join Requests
+                Join Requests Console
               </p>
               <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
                 Approve or reject
               </p>
-            </a>
+            </Link>
           )}
           {s.fee_cents > 0 && (
             <Link

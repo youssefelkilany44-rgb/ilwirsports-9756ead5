@@ -110,6 +110,7 @@ import { Route as SettingsAccountConnectionsRouteImport } from './routes/setting
 import { Route as SettingsAccountChangePasswordRouteImport } from './routes/settings.account.change-password'
 import { Route as SessionsSessionIdSettingsRouteImport } from './routes/sessions_.$sessionId.settings'
 import { Route as SessionsSessionIdScanRouteImport } from './routes/sessions_.$sessionId.scan'
+import { Route as SessionsSessionIdRequestsRouteImport } from './routes/sessions_.$sessionId.requests'
 import { Route as SessionsSessionIdRecapRouteImport } from './routes/sessions_.$sessionId.recap'
 import { Route as SessionsSessionIdPaymentsRouteImport } from './routes/sessions_.$sessionId.payments'
 import { Route as SessionsSessionIdInfoRouteImport } from './routes/sessions_.$sessionId.info'
@@ -657,6 +658,12 @@ const SessionsSessionIdScanRoute = SessionsSessionIdScanRouteImport.update({
   path: '/sessions/$sessionId/scan',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SessionsSessionIdRequestsRoute =
+  SessionsSessionIdRequestsRouteImport.update({
+    id: '/sessions_/$sessionId/requests',
+    path: '/sessions/$sessionId/requests',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const SessionsSessionIdRecapRoute = SessionsSessionIdRecapRouteImport.update({
   id: '/sessions_/$sessionId/recap',
   path: '/sessions/$sessionId/recap',
@@ -957,6 +964,7 @@ export interface FileRoutesByFullPath {
   '/sessions/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions/$sessionId/recap': typeof SessionsSessionIdRecapRoute
+  '/sessions/$sessionId/requests': typeof SessionsSessionIdRequestsRoute
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/sessions/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/settings/account/change-password': typeof SettingsAccountChangePasswordRoute
@@ -1093,6 +1101,7 @@ export interface FileRoutesByTo {
   '/sessions/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions/$sessionId/recap': typeof SessionsSessionIdRecapRoute
+  '/sessions/$sessionId/requests': typeof SessionsSessionIdRequestsRoute
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/sessions/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/settings/account/change-password': typeof SettingsAccountChangePasswordRoute
@@ -1233,6 +1242,7 @@ export interface FileRoutesById {
   '/sessions_/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/sessions_/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions_/$sessionId/recap': typeof SessionsSessionIdRecapRoute
+  '/sessions_/$sessionId/requests': typeof SessionsSessionIdRequestsRoute
   '/sessions_/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/sessions_/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/settings/account/change-password': typeof SettingsAccountChangePasswordRoute
@@ -1373,6 +1383,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/info'
     | '/sessions/$sessionId/payments'
     | '/sessions/$sessionId/recap'
+    | '/sessions/$sessionId/requests'
     | '/sessions/$sessionId/scan'
     | '/sessions/$sessionId/settings'
     | '/settings/account/change-password'
@@ -1509,6 +1520,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/info'
     | '/sessions/$sessionId/payments'
     | '/sessions/$sessionId/recap'
+    | '/sessions/$sessionId/requests'
     | '/sessions/$sessionId/scan'
     | '/sessions/$sessionId/settings'
     | '/settings/account/change-password'
@@ -1648,6 +1660,7 @@ export interface FileRouteTypes {
     | '/sessions_/$sessionId/info'
     | '/sessions_/$sessionId/payments'
     | '/sessions_/$sessionId/recap'
+    | '/sessions_/$sessionId/requests'
     | '/sessions_/$sessionId/scan'
     | '/sessions_/$sessionId/settings'
     | '/settings/account/change-password'
@@ -1736,6 +1749,7 @@ export interface RootRouteChildren {
   SessionsSessionIdInfoRoute: typeof SessionsSessionIdInfoRoute
   SessionsSessionIdPaymentsRoute: typeof SessionsSessionIdPaymentsRoute
   SessionsSessionIdRecapRoute: typeof SessionsSessionIdRecapRoute
+  SessionsSessionIdRequestsRoute: typeof SessionsSessionIdRequestsRoute
   SessionsSessionIdScanRoute: typeof SessionsSessionIdScanRoute
   SessionsSessionIdSettingsRoute: typeof SessionsSessionIdSettingsRoute
   ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
@@ -2462,6 +2476,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdScanRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sessions_/$sessionId/requests': {
+      id: '/sessions_/$sessionId/requests'
+      path: '/sessions/$sessionId/requests'
+      fullPath: '/sessions/$sessionId/requests'
+      preLoaderRoute: typeof SessionsSessionIdRequestsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sessions_/$sessionId/recap': {
       id: '/sessions_/$sessionId/recap'
       path: '/sessions/$sessionId/recap'
@@ -3037,6 +3058,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsSessionIdInfoRoute: SessionsSessionIdInfoRoute,
   SessionsSessionIdPaymentsRoute: SessionsSessionIdPaymentsRoute,
   SessionsSessionIdRecapRoute: SessionsSessionIdRecapRoute,
+  SessionsSessionIdRequestsRoute: SessionsSessionIdRequestsRoute,
   SessionsSessionIdScanRoute: SessionsSessionIdScanRoute,
   SessionsSessionIdSettingsRoute: SessionsSessionIdSettingsRoute,
   ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
