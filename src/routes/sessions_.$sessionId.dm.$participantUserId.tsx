@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { TypingDots } from "@/components/chat/TypingDots";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 
 export const Route = createFileRoute("/sessions_/$sessionId/dm/$participantUserId")({
   beforeLoad: async () => {
@@ -327,17 +328,12 @@ function DmThreadPage() {
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div className="flex min-w-0 items-center gap-3">
-          {peer?.avatar_url ? (
-            <img
-              src={peer.avatar_url}
-              alt=""
-              className="h-9 w-9 rounded-full object-cover"
-            />
-          ) : (
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground">
-              {(peer?.display_name ?? "?").slice(0, 1).toUpperCase()}
-            </div>
-          )}
+          <PlayerAvatar
+            userId={peer?.id}
+            avatarUrl={peer?.avatar_url ?? null}
+            displayName={peer?.display_name ?? null}
+            size={36}
+          />
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold text-foreground">
               {peer?.display_name ?? "Player"}
