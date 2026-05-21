@@ -1,0 +1,323 @@
+/**
+ * PlayerQuickSheet — premium mobile-first quick profile sheet.
+ *
+ * Opens on avatar tap from anywhere. Shows identity, sport badges, mutual
+ * context, and quick actions. Cached 5min via TanStack Query so reopening
+ * is instant.
+ */
+import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
+import {
+  MessageCircle,
+  UserPlus,
+  Send,
+  ExternalLink,
+  MapPin,
+  Calendar,
+  Users,
+  Shield,
+} from "lucide-react";
+import { motion } from "framer-motion";
+import {
+  getPlayerQuickProfile,
+  type PlayerQuickProfile,
+} from "@/lib/player-identity.functions";
+import { SmartImage } from "@/components/SmartImage";
+import { cn } from "@/lib/utils";
+
+type Props = {
+  userId: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+const SKILL_TONE: Record<string, string> = {
+  beginner: "border-mist/40 text-mist",
+  intermediate: "border-emerald-core/50 text-emerald-glow",
+  advanced: "border-gold/50 text-gold",
+  pro: "border-gold/80 text-gold",
+};
+
+export function PlayerQuickSheet({ userId, open, onOpenChange }: Props) {
+  const fetchProfile = useServerFn(getPlayerQuickProfile);
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["player-quick", userId],
+    enabled: !!userId && open,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    queryFn: () => fetchProfile({ data: { userId: userId! } }),
+  });
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="bottom"
+        className={cn(
+          "max-h-[88vh] overflow-y-auto rounded-t-3xl border-gold/15 bg-onyx/95 px-0 pb-[calc(env(safe-area-inset-bottom)+1rem)]",
+        )}
+      >
+        {/* grab handle */}
+        <div className="mx-auto mb-2 mt-1 h-1.5 w-12 rounded-full bg-white/15" aria-hidden />
+
+        {isLoading && <SheetSkeleton />}
+        {isError && (
+          <div className="px-6 py-10 text-center text-sm text-mist">
+            Couldn't load this player right now.
+          </div>
+        )}
+        {data && <SheetBody profile={data} onClose={() => onOpenChange(false)} />}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function SheetSkeleton() {
+  return (
+    <div className="space-y-4 px-5 py-4">
+      <div className="flex items-center gap-4">
+        <div className="h-20 w-20 animate-pulse rounded-2xl bg-white/5" />
+        <div className="flex-1 space-y-2">
+          <div className="h-5 w-2/3 animate-pulse rounded bg-white/5" />
+          <div className="h-3 w-1/3 animate-pulse rounded bg-white/5" />
+        </div>
+      </div>
+      <div className="h-16 animate-pulse rounded-2xl bg-white/5" />
+      <div className="h-24 animate-pulse rounded-2xl bg-white/5" />
+    </div>
+  );
+}
+
+function SheetBody({
+  profile,
+  onClose,
+}: {
+  profile: PlayerQuickProfile;
+  onClose: () => void;
+}) {
+  const initial = (profile.display_name?.[0] ?? "?").toUpperCase();
+  const memberYear = profile.member_since
+    ? new Date(profile.member_since).getFullYear()
+    : null;
+  const handle = profile.username ?? profile.id.slice(0, 8);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      className="px-5 pb-2"
+    >
+      {/* Header */}
+      <div className="flex items-start gap-4">
+        <div
+          className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl p-[1.5px]"
+          style={{
+            background:
+              "linear-gradient(135deg, oklch(0.78 0.17 156 / 0.7), oklch(0.86 0.08 84 / 0.7))",
+          }}
+        >
+          <div className="grid h-full w-full place-items-center overflow-hidden rounded-[14px] bg-onyx">
+            {profile.avatar_url ? (
+              <SmartImage
+                src={profile.avatar_url}
+                alt={profile.display_name ?? ""}
+                width={160}
+                height={160}
+                quality={80}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="font-display text-3xl font-black text-emerald-glow">
+                {initial}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="min-w-0 flex-1 pt-1">
+          <h2 className="truncate font-display text-xl font-black leading-tight text-pearl">
+            {profile.display_name ?? "Player"}
+          </h2>
+          <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.18em] text-mist">
+            @{handle}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-mist">
+            {profile.city && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3 w-3" />
+                {profile.city}
+              </span>
+            )}
+            {memberYear && (
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="h-3 w-3" />
+                Since {memberYear}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {profile.bio && (
+        <p className="mt-3 line-clamp-3 text-[13px] leading-relaxed text-pearl/85">
+          {profile.bio}
+        </p>
+      )}
+
+      {/* Sport badges */}
+      {profile.sports.length > 0 && (
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {profile.sports.slice(0, 6).map((s) => (
+            <span
+              key={s.id}
+              className={cn(
+                "rounded-full border bg-background/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em]",
+                SKILL_TONE[s.skill_level] ?? SKILL_TONE.beginner,
+              )}
+            >
+              {s.name} · {s.skill_level}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Stat strip */}
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        <StatTile label="Joined" value={profile.stats.sessions_joined} />
+        <StatTile label="Hosted" value={profile.stats.sessions_hosted} />
+        <StatTile label="Clubs" value={profile.clubs.length} />
+      </div>
+
+      {/* Mutual context */}
+      {!profile.mutual.is_self &&
+        (profile.mutual.sessions_together > 0 ||
+          profile.mutual.shared_clubs.length > 0) && (
+          <div className="mt-4 rounded-2xl border border-emerald-core/25 bg-emerald-core/[0.06] px-3 py-2.5">
+            <p className="font-display text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+              Shared ground
+            </p>
+            <div className="mt-1.5 space-y-1 text-[12px] text-pearl/90">
+              {profile.mutual.sessions_together > 0 && (
+                <p className="flex items-center gap-1.5">
+                  <Users className="h-3 w-3 text-emerald-glow" />
+                  Played together {profile.mutual.sessions_together}×
+                </p>
+              )}
+              {profile.mutual.shared_clubs.length > 0 && (
+                <p className="flex items-center gap-1.5">
+                  <Shield className="h-3 w-3 text-gold" />
+                  {profile.mutual.shared_clubs.length === 1
+                    ? `Both in ${profile.mutual.shared_clubs[0].name}`
+                    : `${profile.mutual.shared_clubs.length} shared clubs`}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+      {/* Clubs */}
+      {profile.clubs.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
+            Clubs
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {profile.clubs.slice(0, 5).map((c) => (
+              <Link
+                key={c.id}
+                to="/clubs/$clubId"
+                params={{ clubId: c.id }}
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-2.5 py-1 text-[11px] font-semibold text-pearl transition hover:border-gold/40"
+              >
+                {c.avatar_url ? (
+                  <SmartImage
+                    src={c.avatar_url}
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="h-4 w-4 rounded-full object-cover"
+                  />
+                ) : (
+                  <Shield className="h-3 w-3 text-gold" />
+                )}
+                {c.name}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Actions */}
+      <div className="mt-5 grid grid-cols-2 gap-2">
+        <Link
+          to="/u/$handle"
+          params={{ handle }}
+          onClick={onClose}
+          className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-onyx transition active:scale-[0.98]"
+        >
+          <ExternalLink className="h-4 w-4" />
+          View Profile
+        </Link>
+        {profile.mutual.is_self ? (
+          <Link
+            to="/settings/account/edit"
+            onClick={onClose}
+            className="flex items-center justify-center gap-2 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-gold transition active:scale-[0.98]"
+          >
+            Edit
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled
+            title="Coming soon"
+            className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-card/60 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-mist transition active:scale-[0.98] disabled:opacity-60"
+          >
+            <MessageCircle className="h-4 w-4" />
+            Message
+          </button>
+        )}
+      </div>
+
+      {!profile.mutual.is_self && (
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled
+            title="Coming soon"
+            className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-card/40 px-4 py-2.5 text-[11px] font-semibold text-mist transition active:scale-[0.98] disabled:opacity-60"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            Add friend
+          </button>
+          <button
+            type="button"
+            disabled
+            title="Coming soon"
+            className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-card/40 px-4 py-2.5 text-[11px] font-semibold text-mist transition active:scale-[0.98] disabled:opacity-60"
+          >
+            <Send className="h-3.5 w-3.5" />
+            Invite to session
+          </button>
+        </div>
+      )}
+    </motion.div>
+  );
+}
+
+function StatTile({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-2xl border border-border bg-background/40 px-3 py-2 text-center">
+      <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">
+        {label}
+      </p>
+      <p className="font-display text-lg font-black leading-tight text-pearl">
+        {value}
+      </p>
+    </div>
+  );
+}

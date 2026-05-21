@@ -31,7 +31,7 @@ export function PlayerIdentityProvider({ children }: { children: React.ReactNode
       <PlayerQuickSheet
         userId={activeId}
         open={!!activeId}
-        onOpenChange={(o) => {
+        onOpenChange={(o: boolean) => {
           if (!o) setActiveId(null);
         }}
       />
