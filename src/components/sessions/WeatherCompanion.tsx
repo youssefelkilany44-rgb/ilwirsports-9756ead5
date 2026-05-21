@@ -10,17 +10,20 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Cloud,
   CloudRain,
-  Droplets,
   Home,
+  Leaf,
   Sun,
   Thermometer,
   Wind,
 } from "lucide-react";
 import {
+  aqiAccent,
+  aqiLabel,
+  fetchVenueAirQuality,
   fetchVenueForecast,
+  getAirQualityCopy,
   getWeatherCopy,
   toneAccent,
-  type VenueForecast,
 } from "@/lib/weather";
 import { cn } from "@/lib/utils";
 
