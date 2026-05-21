@@ -6,24 +6,36 @@
  * is instant.
  */
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import {
   MessageCircle,
   UserPlus,
+  UserCheck,
+  UserMinus,
   Send,
   ExternalLink,
   MapPin,
   Calendar,
   Users,
   Shield,
+  Check,
+  X,
+  Loader2,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import { toast } from "sonner";
 import {
   getPlayerQuickProfile,
   type PlayerQuickProfile,
 } from "@/lib/player-identity.functions";
+import {
+  requestFriend,
+  respondFriend,
+  unfriend,
+  toggleFollow,
+} from "@/lib/social.functions";
 import { SmartImage } from "@/components/SmartImage";
 import { cn } from "@/lib/utils";
 
