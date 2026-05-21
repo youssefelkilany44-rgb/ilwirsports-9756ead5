@@ -148,6 +148,16 @@ function SheetBody({
               </span>
             )}
           </div>
+          {presenceDot && (
+            <span
+              aria-label={presenceDot.label}
+              title={presenceDot.label}
+              className={cn(
+                "absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full ring-2 ring-onyx",
+                presenceDot.tone,
+              )}
+            />
+          )}
         </div>
 
         <div className="min-w-0 flex-1 pt-1">
