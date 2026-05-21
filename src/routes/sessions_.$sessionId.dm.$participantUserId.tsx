@@ -379,6 +379,18 @@ function DmThreadPage() {
                           </span>
                         </div>
                       )}
+                      {idx === firstUnreadIdx && (
+                        <div
+                          ref={firstUnreadAnchorRef}
+                          className="my-3 flex items-center gap-2"
+                        >
+                          <span className="h-px flex-1 bg-emerald-glow/30" />
+                          <span className="rounded-full bg-emerald-core/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow ring-1 ring-emerald-glow/30">
+                            New messages
+                          </span>
+                          <span className="h-px flex-1 bg-emerald-glow/30" />
+                        </div>
+                      )}
                       <li
                         className={cn(
                           "flex flex-col",
