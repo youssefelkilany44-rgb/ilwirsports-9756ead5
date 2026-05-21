@@ -467,7 +467,18 @@ function DmThreadPage() {
         <div className="flex items-end gap-2">
           <textarea
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (!meId || !dmChannelRef.current) return;
+              const now = Date.now();
+              if (now - lastTypingSentRef.current < 1500) return;
+              lastTypingSentRef.current = now;
+              void dmChannelRef.current.send({
+                type: "broadcast",
+                event: "typing",
+                payload: { user_id: meId },
+              });
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
