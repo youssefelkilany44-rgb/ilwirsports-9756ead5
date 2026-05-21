@@ -1009,6 +1009,40 @@ function VenueStep({
           />
         </Field>
       )}
+
+      <Field label="Venue environment">
+        <div className="grid grid-cols-2 gap-2">
+          {(["indoor", "outdoor"] as const).map((opt) => {
+            const active = form.venue_type === opt;
+            return (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => update({ venue_type: opt })}
+                className={`rounded-2xl border px-3 py-2.5 text-left transition ${
+                  active
+                    ? "border-emerald-core/60 bg-emerald-core/10 text-pearl"
+                    : "border-border bg-card/40 text-mist hover:text-pearl"
+                }`}
+              >
+                <p className="text-[10px] font-bold uppercase tracking-[0.24em]">
+                  {opt === "indoor" ? "Indoor" : "Outdoor"}
+                </p>
+                <p className="mt-0.5 text-xs leading-snug">
+                  {opt === "indoor"
+                    ? "Covered court or hall"
+                    : "Open-air pitch or park"}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-[11px] leading-snug text-mist/70">
+          {form.venue_type === "indoor"
+            ? "Protected from rain and weather interruptions."
+            : "Players may receive weather safety updates near session time."}
+        </p>
+      </Field>
     </div>
   );
 }
