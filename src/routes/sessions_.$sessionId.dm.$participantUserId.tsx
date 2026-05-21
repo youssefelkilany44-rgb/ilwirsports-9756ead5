@@ -41,9 +41,19 @@ function DmThreadPage() {
   const [mounted, setMounted] = useState(false);
   const [peerReadAt, setPeerReadAt] = useState<string | null>(null);
   const [initialReadAt, setInitialReadAt] = useState<string | null>(null);
+  const [peerTypingUntil, setPeerTypingUntil] = useState(0);
+  const [nowTick, setNowTick] = useState(() => Date.now());
   const firstUnreadScrolledRef = useRef(false);
   const firstUnreadAnchorRef = useRef<HTMLDivElement | null>(null);
+  const dmChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const lastTypingSentRef = useRef(0);
   useEffect(() => { setMounted(true); }, []);
+
+  // Tick to expire typing indicator
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   const isHost = !!meId && !!hostId && meId === hostId;
   const isParticipant = !!meId && meId === participantUserId;
