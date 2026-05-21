@@ -311,6 +311,173 @@ function ChatsEmpty() {
   );
 }
 
+function UniversalSearchResults({
+  q,
+  loading,
+  results,
+}: {
+  q: string;
+  loading: boolean;
+  results: ChatSearchResults | undefined;
+}) {
+  const openPlayer = useOpenPlayer();
+  const totalCount =
+    (results?.players.length ?? 0) +
+    (results?.clubs.length ?? 0) +
+    (results?.sessions.length ?? 0);
+
+  return (
+    <section
+      aria-label="Search across ILWIR"
+      className="mx-4 mb-4 rounded-3xl border border-white/10 bg-white/[0.03] p-3"
+    >
+      <header className="flex items-center justify-between px-1 pb-2">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-3.5 w-3.5 text-[var(--emerald-glow)]" />
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-mist">
+            ILWIR results for <span className="text-pearl">"{q}"</span>
+          </p>
+        </div>
+        {loading ? <span className="text-[11px] text-mist">searching…</span> : null}
+      </header>
+
+      {!loading && totalCount === 0 ? (
+        <p className="px-3 pb-3 pt-2 text-[13px] text-mist">
+          Nothing matched in players, clubs, or sessions.
+        </p>
+      ) : null}
+
+      {results && results.players.length > 0 && (
+        <ResultGroup label="Players" count={results.players.length}>
+          {results.players.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => openPlayer(p.id)}
+              className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left active:bg-white/[0.04]"
+            >
+              <PlayerAvatar
+                userId={p.id}
+                avatarUrl={p.avatar_url}
+                displayName={p.display_name}
+                size={40}
+                noOpen
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <p className="truncate text-[14px] font-semibold text-pearl">
+                    {p.display_name ?? p.username ?? "Player"}
+                  </p>
+                  {p.is_friend && (
+                    <span className="rounded-full bg-[var(--emerald-core)]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--emerald-glow)]">
+                      Friend
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 truncate text-[12px] text-mist">
+                  {p.username ? `@${p.username}` : "—"}
+                  {p.mutual_sessions > 0 && ` · ${p.mutual_sessions} together`}
+                  {p.shared_clubs > 0 && ` · ${p.shared_clubs} shared club${p.shared_clubs > 1 ? "s" : ""}`}
+                </p>
+              </div>
+            </button>
+          ))}
+        </ResultGroup>
+      )}
+
+      {results && results.clubs.length > 0 && (
+        <ResultGroup label="Clubs" count={results.clubs.length}>
+          {results.clubs.map((c) => (
+            <Link
+              key={c.id}
+              to="/clubs/$clubId"
+              params={{ clubId: c.id }}
+              className="flex items-center gap-3 rounded-2xl px-2 py-2 active:bg-white/[0.04]"
+            >
+              <Avatar className="h-10 w-10 border border-white/10">
+                {c.logo_url ? <AvatarImage src={c.logo_url} alt={c.name} /> : null}
+                <AvatarFallback className="bg-white/[0.06] text-pearl text-xs">
+                  {initials(c.name)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <p className="truncate text-[14px] font-semibold text-pearl">{c.name}</p>
+                  {c.is_member && (
+                    <span className="rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--gold)]">
+                      Member
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 flex items-center gap-1 text-[12px] text-mist">
+                  <Users className="h-3 w-3" />
+                  {c.member_count} member{c.member_count === 1 ? "" : "s"}
+                </p>
+              </div>
+            </Link>
+          ))}
+        </ResultGroup>
+      )}
+
+      {results && results.sessions.length > 0 && (
+        <ResultGroup label="Sessions" count={results.sessions.length}>
+          {results.sessions.map((s) => (
+            <Link
+              key={s.id}
+              to="/sessions/$sessionId"
+              params={{ sessionId: s.id }}
+              className="flex items-center gap-3 rounded-2xl px-2 py-2 active:bg-white/[0.04]"
+            >
+              <div className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04]">
+                <CalendarClock className="h-4 w-4 text-[var(--emerald-glow)]" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <p className="truncate text-[14px] font-semibold text-pearl">{s.title}</p>
+                  {s.is_participant && (
+                    <span className="rounded-full bg-[var(--emerald-core)]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--emerald-glow)]">
+                      Joined
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-mist">
+                  {s.venue_name && (
+                    <>
+                      <MapPin className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{s.venue_name}</span>
+                      <span>·</span>
+                    </>
+                  )}
+                  <span>{formatRelative(new Date(s.start_at))}</span>
+                </p>
+              </div>
+            </Link>
+          ))}
+        </ResultGroup>
+      )}
+    </section>
+  );
+}
+
+function ResultGroup({
+  label,
+  count,
+  children,
+}: {
+  label: string;
+  count: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="mt-1">
+      <p className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-mist/70">
+        {label} · {count}
+      </p>
+      <div className="flex flex-col">{children}</div>
+    </div>
+  );
+}
+
 function RequestsEmpty() {
   return (
     <div className="flex flex-col items-center justify-center px-8 pt-24 text-center">
