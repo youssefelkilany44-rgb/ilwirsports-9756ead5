@@ -208,23 +208,15 @@ export function DuaSheet({
       tone="emerald"
       className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden p-0 pb-[max(env(safe-area-inset-bottom),1rem)]"
     >
-      {/* Drift particles */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        {Array.from({ length: 10 }).map((_, i) => (
-          <span
-            key={i}
-            className="absolute bottom-0 rounded-full bg-emerald-glow/40"
-            style={{
-              left: `${(i * 11) % 100}%`,
-              width: 2 + (i % 3),
-              height: 2 + (i % 3),
-              animation: `ilwir-float ${14 + i}s linear ${i * 1.2}s infinite`,
-              // @ts-expect-error css var
-              "--tx": `${(i % 2 ? -1 : 1) * 20}px`,
-              boxShadow: "0 0 8px var(--emerald-glow)",
-            }}
-          />
-        ))}
+      {/* Static gold halo (drift particles removed for stability) */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <div
+          className="absolute -bottom-10 left-1/2 h-40 w-[120%] -translate-x-1/2 rounded-full blur-3xl"
+          style={{ background: "radial-gradient(closest-side, oklch(0.78 0.17 156 / 0.10), transparent 70%)" }}
+        />
       </div>
 
       {/* Live region for screen readers */}

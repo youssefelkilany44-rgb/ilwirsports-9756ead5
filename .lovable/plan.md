@@ -1,112 +1,80 @@
-# Google sign-up profile fix
+# ILWIR Stability & Performance Pass — "No Ego" UI Reset
 
-## What's actually broken
+## Goal
+Shift ILWIR from animated-premium to **static-premium**. Eliminate infinite/looping motion, reduce GPU/JS load, fix flicker and tab-switch jank, and lock in 60fps scrolling — without touching business logic, data layer, auth, payments, or routes.
 
-I confirmed it in the live DB. The 3 most recent profiles created today have **blank `display_name` and `username`**, even though `onboarded = true` and one of them has an avatar:
+## Scope (UI/presentation only)
+- Remove or neutralize continuous animations (loops, pulses, drifting particles, animated gradients, shimmer spam, animated shadows/blurs).
+- Keep only interaction-meaningful motion: tap feedback, modal/sheet open-close, route fade (~120ms), skeleton → content swap.
+- Honor `useMotionPreference()` everywhere; treat it as "off by default for ambient effects".
+- Do **not** change data fetching, RLS, server functions, schema, or feature behavior.
 
-```
-b4840dcb…  display_name=""  username=""  has_avatar=t  onboarded=t
-627beb42…  display_name=""  username=""  has_avatar=f  onboarded=t
-244d91a3…  display_name=""  username=""  has_avatar=f  onboarded=t
-```
+---
 
-Two root causes:
+## Phase 1 — Kill ambient/atmosphere loops
+Convert these from animated to static (or render-null in low-power mode):
 
-**1. `handle_new_user` trigger reads the wrong metadata keys.**
-It looks for `raw_user_meta_data->>'display_name'` and `->>'username'`. Google OAuth never sends those keys — it sends `name`, `full_name`, `picture`, `avatar_url`, `email`. So for every Google user the trigger falls through to `split_part(email,'@',1)` for the name, and the avatar is never copied at all.
+1. `src/components/barakah/BarakahBackdrop.tsx` — remove 18 floating particles + `ilwir-float` keyframe usage. Keep the two static radial-gradient washes only. Render nothing if `useMotionPreference().reduced`.
+2. `src/components/deen/GoldDrift.tsx` — drop particle map; keep the single static gold halo div. Same reduced-motion early return.
+3. Audit `src/styles.css` for `@keyframes` used only by ambient layers (`ilwir-float`, breathing glows, infinite shimmer washes, animated gradient backgrounds). Remove the keyframes and any `.animate-*` utilities that aren't referenced by interaction feedback.
+4. Sweep for `animation: ... infinite` in inline styles across `src/components/**` and replace with static styling. Priority files: `AccessChip`, anything under `components/sessions/*`, `components/home/*`, `components/clubs/*`, `components/store/*`, `components/profile/*`, `components/deen/*`.
 
-**2. Onboarding step 5 only writes `avatar_url`, never `display_name`.**
-`src/routes/onboarding.tsx` (line 583) upserts `{id, onboarded, avatar_url?}`. It never copies the Google name into the profile, and the avatar from Google (the one the user already sees on the Google account) is never picked up unless they manually re-upload on step 5.
+## Phase 2 — Skeletons & loading
+1. `src/components/ui/Shimmer.tsx` — replace the always-on translating gradient with a static low-opacity tinted block. Drop the `motion.div` entirely; export a plain `<div>`. Saves a Framer animation per skeleton row.
+2. Audit skeleton components (search `Shimmer`, `animate-pulse`) — keep at most a single subtle `opacity` pulse via CSS (not Framer), and only when not reduced-motion. No staggered shimmer waves.
+3. Replace any spinning `RefreshCw`/loader icons inside cards with a static dimmed state to fix the SSR-hydration mismatch seen in console (`animate-spin` class diff on PersonalMotivation).
 
-## About the user ID (for chat)
+## Phase 3 — Navigation & page transitions
+1. `src/components/ui/page-transition.tsx` — already opacity-only; reduce duration to 80ms and remove `willChange: opacity` after mount (it pins a GPU layer). Verify no per-route wrapper adds y/scale.
+2. `src/components/layout/BottomNav.tsx` — keep `LayoutGroup` for the active pill, but:
+   - Remove the gradient top hairline that uses `color-mix` per render (replace with a static border color).
+   - Drop `glow-emerald-sm` class on the active pill (static bg only).
+   - Change `tapStrong` → `tap` and use `transitions.fast` instead of spring to reduce per-tap layout work.
+3. Confirm `preload={false}` stays (it does); no prefetch storms.
 
-Good news: the ID is already correct and already stable.
+## Phase 4 — Lists & cards (scroll perf)
+1. Session/club/store card components: remove hover-scale, animated borders, animated gradient overlays, and any `motion.*` wrapper that only does an entrance animation inside a virtualized list. Use plain `div` + CSS `:active` for tap.
+2. Replace `AnimatePresence` inside list item maps (causes per-item exit measuring) with conditional render.
+3. Add `content-visibility: auto` + `contain: layout paint style` to card root classes where safe (long lists on Sessions, Clubs, Store, Notifications).
+4. Ensure list keys are stable IDs (audit for `key={index}` in feeds).
 
-- `profiles.id` = `auth.users.id` = a UUID generated by Supabase Auth on signup.
-- It is the **primary key**, set once, never changes — even if the user changes their display name, username, email, or avatar.
-- Every chat, message, club membership, session participant row already references this UUID. So once we fix the name/avatar, chats keep working with the exact same ID.
+## Phase 5 — Celebrations & one-shot effects
+1. `ApprovalCelebration`, `XpFlyUpLayer` — keep, but: shorten durations, drop blur-heavy backdrops (`backdrop-blur-2xl` → `backdrop-blur-sm`), and respect `useMotionPreference().reduced` to render a static toast variant.
+2. Remove emerald 480px blurred burst (huge composited layer); replace with a 1-frame scale-in ring.
 
-So the model you want is already in place: **ID = immutable, username/display_name/avatar = user-editable**. We just need to populate name + avatar from Google instead of leaving them blank.
+## Phase 6 — Global CSS cleanup
+1. `src/styles.css`: delete unused `@keyframes` (`ilwir-float`, `access-chip-breathe*`, any "glow-loop", "drift", "sheen-loop"), unused `--gradient-barakah` shimmer composites, and any `animation: ... infinite` utility classes.
+2. Demote heavy `box-shadow` tokens used inside list items (e.g. `0 20px 80px -20px rgba(...)`) to lighter ones; reserve dramatic shadows for modals only.
+3. Replace `backdrop-blur-2xl/3xl` in frequently-mounted surfaces (nav, cards, sheets headers) with `backdrop-blur-md` or solid background.
 
-## The fix
+## Phase 7 — Hydration & remount fixes
+1. Fix the SSR/CSR mismatch from console: `PersonalMotivation` reroll icon mounts with `animate-spin` on client but not server. Make the spin class deterministic (driven by a state that starts `false` on both server and client, flipped in `useEffect`).
+2. Audit `Math.random()` / `Date.now()` in render paths under `src/components/**` (particle generators are the main offenders — removed in Phase 1).
+3. Verify `_tabs.tsx` outlet wrapper doesn't remount on tab change (check key usage); page state should persist across tabs.
 
-### 1. Rewrite the `handle_new_user` trigger (migration)
+## Phase 8 — Verify
+- Build passes.
+- Run targeted Vitest:
+  - `skeletons-reduced-motion-virtualization.test.ts`
+  - `clubs-feed-skeleton-no-spinner.test.ts`
+  - `session-detail-skeleton-no-spinner.test.ts`
+  - `orders-notifications-skeleton.test.ts`
+- Open preview, sanity-check Home / Sessions / Chats / Clubs / Deen / Store / Profile tab switches feel instant; scroll a long list; confirm no hydration error in console.
+- Document the new motion policy in `mem://design/motion-policy.md` and add the core rule to `mem://index.md`.
 
-Read all the keys Google and Apple actually send, generate a unique username, and copy the avatar:
+---
 
-```sql
-create or replace function public.handle_new_user()
-returns trigger
-language plpgsql
-security definer set search_path = public
-as $$
-declare
-  v_name text;
-  v_avatar text;
-  v_base_username text;
-  v_username text;
-  v_suffix int := 0;
-begin
-  -- Name: prefer explicit, then Google's name/full_name, then email prefix
-  v_name := coalesce(
-    new.raw_user_meta_data->>'display_name',
-    new.raw_user_meta_data->>'full_name',
-    new.raw_user_meta_data->>'name',
-    split_part(new.email, '@', 1)
-  );
+## Technical notes
+- **Reduced-motion gate**: `useMotionPreference()` already exists. New rule: every ambient/decorative animation must early-return when `reduced === true`. We extend that to "no ambient animation at all by default" — even non-reduced users get a static UI; only interaction feedback animates.
+- **No new deps**. Pure removals + small refactors.
+- **No route, loader, server-fn, or schema changes**. RLS, payments, realtime untouched.
+- **No layout changes**. Only animation/blur/shadow weight reductions; visual hierarchy preserved.
 
-  -- Avatar: Google sends 'picture'; Supabase normalises to 'avatar_url'
-  v_avatar := coalesce(
-    new.raw_user_meta_data->>'avatar_url',
-    new.raw_user_meta_data->>'picture'
-  );
+## Out of scope (this pass)
+- Refactoring data fetching, query keys, or Supabase calls.
+- Image format conversion or LCP preloads.
+- Map (Leaflet/osmdroid) virtualization or marker culling — separate pass if still janky after this.
+- Capacitor/native shell tuning.
 
-  -- Username: slugify the chosen name, then dedupe with a numeric suffix
-  v_base_username := lower(regexp_replace(
-    coalesce(new.raw_user_meta_data->>'username', v_name),
-    '[^a-z0-9_]+', '_', 'g'
-  ));
-  v_base_username := substring(trim(both '_' from v_base_username) from 1 for 16);
-  if v_base_username = '' then v_base_username := 'player'; end if;
-
-  v_username := v_base_username;
-  while exists (select 1 from public.profiles where username = v_username) loop
-    v_suffix := v_suffix + 1;
-    v_username := substring(v_base_username from 1 for 16) || v_suffix::text;
-  end loop;
-
-  insert into public.profiles (id, display_name, username, avatar_url)
-  values (new.id, v_name, v_username, v_avatar)
-  on conflict (id) do nothing;
-
-  insert into public.user_roles (user_id, role) values (new.id, 'user')
-  on conflict do nothing;
-
-  return new;
-end;
-$$;
-```
-
-### 2. Backfill the 3 affected rows
-
-Run a one-off update that pulls `raw_user_meta_data` from `auth.users` for the rows where `display_name = ''` or `username = ''`, applying the same coalesce + slug + dedupe logic. Avatars too, where `profiles.avatar_url` is null.
-
-### 3. Belt-and-braces in onboarding (`src/routes/onboarding.tsx`)
-
-In the completion upsert, also write `display_name` from `auth.user.user_metadata.full_name ?? name` if the current profile row's display_name is empty. This protects users who signed up before the trigger fix lands. (Tiny edit, ~5 lines.)
-
-### 4. No change needed to edit-profile UI
-
-`settings.account.edit` already lets the user change `display_name` and `username` and locks the ID. Once the trigger fills the row, the page will show the Google name + avatar on first visit, and the user can edit either.
-
-## Files touched
-
-- New migration: rewrites `public.handle_new_user`, backfills the affected rows.
-- `src/routes/onboarding.tsx` — add display_name fallback to the final upsert (~5 lines).
-- No UI changes, no chat changes, no auth-client changes.
-
-## Verification after apply
-
-1. `SELECT id, display_name, username, avatar_url IS NOT NULL FROM profiles WHERE created_at > now() - interval '2 days';` — all rows populated.
-2. Sign in with a fresh Google account → land on `/settings/account/edit` → name + avatar prefilled.
-3. Open a chat → confirm the same UUID is used as before (no chat threads orphaned).
+## Deliverable
+A noticeably calmer, faster ILWIR with the same features and design language — static premium, smooth scroll, instant tabs, no hydration warnings, no continuous loops running in the background.

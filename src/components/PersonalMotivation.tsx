@@ -213,7 +213,7 @@ export function PersonalMotivation({
             "disabled:cursor-not-allowed disabled:opacity-60",
           )}
         >
-          <RefreshCw aria-hidden className={cn("h-3 w-3", isFetching && !reduced && "animate-spin")} />
+          <RefreshCw aria-hidden className={cn("h-3 w-3", mounted && isFetching && !reduced && "animate-spin")} />
         </button>
       </div>
 

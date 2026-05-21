@@ -2,17 +2,14 @@ import { Lock, Unlock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Animated Access badge for session cards.
+ * Access badge for session cards.
  *
- * - "open"    → emerald, label "Open", subtle shimmer to read as friendly/inviting.
- * - "private" → amber, label "Private", shimmer to draw attention to approval gate.
+ * - "open"    → emerald, label "Open".
+ * - "private" → amber, label "Private".
  *
- * Shimmer is implemented with a moving linear-gradient overlay (no extra CSS file
- * needed thanks to Tailwind's built-in `animate-[shimmer_…]` arbitrary value with
- * the keyframes declared inline via a <style> singleton in styles.css already
- * present, OR we inline a keyframe via `style` + className. To stay self-contained
- * we use Tailwind's built-in `animate-pulse` plus a translating gradient sheen
- * driven by the keyframes defined inline below.
+ * Static-premium pass: removed the infinite breathing scale + glow loop that
+ * ran on every card in every list. The chip still reads clearly via colour,
+ * icon, and a subtle static glow.
  */
 export function AccessChip({
   access,
@@ -56,26 +53,16 @@ export function AccessChip({
         sizing,
         className,
       )}
-      style={{ animation: "access-chip-breathe 2.8s ease-in-out infinite" }}
     >
       <Icon className={cn(size === "xs" ? "h-2.5 w-2.5" : "h-3 w-3")} />
       <span className="relative z-10">{label}</span>
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-0 rounded-full"
+        className="pointer-events-none absolute inset-0 rounded-full opacity-60"
         style={{
-          background: `radial-gradient(60% 80% at 50% 50%, color-mix(in oklab, ${palette.glow} 28%, transparent) 0%, transparent 70%)`,
-          animation: "access-chip-breathe-glow 2.8s ease-in-out infinite",
+          background: `radial-gradient(60% 80% at 50% 50%, color-mix(in oklab, ${palette.glow} 22%, transparent) 0%, transparent 70%)`,
         }}
       />
-      <style>{`
-        @keyframes access-chip-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
-        @keyframes access-chip-breathe-glow { 0%,100% { opacity: 0.35; } 50% { opacity: 1; } }
-        @media (prefers-reduced-motion: reduce) {
-          @keyframes access-chip-breathe { 0%,100% { transform: none; } }
-          @keyframes access-chip-breathe-glow { 0%,100% { opacity: 0.5; } }
-        }
-      `}</style>
     </span>
   );
 }
