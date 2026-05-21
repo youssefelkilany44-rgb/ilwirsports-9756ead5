@@ -185,9 +185,12 @@ function ChatsPage() {
                 ) : null}
               </li>
             ))}
-          </ul>
+              </ul>
+            )}
+          </>
         )}
       </main>
+
     </div>
   );
 }
