@@ -110,7 +110,7 @@ export function BottomNav() {
                     {active && (
                       <motion.span
                         layoutId="bottom-nav-underline"
-                        transition={transitions.springSoft}
+                        transition={transitions.fast}
                         className="absolute -bottom-1 left-1/2 h-[2px] w-6 -translate-x-1/2 rounded-full"
                         style={{ background: "var(--tab-accent)" }}
                       />
