@@ -1,0 +1,315 @@
+import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Send, Loader2, Lock } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/sessions_/$sessionId/dm/$participantUserId")({
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/login" });
+  },
+  head: () => ({ meta: [{ title: "Direct Message — ILWIR" }] }),
+  component: DmThreadPage,
+});
+
+type Msg = {
+  id: string;
+  sender_id: string;
+  body: string | null;
+  media_url: string | null;
+  hidden_at: string | null;
+  created_at: string;
+};
+
+type Peer = { id: string; display_name: string | null; avatar_url: string | null };
+
+function DmThreadPage() {
+  const { sessionId, participantUserId } = Route.useParams();
+  const [meId, setMeId] = useState<string | null>(null);
+  const [hostId, setHostId] = useState<string | null>(null);
+  const [sessionTitle, setSessionTitle] = useState<string>("Session");
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [peer, setPeer] = useState<Peer | null>(null);
+  const [text, setText] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const isHost = !!meId && !!hostId && meId === hostId;
+  const isParticipant = !!meId && meId === participantUserId;
+  const peerId = useMemo(() => {
+    if (isHost) return participantUserId;
+    if (isParticipant) return hostId;
+    return null;
+  }, [isHost, isParticipant, hostId, participantUserId]);
+
+  // Bootstrap
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!active) return;
+      const uid = u.user?.id ?? null;
+      setMeId(uid);
+
+      const { data: s } = await supabase
+        .from("sessions")
+        .select("id, title, host_id")
+        .eq("id", sessionId)
+        .maybeSingle();
+      if (!active) return;
+      if (!s) {
+        setAllowed(false);
+        setLoading(false);
+        return;
+      }
+      setHostId(s.host_id);
+      setSessionTitle(s.title ?? "Session");
+
+      const allow = uid === s.host_id || uid === participantUserId;
+      setAllowed(allow);
+      if (!allow) {
+        setLoading(false);
+        return;
+      }
+
+      // Peer profile
+      const otherId = uid === s.host_id ? participantUserId : s.host_id;
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("id, display_name, avatar_url")
+        .eq("id", otherId)
+        .maybeSingle();
+      if (active && prof) setPeer(prof as Peer);
+
+      // Initial messages
+      const { data: msgs } = await supabase
+        .from("session_dm_messages")
+        .select("id, sender_id, body, media_url, hidden_at, created_at")
+        .eq("session_id", sessionId)
+        .eq("participant_user_id", participantUserId)
+        .order("created_at", { ascending: true })
+        .limit(200);
+      if (active) {
+        setMessages((msgs ?? []) as Msg[]);
+        setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [sessionId, participantUserId]);
+
+  // Realtime
+  useEffect(() => {
+    if (!allowed) return;
+    const ch = supabase
+      .channel(`dm:${sessionId}:${participantUserId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "session_dm_messages",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload) => {
+          const row = payload.new as Msg & { participant_user_id: string };
+          if (row.participant_user_id !== participantUserId) return;
+          setMessages((prev) => (prev.some((m) => m.id === row.id) ? prev : [...prev, row]));
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "session_dm_messages",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload) => {
+          const row = payload.new as Msg & { participant_user_id: string };
+          if (row.participant_user_id !== participantUserId) return;
+          setMessages((prev) => prev.map((m) => (m.id === row.id ? { ...m, ...row } : m)));
+        }
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [sessionId, participantUserId, allowed]);
+
+  // Autoscroll
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, [messages.length]);
+
+  async function send() {
+    const body = text.trim();
+    if (!body || sending || !meId) return;
+    setSending(true);
+    const { error } = await supabase.from("session_dm_messages").insert({
+      session_id: sessionId,
+      participant_user_id: participantUserId,
+      sender_id: meId,
+      body,
+    });
+    setSending(false);
+    if (error) {
+      toast.error("Could not send", { description: error.message });
+      return;
+    }
+    setText("");
+  }
+
+  if (loading || allowed === null) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-background text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!allowed) {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-3 bg-background px-6 text-center">
+        <Lock className="h-8 w-8 text-muted-foreground" />
+        <div className="text-base font-semibold text-foreground">This thread is private</div>
+        <div className="text-sm text-muted-foreground">
+          Direct messages are visible only to the session host and that player.
+        </div>
+        <Link
+          to="/sessions/$sessionId"
+          params={{ sessionId }}
+          className="mt-2 inline-flex items-center gap-1.5 text-sm text-primary"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to session
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-background">
+      {/* Header */}
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/60 bg-background/95 px-4 py-3 backdrop-blur-md">
+        <Link
+          to="/sessions/$sessionId"
+          params={{ sessionId }}
+          className="-ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+          aria-label="Back to session"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
+        <div className="flex min-w-0 items-center gap-3">
+          {peer?.avatar_url ? (
+            <img
+              src={peer.avatar_url}
+              alt=""
+              className="h-9 w-9 rounded-full object-cover"
+            />
+          ) : (
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground">
+              {(peer?.display_name ?? "?").slice(0, 1).toUpperCase()}
+            </div>
+          )}
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold text-foreground">
+              {peer?.display_name ?? "Player"}
+            </div>
+            <div className="truncate text-[11px] text-muted-foreground">
+              {isHost ? "Host → Player DM" : "Private message with host"} · {sessionTitle}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Messages */}
+      <div
+        ref={scrollRef}
+        className="flex-1 overflow-y-auto px-4 py-4"
+        style={{ scrollbarGutter: "stable" }}
+      >
+        {messages.length === 0 ? (
+          <div className="mx-auto mt-12 max-w-xs text-center text-sm text-muted-foreground">
+            {isHost
+              ? "Start a private conversation with this player."
+              : "Send the host a private message. Only the two of you can see this thread."}
+          </div>
+        ) : (
+          <ul className="space-y-2">
+            {messages.map((m) => {
+              const mine = m.sender_id === meId;
+              const hidden = !!m.hidden_at;
+              return (
+                <li
+                  key={m.id}
+                  className={cn("flex", mine ? "justify-end" : "justify-start")}
+                >
+                  <div
+                    className={cn(
+                      "max-w-[78%] rounded-2xl px-3.5 py-2 text-sm leading-snug",
+                      mine
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-foreground",
+                      hidden && "italic opacity-60"
+                    )}
+                  >
+                    {hidden ? "Message hidden" : m.body}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      {/* Composer */}
+      <div
+        className="sticky bottom-0 z-20 border-t border-border/60 bg-background/95 px-3 py-2 backdrop-blur-md"
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 0.5rem)" }}
+      >
+        <div className="flex items-end gap-2">
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send();
+              }
+            }}
+            rows={1}
+            placeholder={isHost ? "Message player…" : "Message host…"}
+            className="max-h-32 min-h-[40px] flex-1 resize-none rounded-2xl border border-border bg-background px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={send}
+            disabled={!text.trim() || sending}
+            className={cn(
+              "inline-flex h-10 w-10 items-center justify-center rounded-full transition",
+              text.trim() && !sending
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-muted-foreground"
+            )}
+            aria-label="Send"
+          >
+            {sending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
