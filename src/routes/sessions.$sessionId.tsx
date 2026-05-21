@@ -758,6 +758,14 @@ function SessionDetailPageInner() {
             </Row>
           </div>
 
+          <WeatherCompanion
+            venueType={(s as any).venue_type ?? "outdoor"}
+            lat={s.lat}
+            lng={s.lng}
+            startAt={s.start_at}
+          />
+
+
           <div className="mt-4">
             <CapacityBar taken={joinedCount} total={s.capacity} />
           </div>
