@@ -196,7 +196,7 @@ export function SessionAccessRequestsSection({
   const dropOffSeries = series?.map((s) => s.drop_off_rate) ?? [];
 
   return (
-    <section className="mt-6 px-5" data-testid="access-requests-section">
+    <section id="access-requests" className="mt-6 px-5" data-testid="access-requests-section">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldQuestion className="h-3.5 w-3.5 text-emerald-glow" />
