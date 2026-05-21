@@ -148,11 +148,21 @@ function ChatsPage() {
       <main className="mt-4">
         {tab === "requests" ? (
           <RequestsEmpty />
-        ) : isLoading ? (
-          <Skeletons />
-        ) : filtered.length === 0 ? (
-          <ChatsEmpty />
         ) : (
+          <>
+            {searchActive ? (
+              <UniversalSearchResults
+                q={debouncedQ}
+                loading={searchLoading}
+                results={searchResults}
+              />
+            ) : null}
+            {isLoading ? (
+              <Skeletons />
+            ) : filtered.length === 0 && !searchActive ? (
+              <ChatsEmpty />
+            ) : filtered.length === 0 ? null : (
+
           <ul className="divide-y divide-white/5">
             {filtered.map((row) => (
               <li key={row.id}>
