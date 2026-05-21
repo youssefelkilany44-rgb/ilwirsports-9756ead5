@@ -1220,21 +1220,13 @@ function ChatPage() {
                         className={`flex max-w-[80%] gap-2 ${mine ? "flex-row-reverse" : ""}`}
                       >
                         {!mine && (
-                          <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/20 text-[11px] font-bold text-emerald-glow">
-                            {m.profiles?.avatar_url ? (
-                              <SmartImage
-                                src={m.profiles.avatar_url}
-                                alt=""
-                                width={32}
-                                height={32}
-                                quality={70}
-                                loading="lazy"
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              (m.profiles?.display_name?.[0]?.toUpperCase() ?? "?")
-                            )}
-                          </div>
+                          <PlayerAvatar
+                            userId={m.user_id}
+                            avatarUrl={m.profiles?.avatar_url ?? null}
+                            displayName={m.profiles?.display_name ?? null}
+                            size={32}
+                            ringClassName="ring-1 ring-white/10 bg-emerald-core/20"
+                          />
                         )}
                         <div className="relative">
                           {!mine && showHeader && (
