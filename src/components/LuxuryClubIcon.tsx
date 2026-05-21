@@ -137,25 +137,9 @@ export function LuxuryClubIcon({
         .lux-icon:hover { transform: translateY(-1px); filter: brightness(1.08); }
         .lux-icon:active { transform: translateY(0px) scale(0.96); }
 
-        .lux-float {
-          animation: lux-float 4.2s ease-in-out infinite;
-          transform-origin: 50% 60%;
-          will-change: transform;
-        }
-        @keyframes lux-float {
-          0%, 100% { transform: translateY(0) rotate(-1.2deg); }
-          50%      { transform: translateY(-2px) rotate(1.2deg); }
-        }
+        .lux-float { /* static-premium: no infinite float */ }
+        .lux-shine-sweep { display: none; }
 
-        .lux-shine-sweep {
-          animation: lux-shine 3.6s ease-in-out infinite;
-        }
-        @keyframes lux-shine {
-          0%   { transform: translateX(0) skewX(-18deg); opacity: 0; }
-          15%  { opacity: 1; }
-          60%  { transform: translateX(95px) skewX(-18deg); opacity: 0.9; }
-          100% { transform: translateX(120px) skewX(-18deg); opacity: 0; }
-        }
 
         .lux-press {
           animation: lux-press 600ms cubic-bezier(.2,.9,.2,1.2);
