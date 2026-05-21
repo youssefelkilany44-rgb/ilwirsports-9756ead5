@@ -36,6 +36,7 @@ import {
 } from "@/components/chat/ReactionBar";
 import { TypingDots } from "@/components/chat/TypingDots";
 import { reconcileUnread, seedSeen } from "@/lib/chat-unread";
+import { Shimmer } from "@/components/ui/Shimmer";
 
 export const Route = createFileRoute("/sessions_/$sessionId/chat")({
   beforeLoad: async () => {
@@ -135,6 +136,8 @@ function ChatPage() {
   const [sending, setSending] = useState(false);
   const [reads, setReads] = useState<Record<string, string>>({});
   const [typingUsers, setTypingUsers] = useState<Record<string, { name: string; until: number }>>({});
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
   const [, force] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const profileCache = useRef<Map<string, Profile>>(new Map());
@@ -830,17 +833,8 @@ function ChatPage() {
 
   return (
     <div data-tab-accent="chats" className="relative flex min-h-screen flex-col bg-background" style={{ paddingBottom: "var(--composer-clearance)" }}>
-      {/* Ambient cinematic glow */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[120%] -translate-x-1/2 blur-3xl opacity-60"
-        style={{
-          background:
-            "radial-gradient(60% 60% at 50% 30%, color-mix(in oklab, var(--emerald-glow) 28%, transparent), transparent 70%)",
-        }}
-      />
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-background/85 backdrop-blur-md">
 
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-background/70 backdrop-blur-xl">
         <div className="relative px-3 pt-3 pb-2.5">
           <div className="flex items-start gap-3">
             <Link
@@ -873,7 +867,6 @@ function ChatPage() {
                     className="inline-flex items-center gap-1 rounded-full bg-[var(--emerald-core)]/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--emerald-glow)] ring-1 ring-[var(--emerald-glow)]/30"
                   >
                     <span className="relative inline-flex h-1.5 w-1.5">
-                      <span className="absolute inset-0 animate-ping rounded-full bg-[var(--emerald-glow)] opacity-70" />
                       <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--emerald-glow)]" />
                     </span>
                     Live
@@ -916,7 +909,7 @@ function ChatPage() {
                 exit={{ opacity: 0, height: 0 }}
                 className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--emerald-core)]/10 px-2.5 py-1 text-[10px] text-[var(--emerald-glow)]"
               >
-                <Radio className="h-3 w-3 animate-pulse" />
+                <Radio className="h-3 w-3" />
                 {typingNow.slice(0, 2).join(", ")}
                 {typingNow.length > 2 ? ` +${typingNow.length - 2}` : ""} typing…
               </motion.div>
@@ -988,13 +981,15 @@ function ChatPage() {
             <div key={i} className={cn("flex", r.mine ? "justify-end" : "justify-start")}>
               <div
                 className={cn(
-                  "h-9 rounded-2xl animate-pulse",
+                  "relative h-9 overflow-hidden rounded-2xl",
                   r.mine
                     ? "bg-gradient-to-r from-[var(--emerald-core)]/30 to-[var(--emerald-glow)]/20"
                     : "bg-white/[0.06]",
                 )}
                 style={{ width: r.w }}
-              />
+              >
+                <Shimmer />
+              </div>
             </div>
           ))}
         </div>
@@ -1370,7 +1365,7 @@ function ChatPage() {
                     "linear-gradient(to top, color-mix(in oklab, var(--background) 85%, transparent), transparent)",
                 }}
               />
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-onyx/75 px-4 py-3 text-center text-[11px] font-bold uppercase tracking-[0.22em] text-mist shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-onyx/90 px-4 py-3 text-center text-[11px] font-bold uppercase tracking-[0.22em] text-mist shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] backdrop-blur-md">
                 <Lock className="h-3.5 w-3.5" />
                 Chat closed — read-only history
               </div>
@@ -1402,15 +1397,7 @@ function ChatPage() {
                     "linear-gradient(90deg, transparent, color-mix(in oklab, var(--emerald-glow) 55%, transparent), transparent)",
                 }}
               />
-              <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-onyx/70 p-1.5 shadow-[0_22px_50px_-22px_rgba(0,0,0,0.85),0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_18%,transparent)] backdrop-blur-2xl">
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 -z-10 rounded-2xl opacity-70"
-                  style={{
-                    background:
-                      "radial-gradient(60% 100% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 16%, transparent), transparent 70%)",
-                  }}
-                />
+              <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-onyx/90 p-1.5 shadow-[0_22px_50px_-22px_rgba(0,0,0,0.85)] backdrop-blur-md">
                 <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
                 <input
                   value={text}
@@ -1431,7 +1418,7 @@ function ChatPage() {
                     aria-label="Send"
                   >
                     {sending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <Loader2 className={cn("h-4 w-4", mounted && "animate-spin")} />
                     ) : (
                       <Send className="h-4 w-4" strokeWidth={2.6} />
                     )}
