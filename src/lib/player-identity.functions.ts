@@ -178,5 +178,16 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
         sessions_joined: joinedRes.count ?? 0,
         sessions_hosted: hostedRes.count ?? 0,
       },
+      edge: {
+        friend_status: (friendshipRes as any)?.data?.status ?? null,
+        friend_direction: (friendshipRes as any)?.data
+          ? (friendshipRes as any).data.requester_id === viewerId
+            ? "out"
+            : "in"
+          : null,
+        is_following: ((followingRes as any)?.count ?? 0) > 0,
+        followed_by: ((followedByRes as any)?.count ?? 0) > 0,
+        last_seen_at: (presenceRes as any)?.data?.last_seen_at ?? null,
+      },
     };
   });
