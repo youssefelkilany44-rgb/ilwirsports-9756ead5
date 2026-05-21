@@ -969,7 +969,11 @@ function PhotographerChip({ speed = 3.2, intensity = 0.85 }: PhotographerChipCon
   const sheenOpacity = 0.25 + 0.35 * safeIntensity;
   const tiltDeg = 6 + 8 * safeIntensity;
   const scaleAmp = 1 + 0.04 * safeIntensity;
-  const staticFallback = reduce || forcedColors;
+  // Static-premium: never play the per-card infinite flash/shine/tilt loop.
+  // The chip still visually distinguishes itself via gold gradient + glow.
+  const staticFallback = true;
+  void reduce; void forcedColors; void flashOpacity; void sheenOpacity; void tiltDeg; void scaleAmp; void period;
+
 
   return (
     <motion.span
