@@ -36,6 +36,7 @@ import {
 } from "@/components/chat/ReactionBar";
 import { TypingDots } from "@/components/chat/TypingDots";
 import { reconcileUnread, seedSeen } from "@/lib/chat-unread";
+import { Shimmer } from "@/components/ui/Shimmer";
 
 export const Route = createFileRoute("/sessions_/$sessionId/chat")({
   beforeLoad: async () => {
