@@ -1131,6 +1131,8 @@ function ChatPage() {
                   const mine = m.user_id === meId;
                   const prev = messages[virtualRow.index - 1];
                   const showHeader = !prev || prev.user_id !== m.user_id;
+                  const showDay =
+                    !prev || !isSameDay(prev.created_at, m.created_at);
                   const rx = reactionsByMsg.get(m.id) ?? [];
                   const readers = readersByMsg.get(m.id) ?? [];
                   const deleted = !!m.deleted_at;
@@ -1139,7 +1141,6 @@ function ChatPage() {
                       key={virtualRow.key}
                       data-index={virtualRow.index}
                       ref={rowVirtualizer.measureElement}
-                      className={`group flex pb-3 ${mine ? "justify-end" : "justify-start"}`}
                       style={{
                         position: "absolute",
                         top: 0,
@@ -1148,6 +1149,15 @@ function ChatPage() {
                         transform: `translateY(${virtualRow.start}px)`,
                       }}
                     >
+                      {showDay && (
+                        <div className="my-2 flex items-center justify-center">
+                          <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist ring-1 ring-white/10">
+                            {formatDayLabel(m.created_at)}
+                          </span>
+                        </div>
+                      )}
+                      <div className={`group flex pb-3 ${mine ? "justify-end" : "justify-start"}`}>
+
                       <div
                         className={`flex max-w-[80%] gap-2 ${mine ? "flex-row-reverse" : ""}`}
                       >
