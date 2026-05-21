@@ -40,6 +40,8 @@ import {
   Check,
   Zap,
   Settings2,
+  Home,
+  CloudSun,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getSportSchema } from "@/lib/sport-settings";
