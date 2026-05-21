@@ -51,6 +51,7 @@ import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
 import {
   evaluateSessionAccess,
+  getJoinStateCopy,
   isApprovalRequiredError,
   isPrivateAccessError,
 } from "@/lib/session-access";
