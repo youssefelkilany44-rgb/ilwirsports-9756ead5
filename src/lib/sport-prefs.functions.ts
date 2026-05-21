@@ -15,6 +15,28 @@ export type MyPrefs = {
 
 export type SportLite = { id: string; name: string; slug: string | null };
 
+// Public, no-auth catalog so the prefs sheet can always render the chip list
+// even when the auth header hasn't hydrated yet (avoids "no sports loaded").
+export const getSportsCatalog = createServerFn({ method: "POST" }).handler(
+  async () => {
+    try {
+      const { createClient } = await import("@supabase/supabase-js");
+      const supabase = createClient(
+        process.env.SUPABASE_URL!,
+        process.env.SUPABASE_PUBLISHABLE_KEY!,
+      );
+      const { data } = await supabase
+        .from("sports")
+        .select("id,name,slug")
+        .order("name", { ascending: true });
+      return { sports: (data ?? []) as SportLite[] };
+    } catch (error) {
+      console.error("getSportsCatalog failed:", error);
+      return { sports: [] as SportLite[] };
+    }
+  },
+);
+
 export const getMySportPrefs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
