@@ -246,27 +246,51 @@ function DmThreadPage() {
               : "Send the host a private message. Only the two of you can see this thread."}
           </div>
         ) : (
-          <ul className="space-y-2">
-            {messages.map((m) => {
+          <ul className="space-y-1.5">
+            {messages.map((m, idx) => {
               const mine = m.sender_id === meId;
               const hidden = !!m.hidden_at;
+              const prev = messages[idx - 1];
+              const next = messages[idx + 1];
+              const showDay =
+                !prev || !isSameDay(prev.created_at, m.created_at);
+              const showTime =
+                !next ||
+                next.sender_id !== m.sender_id ||
+                minutesBetween(m.created_at, next.created_at) >= 5;
               return (
-                <li
-                  key={m.id}
-                  className={cn("flex", mine ? "justify-end" : "justify-start")}
-                >
-                  <div
+                <div key={m.id}>
+                  {showDay && (
+                    <div className="my-3 flex items-center justify-center">
+                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                        {formatDayLabel(m.created_at)}
+                      </span>
+                    </div>
+                  )}
+                  <li
                     className={cn(
-                      "max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed",
-                      mine
-                        ? "bg-gradient-emerald text-primary-foreground"
-                        : "border border-border bg-card text-pearl",
-                      hidden && "italic opacity-60"
+                      "flex flex-col",
+                      mine ? "items-end" : "items-start"
                     )}
                   >
-                    {hidden ? "Message hidden" : m.body}
-                  </div>
-                </li>
+                    <div
+                      className={cn(
+                        "max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed",
+                        mine
+                          ? "bg-gradient-emerald text-primary-foreground"
+                          : "border border-border bg-card text-pearl",
+                        hidden && "italic opacity-60"
+                      )}
+                    >
+                      {hidden ? "Message hidden" : m.body}
+                    </div>
+                    {showTime && (
+                      <span className="mt-0.5 px-1 text-[10px] text-muted-foreground">
+                        {formatTime(m.created_at)}
+                      </span>
+                    )}
+                  </li>
+                </div>
               );
             })}
           </ul>
@@ -317,4 +341,40 @@ function DmThreadPage() {
       </div>
     </div>
   );
+}
+
+function isSameDay(a: string, b: string): boolean {
+  const da = new Date(a);
+  const db = new Date(b);
+  return (
+    da.getFullYear() === db.getFullYear() &&
+    da.getMonth() === db.getMonth() &&
+    da.getDate() === db.getDate()
+  );
+}
+
+function minutesBetween(a: string, b: string): number {
+  return Math.abs(new Date(b).getTime() - new Date(a).getTime()) / 60000;
+}
+
+function formatDayLabel(iso: string): string {
+  const d = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (isSameDay(iso, today.toISOString())) return "Today";
+  if (isSameDay(iso, yesterday.toISOString())) return "Yesterday";
+  const sameYear = d.getFullYear() === today.getFullYear();
+  return d.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: sameYear ? undefined : "numeric",
+  });
+}
+
+function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
