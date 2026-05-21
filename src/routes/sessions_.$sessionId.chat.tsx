@@ -136,6 +136,8 @@ function ChatPage() {
   const [sending, setSending] = useState(false);
   const [reads, setReads] = useState<Record<string, string>>({});
   const [typingUsers, setTypingUsers] = useState<Record<string, { name: string; until: number }>>({});
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
   const [, force] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const profileCache = useRef<Map<string, Profile>>(new Map());
