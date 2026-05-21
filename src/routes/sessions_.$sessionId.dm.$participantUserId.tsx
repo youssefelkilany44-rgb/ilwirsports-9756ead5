@@ -40,6 +40,9 @@ function DmThreadPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   const [peerReadAt, setPeerReadAt] = useState<string | null>(null);
+  const [initialReadAt, setInitialReadAt] = useState<string | null>(null);
+  const firstUnreadScrolledRef = useRef(false);
+  const firstUnreadAnchorRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => { setMounted(true); }, []);
 
   const isHost = !!meId && !!hostId && meId === hostId;
@@ -151,7 +154,19 @@ function DmThreadPage() {
   useEffect(() => {
     if (!allowed || !meId || !peerId) return;
 
-    const markRead = () => {
+    const markRead = async () => {
+      // Snapshot my prior last_read_at BEFORE overwriting it, so we can
+      // anchor the "unread divider" on first paint.
+      if (!firstUnreadScrolledRef.current && initialReadAt === null) {
+        const { data: prior } = await supabase
+          .from("session_dm_reads")
+          .select("last_read_at")
+          .eq("session_id", sessionId)
+          .eq("reader_user_id", meId)
+          .eq("peer_user_id", peerId)
+          .maybeSingle();
+        setInitialReadAt(prior?.last_read_at ?? "");
+      }
       void supabase
         .from("session_dm_reads")
         .upsert(
@@ -164,7 +179,7 @@ function DmThreadPage() {
           { onConflict: "session_id,reader_user_id,peer_user_id" },
         );
     };
-    markRead();
+    void markRead();
 
     // Initial peer read marker
     void supabase
@@ -206,14 +221,32 @@ function DmThreadPage() {
     };
   }, [sessionId, allowed, meId, peerId, messages.length]);
 
-  // (autoscroll below stays as is)
+  // Compute first unread message (from peer, after my prior last_read_at).
+  const firstUnreadIdx = useMemo(() => {
+    if (initialReadAt === null || !meId) return -1;
+    const readMs = initialReadAt ? new Date(initialReadAt).getTime() : 0;
+    for (let i = 0; i < messages.length; i++) {
+      const m = messages[i];
+      if (m.sender_id === meId) continue;
+      if (new Date(m.created_at).getTime() > readMs) return i;
+    }
+    return -1;
+  }, [messages, initialReadAt, meId]);
 
-  // Autoscroll
+  // Autoscroll: on first paint, jump to first unread if one exists;
+  // otherwise pin to bottom. New messages keep pinning to bottom.
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    if (!firstUnreadScrolledRef.current && initialReadAt !== null) {
+      firstUnreadScrolledRef.current = true;
+      if (firstUnreadIdx >= 0 && firstUnreadAnchorRef.current) {
+        firstUnreadAnchorRef.current.scrollIntoView({ block: "center" });
+        return;
+      }
+    }
     el.scrollTop = el.scrollHeight;
-  }, [messages.length]);
+  }, [messages.length, initialReadAt, firstUnreadIdx]);
 
   async function send() {
     const body = text.trim();
@@ -344,6 +377,18 @@ function DmThreadPage() {
                           <span className="rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                             {formatDayLabel(m.created_at)}
                           </span>
+                        </div>
+                      )}
+                      {idx === firstUnreadIdx && (
+                        <div
+                          ref={firstUnreadAnchorRef}
+                          className="my-3 flex items-center gap-2"
+                        >
+                          <span className="h-px flex-1 bg-emerald-glow/30" />
+                          <span className="rounded-full bg-emerald-core/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow ring-1 ring-emerald-glow/30">
+                            New messages
+                          </span>
+                          <span className="h-px flex-1 bg-emerald-glow/30" />
                         </div>
                       )}
                       <li

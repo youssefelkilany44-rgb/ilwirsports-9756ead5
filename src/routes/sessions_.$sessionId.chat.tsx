@@ -137,6 +137,8 @@ function ChatPage() {
   const [reads, setReads] = useState<Record<string, string>>({});
   const [typingUsers, setTypingUsers] = useState<Record<string, { name: string; until: number }>>({});
   const [mounted, setMounted] = useState(false);
+  const [initialReadAt, setInitialReadAt] = useState<string | null>(null);
+  const firstUnreadScrolledRef = useRef(false);
   useEffect(() => { setMounted(true); }, []);
   const [, force] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -318,6 +320,9 @@ function ChatPage() {
         const m: Record<string, string> = {};
         for (const r of rd ?? []) m[r.user_id] = r.last_read_at;
         setReads(m);
+        // Snapshot my prior last_read_at BEFORE overwriting, so we can
+        // anchor an unread-divider on first paint.
+        setInitialReadAt(m[uid] ?? "");
       }
 
       // Mark read now (skip when chat is read-only history — nothing new to read)
@@ -507,12 +512,29 @@ function ChatPage() {
       // Treat cached messages as the baseline so reopening the chat (or an
       // immediate refetch that replays the same rows) doesn't inflate unread.
       seedSeen(seenIdsRef.current, messages);
-      setUnreadCount(0);
-      // Snap to the last virtualized row. Run twice across rAFs so dynamic
-      // row measurements (images, multi-line text) settle before we lock in
-      // the bottom position.
+
+      // Compute first-unread inline (avoid relying on memo timing).
+      let firstUnread = -1;
+      if (initialReadAt !== null && meId) {
+        const readMs = initialReadAt ? new Date(initialReadAt).getTime() : 0;
+        for (let i = 0; i < messages.length; i++) {
+          if (messages[i].user_id === meId) continue;
+          if (new Date(messages[i].created_at).getTime() > readMs) {
+            firstUnread = i;
+            break;
+          }
+        }
+      }
+      const targetIdx =
+        firstUnread >= 0 && !firstUnreadScrolledRef.current
+          ? firstUnread
+          : messages.length - 1;
+      const align: "center" | "end" =
+        firstUnread >= 0 && !firstUnreadScrolledRef.current ? "center" : "end";
+      if (firstUnread >= 0) firstUnreadScrolledRef.current = true;
+      if (firstUnread < 0) setUnreadCount(0);
       const snap = () =>
-        rowVirtualizer.scrollToIndex(messages.length - 1, { align: "end", behavior: "auto" });
+        rowVirtualizer.scrollToIndex(targetIdx, { align, behavior: "auto" });
       requestAnimationFrame(() => {
         snap();
         requestAnimationFrame(() => {
@@ -541,7 +563,7 @@ function ChatPage() {
     } else if (unreadDelta > 0) {
       setUnreadCount((n) => n + unreadDelta);
     }
-  }, [loading, messages, meId, rowVirtualizer]);
+  }, [loading, messages, meId, rowVirtualizer, initialReadAt]);
 
   // Mark read when window regains focus
   useEffect(() => {
@@ -574,6 +596,18 @@ function ChatPage() {
     }
     return null;
   }, [messages, meId]);
+
+  // First unread index (from someone else, after my prior last_read_at).
+  const firstUnreadIdx = useMemo(() => {
+    if (initialReadAt === null || !meId) return -1;
+    const readMs = initialReadAt ? new Date(initialReadAt).getTime() : 0;
+    for (let i = 0; i < messages.length; i++) {
+      const m = messages[i];
+      if (m.user_id === meId) continue;
+      if (new Date(m.created_at).getTime() > readMs) return i;
+    }
+    return -1;
+  }, [messages, initialReadAt, meId]);
 
   const readersByMsg = useMemo(() => {
     if (!meId) return new Map<string, Profile[]>();
@@ -1154,6 +1188,15 @@ function ChatPage() {
                           <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist ring-1 ring-white/10">
                             {formatDayLabel(m.created_at)}
                           </span>
+                        </div>
+                      )}
+                      {virtualRow.index === firstUnreadIdx && (
+                        <div className="my-2 flex items-center gap-2 px-1">
+                          <span className="h-px flex-1 bg-emerald-glow/30" />
+                          <span className="rounded-full bg-emerald-core/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow ring-1 ring-emerald-glow/30">
+                            New messages
+                          </span>
+                          <span className="h-px flex-1 bg-emerald-glow/30" />
                         </div>
                       )}
                       <div className={`group flex pb-3 ${mine ? "justify-end" : "justify-start"}`}>
