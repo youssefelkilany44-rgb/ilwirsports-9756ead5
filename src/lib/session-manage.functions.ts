@@ -1,0 +1,514 @@
+/**
+ * Host session management — edit / reschedule / cancel / lock / reopen.
+ *
+ * Every meaningful change writes an entry to `session_change_log`, posts a
+ * premium system card in the session chat, and (for medium/high priority)
+ * dispatches in-app + push notifications to joined participants via the
+ * central notify dispatcher.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { enqueueMany } from "@/lib/notify.server";
+
+type Priority = "low" | "medium" | "high";
+type Change = {
+  field: string;
+  prev: string | null;
+  next: string | null;
+  summary: string;
+  priority: Priority;
+};
+
+async function assertHost(supabase: any, userId: string, sessionId: string) {
+  const { data, error } = await supabase
+    .from("sessions")
+    .select(
+      "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_name, venue_address, venue_type, description, min_skill, joins_locked, status",
+    )
+    .eq("id", sessionId)
+    .single();
+  if (error || !data) throw new Error("Session not found");
+  if (data.host_id !== userId) throw new Error("Not the host");
+  return data;
+}
+
+function fmtTime(iso: string | null | undefined) {
+  if (!iso) return "—";
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+function fmtMoney(cents: number, currency: string) {
+  const amt = (cents / 100).toFixed(2);
+  return `${currency} ${amt}`;
+}
+
+async function postSystemMessage(
+  supabase: any,
+  sessionId: string,
+  userId: string,
+  body: string,
+) {
+  await supabase.from("session_chat_messages").insert({
+    session_id: sessionId,
+    user_id: userId,
+    kind: "system",
+    body,
+  });
+}
+
+async function notifyParticipants(
+  supabase: any,
+  sessionId: string,
+  excludeUserId: string,
+  payload: {
+    type: string;
+    title: string;
+    body: string;
+    priority: number;
+    dedupKey: string;
+  },
+) {
+  const { data: parts } = await supabase
+    .from("session_participants")
+    .select("user_id, status")
+    .eq("session_id", sessionId)
+    .in("status", ["joined", "attended", "waitlist"]);
+  const ids = ((parts ?? []) as any[])
+    .map((p) => p.user_id)
+    .filter((u: string) => u && u !== excludeUserId);
+  if (!ids.length) return;
+  await enqueueMany(ids, {
+    category: "session_reminder",
+    type: payload.type,
+    title: payload.title,
+    body: payload.body,
+    link: `/sessions/${sessionId}`,
+    dedupKey: payload.dedupKey,
+    priority: payload.priority,
+    metadata: { session_id: sessionId },
+  });
+}
+
+const PRIORITY_NUMERIC: Record<Priority, number> = {
+  low: 3,
+  medium: 6,
+  high: 9,
+};
+
+// ============================================================================
+// Edit fields — diffs against current session and dispatches accordingly.
+// ============================================================================
+const EditInput = z.object({
+  session_id: z.string().uuid(),
+  patch: z
+    .object({
+      title: z.string().trim().min(3).max(120).optional(),
+      description: z.string().trim().max(2000).nullable().optional(),
+      start_at: z.string().optional(),
+      end_at: z.string().nullable().optional(),
+      venue_name: z.string().trim().max(200).nullable().optional(),
+      venue_address: z.string().trim().max(500).nullable().optional(),
+      venue_type: z.enum(["indoor", "outdoor"]).optional(),
+      capacity: z.number().int().min(2).max(200).optional(),
+      fee_cents: z.number().int().min(0).max(100000).optional(),
+      min_skill: z
+        .enum(["beginner", "intermediate", "advanced", "pro"])
+        .nullable()
+        .optional(),
+    })
+    .refine((p) => Object.keys(p).length > 0, "No fields to update"),
+  player_note: z.string().trim().max(500).optional(),
+});
+
+export const updateSessionFields = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof EditInput>) => EditInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const current = await assertHost(supabase, userId, data.session_id);
+    if (current.status === "cancelled") {
+      throw new Error("This session has been cancelled and can't be edited.");
+    }
+
+    const p: any = data.patch;
+    const changes: Change[] = [];
+
+    // Title
+    if (p.title !== undefined && p.title !== current.title) {
+      changes.push({
+        field: "title",
+        prev: current.title,
+        next: p.title,
+        summary: `Session renamed to "${p.title}".`,
+        priority: "low",
+      });
+    }
+    // Description — silent cosmetic update
+    if (
+      p.description !== undefined &&
+      (p.description ?? "") !== (current.description ?? "")
+    ) {
+      changes.push({
+        field: "description",
+        prev: current.description,
+        next: p.description,
+        summary: "Session description updated.",
+        priority: "low",
+      });
+    }
+    // Time / reschedule
+    if (p.start_at !== undefined && p.start_at !== current.start_at) {
+      const prevDay = new Date(current.start_at).toDateString();
+      const nextDay = new Date(p.start_at).toDateString();
+      const sameDay = prevDay === nextDay;
+      changes.push({
+        field: "start_at",
+        prev: current.start_at,
+        next: p.start_at,
+        summary: sameDay
+          ? `Host updated kickoff time. New start: ${fmtTime(p.start_at)}.`
+          : `Session rescheduled to ${fmtTime(p.start_at)}.`,
+        priority: "high",
+      });
+    }
+    if (
+      p.end_at !== undefined &&
+      (p.end_at ?? null) !== (current.end_at ?? null)
+    ) {
+      changes.push({
+        field: "end_at",
+        prev: current.end_at,
+        next: p.end_at,
+        summary: p.end_at
+          ? `End time updated to ${fmtTime(p.end_at)}.`
+          : "End time cleared.",
+        priority: "low",
+      });
+    }
+    // Venue
+    if (
+      p.venue_name !== undefined &&
+      (p.venue_name ?? "") !== (current.venue_name ?? "")
+    ) {
+      changes.push({
+        field: "venue_name",
+        prev: current.venue_name,
+        next: p.venue_name,
+        summary: p.venue_name
+          ? `Venue updated to ${p.venue_name}.`
+          : "Venue name removed.",
+        priority: "medium",
+      });
+    }
+    if (
+      p.venue_address !== undefined &&
+      (p.venue_address ?? "") !== (current.venue_address ?? "")
+    ) {
+      changes.push({
+        field: "venue_address",
+        prev: current.venue_address,
+        next: p.venue_address,
+        summary: "Venue address updated.",
+        priority: "medium",
+      });
+    }
+    if (p.venue_type !== undefined && p.venue_type !== current.venue_type) {
+      changes.push({
+        field: "venue_type",
+        prev: current.venue_type,
+        next: p.venue_type,
+        summary:
+          p.venue_type === "indoor"
+            ? "Indoor venue confirmed — gameplay continues regardless of rain."
+            : "Switched to outdoor venue. Check the weather before kickoff.",
+        priority: "medium",
+      });
+    }
+    // Capacity
+    if (p.capacity !== undefined && p.capacity !== current.capacity) {
+      const opened = p.capacity > current.capacity;
+      changes.push({
+        field: "capacity",
+        prev: String(current.capacity),
+        next: String(p.capacity),
+        summary: opened
+          ? `More spots opened — capacity now ${p.capacity}.`
+          : `Capacity tightened to ${p.capacity}.`,
+        priority: "medium",
+      });
+    }
+    // Fee
+    if (p.fee_cents !== undefined && p.fee_cents !== current.fee_cents) {
+      changes.push({
+        field: "fee_cents",
+        prev: String(current.fee_cents),
+        next: String(p.fee_cents),
+        summary:
+          p.fee_cents === 0
+            ? "Session is now free to join."
+            : `Session fee updated to ${fmtMoney(p.fee_cents, current.currency)}.`,
+        priority: "medium",
+      });
+    }
+    // Skill
+    if (
+      p.min_skill !== undefined &&
+      (p.min_skill ?? null) !== (current.min_skill ?? null)
+    ) {
+      changes.push({
+        field: "min_skill",
+        prev: current.min_skill,
+        next: p.min_skill,
+        summary: p.min_skill
+          ? `Minimum level set to ${p.min_skill}.`
+          : "Skill level requirement removed.",
+        priority: "low",
+      });
+    }
+
+    // Player note — surfaced as a chat update only
+    if (data.player_note && data.player_note.trim().length) {
+      changes.push({
+        field: "player_note",
+        prev: null,
+        next: data.player_note,
+        summary: data.player_note,
+        priority: "medium",
+      });
+    }
+
+    if (!changes.length) {
+      return { ok: true, changes: 0 };
+    }
+
+    // Build DB patch (only schema columns)
+    const dbPatch: Record<string, unknown> = {};
+    for (const k of [
+      "title",
+      "description",
+      "start_at",
+      "end_at",
+      "venue_name",
+      "venue_address",
+      "venue_type",
+      "capacity",
+      "fee_cents",
+      "min_skill",
+    ] as const) {
+      if ((p as any)[k] !== undefined) dbPatch[k] = (p as any)[k];
+    }
+    if (Object.keys(dbPatch).length) {
+      const { error } = await supabase
+        .from("sessions")
+        .update(dbPatch)
+        .eq("id", data.session_id);
+      if (error) throw new Error(error.message);
+    }
+
+    // Highest priority drives notification + chat surfacing
+    const maxPriority: Priority = changes.some((c) => c.priority === "high")
+      ? "high"
+      : changes.some((c) => c.priority === "medium")
+        ? "medium"
+        : "low";
+
+    // Compose a single combined system message
+    const summaryLines = changes.map((c) => `• ${c.summary}`).join("\n");
+    const heading =
+      maxPriority === "high"
+        ? "SESSION UPDATED"
+        : maxPriority === "medium"
+          ? "Session details updated"
+          : "Note from host";
+    await postSystemMessage(
+      supabase,
+      data.session_id,
+      userId,
+      `${heading}\n${summaryLines}`,
+    );
+
+    // Append to change log
+    const logRows = changes.map((c) => ({
+      session_id: data.session_id,
+      actor_id: userId,
+      field: c.field,
+      prev_value: c.prev,
+      new_value: c.next,
+      summary: c.summary,
+      priority: c.priority,
+    }));
+    await supabase.from("session_change_log").insert(logRows);
+
+    // Notifications — only for medium/high
+    if (maxPriority !== "low") {
+      const headline =
+        changes.find((c) => c.priority === maxPriority)?.summary ??
+        "Session details were updated.";
+      await notifyParticipants(supabase, data.session_id, userId, {
+        type:
+          maxPriority === "high"
+            ? "session_rescheduled"
+            : "session_updated",
+        title: `${current.title} updated`,
+        body: headline,
+        priority: PRIORITY_NUMERIC[maxPriority],
+        dedupKey: `session-update:${data.session_id}:${Date.now().toString(36)}`,
+      });
+    }
+
+    return { ok: true, changes: changes.length, priority: maxPriority };
+  });
+
+// ============================================================================
+// Cancel session — high priority broadcast + freeze chat.
+// ============================================================================
+const CancelInput = z.object({
+  session_id: z.string().uuid(),
+  reason: z.enum(["host", "weather", "venue", "other"]).default("host"),
+  note: z.string().trim().max(280).optional(),
+});
+
+export const cancelSessionWithBroadcast = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof CancelInput>) => CancelInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const current = await assertHost(supabase, userId, data.session_id);
+    if (current.status === "cancelled") {
+      return { ok: true, alreadyCancelled: true };
+    }
+
+    const { error } = await supabase
+      .from("sessions")
+      .update({
+        status: "cancelled",
+        chat_read_only: true,
+        chat_locked_at: new Date().toISOString(),
+      })
+      .eq("id", data.session_id);
+    if (error) throw new Error(error.message);
+
+    const reasonCopy =
+      data.reason === "weather"
+        ? "Weather conditions may affect safety tonight."
+        : data.reason === "venue"
+          ? "Venue is no longer available."
+          : data.note?.trim()
+            ? data.note.trim()
+            : "Thank you for your understanding.";
+
+    const body = `SESSION CANCELLED\n${current.title} has been cancelled by the host.\n${reasonCopy}`;
+    await postSystemMessage(supabase, data.session_id, userId, body);
+
+    await supabase.from("session_change_log").insert({
+      session_id: data.session_id,
+      actor_id: userId,
+      field: "status",
+      prev_value: current.status,
+      new_value: "cancelled",
+      summary: `Session cancelled (${data.reason}).`,
+      priority: "high",
+    });
+
+    await notifyParticipants(supabase, data.session_id, userId, {
+      type: "session_cancelled",
+      title: `${current.title} cancelled`,
+      body: reasonCopy,
+      priority: 9,
+      dedupKey: `session-cancel:${data.session_id}`,
+    });
+
+    return { ok: true };
+  });
+
+// ============================================================================
+// Lock / reopen joins
+// ============================================================================
+const LockInput = z.object({
+  session_id: z.string().uuid(),
+  locked: z.boolean(),
+});
+
+export const toggleSessionJoinLock = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof LockInput>) => LockInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const current = await assertHost(supabase, userId, data.session_id);
+    if (current.joins_locked === data.locked) {
+      return { ok: true, unchanged: true };
+    }
+    const { error } = await supabase
+      .from("sessions")
+      .update({ joins_locked: data.locked })
+      .eq("id", data.session_id);
+    if (error) throw new Error(error.message);
+
+    const summary = data.locked
+      ? "Joins are now closed. Squad finalized."
+      : "New spots just opened.";
+    const heading = data.locked ? "SQUAD LOCKED" : "JOINS REOPENED";
+    await postSystemMessage(
+      supabase,
+      data.session_id,
+      userId,
+      `${heading}\n${summary}`,
+    );
+
+    await supabase.from("session_change_log").insert({
+      session_id: data.session_id,
+      actor_id: userId,
+      field: "joins_locked",
+      prev_value: String(current.joins_locked),
+      new_value: String(data.locked),
+      summary,
+      priority: "medium",
+    });
+
+    await notifyParticipants(supabase, data.session_id, userId, {
+      type: data.locked ? "session_locked" : "session_reopened",
+      title: `${current.title}`,
+      body: summary,
+      priority: 6,
+      dedupKey: `session-lock:${data.session_id}:${data.locked ? "lock" : "open"}`,
+    });
+
+    return { ok: true };
+  });
+
+// ============================================================================
+// Read change history (host or participant)
+// ============================================================================
+export const getSessionChangeHistory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; limit?: number }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        limit: z.number().int().min(1).max(50).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { data: rows, error } = await supabase
+      .from("session_change_log")
+      .select("id, field, summary, priority, created_at, actor_id")
+      .eq("session_id", data.session_id)
+      .order("created_at", { ascending: false })
+      .limit(data.limit ?? 20);
+    if (error) throw new Error(error.message);
+    return { entries: rows ?? [] };
+  });

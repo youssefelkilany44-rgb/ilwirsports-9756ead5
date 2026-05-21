@@ -49,7 +49,9 @@ import { AccessChip } from "@/components/sessions/AccessChip";
 import { SessionChips, SessionChipsGrouped, toSessionChipInput } from "@/components/sessions/SessionChips";
 import { WeatherCompanion } from "@/components/sessions/WeatherCompanion";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
+import { ManageSessionSheet } from "@/components/sessions/ManageSessionSheet";
 import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
+import { Settings2 } from "lucide-react";
 import {
   evaluateSessionAccess,
   getJoinStateCopy,
@@ -161,6 +163,7 @@ function SessionDetailPageInner() {
   const [hostOpsNavigating, setHostOpsNavigating] = useState(false);
   const [hostOpsError, setHostOpsError] = useState<string | null>(null);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
   const [joinedScene, setJoinedScene] = useState<"joined-free" | "waitlist" | null>(null);
   const [paymentHighlight, setPaymentHighlight] = useState(false);
   const paymentSectionRef = useRef<HTMLElement | null>(null);
@@ -933,6 +936,27 @@ function SessionDetailPageInner() {
       {/* Host quick-actions: scanner + payments console */}
       {isHost && (
         <section className="mt-6 grid grid-cols-2 gap-3 px-5">
+          <button
+            type="button"
+            onClick={() => setManageOpen(true)}
+            className="col-span-2 flex w-full items-center gap-3 rounded-2xl border border-emerald-core/40 bg-gradient-onyx p-4 text-left transition hover:border-emerald-core active:scale-[0.99]"
+          >
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-core/15 text-emerald-glow">
+              <Settings2 className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+                Manage session
+              </p>
+              <p className="mt-0.5 font-display text-sm font-bold text-pearl">
+                Edit, reschedule, lock or cancel
+              </p>
+              <p className="mt-1 text-[11px] text-mist">
+                Squad gets calm, batched updates — no spam.
+              </p>
+            </div>
+            <ArrowRight className="h-4 w-4 shrink-0 text-emerald-glow" />
+          </button>
           <Link
             to="/sessions/$sessionId/host"
             params={{ sessionId }}
@@ -1015,6 +1039,29 @@ function SessionDetailPageInner() {
             </Link>
           )}
         </section>
+      )}
+
+      {isHost && s && (
+        <ManageSessionSheet
+          open={manageOpen}
+          onClose={() => setManageOpen(false)}
+          session={{
+            id: s.id,
+            title: s.title,
+            description: s.description ?? null,
+            start_at: s.start_at,
+            end_at: s.end_at ?? null,
+            venue_name: s.venue_name ?? null,
+            venue_address: s.venue_address ?? null,
+            venue_type: s.venue_type ?? "outdoor",
+            capacity: s.capacity ?? 0,
+            fee_cents: s.fee_cents ?? 0,
+            currency: s.currency ?? "MYR",
+            min_skill: s.min_skill ?? null,
+            joins_locked: (s as any).joins_locked ?? false,
+            status: s.status ?? "scheduled",
+          }}
+        />
       )}
 
       {isHost && (
