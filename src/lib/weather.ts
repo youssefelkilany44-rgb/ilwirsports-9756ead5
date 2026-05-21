@@ -202,11 +202,16 @@ export function toneAccent(tone: RainTone): {
 /* -------------------------------------------------------------------------- */
 
 export type AqiBand = "good" | "fair" | "moderate" | "poor" | "very_poor";
+export type AqiScale = "eu" | "us";
 
 export type VenueAirQuality = {
   /** European AQI (0–100+ scale). Higher = worse. */
   aqi: number | null;
+  /** US AQI (0–500 scale). Higher = worse. May be null if upstream omitted. */
+  usAqi: number | null;
   band: AqiBand;
+  /** US-scale band, derived independently from US AQI cutoffs. */
+  usBand: AqiBand;
   forecastFor: string;
 };
 
@@ -217,6 +222,16 @@ export function deriveAqiBand(aqi: number | null): AqiBand {
   if (aqi <= 40) return "fair";
   if (aqi <= 60) return "moderate";
   if (aqi <= 80) return "poor";
+  return "very_poor";
+}
+
+/** US AQI banding — EPA breakpoints, collapsed to our 5-band scale. */
+export function deriveUsAqiBand(aqi: number | null): AqiBand {
+  if (aqi == null) return "good";
+  if (aqi <= 50) return "good";
+  if (aqi <= 100) return "fair";
+  if (aqi <= 150) return "moderate";
+  if (aqi <= 200) return "poor";
   return "very_poor";
 }
 
@@ -236,8 +251,17 @@ export function aqiLabel(band: AqiBand): string {
   }
 }
 
+/** Resolve the active band + numeric value for a chosen scale. */
+export function pickAqi(
+  air: VenueAirQuality,
+  scale: AqiScale,
+): { value: number | null; band: AqiBand } {
+  if (scale === "us") return { value: air.usAqi, band: air.usBand };
+  return { value: air.aqi, band: air.band };
+}
+
 const OPEN_METEO_AQI =
-  "https://air-quality-api.open-meteo.com/v1/air-quality?hourly=european_aqi&forecast_days=3&timezone=auto";
+  "https://air-quality-api.open-meteo.com/v1/air-quality?hourly=european_aqi,us_aqi&forecast_days=3&timezone=auto";
 
 export async function fetchVenueAirQuality({
   lat,
@@ -261,7 +285,11 @@ export async function fetchVenueAirQuality({
   }
   if (!res.ok) return null;
   const json = (await res.json()) as {
-    hourly?: { time?: string[]; european_aqi?: (number | null)[] };
+    hourly?: {
+      time?: string[];
+      european_aqi?: (number | null)[];
+      us_aqi?: (number | null)[];
+    };
   };
   const h = json.hourly;
   if (!h?.time?.length) return null;
@@ -280,12 +308,16 @@ export async function fetchVenueAirQuality({
   if (bestDelta > 24 * 60 * 60 * 1000) return null;
 
   const aqi = h.european_aqi?.[bestIdx] ?? null;
+  const usAqi = h.us_aqi?.[bestIdx] ?? null;
   return {
     aqi,
+    usAqi,
     band: deriveAqiBand(aqi),
+    usBand: deriveUsAqiBand(usAqi),
     forecastFor: h.time[bestIdx]!,
   };
 }
+
 
 /** Calm, athlete-tone advisory when AQI is unhealthy. Returns null when air is fine. */
 export function getAirQualityCopy(band: AqiBand): string | null {
