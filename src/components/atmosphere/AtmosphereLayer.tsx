@@ -53,18 +53,21 @@ export function AtmosphereLayer() {
       ? "color-mix(in oklab, var(--gold-soft) 24%, transparent)"
       : "color-mix(in oklab, var(--emerald-deep) 28%, transparent)";
 
-  // Reduced-motion (user pref OR active scroll): render a calm static gradient only.
-  if (reduced || isScrolling) {
-    return (
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 -z-[5]"
-        style={{
-          background: `radial-gradient(60% 40% at 20% 10%, ${accentA}, transparent 70%), radial-gradient(50% 35% at 85% 90%, ${accentB}, transparent 70%)`,
-        }}
-      />
-    );
-  }
+  // Static-premium: always render the calm gradient only. No drifting motes,
+  // no animated halos, no light beams. (Used to branch on reduced-motion /
+  // scroll; that branch is now the only branch — animation has been removed
+  // globally per the ILWIR motion policy.)
+  void reduced; void isScrolling; void intensity;
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-[5]"
+      style={{
+        background: `radial-gradient(60% 40% at 20% 10%, ${accentA}, transparent 70%), radial-gradient(50% 35% at 85% 90%, ${accentB}, transparent 70%)`,
+      }}
+    />
+  );
+
 
   // Mote count scales with intensity.
   const moteCount = [4, 6, 9, 12][intensity];
