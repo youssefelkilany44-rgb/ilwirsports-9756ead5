@@ -1365,7 +1365,7 @@ function ChatPage() {
                     "linear-gradient(to top, color-mix(in oklab, var(--background) 85%, transparent), transparent)",
                 }}
               />
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-onyx/75 px-4 py-3 text-center text-[11px] font-bold uppercase tracking-[0.22em] text-mist shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-onyx/90 px-4 py-3 text-center text-[11px] font-bold uppercase tracking-[0.22em] text-mist shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] backdrop-blur-md">
                 <Lock className="h-3.5 w-3.5" />
                 Chat closed — read-only history
               </div>
