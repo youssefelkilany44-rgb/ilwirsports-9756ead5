@@ -981,13 +981,15 @@ function ChatPage() {
             <div key={i} className={cn("flex", r.mine ? "justify-end" : "justify-start")}>
               <div
                 className={cn(
-                  "h-9 rounded-2xl animate-pulse",
+                  "relative h-9 overflow-hidden rounded-2xl",
                   r.mine
                     ? "bg-gradient-to-r from-[var(--emerald-core)]/30 to-[var(--emerald-glow)]/20"
                     : "bg-white/[0.06]",
                 )}
                 style={{ width: r.w }}
-              />
+              >
+                <Shimmer />
+              </div>
             </div>
           ))}
         </div>
