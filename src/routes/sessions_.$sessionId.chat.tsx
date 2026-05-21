@@ -137,6 +137,8 @@ function ChatPage() {
   const [reads, setReads] = useState<Record<string, string>>({});
   const [typingUsers, setTypingUsers] = useState<Record<string, { name: string; until: number }>>({});
   const [mounted, setMounted] = useState(false);
+  const [initialReadAt, setInitialReadAt] = useState<string | null>(null);
+  const firstUnreadScrolledRef = useRef(false);
   useEffect(() => { setMounted(true); }, []);
   const [, force] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
