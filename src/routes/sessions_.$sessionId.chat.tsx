@@ -909,7 +909,7 @@ function ChatPage() {
                 exit={{ opacity: 0, height: 0 }}
                 className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--emerald-core)]/10 px-2.5 py-1 text-[10px] text-[var(--emerald-glow)]"
               >
-                <Radio className="h-3 w-3 animate-pulse" />
+                <Radio className="h-3 w-3" />
                 {typingNow.slice(0, 2).join(", ")}
                 {typingNow.length > 2 ? ` +${typingNow.length - 2}` : ""} typing…
               </motion.div>
