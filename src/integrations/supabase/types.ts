@@ -3094,6 +3094,36 @@ export type Database = {
           },
         ]
       }
+      session_dm_reads: {
+        Row: {
+          created_at: string
+          id: string
+          last_read_at: string
+          peer_user_id: string
+          reader_user_id: string
+          session_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          last_read_at?: string
+          peer_user_id: string
+          reader_user_id: string
+          session_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_read_at?: string
+          peer_user_id?: string
+          reader_user_id?: string
+          session_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       session_email_dispatches: {
         Row: {
           created_at: string
