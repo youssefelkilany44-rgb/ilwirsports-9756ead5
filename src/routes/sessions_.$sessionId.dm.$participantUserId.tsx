@@ -154,7 +154,19 @@ function DmThreadPage() {
   useEffect(() => {
     if (!allowed || !meId || !peerId) return;
 
-    const markRead = () => {
+    const markRead = async () => {
+      // Snapshot my prior last_read_at BEFORE overwriting it, so we can
+      // anchor the "unread divider" on first paint.
+      if (!firstUnreadScrolledRef.current && initialReadAt === null) {
+        const { data: prior } = await supabase
+          .from("session_dm_reads")
+          .select("last_read_at")
+          .eq("session_id", sessionId)
+          .eq("reader_user_id", meId)
+          .eq("peer_user_id", peerId)
+          .maybeSingle();
+        setInitialReadAt(prior?.last_read_at ?? "");
+      }
       void supabase
         .from("session_dm_reads")
         .upsert(
@@ -167,7 +179,7 @@ function DmThreadPage() {
           { onConflict: "session_id,reader_user_id,peer_user_id" },
         );
     };
-    markRead();
+    void markRead();
 
     // Initial peer read marker
     void supabase
