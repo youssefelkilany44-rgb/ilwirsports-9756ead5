@@ -17,6 +17,7 @@ import {
   MessageCircle,
   Clock,
   ShieldCheck,
+  ShieldQuestion,
   LayoutDashboard,
   ArrowRight,
 } from "lucide-react";
