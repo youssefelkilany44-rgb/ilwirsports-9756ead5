@@ -3,7 +3,7 @@ import { Home, Calendar, MessageCircle, Shield, BookOpen, ShoppingBag, User } fr
 import { motion, LayoutGroup } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { markTabSwitchStart } from "@/lib/perf";
-import { transitions, tapStrong } from "@/lib/motion";
+import { transitions, tap } from "@/lib/motion";
 import { useFeatureFlags, type FeatureKey } from "@/lib/feature-flags";
 import { navLog } from "@/lib/nav-log";
 
