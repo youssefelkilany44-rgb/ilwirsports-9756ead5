@@ -2918,6 +2918,50 @@ export type Database = {
           },
         ]
       }
+      session_change_log: {
+        Row: {
+          actor_id: string
+          created_at: string
+          field: string
+          id: string
+          new_value: string | null
+          prev_value: string | null
+          priority: string
+          session_id: string
+          summary: string
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          field: string
+          id?: string
+          new_value?: string | null
+          prev_value?: string | null
+          priority?: string
+          session_id: string
+          summary: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          field?: string
+          id?: string
+          new_value?: string | null
+          prev_value?: string | null
+          priority?: string
+          session_id?: string
+          summary?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_change_log_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_chat_messages: {
         Row: {
           body: string | null
@@ -3600,6 +3644,7 @@ export type Database = {
           host_id: string
           id: string
           include_host: boolean
+          joins_locked: boolean
           lat: number | null
           lng: number | null
           min_games_per_team: number | null
@@ -3647,6 +3692,7 @@ export type Database = {
           host_id: string
           id?: string
           include_host?: boolean
+          joins_locked?: boolean
           lat?: number | null
           lng?: number | null
           min_games_per_team?: number | null
@@ -3694,6 +3740,7 @@ export type Database = {
           host_id?: string
           id?: string
           include_host?: boolean
+          joins_locked?: boolean
           lat?: number | null
           lng?: number | null
           min_games_per_team?: number | null
