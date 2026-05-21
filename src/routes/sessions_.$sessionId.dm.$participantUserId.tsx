@@ -38,6 +38,8 @@ function DmThreadPage() {
   const [sending, setSending] = useState(false);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
 
   const isHost = !!meId && !!hostId && meId === hostId;
   const isParticipant = !!meId && meId === participantUserId;
