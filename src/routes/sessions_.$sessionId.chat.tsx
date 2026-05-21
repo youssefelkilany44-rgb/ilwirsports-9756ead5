@@ -512,12 +512,29 @@ function ChatPage() {
       // Treat cached messages as the baseline so reopening the chat (or an
       // immediate refetch that replays the same rows) doesn't inflate unread.
       seedSeen(seenIdsRef.current, messages);
-      setUnreadCount(0);
-      // Snap to the last virtualized row. Run twice across rAFs so dynamic
-      // row measurements (images, multi-line text) settle before we lock in
-      // the bottom position.
+
+      // Compute first-unread inline (avoid relying on memo timing).
+      let firstUnread = -1;
+      if (initialReadAt !== null && meId) {
+        const readMs = initialReadAt ? new Date(initialReadAt).getTime() : 0;
+        for (let i = 0; i < messages.length; i++) {
+          if (messages[i].user_id === meId) continue;
+          if (new Date(messages[i].created_at).getTime() > readMs) {
+            firstUnread = i;
+            break;
+          }
+        }
+      }
+      const targetIdx =
+        firstUnread >= 0 && !firstUnreadScrolledRef.current
+          ? firstUnread
+          : messages.length - 1;
+      const align: "center" | "end" =
+        firstUnread >= 0 && !firstUnreadScrolledRef.current ? "center" : "end";
+      if (firstUnread >= 0) firstUnreadScrolledRef.current = true;
+      if (firstUnread < 0) setUnreadCount(0);
       const snap = () =>
-        rowVirtualizer.scrollToIndex(messages.length - 1, { align: "end", behavior: "auto" });
+        rowVirtualizer.scrollToIndex(targetIdx, { align, behavior: "auto" });
       requestAnimationFrame(() => {
         snap();
         requestAnimationFrame(() => {
