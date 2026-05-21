@@ -320,6 +320,9 @@ function ChatPage() {
         const m: Record<string, string> = {};
         for (const r of rd ?? []) m[r.user_id] = r.last_read_at;
         setReads(m);
+        // Snapshot my prior last_read_at BEFORE overwriting, so we can
+        // anchor an unread-divider on first paint.
+        setInitialReadAt(m[uid] ?? "");
       }
 
       // Mark read now (skip when chat is read-only history — nothing new to read)
