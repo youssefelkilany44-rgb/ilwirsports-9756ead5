@@ -196,6 +196,14 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
     push({ key: "access:open", label: "Open", group: "access", tone: "emerald", icon: Unlock });
   }
 
+  // 2b. VENUE ENVIRONMENT — indoor/outdoor chip.
+  if (input.venue_type === "indoor") {
+    push({ key: "venue:indoor", label: "Indoor", group: "access", tone: "emerald", icon: Home });
+  } else if (input.venue_type === "outdoor") {
+    push({ key: "venue:outdoor", label: "Outdoor", group: "access", tone: "sky", icon: CloudSun });
+  }
+
+
 
   // 3. PAYMENT
   const cents = input.fee_cents ?? 0;
