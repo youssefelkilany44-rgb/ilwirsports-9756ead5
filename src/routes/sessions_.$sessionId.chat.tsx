@@ -580,6 +580,18 @@ function ChatPage() {
     return null;
   }, [messages, meId]);
 
+  // First unread index (from someone else, after my prior last_read_at).
+  const firstUnreadIdx = useMemo(() => {
+    if (initialReadAt === null || !meId) return -1;
+    const readMs = initialReadAt ? new Date(initialReadAt).getTime() : 0;
+    for (let i = 0; i < messages.length; i++) {
+      const m = messages[i];
+      if (m.user_id === meId) continue;
+      if (new Date(m.created_at).getTime() > readMs) return i;
+    }
+    return -1;
+  }, [messages, initialReadAt, meId]);
+
   const readersByMsg = useMemo(() => {
     if (!meId) return new Map<string, Profile[]>();
     const out = new Map<string, Profile[]>();
