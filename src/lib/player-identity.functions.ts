@@ -1,0 +1,147 @@
+/**
+ * Quick player identity — lightweight server fn returning the data
+ * needed by the PlayerQuickSheet (avatar, name, sport badges, mutual
+ * context). Cached 5min on the client.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const Input = z.object({ userId: z.string().uuid() });
+
+export type PlayerQuickProfile = {
+  id: string;
+  display_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  member_since: string;
+  city: string | null;
+  sports: Array<{ id: string; name: string; skill_level: string; positions: string[] | null }>;
+  clubs: Array<{ id: string; name: string; avatar_url: string | null }>;
+  mutual: {
+    sessions_together: number;
+    shared_clubs: Array<{ id: string; name: string }>;
+    is_self: boolean;
+  };
+  stats: {
+    sessions_joined: number;
+    sessions_hosted: number;
+  };
+};
+
+export const getPlayerQuickProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof Input>) => Input.parse(d))
+  .handler(async ({ data, context }): Promise<PlayerQuickProfile> => {
+    const { supabase, userId: viewerId } = context as any;
+    const targetId = data.userId;
+    const isSelf = targetId === viewerId;
+
+    const [profileRes, privateRes, sportsRes, clubsRes, joinedRes, hostedRes] =
+      await Promise.all([
+        supabase
+          .from("profiles")
+          .select("id, display_name, username, avatar_url, bio, created_at")
+          .eq("id", targetId)
+          .maybeSingle(),
+        // profiles_private might be RLS-blocked for other users — silently skip
+        supabase
+          .from("profiles_private")
+          .select("preferred_city, location")
+          .eq("id", targetId)
+          .maybeSingle(),
+        supabase
+          .from("user_sports")
+          .select("sport_id, skill_level, positions, sports(id, name)")
+          .eq("user_id", targetId),
+        supabase
+          .from("club_members")
+          .select("club_id, clubs(id, name, avatar_url)")
+          .eq("user_id", targetId)
+          .limit(8),
+        supabase
+          .from("session_participants")
+          .select("session_id", { count: "exact", head: true })
+          .eq("user_id", targetId)
+          .eq("status", "joined"),
+        supabase
+          .from("sessions")
+          .select("id", { count: "exact", head: true })
+          .eq("host_id", targetId),
+      ]);
+
+    if (!profileRes.data) {
+      throw new Error("Profile not found");
+    }
+    const profile = profileRes.data as any;
+    const priv = (privateRes.data ?? null) as any;
+
+    // Mutual sessions: count sessions the viewer also participates in
+    let sessionsTogether = 0;
+    let sharedClubs: Array<{ id: string; name: string }> = [];
+    if (!isSelf) {
+      const { data: targetSessions } = await supabase
+        .from("session_participants")
+        .select("session_id")
+        .eq("user_id", targetId)
+        .limit(500);
+      const targetSessionIds = (targetSessions ?? []).map((r: any) => r.session_id);
+      if (targetSessionIds.length) {
+        const { count } = await supabase
+          .from("session_participants")
+          .select("session_id", { count: "exact", head: true })
+          .eq("user_id", viewerId)
+          .in("session_id", targetSessionIds);
+        sessionsTogether = count ?? 0;
+      }
+
+      const targetClubIds = (clubsRes.data ?? []).map((r: any) => r.club_id);
+      if (targetClubIds.length) {
+        const { data: viewerInClubs } = await supabase
+          .from("club_members")
+          .select("club_id, clubs(id, name)")
+          .eq("user_id", viewerId)
+          .in("club_id", targetClubIds);
+        sharedClubs = (viewerInClubs ?? [])
+          .map((r: any) => r.clubs)
+          .filter(Boolean)
+          .map((c: any) => ({ id: c.id, name: c.name }));
+      }
+    }
+
+    const sports = (sportsRes.data ?? [])
+      .map((r: any) => ({
+        id: r.sports?.id ?? r.sport_id,
+        name: r.sports?.name ?? "Sport",
+        skill_level: r.skill_level ?? "beginner",
+        positions: r.positions ?? null,
+      }))
+      .filter((s: any) => !!s.id);
+
+    const clubs = (clubsRes.data ?? [])
+      .map((r: any) => r.clubs)
+      .filter(Boolean)
+      .map((c: any) => ({ id: c.id, name: c.name, avatar_url: c.avatar_url ?? null }));
+
+    return {
+      id: profile.id,
+      display_name: profile.display_name,
+      username: profile.username,
+      avatar_url: profile.avatar_url,
+      bio: profile.bio,
+      member_since: profile.created_at,
+      city: priv?.preferred_city ?? priv?.location ?? null,
+      sports,
+      clubs,
+      mutual: {
+        sessions_together: sessionsTogether,
+        shared_clubs: sharedClubs,
+        is_self: isSelf,
+      },
+      stats: {
+        sessions_joined: joinedRes.count ?? 0,
+        sessions_hosted: hostedRes.count ?? 0,
+      },
+    };
+  });

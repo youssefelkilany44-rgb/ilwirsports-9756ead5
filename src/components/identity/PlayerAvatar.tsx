@@ -1,0 +1,103 @@
+/**
+ * PlayerAvatar — universal clickable avatar.
+ *
+ * - Renders avatar_url via SmartImage (caching + Supabase render transforms)
+ * - Falls back to initials
+ * - Tap opens the global PlayerQuickSheet
+ * - Keyboard accessible (Enter / Space)
+ */
+import { memo } from "react";
+import { SmartImage } from "@/components/SmartImage";
+import { cn } from "@/lib/utils";
+import { useOpenPlayer } from "./PlayerIdentityProvider";
+
+type Props = {
+  userId: string | null | undefined;
+  avatarUrl?: string | null;
+  displayName?: string | null;
+  size?: number;
+  className?: string;
+  ringClassName?: string;
+  /** Disable click-to-open (rare — e.g. system messages). */
+  noOpen?: boolean;
+  /** Optional badge slot (host crown, online dot, etc). */
+  badge?: React.ReactNode;
+};
+
+function PlayerAvatarInner({
+  userId,
+  avatarUrl,
+  displayName,
+  size = 32,
+  className,
+  ringClassName,
+  noOpen,
+  badge,
+}: Props) {
+  const openPlayer = useOpenPlayer();
+  const initial = (displayName?.[0] ?? "?").toUpperCase();
+  const clickable = !!userId && !noOpen;
+
+  const handleOpen = (e: React.SyntheticEvent) => {
+    if (!clickable) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openPlayer(userId!);
+  };
+
+  const inner = (
+    <>
+      {avatarUrl ? (
+        <SmartImage
+          src={avatarUrl}
+          alt={displayName ?? ""}
+          width={size * 2}
+          height={size * 2}
+          quality={70}
+          loading="lazy"
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <span
+          className="select-none font-display font-bold text-emerald-glow"
+          style={{ fontSize: Math.max(10, Math.round(size * 0.42)) }}
+        >
+          {initial}
+        </span>
+      )}
+      {badge}
+    </>
+  );
+
+  const base = cn(
+    "relative grid place-items-center overflow-hidden rounded-full bg-emerald-core/15",
+    ringClassName ?? "ring-1 ring-white/10",
+    clickable && "cursor-pointer transition-transform active:scale-95",
+    className,
+  );
+
+  if (!clickable) {
+    return (
+      <span className={base} style={{ width: size, height: size }}>
+        {inner}
+      </span>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleOpen}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") handleOpen(e);
+      }}
+      aria-label={`Open profile of ${displayName ?? "player"}`}
+      className={base}
+      style={{ width: size, height: size }}
+    >
+      {inner}
+    </button>
+  );
+}
+
+export const PlayerAvatar = memo(PlayerAvatarInner);

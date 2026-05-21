@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { motion, AnimatePresence } from "framer-motion";
 import { SmartImage } from "@/components/SmartImage";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import {
   ArrowLeft,
   Send,
@@ -959,33 +960,24 @@ function ChatPage() {
                   className="relative flex shrink-0 flex-col items-center gap-0.5"
                   title={p.display_name ?? "Player"}
                 >
-                  <div
-                    className={cn(
-                      "relative grid h-7 w-7 place-items-center overflow-hidden rounded-full text-[10px] font-bold",
+                  <PlayerAvatar
+                    userId={p.user_id}
+                    avatarUrl={p.avatar_url}
+                    displayName={p.display_name}
+                    size={28}
+                    ringClassName={
                       p.isHost
-                        ? "ring-2 ring-[var(--gold)]/70 bg-[var(--gold)]/15 text-[var(--gold)]"
-                        : "ring-1 ring-white/10 bg-emerald-core/20 text-emerald-glow",
-                    )}
-                  >
-                    {p.avatar_url ? (
-                      <SmartImage
-                        src={p.avatar_url}
-                        alt=""
-                        width={28}
-                        height={28}
-                        quality={70}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      (p.display_name?.[0] ?? "?").toUpperCase()
-                    )}
-                    {p.isHost && (
-                      <span className="absolute -bottom-0.5 -right-0.5 grid h-3 w-3 place-items-center rounded-full bg-[var(--gold)] text-[7px] text-onyx ring-1 ring-background">
-                        <Crown className="h-2 w-2" />
-                      </span>
-                    )}
-                  </div>
+                        ? "ring-2 ring-[var(--gold)]/70 bg-[var(--gold)]/15"
+                        : "ring-1 ring-white/10 bg-emerald-core/20"
+                    }
+                    badge={
+                      p.isHost ? (
+                        <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 grid h-3 w-3 place-items-center rounded-full bg-[var(--gold)] text-[7px] text-onyx ring-1 ring-background">
+                          <Crown className="h-2 w-2" />
+                        </span>
+                      ) : null
+                    }
+                  />
                 </div>
               ))}
               {participantList.length > participantsVisible && (
@@ -1228,21 +1220,13 @@ function ChatPage() {
                         className={`flex max-w-[80%] gap-2 ${mine ? "flex-row-reverse" : ""}`}
                       >
                         {!mine && (
-                          <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/20 text-[11px] font-bold text-emerald-glow">
-                            {m.profiles?.avatar_url ? (
-                              <SmartImage
-                                src={m.profiles.avatar_url}
-                                alt=""
-                                width={32}
-                                height={32}
-                                quality={70}
-                                loading="lazy"
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              (m.profiles?.display_name?.[0]?.toUpperCase() ?? "?")
-                            )}
-                          </div>
+                          <PlayerAvatar
+                            userId={m.user_id}
+                            avatarUrl={m.profiles?.avatar_url ?? null}
+                            displayName={m.profiles?.display_name ?? null}
+                            size={32}
+                            ringClassName="ring-1 ring-white/10 bg-emerald-core/20"
+                          />
                         )}
                         <div className="relative">
                           {!mine && showHeader && (

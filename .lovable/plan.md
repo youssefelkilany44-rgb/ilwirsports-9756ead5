@@ -1,79 +1,83 @@
-## Premium weather-aware sports intelligence
+## ILWIR Connected Player Identity — Phased Plan
 
-A connected set of changes that adds venue environment awareness (indoor/outdoor) and a calm, athlete-tone weather companion to the session lifecycle.
+This is a large multi-surface system. I'll ship it in phases so each lands production-ready instead of partially wired everywhere.
 
-### 1. Data model
+---
 
-Migration on `public.sessions`:
+### Phase 1 — Universal Clickable Identity + Quick Profile Sheet (THIS TURN)
 
-- Add `venue_type text not null default 'outdoor'` with `CHECK (venue_type in ('indoor','outdoor'))`.
-- Backfill heuristically: existing rows stay `outdoor` (safer default — players still get alerts).
-- Index not needed (low-cardinality, queried with session row).
+Foundation that fixes the biggest pain (avatars not opening anything) and unlocks every later phase.
 
-No new tables. Weather data is fetched on demand (Open-Meteo, no API key) and cached in memory + React Query staleTime.
+**Build:**
+1. `src/components/identity/PlayerIdentityProvider.tsx` — small context + `useOpenPlayer(userId)` hook that opens a global `PlayerQuickSheet`.
+2. `src/components/identity/PlayerQuickSheet.tsx` — premium bottom sheet (mobile) / centered modal (desktop) with:
+   - Avatar, name, @handle, sport badges, level, attendance %, city, "Member since"
+   - Mutual context row: sessions together, shared clubs
+   - Quick actions: View full profile · Message · Invite to session · Add friend (stubbed if not yet wired) · Report
+   - Online/active-today subtle dot
+3. `src/components/identity/PlayerAvatar.tsx` — drop-in `<PlayerAvatar userId size />` that:
+   - Loads avatar with caching + signed URL fallback
+   - Renders initials fallback
+   - Tap → opens `PlayerQuickSheet`
+   - Keyboard accessible
+4. `src/lib/player-identity.functions.ts` — single `getPlayerQuickProfile({ userId, viewerId })` server fn returning identity + mutual context (sessions, clubs, friend status if table exists) with 5-minute cache.
+5. Mount `<PlayerIdentityProvider>` in `__root.tsx` once.
+6. Replace raw avatar `<img>`/`<Avatar>` usages in **chat surfaces only** this turn:
+   - `sessions_.$sessionId.chat.tsx`
+   - `sessions_.$sessionId.dm.$participantUserId.tsx`
+   - `clubs_.$clubId.room.tsx` (if present)
+   - Session detail host/participant chips
+   Other surfaces (clubs list, search rows, leaderboards) come in Phase 3.
+7. Fix avatar display bug: centralize URL resolution in `PlayerAvatar` using existing `imgProps()` (Supabase render transforms + WebP) so host avatars finally render reliably.
 
-### 2. Session creation (`sessions.new.tsx`)
+**Why this first:** every other phase (friend system, search, full profile) hangs off "tap a player → see them". Without it, the rest is invisible.
 
-- New required **Venue Environment** segmented control: **Indoor / Outdoor**, placed right under the Venue inputs.
-- Adds `venue_type` to form state, validates non-null, sends in insert.
-- Live host guidance line under the control:
-  - Indoor → "Protected from rain and weather interruptions."
-  - Outdoor → "Players may receive weather safety updates near session time."
+---
 
-### 3. Weather companion (new module)
+### Phase 2 — Friend / Follow Graph + Realtime Presence
 
-`src/lib/weather.ts` (client-safe):
-- `fetchVenueForecast({ lat, lng, at })` → Open-Meteo hourly forecast nearest to session start. Returns `{ tempC, precipitationProb, windKph, uvIndex, condition, summary }`.
-- `deriveRainTone(precipitationProb)` → `ideal | light | medium | high | storm`.
-- `getWeatherCopy({ tone, isRamadan })` → calm guidance string (athlete tone, softer copy if Ramadan).
+- `friendships` table (requester_id, addressee_id, status: pending|accepted|blocked) with RLS
+- `follows` table (follower_id, followee_id) — lightweight
+- Server fns: `requestFriend`, `respondFriend`, `unfriend`, `follow`, `unfollow`, `listFriends`, `suggestedConnections`
+- Wire actions into `PlayerQuickSheet`
+- Notifications row for friend requests
+- Presence: lightweight `presence` table updated on app focus (online / active today / in session); subtle dot only
 
-`src/components/sessions/WeatherCompanion.tsx`:
-- Premium guidance card. Two variants:
-  - **Indoor** → emerald shield card, single reassurance line ("Indoor venue · rain won't affect gameplay"). No live data fetch.
-  - **Outdoor** → 5-cell grid: temp, rain %, wind, UV, condition icon. Soft amber/rose accent when tone ≥ medium. Footer guidance line.
-- Skeleton-first, never blocks render; uses TanStack Query with `staleTime: 10 min`.
+---
 
-### 4. Session detail (`sessions.$sessionId.tsx`)
+### Phase 3 — Premium Full Profile Page Rebuild
 
-- Render `<WeatherCompanion />` between the existing visibility line and the venue Row.
-- Pass `venue_type`, `lat`, `lng`, `start_at`, plus Ramadan flag from existing barakah setting (if present, fallback false).
-- Replace generic outdoor weather banner (if any) with this single component.
+- `/u/$handle` rebuilt with: cover banner, sport identity grid, stats grid (sessions, hosted, attendance %, hours, weekly chart), achievements, clubs, mutual context for viewer, privacy-aware
+- Privacy settings: public / friends-only / session-only / hidden stats
+- Reuse existing `PlayerCard` design language; expand it into a full page
 
-### 5. Chips (`SessionChips.tsx`)
+---
 
-- Add a small **INDOOR / OUTDOOR** chip:
-  - Indoor → emerald, Home/Shield icon.
-  - Outdoor → mist, CloudSun icon.
-- Insert after the Access chip; respects existing `max` slice.
+### Phase 4 — Chats-Tab Intelligent Search
 
-### 6. Smart notifications (existing `weather-alerts.functions.ts`)
+- Single search bar searches: existing chats, friends, players, clubs, sessions
+- Result rows: avatar + sport + level + mutual count + quick action
+- Priority order: chats → friends → mutual → nearby → all
+- Debounced + cached server fn
 
-- Add a scheduled trigger: `src/routes/api/public/hooks/weather-check.ts` that the existing cron pings (same pattern as `session-reminders.ts`). For each session starting in ~3h that has `venue_type='outdoor'`, fetch forecast, derive tone, call `notifyOutdoorWeatherRisk` server fn logic inline (refactored into a shared helper so the cron can call it without auth middleware).
-- Dedupe already handled (`enqueue_notification` 30-min window per `sessionId:tone`).
-- Indoor sessions are filtered out → no spam.
-- Tone copy aligned with brief (light / medium / high / storm + safe-journey wording on storm).
+---
 
-### 7. Out of scope (named so users don't expect it)
+### Phase 5 — Mutual Context Everywhere
 
-- **Map weather overlay**: deferred. The session map already uses Leaflet tiles; a rain radar layer adds runtime cost and a paid tile provider. Will deliver as a follow-up slice once provider is decided.
-- Air quality (AQI) — Open-Meteo's free AQI endpoint is a separate request; deferred to a follow-up to keep this slice tight. Brief lists it; I'll surface a "Air quality" cell as `—` placeholder so the layout is forward-compatible.
+- Surface "played together 3×" / "2 shared clubs" inline in session participant rows, chat headers, and search results
+- Premium status badges (verified host, elite, consistent) — subtle, never gamified
 
-### Files touched
+---
 
-- migration: add `venue_type`
-- `src/lib/weather.ts` (new)
-- `src/components/sessions/WeatherCompanion.tsx` (new)
-- `src/components/sessions/SessionChips.tsx` (indoor/outdoor chip)
-- `src/routes/sessions.new.tsx` (form field + guidance + insert)
-- `src/routes/sessions.$sessionId.tsx` (mount companion)
-- `src/lib/weather-alerts.functions.ts` (export shared `sendWeatherAlert` helper)
-- `src/routes/api/public/hooks/weather-check.ts` (new cron endpoint)
+### Technical notes
 
-### Implementation order
+- All new components use existing tokens (`emerald-core`, `gold`, `pearl`, `mist`, `onyx`) — no new colors
+- Animations follow ILWIR motion policy: tap feedback, sheet transition, skeleton→content swap only. No ambient glows.
+- `PlayerQuickSheet` uses TanStack Query with 5-min staleTime so reopening is instant
+- No new realtime channels in Phase 1 — keeps it fast and avoids the "excessive polling" rule
 
-1. Migration (venue_type).
-2. `weather.ts` helper + `WeatherCompanion` component.
-3. Wire into session creation + session detail + chips.
-4. Cron endpoint for proactive alerts.
+---
 
-Awaiting approval before running the migration.
+**This turn I will ship Phase 1 in full.** Phases 2–5 land in subsequent turns so each is reviewable and the app never sits in a half-wired state.
+
+Confirm to proceed with Phase 1, or tell me to reorder/expand.
