@@ -196,3 +196,125 @@ export function toneAccent(tone: RainTone): {
       };
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/*  Air quality                                                               */
+/* -------------------------------------------------------------------------- */
+
+export type AqiBand = "good" | "fair" | "moderate" | "poor" | "very_poor";
+
+export type VenueAirQuality = {
+  /** European AQI (0–100+ scale). Higher = worse. */
+  aqi: number | null;
+  band: AqiBand;
+  forecastFor: string;
+};
+
+/** EU AQI banding — see https://aqicn.org/scale/ (European Environment Agency). */
+export function deriveAqiBand(aqi: number | null): AqiBand {
+  if (aqi == null) return "good";
+  if (aqi <= 20) return "good";
+  if (aqi <= 40) return "fair";
+  if (aqi <= 60) return "moderate";
+  if (aqi <= 80) return "poor";
+  return "very_poor";
+}
+
+export function aqiLabel(band: AqiBand): string {
+  switch (band) {
+    case "very_poor":
+      return "Very poor";
+    case "poor":
+      return "Poor";
+    case "moderate":
+      return "Moderate";
+    case "fair":
+      return "Fair";
+    case "good":
+    default:
+      return "Good";
+  }
+}
+
+const OPEN_METEO_AQI =
+  "https://air-quality-api.open-meteo.com/v1/air-quality?hourly=european_aqi&forecast_days=3&timezone=auto";
+
+export async function fetchVenueAirQuality({
+  lat,
+  lng,
+  at,
+  signal,
+}: {
+  lat: number;
+  lng: number;
+  at: string | Date;
+  signal?: AbortSignal;
+}): Promise<VenueAirQuality | null> {
+  const when = typeof at === "string" ? new Date(at) : at;
+  if (Number.isNaN(when.getTime())) return null;
+  const url = `${OPEN_METEO_AQI}&latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}`;
+  let res: Response;
+  try {
+    res = await fetch(url, { signal });
+  } catch {
+    return null;
+  }
+  if (!res.ok) return null;
+  const json = (await res.json()) as {
+    hourly?: { time?: string[]; european_aqi?: (number | null)[] };
+  };
+  const h = json.hourly;
+  if (!h?.time?.length) return null;
+
+  const target = when.getTime();
+  let bestIdx = 0;
+  let bestDelta = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < h.time.length; i += 1) {
+    const t = new Date(h.time[i]!).getTime();
+    const d = Math.abs(t - target);
+    if (d < bestDelta) {
+      bestDelta = d;
+      bestIdx = i;
+    }
+  }
+  if (bestDelta > 24 * 60 * 60 * 1000) return null;
+
+  const aqi = h.european_aqi?.[bestIdx] ?? null;
+  return {
+    aqi,
+    band: deriveAqiBand(aqi),
+    forecastFor: h.time[bestIdx]!,
+  };
+}
+
+/** Calm, athlete-tone advisory when AQI is unhealthy. Returns null when air is fine. */
+export function getAirQualityCopy(band: AqiBand): string | null {
+  switch (band) {
+    case "very_poor":
+      return "Air quality is very poor — sensitive athletes should sit this one out.";
+    case "poor":
+      return "Air quality is poor near kickoff — ease your pace and hydrate well.";
+    case "moderate":
+      return "Air quality is moderate — bring extra water.";
+    case "fair":
+    case "good":
+    default:
+      return null;
+  }
+}
+
+export function aqiAccent(band: AqiBand): { text: string; dot: string } {
+  switch (band) {
+    case "very_poor":
+      return { text: "text-rose-200", dot: "bg-rose-400" };
+    case "poor":
+      return { text: "text-amber-200", dot: "bg-amber-300" };
+    case "moderate":
+      return { text: "text-amber-100", dot: "bg-amber-200" };
+    case "fair":
+      return { text: "text-sky-100", dot: "bg-sky-300" };
+    case "good":
+    default:
+      return { text: "text-emerald-glow", dot: "bg-emerald-core" };
+  }
+}
