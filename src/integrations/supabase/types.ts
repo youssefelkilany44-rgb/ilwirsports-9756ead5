@@ -3037,6 +3037,63 @@ export type Database = {
         }
         Relationships: []
       }
+      session_dm_messages: {
+        Row: {
+          body: string | null
+          created_at: string
+          hidden_at: string | null
+          hidden_by: string | null
+          hidden_reason: string | null
+          id: string
+          media_url: string | null
+          participant_user_id: string
+          reply_to: string | null
+          sender_id: string
+          session_id: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
+          id?: string
+          media_url?: string | null
+          participant_user_id: string
+          reply_to?: string | null
+          sender_id: string
+          session_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
+          id?: string
+          media_url?: string | null
+          participant_user_id?: string
+          reply_to?: string | null
+          sender_id?: string
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_dm_messages_reply_to_fkey"
+            columns: ["reply_to"]
+            isOneToOne: false
+            referencedRelation: "session_dm_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_dm_messages_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_email_dispatches: {
         Row: {
           created_at: string
