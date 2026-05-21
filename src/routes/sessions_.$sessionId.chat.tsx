@@ -833,17 +833,8 @@ function ChatPage() {
 
   return (
     <div data-tab-accent="chats" className="relative flex min-h-screen flex-col bg-background" style={{ paddingBottom: "var(--composer-clearance)" }}>
-      {/* Ambient cinematic glow */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[120%] -translate-x-1/2 blur-3xl opacity-60"
-        style={{
-          background:
-            "radial-gradient(60% 60% at 50% 30%, color-mix(in oklab, var(--emerald-glow) 28%, transparent), transparent 70%)",
-        }}
-      />
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-background/85 backdrop-blur-md">
 
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-background/70 backdrop-blur-xl">
         <div className="relative px-3 pt-3 pb-2.5">
           <div className="flex items-start gap-3">
             <Link
