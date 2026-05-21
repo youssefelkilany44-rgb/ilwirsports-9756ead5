@@ -56,14 +56,13 @@ export function DiscoveryRail({
         <span
           className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] ${tone.chip}`}
         >
-          {rail.tone === "urgent" && !reduced && (
-            <motion.span
+          {rail.tone === "urgent" && (
+            <span
               aria-hidden
               className="h-1.5 w-1.5 rounded-full bg-rose-300"
-              animate={{ opacity: [1, 0.3, 1] }}
-              transition={{ repeat: Infinity, duration: 1.4 }}
             />
           )}
+
           {count} live
           <ChevronRight className="h-3 w-3 opacity-70" />
         </span>

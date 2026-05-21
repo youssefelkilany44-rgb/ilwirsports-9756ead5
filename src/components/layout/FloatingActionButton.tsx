@@ -229,20 +229,9 @@ export function FloatingActionButton({
             animate={
               collisionHidden
                 ? { opacity: 0, y: 18, scale: 0.92 }
-                :
-              reduce
-                ? { opacity: 1, y: 0, scale: 1 }
-                : {
-                    opacity: 1,
-                    y: [0, -3, 0],
-                    scale: 1,
-                    transition: {
-                      opacity: { duration: 0.22 },
-                      scale: { type: "spring", stiffness: 380, damping: 28 },
-                      y: { duration: 3.4, repeat: Infinity, ease: "easeInOut" },
-                    },
-                  }
+                : { opacity: 1, y: 0, scale: 1 }
             }
+
             exit={{ opacity: 0, y: 18, scale: 0.92, transition: { duration: 0.18 } }}
             className={cn("pointer-events-auto", collisionHidden && "pointer-events-none")}
           >

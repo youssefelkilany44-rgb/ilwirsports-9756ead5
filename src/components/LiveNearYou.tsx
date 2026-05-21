@@ -199,7 +199,13 @@ export function LiveNearYou({
   loading = false,
   locationStatus,
 }: Props) {
-  const { reduced } = useMotionPreference();
+  // Static-premium: force reduced motion for this card. The radar ping rings,
+  // floating particles, parallax word drift, breathing glow ring, and stat
+  // glow pulses were running infinitely on the home feed. The card now
+  // renders fully static; the live data still updates as usual.
+  useMotionPreference();
+  const reduced = true;
+
   const lat = useGeoStore((s) => s.lat);
   const lng = useGeoStore((s) => s.lng);
   const area = useGeoStore((s) => s.area);

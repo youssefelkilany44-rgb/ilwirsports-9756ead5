@@ -127,13 +127,12 @@ export function ScrollableRail({
             aria-hidden
           >
             <div className="absolute inset-0 bg-gradient-to-l from-background via-background/70 to-transparent" />
-            <motion.div
-              animate={reduced ? {} : { x: [0, 3, 0] }}
-              transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
-              className="relative rounded-full border border-border/60 bg-card/70 p-1 shadow-elegant backdrop-blur-sm"
+            <div
+              className="relative rounded-full border border-border/60 bg-card/70 p-1 shadow-elegant"
             >
               <ChevronRight className="h-3 w-3 text-mist/70" />
-            </motion.div>
+            </div>
+
           </motion.div>
         )}
       </AnimatePresence>

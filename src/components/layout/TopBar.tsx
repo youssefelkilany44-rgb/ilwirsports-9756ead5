@@ -118,17 +118,10 @@ export function TopBar() {
         }}
       />
       <Link to="/" className="flex items-center gap-2">
-        <motion.div
-          className="relative grid h-9 w-9 place-items-center rounded-xl bg-gradient-emerald glow-emerald-sm"
-          animate={{ boxShadow: [
-            "0 0 0 1px oklch(0.68 0.16 158 / 0.25), 0 6px 18px -8px oklch(0.68 0.16 158 / 0.45)",
-            "0 0 0 1px oklch(0.68 0.16 158 / 0.45), 0 14px 38px -14px oklch(0.68 0.16 158 / 0.65)",
-            "0 0 0 1px oklch(0.68 0.16 158 / 0.25), 0 6px 18px -8px oklch(0.68 0.16 158 / 0.45)",
-          ] }}
-          transition={{ duration: 4.2, repeat: Infinity, ease: "easeInOut" }}
-        >
+        <div className="relative grid h-9 w-9 place-items-center rounded-xl bg-gradient-emerald">
           <span className="font-display text-sm font-bold text-primary-foreground">I</span>
-        </motion.div>
+        </div>
+
         <div className="leading-none">
           <p className="font-display text-[15px] font-bold tracking-[0.18em] text-pearl">ILWIR</p>
           <p className="text-[9px] uppercase tracking-[0.3em] text-mist">No Ego. Just ILWIR.</p>

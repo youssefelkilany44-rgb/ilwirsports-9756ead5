@@ -885,17 +885,6 @@ function PremiumSessionCardImpl({
 
             <motion.span
               aria-hidden
-              animate={
-                reduce
-                  ? undefined
-                  : {
-                      boxShadow: [
-                        `0 0 0 0 color-mix(in oklab, var(--card-glow) ${Math.round(50 * persona.glow)}%, transparent)`,
-                        "0 0 0 10px color-mix(in oklab, var(--card-glow) 0%, transparent)",
-                      ],
-                    }
-              }
-              transition={{ duration: persona.pulseDur, repeat: Infinity, ease: "easeOut" }}
               className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full"
               style={{
                 background: full
@@ -906,6 +895,7 @@ function PremiumSessionCardImpl({
             >
               <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover/cta:translate-x-0.5 motion-reduce:transition-none" />
             </motion.span>
+
           </motion.button>
         )}
 
@@ -969,7 +959,11 @@ function PhotographerChip({ speed = 3.2, intensity = 0.85 }: PhotographerChipCon
   const sheenOpacity = 0.25 + 0.35 * safeIntensity;
   const tiltDeg = 6 + 8 * safeIntensity;
   const scaleAmp = 1 + 0.04 * safeIntensity;
-  const staticFallback = reduce || forcedColors;
+  // Static-premium: never play the per-card infinite flash/shine/tilt loop.
+  // The chip still visually distinguishes itself via gold gradient + glow.
+  const staticFallback = true;
+  void reduce; void forcedColors; void flashOpacity; void sheenOpacity; void tiltDeg; void scaleAmp; void period;
+
 
   return (
     <motion.span
