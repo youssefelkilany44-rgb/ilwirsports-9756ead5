@@ -362,6 +362,7 @@ function NewSessionPage() {
       end_at: form.end_at ? new Date(form.end_at).toISOString() : null,
       venue_name: form.venue_name || null,
       venue_address: form.venue_address || null,
+      venue_type: form.venue_type ?? "outdoor",
       lat: form.lat,
       lng: form.lng,
       capacity: Number(form.capacity) || 10,
