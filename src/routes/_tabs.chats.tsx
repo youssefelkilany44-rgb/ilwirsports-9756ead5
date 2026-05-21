@@ -1,12 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { memo, useMemo, useState } from "react";
-import { Search, UserPlus2, Mail, MessageCircle, Lock, Ban, CalendarClock, Radio } from "lucide-react";
+import { Search, UserPlus2, Mail, MessageCircle, Lock, Ban, CalendarClock, Radio, Users, Sparkles, MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useDebounce } from "@/hooks/use-debounce";
+import { searchChatsUniverse, type ChatSearchResults } from "@/lib/chats-search.functions";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
+
 
 
 export const Route = createFileRoute("/_tabs/chats")({
@@ -42,6 +48,18 @@ function ChatsPage() {
     queryFn: fetchChats,
     staleTime: 15_000,
   });
+
+  const debouncedQ = useDebounce(q.trim(), 250);
+  const searchActive = debouncedQ.length >= 2 && tab === "chats";
+  const runSearch = useServerFn(searchChatsUniverse);
+  const { data: searchResults, isFetching: searchLoading } = useQuery<ChatSearchResults>({
+    queryKey: ["chats-universal-search", debouncedQ],
+    queryFn: () => runSearch({ data: { q: debouncedQ } }),
+    enabled: searchActive,
+    staleTime: 30_000,
+  });
+
+
 
   const filtered = useMemo(() => {
     let r = rows;
@@ -130,11 +148,21 @@ function ChatsPage() {
       <main className="mt-4">
         {tab === "requests" ? (
           <RequestsEmpty />
-        ) : isLoading ? (
-          <Skeletons />
-        ) : filtered.length === 0 ? (
-          <ChatsEmpty />
         ) : (
+          <>
+            {searchActive ? (
+              <UniversalSearchResults
+                q={debouncedQ}
+                loading={searchLoading}
+                results={searchResults}
+              />
+            ) : null}
+            {isLoading ? (
+              <Skeletons />
+            ) : filtered.length === 0 && !searchActive ? (
+              <ChatsEmpty />
+            ) : filtered.length === 0 ? null : (
+
           <ul className="divide-y divide-white/5">
             {filtered.map((row) => (
               <li key={row.id}>
@@ -157,9 +185,12 @@ function ChatsPage() {
                 ) : null}
               </li>
             ))}
-          </ul>
+              </ul>
+            )}
+          </>
         )}
       </main>
+
     </div>
   );
 }
@@ -276,6 +307,173 @@ function ChatsEmpty() {
       </div>
       <h3 className="mt-4 text-base font-semibold text-pearl">No conversations yet</h3>
       <p className="mt-1 text-sm text-mist">Your chats will appear here</p>
+    </div>
+  );
+}
+
+function UniversalSearchResults({
+  q,
+  loading,
+  results,
+}: {
+  q: string;
+  loading: boolean;
+  results: ChatSearchResults | undefined;
+}) {
+  const openPlayer = useOpenPlayer();
+  const totalCount =
+    (results?.players.length ?? 0) +
+    (results?.clubs.length ?? 0) +
+    (results?.sessions.length ?? 0);
+
+  return (
+    <section
+      aria-label="Search across ILWIR"
+      className="mx-4 mb-4 rounded-3xl border border-white/10 bg-white/[0.03] p-3"
+    >
+      <header className="flex items-center justify-between px-1 pb-2">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-3.5 w-3.5 text-[var(--emerald-glow)]" />
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-mist">
+            ILWIR results for <span className="text-pearl">"{q}"</span>
+          </p>
+        </div>
+        {loading ? <span className="text-[11px] text-mist">searching…</span> : null}
+      </header>
+
+      {!loading && totalCount === 0 ? (
+        <p className="px-3 pb-3 pt-2 text-[13px] text-mist">
+          Nothing matched in players, clubs, or sessions.
+        </p>
+      ) : null}
+
+      {results && results.players.length > 0 && (
+        <ResultGroup label="Players" count={results.players.length}>
+          {results.players.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => openPlayer(p.id)}
+              className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left active:bg-white/[0.04]"
+            >
+              <PlayerAvatar
+                userId={p.id}
+                avatarUrl={p.avatar_url}
+                displayName={p.display_name}
+                size={40}
+                noOpen
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <p className="truncate text-[14px] font-semibold text-pearl">
+                    {p.display_name ?? p.username ?? "Player"}
+                  </p>
+                  {p.is_friend && (
+                    <span className="rounded-full bg-[var(--emerald-core)]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--emerald-glow)]">
+                      Friend
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 truncate text-[12px] text-mist">
+                  {p.username ? `@${p.username}` : "—"}
+                  {p.mutual_sessions > 0 && ` · ${p.mutual_sessions} together`}
+                  {p.shared_clubs > 0 && ` · ${p.shared_clubs} shared club${p.shared_clubs > 1 ? "s" : ""}`}
+                </p>
+              </div>
+            </button>
+          ))}
+        </ResultGroup>
+      )}
+
+      {results && results.clubs.length > 0 && (
+        <ResultGroup label="Clubs" count={results.clubs.length}>
+          {results.clubs.map((c) => (
+            <Link
+              key={c.id}
+              to="/clubs/$clubId"
+              params={{ clubId: c.id }}
+              className="flex items-center gap-3 rounded-2xl px-2 py-2 active:bg-white/[0.04]"
+            >
+              <Avatar className="h-10 w-10 border border-white/10">
+                {c.logo_url ? <AvatarImage src={c.logo_url} alt={c.name} /> : null}
+                <AvatarFallback className="bg-white/[0.06] text-pearl text-xs">
+                  {initials(c.name)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <p className="truncate text-[14px] font-semibold text-pearl">{c.name}</p>
+                  {c.is_member && (
+                    <span className="rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--gold)]">
+                      Member
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 flex items-center gap-1 text-[12px] text-mist">
+                  <Users className="h-3 w-3" />
+                  {c.member_count} member{c.member_count === 1 ? "" : "s"}
+                </p>
+              </div>
+            </Link>
+          ))}
+        </ResultGroup>
+      )}
+
+      {results && results.sessions.length > 0 && (
+        <ResultGroup label="Sessions" count={results.sessions.length}>
+          {results.sessions.map((s) => (
+            <Link
+              key={s.id}
+              to="/sessions/$sessionId"
+              params={{ sessionId: s.id }}
+              className="flex items-center gap-3 rounded-2xl px-2 py-2 active:bg-white/[0.04]"
+            >
+              <div className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04]">
+                <CalendarClock className="h-4 w-4 text-[var(--emerald-glow)]" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <p className="truncate text-[14px] font-semibold text-pearl">{s.title}</p>
+                  {s.is_participant && (
+                    <span className="rounded-full bg-[var(--emerald-core)]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--emerald-glow)]">
+                      Joined
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-mist">
+                  {s.venue_name && (
+                    <>
+                      <MapPin className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{s.venue_name}</span>
+                      <span>·</span>
+                    </>
+                  )}
+                  <span>{formatRelative(new Date(s.start_at))}</span>
+                </p>
+              </div>
+            </Link>
+          ))}
+        </ResultGroup>
+      )}
+    </section>
+  );
+}
+
+function ResultGroup({
+  label,
+  count,
+  children,
+}: {
+  label: string;
+  count: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="mt-1">
+      <p className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-mist/70">
+        {label} · {count}
+      </p>
+      <div className="flex flex-col">{children}</div>
     </div>
   );
 }
