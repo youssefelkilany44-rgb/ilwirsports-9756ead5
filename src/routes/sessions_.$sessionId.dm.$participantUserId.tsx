@@ -207,7 +207,6 @@ function DmThreadPage() {
   }, [sessionId, allowed, meId, peerId, messages.length]);
 
   // (autoscroll below stays as is)
-  const _ignored = peerReadAt;
 
   // Autoscroll
   useEffect(() => {
