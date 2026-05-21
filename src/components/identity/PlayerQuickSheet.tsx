@@ -6,24 +6,36 @@
  * is instant.
  */
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import {
   MessageCircle,
   UserPlus,
+  UserCheck,
+  UserMinus,
   Send,
   ExternalLink,
   MapPin,
   Calendar,
   Users,
   Shield,
+  Check,
+  X,
+  Loader2,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import { toast } from "sonner";
 import {
   getPlayerQuickProfile,
   type PlayerQuickProfile,
 } from "@/lib/player-identity.functions";
+import {
+  requestFriend,
+  respondFriend,
+  unfriend,
+  toggleFollow,
+} from "@/lib/social.functions";
 import { SmartImage } from "@/components/SmartImage";
 import { cn } from "@/lib/utils";
 
@@ -102,6 +114,7 @@ function SheetBody({
     ? new Date(profile.member_since).getFullYear()
     : null;
   const handle = profile.username ?? profile.id.slice(0, 8);
+  const presenceDot = presenceState(profile.edge.last_seen_at);
 
   return (
     <motion.div
@@ -135,6 +148,16 @@ function SheetBody({
               </span>
             )}
           </div>
+          {presenceDot && (
+            <span
+              aria-label={presenceDot.label}
+              title={presenceDot.label}
+              className={cn(
+                "absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full ring-2 ring-onyx",
+                presenceDot.tone,
+              )}
+            />
+          )}
         </div>
 
         <div className="min-w-0 flex-1 pt-1">
@@ -155,6 +178,12 @@ function SheetBody({
               <span className="inline-flex items-center gap-1">
                 <Calendar className="h-3 w-3" />
                 Since {memberYear}
+              </span>
+            )}
+            {presenceDot && (
+              <span className={cn("inline-flex items-center gap-1", presenceDot.text)}>
+                <span className={cn("h-1.5 w-1.5 rounded-full", presenceDot.tone)} />
+                {presenceDot.label}
               </span>
             )}
           </div>
@@ -283,30 +312,203 @@ function SheetBody({
         )}
       </div>
 
-      {!profile.mutual.is_self && (
-        <div className="mt-2 grid grid-cols-2 gap-2">
+      {!profile.mutual.is_self && <SocialActions profile={profile} />}
+    </motion.div>
+  );
+}
+
+function SocialActions({ profile }: { profile: PlayerQuickProfile }) {
+  const qc = useQueryClient();
+  const reqFn = useServerFn(requestFriend);
+  const respFn = useServerFn(respondFriend);
+  const unfriendFn = useServerFn(unfriend);
+  const followFn = useServerFn(toggleFollow);
+  const queryKey = ["player-quick", profile.id];
+
+  const patch = (next: Partial<PlayerQuickProfile["edge"]>) => {
+    qc.setQueryData<PlayerQuickProfile>(queryKey, (prev) =>
+      prev ? { ...prev, edge: { ...prev.edge, ...next } } : prev,
+    );
+  };
+
+  const requestM = useMutation({
+    mutationFn: () => reqFn({ data: { userId: profile.id } }),
+    onSuccess: (res) => {
+      patch({
+        friend_status: res.status,
+        friend_direction: res.status === "pending" ? "out" : "out",
+      });
+      toast.success(
+        res.status === "accepted" ? "You're now connected" : "Request sent",
+      );
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Couldn't send request"),
+  });
+
+  const acceptM = useMutation({
+    mutationFn: () => respFn({ data: { userId: profile.id, accept: true } }),
+    onSuccess: () => {
+      patch({ friend_status: "accepted", friend_direction: "in" });
+      toast.success("Friend request accepted");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Couldn't accept"),
+  });
+
+  const declineM = useMutation({
+    mutationFn: () => respFn({ data: { userId: profile.id, accept: false } }),
+    onSuccess: () => {
+      patch({ friend_status: null, friend_direction: null });
+      toast.message("Request dismissed");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Couldn't decline"),
+  });
+
+  const unfriendM = useMutation({
+    mutationFn: () => unfriendFn({ data: { userId: profile.id } }),
+    onSuccess: () => {
+      patch({ friend_status: null, friend_direction: null });
+      toast.message("Connection removed");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Couldn't remove"),
+  });
+
+  const followM = useMutation({
+    mutationFn: (next: boolean) =>
+      followFn({ data: { userId: profile.id, follow: next } }),
+    onMutate: (next) => {
+      const prev = profile.edge.is_following;
+      patch({ is_following: next });
+      return { prev };
+    },
+    onError: (e: any, _v, ctx) => {
+      if (ctx) patch({ is_following: ctx.prev });
+      toast.error(e?.message ?? "Couldn't update follow");
+    },
+  });
+
+  const { friend_status, friend_direction, is_following } = profile.edge;
+  const pending =
+    requestM.isPending ||
+    acceptM.isPending ||
+    declineM.isPending ||
+    unfriendM.isPending;
+
+  return (
+    <div className="mt-2 space-y-2">
+      {friend_status === "pending" && friend_direction === "in" ? (
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            disabled
-            title="Coming soon"
-            className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-card/40 px-4 py-2.5 text-[11px] font-semibold text-mist transition active:scale-[0.98] disabled:opacity-60"
+            disabled={pending}
+            onClick={() => acceptM.mutate()}
+            className="flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-core/50 bg-emerald-core/15 px-4 py-2.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow transition active:scale-[0.98] disabled:opacity-60"
           >
-            <UserPlus className="h-3.5 w-3.5" />
-            Add friend
+            {acceptM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+            Accept
           </button>
           <button
             type="button"
-            disabled
-            title="Coming soon"
-            className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-card/40 px-4 py-2.5 text-[11px] font-semibold text-mist transition active:scale-[0.98] disabled:opacity-60"
+            disabled={pending}
+            onClick={() => declineM.mutate()}
+            className="flex items-center justify-center gap-1.5 rounded-2xl border border-border bg-card/40 px-4 py-2.5 text-[11px] font-semibold text-mist transition active:scale-[0.98] disabled:opacity-60"
           >
-            <Send className="h-3.5 w-3.5" />
-            Invite to session
+            <X className="h-3.5 w-3.5" />
+            Decline
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          <FriendButton
+            status={friend_status}
+            direction={friend_direction}
+            pending={pending}
+            onRequest={() => requestM.mutate()}
+            onUnfriend={() => unfriendM.mutate()}
+          />
+          <button
+            type="button"
+            disabled={followM.isPending}
+            onClick={() => followM.mutate(!is_following)}
+            className={cn(
+              "flex items-center justify-center gap-1.5 rounded-2xl border px-4 py-2.5 text-[11px] font-semibold transition active:scale-[0.98] disabled:opacity-60",
+              is_following
+                ? "border-gold/40 bg-gold/10 text-gold"
+                : "border-border bg-card/40 text-pearl",
+            )}
+          >
+            {is_following ? <Check className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}
+            {is_following ? "Following" : "Follow"}
           </button>
         </div>
       )}
-    </motion.div>
+    </div>
   );
+}
+
+function FriendButton({
+  status,
+  direction,
+  pending,
+  onRequest,
+  onUnfriend,
+}: {
+  status: PlayerQuickProfile["edge"]["friend_status"];
+  direction: PlayerQuickProfile["edge"]["friend_direction"];
+  pending: boolean;
+  onRequest: () => void;
+  onUnfriend: () => void;
+}) {
+  if (status === "accepted") {
+    return (
+      <button
+        type="button"
+        disabled={pending}
+        onClick={onUnfriend}
+        className="group flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-core/50 bg-emerald-core/15 px-4 py-2.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow transition active:scale-[0.98] disabled:opacity-60"
+      >
+        <UserCheck className="h-3.5 w-3.5 group-hover:hidden" />
+        <UserMinus className="hidden h-3.5 w-3.5 group-hover:inline" />
+        <span className="group-hover:hidden">Friends</span>
+        <span className="hidden group-hover:inline">Unfriend</span>
+      </button>
+    );
+  }
+  if (status === "pending" && direction === "out") {
+    return (
+      <button
+        type="button"
+        disabled={pending}
+        onClick={onUnfriend}
+        className="flex items-center justify-center gap-1.5 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-2.5 text-[11px] font-semibold text-gold transition active:scale-[0.98] disabled:opacity-60"
+      >
+        <Loader2 className="h-3.5 w-3.5" />
+        Requested
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={onRequest}
+      className="flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-core/50 bg-emerald-core/10 px-4 py-2.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow transition active:scale-[0.98] disabled:opacity-60"
+    >
+      {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserPlus className="h-3.5 w-3.5" />}
+      Add friend
+    </button>
+  );
+}
+
+function presenceState(lastSeenAt: string | null) {
+  if (!lastSeenAt) return null;
+  const diffMs = Date.now() - new Date(lastSeenAt).getTime();
+  if (diffMs < 5 * 60 * 1000) {
+    return { label: "Online now", tone: "bg-emerald-glow", text: "text-emerald-glow" };
+  }
+  if (diffMs < 24 * 60 * 60 * 1000) {
+    return { label: "Active today", tone: "bg-gold", text: "text-gold" };
+  }
+  return null;
 }
 
 function StatTile({ label, value }: { label: string; value: number }) {

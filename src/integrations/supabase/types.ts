@@ -880,6 +880,51 @@ export type Database = {
         }
         Relationships: []
       }
+      follows: {
+        Row: {
+          created_at: string
+          followee_id: string
+          follower_id: string
+        }
+        Insert: {
+          created_at?: string
+          followee_id: string
+          follower_id: string
+        }
+        Update: {
+          created_at?: string
+          followee_id?: string
+          follower_id?: string
+        }
+        Relationships: []
+      }
+      friendships: {
+        Row: {
+          addressee_id: string
+          created_at: string
+          id: string
+          requester_id: string
+          status: Database["public"]["Enums"]["friendship_status"]
+          updated_at: string
+        }
+        Insert: {
+          addressee_id: string
+          created_at?: string
+          id?: string
+          requester_id: string
+          status?: Database["public"]["Enums"]["friendship_status"]
+          updated_at?: string
+        }
+        Update: {
+          addressee_id?: string
+          created_at?: string
+          id?: string
+          requester_id?: string
+          status?: Database["public"]["Enums"]["friendship_status"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       gallery_albums: {
         Row: {
           album_type: string
@@ -4662,6 +4707,27 @@ export type Database = {
         }
         Relationships: []
       }
+      user_presence: {
+        Row: {
+          last_seen_at: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          last_seen_at?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          last_seen_at?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -5447,6 +5513,7 @@ export type Database = {
       chat_kind: "text" | "image" | "voice" | "system"
       club_role: "owner" | "admin" | "member"
       discount_kind: "percent" | "amount" | "xp_redeem" | "free_shipping"
+      friendship_status: "pending" | "accepted" | "blocked"
       mvp_category:
         | "mvp"
         | "leadership"
@@ -5710,6 +5777,7 @@ export const Constants = {
       chat_kind: ["text", "image", "voice", "system"],
       club_role: ["owner", "admin", "member"],
       discount_kind: ["percent", "amount", "xp_redeem", "free_shipping"],
+      friendship_status: ["pending", "accepted", "blocked"],
       mvp_category: [
         "mvp",
         "leadership",

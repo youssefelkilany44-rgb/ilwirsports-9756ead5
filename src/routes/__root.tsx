@@ -30,10 +30,12 @@ import { BarakahAmbience } from "@/components/BarakahAmbience";
 import { PwaInstallSheet } from "@/components/PwaInstallSheet";
 import { PwaUnsupportedSheet } from "@/components/PwaUnsupportedSheet";
 import { PlayerIdentityProvider } from "@/components/identity/PlayerIdentityProvider";
+import { usePresenceHeartbeat } from "@/hooks/use-presence-heartbeat";
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
   useKeyboardInset();
+  usePresenceHeartbeat();
   return null;
 }
 
