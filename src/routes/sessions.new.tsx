@@ -130,6 +130,7 @@ const DEFAULT_FORM = {
   venue_name: "",
   venue_address: "",
   venue_city: null as string | null,
+  venue_type: "outdoor" as "indoor" | "outdoor",
   venue_sport_slugs: [] as string[],
   lat: null as number | null,
   lng: null as number | null,
