@@ -1041,6 +1041,29 @@ function SessionDetailPageInner() {
         </section>
       )}
 
+      {isHost && s && (
+        <ManageSessionSheet
+          open={manageOpen}
+          onClose={() => setManageOpen(false)}
+          session={{
+            id: s.id,
+            title: s.title,
+            description: s.description ?? null,
+            start_at: s.start_at,
+            end_at: s.end_at ?? null,
+            venue_name: s.venue_name ?? null,
+            venue_address: s.venue_address ?? null,
+            venue_type: s.venue_type ?? "outdoor",
+            capacity: s.capacity ?? 0,
+            fee_cents: s.fee_cents ?? 0,
+            currency: s.currency ?? "MYR",
+            min_skill: s.min_skill ?? null,
+            joins_locked: (s as any).joins_locked ?? false,
+            status: s.status ?? "scheduled",
+          }}
+        />
+      )}
+
       {isHost && (
         <SessionInvitesSection
           sessionId={sessionId}
