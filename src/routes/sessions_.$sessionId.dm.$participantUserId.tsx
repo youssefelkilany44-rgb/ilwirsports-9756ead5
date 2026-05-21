@@ -221,14 +221,32 @@ function DmThreadPage() {
     };
   }, [sessionId, allowed, meId, peerId, messages.length]);
 
-  // (autoscroll below stays as is)
+  // Compute first unread message (from peer, after my prior last_read_at).
+  const firstUnreadIdx = useMemo(() => {
+    if (initialReadAt === null || !meId) return -1;
+    const readMs = initialReadAt ? new Date(initialReadAt).getTime() : 0;
+    for (let i = 0; i < messages.length; i++) {
+      const m = messages[i];
+      if (m.sender_id === meId) continue;
+      if (new Date(m.created_at).getTime() > readMs) return i;
+    }
+    return -1;
+  }, [messages, initialReadAt, meId]);
 
-  // Autoscroll
+  // Autoscroll: on first paint, jump to first unread if one exists;
+  // otherwise pin to bottom. New messages keep pinning to bottom.
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    if (!firstUnreadScrolledRef.current && initialReadAt !== null) {
+      firstUnreadScrolledRef.current = true;
+      if (firstUnreadIdx >= 0 && firstUnreadAnchorRef.current) {
+        firstUnreadAnchorRef.current.scrollIntoView({ block: "center" });
+        return;
+      }
+    }
     el.scrollTop = el.scrollHeight;
-  }, [messages.length]);
+  }, [messages.length, initialReadAt, firstUnreadIdx]);
 
   async function send() {
     const body = text.trim();
