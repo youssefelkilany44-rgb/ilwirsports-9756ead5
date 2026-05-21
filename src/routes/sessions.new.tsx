@@ -422,6 +422,7 @@ function NewSessionPage() {
           end_at: optimisticRow.end_at,
           venue_name: optimisticRow.venue_name,
           venue_address: optimisticRow.venue_address,
+          venue_type: optimisticRow.venue_type,
           lat: form.lat,
           lng: form.lng,
           capacity: optimisticRow.capacity,
