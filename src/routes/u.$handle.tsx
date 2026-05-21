@@ -1,22 +1,55 @@
 /**
- * /u/<handle> — premium public profile landing.
+ * /u/<handle> — premium full public profile.
  *
- * Resolves a username to a profile id and shows a minimal cinematic
- * preview card. (The full profile UI lives behind auth in `/_tabs/profile`;
- * this is the shareable public face.)
+ * Cinematic hero, sport identity grid, attendance + stats, achievements,
+ * clubs, recent sessions, mutual context, and inline friend/follow actions.
+ * Reads identity from getPlayerQuickProfile (cached, fast) and extras from
+ * getFullProfile (deeper, parallel).
  */
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Sparkles,
+  MapPin,
+  Calendar,
+  Shield,
+  Users,
+  Trophy,
+  Flame,
+  Clock,
+  ChevronRight,
+  UserPlus,
+  UserCheck,
+  Check,
+  Send,
+  ArrowLeft,
+  Award,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { resolveUserHandle } from "@/lib/slug.functions";
+import {
+  getPlayerQuickProfile,
+  type PlayerQuickProfile,
+} from "@/lib/player-identity.functions";
+import { getFullProfile, type FullProfileExtras } from "@/lib/profile-full.functions";
+import {
+  requestFriend,
+  respondFriend,
+  unfriend,
+  toggleFollow,
+} from "@/lib/social.functions";
+import { SmartImage } from "@/components/SmartImage";
 import { APP_BRAND, shareUrl } from "@/lib/routes";
+import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/u/$handle")({
   loader: async ({ params }) => {
     const res = await resolveUserHandle({ data: { handle: params.handle } });
     if (!res.id) throw notFound();
-    return { handle: res.handle, displayName: res.displayName };
+    return { handle: res.handle, displayName: res.displayName, userId: res.id };
   },
   head: ({ params, loaderData }) => {
     const name = loaderData?.displayName ?? params.handle;
@@ -57,37 +90,73 @@ export const Route = createFileRoute("/u/$handle")({
       ],
     };
   },
-  notFoundComponent: () => (
+  notFoundComponent: NotFoundView,
+  errorComponent: ErrorView,
+  component: PublicProfilePage,
+});
+
+function NotFoundView() {
+  return (
     <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
       <div>
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">{APP_BRAND}</p>
         <h1 className="mt-3 font-display text-3xl font-bold text-pearl">No such player</h1>
         <p className="mt-2 text-sm text-mist">This ILWIR handle isn't taken yet.</p>
-        <Link to="/login" className="mt-6 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background">
+        <Link
+          to="/login"
+          className="mt-6 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"
+        >
           Claim yours
         </Link>
       </div>
     </div>
-  ),
-  component: PublicProfilePage,
-});
+  );
+}
+
+function ErrorView({ error }: { error: Error }) {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
+      <div className="max-w-sm">
+        <h1 className="font-display text-2xl font-bold text-pearl">Couldn't load profile</h1>
+        <p className="mt-2 text-sm text-mist">{error.message.slice(0, 200)}</p>
+        <Link to="/" className="mt-6 inline-block text-xs font-bold uppercase tracking-[0.2em] text-emerald-glow">
+          Back to ILWIR
+        </Link>
+      </div>
+    </div>
+  );
+}
 
 function PublicProfilePage() {
-  const { handle, displayName } = Route.useLoaderData();
-  const resolve = useServerFn(resolveUserHandle);
-  const { data } = useQuery({
-    queryKey: ["u", handle],
-    queryFn: () => resolve({ data: { handle } }),
-    initialData: { id: null as string | null, handle, displayName },
-  });
-  const name = data.displayName ?? handle;
+  const { handle, userId, displayName } = Route.useLoaderData();
+  const [authed, setAuthed] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!cancelled) setAuthed(!!data.session);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setAuthed(!!s));
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  if (!authed) {
+    return <PublicShell name={displayName ?? handle} handle={handle} />;
+  }
+  return <AuthedProfile handle={handle} userId={userId} fallbackName={displayName ?? handle} />;
+}
+
+function PublicShell({ name, handle }: { name: string; handle: string }) {
   return (
     <div className="relative min-h-dvh bg-background">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-[40vh]"
         style={{
-          background: "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.32), transparent 70%)",
+          background:
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.32), transparent 70%)",
         }}
       />
       <main className="relative z-10 mx-auto max-w-md px-6 pt-20 text-center">
@@ -95,7 +164,7 @@ function PublicProfilePage() {
         <h1 className="mt-4 font-display text-4xl font-bold text-pearl">{name}</h1>
         <p className="mt-1 text-sm text-mist">@{handle}</p>
 
-        <div className="mt-8 rounded-3xl border border-emerald-core/30 bg-card/60 p-6 backdrop-blur-xl">
+        <div className="mt-8 rounded-3xl border border-emerald-core/30 bg-card/60 p-6 backdrop-blur-md">
           <Sparkles className="mx-auto h-5 w-5 text-gold" />
           <p className="mt-3 font-display text-sm font-bold text-pearl">No Ego. Just ILWIR.</p>
           <p className="mt-2 text-[12px] text-mist">
@@ -111,4 +180,594 @@ function PublicProfilePage() {
       </main>
     </div>
   );
+}
+
+function AuthedProfile({
+  handle,
+  userId,
+  fallbackName,
+}: {
+  handle: string;
+  userId: string;
+  fallbackName: string;
+}) {
+  const fetchProfile = useServerFn(getPlayerQuickProfile);
+  const fetchFull = useServerFn(getFullProfile);
+
+  const baseQ = useQuery({
+    queryKey: ["player-quick", userId],
+    queryFn: () => fetchProfile({ data: { userId } }),
+    staleTime: 5 * 60 * 1000,
+  });
+  const extrasQ = useQuery({
+    queryKey: ["profile-full", userId],
+    queryFn: () => fetchFull({ data: { userId } }),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  if (baseQ.isLoading) return <ProfileSkeleton />;
+  if (baseQ.isError || !baseQ.data) return <ErrorView error={(baseQ.error as Error) ?? new Error("Failed")} />;
+
+  return (
+    <ProfileView
+      handle={handle}
+      profile={baseQ.data}
+      extras={extrasQ.data ?? null}
+      fallbackName={fallbackName}
+    />
+  );
+}
+
+function ProfileSkeleton() {
+  return (
+    <div className="min-h-dvh bg-background px-5 pt-14">
+      <div className="h-40 animate-pulse rounded-3xl bg-white/5" />
+      <div className="mt-4 h-24 animate-pulse rounded-3xl bg-white/5" />
+      <div className="mt-3 grid grid-cols-4 gap-2">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-16 animate-pulse rounded-2xl bg-white/5" />
+        ))}
+      </div>
+      <div className="mt-4 h-32 animate-pulse rounded-3xl bg-white/5" />
+    </div>
+  );
+}
+
+const SKILL_TONE: Record<string, string> = {
+  beginner: "border-mist/40 text-mist",
+  intermediate: "border-emerald-core/50 text-emerald-glow",
+  advanced: "border-gold/50 text-gold",
+  pro: "border-gold/80 text-gold",
+};
+
+function ProfileView({
+  handle,
+  profile,
+  extras,
+  fallbackName,
+}: {
+  handle: string;
+  profile: PlayerQuickProfile;
+  extras: FullProfileExtras | null;
+  fallbackName: string;
+}) {
+  const name = profile.display_name ?? fallbackName;
+  const initial = (name?.[0] ?? "?").toUpperCase();
+  const memberYear = profile.member_since ? new Date(profile.member_since).getFullYear() : null;
+  const presenceDot = presenceState(profile.edge.last_seen_at);
+
+  return (
+    <div className="relative min-h-dvh bg-background pb-24">
+      {/* Top bar */}
+      <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <Link
+          to="/"
+          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-pearl"
+          aria-label="Back"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display text-sm font-bold text-pearl">{name}</p>
+          <p className="truncate font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
+            @{handle}
+          </p>
+        </div>
+      </div>
+
+      {/* Hero */}
+      <div className="relative">
+        <div
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-44"
+          style={{
+            background:
+              "linear-gradient(180deg, oklch(0.42 0.12 160 / 0.28) 0%, transparent 100%)",
+          }}
+        />
+        <div className="relative px-5 pt-6">
+          <div className="flex items-end gap-4">
+            <div
+              className="relative h-24 w-24 shrink-0 overflow-hidden rounded-3xl p-[2px]"
+              style={{
+                background:
+                  "linear-gradient(135deg, oklch(0.78 0.17 156 / 0.75), oklch(0.86 0.08 84 / 0.75))",
+              }}
+            >
+              <div className="grid h-full w-full place-items-center overflow-hidden rounded-[20px] bg-onyx">
+                {profile.avatar_url ? (
+                  <SmartImage
+                    src={profile.avatar_url}
+                    alt={name}
+                    width={200}
+                    height={200}
+                    quality={85}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="font-display text-4xl font-black text-emerald-glow">
+                    {initial}
+                  </span>
+                )}
+              </div>
+              {presenceDot && (
+                <span
+                  aria-label={presenceDot.label}
+                  className={cn(
+                    "absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full ring-2 ring-background",
+                    presenceDot.tone,
+                  )}
+                />
+              )}
+            </div>
+            <div className="min-w-0 flex-1 pb-1">
+              <h1 className="truncate font-display text-2xl font-black leading-tight text-pearl">
+                {name}
+              </h1>
+              <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.18em] text-mist">
+                @{handle}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-mist">
+                {profile.city && (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-3 w-3" />
+                    {profile.city}
+                  </span>
+                )}
+                {memberYear && (
+                  <span className="inline-flex items-center gap-1">
+                    <Calendar className="h-3 w-3" />
+                    Since {memberYear}
+                  </span>
+                )}
+                {presenceDot && (
+                  <span className={cn("inline-flex items-center gap-1", presenceDot.text)}>
+                    <span className={cn("h-1.5 w-1.5 rounded-full", presenceDot.tone)} />
+                    {presenceDot.label}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {profile.bio && (
+            <p className="mt-4 text-[13px] leading-relaxed text-pearl/85">{profile.bio}</p>
+          )}
+
+          {/* Actions */}
+          {!profile.mutual.is_self && (
+            <SocialBar profile={profile} />
+          )}
+          {profile.mutual.is_self && (
+            <Link
+              to="/settings/account/edit"
+              className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-gold transition active:scale-[0.98]"
+            >
+              Edit profile
+            </Link>
+          )}
+
+          {/* Mutual */}
+          {!profile.mutual.is_self &&
+            (profile.mutual.sessions_together > 0 ||
+              profile.mutual.shared_clubs.length > 0) && (
+              <div className="mt-4 rounded-2xl border border-emerald-core/25 bg-emerald-core/[0.06] px-3 py-2.5">
+                <p className="font-display text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+                  Shared ground
+                </p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-pearl/90">
+                  {profile.mutual.sessions_together > 0 && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Users className="h-3.5 w-3.5 text-emerald-glow" />
+                      Played together {profile.mutual.sessions_together}×
+                    </span>
+                  )}
+                  {profile.mutual.shared_clubs.length > 0 && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Shield className="h-3.5 w-3.5 text-gold" />
+                      {profile.mutual.shared_clubs.length === 1
+                        ? `Both in ${profile.mutual.shared_clubs[0].name}`
+                        : `${profile.mutual.shared_clubs.length} shared clubs`}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+        </div>
+      </div>
+
+      {/* Stat grid */}
+      <section className="mt-5 px-5">
+        <div className="grid grid-cols-4 gap-2">
+          <StatCard
+            label="Joined"
+            value={profile.stats.sessions_joined}
+            icon={<Users className="h-3.5 w-3.5 text-emerald-glow" />}
+          />
+          <StatCard
+            label="Hosted"
+            value={profile.stats.sessions_hosted}
+            icon={<Shield className="h-3.5 w-3.5 text-gold" />}
+          />
+          <StatCard
+            label="Attended"
+            value={extras?.attendance.attended ?? "—"}
+            icon={<Trophy className="h-3.5 w-3.5 text-gold" />}
+          />
+          <StatCard
+            label="Show-up"
+            value={extras ? `${extras.attendance.rate}%` : "—"}
+            icon={<Flame className="h-3.5 w-3.5 text-emerald-glow" />}
+          />
+        </div>
+        {extras && extras.attendance.hours > 0 && (
+          <p className="mt-2 text-center text-[11px] text-mist">
+            <Clock className="mr-1 inline h-3 w-3" />
+            {extras.attendance.hours}h on the pitch · last {extras.weekly_xp.length} weeks tracked
+          </p>
+        )}
+      </section>
+
+      {/* Sport identity */}
+      {profile.sports.length > 0 && (
+        <Section title="Sport Identity">
+          <div className="grid grid-cols-2 gap-2">
+            {profile.sports.slice(0, 6).map((s) => (
+              <div
+                key={s.id}
+                className={cn(
+                  "rounded-2xl border bg-card/40 px-3 py-2.5",
+                  SKILL_TONE[s.skill_level] ?? SKILL_TONE.beginner,
+                )}
+              >
+                <p className="font-display text-[13px] font-bold uppercase tracking-[0.14em]">
+                  {s.name}
+                </p>
+                <p className="mt-0.5 text-[10px] uppercase tracking-[0.18em] opacity-75">
+                  {s.skill_level}
+                  {s.positions?.length ? ` · ${s.positions.slice(0, 2).join(" / ")}` : ""}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {/* Weekly XP chart */}
+      {extras && extras.weekly_xp.some((w) => w.xp > 0) && (
+        <Section title="Last 8 Weeks">
+          <WeeklyChart weeks={extras.weekly_xp} />
+        </Section>
+      )}
+
+      {/* Achievements */}
+      {extras && extras.achievements.length > 0 && (
+        <Section title="Achievements">
+          <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {extras.achievements.map((a) => (
+              <div
+                key={a.code}
+                className="flex w-32 shrink-0 flex-col items-center rounded-2xl border border-gold/30 bg-gold/[0.06] px-3 py-3 text-center"
+              >
+                <Award className="h-5 w-5 text-gold" />
+                <p className="mt-1.5 line-clamp-2 font-display text-[11px] font-bold leading-tight text-pearl">
+                  {a.title}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {/* Clubs */}
+      {profile.clubs.length > 0 && (
+        <Section title="Clubs">
+          <div className="flex flex-wrap gap-2">
+            {profile.clubs.map((c) => (
+              <Link
+                key={c.id}
+                to="/clubs/$clubId"
+                params={{ clubId: c.id }}
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[12px] font-semibold text-pearl transition hover:border-gold/40"
+              >
+                {c.avatar_url ? (
+                  <SmartImage
+                    src={c.avatar_url}
+                    alt=""
+                    width={36}
+                    height={36}
+                    className="h-5 w-5 rounded-full object-cover"
+                  />
+                ) : (
+                  <Shield className="h-3.5 w-3.5 text-gold" />
+                )}
+                {c.name}
+              </Link>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {/* Recent sessions */}
+      {extras && extras.recent_sessions.length > 0 && (
+        <Section title="Recent Sessions">
+          <ul className="divide-y divide-border/40 overflow-hidden rounded-2xl border border-border bg-card/40">
+            {extras.recent_sessions.map((s) => (
+              <li key={s.id}>
+                <Link
+                  to="/sessions/$sessionId"
+                  params={{ sessionId: s.id }}
+                  className="flex items-center gap-3 px-3 py-2.5 transition active:bg-white/[0.03]"
+                >
+                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-core/15 font-display text-[10px] font-bold uppercase tracking-wide text-emerald-glow">
+                    {fmtDay(s.start_at)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-semibold text-pearl">
+                      {s.title ?? s.sport_name ?? "Session"}
+                    </p>
+                    <p className="truncate text-[11px] text-mist">
+                      {s.sport_name ?? "—"}
+                      {s.venue_name ? ` · ${s.venue_name}` : ""}
+                    </p>
+                  </div>
+                  <StatusPill status={s.status} />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-mist" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <div className="mt-10 px-5 text-center text-[10px] uppercase tracking-[0.3em] text-mist">
+        No Ego. Just ILWIR.
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-6 px-5">
+      <h2 className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: number | string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-2xl border border-border bg-card/40 px-2 py-2.5 text-center">
+      <div className="mb-0.5 flex items-center justify-center">{icon}</div>
+      <p className="font-display text-lg font-black leading-none text-pearl">{value}</p>
+      <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.18em] text-mist">{label}</p>
+    </div>
+  );
+}
+
+function WeeklyChart({ weeks }: { weeks: FullProfileExtras["weekly_xp"] }) {
+  const max = Math.max(1, ...weeks.map((w) => w.xp));
+  return (
+    <div className="rounded-2xl border border-border bg-card/40 px-3 pb-2 pt-3">
+      <div className="flex h-20 items-end gap-1.5">
+        {weeks.map((w) => {
+          const h = Math.max(4, Math.round((w.xp / max) * 100));
+          return (
+            <div key={w.week} className="flex flex-1 flex-col items-center gap-1">
+              <div
+                className="w-full rounded-t-md bg-gradient-to-t from-emerald-core to-emerald-glow"
+                style={{ height: `${h}%` }}
+                title={`${w.week}: ${w.xp} XP`}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-1.5 text-center font-mono text-[9px] uppercase tracking-[0.22em] text-mist">
+        XP earned, weekly
+      </p>
+    </div>
+  );
+}
+
+function StatusPill({ status }: { status: string }) {
+  const map: Record<string, { label: string; cls: string }> = {
+    hosted: { label: "Hosted", cls: "border-gold/40 text-gold" },
+    attended: { label: "Attended", cls: "border-emerald-core/50 text-emerald-glow" },
+    joined: { label: "Joined", cls: "border-border text-mist" },
+    no_show: { label: "Missed", cls: "border-rose-400/40 text-rose-300" },
+  };
+  const m = map[status] ?? { label: status, cls: "border-border text-mist" };
+  return (
+    <span
+      className={cn(
+        "rounded-full border bg-background/40 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em]",
+        m.cls,
+      )}
+    >
+      {m.label}
+    </span>
+  );
+}
+
+function fmtDay(iso: string) {
+  const d = new Date(iso);
+  return `${d.toLocaleString(undefined, { month: "short" })}\u00A0${d.getDate()}`;
+}
+
+function SocialBar({ profile }: { profile: PlayerQuickProfile }) {
+  const qc = useQueryClient();
+  const reqFn = useServerFn(requestFriend);
+  const respFn = useServerFn(respondFriend);
+  const unfriendFn = useServerFn(unfriend);
+  const followFn = useServerFn(toggleFollow);
+  const queryKey = ["player-quick", profile.id];
+
+  const patch = (next: Partial<PlayerQuickProfile["edge"]>) => {
+    qc.setQueryData<PlayerQuickProfile>(queryKey, (prev) =>
+      prev ? { ...prev, edge: { ...prev.edge, ...next } } : prev,
+    );
+  };
+
+  const requestM = useMutation({
+    mutationFn: () => reqFn({ data: { userId: profile.id } }),
+    onSuccess: (res) => {
+      patch({ friend_status: res.status, friend_direction: "out" });
+      toast.success(res.status === "accepted" ? "You're now connected" : "Request sent");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Couldn't send"),
+  });
+  const acceptM = useMutation({
+    mutationFn: () => respFn({ data: { userId: profile.id, accept: true } }),
+    onSuccess: () => {
+      patch({ friend_status: "accepted", friend_direction: "in" });
+      toast.success("Friend request accepted");
+    },
+  });
+  const declineM = useMutation({
+    mutationFn: () => respFn({ data: { userId: profile.id, accept: false } }),
+    onSuccess: () => patch({ friend_status: null, friend_direction: null }),
+  });
+  const unfriendM = useMutation({
+    mutationFn: () => unfriendFn({ data: { userId: profile.id } }),
+    onSuccess: () => {
+      patch({ friend_status: null, friend_direction: null });
+      toast.message("Connection removed");
+    },
+  });
+  const followM = useMutation({
+    mutationFn: (next: boolean) => followFn({ data: { userId: profile.id, follow: next } }),
+    onMutate: (next) => {
+      const prev = profile.edge.is_following;
+      patch({ is_following: next });
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx && patch({ is_following: ctx.prev }),
+  });
+
+  const { friend_status, friend_direction, is_following } = profile.edge;
+  const pending =
+    requestM.isPending || acceptM.isPending || declineM.isPending || unfriendM.isPending;
+
+  if (friend_status === "pending" && friend_direction === "in") {
+    return (
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => acceptM.mutate()}
+          className="flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-core/50 bg-emerald-core/15 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-emerald-glow active:scale-[0.98] disabled:opacity-60"
+        >
+          <Check className="h-4 w-4" /> Accept request
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => declineM.mutate()}
+          className="flex items-center justify-center gap-1.5 rounded-2xl border border-border bg-card/40 px-4 py-3 text-[12px] font-semibold text-mist active:scale-[0.98] disabled:opacity-60"
+        >
+          Decline
+        </button>
+      </div>
+    );
+  }
+
+  let friendBtn: React.ReactNode;
+  if (friend_status === "accepted") {
+    friendBtn = (
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => unfriendM.mutate()}
+        className="group flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-core/50 bg-emerald-core/15 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-emerald-glow active:scale-[0.98] disabled:opacity-60"
+      >
+        <UserCheck className="h-4 w-4" />
+        Friends
+      </button>
+    );
+  } else if (friend_status === "pending" && friend_direction === "out") {
+    friendBtn = (
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => unfriendM.mutate()}
+        className="flex items-center justify-center gap-1.5 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-gold active:scale-[0.98] disabled:opacity-60"
+      >
+        Requested
+      </button>
+    );
+  } else {
+    friendBtn = (
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => requestM.mutate()}
+        className="flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-onyx active:scale-[0.98] disabled:opacity-60"
+      >
+        <UserPlus className="h-4 w-4" />
+        Add friend
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-4 grid grid-cols-2 gap-2">
+      {friendBtn}
+      <button
+        type="button"
+        disabled={followM.isPending}
+        onClick={() => followM.mutate(!is_following)}
+        className={cn(
+          "flex items-center justify-center gap-1.5 rounded-2xl border px-4 py-3 text-[12px] font-semibold transition active:scale-[0.98] disabled:opacity-60",
+          is_following
+            ? "border-gold/40 bg-gold/10 text-gold"
+            : "border-border bg-card/40 text-pearl",
+        )}
+      >
+        {is_following ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+        {is_following ? "Following" : "Follow"}
+      </button>
+    </div>
+  );
+}
+
+function presenceState(lastSeenAt: string | null) {
+  if (!lastSeenAt) return null;
+  const diffMs = Date.now() - new Date(lastSeenAt).getTime();
+  if (diffMs < 5 * 60 * 1000)
+    return { label: "Online now", tone: "bg-emerald-glow", text: "text-emerald-glow" };
+  if (diffMs < 24 * 60 * 60 * 1000)
+    return { label: "Active today", tone: "bg-gold", text: "text-gold" };
+  return null;
 }
