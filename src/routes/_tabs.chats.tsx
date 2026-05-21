@@ -49,6 +49,18 @@ function ChatsPage() {
     staleTime: 15_000,
   });
 
+  const debouncedQ = useDebounce(q.trim(), 250);
+  const searchActive = debouncedQ.length >= 2 && tab === "chats";
+  const runSearch = useServerFn(searchChatsUniverse);
+  const { data: searchResults, isFetching: searchLoading } = useQuery<ChatSearchResults>({
+    queryKey: ["chats-universal-search", debouncedQ],
+    queryFn: () => runSearch({ data: { q: debouncedQ } }),
+    enabled: searchActive,
+    staleTime: 30_000,
+  });
+
+
+
   const filtered = useMemo(() => {
     let r = rows;
     const lc = (x: ChatRow) => x.lifecycle ?? "active";
