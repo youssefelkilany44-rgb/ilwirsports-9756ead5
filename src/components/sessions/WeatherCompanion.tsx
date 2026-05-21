@@ -217,15 +217,22 @@ function Cell({
   icon,
   label,
   value,
+  valueClass,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
+  valueClass?: string;
 }) {
   return (
     <div className="flex flex-col items-center gap-0.5 px-2 py-3">
       <span className="text-mist/70">{icon}</span>
-      <span className="font-display text-base font-bold text-pearl">
+      <span
+        className={cn(
+          "font-display text-base font-bold text-pearl",
+          valueClass,
+        )}
+      >
         {value}
       </span>
       <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist/60">
