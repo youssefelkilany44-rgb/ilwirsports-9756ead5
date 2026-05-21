@@ -51,6 +51,7 @@ import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
 import {
   evaluateSessionAccess,
+  getJoinStateCopy,
   isApprovalRequiredError,
   isPrivateAccessError,
 } from "@/lib/session-access";
@@ -744,6 +745,33 @@ function SessionDetailPageInner() {
           <div className="mt-4">
             <CapacityBar taken={joinedCount} total={s.capacity} />
           </div>
+
+          {s.status !== "cancelled" && !isPastSession && (() => {
+            const copy = getJoinStateCopy({
+              access: (s as any).access,
+              isHost,
+              isMember: !!myPart && myPart.status !== "waitlist",
+              paid: (s.fee_cents ?? 0) > 0,
+              paymentVerified: myPayment?.status === "approved",
+              requestStatus: (myReqStatus ?? null) as any,
+            });
+            const toneClass =
+              copy.tone === "emerald"
+                ? "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow"
+                : copy.tone === "gold"
+                ? "border-gold/40 bg-gold/10 text-gold"
+                : copy.tone === "rose"
+                ? "border-destructive/40 bg-destructive/10 text-destructive"
+                : "border-border bg-card/60 text-mist";
+            return (
+              <p
+                role="status"
+                className={`mt-4 rounded-2xl border px-4 py-2.5 text-center text-[12px] font-semibold ${toneClass}`}
+              >
+                {copy.title}
+              </p>
+            );
+          })()}
         </div>
       </section>
 
