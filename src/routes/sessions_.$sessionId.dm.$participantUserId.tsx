@@ -451,6 +451,9 @@ function DmThreadPage() {
             );
           })()
         )}
+        {peerTypingUntil > nowTick && (
+          <TypingDots names={[peer?.display_name ?? "Player"]} />
+        )}
       </div>
 
       {/* Composer */}
