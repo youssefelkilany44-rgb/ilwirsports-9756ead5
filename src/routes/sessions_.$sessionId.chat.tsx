@@ -1418,7 +1418,7 @@ function ChatPage() {
                     aria-label="Send"
                   >
                     {sending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <Loader2 className={cn("h-4 w-4", mounted && "animate-spin")} />
                     ) : (
                       <Send className="h-4 w-4" strokeWidth={2.6} />
                     )}
