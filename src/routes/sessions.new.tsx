@@ -33,6 +33,7 @@ import {
   LayoutGrid,
   Sliders,
   CheckCircle2,
+  Unlock,
 } from "lucide-react";
 import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
 import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
