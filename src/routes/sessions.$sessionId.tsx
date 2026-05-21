@@ -788,30 +788,59 @@ function SessionDetailPageInner() {
           Players ({participants.length})
         </h3>
         <div className="flex flex-wrap gap-2">
-          {participants.map((p) => (
-            <div
-              key={p.id}
-              className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5"
-            >
-              <div className="grid h-6 w-6 place-items-center rounded-full bg-emerald-core/20 text-[10px] font-bold text-emerald-glow">
-                {p.profiles?.display_name?.[0]?.toUpperCase() ?? "?"}
+          {participants.map((p) => {
+            const isSelf = p.user_id === me?.id;
+            const pillInner = (
+              <>
+                <div className="grid h-6 w-6 place-items-center rounded-full bg-emerald-core/20 text-[10px] font-bold text-emerald-glow">
+                  {p.profiles?.display_name?.[0]?.toUpperCase() ?? "?"}
+                </div>
+                <span className="text-[11px] text-pearl">
+                  {p.profiles?.display_name ?? "Player"}
+                </span>
+                {p.status === "waitlist" && (
+                  <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-gold">
+                    WAIT
+                  </span>
+                )}
+                {p.status === "attended" && (
+                  <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
+                    ✓
+                  </span>
+                )}
+              </>
+            );
+            const baseClass =
+              "flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5";
+            if (isHost && !isSelf) {
+              return (
+                <Link
+                  key={p.id}
+                  to="/sessions_/$sessionId/dm/$participantUserId"
+                  params={{ sessionId, participantUserId: p.user_id }}
+                  className={`${baseClass} transition hover:border-emerald-glow/60`}
+                  aria-label={`Message ${p.profiles?.display_name ?? "player"}`}
+                >
+                  {pillInner}
+                </Link>
+              );
+            }
+            return (
+              <div key={p.id} className={baseClass}>
+                {pillInner}
               </div>
-              <span className="text-[11px] text-pearl">
-                {p.profiles?.display_name ?? "Player"}
-              </span>
-              {p.status === "waitlist" && (
-                <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-gold">
-                  WAIT
-                </span>
-              )}
-              {p.status === "attended" && (
-                <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
-                  ✓
-                </span>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
+        {!isHost && isJoinedPlayer && s.host_id && me?.id && (
+          <Link
+            to="/sessions_/$sessionId/dm/$participantUserId"
+            params={{ sessionId, participantUserId: me.id }}
+            className="mt-3 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-[11px] font-semibold text-pearl transition hover:border-emerald-glow/60"
+          >
+            Message host privately
+          </Link>
+        )}
       </section>
 
       {/* Premium QR Attendance Pass + paid flow — joined participants only, non-host */}
