@@ -1326,7 +1326,7 @@ function CommunityStep({
           })}
         </div>
         <p className="mt-1.5 text-[11px] text-mist">
-          {VIS.find((v) => v.v === form.visibility)?.hint}
+          Controls who can discover this session.
         </p>
       </Field>
 
@@ -1335,22 +1335,44 @@ function CommunityStep({
           <Pill
             active={form.access === "open"}
             onClick={() => update({ access: "open" })}
+            icon={<Unlock className="h-3.5 w-3.5" />}
           >
             Open
           </Pill>
           <Pill
             active={form.access === "private"}
             onClick={() => update({ access: "private" })}
+            icon={<Lock className="h-3.5 w-3.5" />}
           >
             Private
           </Pill>
         </div>
         <p className="mt-1.5 text-[11px] text-mist">
-          {form.access === "open"
-            ? "Anyone who can see this session can join directly."
-            : "Players must request to join — you approve each one."}
+          {(() => {
+            const v = form.visibility;
+            const a = form.access;
+            const paid = form.fee_mode !== "free";
+            const baseDiscover =
+              v === "public"
+                ? "Anyone can discover this session."
+                : v === "club"
+                  ? "Only club members can discover this session."
+                  : v === "private"
+                    ? "Only invited players can find this session."
+                    : "Hidden from discovery — accessible by link.";
+            const baseJoin =
+              a === "open"
+                ? paid
+                  ? "Players pay, upload their receipt, and join automatically once verified."
+                  : "Players join instantly — squad chat unlocks immediately."
+                : paid
+                  ? "Players request to join and upload a receipt. You approve each one before access unlocks."
+                  : "Players request to join. You approve each one before access unlocks.";
+            return `${baseDiscover} ${baseJoin}`;
+          })()}
         </p>
       </Field>
+
 
       <Field label="Skill level">
         <div className="flex flex-wrap gap-1.5">
