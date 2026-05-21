@@ -106,6 +106,22 @@ function OutdoorWeather({
     retry: 1,
   });
 
+  // Air quality runs as a parallel, independent query. If it fails or is
+  // missing the weather card still renders — air is additive, never blocking.
+  const { data: air } = useQuery({
+    queryKey: [
+      "venue-aqi",
+      lat.toFixed(2),
+      lng.toFixed(2),
+      startAt.slice(0, 13),
+    ],
+    queryFn: ({ signal }) =>
+      fetchVenueAirQuality({ lat, lng, at: startAt, signal }),
+    staleTime: 30 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
+    retry: 1,
+  });
+
   if (isLoading) {
     return (
       <div className="mt-4 h-[112px] animate-pulse rounded-2xl border border-border bg-card/40" />
@@ -115,6 +131,8 @@ function OutdoorWeather({
 
   const accent = toneAccent(data.tone);
   const copy = getWeatherCopy({ tone: data.tone, isRamadan });
+  const airCopy = air ? getAirQualityCopy(air.band) : null;
+  const airAcc = air ? aqiAccent(air.band) : null;
 
   return (
     <div
@@ -139,7 +157,7 @@ function OutdoorWeather({
           {data.condition}
         </p>
       </div>
-      <div className="grid grid-cols-4 divide-x divide-white/5">
+      <div className="grid grid-cols-5 divide-x divide-white/5">
         <Cell
           icon={<Thermometer className="h-3.5 w-3.5" />}
           label="Temp"
@@ -166,10 +184,31 @@ function OutdoorWeather({
           label="UV"
           value={data.uvIndex != null ? `${Math.round(data.uvIndex)}` : "—"}
         />
+        <Cell
+          icon={<Leaf className="h-3.5 w-3.5" />}
+          label="Air"
+          value={air?.aqi != null ? aqiLabel(air.band) : "—"}
+          valueClass={airAcc?.text}
+        />
       </div>
       <p className={cn("px-4 py-2.5 text-[12px] leading-snug", accent.text)}>
         {copy}
       </p>
+      {airCopy ? (
+        <p
+          className={cn(
+            "border-t border-white/5 px-4 py-2 text-[11px] leading-snug",
+            airAcc?.text,
+          )}
+        >
+          <span className="mr-1.5 inline-block align-middle">
+            <span
+              className={cn("inline-block h-1.5 w-1.5 rounded-full", airAcc?.dot)}
+            />
+          </span>
+          {airCopy}
+        </p>
+      ) : null}
     </div>
   );
 }
