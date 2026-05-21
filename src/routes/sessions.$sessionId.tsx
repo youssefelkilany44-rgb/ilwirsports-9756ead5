@@ -49,7 +49,9 @@ import { AccessChip } from "@/components/sessions/AccessChip";
 import { SessionChips, SessionChipsGrouped, toSessionChipInput } from "@/components/sessions/SessionChips";
 import { WeatherCompanion } from "@/components/sessions/WeatherCompanion";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
+import { ManageSessionSheet } from "@/components/sessions/ManageSessionSheet";
 import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
+import { Settings2 } from "lucide-react";
 import {
   evaluateSessionAccess,
   getJoinStateCopy,
