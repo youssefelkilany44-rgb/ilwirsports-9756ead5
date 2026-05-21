@@ -438,7 +438,7 @@ function sessionRow(s: any, isHost: boolean, partStatus: string): ChatRow {
     isGroup: true,
     isHost,
     ts: start ? formatRelative(start) : null,
-    unread: live ? 3 : 0,
+    unread: 0,
     lifecycle,
     readOnly,
   };
