@@ -936,6 +936,27 @@ function SessionDetailPageInner() {
       {/* Host quick-actions: scanner + payments console */}
       {isHost && (
         <section className="mt-6 grid grid-cols-2 gap-3 px-5">
+          <button
+            type="button"
+            onClick={() => setManageOpen(true)}
+            className="col-span-2 flex w-full items-center gap-3 rounded-2xl border border-emerald-core/40 bg-gradient-onyx p-4 text-left transition hover:border-emerald-core active:scale-[0.99]"
+          >
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-core/15 text-emerald-glow">
+              <Settings2 className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+                Manage session
+              </p>
+              <p className="mt-0.5 font-display text-sm font-bold text-pearl">
+                Edit, reschedule, lock or cancel
+              </p>
+              <p className="mt-1 text-[11px] text-mist">
+                Squad gets calm, batched updates — no spam.
+              </p>
+            </div>
+            <ArrowRight className="h-4 w-4 shrink-0 text-emerald-glow" />
+          </button>
           <Link
             to="/sessions/$sessionId/host"
             params={{ sessionId }}
