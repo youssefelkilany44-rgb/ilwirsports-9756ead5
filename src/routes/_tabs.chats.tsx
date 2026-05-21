@@ -332,6 +332,41 @@ async function fetchChats(): Promise<ChatRow[]> {
     sessionMap.set(s.id, sessionRow(s, false, row.status));
   });
 
+  // Real unread counts: read markers + per-session count of messages from
+  // other users newer than my last_read_at. Skip archived rows where we
+  // already suppress the badge in render.
+  const activeSessionIds = Array.from(sessionMap.values())
+    .filter((r) => !["ended", "cancelled", "locked", "blocked"].includes(r.lifecycle ?? "active"))
+    .map((r) => r.refId);
+
+  if (activeSessionIds.length) {
+    const { data: reads } = await supabase
+      .from("session_chat_reads")
+      .select("session_id, last_read_at")
+      .eq("user_id", uid)
+      .in("session_id", activeSessionIds);
+    const readMap = new Map<string, string>();
+    for (const r of reads ?? []) readMap.set(r.session_id, r.last_read_at);
+
+    const EPOCH = "1970-01-01T00:00:00Z";
+    const counts = await Promise.all(
+      activeSessionIds.map(async (sid) => {
+        const cutoff = readMap.get(sid) ?? EPOCH;
+        const { count } = await supabase
+          .from("session_chat_messages")
+          .select("id", { count: "exact", head: true })
+          .eq("session_id", sid)
+          .neq("user_id", uid)
+          .gt("created_at", cutoff);
+        return [sid, count ?? 0] as const;
+      }),
+    );
+    for (const [sid, n] of counts) {
+      const row = sessionMap.get(sid);
+      if (row) row.unread = n;
+    }
+  }
+
   const clubRows: ChatRow[] = (clubs.data ?? []).map((row: any) => {
     const c = row.clubs;
     return {
