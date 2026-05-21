@@ -257,10 +257,10 @@ function DmThreadPage() {
                 >
                   <div
                     className={cn(
-                      "max-w-[78%] rounded-2xl px-3.5 py-2 text-sm leading-snug",
+                      "max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed",
                       mine
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted text-foreground",
+                        ? "bg-gradient-emerald text-primary-foreground"
+                        : "border border-border bg-card text-pearl",
                       hidden && "italic opacity-60"
                     )}
                   >
