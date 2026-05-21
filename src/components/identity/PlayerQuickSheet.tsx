@@ -180,6 +180,12 @@ function SheetBody({
                 Since {memberYear}
               </span>
             )}
+            {presenceDot && (
+              <span className={cn("inline-flex items-center gap-1", presenceDot.text)}>
+                <span className={cn("h-1.5 w-1.5 rounded-full", presenceDot.tone)} />
+                {presenceDot.label}
+              </span>
+            )}
           </div>
         </div>
       </div>
