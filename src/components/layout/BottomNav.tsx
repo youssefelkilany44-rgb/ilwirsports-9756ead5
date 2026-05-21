@@ -79,8 +79,8 @@ export function BottomNav() {
                   )}
                 >
                   <motion.span
-                    whileTap={tapStrong}
-                    transition={transitions.spring}
+                    whileTap={tap}
+                    transition={transitions.fast}
                     className={cn(
                       "relative grid h-10 w-10 place-items-center rounded-2xl transition-colors",
                       active ? "text-onyx" : "text-mist group-hover:text-pearl",
@@ -89,8 +89,8 @@ export function BottomNav() {
                     {active && (
                       <motion.span
                         layoutId="bottom-nav-active"
-                        transition={transitions.springSoft}
-                        className="absolute inset-0 rounded-2xl bg-gradient-to-br from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
+                        transition={transitions.fast}
+                        className="absolute inset-0 rounded-2xl bg-gradient-to-br from-[var(--tab-accent)] to-[var(--tab-accent-glow)]"
                       />
                     )}
                     <Icon className="relative h-[18px] w-[18px]" strokeWidth={active ? 2.4 : 2} />
