@@ -52,24 +52,10 @@ export function JoinConfirmationScene({
           className="fixed inset-0 z-[120] grid place-items-center bg-onyx/92 px-5 backdrop-blur-xl"
           onClick={onDone}
         >
-          {/* Particles */}
-          {Array.from({ length: 16 }).map((_, i) => (
-            <motion.span
-              key={i}
-              aria-hidden
-              className="pointer-events-none absolute h-1.5 w-1.5 rounded-full"
-              style={{
-                background: i % 2 ? "oklch(0.78 0.16 160)" : "oklch(0.85 0.14 80)",
-                boxShadow: "0 0 14px currentColor",
-                color: i % 2 ? "oklch(0.78 0.16 160)" : "oklch(0.85 0.14 80)",
-                left: `${6 + ((i * 47) % 88)}%`,
-                top: `${12 + ((i * 29) % 76)}%`,
-              }}
-              initial={{ opacity: 0, scale: 0 }}
-              animate={{ opacity: [0, 1, 0], scale: [0, 1.2, 0], y: [0, -50, -90] }}
-              transition={{ duration: 2, delay: i * 0.06, repeat: Infinity, repeatDelay: 0.6 }}
-            />
-          ))}
+          {/* Static-premium: particles removed — celebration relies on
+              the scale-in trophy + checklist reveal instead of 16 looping
+              particle spans. */}
+
 
           <motion.div
             initial={{ scale: 0.85, y: 24 }}
