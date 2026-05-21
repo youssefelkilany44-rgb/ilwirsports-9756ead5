@@ -135,6 +135,7 @@ import { Route as LovableEmailTransactionalSendRouteImport } from './routes/lova
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
+import { Route as ApiPublicHooksWeatherCheckRouteImport } from './routes/api/public/hooks/weather-check'
 import { Route as ApiPublicHooksSessionRemindersTestRouteImport } from './routes/api/public/hooks/session-reminders-test'
 import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api/public/hooks/session-reminders'
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
@@ -792,6 +793,12 @@ const ApiPublicWebhooksHitpayRoute = ApiPublicWebhooksHitpayRouteImport.update({
   path: '/api/public/webhooks/hitpay',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksWeatherCheckRoute =
+  ApiPublicHooksWeatherCheckRouteImport.update({
+    id: '/api/public/hooks/weather-check',
+    path: '/api/public/hooks/weather-check',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksSessionRemindersTestRoute =
   ApiPublicHooksSessionRemindersTestRouteImport.update({
     id: '/api/public/hooks/session-reminders-test',
@@ -992,6 +999,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
+  '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -1130,6 +1138,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
+  '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -1272,6 +1281,7 @@ export interface FileRoutesById {
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
+  '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -1414,6 +1424,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
+    | '/api/public/hooks/weather-check'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
@@ -1552,6 +1563,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
+    | '/api/public/hooks/weather-check'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
@@ -1693,6 +1705,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
+    | '/api/public/hooks/weather-check'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
@@ -1769,6 +1782,7 @@ export interface RootRouteChildren {
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicHooksSessionRemindersRoute: typeof ApiPublicHooksSessionRemindersRoute
   ApiPublicHooksSessionRemindersTestRoute: typeof ApiPublicHooksSessionRemindersTestRoute
+  ApiPublicHooksWeatherCheckRoute: typeof ApiPublicHooksWeatherCheckRoute
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
   LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
@@ -2665,6 +2679,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksHitpayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/weather-check': {
+      id: '/api/public/hooks/weather-check'
+      path: '/api/public/hooks/weather-check'
+      fullPath: '/api/public/hooks/weather-check'
+      preLoaderRoute: typeof ApiPublicHooksWeatherCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/session-reminders-test': {
       id: '/api/public/hooks/session-reminders-test'
       path: '/api/public/hooks/session-reminders-test'
@@ -3087,6 +3108,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksSessionRemindersRoute: ApiPublicHooksSessionRemindersRoute,
   ApiPublicHooksSessionRemindersTestRoute:
     ApiPublicHooksSessionRemindersTestRoute,
+  ApiPublicHooksWeatherCheckRoute: ApiPublicHooksWeatherCheckRoute,
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
   LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
