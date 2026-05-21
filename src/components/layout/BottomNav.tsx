@@ -42,16 +42,8 @@ export function BottomNav() {
       aria-label="Primary"
       data-bottom-nav
       className="fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-background/95 backdrop-blur-md transform-gpu"
-      style={{ willChange: "transform", contain: "layout paint style" }}
+      style={{ contain: "layout paint style" }}
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 -top-px h-px"
-        style={{
-          background:
-            "linear-gradient(90deg, transparent, color-mix(in oklab, var(--tab-accent) 70%, transparent), transparent)",
-        }}
-      />
       <LayoutGroup id="bottom-nav">
         <ul className="mx-auto flex max-w-screen-sm items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
           {tabs.map(({ to, label, icon: Icon, exact, accent }) => {
