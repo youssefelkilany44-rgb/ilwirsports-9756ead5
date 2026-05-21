@@ -1,6 +1,10 @@
 # Building for App Store & Play Store
 
-Your app is now wrapped with Capacitor. The web code stays the same — Capacitor packages the built `dist/` folder into native iOS and Android shells you submit to the stores.
+The web app is wrapped with Capacitor and a native bridge (`src/lib/native-bridge.ts`) wires the native splash, status bar, keyboard, deep links, Android back button, app-resume refresh, and network status into the same TanStack router / Supabase / React Query that powers the web. All web behaviour — routing, auth, realtime, deep links, share, notifications — is preserved 1:1; the bridge only adds native polish on iOS/Android and is a no-op in the browser / Lovable preview.
+
+## Native plugins in use
+
+`@capacitor/app`, `@capacitor/splash-screen`, `@capacitor/status-bar`, `@capacitor/keyboard`, `@capacitor/haptics`, `@capacitor/network`. Add more (push, share, camera) without touching routing — extend `installNativeBridge`.
 
 ## One-time setup (on your machine)
 
