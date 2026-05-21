@@ -885,17 +885,6 @@ function PremiumSessionCardImpl({
 
             <motion.span
               aria-hidden
-              animate={
-                reduce
-                  ? undefined
-                  : {
-                      boxShadow: [
-                        `0 0 0 0 color-mix(in oklab, var(--card-glow) ${Math.round(50 * persona.glow)}%, transparent)`,
-                        "0 0 0 10px color-mix(in oklab, var(--card-glow) 0%, transparent)",
-                      ],
-                    }
-              }
-              transition={{ duration: persona.pulseDur, repeat: Infinity, ease: "easeOut" }}
               className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full"
               style={{
                 background: full
@@ -906,6 +895,7 @@ function PremiumSessionCardImpl({
             >
               <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover/cta:translate-x-0.5 motion-reduce:transition-none" />
             </motion.span>
+
           </motion.button>
         )}
 
