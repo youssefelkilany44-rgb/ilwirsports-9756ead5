@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { motion, AnimatePresence } from "framer-motion";
 import { SmartImage } from "@/components/SmartImage";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import {
   ArrowLeft,
   Send,
