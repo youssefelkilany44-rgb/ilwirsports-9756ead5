@@ -45,7 +45,7 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
     const targetId = data.userId;
     const isSelf = targetId === viewerId;
 
-    const [profileRes, privateRes, sportsRes, clubsRes, joinedRes, hostedRes] =
+    const [profileRes, privateRes, sportsRes, clubsRes, joinedRes, hostedRes, friendshipRes, followingRes, followedByRes, presenceRes] =
       await Promise.all([
         supabase
           .from("profiles")
@@ -76,6 +76,34 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
           .from("sessions")
           .select("id", { count: "exact", head: true })
           .eq("host_id", targetId),
+        isSelf
+          ? Promise.resolve({ data: null })
+          : supabase
+              .from("friendships")
+              .select("status, requester_id, addressee_id")
+              .or(
+                `and(requester_id.eq.${viewerId},addressee_id.eq.${targetId}),and(requester_id.eq.${targetId},addressee_id.eq.${viewerId})`,
+              )
+              .maybeSingle(),
+        isSelf
+          ? Promise.resolve({ count: 0 })
+          : supabase
+              .from("follows")
+              .select("follower_id", { head: true, count: "exact" })
+              .eq("follower_id", viewerId)
+              .eq("followee_id", targetId),
+        isSelf
+          ? Promise.resolve({ count: 0 })
+          : supabase
+              .from("follows")
+              .select("follower_id", { head: true, count: "exact" })
+              .eq("follower_id", targetId)
+              .eq("followee_id", viewerId),
+        supabase
+          .from("user_presence")
+          .select("last_seen_at")
+          .eq("user_id", targetId)
+          .maybeSingle(),
       ]);
 
     if (!profileRes.data) {
