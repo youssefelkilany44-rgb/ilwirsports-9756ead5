@@ -73,7 +73,11 @@ export function usePersonalMotivation(surface: MotivationSurface) {
 
   const query = useQuery({
     queryKey,
-    enabled: !!user,
+    // Only fire once we actually have a bearer token. Gating on `user` alone
+    // races the session hydration and produces a 401 on every cold load,
+    // which Lovable's runtime overlay surfaces as a blank-screen error even
+    // though the hook catches it internally.
+    enabled: !!user && !!session?.access_token,
     staleTime: 30 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
     retry: false,
