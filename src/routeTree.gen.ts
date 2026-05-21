@@ -130,6 +130,7 @@ import { Route as AdminStoreAnalyticsRouteImport } from './routes/admin.store.an
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminStorePreviewIndexRouteImport } from './routes/admin.store.preview.index'
 import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
+import { Route as SessionsSessionIdDmParticipantUserIdRouteImport } from './routes/sessions_.$sessionId.dm.$participantUserId'
 import { Route as LovableEmailTransactionalSendRouteImport } from './routes/lovable/email/transactional/send'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
@@ -762,6 +763,12 @@ const TournamentsTournamentIdMatchesMatchIdRoute =
     path: '/matches/$matchId',
     getParentRoute: () => TournamentsTournamentIdRoute,
   } as any)
+const SessionsSessionIdDmParticipantUserIdRoute =
+  SessionsSessionIdDmParticipantUserIdRouteImport.update({
+    id: '/sessions_/$sessionId/dm/$participantUserId',
+    path: '/sessions/$sessionId/dm/$participantUserId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const LovableEmailTransactionalSendRoute =
   LovableEmailTransactionalSendRouteImport.update({
     id: '/lovable/email/transactional/send',
@@ -989,6 +996,7 @@ export interface FileRoutesByFullPath {
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
+  '/sessions/$sessionId/dm/$participantUserId': typeof SessionsSessionIdDmParticipantUserIdRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
   '/admin/store/preview/order/$id': typeof AdminStorePreviewOrderIdRoute
@@ -1126,6 +1134,7 @@ export interface FileRoutesByTo {
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
+  '/sessions/$sessionId/dm/$participantUserId': typeof SessionsSessionIdDmParticipantUserIdRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview': typeof AdminStorePreviewIndexRoute
   '/admin/store/preview/order/$id': typeof AdminStorePreviewOrderIdRoute
@@ -1267,6 +1276,7 @@ export interface FileRoutesById {
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
+  '/sessions_/$sessionId/dm/$participantUserId': typeof SessionsSessionIdDmParticipantUserIdRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
   '/admin/store/preview/order/$id': typeof AdminStorePreviewOrderIdRoute
@@ -1408,6 +1418,7 @@ export interface FileRouteTypes {
     | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
     | '/lovable/email/transactional/send'
+    | '/sessions/$sessionId/dm/$participantUserId'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview/'
     | '/admin/store/preview/order/$id'
@@ -1545,6 +1556,7 @@ export interface FileRouteTypes {
     | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
     | '/lovable/email/transactional/send'
+    | '/sessions/$sessionId/dm/$participantUserId'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview'
     | '/admin/store/preview/order/$id'
@@ -1685,6 +1697,7 @@ export interface FileRouteTypes {
     | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
     | '/lovable/email/transactional/send'
+    | '/sessions_/$sessionId/dm/$participantUserId'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview/'
     | '/admin/store/preview/order/$id'
@@ -1760,6 +1773,7 @@ export interface RootRouteChildren {
   LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
   LovableEmailTransactionalSendRoute: typeof LovableEmailTransactionalSendRoute
+  SessionsSessionIdDmParticipantUserIdRoute: typeof SessionsSessionIdDmParticipantUserIdRoute
   ApiPublicOgInviteCodeRoute: typeof ApiPublicOgInviteCodeRoute
   ApiPublicOgJoinSlugRoute: typeof ApiPublicOgJoinSlugRoute
   ApiPublicOgSessionSlugSlugRoute: typeof ApiPublicOgSessionSlugSlugRoute
@@ -2616,6 +2630,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TournamentsTournamentIdMatchesMatchIdRouteImport
       parentRoute: typeof TournamentsTournamentIdRoute
     }
+    '/sessions_/$sessionId/dm/$participantUserId': {
+      id: '/sessions_/$sessionId/dm/$participantUserId'
+      path: '/sessions/$sessionId/dm/$participantUserId'
+      fullPath: '/sessions/$sessionId/dm/$participantUserId'
+      preLoaderRoute: typeof SessionsSessionIdDmParticipantUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/transactional/send': {
       id: '/lovable/email/transactional/send'
       path: '/lovable/email/transactional/send'
@@ -3070,6 +3091,8 @@ const rootRouteChildren: RootRouteChildren = {
   LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
   LovableEmailTransactionalSendRoute: LovableEmailTransactionalSendRoute,
+  SessionsSessionIdDmParticipantUserIdRoute:
+    SessionsSessionIdDmParticipantUserIdRoute,
   ApiPublicOgInviteCodeRoute: ApiPublicOgInviteCodeRoute,
   ApiPublicOgJoinSlugRoute: ApiPublicOgJoinSlugRoute,
   ApiPublicOgSessionSlugSlugRoute: ApiPublicOgSessionSlugSlugRoute,
