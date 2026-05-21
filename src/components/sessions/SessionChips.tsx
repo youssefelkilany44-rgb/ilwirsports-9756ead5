@@ -26,7 +26,7 @@ import {
   Shield,
   Lock,
   Unlock,
-  Link2,
+  // Link2 removed — visibility chips no longer rendered in the strip.
   Camera,
   Video,
   Moon,
@@ -183,18 +183,15 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
     push({ key: `sport:${input.sport}`, label: input.sport, group: "sport", tone: "emerald" });
   }
 
-  // 2. ACCESS / VISIBILITY — dedup so we only render one of these
-  const vis = (input.visibility ?? "public") as string;
-  const access = input.access;
-  if (access === "private" || vis === "private") {
-    push({ key: "vis:private", label: "Invite Only", group: "access", tone: "rose", icon: Lock });
-  } else if (vis === "club") {
-    push({ key: "vis:club", label: "Club Only", group: "access", tone: "emerald", icon: Shield });
-  } else if (vis === "unlisted") {
-    push({ key: "vis:unlisted", label: "Unlisted", group: "access", tone: "violet", icon: Link2 });
+  // 2. ACCESS — single chip derived from `access` only.
+  // Visibility is a discovery/backend concern and lives in the session
+  // details secondary line, not in the chip strip.
+  if (input.access === "private") {
+    push({ key: "access:private", label: "Private", group: "access", tone: "gold", icon: Lock });
   } else {
-    push({ key: "vis:public", label: "Public", group: "access", tone: "emerald", icon: Unlock });
+    push({ key: "access:open", label: "Open", group: "access", tone: "emerald", icon: Unlock });
   }
+
 
   // 3. PAYMENT
   const cents = input.fee_cents ?? 0;
