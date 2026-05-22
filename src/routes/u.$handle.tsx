@@ -253,9 +253,8 @@ function ProfileView({
   fallbackName: string;
 }) {
   const name = profile.display_name ?? fallbackName;
-  const initial = (name?.[0] ?? "?").toUpperCase();
   const memberYear = profile.member_since ? new Date(profile.member_since).getFullYear() : null;
-  const presenceDot = presenceState(profile.edge.last_seen_at);
+  const topSport = profile.sports[0] ?? null;
 
   return (
     <div className="relative min-h-dvh bg-background pb-24">
@@ -276,89 +275,47 @@ function ProfileView({
         </div>
       </div>
 
-      {/* Hero */}
+      {/* Hero — Elite Identity Card */}
       <div className="relative">
         <div
           aria-hidden
-          className="absolute inset-x-0 top-0 h-44"
+          className="absolute inset-x-0 top-0 h-56"
           style={{
             background:
-              "linear-gradient(180deg, oklch(0.42 0.12 160 / 0.28) 0%, transparent 100%)",
+              "radial-gradient(60% 70% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
           }}
         />
-        <div className="relative px-5 pt-6">
-          <div className="flex items-end gap-4">
-            <div
-              className="relative h-24 w-24 shrink-0 overflow-hidden rounded-3xl p-[2px]"
-              style={{
-                background:
-                  "linear-gradient(135deg, oklch(0.78 0.17 156 / 0.75), oklch(0.86 0.08 84 / 0.75))",
-              }}
-            >
-              <div className="grid h-full w-full place-items-center overflow-hidden rounded-[20px] bg-onyx">
-                {profile.avatar_url ? (
-                  <SmartImage
-                    src={profile.avatar_url}
-                    alt={name}
-                    width={200}
-                    height={200}
-                    quality={85}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <span className="font-display text-4xl font-black text-emerald-glow">
-                    {initial}
-                  </span>
-                )}
-              </div>
-              {presenceDot && (
-                <span
-                  aria-label={presenceDot.label}
-                  className={cn(
-                    "absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full ring-2 ring-background",
-                    presenceDot.tone,
-                  )}
-                />
-              )}
-            </div>
-            <div className="min-w-0 flex-1 pb-1">
-              <h1 className="truncate font-display text-2xl font-black leading-tight text-pearl">
-                {name}
-              </h1>
-              <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.18em] text-mist">
-                @{handle}
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-mist">
-                {profile.city && (
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3 w-3" />
-                    {profile.city}
-                  </span>
-                )}
-                {memberYear && (
-                  <span className="inline-flex items-center gap-1">
-                    <Calendar className="h-3 w-3" />
-                    Since {memberYear}
-                  </span>
-                )}
-                {presenceDot && (
-                  <span className={cn("inline-flex items-center gap-1", presenceDot.text)}>
-                    <span className={cn("h-1.5 w-1.5 rounded-full", presenceDot.tone)} />
-                    {presenceDot.label}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
+        <div className="relative px-4 pt-4">
+          <EliteIdentityCard
+            variant="full"
+            name={name}
+            handle={handle}
+            avatarUrl={profile.avatar_url}
+            city={profile.city}
+            memberYear={memberYear}
+            lastSeenAt={profile.edge.last_seen_at}
+            topSport={
+              topSport
+                ? {
+                    name: topSport.name,
+                    skill_level: topSport.skill_level,
+                    positions: topSport.positions,
+                  }
+                : null
+            }
+            stats={{
+              sessions_joined: profile.stats.sessions_joined,
+              sessions_hosted: profile.stats.sessions_hosted,
+              attendance_rate: extras?.attendance.rate ?? null,
+            }}
+          />
 
           {profile.bio && (
-            <p className="mt-4 text-[13px] leading-relaxed text-pearl/85">{profile.bio}</p>
+            <p className="mt-4 px-1 text-[13px] leading-relaxed text-pearl/85">{profile.bio}</p>
           )}
 
           {/* Actions */}
-          {!profile.mutual.is_self && (
-            <SocialBar profile={profile} />
-          )}
+          {!profile.mutual.is_self && <SocialBar profile={profile} />}
           {profile.mutual.is_self && (
             <Link
               to="/settings/account/edit"
@@ -396,6 +353,7 @@ function ProfileView({
             )}
         </div>
       </div>
+
 
       {/* Stat grid */}
       <section className="mt-5 px-5">
