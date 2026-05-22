@@ -41,6 +41,7 @@ import {
   toggleFollow,
 } from "@/lib/social.functions";
 import { SmartImage } from "@/components/SmartImage";
+import { EliteIdentityCard } from "@/components/identity/EliteIdentityCard";
 import { APP_BRAND, shareUrl } from "@/lib/routes";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
