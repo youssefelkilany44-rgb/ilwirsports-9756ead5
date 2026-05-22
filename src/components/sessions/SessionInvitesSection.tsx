@@ -1054,19 +1054,24 @@ export function SessionInvitesSection({
                   </AnimatePresence>
 
                   <div className="relative flex items-start gap-2.5">
-                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-core/25 to-gold/15 text-emerald-glow ring-1 ring-emerald-core/30">
-                      {isLink ? (
+                    {isLink ? (
+                      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-core/25 to-gold/15 text-emerald-glow ring-1 ring-emerald-core/30">
                         <Link2 className="h-4 w-4" />
-                      ) : profile?.avatar_url ? (
-                        <img
-                          src={profile.avatar_url}
-                          alt={profile?.display_name ?? "Invited user"}
-                          className="h-9 w-9 rounded-xl object-cover"
-                        />
-                      ) : (
+                      </div>
+                    ) : inv.invited_user_id ? (
+                      <PlayerAvatar
+                        userId={inv.invited_user_id}
+                        avatarUrl={profile?.avatar_url}
+                        displayName={profile?.display_name ?? profile?.username ?? "Player"}
+                        size={36}
+                        className="rounded-xl"
+                      />
+                    ) : (
+                      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-core/25 to-gold/15 text-emerald-glow ring-1 ring-emerald-core/30">
                         <User className="h-4 w-4" />
-                      )}
-                    </div>
+                      </div>
+                    )}
+
 
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
