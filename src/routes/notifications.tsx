@@ -446,15 +446,19 @@ function NotificationsPage() {
       {/* Body */}
       {lapsed ? (
         <AuthLapseEmpty />
-      ) : isLoading ? (
-        <NotificationListSkeleton />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          onRefresh={() => refetch()}
-          isRefetching={isRefetching}
-          searching={!!search}
-        />
       ) : (
+        <>
+          <FriendRequestsCard />
+          {isLoading ? (
+            <NotificationListSkeleton />
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              onRefresh={() => refetch()}
+              isRefetching={isRefetching}
+              searching={!!search}
+            />
+          ) : (
+
         <div className="px-3 pt-3 space-y-6">
           {grouped.map(([bucket, items]) => (
             <section key={bucket}>
