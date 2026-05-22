@@ -315,6 +315,18 @@ function ProfileView({
             }}
           />
 
+          {/* Sports title chip */}
+          <div className="mt-4 flex items-center justify-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gradient-to-r from-gold/10 to-emerald-core/10 px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+              {pickSportsTitle({
+                sport: topSport?.name,
+                hosted: profile.stats.sessions_hosted,
+                joined: profile.stats.sessions_joined,
+                attendanceRate: extras?.attendance.rate ?? null,
+              })}
+            </span>
+          </div>
+
           {profile.bio && (
             <p className="mt-4 px-1 text-[13px] leading-relaxed text-pearl/85">{profile.bio}</p>
           )}
@@ -322,12 +334,15 @@ function ProfileView({
           {/* Actions */}
           {!profile.mutual.is_self && <SocialBar profile={profile} />}
           {profile.mutual.is_self && (
-            <Link
-              to="/settings/account/edit"
-              className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-gold transition active:scale-[0.98]"
-            >
-              Edit profile
-            </Link>
+            <>
+              <Link
+                to="/settings/account/edit"
+                className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-gold transition active:scale-[0.98]"
+              >
+                Edit profile
+              </Link>
+              <ProfileCardExport handle={handle} displayName={name} />
+            </>
           )}
 
           {/* Mutual */}
