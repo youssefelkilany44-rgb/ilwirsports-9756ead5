@@ -75,6 +75,7 @@ export const Route = createFileRoute("/_tabs/profile")({
 function ProfilePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const barakah = useApp((s) => s.barakah);
   const reduced = useReducedMotion();
   const fn = useServerFn(getIdentity);
   const { data, isLoading } = useQuery({
