@@ -689,6 +689,9 @@ function DeenPage() {
               </div>
             </div>
           </motion.section>
+
+          {/* Weekly Momentum — relocated from Profile when Barakah is ON */}
+          <AiPlanCard whyDeen={null} profile={null} />
         </>
       )}
 
