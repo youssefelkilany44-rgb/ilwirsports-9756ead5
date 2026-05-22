@@ -148,6 +148,17 @@ function SheetBody({
         }}
       />
 
+      {/* Dynamic sports title chip */}
+      <div className="mt-3 flex items-center justify-center">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gradient-to-r from-gold/10 to-emerald-core/10 px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+          {pickSportsTitle({
+            sport: topSport?.name,
+            hosted: profile.stats.sessions_hosted,
+            joined: profile.stats.sessions_joined,
+          })}
+        </span>
+      </div>
+
       {profile.bio && (
         <p className="mt-3 line-clamp-3 px-1 text-[13px] leading-relaxed text-pearl/85">
           {profile.bio}
@@ -177,6 +188,14 @@ function SheetBody({
         <StatTile label="Hosted" value={profile.stats.sessions_hosted} />
         <StatTile label="Clubs" value={profile.clubs.length} />
       </div>
+
+      {/* Mini reputation radar (self-only — depth without leaking other users' stats) */}
+      <QuickSheetRadarMini userId={profile.id} isSelf={profile.mutual.is_self} />
+
+      {/* Share card (self-only) */}
+      {profile.mutual.is_self && handle && (
+        <ProfileCardExport handle={handle} displayName={profile.display_name ?? handle} />
+      )}
 
       {/* Mutual context */}
       {!profile.mutual.is_self &&
