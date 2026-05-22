@@ -64,7 +64,7 @@ function SmartSessionCardImpl({
 
   return (
     <div className="relative">
-      <PremiumSessionCard s={session} variant="carousel" />
+      <PremiumSessionCard s={session} variant={variant} />
 
       {friends.length > 0 && (
         <div className="pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-onyx/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow shadow-emerald-soft backdrop-blur-md">
