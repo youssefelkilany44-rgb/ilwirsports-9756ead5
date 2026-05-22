@@ -94,6 +94,9 @@ type Msg = {
   deleted_at: string | null;
   created_at: string;
   profiles?: Profile | null;
+  /** Optimistic state for messages not yet confirmed by the backend. */
+  pending?: boolean;
+  failed?: boolean;
 };
 type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
 
@@ -368,9 +371,29 @@ function ChatPage() {
             prof = p ?? null;
             if (prof) profileCache.current.set(m.user_id, prof);
           }
-          setMessages((prev) =>
-            prev.some((x) => x.id === m.id) ? prev : [...prev, { ...m, profiles: prof }],
-          );
+          setMessages((prev) => {
+            // Already present by real id — ignore (idempotent).
+            if (prev.some((x) => x.id === m.id)) return prev;
+            // Reconcile against an optimistic pending message from me with
+            // the same body/kind. Replace in place so the bubble doesn't
+            // jump or duplicate.
+            if (uid && m.user_id === uid) {
+              const idx = prev.findIndex(
+                (x) =>
+                  x.pending &&
+                  x.user_id === uid &&
+                  x.kind === m.kind &&
+                  (x.body ?? "") === (m.body ?? "") &&
+                  (x.media_url ?? "") === (m.media_url ?? ""),
+              );
+              if (idx >= 0) {
+                const next = prev.slice();
+                next[idx] = { ...m, profiles: prof, pending: false };
+                return next;
+              }
+            }
+            return [...prev, { ...m, profiles: prof }];
+          });
           // Mark read for me on incoming
           void supabase
             .from("session_chat_reads")
@@ -652,15 +675,47 @@ function ChatPage() {
     const body = text.trim();
     if (!body || !meId || sending) return;
     setSending(true);
+    // Optimistic: render bubble immediately so the user gets WhatsApp-grade
+    // instant feedback. Realtime INSERT will reconcile by replacing this
+    // pending row with the server row (matched on user_id + body + kind).
+    const tempId = `temp-${crypto.randomUUID()}`;
+    const optimistic: Msg = {
+      id: tempId,
+      user_id: meId,
+      body,
+      media_url: null,
+      kind: "text",
+      duration_ms: null,
+      media_width: null,
+      media_height: null,
+      deleted_at: null,
+      created_at: new Date().toISOString(),
+      profiles: profileCache.current.get(meId) ?? { display_name: meName, avatar_url: null },
+      pending: true,
+    };
+    setMessages((prev) => [...prev, optimistic]);
+    setText("");
     const { error } = await supabase
       .from("session_chat_messages")
       .insert({ session_id: sessionId, user_id: meId, body, kind: "text" });
     setSending(false);
     if (error) {
+      // Mark the optimistic bubble as failed so the user can see + retry.
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, failed: true, pending: false } : m)),
+      );
       toast.error(error.message);
       return;
     }
-    setText("");
+    // Safety net: if realtime hasn't reconciled within 4s (e.g. socket
+    // hiccup), drop the optimistic row so the next refetch can't duplicate.
+    setTimeout(() => {
+      setMessages((prev) =>
+        prev.some((m) => m.id === tempId)
+          ? prev.filter((m) => m.id !== tempId || !m.pending)
+          : prev,
+      );
+    }, 4000);
   }
 
   const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];

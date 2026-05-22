@@ -258,7 +258,7 @@ function SheetBody({
       )}
 
       {/* Actions */}
-      <div className="mt-5 grid grid-cols-2 gap-2">
+      <div className="mt-5 grid grid-cols-1 gap-2">
         <Link
           to="/u/$handle"
           params={{ handle }}
@@ -268,24 +268,14 @@ function SheetBody({
           <ExternalLink className="h-4 w-4" />
           View Profile
         </Link>
-        {profile.mutual.is_self ? (
+        {profile.mutual.is_self && (
           <Link
             to="/settings/account/edit"
             onClick={onClose}
             className="flex items-center justify-center gap-2 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-gold transition active:scale-[0.98]"
           >
-            Edit
+            Edit Profile
           </Link>
-        ) : (
-          <button
-            type="button"
-            disabled
-            title="Coming soon"
-            className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-card/60 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-mist transition active:scale-[0.98] disabled:opacity-60"
-          >
-            <MessageCircle className="h-4 w-4" />
-            Message
-          </button>
         )}
       </div>
 
