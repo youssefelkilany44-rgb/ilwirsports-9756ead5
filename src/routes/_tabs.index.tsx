@@ -25,8 +25,8 @@ import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { FriendActivityRail } from "@/components/social/FriendActivityRail";
 
-import { DiscoveryRail } from "@/components/home/DiscoveryRail";
-import { AiRecommendedRail } from "@/components/home/AiRecommendedRail";
+import { StackedDiscoveryRail } from "@/components/home/StackedDiscoveryRail";
+import { StackedAiRecommendedRail } from "@/components/home/StackedAiRecommendedRail";
 import { DiscoveryPrefsSheet } from "@/components/home/DiscoveryPrefsSheet";
 import { getDiscoveryFeed } from "@/lib/discovery.functions";
 import { getAiRecommendations } from "@/lib/ai-recommendations.functions";
@@ -1032,9 +1032,9 @@ function DiscoveryFeed() {
           }
           aria-busy={savingPrefs || undefined}
         >
-          {aiPicks.length > 0 && <AiRecommendedRail sessions={sessions} picks={aiPicks} />}
+          {aiPicks.length > 0 && <StackedAiRecommendedRail sessions={sessions} picks={aiPicks} />}
           {rails.map((r) => (
-            <DiscoveryRail
+            <StackedDiscoveryRail
               key={r.id}
               rail={r}
               friendsPerSession={friendsPerSession}
