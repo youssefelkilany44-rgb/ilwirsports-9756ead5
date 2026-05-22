@@ -22,6 +22,10 @@ type Props = {
   noOpen?: boolean;
   /** Optional badge slot (host crown, online dot, etc). */
   badge?: React.ReactNode;
+  /** ISO timestamp of last presence ping — renders live dot if recent. */
+  lastSeenAt?: string | null;
+  /** Override threshold for "online" dot (ms). Default 5 min. */
+  onlineThresholdMs?: number;
 };
 
 function PlayerAvatarInner({
@@ -33,6 +37,8 @@ function PlayerAvatarInner({
   ringClassName,
   noOpen,
   badge,
+  lastSeenAt,
+  onlineThresholdMs = 5 * 60 * 1000,
 }: Props) {
   const openPlayer = useOpenPlayer();
   const initial = (displayName?.[0] ?? "?").toUpperCase();
