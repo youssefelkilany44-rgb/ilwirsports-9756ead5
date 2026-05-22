@@ -94,6 +94,9 @@ type Msg = {
   deleted_at: string | null;
   created_at: string;
   profiles?: Profile | null;
+  /** Optimistic state for messages not yet confirmed by the backend. */
+  pending?: boolean;
+  failed?: boolean;
 };
 type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
 
