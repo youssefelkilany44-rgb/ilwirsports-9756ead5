@@ -454,17 +454,6 @@ function FriendButton({
   );
 }
 
-function presenceState(lastSeenAt: string | null) {
-  if (!lastSeenAt) return null;
-  const diffMs = Date.now() - new Date(lastSeenAt).getTime();
-  if (diffMs < 5 * 60 * 1000) {
-    return { label: "Online now", tone: "bg-emerald-glow", text: "text-emerald-glow" };
-  }
-  if (diffMs < 24 * 60 * 60 * 1000) {
-    return { label: "Active today", tone: "bg-gold", text: "text-gold" };
-  }
-  return null;
-}
 
 function StatTile({ label, value }: { label: string; value: number }) {
   return (
