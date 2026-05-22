@@ -306,7 +306,12 @@ function RootComponent() {
     pathname === "/reset-password" ||
     pathname === "/onboarding" ||
     pathname.startsWith("/auth") ||
-    pathname.startsWith("/admin");
+    pathname.startsWith("/admin") ||
+    // Full-screen messaging surfaces — composer sits at the bottom edge,
+    // so the global tab bar would overlap and hide the input.
+    /^\/sessions\/[^/]+\/chat$/.test(pathname) ||
+    /^\/sessions\/[^/]+\/dm\/[^/]+$/.test(pathname) ||
+    /^\/clubs\/[^/]+\/room$/.test(pathname);
 
 
   return (

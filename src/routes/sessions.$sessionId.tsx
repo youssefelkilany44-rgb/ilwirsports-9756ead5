@@ -850,7 +850,7 @@ function SessionDetailPageInner() {
         />
         {!isHost && isJoinedPlayer && s.host_id && me?.id && (
           <Link
-            to="/sessions_/$sessionId/dm/$participantUserId"
+            to="/sessions/$sessionId/dm/$participantUserId"
             params={{ sessionId, participantUserId: me.id }}
             className="mt-3 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-[11px] font-semibold text-pearl transition hover:border-emerald-glow/60"
           >
@@ -1358,7 +1358,7 @@ function ParticipantsSection({
             return (
               <Link
                 key={p.id}
-                to="/sessions_/$sessionId/dm/$participantUserId"
+                to="/sessions/$sessionId/dm/$participantUserId"
                 params={{ sessionId, participantUserId: p.user_id }}
                 className={`${baseClass} transition hover:border-emerald-glow/60`}
                 aria-label={`Message ${p.profiles?.display_name ?? "player"}`}
