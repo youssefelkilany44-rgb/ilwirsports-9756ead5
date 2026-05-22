@@ -11,6 +11,7 @@ import {
   getSessionAccessStats,
 } from "@/lib/sessions.functions";
 import { Sparkline } from "@/components/sessions/Sparkline";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 
 type Req = {
   id: string;
