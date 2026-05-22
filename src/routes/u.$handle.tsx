@@ -605,6 +605,118 @@ function StatusPill({ status }: { status: string }) {
   );
 }
 
+function AthleteReputationSection({ userId }: { userId: string }) {
+  const fetchStats = useServerFn(getAthleteStats);
+  const [active, setActive] = useState<StatBlock | null>(null);
+  const { data, isLoading } = useQuery({
+    queryKey: ["athlete-stats", userId],
+    queryFn: () => fetchStats({}),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
+  if (isLoading) {
+    return (
+      <section className="mt-6 px-5">
+        <div className="h-64 animate-pulse rounded-3xl bg-white/5" />
+      </section>
+    );
+  }
+  if (!data) return null;
+
+  // Derived AI insights (no LLM — pure rule-based, premium-feeling copy)
+  const insights: string[] = [];
+  if (data.totals.hosted >= 3) insights.push("Your hosting consistency is becoming elite.");
+  if (data.consistency >= 80) insights.push(`Attendance ${data.consistency}% — outperforming most players.`);
+  if (data.streak.current >= 5) insights.push(`On a ${data.streak.current}-day streak. Brotherhood energy.`);
+  if (!insights.length) insights.push("Show up this week to ignite your reputation.");
+
+  return (
+    <>
+      <section className="mt-6 px-5">
+        <h2 className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
+          Reputation Engine
+        </h2>
+        <div className="rounded-3xl border border-gold/25 bg-gradient-to-br from-background/60 to-emerald-core/[0.04] p-4 backdrop-blur-md">
+          <div className="grid place-items-center">
+            <AthleteRadar stats={data.stats} size={220} />
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-1.5">
+            {data.stats.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => setActive(s)}
+                className="rounded-lg border border-border bg-card/40 px-2 py-1.5 text-center transition active:scale-[0.97]"
+              >
+                <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-mist">
+                  {s.key}
+                </p>
+                <p className="font-display text-base font-black leading-none text-pearl">
+                  {s.value}
+                </p>
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-center text-[10px] text-mist">
+            Tap a stat to see how it grows
+          </p>
+        </div>
+      </section>
+
+      <section className="mt-6 px-5">
+        <h2 className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
+          AI Insights
+        </h2>
+        <div className="space-y-2">
+          {insights.map((line, i) => (
+            <div
+              key={i}
+              className="rounded-2xl border border-emerald-core/25 bg-emerald-core/[0.06] px-3 py-2.5 text-[12px] leading-relaxed text-pearl"
+            >
+              {line}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-6 px-5">
+        <h2 className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
+          12-Week Activity
+        </h2>
+        <SessionHeatmap cells={data.heatmap} />
+      </section>
+
+      {data.achievements.some((a) => a.unlocked) && (
+        <section className="mt-6 px-5">
+          <h2 className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
+            Trophies
+          </h2>
+          <div className="grid grid-cols-2 gap-2">
+            {data.achievements
+              .filter((a) => a.unlocked)
+              .slice(0, 8)
+              .map((a) => (
+                <div
+                  key={a.id}
+                  className="rounded-2xl border border-gold/30 bg-gold/[0.06] px-3 py-2.5"
+                >
+                  <p className="font-display text-[12px] font-bold leading-tight text-pearl">
+                    {a.title}
+                  </p>
+                  <p className="mt-0.5 text-[10px] text-mist">{a.desc}</p>
+                </div>
+              ))}
+          </div>
+        </section>
+      )}
+
+      <StatInfoSheet stat={active} onClose={() => setActive(null)} />
+    </>
+  );
+}
+
 function fmtDay(iso: string) {
   const d = new Date(iso);
   return `${d.toLocaleString(undefined, { month: "short" })}\u00A0${d.getDate()}`;
