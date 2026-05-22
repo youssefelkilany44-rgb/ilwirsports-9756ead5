@@ -115,84 +115,40 @@ function SheetBody({
     ? new Date(profile.member_since).getFullYear()
     : null;
   const handle = profile.username ?? profile.id.slice(0, 8);
-  const presenceDot = presenceState(profile.edge.last_seen_at);
+  const topSport = profile.sports[0] ?? null;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="px-5 pb-2"
+      className="px-4 pb-2"
     >
-      {/* Header */}
-      <div className="flex items-start gap-4">
-        <div
-          className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl p-[1.5px]"
-          style={{
-            background:
-              "linear-gradient(135deg, oklch(0.78 0.17 156 / 0.7), oklch(0.86 0.08 84 / 0.7))",
-          }}
-        >
-          <div className="grid h-full w-full place-items-center overflow-hidden rounded-[14px] bg-onyx">
-            {profile.avatar_url ? (
-              <SmartImage
-                src={profile.avatar_url}
-                alt={profile.display_name ?? ""}
-                width={160}
-                height={160}
-                quality={80}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span className="font-display text-3xl font-black text-emerald-glow">
-                {initial}
-              </span>
-            )}
-          </div>
-          {presenceDot && (
-            <span
-              aria-label={presenceDot.label}
-              title={presenceDot.label}
-              className={cn(
-                "absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full ring-2 ring-onyx",
-                presenceDot.tone,
-              )}
-            />
-          )}
-        </div>
-
-        <div className="min-w-0 flex-1 pt-1">
-          <h2 className="truncate font-display text-xl font-black leading-tight text-pearl">
-            {profile.display_name ?? "Player"}
-          </h2>
-          <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.18em] text-mist">
-            @{handle}
-          </p>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-mist">
-            {profile.city && (
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="h-3 w-3" />
-                {profile.city}
-              </span>
-            )}
-            {memberYear && (
-              <span className="inline-flex items-center gap-1">
-                <Calendar className="h-3 w-3" />
-                Since {memberYear}
-              </span>
-            )}
-            {presenceDot && (
-              <span className={cn("inline-flex items-center gap-1", presenceDot.text)}>
-                <span className={cn("h-1.5 w-1.5 rounded-full", presenceDot.tone)} />
-                {presenceDot.label}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
+      <EliteIdentityCard
+        variant="sheet"
+        name={profile.display_name ?? "Player"}
+        handle={handle}
+        avatarUrl={profile.avatar_url}
+        city={profile.city}
+        memberYear={memberYear}
+        lastSeenAt={profile.edge.last_seen_at}
+        topSport={
+          topSport
+            ? {
+                name: topSport.name,
+                skill_level: topSport.skill_level,
+                positions: topSport.positions,
+              }
+            : null
+        }
+        stats={{
+          sessions_joined: profile.stats.sessions_joined,
+          sessions_hosted: profile.stats.sessions_hosted,
+        }}
+      />
 
       {profile.bio && (
-        <p className="mt-3 line-clamp-3 text-[13px] leading-relaxed text-pearl/85">
+        <p className="mt-3 line-clamp-3 px-1 text-[13px] leading-relaxed text-pearl/85">
           {profile.bio}
         </p>
       )}
