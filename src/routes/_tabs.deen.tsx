@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
+import { AiPlanCard } from "@/routes/_tabs.profile";
 
 export const Route = createFileRoute("/_tabs/deen")({
   head: () => ({
@@ -689,6 +690,9 @@ function DeenPage() {
               </div>
             </div>
           </motion.section>
+
+          {/* Weekly Momentum — relocated from Profile when Barakah is ON */}
+          <AiPlanCard whyDeen={null} profile={null} />
         </>
       )}
 

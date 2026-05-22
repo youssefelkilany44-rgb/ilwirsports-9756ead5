@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { useApp } from "@/lib/store";
 import { getIdentity, getAiIdentityPlan, getPlanCompletions, completeMission, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
 import {
   getCommunityBuilderStats,
@@ -74,6 +75,7 @@ export const Route = createFileRoute("/_tabs/profile")({
 function ProfilePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const barakah = useApp((s) => s.barakah);
   const reduced = useReducedMotion();
   const fn = useServerFn(getIdentity);
   const { data, isLoading } = useQuery({
@@ -485,8 +487,8 @@ function ProfilePage() {
         </>
       )}
 
-      {/* ============ AI Identity Plan ============ */}
-      <AiPlanCard whyDeen={(data as any)?.whyDeen ?? null} profile={profile ?? null} />
+      {/* ============ AI Identity Plan — moved to Deen tab when Barakah is ON ============ */}
+      {!barakah && <AiPlanCard whyDeen={(data as any)?.whyDeen ?? null} profile={profile ?? null} />}
 
       {/* ============ XP Activity Feed ============ */}
       <XpActivityFeed />
@@ -543,7 +545,7 @@ function ProfilePage() {
   );
 }
 
-function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any }) {
+export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any }) {
   const { user } = useAuth();
   const reduced = useReducedMotion();
   const qc = useQueryClient();
