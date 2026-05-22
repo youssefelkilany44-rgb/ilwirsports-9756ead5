@@ -1,0 +1,357 @@
+/**
+ * EliteIdentityCard — luxury "elite athlete access card" surface.
+ *
+ * Static-premium per ILWIR motion policy: gold + emerald metallic gradients,
+ * brushed-metal noise overlay, corner notches, embossed serial. One-shot
+ * shimmer sweep on mount (gated on reduced-motion) — no infinite loops.
+ *
+ * Used as the header of PlayerQuickSheet and the hero of /u/$handle.
+ */
+import { memo, useMemo } from "react";
+import { motion } from "framer-motion";
+import { Crown, ShieldCheck, Flame, Award, MapPin, Calendar } from "lucide-react";
+import { SmartImage } from "@/components/SmartImage";
+import { cn } from "@/lib/utils";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
+
+export type EliteCardStats = {
+  sessions_joined: number;
+  sessions_hosted: number;
+  attendance_rate?: number | null; // 0-100
+  streak?: number | null;
+};
+
+export type EliteCardSport = {
+  name: string;
+  skill_level: "beginner" | "intermediate" | "advanced" | "pro" | string;
+  positions?: string[] | null;
+};
+
+type Props = {
+  name: string;
+  handle: string;
+  avatarUrl?: string | null;
+  city?: string | null;
+  memberYear?: number | null;
+  lastSeenAt?: string | null;
+  topSport?: EliteCardSport | null;
+  stats?: EliteCardStats;
+  variant?: "sheet" | "full";
+  className?: string;
+};
+
+const SKILL_RING: Record<string, string> = {
+  beginner: "text-mist",
+  intermediate: "text-emerald-glow",
+  advanced: "text-gold",
+  pro: "text-gold",
+};
+
+function pickBadge(stats?: EliteCardStats): { label: string; icon: React.ReactNode } {
+  const s = stats ?? { sessions_joined: 0, sessions_hosted: 0 };
+  if (s.sessions_hosted >= 5)
+    return { label: "Elite Host", icon: <Crown className="h-3 w-3" /> };
+  if ((s.attendance_rate ?? 0) >= 90 && s.sessions_joined >= 6)
+    return { label: "Iron Attendance", icon: <ShieldCheck className="h-3 w-3" /> };
+  if ((s.streak ?? 0) >= 3)
+    return { label: "On Streak", icon: <Flame className="h-3 w-3" /> };
+  if (s.sessions_joined >= 20)
+    return { label: "Consistent Player", icon: <Award className="h-3 w-3" /> };
+  return { label: "Verified Athlete", icon: <ShieldCheck className="h-3 w-3" /> };
+}
+
+function presence(lastSeenAt?: string | null) {
+  if (!lastSeenAt) return null;
+  const diff = Date.now() - new Date(lastSeenAt).getTime();
+  if (diff < 5 * 60 * 1000) return { label: "Online now", tone: "bg-emerald-glow" };
+  if (diff < 24 * 60 * 60 * 1000) return { label: "Active today", tone: "bg-gold" };
+  return null;
+}
+
+function EliteIdentityCardInner({
+  name,
+  handle,
+  avatarUrl,
+  city,
+  memberYear,
+  lastSeenAt,
+  topSport,
+  stats,
+  variant = "sheet",
+  className,
+}: Props) {
+  const { reduced } = useMotionPreference();
+  const initial = (name?.[0] ?? "?").toUpperCase();
+  const badge = useMemo(() => pickBadge(stats), [stats]);
+  const live = presence(lastSeenAt);
+  const isFull = variant === "full";
+  const avatarSize = isFull ? 112 : 92;
+  const skillTone = topSport ? SKILL_RING[topSport.skill_level] ?? SKILL_RING.beginner : "text-mist";
+  // 6-char "serial" derived from handle for that elite-card look
+  const serial = (handle || "ILWIR").replace(/[^a-z0-9]/gi, "").toUpperCase().slice(0, 6).padEnd(6, "0");
+
+  return (
+    <div
+      className={cn(
+        "elite-card relative isolate overflow-hidden",
+        isFull ? "rounded-[28px]" : "rounded-3xl",
+        className,
+      )}
+      style={{
+        // Outer metallic frame: gold → onyx → emerald
+        background:
+          "linear-gradient(135deg, oklch(0.78 0.12 82 / 0.85) 0%, oklch(0.55 0.08 82 / 0.55) 22%, oklch(0.18 0 0) 50%, oklch(0.42 0.12 160 / 0.55) 82%, oklch(0.78 0.17 156 / 0.75) 100%)",
+        padding: 1.5,
+      }}
+    >
+      {/* Inner card body */}
+      <div
+        className="relative overflow-hidden rounded-[inherit] px-5 py-5"
+        style={{
+          background:
+            // Brushed-metal layered gradients on deep onyx
+            "radial-gradient(120% 80% at 100% 0%, oklch(0.78 0.12 82 / 0.16), transparent 55%)," +
+            "radial-gradient(120% 80% at 0% 100%, oklch(0.42 0.12 160 / 0.22), transparent 55%)," +
+            "linear-gradient(160deg, oklch(0.16 0.01 160) 0%, oklch(0.10 0 0) 60%, oklch(0.13 0.01 82) 100%)",
+        }}
+      >
+        {/* Static brushed-metal noise overlay (SVG fractal) */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-[0.08] mix-blend-overlay"
+          style={{
+            backgroundImage:
+              "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 0.92  0 0 0 0 0.6  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")",
+          }}
+        />
+
+        {/* Corner notches — static gold L-marks */}
+        <CornerNotch className="left-2 top-2" rotate={0} />
+        <CornerNotch className="right-2 top-2" rotate={90} />
+        <CornerNotch className="left-2 bottom-2" rotate={-90} />
+        <CornerNotch className="right-2 bottom-2" rotate={180} />
+
+        {/* One-shot shimmer sweep — allowed by motion policy (mount-only) */}
+        {!reduced && (
+          <motion.div
+            aria-hidden
+            initial={{ x: "-130%", opacity: 0 }}
+            animate={{ x: "130%", opacity: [0, 0.55, 0] }}
+            transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1], delay: 0.08 }}
+            className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/2 skew-x-[-18deg]"
+            style={{
+              background:
+                "linear-gradient(90deg, transparent 0%, oklch(0.92 0.08 84 / 0.35) 45%, oklch(0.97 0.005 90 / 0.55) 50%, oklch(0.92 0.08 84 / 0.35) 55%, transparent 100%)",
+              mixBlendMode: "screen",
+            }}
+          />
+        )}
+
+        {/* Top strip: brand + serial */}
+        <div className="relative mb-4 flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="grid h-4 w-4 rotate-45 place-items-center bg-gradient-to-br from-gold-soft to-gold"
+              aria-hidden
+            />
+            <span className="font-display text-[10px] font-black uppercase tracking-[0.32em] text-gold">
+              ILWIR · Elite
+            </span>
+          </span>
+          <span className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist/80">
+            #{serial}
+          </span>
+        </div>
+
+        {/* Main row: avatar + identity */}
+        <div className="relative flex items-start gap-4">
+          {/* Avatar with double metallic ring */}
+          <div
+            className="relative shrink-0 overflow-hidden rounded-full p-[2px]"
+            style={{
+              width: avatarSize,
+              height: avatarSize,
+              background:
+                "conic-gradient(from 140deg, oklch(0.86 0.08 84) 0%, oklch(0.78 0.17 156) 35%, oklch(0.42 0.12 160) 55%, oklch(0.78 0.12 82) 85%, oklch(0.86 0.08 84) 100%)",
+              boxShadow:
+                "0 0 0 1px oklch(0.86 0.08 84 / 0.35), 0 14px 38px -16px oklch(0.68 0.16 158 / 0.55)",
+            }}
+          >
+            <div
+              className="grid h-full w-full place-items-center overflow-hidden rounded-full p-[2px]"
+              style={{ background: "oklch(0.10 0 0)" }}
+            >
+              <div className="relative grid h-full w-full place-items-center overflow-hidden rounded-full bg-onyx">
+                {avatarUrl ? (
+                  <SmartImage
+                    src={avatarUrl}
+                    alt={name}
+                    width={avatarSize * 2}
+                    height={avatarSize * 2}
+                    quality={85}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span
+                    className="font-display font-black text-emerald-glow"
+                    style={{ fontSize: Math.round(avatarSize * 0.42) }}
+                  >
+                    {initial}
+                  </span>
+                )}
+                {/* Subtle glass highlight on avatar */}
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 rounded-full"
+                  style={{
+                    background:
+                      "linear-gradient(160deg, oklch(1 0 0 / 0.18) 0%, transparent 35%, transparent 65%, oklch(0 0 0 / 0.25) 100%)",
+                  }}
+                />
+              </div>
+            </div>
+            {live && (
+              <span
+                aria-label={live.label}
+                title={live.label}
+                className={cn(
+                  "absolute bottom-1 right-1 h-3.5 w-3.5 rounded-full ring-2 ring-onyx",
+                  live.tone,
+                )}
+              />
+            )}
+          </div>
+
+          {/* Identity */}
+          <div className="min-w-0 flex-1 pt-1">
+            <h2
+              className={cn(
+                "truncate font-display font-black leading-tight text-pearl",
+                isFull ? "text-[26px]" : "text-[20px]",
+              )}
+              style={{
+                textShadow: "0 1px 0 oklch(0 0 0 / 0.6)",
+              }}
+            >
+              {name}
+            </h2>
+            <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.2em] text-gold/85">
+              @{handle}
+            </p>
+
+            {/* Elite badge */}
+            <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gradient-to-r from-gold/15 via-gold/5 to-emerald-core/15 px-2.5 py-1">
+              <span className="text-gold">{badge.icon}</span>
+              <span className="font-display text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+                {badge.label}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Meta row */}
+        <div className="relative mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-pearl/75">
+          {city && (
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="h-3 w-3 text-emerald-glow" />
+              {city}
+            </span>
+          )}
+          {memberYear && (
+            <span className="inline-flex items-center gap-1">
+              <Calendar className="h-3 w-3 text-gold" />
+              Since {memberYear}
+            </span>
+          )}
+          {live && (
+            <span className={cn("inline-flex items-center gap-1.5 text-emerald-glow")}>
+              <span className={cn("h-1.5 w-1.5 rounded-full", live.tone)} />
+              {live.label}
+            </span>
+          )}
+        </div>
+
+        {/* Bottom strip: sport identity + stats */}
+        <div className="relative mt-4 flex items-stretch gap-2 border-t border-gold/15 pt-3">
+          {topSport && (
+            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-emerald-core/25 bg-emerald-core/[0.08] px-3 py-2">
+              <div className={cn("font-display text-[10px] font-bold uppercase tracking-[0.22em]", skillTone)}>
+                {topSport.skill_level}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate font-display text-[13px] font-black uppercase tracking-[0.06em] text-pearl">
+                  {topSport.name}
+                </p>
+                {topSport.positions?.length ? (
+                  <p className="truncate font-mono text-[9px] uppercase tracking-[0.2em] text-mist">
+                    {topSport.positions.slice(0, 2).join(" · ")}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          )}
+          {stats && (
+            <div className="flex shrink-0 items-center gap-3 rounded-xl border border-gold/25 bg-gold/[0.06] px-3 py-2">
+              <MiniStat label="JOIN" value={stats.sessions_joined} />
+              <span className="h-6 w-px bg-gold/20" aria-hidden />
+              <MiniStat label="HOST" value={stats.sessions_hosted} tone="gold" />
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MiniStat({
+  label,
+  value,
+  tone = "emerald",
+}: {
+  label: string;
+  value: number | string;
+  tone?: "emerald" | "gold";
+}) {
+  return (
+    <div className="text-center">
+      <p
+        className={cn(
+          "font-display text-base font-black leading-none",
+          tone === "gold" ? "text-gold" : "text-emerald-glow",
+        )}
+      >
+        {value}
+      </p>
+      <p className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.22em] text-mist">
+        {label}
+      </p>
+    </div>
+  );
+}
+
+function CornerNotch({ className, rotate }: { className: string; rotate: number }) {
+  return (
+    <span
+      aria-hidden
+      className={cn("pointer-events-none absolute h-3 w-3", className)}
+      style={{ transform: `rotate(${rotate}deg)` }}
+    >
+      <span
+        className="absolute left-0 top-0 h-[1.5px] w-3"
+        style={{
+          background:
+            "linear-gradient(90deg, oklch(0.86 0.08 84 / 0.9), transparent)",
+        }}
+      />
+      <span
+        className="absolute left-0 top-0 h-3 w-[1.5px]"
+        style={{
+          background:
+            "linear-gradient(180deg, oklch(0.86 0.08 84 / 0.9), transparent)",
+        }}
+      />
+    </span>
+  );
+}
+
+export const EliteIdentityCard = memo(EliteIdentityCardInner);
