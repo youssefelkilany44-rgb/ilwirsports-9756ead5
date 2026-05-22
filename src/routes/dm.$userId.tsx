@@ -240,8 +240,8 @@ function DmPage() {
           >
             <PlayerAvatar
               userId={other.id}
-              src={other.avatar_url}
-              name={otherName}
+              avatarUrl={other.avatar_url}
+              displayName={otherName}
               size={36}
             />
             <div className="min-w-0">
