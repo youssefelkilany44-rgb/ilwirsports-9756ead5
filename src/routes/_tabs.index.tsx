@@ -805,12 +805,21 @@ function DiscoveryFeed() {
   // with optimistic writes from the Tune sheet.
   const { data: prefsData } = useQuery({
     queryKey: ["my-sport-prefs"],
-    queryFn: () => fetchPrefs({ data: {} as any }),
+    queryFn: async () => {
+      try {
+        return await fetchPrefs({ data: {} as any });
+      } catch {
+        // Unauthenticated / session not yet hydrated — return safe defaults
+        // so the home feed never crashes during the auth handshake.
+        return { prefs: null, sports: [] } as Awaited<ReturnType<typeof fetchPrefs>>;
+      }
+    },
     enabled: isAuthenticated,
     staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,
     placeholderData: (prev) => prev,
     refetchOnMount: "always",
+    retry: false,
   });
   useEffect(() => {
     if (!prefsData) return;
