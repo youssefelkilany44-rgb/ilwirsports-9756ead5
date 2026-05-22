@@ -43,9 +43,9 @@ function PlayerAvatarInner({
   const openPlayer = useOpenPlayer();
   const initial = (displayName?.[0] ?? "?").toUpperCase();
   const clickable = !!userId && !noOpen;
-  const isOnline =
-    !!lastSeenAt &&
-    Date.now() - new Date(lastSeenAt).getTime() < onlineThresholdMs;
+  const diffMs = lastSeenAt ? Date.now() - new Date(lastSeenAt).getTime() : Infinity;
+  const isOnline = diffMs < onlineThresholdMs;
+  const isActiveToday = !isOnline && diffMs < 24 * 60 * 60 * 1000;
 
   const handleOpen = (e: React.SyntheticEvent) => {
     if (!clickable) return;
@@ -54,15 +54,18 @@ function PlayerAvatarInner({
     openPlayer(userId!);
   };
 
+  // Higher-quality render: bump to 2.5x and quality 75 for sharper hosts.
+  const renderW = Math.round(size * 2.5);
+
   const inner = (
     <>
       {avatarUrl ? (
         <SmartImage
           src={avatarUrl}
           alt={displayName ?? ""}
-          width={size * 2}
-          height={size * 2}
-          quality={70}
+          width={renderW}
+          height={renderW}
+          quality={75}
           loading="lazy"
           className="h-full w-full object-cover"
         />
@@ -91,6 +94,13 @@ function PlayerAvatarInner({
       aria-label="Online"
       title="Active recently"
       className="absolute bottom-0 right-0 rounded-full bg-emerald-400 ring-2 ring-onyx"
+      style={{ width: dotSize, height: dotSize }}
+    />
+  ) : isActiveToday ? (
+    <span
+      aria-label="Active today"
+      title="Active today"
+      className="absolute bottom-0 right-0 rounded-full bg-gold ring-2 ring-onyx"
       style={{ width: dotSize, height: dotSize }}
     />
   ) : null;
