@@ -841,13 +841,13 @@ function SessionDetailPageInner() {
         </section>
       )}
 
-      <ParticipantsSection
-        participants={participants}
-        meId={me?.id ?? null}
-        isHost={isHost}
-        sessionId={sessionId}
-      />
-
+      <section className="mt-6 px-5">
+        <ParticipantsSection
+          participants={participants}
+          meId={me?.id ?? null}
+          isHost={isHost}
+          sessionId={sessionId}
+        />
         {!isHost && isJoinedPlayer && s.host_id && me?.id && (
           <Link
             to="/sessions_/$sessionId/dm/$participantUserId"
