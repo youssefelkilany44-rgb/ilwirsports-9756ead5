@@ -14,10 +14,12 @@ function SmartSessionCardImpl({
   session,
   friends = [],
   initialJoined,
+  variant = "carousel",
 }: {
   session: any;
   friends?: { name: string; avatar?: string | null }[];
   initialJoined?: number;
+  variant?: "carousel" | "list";
 }) {
   const { reduced } = useMotionPreference();
   const [pulse, setPulse] = React.useState<number | null>(null);
