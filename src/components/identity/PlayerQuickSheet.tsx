@@ -16,8 +16,6 @@ import {
   UserMinus,
   Send,
   ExternalLink,
-  MapPin,
-  Calendar,
   Users,
   Shield,
   Check,
