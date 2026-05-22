@@ -34,7 +34,7 @@ export const Route = createFileRoute("/invite/$code")({
     const token = params.code;
     // WhatsApp/iMessage/Facebook require PNG/JPEG; the dynamic SVG
     // endpoint is dropped by these crawlers. Use the static branded JPG.
-    const ogImage = `${APP_ORIGIN}/og-default.jpg?v=2`;
+    const ogImage = `${APP_ORIGIN}/og-default.jpg?v=3`;
     return {
       meta: [
         { title: `Invite ${token.toUpperCase()} — ${APP_BRAND}` },
