@@ -194,7 +194,7 @@ export function HostMvpPicker({
       {currentAward && (
         <div className="flex items-center justify-between rounded-2xl border border-emerald-core/40 bg-emerald-core/10 p-3">
           <div className="flex items-center gap-3 min-w-0">
-            <Avatar url={currentAward.profile?.avatar_url} name={currentAward.profile?.display_name} />
+            <PlayerAvatar userId={currentAward.user_id} avatarUrl={currentAward.profile?.avatar_url} displayName={currentAward.profile?.display_name} size={40} />
             <div className="min-w-0">
               <p className="truncate font-display text-sm font-bold text-pearl">
                 {currentAward.profile?.display_name ?? "Player"}
