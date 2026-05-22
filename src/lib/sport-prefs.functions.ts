@@ -37,11 +37,38 @@ export const getSportsCatalog = createServerFn({ method: "POST" }).handler(
   },
 );
 
-export const getMySportPrefs = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+export const getMySportPrefs = createServerFn({ method: "POST" }).handler(
+  async () => {
     try {
-      const { supabase, userId } = context as any;
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const { createClient } = await import("@supabase/supabase-js");
+      const req = getRequest();
+      const authHeader = req?.headers?.get("authorization") ?? "";
+      const token = authHeader.startsWith("Bearer ")
+        ? authHeader.slice("Bearer ".length)
+        : "";
+      const supabase = createClient(
+        process.env.SUPABASE_URL!,
+        process.env.SUPABASE_PUBLISHABLE_KEY!,
+        token
+          ? { global: { headers: { Authorization: `Bearer ${token}` } } }
+          : undefined,
+      );
+      let userId: string | null = null;
+      if (token) {
+        const { data } = await supabase.auth.getClaims(token);
+        userId = (data?.claims?.sub as string | undefined) ?? null;
+      }
+      if (!userId) {
+        const { data: sportsRes } = await supabase
+          .from("sports")
+          .select("id,name,slug")
+          .order("name", { ascending: true });
+        return {
+          prefs: null as MyPrefs,
+          sports: (sportsRes ?? []) as SportLite[],
+        };
+      }
       const [prefsRes, sportsRes] = await Promise.all([
         supabase
           .from("user_sport_prefs")
@@ -60,7 +87,8 @@ export const getMySportPrefs = createServerFn({ method: "POST" })
       console.error("getMySportPrefs failed:", error);
       return { prefs: null as MyPrefs, sports: [] as SportLite[] };
     }
-  });
+  },
+);
 
 function sanitize(input: unknown) {
   const x = (input ?? {}) as Record<string, unknown>;
