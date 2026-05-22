@@ -13,6 +13,7 @@ import { searchChatsUniverse, type ChatSearchResults } from "@/lib/chats-search.
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { MutualContextChip } from "@/components/identity/MutualContextChip";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
+import { PeopleYouMightKnowRail } from "@/components/social/PeopleYouMightKnowRail";
 
 
 
