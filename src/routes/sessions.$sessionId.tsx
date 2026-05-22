@@ -38,6 +38,8 @@ import { CapacityBar } from "@/components/sessions/CapacityBar";
 import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingModal";
 import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { PlayerShareSheet } from "@/components/sessions/PlayerShareSheet";
+import { MutualContextChip } from "@/components/identity/MutualContextChip";
+import { useMutualContext } from "@/hooks/use-mutual-context";
 import { recordShareReferral } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
@@ -840,54 +842,12 @@ function SessionDetailPageInner() {
       )}
 
       <section className="mt-6 px-5">
-        <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-          Players ({participants.length})
-        </h3>
-        <div className="flex flex-wrap gap-2">
-          {participants.map((p) => {
-            const isSelf = p.user_id === me?.id;
-            const pillInner = (
-              <>
-                <div className="grid h-6 w-6 place-items-center rounded-full bg-emerald-core/20 text-[10px] font-bold text-emerald-glow">
-                  {p.profiles?.display_name?.[0]?.toUpperCase() ?? "?"}
-                </div>
-                <span className="text-[11px] text-pearl">
-                  {p.profiles?.display_name ?? "Player"}
-                </span>
-                {p.status === "waitlist" && (
-                  <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-gold">
-                    WAIT
-                  </span>
-                )}
-                {p.status === "attended" && (
-                  <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
-                    ✓
-                  </span>
-                )}
-              </>
-            );
-            const baseClass =
-              "flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5";
-            if (isHost && !isSelf) {
-              return (
-                <Link
-                  key={p.id}
-                  to="/sessions_/$sessionId/dm/$participantUserId"
-                  params={{ sessionId, participantUserId: p.user_id }}
-                  className={`${baseClass} transition hover:border-emerald-glow/60`}
-                  aria-label={`Message ${p.profiles?.display_name ?? "player"}`}
-                >
-                  {pillInner}
-                </Link>
-              );
-            }
-            return (
-              <div key={p.id} className={baseClass}>
-                {pillInner}
-              </div>
-            );
-          })}
-        </div>
+        <ParticipantsSection
+          participants={participants}
+          meId={me?.id ?? null}
+          isHost={isHost}
+          sessionId={sessionId}
+        />
         {!isHost && isJoinedPlayer && s.host_id && me?.id && (
           <Link
             to="/sessions_/$sessionId/dm/$participantUserId"
@@ -1345,3 +1305,76 @@ function Row({ icon, children }: { icon: React.ReactNode; children: React.ReactN
     </div>
   );
 }
+
+function ParticipantsSection({
+  participants,
+  meId,
+  isHost,
+  sessionId,
+}: {
+  participants: any[];
+  meId: string | null;
+  isHost: boolean;
+  sessionId: string;
+}) {
+  const otherIds = participants
+    .map((p) => p.user_id)
+    .filter((id): id is string => !!id && id !== meId);
+  const { data: mutualMap } = useMutualContext(otherIds);
+
+  return (
+    <>
+      <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+        Players ({participants.length})
+      </h3>
+      <div className="flex flex-wrap gap-2">
+        {participants.map((p) => {
+          const isSelf = p.user_id === meId;
+          const ctx = !isSelf ? mutualMap?.[p.user_id] : undefined;
+          const pillInner = (
+            <>
+              <div className="grid h-6 w-6 place-items-center rounded-full bg-emerald-core/20 text-[10px] font-bold text-emerald-glow">
+                {p.profiles?.display_name?.[0]?.toUpperCase() ?? "?"}
+              </div>
+              <span className="text-[11px] text-pearl">
+                {p.profiles?.display_name ?? "Player"}
+              </span>
+              {p.status === "waitlist" && (
+                <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-gold">
+                  WAIT
+                </span>
+              )}
+              {p.status === "attended" && (
+                <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
+                  ✓
+                </span>
+              )}
+              {ctx && <MutualContextChip ctx={ctx} />}
+            </>
+          );
+          const baseClass =
+            "flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5";
+          if (isHost && !isSelf) {
+            return (
+              <Link
+                key={p.id}
+                to="/sessions_/$sessionId/dm/$participantUserId"
+                params={{ sessionId, participantUserId: p.user_id }}
+                className={`${baseClass} transition hover:border-emerald-glow/60`}
+                aria-label={`Message ${p.profiles?.display_name ?? "player"}`}
+              >
+                {pillInner}
+              </Link>
+            );
+          }
+          return (
+            <div key={p.id} className={baseClass}>
+              {pillInner}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+

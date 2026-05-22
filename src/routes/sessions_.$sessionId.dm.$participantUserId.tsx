@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { TypingDots } from "@/components/chat/TypingDots";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { MutualContextChip } from "@/components/identity/MutualContextChip";
+import { useMutualContext } from "@/hooks/use-mutual-context";
 
 export const Route = createFileRoute("/sessions_/$sessionId/dm/$participantUserId")({
   beforeLoad: async () => {
@@ -335,8 +337,11 @@ function DmThreadPage() {
             size={36}
           />
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold text-foreground">
-              {peer?.display_name ?? "Player"}
+            <div className="flex items-center gap-1.5">
+              <span className="truncate text-sm font-semibold text-foreground">
+                {peer?.display_name ?? "Player"}
+              </span>
+              <PeerMutualChip peerId={peer?.id ?? null} />
             </div>
             <div className="truncate text-[11px] text-muted-foreground">
               {isHost ? "Host → Player DM" : "Private message with host"} · {sessionTitle}
@@ -544,3 +549,10 @@ function formatTime(iso: string): string {
     minute: "2-digit",
   });
 }
+
+function PeerMutualChip({ peerId }: { peerId: string | null }) {
+  const { data } = useMutualContext(peerId ? [peerId] : []);
+  const ctx = peerId ? data?.[peerId] : undefined;
+  return <MutualContextChip ctx={ctx} />;
+}
+
