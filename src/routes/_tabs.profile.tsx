@@ -435,7 +435,7 @@ function ProfilePage() {
           >
             <Icon className={cn("mx-auto h-3.5 w-3.5", tone === "gold" ? "text-gold" : "text-emerald-glow")} />
             <p className={cn("mt-1 font-display text-lg font-bold", tone === "gold" ? "text-gold" : "text-pearl")}>
-              {isLoading ? "·" : v}
+              {!mounted || isLoading ? "·" : v}
             </p>
             <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{l}</p>
           </div>
