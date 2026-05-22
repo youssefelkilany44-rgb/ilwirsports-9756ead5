@@ -1,0 +1,91 @@
+/**
+ * QuickSheetRadarMini — compact athlete radar for the PlayerQuickSheet.
+ *
+ * Lazy-loads getAthleteStats only when sheet opens, so the sheet's first
+ * paint is unaffected. Tapping any stat opens StatInfoSheet (stacked above
+ * the QuickSheet) so the user understands "how this grows".
+ *
+ * Owner-only by default — radar is a personal reputation surface; if the
+ * server fn 401s for other users the component just shows the static
+ * placeholder, no UI thrash.
+ */
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getAthleteStats, type StatBlock } from "@/lib/athlete-stats.functions";
+import { AthleteRadar } from "@/components/profile/AthleteRadar";
+import { StatInfoSheet } from "@/components/profile/StatInfoSheet";
+import { Flame, TrendingUp } from "lucide-react";
+
+type Props = {
+  userId: string;
+  isSelf: boolean;
+};
+
+export function QuickSheetRadarMini({ userId, isSelf }: Props) {
+  const fetchStats = useServerFn(getAthleteStats);
+  const [active, setActive] = useState<StatBlock | null>(null);
+
+  // For now stats only fetch for self (athlete-stats requires viewer == user).
+  const enabled = isSelf;
+  const { data, isLoading } = useQuery({
+    queryKey: ["athlete-stats", userId],
+    queryFn: () => fetchStats({}),
+    enabled,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
+  if (!enabled) return null;
+
+  return (
+    <div className="mt-4 rounded-2xl border border-gold/20 bg-background/40 px-3 py-3 backdrop-blur-md">
+      <div className="mb-1 flex items-center justify-between">
+        <p className="font-display text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+          Reputation
+        </p>
+        {data && (
+          <p className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-glow">
+            <Flame className="h-3 w-3" />
+            {data.streak.current}d streak
+          </p>
+        )}
+      </div>
+      {isLoading || !data ? (
+        <div className="grid place-items-center py-4">
+          <div className="h-32 w-32 animate-pulse rounded-full bg-white/5" />
+        </div>
+      ) : (
+        <>
+          <div className="grid place-items-center">
+            <AthleteRadar stats={data.stats} size={160} />
+          </div>
+          {/* Tap pills under radar */}
+          <div className="mt-2 grid grid-cols-3 gap-1.5">
+            {data.stats.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => setActive(s)}
+                className="rounded-lg border border-border bg-card/40 px-2 py-1.5 text-center transition active:scale-[0.97]"
+              >
+                <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-mist">
+                  {s.key}
+                </p>
+                <p className="font-display text-sm font-black leading-none text-pearl">
+                  {s.value}
+                </p>
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 flex items-center justify-center gap-1 text-[10px] text-mist">
+            <TrendingUp className="h-3 w-3" />
+            Tap a stat to see how it grows
+          </p>
+        </>
+      )}
+      <StatInfoSheet stat={active} onClose={() => setActive(null)} />
+    </div>
+  );
+}
