@@ -53,8 +53,19 @@ function ClubRoomPage() {
   const pinned = announcements.find((a) => a.pinned) ?? announcements[0];
   const onlineCount = Math.max(3, Math.round((c.member_count ?? 0) * 0.18));
 
-  return (
-    <div data-tab-accent="chats" className="relative min-h-[100svh] pb-32 bg-background">
+    <div
+      data-tab-accent="chats"
+      data-chat-detached
+      className="relative min-h-[100dvh] bg-background"
+      style={{
+        ["--composer-offset" as any]:
+          "calc(env(safe-area-inset-bottom) + var(--bottom-safe-gap) + var(--kb-inset, 0px))",
+        ["--composer-clearance" as any]:
+          "calc(env(safe-area-inset-bottom) + var(--bottom-safe-gap) + var(--kb-inset, 0px) + 4.5rem)",
+        paddingBottom: "var(--composer-clearance)",
+      }}
+    >
+
       <AmbientGlow />
 
       {/* Banner */}
