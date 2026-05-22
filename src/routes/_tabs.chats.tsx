@@ -364,20 +364,21 @@ function UniversalSearchResults({
                 noOpen
               />
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <p className="truncate text-[14px] font-semibold text-pearl">
                     {p.display_name ?? p.username ?? "Player"}
                   </p>
-                  {p.is_friend && (
-                    <span className="rounded-full bg-[var(--emerald-core)]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--emerald-glow)]">
-                      Friend
-                    </span>
-                  )}
+                  <MutualContextChip
+                    ctx={{
+                      sessions_together: p.mutual_sessions,
+                      shared_clubs: p.shared_clubs,
+                      is_friend: p.is_friend,
+                    }}
+                    variant="row"
+                  />
                 </div>
                 <p className="mt-0.5 truncate text-[12px] text-mist">
                   {p.username ? `@${p.username}` : "—"}
-                  {p.mutual_sessions > 0 && ` · ${p.mutual_sessions} together`}
-                  {p.shared_clubs > 0 && ` · ${p.shared_clubs} shared club${p.shared_clubs > 1 ? "s" : ""}`}
                 </p>
               </div>
             </button>
