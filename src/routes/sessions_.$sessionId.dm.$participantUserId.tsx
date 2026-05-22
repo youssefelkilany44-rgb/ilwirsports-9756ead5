@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { TypingDots } from "@/components/chat/TypingDots";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { MutualContextChip } from "@/components/identity/MutualContextChip";
+import { useMutualContext } from "@/hooks/use-mutual-context";
 
 export const Route = createFileRoute("/sessions_/$sessionId/dm/$participantUserId")({
   beforeLoad: async () => {
