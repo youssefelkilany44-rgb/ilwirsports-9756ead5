@@ -311,7 +311,8 @@ function RootComponent() {
     // so the global tab bar would overlap and hide the input.
     /^\/sessions\/[^/]+\/chat$/.test(pathname) ||
     /^\/sessions\/[^/]+\/dm\/[^/]+$/.test(pathname) ||
-    /^\/clubs\/[^/]+\/room$/.test(pathname);
+    /^\/clubs\/[^/]+\/room$/.test(pathname) ||
+    /^\/dm\/[^/]+$/.test(pathname);
 
 
   return (
