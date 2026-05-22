@@ -108,7 +108,7 @@ function SheetBody({
   profile: PlayerQuickProfile;
   onClose: () => void;
 }) {
-  const initial = (profile.display_name?.[0] ?? "?").toUpperCase();
+  // identity card composes its own header
   const memberYear = profile.member_since
     ? new Date(profile.member_since).getFullYear()
     : null;
