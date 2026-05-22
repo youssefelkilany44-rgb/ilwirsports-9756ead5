@@ -36,6 +36,9 @@ import {
 } from "@/lib/social.functions";
 import { SmartImage } from "@/components/SmartImage";
 import { EliteIdentityCard } from "@/components/identity/EliteIdentityCard";
+import { QuickSheetRadarMini } from "@/components/identity/QuickSheetRadarMini";
+import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
+import { pickSportsTitle } from "@/components/identity/SportsTitle";
 import { cn } from "@/lib/utils";
 
 type Props = {
