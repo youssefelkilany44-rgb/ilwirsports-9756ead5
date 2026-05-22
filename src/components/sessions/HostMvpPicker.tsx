@@ -310,17 +310,5 @@ export function HostMvpPicker({
   );
 }
 
-function Avatar({ url, name }: { url?: string | null; name?: string | null }) {
-  const initial = (name ?? "?").trim().charAt(0).toUpperCase();
-  return url ? (
-    <img
-      src={url}
-      alt=""
-      className="h-10 w-10 shrink-0 rounded-full border border-border object-cover"
-    />
-  ) : (
-    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-card text-sm font-bold text-pearl">
-      {initial}
-    </div>
-  );
-}
+
+
