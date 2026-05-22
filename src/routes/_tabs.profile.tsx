@@ -543,7 +543,7 @@ function ProfilePage() {
   );
 }
 
-function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any }) {
+export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any }) {
   const { user } = useAuth();
   const reduced = useReducedMotion();
   const qc = useQueryClient();
