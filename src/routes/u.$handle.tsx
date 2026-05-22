@@ -11,8 +11,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Sparkles,
-  MapPin,
-  Calendar,
   Shield,
   Users,
   Trophy,
