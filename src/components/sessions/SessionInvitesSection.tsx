@@ -44,6 +44,7 @@ import { InviteActivityFeed } from "@/components/sessions/InviteActivityFeed";
 import { InviteJoinTimeline } from "@/components/sessions/InviteJoinTimeline";
 import { supabase } from "@/integrations/supabase/client";
 import { copyTextWithFallback } from "@/lib/clipboard";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import {
   buildInvitesCsv,
   downloadCsv,
