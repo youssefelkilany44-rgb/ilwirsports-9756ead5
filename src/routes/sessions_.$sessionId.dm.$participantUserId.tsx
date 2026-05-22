@@ -337,8 +337,11 @@ function DmThreadPage() {
             size={36}
           />
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold text-foreground">
-              {peer?.display_name ?? "Player"}
+            <div className="flex items-center gap-1.5">
+              <span className="truncate text-sm font-semibold text-foreground">
+                {peer?.display_name ?? "Player"}
+              </span>
+              <PeerMutualChip peerId={peer?.id ?? null} />
             </div>
             <div className="truncate text-[11px] text-muted-foreground">
               {isHost ? "Host → Player DM" : "Private message with host"} · {sessionTitle}
