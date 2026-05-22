@@ -708,13 +708,46 @@ function ChatPage() {
       return;
     }
     // Safety net: if realtime hasn't reconciled within 4s (e.g. socket
-    // hiccup), drop the optimistic row so the next refetch can't duplicate.
-    setTimeout(() => {
-      setMessages((prev) =>
-        prev.some((m) => m.id === tempId)
-          ? prev.filter((m) => m.id !== tempId || !m.pending)
-          : prev,
-      );
+    // hiccup), refetch from the DB by (user_id, body, created_at) and
+    // replace the optimistic row with the persisted server row instead of
+    // dropping it — otherwise the bubble would vanish even though the
+    // message was successfully written.
+    setTimeout(async () => {
+      let stillPending = false;
+      setMessages((prev) => {
+        stillPending = prev.some((m) => m.id === tempId && m.pending);
+        return prev;
+      });
+      if (!stillPending) return;
+      const { data: row } = await supabase
+        .from("session_chat_messages")
+        .select(
+          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at",
+        )
+        .eq("session_id", sessionId)
+        .eq("user_id", meId)
+        .eq("kind", "text")
+        .eq("body", body)
+        .gte("created_at", optimistic.created_at)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!row) return; // leave optimistic bubble alone; realtime may still arrive
+      setMessages((prev) => {
+        if (prev.some((x) => x.id === row.id)) {
+          // Real row already inserted via realtime — just drop our pending stub.
+          return prev.filter((m) => m.id !== tempId);
+        }
+        return prev.map((m) =>
+          m.id === tempId
+            ? {
+                ...(row as Msg),
+                profiles: profileCache.current.get(meId!) ?? m.profiles ?? null,
+                pending: false,
+              }
+            : m,
+        );
+      });
     }, 4000);
   }
 

@@ -259,11 +259,27 @@ function SheetBody({
 
       {/* Actions */}
       <div className="mt-5 grid grid-cols-1 gap-2">
+        {!profile.mutual.is_self && (
+          <Link
+            to="/dm/$userId"
+            params={{ userId: profile.id }}
+            onClick={onClose}
+            className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-onyx transition active:scale-[0.98]"
+          >
+            <MessageCircle className="h-4 w-4" />
+            Message
+          </Link>
+        )}
         <Link
           to="/u/$handle"
           params={{ handle }}
           onClick={onClose}
-          className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-onyx transition active:scale-[0.98]"
+          className={cn(
+            "flex items-center justify-center gap-2 rounded-2xl px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] transition active:scale-[0.98]",
+            profile.mutual.is_self
+              ? "bg-gradient-to-br from-emerald-core to-emerald-glow text-onyx"
+              : "border border-gold/40 bg-gold/10 text-gold",
+          )}
         >
           <ExternalLink className="h-4 w-4" />
           View Profile
