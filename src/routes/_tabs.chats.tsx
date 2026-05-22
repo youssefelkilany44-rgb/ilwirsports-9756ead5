@@ -11,6 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useDebounce } from "@/hooks/use-debounce";
 import { searchChatsUniverse, type ChatSearchResults } from "@/lib/chats-search.functions";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { MutualContextChip } from "@/components/identity/MutualContextChip";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 
 
