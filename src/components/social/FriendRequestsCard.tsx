@@ -1,0 +1,130 @@
+/**
+ * FriendRequestsCard — surfaces incoming pending friend requests with
+ * one-tap accept / decline.
+ *
+ * Mounted at top of /notifications. Stays out of the way when empty.
+ */
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Check, X, UserPlus2 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  listIncomingFriendRequests,
+  type FriendRequestRow,
+} from "@/lib/social-extras.functions";
+import { respondFriend } from "@/lib/social.functions";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
+
+export function FriendRequestsCard() {
+  const qc = useQueryClient();
+  const listFn = useServerFn(listIncomingFriendRequests);
+  const respondFn = useServerFn(respondFriend);
+  const openPlayer = useOpenPlayer();
+
+  const { data: rows } = useQuery<FriendRequestRow[]>({
+    queryKey: ["friend-requests-incoming"],
+    queryFn: () => listFn(),
+    staleTime: 30_000,
+  });
+
+  const respondMut = useMutation({
+    mutationFn: (vars: { userId: string; accept: boolean }) =>
+      respondFn({ data: vars }),
+    onMutate: async (vars) => {
+      await qc.cancelQueries({ queryKey: ["friend-requests-incoming"] });
+      const prev = qc.getQueryData<FriendRequestRow[]>([
+        "friend-requests-incoming",
+      ]);
+      qc.setQueryData<FriendRequestRow[]>(
+        ["friend-requests-incoming"],
+        (old) => (old ?? []).filter((r) => r.user_id !== vars.userId),
+      );
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev)
+        qc.setQueryData(["friend-requests-incoming"], ctx.prev);
+      toast.error("Couldn't update request");
+    },
+    onSuccess: (_d, vars) => {
+      toast.success(vars.accept ? "Friend added" : "Request declined");
+      qc.invalidateQueries({ queryKey: ["player-quick"] });
+    },
+  });
+
+  if (!rows || rows.length === 0) return null;
+
+  return (
+    <section
+      aria-label="Friend requests"
+      className="mx-3 mt-3 rounded-3xl border border-emerald-400/20 bg-gradient-to-br from-emerald-500/10 via-black/30 to-black/40 p-3"
+    >
+      <header className="flex items-center justify-between px-1 pb-2">
+        <div className="flex items-center gap-2">
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-emerald-400/15 text-emerald-300">
+            <UserPlus2 className="h-3.5 w-3.5" />
+          </span>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-emerald-100">
+            Friend requests
+          </p>
+        </div>
+        <span className="rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-bold text-emerald-100">
+          {rows.length}
+        </span>
+      </header>
+
+      <ul className="space-y-1.5">
+        {rows.map((r) => (
+          <li
+            key={r.request_id}
+            className="flex items-center gap-3 rounded-2xl bg-black/30 px-2 py-2"
+          >
+            <PlayerAvatar
+              userId={r.user_id}
+              avatarUrl={r.avatar_url}
+              displayName={r.display_name}
+              size={40}
+            />
+            <button
+              type="button"
+              onClick={() => openPlayer(r.user_id)}
+              className="min-w-0 flex-1 text-left"
+            >
+              <p className="truncate text-[14px] font-semibold text-emerald-50">
+                {r.display_name ?? r.username ?? "Player"}
+              </p>
+              <p className="truncate text-[11px] text-emerald-300/60">
+                {r.username ? `@${r.username}` : "wants to connect"}
+              </p>
+            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  respondMut.mutate({ userId: r.user_id, accept: false })
+                }
+                aria-label="Decline"
+                disabled={respondMut.isPending}
+                className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-mist hover:text-rose-300 disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  respondMut.mutate({ userId: r.user_id, accept: true })
+                }
+                aria-label="Accept"
+                disabled={respondMut.isPending}
+                className="grid h-9 min-w-9 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-500 px-3 text-onyx shadow-emerald-soft disabled:opacity-50"
+              >
+                <Check className="h-4 w-4" />
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
