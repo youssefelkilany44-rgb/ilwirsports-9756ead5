@@ -152,6 +152,7 @@ function ChatsPage() {
           <RequestsEmpty />
         ) : (
           <>
+            {!searchActive && <PeopleYouMightKnowRail />}
             {searchActive ? (
               <UniversalSearchResults
                 q={debouncedQ}

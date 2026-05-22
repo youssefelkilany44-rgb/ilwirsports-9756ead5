@@ -23,6 +23,7 @@ import { isAuthError } from "@/lib/query-client";
 import { logQueryError } from "@/lib/query-logger";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
+import { FriendActivityRail } from "@/components/social/FriendActivityRail";
 
 import { DiscoveryRail } from "@/components/home/DiscoveryRail";
 import { AiRecommendedRail } from "@/components/home/AiRecommendedRail";
@@ -552,6 +553,10 @@ function HomePage() {
 
       {/* Smart Discovery rails */}
       <DiscoveryFeed />
+
+      <FriendActivityRail />
+
+
 
 
       {/* Tournament highlight */}
