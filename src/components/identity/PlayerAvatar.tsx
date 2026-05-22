@@ -22,6 +22,10 @@ type Props = {
   noOpen?: boolean;
   /** Optional badge slot (host crown, online dot, etc). */
   badge?: React.ReactNode;
+  /** ISO timestamp of last presence ping — renders live dot if recent. */
+  lastSeenAt?: string | null;
+  /** Override threshold for "online" dot (ms). Default 5 min. */
+  onlineThresholdMs?: number;
 };
 
 function PlayerAvatarInner({
@@ -33,10 +37,15 @@ function PlayerAvatarInner({
   ringClassName,
   noOpen,
   badge,
+  lastSeenAt,
+  onlineThresholdMs = 5 * 60 * 1000,
 }: Props) {
   const openPlayer = useOpenPlayer();
   const initial = (displayName?.[0] ?? "?").toUpperCase();
   const clickable = !!userId && !noOpen;
+  const isOnline =
+    !!lastSeenAt &&
+    Date.now() - new Date(lastSeenAt).getTime() < onlineThresholdMs;
 
   const handleOpen = (e: React.SyntheticEvent) => {
     if (!clickable) return;
@@ -76,28 +85,47 @@ function PlayerAvatarInner({
     className,
   );
 
+  const dotSize = Math.max(8, Math.round(size * 0.28));
+  const presenceDot = isOnline ? (
+    <span
+      aria-label="Online"
+      title="Active recently"
+      className="absolute bottom-0 right-0 rounded-full bg-emerald-400 ring-2 ring-onyx"
+      style={{ width: dotSize, height: dotSize }}
+    />
+  ) : null;
+
+  const wrapperStyle = { width: size, height: size } as const;
+
   if (!clickable) {
     return (
-      <span className={base} style={{ width: size, height: size }}>
-        {inner}
+      <span className="relative inline-block" style={wrapperStyle}>
+        <span className={base} style={wrapperStyle}>
+          {inner}
+        </span>
+        {presenceDot}
       </span>
     );
   }
 
   return (
-    <button
-      type="button"
-      onClick={handleOpen}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") handleOpen(e);
-      }}
-      aria-label={`Open profile of ${displayName ?? "player"}`}
-      className={base}
-      style={{ width: size, height: size }}
-    >
-      {inner}
-    </button>
+    <span className="relative inline-block" style={wrapperStyle}>
+      <button
+        type="button"
+        onClick={handleOpen}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") handleOpen(e);
+        }}
+        aria-label={`Open profile of ${displayName ?? "player"}`}
+        className={base}
+        style={wrapperStyle}
+      >
+        {inner}
+      </button>
+      {presenceDot}
+    </span>
   );
 }
 
 export const PlayerAvatar = memo(PlayerAvatarInner);
+
