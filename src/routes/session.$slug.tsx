@@ -38,7 +38,9 @@ export const Route = createFileRoute("/session/$slug")({
     }
   },
   head: ({ params, loaderData }) => {
-    const ogImage = `${APP_ORIGIN}/api/public/og/session-slug/${params.slug}`;
+    // WhatsApp/iMessage/Facebook drop SVG OG images; use the static
+    // branded JPG so the link preview always renders.
+    const ogImage = `${APP_ORIGIN}/og-default.jpg?v=2`;
     const canonical = shareUrl.session(params.slug);
     const p = loaderData?.preview ?? null;
     // Build content-specific title + description from loader data.
@@ -94,8 +96,11 @@ export const Route = createFileRoute("/session/$slug")({
         { property: "og:description", content: descCore },
         { property: "og:url", content: canonical },
         { property: "og:image", content: ogImage },
+        { property: "og:image:secure_url", content: ogImage },
+        { property: "og:image:type", content: "image/jpeg" },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
+        { property: "og:image:alt", content: titleCore },
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: titleCore },

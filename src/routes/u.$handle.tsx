@@ -59,7 +59,9 @@ export const Route = createFileRoute("/u/$handle")({
   },
   head: ({ params, loaderData }) => {
     const name = loaderData?.displayName ?? params.handle;
-    const ogImage = `https://ilwirsports.app/api/public/og/user/${params.handle}`;
+    // WhatsApp/iMessage/Facebook drop SVG OG images; use the static
+    // branded JPG so the link preview always renders.
+    const ogImage = `https://ilwirsports.app/og-default.jpg?v=2`;
     return {
       meta: [
         { title: `${name} — ${APP_BRAND}` },
@@ -68,8 +70,11 @@ export const Route = createFileRoute("/u/$handle")({
         { property: "og:description", content: "A premium, prayer-aware sports identity on ILWIR." },
         { property: "og:url", content: shareUrl.user(params.handle) },
         { property: "og:image", content: ogImage },
+        { property: "og:image:secure_url", content: ogImage },
+        { property: "og:image:type", content: "image/jpeg" },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
+        { property: "og:image:alt", content: `${name} on ILWIR` },
         { property: "og:type", content: "profile" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: `${name} — ${APP_BRAND}` },

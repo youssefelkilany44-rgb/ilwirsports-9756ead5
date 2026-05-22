@@ -32,7 +32,9 @@ import { TabErrorFallback } from "@/components/TabErrorFallback";
 export const Route = createFileRoute("/invite/$code")({
   head: ({ params }) => {
     const token = params.code;
-    const ogImage = `${APP_ORIGIN}/api/public/og/invite/${token}`;
+    // WhatsApp/iMessage/Facebook require PNG/JPEG; the dynamic SVG
+    // endpoint is dropped by these crawlers. Use the static branded JPG.
+    const ogImage = `${APP_ORIGIN}/og-default.jpg?v=2`;
     return {
       meta: [
         { title: `Invite ${token.toUpperCase()} — ${APP_BRAND}` },
@@ -41,8 +43,11 @@ export const Route = createFileRoute("/invite/$code")({
         { property: "og:description", content: "Tap to accept your ILWIR invite." },
         { property: "og:url", content: shareUrl.invite(token) },
         { property: "og:image", content: ogImage },
+        { property: "og:image:secure_url", content: ogImage },
+        { property: "og:image:type", content: "image/jpeg" },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
+        { property: "og:image:alt", content: `You're invited — ${APP_BRAND}` },
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: `You're invited — ${APP_BRAND}` },

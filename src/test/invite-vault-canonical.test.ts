@@ -103,10 +103,13 @@ describe("/invite/<code> OG + preview metadata point at canonical /invite/", () 
     expect(src).toMatch(/name:\s*"twitter:image"/);
   });
 
-  it("OG image route is /api/public/og/invite/<token>, never /sessions/", () => {
-    expect(src).toMatch(/\/api\/public\/og\/invite\/\$\{?token/);
+  it("OG image is a WhatsApp-compatible static JPG (PNG/JPEG only), never SVG-only endpoint", () => {
+    // WhatsApp/iMessage/Facebook drop SVG OG images. The invite route
+    // must reference a static JPG/PNG so previews always render.
+    expect(src).toMatch(/og-default\.jpg/);
     expect(src).not.toMatch(/\/api\/public\/og\/session\//);
   });
+
 
   it("invite route head metadata never emits ?invite= query tokens", () => {
     expect(src).not.toMatch(/\?invite=/);
