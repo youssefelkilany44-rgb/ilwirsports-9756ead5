@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { useApp } from "@/lib/store";
 import { getIdentity, getAiIdentityPlan, getPlanCompletions, completeMission, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
 import {
   getCommunityBuilderStats,
