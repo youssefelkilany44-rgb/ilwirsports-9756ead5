@@ -95,12 +95,17 @@ function ProfilePage() {
   const profile = data?.profile;
   const id = data?.identity;
   const stats = data?.stats;
-  const initial =
-    (profile?.display_name ?? profile?.username ?? user?.email ?? "I")
-      .toString()
-      .trim()
-      .charAt(0)
-      .toUpperCase();
+  // SSR-safe: only derive a dynamic initial after mount to avoid hydration mismatch
+  // (server has no session/profile; client resolves to user/profile name).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const initial = mounted
+    ? (profile?.display_name ?? profile?.username ?? user?.email ?? "·")
+        .toString()
+        .trim()
+        .charAt(0)
+        .toUpperCase()
+    : "·";
 
   const pct = id ? Math.min(100, Math.round((id.xpIntoLevel / id.xpForNext) * 100)) : 0;
 
