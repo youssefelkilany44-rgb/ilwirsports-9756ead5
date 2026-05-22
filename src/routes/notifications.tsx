@@ -34,6 +34,7 @@ import {
   type NotifFeedRow,
 } from "@/lib/notifications-feed.functions";
 import { NotificationListSkeleton } from "@/components/notifications/NotificationListSkeleton";
+import { FriendRequestsCard } from "@/components/social/FriendRequestsCard";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { toast } from "sonner";
@@ -517,9 +518,12 @@ function NotificationsPage() {
               <Inbox className="h-3 w-3" /> Notification settings
             </Link>
           </div>
-        </div>
+          </div>
+          )}
+        </>
       )}
     </div>
+
   );
 }
 
