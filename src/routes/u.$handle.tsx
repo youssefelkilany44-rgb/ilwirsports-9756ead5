@@ -40,6 +40,13 @@ import {
 } from "@/lib/social.functions";
 import { SmartImage } from "@/components/SmartImage";
 import { EliteIdentityCard } from "@/components/identity/EliteIdentityCard";
+import { pickSportsTitle } from "@/components/identity/SportsTitle";
+import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
+import { AthleteRadar } from "@/components/profile/AthleteRadar";
+import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
+import { StatInfoSheet } from "@/components/profile/StatInfoSheet";
+import { getAthleteStats, type StatBlock } from "@/lib/athlete-stats.functions";
+import { useQuery as useStatsQuery } from "@tanstack/react-query";
 import { APP_BRAND, shareUrl } from "@/lib/routes";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
