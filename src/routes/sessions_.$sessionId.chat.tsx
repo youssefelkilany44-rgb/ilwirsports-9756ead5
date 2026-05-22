@@ -867,7 +867,22 @@ function ChatPage() {
   }
 
   return (
-    <div data-tab-accent="chats" className="relative flex min-h-screen flex-col bg-background" style={{ paddingBottom: "var(--composer-clearance)" }}>
+    <div
+      data-tab-accent="chats"
+      data-chat-detached
+      className="relative flex min-h-[100dvh] flex-col bg-background"
+      style={{
+        // This screen opts out of the bottom tab bar (sessions_ underscore route),
+        // so the composer floats above the safe area + keyboard only — NOT above
+        // an imaginary tab bar. Override the global composer vars locally.
+        ["--composer-offset" as any]:
+          "calc(env(safe-area-inset-bottom) + var(--bottom-safe-gap) + var(--kb-inset, 0px))",
+        ["--composer-clearance" as any]:
+          "calc(env(safe-area-inset-bottom) + var(--bottom-safe-gap) + var(--kb-inset, 0px) + 4.5rem)",
+        paddingBottom: "var(--composer-clearance)",
+      }}
+    >
+
       <header className="sticky top-0 z-20 border-b border-white/10 bg-background/85 backdrop-blur-md">
 
         <div className="relative px-3 pt-3 pb-2.5">
