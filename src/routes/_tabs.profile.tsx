@@ -486,8 +486,8 @@ function ProfilePage() {
         </>
       )}
 
-      {/* ============ AI Identity Plan ============ */}
-      <AiPlanCard whyDeen={(data as any)?.whyDeen ?? null} profile={profile ?? null} />
+      {/* ============ AI Identity Plan — moved to Deen tab when Barakah is ON ============ */}
+      {!barakah && <AiPlanCard whyDeen={(data as any)?.whyDeen ?? null} profile={profile ?? null} />}
 
       {/* ============ XP Activity Feed ============ */}
       <XpActivityFeed />
