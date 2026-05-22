@@ -241,7 +241,7 @@ export function HostMvpPicker({
                       : "border-border bg-card/60"
                   }`}
                 >
-                  <Avatar url={c.avatar_url} name={c.display_name} />
+                  <PlayerAvatar userId={c.user_id} avatarUrl={c.avatar_url} displayName={c.display_name} size={40} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-display text-sm font-bold text-pearl">
                       {c.display_name ?? "Player"}
