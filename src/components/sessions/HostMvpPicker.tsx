@@ -26,6 +26,7 @@ import {
 } from "@/lib/mvp.functions";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { haptic } from "@/lib/haptics";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 
 const CATEGORY_META: Record<
   MvpCategory,
