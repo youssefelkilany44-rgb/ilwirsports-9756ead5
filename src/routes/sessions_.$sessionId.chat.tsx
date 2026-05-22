@@ -371,9 +371,29 @@ function ChatPage() {
             prof = p ?? null;
             if (prof) profileCache.current.set(m.user_id, prof);
           }
-          setMessages((prev) =>
-            prev.some((x) => x.id === m.id) ? prev : [...prev, { ...m, profiles: prof }],
-          );
+          setMessages((prev) => {
+            // Already present by real id — ignore (idempotent).
+            if (prev.some((x) => x.id === m.id)) return prev;
+            // Reconcile against an optimistic pending message from me with
+            // the same body/kind. Replace in place so the bubble doesn't
+            // jump or duplicate.
+            if (uid && m.user_id === uid) {
+              const idx = prev.findIndex(
+                (x) =>
+                  x.pending &&
+                  x.user_id === uid &&
+                  x.kind === m.kind &&
+                  (x.body ?? "") === (m.body ?? "") &&
+                  (x.media_url ?? "") === (m.media_url ?? ""),
+              );
+              if (idx >= 0) {
+                const next = prev.slice();
+                next[idx] = { ...m, profiles: prof, pending: false };
+                return next;
+              }
+            }
+            return [...prev, { ...m, profiles: prof }];
+          });
           // Mark read for me on incoming
           void supabase
             .from("session_chat_reads")
