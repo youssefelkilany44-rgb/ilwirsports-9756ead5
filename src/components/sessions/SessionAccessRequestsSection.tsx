@@ -11,6 +11,7 @@ import {
   getSessionAccessStats,
 } from "@/lib/sessions.functions";
 import { Sparkline } from "@/components/sessions/Sparkline";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 
 type Req = {
   id: string;
@@ -331,18 +332,14 @@ export function SessionAccessRequestsSection({
                 className="rounded-2xl border border-border bg-card px-3 py-2.5"
               >
                 <div className="flex items-start gap-3">
-                  <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 text-[12px] font-bold text-emerald-glow">
-                    {r.profiles?.avatar_url ? (
-                      <img
-                        src={r.profiles.avatar_url}
-                        alt=""
-                        className="h-10 w-10 rounded-full object-cover"
-                      />
-                    ) : (
-                      initial
-                    )}
-                  </div>
+                  <PlayerAvatar
+                    userId={r.user_id}
+                    avatarUrl={r.profiles?.avatar_url}
+                    displayName={name}
+                    size={40}
+                  />
                   <div className="min-w-0 flex-1">
+
                     <div className="flex items-center gap-2">
                       <p className="truncate text-sm font-semibold text-pearl">
                         {name}
