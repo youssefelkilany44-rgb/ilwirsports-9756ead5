@@ -58,6 +58,7 @@ import { Route as JoinSlugRouteImport } from './routes/join.$slug'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as GalleryAlbumIdRouteImport } from './routes/gallery_.$albumId'
 import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
+import { Route as DmUserIdRouteImport } from './routes/dm.$userId'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
 import { Route as ClubClubIdRouteImport } from './routes/club.$clubId'
@@ -392,6 +393,11 @@ const GalleryAlbumIdRoute = GalleryAlbumIdRouteImport.update({
 const EmailUnsubscribeRoute = EmailUnsubscribeRouteImport.update({
   id: '/email/unsubscribe',
   path: '/email/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DmUserIdRoute = DmUserIdRouteImport.update({
+  id: '/dm/$userId',
+  path: '/dm/$userId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClubsNewRoute = ClubsNewRouteImport.update({
@@ -937,6 +943,7 @@ export interface FileRoutesByFullPath {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
@@ -1076,6 +1083,7 @@ export interface FileRoutesByTo {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
@@ -1218,6 +1226,7 @@ export interface FileRoutesById {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery_/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
@@ -1362,6 +1371,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery/$albumId'
     | '/invite/$code'
@@ -1501,6 +1511,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery/$albumId'
     | '/invite/$code'
@@ -1642,6 +1653,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery_/$albumId'
     | '/invite/$code'
@@ -1753,6 +1765,7 @@ export interface RootRouteChildren {
   ClubClubIdRoute: typeof ClubClubIdRoute
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
+  DmUserIdRoute: typeof DmUserIdRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   GalleryAlbumIdRoute: typeof GalleryAlbumIdRoute
   InviteCodeRoute: typeof InviteCodeRoute
@@ -2138,6 +2151,13 @@ declare module '@tanstack/react-router' {
       path: '/email/unsubscribe'
       fullPath: '/email/unsubscribe'
       preLoaderRoute: typeof EmailUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dm/$userId': {
+      id: '/dm/$userId'
+      path: '/dm/$userId'
+      fullPath: '/dm/$userId'
+      preLoaderRoute: typeof DmUserIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clubs/new': {
@@ -3078,6 +3098,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubClubIdRoute: ClubClubIdRoute,
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
+  DmUserIdRoute: DmUserIdRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   GalleryAlbumIdRoute: GalleryAlbumIdRoute,
   InviteCodeRoute: InviteCodeRoute,
