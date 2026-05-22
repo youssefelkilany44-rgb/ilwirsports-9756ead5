@@ -549,3 +549,10 @@ function formatTime(iso: string): string {
     minute: "2-digit",
   });
 }
+
+function PeerMutualChip({ peerId }: { peerId: string | null }) {
+  const { data } = useMutualContext(peerId ? [peerId] : []);
+  const ctx = peerId ? data?.[peerId] : undefined;
+  return <MutualContextChip ctx={ctx} />;
+}
+
