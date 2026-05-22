@@ -1,4 +1,6 @@
 import { Trophy } from "lucide-react";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 
 export type MvpEntry = {
   user_id: string;
@@ -8,6 +10,7 @@ export type MvpEntry = {
 };
 
 export function LeaderboardList({ mvps }: { mvps: MvpEntry[] }) {
+  const openPlayer = useOpenPlayer();
   if (!mvps.length) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -28,18 +31,21 @@ export function LeaderboardList({ mvps }: { mvps: MvpEntry[] }) {
           <div className="w-6 text-center text-sm tabular-nums text-muted-foreground">
             {i + 1}
           </div>
-          <div className="size-9 rounded-full bg-muted overflow-hidden flex items-center justify-center">
-            {m.avatar_url ? (
-              <img src={m.avatar_url} alt={m.display_name} className="size-full object-cover" />
-            ) : (
-              <span className="text-xs text-muted-foreground">
-                {m.display_name.slice(0, 1).toUpperCase()}
-              </span>
-            )}
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-sm font-medium truncate">{m.display_name}</div>
-          </div>
+          <PlayerAvatar
+            userId={m.user_id}
+            avatarUrl={m.avatar_url}
+            displayName={m.display_name}
+            size={36}
+          />
+          <button
+            type="button"
+            onClick={() => openPlayer(m.user_id)}
+            className="flex-1 min-w-0 text-left"
+          >
+            <div className="text-sm font-medium truncate hover:text-emerald-glow transition">
+              {m.display_name}
+            </div>
+          </button>
           <div className="text-sm tabular-nums">
             <span className="font-semibold text-primary">{m.count}</span>
             <span className="text-muted-foreground ml-1">
