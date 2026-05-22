@@ -37,6 +37,7 @@ import {
   toggleFollow,
 } from "@/lib/social.functions";
 import { SmartImage } from "@/components/SmartImage";
+import { EliteIdentityCard } from "@/components/identity/EliteIdentityCard";
 import { cn } from "@/lib/utils";
 
 type Props = {
