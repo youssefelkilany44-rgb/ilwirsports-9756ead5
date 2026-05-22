@@ -407,6 +407,11 @@ function ProfileView({
         )}
       </section>
 
+      {/* Athlete reputation block (self-only — derives from xp_events) */}
+      {profile.mutual.is_self && <AthleteReputationSection userId={profile.id} />}
+
+
+
       {/* Sport identity */}
       {profile.sports.length > 0 && (
         <Section title="Sport Identity">
