@@ -40,7 +40,7 @@ export const Route = createFileRoute("/session/$slug")({
   head: ({ params, loaderData }) => {
     // WhatsApp/iMessage/Facebook drop SVG OG images; use the static
     // branded JPG so the link preview always renders.
-    const ogImage = `${APP_ORIGIN}/og-default.jpg?v=2`;
+    const ogImage = `${APP_ORIGIN}/og-default.jpg?v=3`;
     const canonical = shareUrl.session(params.slug);
     const p = loaderData?.preview ?? null;
     // Build content-specific title + description from loader data.

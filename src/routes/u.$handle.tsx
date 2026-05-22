@@ -61,7 +61,7 @@ export const Route = createFileRoute("/u/$handle")({
     const name = loaderData?.displayName ?? params.handle;
     // WhatsApp/iMessage/Facebook drop SVG OG images; use the static
     // branded JPG so the link preview always renders.
-    const ogImage = `https://ilwirsports.app/og-default.jpg?v=2`;
+    const ogImage = `https://ilwirsports.app/og-default.jpg?v=3`;
     return {
       meta: [
         { title: `${name} — ${APP_BRAND}` },

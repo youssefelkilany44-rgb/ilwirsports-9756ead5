@@ -24,7 +24,7 @@ export const Route = createFileRoute("/join/$slug")({
     // (what our dynamic /api/public/og endpoints return) is silently
     // dropped. Point share crawlers at the static branded JPG so the
     // preview always renders an image.
-    const ogImage = `${APP_ORIGIN}/og-default.jpg?v=2`;
+    const ogImage = `${APP_ORIGIN}/og-default.jpg?v=3`;
     return {
       meta: [
         { title: `Join on ${APP_BRAND}` },
