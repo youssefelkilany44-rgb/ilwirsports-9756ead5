@@ -75,11 +75,18 @@ export function DiscoveryPrefsSheet({
 
   const { data, isLoading } = useQuery({
     queryKey: ["my-sport-prefs"],
-    queryFn: () => fetchPrefs({ data: {} as any }),
+    queryFn: async () => {
+      try {
+        return await fetchPrefs({ data: {} as any });
+      } catch {
+        return { prefs: null, sports: [] } as Awaited<ReturnType<typeof fetchPrefs>>;
+      }
+    },
     enabled: open,
     staleTime: 60_000,
     gcTime: 30 * 60_000,
     placeholderData: (prev) => prev,
+    retry: false,
   });
 
   // Public catalog: always loads even when the auth header hasn't hydrated.
