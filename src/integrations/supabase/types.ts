@@ -5400,6 +5400,7 @@ export type Database = {
           visibility: Database["public"]["Enums"]["session_visibility"]
         }[]
       }
+      get_session_qr_token: { Args: { _session_id: string }; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -5576,6 +5577,10 @@ export type Database = {
       verify_qr_scan: {
         Args: { _nonce: string; _participant_id: string; _session_id: string }
         Returns: Json
+      }
+      verify_session_qr_token: {
+        Args: { _session_id: string; _token: string }
+        Returns: boolean
       }
     }
     Enums: {
