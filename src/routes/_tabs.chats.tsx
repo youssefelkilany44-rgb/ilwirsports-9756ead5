@@ -48,11 +48,39 @@ function ChatsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
 
+  const qc = useQueryClient();
   const { data: rows = [], isLoading } = useQuery<ChatRow[]>({
     queryKey: ["chats-overview"],
     queryFn: fetchChats,
     staleTime: 15_000,
   });
+
+  // Realtime: re-fetch the list whenever a DM message arrives or a read marker changes,
+  // and on session chat messages so unread counts and last-activity sort stay live.
+  useEffect(() => {
+    let uid: string | null = null;
+    let ch: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase.auth.getUser();
+      uid = data.user?.id ?? null;
+      if (!uid || cancelled) return;
+      const invalidate = () => qc.invalidateQueries({ queryKey: ["chats-overview"] });
+      ch = supabase
+        .channel(`chats-overview-${uid}`)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_messages" }, invalidate)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "dm_messages" }, invalidate)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_threads" }, invalidate)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "dm_threads" }, invalidate)
+        .on("postgres_changes", { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` }, invalidate)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "session_chat_messages" }, invalidate)
+        .subscribe();
+    })();
+    return () => {
+      cancelled = true;
+      if (ch) supabase.removeChannel(ch);
+    };
+  }, [qc]);
 
   const debouncedQ = useDebounce(q.trim(), 250);
   const searchActive = debouncedQ.length >= 2 && tab === "chats";
