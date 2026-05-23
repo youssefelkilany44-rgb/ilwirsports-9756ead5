@@ -216,6 +216,14 @@ function ChatsPage() {
                   >
                     <ChatRowBody row={row} />
                   </Link>
+                ) : row.kind === "direct" && row.otherUserId ? (
+                  <Link
+                    to="/dm/$userId"
+                    params={{ userId: row.otherUserId }}
+                    className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
+                  >
+                    <ChatRowBody row={row} />
+                  </Link>
                 ) : null}
               </li>
             ))}
