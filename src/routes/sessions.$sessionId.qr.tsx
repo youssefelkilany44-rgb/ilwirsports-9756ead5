@@ -27,13 +27,14 @@ function QrPage() {
 
   useEffect(() => {
     (async () => {
-      const [s, u] = await Promise.all([
+      const [s, u, tokenRes] = await Promise.all([
         supabase
           .from("sessions")
-          .select("title, qr_token, venue_name, start_at")
+          .select("title, venue_name, start_at")
           .eq("id", sessionId)
           .single(),
         supabase.auth.getUser(),
+        supabase.rpc("get_session_qr_token", { _session_id: sessionId }),
       ]);
       const userId = u.data.user?.id;
       let holder = "Player";
@@ -58,7 +59,7 @@ function QrPage() {
       if (s.data) {
         setInfo({
           title: s.data.title,
-          token: s.data.qr_token ?? "",
+          token: (tokenRes.data as string | null) ?? "",
           venue: s.data.venue_name,
           start: s.data.start_at,
           holder,

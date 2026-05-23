@@ -271,13 +271,18 @@ export const checkInWithQr = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+    const { data: ok, error: vErr } = await supabase.rpc("verify_session_qr_token", {
+      _session_id: data.id,
+      _token: data.token,
+    });
+    if (vErr) throw new Error(vErr.message);
+    if (!ok) throw new Error("Invalid QR token");
     const { data: sess, error: e1 } = await supabase
       .from("sessions")
-      .select("id, qr_token, start_at, end_at, host_id")
+      .select("id, start_at, end_at, host_id")
       .eq("id", data.id)
       .single();
     if (e1) throw new Error(e1.message);
-    if (sess.qr_token !== data.token) throw new Error("Invalid QR token");
     const now = Date.now();
     const start = new Date(sess.start_at).getTime() - 30 * 60 * 1000;
     const end = sess.end_at ? new Date(sess.end_at).getTime() : start + 6 * 60 * 60 * 1000;
@@ -358,7 +363,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       let q = supabase
         .from("sessions")
         .select(
-          "id,title,description,sport_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,qr_token,game_template,min_games_per_team,include_host,gender,play_format,photographer,sport_settings,sports(name,slug)",
+          "id,title,description,sport_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,game_template,min_games_per_team,include_host,gender,play_format,photographer,sport_settings,sports(name,slug)",
         )
         .gte("start_at", new Date().toISOString())
         .neq("status", "cancelled")
