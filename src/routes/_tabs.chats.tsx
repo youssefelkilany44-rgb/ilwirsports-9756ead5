@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/feature/FeatureGate";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { Search, UserPlus2, Mail, MessageCircle, Lock, Ban, CalendarClock, Radio, Users, Sparkles, MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -38,6 +38,9 @@ type ChatRow = {
   isHost?: boolean;
   lifecycle?: "active" | "upcoming" | "ended" | "cancelled" | "locked" | "blocked";
   readOnly?: boolean;
+  /** For direct messages: the other user's handle/username slug or fallback id used in /u/$handle, and userId for /dm/$userId */
+  otherUserId?: string;
+  sortTs?: number;
 };
 
 function ChatsPage() {
@@ -45,11 +48,39 @@ function ChatsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
 
+  const qc = useQueryClient();
   const { data: rows = [], isLoading } = useQuery<ChatRow[]>({
     queryKey: ["chats-overview"],
     queryFn: fetchChats,
     staleTime: 15_000,
   });
+
+  // Realtime: re-fetch the list whenever a DM message arrives or a read marker changes,
+  // and on session chat messages so unread counts and last-activity sort stay live.
+  useEffect(() => {
+    let uid: string | null = null;
+    let ch: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase.auth.getUser();
+      uid = data.user?.id ?? null;
+      if (!uid || cancelled) return;
+      const invalidate = () => qc.invalidateQueries({ queryKey: ["chats-overview"] });
+      ch = supabase
+        .channel(`chats-overview-${uid}`)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_messages" }, invalidate)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "dm_messages" }, invalidate)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_threads" }, invalidate)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "dm_threads" }, invalidate)
+        .on("postgres_changes", { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` }, invalidate)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "session_chat_messages" }, invalidate)
+        .subscribe();
+    })();
+    return () => {
+      cancelled = true;
+      if (ch) supabase.removeChannel(ch);
+    };
+  }, [qc]);
 
   const debouncedQ = useDebounce(q.trim(), 250);
   const searchActive = debouncedQ.length >= 2 && tab === "chats";
@@ -181,6 +212,14 @@ function ChatsPage() {
                   <Link
                     to="/clubs/$clubId/room"
                     params={{ clubId: row.refId }}
+                    className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
+                  >
+                    <ChatRowBody row={row} />
+                  </Link>
+                ) : row.kind === "direct" && row.otherUserId ? (
+                  <Link
+                    to="/dm/$userId"
+                    params={{ userId: row.otherUserId }}
                     className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
                   >
                     <ChatRowBody row={row} />
@@ -584,8 +623,100 @@ async function fetchChats(): Promise<ChatRow[]> {
     };
   });
 
-  return [...Array.from(sessionMap.values()), ...clubRows];
+  // ---- DM threads --------------------------------------------------------
+  const directRows: ChatRow[] = [];
+  const { data: threads } = await supabase
+    .from("dm_threads")
+    .select("id, user_a, user_b, last_message_at")
+    .or(`user_a.eq.${uid},user_b.eq.${uid}`)
+    .order("last_message_at", { ascending: false })
+    .limit(80);
+
+  if (threads && threads.length) {
+    const otherIds = Array.from(
+      new Set(threads.map((t: any) => (t.user_a === uid ? t.user_b : t.user_a))),
+    );
+    const threadIds = threads.map((t: any) => t.id);
+
+    const [profilesRes, readsRes, lastMsgsRes] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, display_name, avatar_url, username")
+        .in("id", otherIds),
+      supabase
+        .from("dm_reads")
+        .select("thread_id, last_read_at")
+        .eq("user_id", uid)
+        .in("thread_id", threadIds),
+      supabase
+        .from("dm_messages")
+        .select("thread_id, body, kind, sender_id, created_at, deleted_at")
+        .in("thread_id", threadIds)
+        .order("created_at", { ascending: false })
+        .limit(threadIds.length * 6),
+    ]);
+
+    const profById = new Map<string, any>();
+    for (const p of profilesRes.data ?? []) profById.set(p.id, p);
+    const readBy = new Map<string, string>();
+    for (const r of readsRes.data ?? []) readBy.set(r.thread_id, r.last_read_at);
+    const latestBy = new Map<string, any>();
+    for (const m of lastMsgsRes.data ?? []) {
+      if (!latestBy.has(m.thread_id)) latestBy.set(m.thread_id, m);
+    }
+
+    // Unread counts in parallel
+    const EPOCH = "1970-01-01T00:00:00Z";
+    const unreadCounts = await Promise.all(
+      threadIds.map(async (tid: string) => {
+        const cutoff = readBy.get(tid) ?? EPOCH;
+        const { count } = await supabase
+          .from("dm_messages")
+          .select("id", { count: "exact", head: true })
+          .eq("thread_id", tid)
+          .neq("sender_id", uid)
+          .gt("created_at", cutoff);
+        return [tid, count ?? 0] as const;
+      }),
+    );
+    const unreadMap = new Map(unreadCounts);
+
+    for (const t of threads as any[]) {
+      const otherId = t.user_a === uid ? t.user_b : t.user_a;
+      const prof = profById.get(otherId);
+      const last = latestBy.get(t.id);
+      const ts = last?.created_at ?? t.last_message_at;
+      const previewBody =
+        last?.deleted_at
+          ? "Message deleted"
+          : last?.kind === "text"
+            ? (last.body ?? "")
+            : last?.kind
+              ? `[${last.kind}]`
+              : "Say salaam";
+      const mine = last && last.sender_id === uid;
+      directRows.push({
+        id: `direct-${t.id}`,
+        kind: "direct",
+        refId: t.id,
+        otherUserId: otherId,
+        title: prof?.display_name ?? prof?.username ?? "Player",
+        preview: mine ? `You: ${previewBody}` : previewBody,
+        avatar: prof?.avatar_url ?? null,
+        unread: unreadMap.get(t.id) ?? 0,
+        ts: ts ? formatRelative(new Date(ts)) : null,
+        sortTs: ts ? new Date(ts).getTime() : 0,
+        lifecycle: "active",
+      });
+    }
+  }
+
+  // Sort: directs by latest message recency first, then sessions, then clubs.
+  const sessionRows = Array.from(sessionMap.values());
+  directRows.sort((a, b) => (b.sortTs ?? 0) - (a.sortTs ?? 0));
+  return [...directRows, ...sessionRows, ...clubRows];
 }
+
 
 const GRACE_MS = 3 * 60 * 60 * 1000;
 
