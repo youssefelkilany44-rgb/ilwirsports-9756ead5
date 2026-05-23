@@ -711,11 +711,8 @@ async function fetchChats(): Promise<ChatRow[]> {
     }
   }
 
-  // Sort everything: directs by latest message, sessions by start_at (already in order).
+  // Sort: directs by latest message recency first, then sessions, then clubs.
   const sessionRows = Array.from(sessionMap.values());
-  const all: ChatRow[] = [...sessionRows, ...clubRows, ...directRows];
-  // Stable sort: direct rows by their sortTs; sessions/clubs keep their natural order at the top within same group.
-  // For a flat "latest activity" feel, sort directs first by recency, then append sessions/clubs.
   directRows.sort((a, b) => (b.sortTs ?? 0) - (a.sortTs ?? 0));
   return [...directRows, ...sessionRows, ...clubRows];
 }
