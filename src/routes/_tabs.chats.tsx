@@ -38,6 +38,9 @@ type ChatRow = {
   isHost?: boolean;
   lifecycle?: "active" | "upcoming" | "ended" | "cancelled" | "locked" | "blocked";
   readOnly?: boolean;
+  /** For direct messages: the other user's handle/username slug or fallback id used in /u/$handle, and userId for /dm/$userId */
+  otherUserId?: string;
+  sortTs?: number;
 };
 
 function ChatsPage() {
