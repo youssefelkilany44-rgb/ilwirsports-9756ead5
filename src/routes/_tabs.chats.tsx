@@ -689,11 +689,15 @@ async function fetchChats(): Promise<ChatRow[]> {
       const previewBody =
         last?.deleted_at
           ? "Message deleted"
-          : last?.kind === "text"
-            ? (last.body ?? "")
-            : last?.kind
-              ? `[${last.kind}]`
-              : "Say salaam";
+          : last?.kind === "image"
+            ? "📷 Photo"
+            : last?.kind === "audio"
+              ? "🎤 Voice message"
+              : last?.kind === "text"
+                ? (last.body ?? "")
+                : last?.kind
+                  ? `[${last.kind}]`
+                  : "Say salaam";
       const mine = last && last.sender_id === uid;
       directRows.push({
         id: `direct-${t.id}`,
