@@ -3,7 +3,7 @@ import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Search, Users, Crown } from "lucide-react";
+import { Plus, Search, Users, Crown, KeyRound, ChevronRight } from "lucide-react";
 import { FloatingActionButton } from "@/components/layout/FloatingActionButton";
 import { listClubs, listMyClubs } from "@/lib/clubs.functions";
 import { withAuthFallbackArray } from "@/lib/query-client";
@@ -48,17 +48,27 @@ function ClubsPage() {
 
   return (
     <div className="pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]">
-      <section className="px-5 pt-5">
-        <h1 className="font-display text-3xl font-bold text-pearl">Clubs</h1>
-        <p className="mt-1 text-sm text-mist">
-          Build your brotherhood. Lead from the front.
+      <section className="px-5 pt-6">
+        <div className="flex items-center gap-2">
+          <KeyRound className="h-3 w-3 text-gold" strokeWidth={2.2} />
+          <p className="text-[10px] font-bold uppercase tracking-[0.42em] text-gold">
+            Members · by invitation
+          </p>
+        </div>
+        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">
+          The Clubs
+        </h1>
+        <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-mist">
+          Private chapters. Founder-led. Entry is by invitation or quiet apply —
+          never by accident.
         </p>
+        <div className="mt-5 h-px w-full bg-gradient-to-r from-transparent via-gold/30 to-transparent" />
       </section>
 
       {!loadingMine && (myClubs?.length ?? 0) > 0 && (
-        <section className="mt-5 px-5">
-          <h2 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-            My clubs
+        <section className="mt-6 px-5">
+          <h2 className="mb-3 text-[10px] font-bold uppercase tracking-[0.32em] text-mist">
+            Your chapters
           </h2>
           <div className="flex gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {myClubs!.map((c: any) => (
@@ -66,10 +76,19 @@ function ClubsPage() {
                 key={c.id}
                 to="/clubs/$clubId"
                 params={{ clubId: c.id }}
-                className="relative w-64 shrink-0 overflow-hidden rounded-3xl border border-gold/25 bg-card shadow-gold-soft"
+                className="group relative w-64 shrink-0 overflow-hidden rounded-2xl border border-gold/30 bg-gradient-to-b from-card to-card/70 shadow-gold-soft"
               >
+                {/* gold corner notch */}
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute right-0 top-0 h-8 w-8"
+                  style={{
+                    background:
+                      "linear-gradient(225deg, oklch(0.78 0.15 92 / 0.55) 0 1px, transparent 1px 7px, oklch(0.78 0.15 92 / 0.4) 7px 8px, transparent 8px)",
+                  }}
+                />
                 <div
-                  className="h-24 w-full bg-cover bg-center"
+                  className="h-20 w-full bg-cover bg-center opacity-90"
                   style={
                     c.banner_url
                       ? { backgroundImage: `url(${c.banner_url})` }
@@ -77,7 +96,7 @@ function ClubsPage() {
                   }
                 />
                 <div className="-mt-8 flex items-end gap-3 px-4 pb-4">
-                  <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-onyx bg-graphite">
+                  <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-gold/40 bg-onyx shadow-depth-2">
                     {c.logo_url ? (
                       <img src={c.logo_url} alt="" className="h-full w-full object-cover" />
                     ) : (
@@ -85,14 +104,15 @@ function ClubsPage() {
                     )}
                   </div>
                   <div className="flex-1 pt-2">
-                    <p className="text-[9px] font-bold uppercase tracking-[0.3em] text-gold">
+                    <p className="text-[9px] font-bold uppercase tracking-[0.38em] text-gold">
                       {c.role}
                     </p>
                     <p className="truncate font-display text-base font-bold text-pearl">
                       {c.name}
                     </p>
-                    <p className="text-[10px] text-mist">
-                      {c.member_count} members{c.region ? ` · ${c.region}` : ""}
+                    <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
+                      {String(c.member_count).padStart(3, "0")} members
+                      {c.region ? ` · ${c.region}` : ""}
                     </p>
                   </div>
                 </div>
@@ -102,27 +122,34 @@ function ClubsPage() {
         </section>
       )}
 
-      <section className="mt-6 px-5">
-        <div className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5">
+      <section className="mt-7 px-5">
+        <div className="flex items-center gap-2 rounded-full border border-gold/20 bg-card/60 px-4 py-2.5 transition-colors focus-within:border-gold/50">
           <Search className="h-4 w-4 text-mist" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search clubs"
+            placeholder="Search the directory"
             className="flex-1 bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
           />
         </div>
       </section>
 
-      <section className="mt-5 px-5 pb-[var(--fab-clearance)]">
-        <h2 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-          Discover
-        </h2>
+      <section className="mt-6 px-5 pb-[var(--fab-clearance)]">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="text-[10px] font-bold uppercase tracking-[0.32em] text-mist">
+            Directory
+          </h2>
+          {!isLoading && (all?.length ?? 0) > 0 && (
+            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-mist/70">
+              {String(all!.length).padStart(3, "0")} listed
+            </p>
+          )}
+        </div>
         {isLoading ? (
           <div
             role="status"
             aria-label="Loading clubs"
-            className="grid grid-cols-2 gap-3"
+            className="space-y-2"
             data-clubs-skeleton
           >
             {Array.from({ length: 6 }).map((_, i) => (
@@ -132,55 +159,73 @@ function ClubsPage() {
         ) : lapsed && (all?.length ?? 0) === 0 ? (
           <AuthLapseEmpty />
         ) : (all?.length ?? 0) === 0 ? (
-          <p className="rounded-2xl border border-dashed border-border bg-card/50 p-6 text-center text-sm text-mist">
-            No clubs yet. Be the first to start one.
-          </p>
+          <div className="rounded-2xl border border-dashed border-gold/25 bg-card/40 p-8 text-center">
+            <KeyRound className="mx-auto h-5 w-5 text-gold" strokeWidth={2} />
+            <p className="mt-3 font-display text-base font-semibold text-pearl">
+              The directory is quiet.
+            </p>
+            <p className="mt-1.5 text-xs text-mist">
+              Be the founder. Open a chapter and invite your first ten.
+            </p>
+          </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <ul className="divide-y divide-gold/10 overflow-hidden rounded-2xl border border-gold/15 bg-card/40">
             {all!.map((c: any) => (
-              <Link
-                key={c.id}
-                to="/clubs/$clubId"
-                params={{ clubId: c.id }}
-                className="group overflow-hidden rounded-2xl border border-border bg-card transition hover:border-emerald-core/60"
-              >
-                <div
-                  className="h-20 w-full bg-cover bg-center"
-                  style={
-                    c.banner_url
-                      ? { backgroundImage: `url(${c.banner_url})` }
-                      : { background: "linear-gradient(135deg,#0e3a2c,#1c5b46)" }
-                  }
-                />
-                <div className="-mt-7 flex items-end gap-2 px-3">
-                  <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl border-2 border-card bg-graphite">
+              <li key={c.id}>
+                <Link
+                  to="/clubs/$clubId"
+                  params={{ clubId: c.id }}
+                  className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-card/80"
+                >
+                  <div className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-gold/25 bg-onyx">
                     {c.logo_url ? (
-                      <img src={c.logo_url} alt="" className="h-full w-full object-cover" />
+                      <img
+                        src={c.logo_url}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
                     ) : (
                       <Users className="h-4 w-4 text-mist" />
                     )}
                   </div>
-                </div>
-                <div className="px-3 pb-3 pt-2">
-                  <p className="truncate font-display text-sm font-bold text-pearl">
-                    {c.name}
-                  </p>
-                  <p className="mt-0.5 text-[10px] uppercase tracking-[0.18em] text-mist">
-                    {c.member_count} members
-                    {c.region ? ` · ${c.region}` : ""}
-                  </p>
-                </div>
-              </Link>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-display text-[15px] font-semibold text-pearl">
+                      {c.name}
+                    </p>
+                    <p className="mt-0.5 truncate font-mono text-[10px] uppercase tracking-[0.2em] text-mist">
+                      <span className="text-gold/80">
+                        {String(c.member_count).padStart(3, "0")}
+                      </span>
+                      <span className="mx-1.5 text-mist/40">·</span>
+                      members
+                      {c.region ? (
+                        <>
+                          <span className="mx-1.5 text-mist/40">·</span>
+                          {c.region}
+                        </>
+                      ) : null}
+                    </p>
+                  </div>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-mist/50 transition-colors group-hover:text-gold"
+                    strokeWidth={2}
+                  />
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
+
+        <p className="mt-5 text-center text-[10px] uppercase tracking-[0.3em] text-mist/60">
+          Discretion is the standard
+        </p>
       </section>
 
       <FloatingActionButton
         to="/clubs/new"
         icon={<Plus className="h-6 w-6" strokeWidth={2.4} />}
-        label="Club"
-        ariaLabel="Create club"
+        label="Found"
+        ariaLabel="Found a club"
       />
     </div>
   );
