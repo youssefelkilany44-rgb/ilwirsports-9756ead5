@@ -8,12 +8,12 @@ export const Route = createFileRoute("/blog/badminton-petaling-jaya-courts")({
   head: () =>
     buildSeoArticleHead({
       path: PATH,
-      title: "Best Badminton Courts in Petaling Jaya (2026) | ILWIR",
+      title: "Badminton Court PJ — Best Courts in Petaling Jaya 2026",
       description:
-        "Where to play badminton in PJ — from Setia Alam Sports Arena to KGPA — ranked by court quality, shuttlecock supply, parking and price.",
+        "Looking for a badminton court in PJ or near me? Ranked picks across Petaling Jaya — Setia Alam, KGPA Kelana Jaya, Damansara — by court quality, price and availability tonight.",
       datePublished: "2026-05-26",
       keywords:
-        "badminton petaling jaya, badminton pj, badminton courts pj, badminton kelana jaya, badminton damansara, badminton near me, badminton malaysia",
+        "badminton court pj, badminton court petaling jaya, badminton petaling jaya, badminton near me, ara court badminton hall, new vision badminton court, kota damansara badminton court, setia alam badminton court, badminton malaysia",
     }),
   component: () => (
     <BlogPost
