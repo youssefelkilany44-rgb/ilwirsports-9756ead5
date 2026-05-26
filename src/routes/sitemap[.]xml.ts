@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { SUPPORTED_SPORT_SLUGS, SUPPORTED_CITY_SLUGS } from "@/lib/seo-public.functions";
 
 const BASE_URL = "https://ilwirsports.app";
 
