@@ -1,25 +1,34 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const BASE_URL = "https://ilwirsports.app";
 
 interface SitemapEntry {
   path: string;
-  changefreq?: "always" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "never";
+  lastmod?: string;
+  changefreq?:
+    | "always"
+    | "hourly"
+    | "daily"
+    | "weekly"
+    | "monthly"
+    | "yearly"
+    | "never";
   priority?: string;
 }
 
-// Curated set of publicly indexable, crawlable pages. Auth-gated app
-// surfaces (cart, checkout, forgot-password, my-reports, settings, admin,
-// dynamic content behind login) are intentionally excluded — they're
-// listed in robots.txt as Disallow.
+// Static, publicly indexable pages. Auth-gated app surfaces (cart,
+// checkout, my-reports, settings, admin, gallery, dynamic content behind
+// login) are intentionally excluded — they're listed in robots.txt as
+// Disallow.
 const STATIC_ENTRIES: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
   { path: "/elite", changefreq: "weekly", priority: "0.9" },
-  { path: "/discover", changefreq: "daily", priority: "0.8" },
+  { path: "/discover", changefreq: "daily", priority: "0.9" },
+  { path: "/sessions/map", changefreq: "daily", priority: "0.8" },
   { path: "/host", changefreq: "weekly", priority: "0.7" },
-  
-  { path: "/guidelines", changefreq: "monthly", priority: "0.5" },
+  { path: "/guidelines", changefreq: "monthly", priority: "0.4" },
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },
   { path: "/terms", changefreq: "yearly", priority: "0.3" },
   { path: "/login", changefreq: "yearly", priority: "0.3" },
@@ -29,21 +38,72 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
-        const urls = STATIC_ENTRIES.map((e) =>
-          [
+        const entries: SitemapEntry[] = [...STATIC_ENTRIES];
+
+        // Dynamic: publicly previewable sessions (anon-readable per RLS
+        // policy "sessions read public anon"). Only sessions with a slug,
+        // public visibility, scheduled status, and a start in the future
+        // or recent past are worth indexing.
+        try {
+          const sinceIso = new Date(
+            Date.now() - 1000 * 60 * 60 * 24 * 30,
+          ).toISOString();
+          const { data: sessions } = await supabaseAdmin
+            .from("sessions")
+            .select("slug, updated_at, start_at")
+            .eq("visibility", "public")
+            .eq("status", "scheduled")
+            .not("slug", "is", null)
+            .gte("start_at", sinceIso)
+            .order("start_at", { ascending: true })
+            .limit(2000);
+
+          for (const s of sessions ?? []) {
+            if (!s.slug) continue;
+            entries.push({
+              path: `/session/${s.slug}`,
+              lastmod: (s.updated_at ?? s.start_at)?.slice(0, 10),
+              changefreq: "daily",
+              priority: "0.7",
+            });
+          }
+        } catch (err) {
+          console.error("[sitemap] failed to load sessions", err);
+        }
+
+        // hreflang alternates: signal global English + Malaysia targeting
+        // so Google can serve the right locale. ilwirsports.app is
+        // single-locale today, so all alternates point at the same URL —
+        // valid per Google's hreflang spec and improves MY surfacing.
+        const ALTERNATES: Array<{ hreflang: string }> = [
+          { hreflang: "en" },
+          { hreflang: "en-MY" },
+          { hreflang: "ms-MY" },
+          { hreflang: "x-default" },
+        ];
+
+        const urls = entries.map((e) => {
+          const loc = `${BASE_URL}${e.path}`;
+          const alts = ALTERNATES.map(
+            (a) =>
+              `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${loc}" />`,
+          ).join("\n");
+          return [
             `  <url>`,
-            `    <loc>${BASE_URL}${e.path}</loc>`,
+            `    <loc>${loc}</loc>`,
+            e.lastmod ? `    <lastmod>${e.lastmod}</lastmod>` : null,
             e.changefreq ? `    <changefreq>${e.changefreq}</changefreq>` : null,
             e.priority ? `    <priority>${e.priority}</priority>` : null,
+            alts,
             `  </url>`,
           ]
             .filter(Boolean)
-            .join("\n"),
-        );
+            .join("\n");
+        });
 
         const xml = [
           `<?xml version="1.0" encoding="UTF-8"?>`,
-          `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
+          `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">`,
           ...urls,
           `</urlset>`,
         ].join("\n");
