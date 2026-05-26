@@ -20,5 +20,7 @@ Disallow: /lovable/
 Disallow: /poster-diff
 Disallow: /poster-qa
 Disallow: /verify/
+Disallow: /gallery
+Disallow: /gallery/
 
 Sitemap: https://ilwirsports.app/sitemap.xml
