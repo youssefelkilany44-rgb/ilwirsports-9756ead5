@@ -50,6 +50,7 @@ import { getAthleteStats, type StatBlock } from "@/lib/athlete-stats.functions";
 import { APP_BRAND, shareUrl } from "@/lib/routes";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
 
 export const Route = createFileRoute("/u/$handle")({
   loader: async ({ params }) => {
