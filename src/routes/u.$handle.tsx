@@ -87,15 +87,51 @@ export const Route = createFileRoute("/u/$handle")({
           type: "application/ld+json",
           children: JSON.stringify({
             "@context": "https://schema.org",
-            "@type": "ProfilePage",
-            url: shareUrl.user(params.handle),
-            mainEntity: {
-              "@type": "Person",
-              name,
-              alternateName: `@${params.handle}`,
-              identifier: params.handle,
-              url: shareUrl.user(params.handle),
-            },
+            "@graph": [
+              {
+                "@type": "ProfilePage",
+                url: shareUrl.user(params.handle),
+                inLanguage: "en-MY",
+                isPartOf: { "@type": "WebSite", name: APP_BRAND, url: "https://ilwirsports.app" },
+                mainEntity: {
+                  "@type": "Person",
+                  name,
+                  alternateName: `@${params.handle}`,
+                  identifier: params.handle,
+                  url: shareUrl.user(params.handle),
+                  image: ogImage,
+                  memberOf: { "@type": "SportsOrganization", name: APP_BRAND, url: "https://ilwirsports.app" },
+                },
+              },
+              {
+                "@type": "BreadcrumbList",
+                itemListElement: [
+                  { "@type": "ListItem", position: 1, name: "Home", item: "https://ilwirsports.app" },
+                  { "@type": "ListItem", position: 2, name: "Athletes", item: "https://ilwirsports.app/discover" },
+                  { "@type": "ListItem", position: 3, name, item: shareUrl.user(params.handle) },
+                ],
+              },
+              {
+                "@type": "FAQPage",
+                mainEntity: [
+                  {
+                    "@type": "Question",
+                    name: `How do I message ${name} on ${APP_BRAND}?`,
+                    acceptedAnswer: { "@type": "Answer", text: `Open ${name}'s profile, tap follow, then DM. Messages stay private and prayer-aware on ${APP_BRAND}.` },
+                  },
+                  {
+                    "@type": "Question",
+                    name: `What sports does ${name} play?`,
+                    acceptedAnswer: { "@type": "Answer", text: `${name}'s sport identity, skill level and positions are listed on their ILWIR profile. Sign in to see full stats and shared sessions.` },
+                  },
+                  {
+                    "@type": "Question",
+                    name: `Can I invite ${name} to a session?`,
+                    acceptedAnswer: { "@type": "Answer", text: `Yes. Once you follow each other, you can invite ${name} to any session you host on ${APP_BRAND}.` },
+                  },
+                ],
+              },
+            ],
           }),
         },
       ],

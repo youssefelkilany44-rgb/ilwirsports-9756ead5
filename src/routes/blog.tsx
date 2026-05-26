@@ -23,6 +23,41 @@ const POSTS = [
       "Booking the court is the easy part. Here's how experienced ILWIR hosts handle pricing, RSVPs and no-shows.",
     date: "2026-05-24",
   },
+  {
+    slug: "badminton-petaling-jaya-courts",
+    title: "Best Badminton Courts in Petaling Jaya (2026)",
+    excerpt:
+      "Setia Alam, KGPA, Kelana Jaya — the PJ badminton courts where the rallies actually feel good.",
+    date: "2026-05-26",
+  },
+  {
+    slug: "padel-subang-where-to-play",
+    title: "Padel in Subang — Where to Play, Costs & How to Start (2026)",
+    excerpt:
+      "Subang is now Malaysia's busiest padel scene. Three venues, real costs, and how to find your first four.",
+    date: "2026-05-26",
+  },
+  {
+    slug: "sports-community-malaysia",
+    title: "How to Build a Sports Community in Malaysia (2026 Playbook)",
+    excerpt:
+      "Real tactics from Malaysian club founders — grow from 5 to 500 without burning out the core.",
+    date: "2026-05-26",
+  },
+  {
+    slug: "women-sports-malaysia",
+    title: "Women's Sports in Malaysia — Where to Play in 2026",
+    excerpt:
+      "Women-only and women-friendly futsal, badminton, padel and netball sessions across KL, PJ and Subang.",
+    date: "2026-05-26",
+  },
+  {
+    slug: "sports-near-me-malaysia",
+    title: "Sports Near Me — How to Find Games in Malaysia Tonight",
+    excerpt:
+      "Stop scrolling dead WhatsApp groups. Here's how to find open futsal, badminton, padel and pickleball sessions near you tonight.",
+    date: "2026-05-26",
+  },
 ];
 
 export const Route = createFileRoute("/blog")({
