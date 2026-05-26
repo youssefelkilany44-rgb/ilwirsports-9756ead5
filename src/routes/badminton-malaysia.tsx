@@ -22,7 +22,7 @@ const FAQS = [
   },
 ];
 
-export const Route = createFileRoute(PATH)({
+export const Route = createFileRoute("/badminton-malaysia")({
   head: () =>
     buildSeoLandingHead({
       path: PATH,

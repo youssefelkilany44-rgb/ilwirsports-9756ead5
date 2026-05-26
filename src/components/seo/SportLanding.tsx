@@ -59,18 +59,18 @@ export function SportLanding(props: SportLandingProps) {
         </p>
 
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link
-            to={primaryCta.to}
+          <a
+            href={primaryCta.to}
             className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90"
           >
             {primaryCta.label}
-          </Link>
-          <Link
-            to={secondaryCta.to}
+          </a>
+          <a
+            href={secondaryCta.to}
             className="inline-flex items-center justify-center rounded-2xl border border-gold/30 bg-card/40 px-5 py-3 text-sm font-semibold text-pearl backdrop-blur-md transition hover:bg-card/60"
           >
             {secondaryCta.label}
-          </Link>
+          </a>
         </div>
 
         <section className="mt-14">
@@ -138,18 +138,18 @@ export function SportLanding(props: SportLandingProps) {
             Join {APP_BRAND} — premium, prayer-aware, no ego.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <Link
-              to={primaryCta.to}
+            <a
+              href={primaryCta.to}
               className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90"
             >
               {primaryCta.label}
-            </Link>
-            <Link
-              to="/login"
+            </a>
+            <a
+              href="/login"
               className="inline-flex items-center justify-center rounded-2xl border border-gold/30 bg-background/30 px-5 py-3 text-sm font-semibold text-pearl transition hover:bg-card/60"
             >
               Create free account
-            </Link>
+            </a>
           </div>
         </section>
       </main>

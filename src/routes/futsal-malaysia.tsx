@@ -22,7 +22,7 @@ const FAQS = [
   },
 ];
 
-export const Route = createFileRoute(PATH)({
+export const Route = createFileRoute("/futsal-malaysia")({
   head: () =>
     buildSeoLandingHead({
       path: PATH,
