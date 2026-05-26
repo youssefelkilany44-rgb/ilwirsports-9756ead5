@@ -1,0 +1,361 @@
+/**
+ * Public, anon-readable server functions for SEO surfaces.
+ *
+ * All reads use supabaseAdmin scoped via WHERE (is_public = true / public
+ * visibility) with strict column projection. NO emails, phones, private
+ * members, or PII are ever returned.
+ *
+ * These power /[sport]-[city], /club/$slug, /tournament/$id, and the
+ * sitemap. Loaders on PUBLIC routes must call these — never
+ * requireSupabaseAuth (SSR/prerender has no bearer token).
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+// ---------- shared shapes ----------
+
+export interface PublicClubLite {
+  slug: string;
+  name: string;
+  logo_url: string | null;
+  banner_url: string | null;
+  city: string | null;
+  region: string | null;
+  sport: string | null;
+  member_count: number;
+  tags: string[];
+}
+
+export interface PublicSessionLite {
+  id: string;
+  slug: string | null;
+  title: string;
+  venue_name: string | null;
+  city: string | null;
+  start_at: string;
+  fee_cents: number;
+  currency: string;
+  capacity: number;
+  sport: string | null;
+}
+
+export interface PublicTournamentLite {
+  id: string;
+  name: string;
+  city: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  banner_url: string | null;
+  format: string;
+  max_teams: number;
+}
+
+export interface PublicProfileLite {
+  username: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  city: string | null;
+  bio_public: string | null;
+}
+
+// ---------- city page ----------
+
+const CityInput = z.object({
+  sportSlug: z.string().min(1).max(40),
+  citySlug: z.string().min(1).max(60),
+});
+
+export const getCitySeoData = createServerFn({ method: "GET" })
+  .inputValidator((d: { sportSlug: string; citySlug: string }) => CityInput.parse(d))
+  .handler(async ({ data }) => {
+    const cityHuman = slugToCityName(data.citySlug);
+    const sportHuman = slugToSportName(data.sportSlug);
+
+    // Lookup sport id
+    const { data: sportRow } = await supabaseAdmin
+      .from("sports")
+      .select("id, name")
+      .ilike("name", sportHuman)
+      .maybeSingle();
+    const sportId = sportRow?.id ?? null;
+
+    // Public clubs in this city + sport
+    const clubsQ = supabaseAdmin
+      .from("clubs")
+      .select("slug,name,logo_url,banner_url,city,region,member_count,tags,sport_id")
+      .eq("is_public", true)
+      .ilike("city", cityHuman)
+      .limit(12);
+    if (sportId) clubsQ.eq("sport_id", sportId);
+    const { data: clubsRaw } = await clubsQ;
+
+    // Public upcoming sessions for sport + city
+    const nowIso = new Date().toISOString();
+    const sessionsQ = supabaseAdmin
+      .from("sessions")
+      .select("id,slug,title,venue_name,city,start_at,fee_cents,currency,capacity,sport_id")
+      .eq("visibility", "public")
+      .eq("status", "scheduled")
+      .ilike("city", cityHuman)
+      .gte("start_at", nowIso)
+      .order("start_at", { ascending: true })
+      .limit(10);
+    if (sportId) sessionsQ.eq("sport_id", sportId);
+    const { data: sessionsRaw } = await sessionsQ;
+
+    // Public tournaments in this city (sport derives via club_id; we soft-match)
+    const { data: tournamentsRaw } = await supabaseAdmin
+      .from("tournaments")
+      .select("id,name,city,starts_at,ends_at,banner_url,format,max_teams")
+      .eq("is_public", true)
+      .ilike("city", cityHuman)
+      .order("starts_at", { ascending: true })
+      .limit(6);
+
+    // Public hosts/athletes in this city
+    const { data: profilesRaw } = await supabaseAdmin
+      .from("profiles")
+      .select("username,display_name,avatar_url,city,bio_public")
+      .eq("is_public", true)
+      .ilike("city", cityHuman)
+      .not("username", "is", null)
+      .limit(8);
+
+    // Trending sports (other sports active in this city)
+    const { data: otherSports } = await supabaseAdmin
+      .from("clubs")
+      .select("sport_id")
+      .eq("is_public", true)
+      .ilike("city", cityHuman)
+      .not("sport_id", "is", null)
+      .limit(50);
+    const trending = await buildTrendingSports(otherSports?.map((r) => r.sport_id as string) ?? [], sportId);
+
+    return {
+      sport: sportHuman,
+      city: cityHuman,
+      sportSlug: data.sportSlug,
+      citySlug: data.citySlug,
+      clubs: (clubsRaw ?? []).map((c): PublicClubLite => ({
+        slug: c.slug,
+        name: c.name,
+        logo_url: c.logo_url,
+        banner_url: c.banner_url,
+        city: c.city,
+        region: c.region,
+        sport: sportHuman,
+        member_count: c.member_count ?? 0,
+        tags: c.tags ?? [],
+      })),
+      sessions: (sessionsRaw ?? []).map((s): PublicSessionLite => ({
+        id: s.id,
+        slug: s.slug,
+        title: s.title,
+        venue_name: s.venue_name,
+        city: s.city,
+        start_at: s.start_at,
+        fee_cents: s.fee_cents ?? 0,
+        currency: s.currency ?? "MYR",
+        capacity: s.capacity ?? 0,
+        sport: sportHuman,
+      })),
+      tournaments: (tournamentsRaw ?? []) as PublicTournamentLite[],
+      profiles: (profilesRaw ?? []) as PublicProfileLite[],
+      trendingSports: trending,
+    };
+  });
+
+async function buildTrendingSports(sportIds: string[], excludeId: string | null) {
+  if (!sportIds.length) return [] as { name: string; slug: string; count: number }[];
+  const counts = new Map<string, number>();
+  for (const id of sportIds) counts.set(id, (counts.get(id) ?? 0) + 1);
+  if (excludeId) counts.delete(excludeId);
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (!top.length) return [];
+  const { data } = await supabaseAdmin
+    .from("sports")
+    .select("id,name")
+    .in("id", top.map(([id]) => id));
+  return (data ?? []).map((s) => ({
+    name: s.name,
+    slug: sportNameToSlug(s.name),
+    count: counts.get(s.id) ?? 0,
+  }));
+}
+
+// ---------- club page ----------
+
+export const getPublicClub = createServerFn({ method: "GET" })
+  .inputValidator((d: { slug: string }) =>
+    z.object({ slug: z.string().min(1).max(80).regex(/^[a-z0-9-]+$/i) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { data: club } = await supabaseAdmin
+      .from("clubs")
+      .select("id,slug,name,description,logo_url,banner_url,city,region,member_count,tags,sport_id,is_recruiting,created_at")
+      .eq("slug", data.slug)
+      .eq("is_public", true)
+      .maybeSingle();
+    if (!club) return null;
+
+    const [{ data: sport }, { data: upcoming }, { data: tournaments }] = await Promise.all([
+      club.sport_id
+        ? supabaseAdmin.from("sports").select("name").eq("id", club.sport_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+      supabaseAdmin
+        .from("sessions")
+        .select("id,slug,title,venue_name,city,start_at,fee_cents,currency,capacity")
+        .eq("club_id", club.id)
+        .eq("visibility", "public")
+        .eq("status", "scheduled")
+        .gte("start_at", new Date().toISOString())
+        .order("start_at", { ascending: true })
+        .limit(8),
+      supabaseAdmin
+        .from("tournaments")
+        .select("id,name,city,starts_at,ends_at,banner_url,format,max_teams")
+        .eq("club_id", club.id)
+        .eq("is_public", true)
+        .order("starts_at", { ascending: true })
+        .limit(6),
+    ]);
+
+    return {
+      club: {
+        ...club,
+        sport: sport?.name ?? null,
+      },
+      sessions: (upcoming ?? []) as PublicSessionLite[],
+      tournaments: (tournaments ?? []) as PublicTournamentLite[],
+    };
+  });
+
+// ---------- tournament page ----------
+
+export const getPublicTournament = createServerFn({ method: "GET" })
+  .inputValidator((d: { id: string }) =>
+    z.object({ id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { data: t } = await supabaseAdmin
+      .from("tournaments")
+      .select("id,name,description,banner_url,starts_at,ends_at,registration_closes_at,fee_cents,format,status,max_teams,city,club_id")
+      .eq("id", data.id)
+      .eq("is_public", true)
+      .maybeSingle();
+    if (!t) return null;
+
+    const { data: club } = t.club_id
+      ? await supabaseAdmin
+          .from("clubs")
+          .select("slug,name,logo_url,city,is_public")
+          .eq("id", t.club_id)
+          .maybeSingle()
+      : { data: null };
+
+    return {
+      tournament: t,
+      club: club && club.is_public ? club : null,
+    };
+  });
+
+// ---------- public profile head data ----------
+
+export const getPublicProfileLite = createServerFn({ method: "GET" })
+  .inputValidator((d: { username: string }) =>
+    z.object({ username: z.string().min(1).max(60) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { data: p } = await supabaseAdmin
+      .from("profiles")
+      .select("id,username,display_name,avatar_url,city,bio_public,is_public")
+      .ilike("username", data.username)
+      .maybeSingle();
+    if (!p || !p.is_public) return null;
+    return p;
+  });
+
+// ---------- helpers ----------
+
+const CITY_NAME_MAP: Record<string, string> = {
+  "kuala-lumpur": "Kuala Lumpur",
+  "petaling-jaya": "Petaling Jaya",
+  "subang-jaya": "Subang Jaya",
+  subang: "Subang",
+  "shah-alam": "Shah Alam",
+  "mont-kiara": "Mont Kiara",
+  cyberjaya: "Cyberjaya",
+  putrajaya: "Putrajaya",
+  ampang: "Ampang",
+  cheras: "Cheras",
+  klang: "Klang",
+  "johor-bahru": "Johor Bahru",
+  penang: "Penang",
+  "george-town": "George Town",
+  ipoh: "Ipoh",
+  kuching: "Kuching",
+  "kota-kinabalu": "Kota Kinabalu",
+  malacca: "Malacca",
+  seremban: "Seremban",
+  kajang: "Kajang",
+  damansara: "Damansara",
+  bangsar: "Bangsar",
+  setapak: "Setapak",
+  "sri-hartamas": "Sri Hartamas",
+};
+
+function slugToCityName(slug: string): string {
+  return CITY_NAME_MAP[slug.toLowerCase()] ??
+    slug
+      .split("-")
+      .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+      .join(" ");
+}
+
+function slugToSportName(slug: string): string {
+  const m: Record<string, string> = {
+    futsal: "Futsal",
+    badminton: "Badminton",
+    padel: "Padel",
+    pickleball: "Pickleball",
+    football: "Football",
+    basketball: "Basketball",
+    tennis: "Tennis",
+    squash: "Squash",
+    volleyball: "Volleyball",
+    running: "Running",
+    cycling: "Cycling",
+    golf: "Golf",
+  };
+  return m[slug.toLowerCase()] ?? slug.charAt(0).toUpperCase() + slug.slice(1);
+}
+
+function sportNameToSlug(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+// Exported for sitemap + landing route validation
+export const SUPPORTED_SPORT_SLUGS = [
+  "futsal", "badminton", "padel", "pickleball", "football", "basketball",
+  "tennis", "squash", "volleyball", "running", "cycling", "golf",
+] as const;
+
+export const SUPPORTED_CITY_SLUGS = Object.keys(CITY_NAME_MAP);
+
+export function parseSportCitySlug(slug: string): { sportSlug: string; citySlug: string } | null {
+  if (!/^[a-z]+-[a-z][a-z0-9-]*$/i.test(slug)) return null;
+  const lower = slug.toLowerCase();
+  for (const sport of SUPPORTED_SPORT_SLUGS) {
+    const prefix = `${sport}-`;
+    if (lower.startsWith(prefix)) {
+      const city = lower.slice(prefix.length);
+      if (SUPPORTED_CITY_SLUGS.includes(city)) {
+        return { sportSlug: sport, citySlug: city };
+      }
+    }
+  }
+  return null;
+}
+
+export { slugToCityName, slugToSportName, sportNameToSlug };
