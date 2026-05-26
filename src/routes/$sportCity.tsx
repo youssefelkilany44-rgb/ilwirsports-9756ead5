@@ -1,0 +1,109 @@
+/**
+ * Parameterized public city page — /[sport]-[city].
+ *
+ * Matches slugs like /futsal-kuala-lumpur, /badminton-petaling-jaya,
+ * /padel-mont-kiara, /pickleball-shah-alam — scaling to 50+ combos
+ * without hand-coded route files.
+ *
+ * Static city pages (e.g. futsal-kuala-lumpur.tsx) take precedence; this
+ * route picks up everything else that parses to a known sport-city pair.
+ * Unknown slugs throw notFound() so we don't pollute search with empty
+ * shells.
+ */
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { PublicCityPage } from "@/components/seo/PublicCityPage";
+import { buildCitySeoHead } from "@/lib/seo-public-meta";
+import {
+  getCitySeoData,
+  parseSportCitySlug,
+  slugToCityName,
+  slugToSportName,
+} from "@/lib/seo-public.functions";
+
+function buildFaqs(sport: string, city: string) {
+  return [
+    {
+      q: `Where can I play ${sport.toLowerCase()} in ${city}?`,
+      a: `ILWIR lists ${sport.toLowerCase()} courts, sessions and clubs across ${city}. Open the discover map to see what's on this week.`,
+    },
+    {
+      q: `How much does a ${sport.toLowerCase()} session cost in ${city}?`,
+      a: `Most public ${sport.toLowerCase()} sessions on ILWIR run RM10–RM30 per player. Hosts set the fee — you pay only what's listed.`,
+    },
+    {
+      q: `Can I host a ${sport.toLowerCase()} game in ${city}?`,
+      a: `Yes. Pick your court, set time, fee and capacity, and ILWIR handles RSVPs, check-ins and QR payments.`,
+    },
+    {
+      q: "Are prayer times respected?",
+      a: "Yes — sessions never collide with maghrib or jumu'ah windows by default.",
+    },
+  ];
+}
+
+export const Route = createFileRoute("/$sportCity")({
+  loader: async ({ params }) => {
+    const parsed = parseSportCitySlug(params.sportCity);
+    if (!parsed) throw notFound();
+    const data = await getCitySeoData({ data: parsed });
+    return data;
+  },
+  head: ({ params, loaderData }) => {
+    const parsed = parseSportCitySlug(params.sportCity);
+    if (!parsed) return { meta: [{ title: "Not found" }] };
+    const sport = loaderData?.sport ?? slugToSportName(parsed.sportSlug);
+    const city = loaderData?.city ?? slugToCityName(parsed.citySlug);
+    return buildCitySeoHead({
+      sport,
+      city,
+      path: `/${params.sportCity}`,
+      faqs: buildFaqs(sport, city),
+    });
+  },
+  notFoundComponent: () => (
+    <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
+      <div>
+        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">ILWIR SPORTS</p>
+        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">Page not found</h1>
+        <p className="mt-2 text-sm text-mist">This city or sport isn't on ILWIR yet.</p>
+        <a href="/sports-malaysia" className="mt-6 inline-block rounded-full bg-gold px-6 py-3 text-xs font-bold uppercase tracking-[0.2em] text-background">
+          Explore Malaysia
+        </a>
+      </div>
+    </div>
+  ),
+  component: CityRoute,
+});
+
+function CityRoute() {
+  const data = Route.useLoaderData();
+  const params = Route.useParams();
+  const parsed = parseSportCitySlug(params.sportCity)!;
+
+  // Optional client-side refetch via useServerFn keeps imports clean & matches lint patterns
+  const fetcher = useServerFn(getCitySeoData);
+  const { data: live } = useQuery({
+    queryKey: ["city-seo", params.sportCity],
+    queryFn: () => fetcher({ data: parsed }),
+    initialData: data,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const d = live ?? data;
+  return (
+    <PublicCityPage
+      sport={d.sport}
+      city={d.city}
+      sportSlug={d.sportSlug}
+      citySlug={d.citySlug}
+      clubs={d.clubs}
+      sessions={d.sessions}
+      tournaments={d.tournaments}
+      profiles={d.profiles}
+      trendingSports={d.trendingSports}
+      faqs={buildFaqs(d.sport, d.city)}
+    />
+  );
+}
