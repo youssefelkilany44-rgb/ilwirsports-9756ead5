@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as SportsMalaysiaRouteImport } from './routes/sports-malaysia'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as RewardsRouteImport } from './routes/rewards'
@@ -18,6 +19,8 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PosterQaRouteImport } from './routes/poster-qa'
 import { Route as PosterDiffRouteImport } from './routes/poster-diff'
+import { Route as PickleballMalaysiaRouteImport } from './routes/pickleball-malaysia'
+import { Route as PadelMalaysiaRouteImport } from './routes/padel-malaysia'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as NotificationsRouteImport } from './routes/notifications'
@@ -26,11 +29,13 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as HostRouteImport } from './routes/host'
 import { Route as GuidelinesRouteImport } from './routes/guidelines'
 import { Route as GalleryRouteImport } from './routes/gallery'
+import { Route as FutsalMalaysiaRouteImport } from './routes/futsal-malaysia'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as EliteRouteImport } from './routes/elite'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as CartRouteImport } from './routes/cart'
+import { Route as BadmintonMalaysiaRouteImport } from './routes/badminton-malaysia'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as TabsRouteImport } from './routes/_tabs'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments.index'
@@ -161,6 +166,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SportsMalaysiaRoute = SportsMalaysiaRouteImport.update({
+  id: '/sports-malaysia',
+  path: '/sports-malaysia',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
@@ -194,6 +204,16 @@ const PosterQaRoute = PosterQaRouteImport.update({
 const PosterDiffRoute = PosterDiffRouteImport.update({
   id: '/poster-diff',
   path: '/poster-diff',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PickleballMalaysiaRoute = PickleballMalaysiaRouteImport.update({
+  id: '/pickleball-malaysia',
+  path: '/pickleball-malaysia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PadelMalaysiaRoute = PadelMalaysiaRouteImport.update({
+  id: '/padel-malaysia',
+  path: '/padel-malaysia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrdersRoute = OrdersRouteImport.update({
@@ -236,6 +256,11 @@ const GalleryRoute = GalleryRouteImport.update({
   path: '/gallery',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FutsalMalaysiaRoute = FutsalMalaysiaRouteImport.update({
+  id: '/futsal-malaysia',
+  path: '/futsal-malaysia',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
@@ -259,6 +284,11 @@ const CheckoutRoute = CheckoutRouteImport.update({
 const CartRoute = CartRouteImport.update({
   id: '/cart',
   path: '/cart',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BadmintonMalaysiaRoute = BadmintonMalaysiaRouteImport.update({
+  id: '/badminton-malaysia',
+  path: '/badminton-malaysia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -883,11 +913,13 @@ const AdminStorePreviewOrderIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof TabsIndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/futsal-malaysia': typeof FutsalMalaysiaRoute
   '/gallery': typeof GalleryRoute
   '/guidelines': typeof GuidelinesRoute
   '/host': typeof HostRoute
@@ -896,6 +928,8 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
+  '/padel-malaysia': typeof PadelMalaysiaRoute
+  '/pickleball-malaysia': typeof PickleballMalaysiaRoute
   '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
   '/privacy': typeof PrivacyRoute
@@ -903,6 +937,7 @@ export interface FileRoutesByFullPath {
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/sports-malaysia': typeof SportsMalaysiaRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
@@ -1023,11 +1058,13 @@ export interface FileRoutesByFullPath {
   '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
 }
 export interface FileRoutesByTo {
+  '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/futsal-malaysia': typeof FutsalMalaysiaRoute
   '/gallery': typeof GalleryRoute
   '/guidelines': typeof GuidelinesRoute
   '/host': typeof HostRoute
@@ -1036,6 +1073,8 @@ export interface FileRoutesByTo {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
+  '/padel-malaysia': typeof PadelMalaysiaRoute
+  '/pickleball-malaysia': typeof PickleballMalaysiaRoute
   '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
   '/privacy': typeof PrivacyRoute
@@ -1043,6 +1082,7 @@ export interface FileRoutesByTo {
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/sports-malaysia': typeof SportsMalaysiaRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
@@ -1166,11 +1206,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_tabs': typeof TabsRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
+  '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/futsal-malaysia': typeof FutsalMalaysiaRoute
   '/gallery': typeof GalleryRoute
   '/guidelines': typeof GuidelinesRoute
   '/host': typeof HostRoute
@@ -1179,6 +1221,8 @@ export interface FileRoutesById {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
+  '/padel-malaysia': typeof PadelMalaysiaRoute
+  '/pickleball-malaysia': typeof PickleballMalaysiaRoute
   '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
   '/privacy': typeof PrivacyRoute
@@ -1186,6 +1230,7 @@ export interface FileRoutesById {
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/sports-malaysia': typeof SportsMalaysiaRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
@@ -1311,11 +1356,13 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/badminton-malaysia'
     | '/cart'
     | '/checkout'
     | '/discover'
     | '/elite'
     | '/forgot-password'
+    | '/futsal-malaysia'
     | '/gallery'
     | '/guidelines'
     | '/host'
@@ -1324,6 +1371,8 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/orders'
+    | '/padel-malaysia'
+    | '/pickleball-malaysia'
     | '/poster-diff'
     | '/poster-qa'
     | '/privacy'
@@ -1331,6 +1380,7 @@ export interface FileRouteTypes {
     | '/rewards'
     | '/settings'
     | '/sitemap.xml'
+    | '/sports-malaysia'
     | '/terms'
     | '/unsubscribe'
     | '/.well-known/apple-app-site-association'
@@ -1451,11 +1501,13 @@ export interface FileRouteTypes {
     | '/api/public/og/user/$handle'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/badminton-malaysia'
     | '/cart'
     | '/checkout'
     | '/discover'
     | '/elite'
     | '/forgot-password'
+    | '/futsal-malaysia'
     | '/gallery'
     | '/guidelines'
     | '/host'
@@ -1464,6 +1516,8 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/orders'
+    | '/padel-malaysia'
+    | '/pickleball-malaysia'
     | '/poster-diff'
     | '/poster-qa'
     | '/privacy'
@@ -1471,6 +1525,7 @@ export interface FileRouteTypes {
     | '/rewards'
     | '/settings'
     | '/sitemap.xml'
+    | '/sports-malaysia'
     | '/terms'
     | '/unsubscribe'
     | '/.well-known/apple-app-site-association'
@@ -1593,11 +1648,13 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_tabs'
     | '/admin'
+    | '/badminton-malaysia'
     | '/cart'
     | '/checkout'
     | '/discover'
     | '/elite'
     | '/forgot-password'
+    | '/futsal-malaysia'
     | '/gallery'
     | '/guidelines'
     | '/host'
@@ -1606,6 +1663,8 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/orders'
+    | '/padel-malaysia'
+    | '/pickleball-malaysia'
     | '/poster-diff'
     | '/poster-qa'
     | '/privacy'
@@ -1613,6 +1672,7 @@ export interface FileRouteTypes {
     | '/rewards'
     | '/settings'
     | '/sitemap.xml'
+    | '/sports-malaysia'
     | '/terms'
     | '/unsubscribe'
     | '/.well-known/apple-app-site-association'
@@ -1737,11 +1797,13 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   TabsRoute: typeof TabsRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
+  BadmintonMalaysiaRoute: typeof BadmintonMalaysiaRoute
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRouteWithChildren
   DiscoverRoute: typeof DiscoverRoute
   EliteRoute: typeof EliteRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  FutsalMalaysiaRoute: typeof FutsalMalaysiaRoute
   GalleryRoute: typeof GalleryRoute
   GuidelinesRoute: typeof GuidelinesRoute
   HostRoute: typeof HostRoute
@@ -1750,6 +1812,8 @@ export interface RootRouteChildren {
   NotificationsRoute: typeof NotificationsRoute
   OnboardingRoute: typeof OnboardingRoute
   OrdersRoute: typeof OrdersRoute
+  PadelMalaysiaRoute: typeof PadelMalaysiaRoute
+  PickleballMalaysiaRoute: typeof PickleballMalaysiaRoute
   PosterDiffRoute: typeof PosterDiffRoute
   PosterQaRoute: typeof PosterQaRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -1757,6 +1821,7 @@ export interface RootRouteChildren {
   RewardsRoute: typeof RewardsRouteWithChildren
   SettingsRoute: typeof SettingsRouteWithChildren
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  SportsMalaysiaRoute: typeof SportsMalaysiaRoute
   TermsRoute: typeof TermsRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
@@ -1824,6 +1889,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sports-malaysia': {
+      id: '/sports-malaysia'
+      path: '/sports-malaysia'
+      fullPath: '/sports-malaysia'
+      preLoaderRoute: typeof SportsMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
@@ -1871,6 +1943,20 @@ declare module '@tanstack/react-router' {
       path: '/poster-diff'
       fullPath: '/poster-diff'
       preLoaderRoute: typeof PosterDiffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pickleball-malaysia': {
+      id: '/pickleball-malaysia'
+      path: '/pickleball-malaysia'
+      fullPath: '/pickleball-malaysia'
+      preLoaderRoute: typeof PickleballMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/padel-malaysia': {
+      id: '/padel-malaysia'
+      path: '/padel-malaysia'
+      fullPath: '/padel-malaysia'
+      preLoaderRoute: typeof PadelMalaysiaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/orders': {
@@ -1929,6 +2015,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GalleryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/futsal-malaysia': {
+      id: '/futsal-malaysia'
+      path: '/futsal-malaysia'
+      fullPath: '/futsal-malaysia'
+      preLoaderRoute: typeof FutsalMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/forgot-password': {
       id: '/forgot-password'
       path: '/forgot-password'
@@ -1962,6 +2055,13 @@ declare module '@tanstack/react-router' {
       path: '/cart'
       fullPath: '/cart'
       preLoaderRoute: typeof CartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/badminton-malaysia': {
+      id: '/badminton-malaysia'
+      path: '/badminton-malaysia'
+      fullPath: '/badminton-malaysia'
+      preLoaderRoute: typeof BadmintonMalaysiaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -3069,11 +3169,13 @@ const TournamentsTournamentIdRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   TabsRoute: TabsRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
+  BadmintonMalaysiaRoute: BadmintonMalaysiaRoute,
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRouteWithChildren,
   DiscoverRoute: DiscoverRoute,
   EliteRoute: EliteRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  FutsalMalaysiaRoute: FutsalMalaysiaRoute,
   GalleryRoute: GalleryRoute,
   GuidelinesRoute: GuidelinesRoute,
   HostRoute: HostRoute,
@@ -3082,6 +3184,8 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationsRoute: NotificationsRoute,
   OnboardingRoute: OnboardingRoute,
   OrdersRoute: OrdersRoute,
+  PadelMalaysiaRoute: PadelMalaysiaRoute,
+  PickleballMalaysiaRoute: PickleballMalaysiaRoute,
   PosterDiffRoute: PosterDiffRoute,
   PosterQaRoute: PosterQaRoute,
   PrivacyRoute: PrivacyRoute,
@@ -3089,6 +3193,7 @@ const rootRouteChildren: RootRouteChildren = {
   RewardsRoute: RewardsRouteWithChildren,
   SettingsRoute: SettingsRouteWithChildren,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  SportsMalaysiaRoute: SportsMalaysiaRoute,
   TermsRoute: TermsRoute,
   UnsubscribeRoute: UnsubscribeRoute,
   DotwellKnownAppleAppSiteAssociationRoute:
