@@ -30,6 +30,15 @@ const STATIC_ENTRIES: SitemapEntry[] = [
   { path: "/badminton-malaysia", changefreq: "weekly", priority: "0.95" },
   { path: "/padel-malaysia", changefreq: "weekly", priority: "0.95" },
   { path: "/pickleball-malaysia", changefreq: "weekly", priority: "0.95" },
+  // City-level long-tail landing pages — near-zero competition.
+  { path: "/futsal-kuala-lumpur", changefreq: "weekly", priority: "0.95" },
+  { path: "/badminton-petaling-jaya", changefreq: "weekly", priority: "0.95" },
+  { path: "/padel-subang", changefreq: "weekly", priority: "0.95" },
+  // Blog
+  { path: "/blog", changefreq: "weekly", priority: "0.8" },
+  { path: "/blog/best-futsal-courts-kuala-lumpur", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/padel-malaysia-2026-guide", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/how-to-host-your-first-sports-session", changefreq: "monthly", priority: "0.85" },
   { path: "/elite", changefreq: "weekly", priority: "0.9" },
   { path: "/discover", changefreq: "daily", priority: "0.9" },
   { path: "/sessions/map", changefreq: "daily", priority: "0.8" },

@@ -20,6 +20,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PosterQaRouteImport } from './routes/poster-qa'
 import { Route as PosterDiffRouteImport } from './routes/poster-diff'
 import { Route as PickleballMalaysiaRouteImport } from './routes/pickleball-malaysia'
+import { Route as PadelSubangRouteImport } from './routes/padel-subang'
 import { Route as PadelMalaysiaRouteImport } from './routes/padel-malaysia'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
@@ -30,11 +31,14 @@ import { Route as HostRouteImport } from './routes/host'
 import { Route as GuidelinesRouteImport } from './routes/guidelines'
 import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as FutsalMalaysiaRouteImport } from './routes/futsal-malaysia'
+import { Route as FutsalKualaLumpurRouteImport } from './routes/futsal-kuala-lumpur'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as EliteRouteImport } from './routes/elite'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as CartRouteImport } from './routes/cart'
+import { Route as BlogRouteImport } from './routes/blog'
+import { Route as BadmintonPetalingJayaRouteImport } from './routes/badminton-petaling-jaya'
 import { Route as BadmintonMalaysiaRouteImport } from './routes/badminton-malaysia'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as TabsRouteImport } from './routes/_tabs'
@@ -68,6 +72,9 @@ import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
 import { Route as ClubClubIdRouteImport } from './routes/club.$clubId'
 import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
+import { Route as BlogPadelMalaysia2026GuideRouteImport } from './routes/blog.padel-malaysia-2026-guide'
+import { Route as BlogHowToHostYourFirstSportsSessionRouteImport } from './routes/blog.how-to-host-your-first-sports-session'
+import { Route as BlogBestFutsalCourtsKualaLumpurRouteImport } from './routes/blog.best-futsal-courts-kuala-lumpur'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
@@ -211,6 +218,11 @@ const PickleballMalaysiaRoute = PickleballMalaysiaRouteImport.update({
   path: '/pickleball-malaysia',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PadelSubangRoute = PadelSubangRouteImport.update({
+  id: '/padel-subang',
+  path: '/padel-subang',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PadelMalaysiaRoute = PadelMalaysiaRouteImport.update({
   id: '/padel-malaysia',
   path: '/padel-malaysia',
@@ -261,6 +273,11 @@ const FutsalMalaysiaRoute = FutsalMalaysiaRouteImport.update({
   path: '/futsal-malaysia',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FutsalKualaLumpurRoute = FutsalKualaLumpurRouteImport.update({
+  id: '/futsal-kuala-lumpur',
+  path: '/futsal-kuala-lumpur',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
@@ -284,6 +301,16 @@ const CheckoutRoute = CheckoutRouteImport.update({
 const CartRoute = CartRouteImport.update({
   id: '/cart',
   path: '/cart',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogRoute = BlogRouteImport.update({
+  id: '/blog',
+  path: '/blog',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BadmintonPetalingJayaRoute = BadmintonPetalingJayaRouteImport.update({
+  id: '/badminton-petaling-jaya',
+  path: '/badminton-petaling-jaya',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BadmintonMalaysiaRoute = BadmintonMalaysiaRouteImport.update({
@@ -450,6 +477,24 @@ const CheckoutSuccessRoute = CheckoutSuccessRouteImport.update({
   path: '/success',
   getParentRoute: () => CheckoutRoute,
 } as any)
+const BlogPadelMalaysia2026GuideRoute =
+  BlogPadelMalaysia2026GuideRouteImport.update({
+    id: '/padel-malaysia-2026-guide',
+    path: '/padel-malaysia-2026-guide',
+    getParentRoute: () => BlogRoute,
+  } as any)
+const BlogHowToHostYourFirstSportsSessionRoute =
+  BlogHowToHostYourFirstSportsSessionRouteImport.update({
+    id: '/how-to-host-your-first-sports-session',
+    path: '/how-to-host-your-first-sports-session',
+    getParentRoute: () => BlogRoute,
+  } as any)
+const BlogBestFutsalCourtsKualaLumpurRoute =
+  BlogBestFutsalCourtsKualaLumpurRouteImport.update({
+    id: '/best-futsal-courts-kuala-lumpur',
+    path: '/best-futsal-courts-kuala-lumpur',
+    getParentRoute: () => BlogRoute,
+  } as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
@@ -914,11 +959,14 @@ export interface FileRoutesByFullPath {
   '/': typeof TabsIndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
+  '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
+  '/blog': typeof BlogRouteWithChildren
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/futsal-kuala-lumpur': typeof FutsalKualaLumpurRoute
   '/futsal-malaysia': typeof FutsalMalaysiaRoute
   '/gallery': typeof GalleryRoute
   '/guidelines': typeof GuidelinesRoute
@@ -929,6 +977,7 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/padel-malaysia': typeof PadelMalaysiaRoute
+  '/padel-subang': typeof PadelSubangRoute
   '/pickleball-malaysia': typeof PickleballMalaysiaRoute
   '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
@@ -974,6 +1023,9 @@ export interface FileRoutesByFullPath {
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/blog/best-futsal-courts-kuala-lumpur': typeof BlogBestFutsalCourtsKualaLumpurRoute
+  '/blog/how-to-host-your-first-sports-session': typeof BlogHowToHostYourFirstSportsSessionRoute
+  '/blog/padel-malaysia-2026-guide': typeof BlogPadelMalaysia2026GuideRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
@@ -1059,11 +1111,14 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
+  '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
+  '/blog': typeof BlogRouteWithChildren
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/futsal-kuala-lumpur': typeof FutsalKualaLumpurRoute
   '/futsal-malaysia': typeof FutsalMalaysiaRoute
   '/gallery': typeof GalleryRoute
   '/guidelines': typeof GuidelinesRoute
@@ -1074,6 +1129,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/padel-malaysia': typeof PadelMalaysiaRoute
+  '/padel-subang': typeof PadelSubangRoute
   '/pickleball-malaysia': typeof PickleballMalaysiaRoute
   '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
@@ -1119,6 +1175,9 @@ export interface FileRoutesByTo {
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/blog/best-futsal-courts-kuala-lumpur': typeof BlogBestFutsalCourtsKualaLumpurRoute
+  '/blog/how-to-host-your-first-sports-session': typeof BlogHowToHostYourFirstSportsSessionRoute
+  '/blog/padel-malaysia-2026-guide': typeof BlogPadelMalaysia2026GuideRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
@@ -1207,11 +1266,14 @@ export interface FileRoutesById {
   '/_tabs': typeof TabsRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
+  '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
+  '/blog': typeof BlogRouteWithChildren
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/futsal-kuala-lumpur': typeof FutsalKualaLumpurRoute
   '/futsal-malaysia': typeof FutsalMalaysiaRoute
   '/gallery': typeof GalleryRoute
   '/guidelines': typeof GuidelinesRoute
@@ -1222,6 +1284,7 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/padel-malaysia': typeof PadelMalaysiaRoute
+  '/padel-subang': typeof PadelSubangRoute
   '/pickleball-malaysia': typeof PickleballMalaysiaRoute
   '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
@@ -1267,6 +1330,9 @@ export interface FileRoutesById {
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/blog/best-futsal-courts-kuala-lumpur': typeof BlogBestFutsalCourtsKualaLumpurRoute
+  '/blog/how-to-host-your-first-sports-session': typeof BlogHowToHostYourFirstSportsSessionRoute
+  '/blog/padel-malaysia-2026-guide': typeof BlogPadelMalaysia2026GuideRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
@@ -1357,11 +1423,14 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/badminton-malaysia'
+    | '/badminton-petaling-jaya'
+    | '/blog'
     | '/cart'
     | '/checkout'
     | '/discover'
     | '/elite'
     | '/forgot-password'
+    | '/futsal-kuala-lumpur'
     | '/futsal-malaysia'
     | '/gallery'
     | '/guidelines'
@@ -1372,6 +1441,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/padel-malaysia'
+    | '/padel-subang'
     | '/pickleball-malaysia'
     | '/poster-diff'
     | '/poster-qa'
@@ -1417,6 +1487,9 @@ export interface FileRouteTypes {
     | '/admin/store'
     | '/admin/support'
     | '/auth/callback'
+    | '/blog/best-futsal-courts-kuala-lumpur'
+    | '/blog/how-to-host-your-first-sports-session'
+    | '/blog/padel-malaysia-2026-guide'
     | '/checkout/success'
     | '/club/$clubId'
     | '/clubs/$clubId'
@@ -1502,11 +1575,14 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/badminton-malaysia'
+    | '/badminton-petaling-jaya'
+    | '/blog'
     | '/cart'
     | '/checkout'
     | '/discover'
     | '/elite'
     | '/forgot-password'
+    | '/futsal-kuala-lumpur'
     | '/futsal-malaysia'
     | '/gallery'
     | '/guidelines'
@@ -1517,6 +1593,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/padel-malaysia'
+    | '/padel-subang'
     | '/pickleball-malaysia'
     | '/poster-diff'
     | '/poster-qa'
@@ -1562,6 +1639,9 @@ export interface FileRouteTypes {
     | '/admin/store'
     | '/admin/support'
     | '/auth/callback'
+    | '/blog/best-futsal-courts-kuala-lumpur'
+    | '/blog/how-to-host-your-first-sports-session'
+    | '/blog/padel-malaysia-2026-guide'
     | '/checkout/success'
     | '/club/$clubId'
     | '/clubs/$clubId'
@@ -1649,11 +1729,14 @@ export interface FileRouteTypes {
     | '/_tabs'
     | '/admin'
     | '/badminton-malaysia'
+    | '/badminton-petaling-jaya'
+    | '/blog'
     | '/cart'
     | '/checkout'
     | '/discover'
     | '/elite'
     | '/forgot-password'
+    | '/futsal-kuala-lumpur'
     | '/futsal-malaysia'
     | '/gallery'
     | '/guidelines'
@@ -1664,6 +1747,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/padel-malaysia'
+    | '/padel-subang'
     | '/pickleball-malaysia'
     | '/poster-diff'
     | '/poster-qa'
@@ -1709,6 +1793,9 @@ export interface FileRouteTypes {
     | '/admin/store'
     | '/admin/support'
     | '/auth/callback'
+    | '/blog/best-futsal-courts-kuala-lumpur'
+    | '/blog/how-to-host-your-first-sports-session'
+    | '/blog/padel-malaysia-2026-guide'
     | '/checkout/success'
     | '/club/$clubId'
     | '/clubs/$clubId'
@@ -1798,11 +1885,14 @@ export interface RootRouteChildren {
   TabsRoute: typeof TabsRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
   BadmintonMalaysiaRoute: typeof BadmintonMalaysiaRoute
+  BadmintonPetalingJayaRoute: typeof BadmintonPetalingJayaRoute
+  BlogRoute: typeof BlogRouteWithChildren
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRouteWithChildren
   DiscoverRoute: typeof DiscoverRoute
   EliteRoute: typeof EliteRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  FutsalKualaLumpurRoute: typeof FutsalKualaLumpurRoute
   FutsalMalaysiaRoute: typeof FutsalMalaysiaRoute
   GalleryRoute: typeof GalleryRoute
   GuidelinesRoute: typeof GuidelinesRoute
@@ -1813,6 +1903,7 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   OrdersRoute: typeof OrdersRoute
   PadelMalaysiaRoute: typeof PadelMalaysiaRoute
+  PadelSubangRoute: typeof PadelSubangRoute
   PickleballMalaysiaRoute: typeof PickleballMalaysiaRoute
   PosterDiffRoute: typeof PosterDiffRoute
   PosterQaRoute: typeof PosterQaRoute
@@ -1952,6 +2043,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PickleballMalaysiaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/padel-subang': {
+      id: '/padel-subang'
+      path: '/padel-subang'
+      fullPath: '/padel-subang'
+      preLoaderRoute: typeof PadelSubangRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/padel-malaysia': {
       id: '/padel-malaysia'
       path: '/padel-malaysia'
@@ -2022,6 +2120,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FutsalMalaysiaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/futsal-kuala-lumpur': {
+      id: '/futsal-kuala-lumpur'
+      path: '/futsal-kuala-lumpur'
+      fullPath: '/futsal-kuala-lumpur'
+      preLoaderRoute: typeof FutsalKualaLumpurRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/forgot-password': {
       id: '/forgot-password'
       path: '/forgot-password'
@@ -2055,6 +2160,20 @@ declare module '@tanstack/react-router' {
       path: '/cart'
       fullPath: '/cart'
       preLoaderRoute: typeof CartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog': {
+      id: '/blog'
+      path: '/blog'
+      fullPath: '/blog'
+      preLoaderRoute: typeof BlogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/badminton-petaling-jaya': {
+      id: '/badminton-petaling-jaya'
+      path: '/badminton-petaling-jaya'
+      fullPath: '/badminton-petaling-jaya'
+      preLoaderRoute: typeof BadmintonPetalingJayaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/badminton-malaysia': {
@@ -2287,6 +2406,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/checkout/success'
       preLoaderRoute: typeof CheckoutSuccessRouteImport
       parentRoute: typeof CheckoutRoute
+    }
+    '/blog/padel-malaysia-2026-guide': {
+      id: '/blog/padel-malaysia-2026-guide'
+      path: '/padel-malaysia-2026-guide'
+      fullPath: '/blog/padel-malaysia-2026-guide'
+      preLoaderRoute: typeof BlogPadelMalaysia2026GuideRouteImport
+      parentRoute: typeof BlogRoute
+    }
+    '/blog/how-to-host-your-first-sports-session': {
+      id: '/blog/how-to-host-your-first-sports-session'
+      path: '/how-to-host-your-first-sports-session'
+      fullPath: '/blog/how-to-host-your-first-sports-session'
+      preLoaderRoute: typeof BlogHowToHostYourFirstSportsSessionRouteImport
+      parentRoute: typeof BlogRoute
+    }
+    '/blog/best-futsal-courts-kuala-lumpur': {
+      id: '/blog/best-futsal-courts-kuala-lumpur'
+      path: '/best-futsal-courts-kuala-lumpur'
+      fullPath: '/blog/best-futsal-courts-kuala-lumpur'
+      preLoaderRoute: typeof BlogBestFutsalCourtsKualaLumpurRouteImport
+      parentRoute: typeof BlogRoute
     }
     '/auth/callback': {
       id: '/auth/callback'
@@ -3027,6 +3167,21 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
+interface BlogRouteChildren {
+  BlogBestFutsalCourtsKualaLumpurRoute: typeof BlogBestFutsalCourtsKualaLumpurRoute
+  BlogHowToHostYourFirstSportsSessionRoute: typeof BlogHowToHostYourFirstSportsSessionRoute
+  BlogPadelMalaysia2026GuideRoute: typeof BlogPadelMalaysia2026GuideRoute
+}
+
+const BlogRouteChildren: BlogRouteChildren = {
+  BlogBestFutsalCourtsKualaLumpurRoute: BlogBestFutsalCourtsKualaLumpurRoute,
+  BlogHowToHostYourFirstSportsSessionRoute:
+    BlogHowToHostYourFirstSportsSessionRoute,
+  BlogPadelMalaysia2026GuideRoute: BlogPadelMalaysia2026GuideRoute,
+}
+
+const BlogRouteWithChildren = BlogRoute._addFileChildren(BlogRouteChildren)
+
 interface CheckoutRouteChildren {
   CheckoutSuccessRoute: typeof CheckoutSuccessRoute
 }
@@ -3170,11 +3325,14 @@ const rootRouteChildren: RootRouteChildren = {
   TabsRoute: TabsRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
   BadmintonMalaysiaRoute: BadmintonMalaysiaRoute,
+  BadmintonPetalingJayaRoute: BadmintonPetalingJayaRoute,
+  BlogRoute: BlogRouteWithChildren,
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRouteWithChildren,
   DiscoverRoute: DiscoverRoute,
   EliteRoute: EliteRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  FutsalKualaLumpurRoute: FutsalKualaLumpurRoute,
   FutsalMalaysiaRoute: FutsalMalaysiaRoute,
   GalleryRoute: GalleryRoute,
   GuidelinesRoute: GuidelinesRoute,
@@ -3185,6 +3343,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   OrdersRoute: OrdersRoute,
   PadelMalaysiaRoute: PadelMalaysiaRoute,
+  PadelSubangRoute: PadelSubangRoute,
   PickleballMalaysiaRoute: PickleballMalaysiaRoute,
   PosterDiffRoute: PosterDiffRoute,
   PosterQaRoute: PosterQaRoute,
