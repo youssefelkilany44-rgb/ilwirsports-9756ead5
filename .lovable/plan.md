@@ -1,80 +1,54 @@
+## Goal
+Level up the public `/[sport]-[city]` pages into a premium, location-aware, deeply cross-linked SEO surface — plus add automated JSON-LD validation to SEO scan results.
 
-# Phase 8 — Profile Ecosystem Completion
+## 1. "Near me" + distance sorting on city pages
+- Add a client-only `<NearMeControl>` to `PublicCityPage` that:
+  - Requests `navigator.geolocation` (with a "Use my location" button — no auto-prompt)
+  - Persists last coords to `localStorage` (`ilwir:nearme:v1`) so it survives reload
+  - Lets user pick a radius (5 / 10 / 25 / 50 km) and toggle "Sort by distance"
+- Extend `seo-public.functions.ts` `PublicSessionLite` / `PublicClubLite` / `PublicTournamentLite` to include `lat`, `lng` when available
+- Compute haversine client-side via existing `src/lib/geo.ts`; render distance pill using `formatDistance` from `src/lib/distance.ts`
+- When sort-by-distance is active, sort sessions / clubs / tournaments ascending by distance and hide items outside radius
+- Empty-state hint when nothing within radius ("Widen to 25 km" CTA)
 
-Goal: connect everything that already exists (EliteIdentityCard, QuickSheet, /u/$handle, AthleteRadar, Heatmap, Progression, Achievements, social graph, presence) into one coherent, luxury, social-flex experience — without breaking the static-premium motion policy.
+## 2. Premium city-page modules (lightweight + crawlable)
+On each city page, add 4 new collapsible-but-SSR-rendered sections (full markup ships in HTML — `<details open>` keeps content crawlable):
+- **Beginner sports in {city}** — curated chips linking `/{beginner-sport}-{city}` (badminton, futsal, padel, pickleball, hiking)
+- **Casual & social sports in {city}** — same pattern, social-first sports
+- **Women's sports in {city}** — links to women-friendly sessions filter + women-sports blog
+- **Sports community Malaysia** — short copy block + link to `/sports-community-malaysia` blog + `/sports-malaysia` hub
 
-## What's already shipped (keep as-is)
-- `EliteIdentityCard` (sheet + full variants, metallic gradients, one-shot shimmer)
-- `PlayerAvatar` everywhere (presence dot, click → QuickSheet)
-- `PlayerQuickSheet` (identity card, sports, clubs, mutual ground, friend/follow actions)
-- `/u/$handle` premium public page
-- `getAthleteStats` (ATT/PAC/STA/ENG/DIS/IMM + heatmap + progression + achievements)
-- Friend / follow / presence / mutual-context infra
-- AI insights, MVP history, achievement badges, session heatmap, progression chart
+Each module is ~6 lines of copy + 4-8 internal links — fast, crawlable, no JS required.
 
-## What's missing → this phase delivers
+## 3. Internal-link block (reusable)
+- New component `src/components/seo/InternalLinkGraph.tsx`
+- Renders a 4-quadrant card: Clubs / Athletes / Sessions / Tournaments — each lists 3-5 items from the page's loader data plus a "See all" link to the relevant hub
+- Used at the bottom of `PublicCityPage` (replacing the current flat "Explore the network" list) and also drop into `/club/$clubId`, `/tournament/$id`, `/u/$handle` pages
 
-### 1. QuickSheet: from preview → mini-reputation card
-Enrich `PlayerQuickSheet` with the missing reputation signals the brief asks for:
-- Add a compact **AthleteRadar mini** (small, 140px) sourced from `getAthleteStats` — lazy-loaded only when sheet opens (separate query, doesn't block initial render).
-- Add **streak + level + dynamic sports title** chips below the identity card (computed from stats).
-- Add a **"How this grows" affordance**: tapping any stat in the radar opens `StatInfoSheet` stacked above QuickSheet.
-- Add **Recent activity line** ("Joined 3 sessions this week", "Hosted last Friday") from existing data.
+## 4. JSON-LD validation in SEO scan
+- New file `src/lib/seo-jsonld-validate.ts` with `validateJsonLd(graph)` that checks required fields for each `@type`:
+  - `SportsClub`: name, url, location.address
+  - `SportsEvent`: name, startDate, location, eventStatus
+  - `Person`: name, url
+  - `BreadcrumbList`: itemListElement with position + name + item
+  - `FAQPage`: mainEntity[] with name + acceptedAnswer.text
+- Returns `{ ok, errors: [{ type, missing[] }] }`
+- New server route `src/routes/api/public/seo-jsonld-check.ts` (GET `?path=/futsal-kuala-lumpur`) that fetches the page HTML, extracts `<script type="application/ld+json">` blocks, runs `validateJsonLd`, and returns JSON
+- Surface in SEO findings via a small `src/lib/seo-jsonld-findings.ts` helper that the SEO scan can call per-route — and a one-shot vitest `src/test/seo-jsonld-validate.test.ts` that asserts every static SEO route emits valid graphs
 
-### 2. Wire the real actions (today they're disabled / "Coming soon")
-- **Message** button → navigates to existing DM route (`/sessions_/$sessionId/dm/$participantUserId` pattern doesn't fit 1:1; use the existing chats DM entry — find or create `dm.functions.ts` ensureDirectThread, then route to `/chats` filtered to that thread). Read `_tabs.chats.tsx` to confirm shape before wiring.
-- **Share Card** / **Download Card** / **Story Export**: new component `ProfileCardExport.tsx` that uses `html-to-image` (or canvas via existing OG endpoint `/api/public/og/user/$handle`) — reuse the OG image URL for one-tap share via `navigator.share`, fallback to download.
-- **Challenge to future session**: light CTA in QuickSheet that opens session picker (defer if complex — ship as `/sessions/new?invite=<userId>` deeplink only).
+## Technical notes
+- All new sections respect motion policy (no animated bg, no looping glows) and use existing `border-gold/20 bg-card/40 backdrop-blur-md` tokens
+- `<NearMeControl>` mounted with `"use client"`-style guard (typeof window check) to avoid SSR mismatch
+- Distance/radius preferences go in `localStorage` only — never URL, to keep canonical SEO URLs clean
+- Internal-link blocks render `<Link>` for typed routes and `<a>` for parameterized `/[sport]-[city]` slugs (TanStack `Link` can't infer those)
 
-### 3. /u/$handle: full reputation layout
-The route currently shows identity + extras but doesn't wire the athlete-stats engine. Add:
-- **AthleteRadar (full)** with tap-to-explain via `StatInfoSheet`.
-- **SessionHeatmap** (12-week).
-- **ProgressionChart** (last 8 weeks XP).
-- **AchievementBadges** grid.
-- **AI Insights strip** (3 dynamic lines derived from stats: hosting consistency, attendance vs peers, time-of-day pattern). Pure derived text, no LLM call.
-- **Dynamic sports title** ("Court Architect", "Night Runner", …) derived from sport + stat pattern.
-- **Share / Export** buttons in the hero (own profile only).
-
-### 4. Profile photo quality fix
-The brief calls out host photos rendering poorly. Audit avatar render width in: session room header, chat headers, attendee rows, search results, notifications. Ensure every `PlayerAvatar` / `SmartImage` passes a `width` ≥ the rendered CSS size × 2 and uses `quality={70-80}`. Add a single `RES` const map (sm=32, md=48, lg=72, xl=112) to enforce consistency, and replace ad-hoc sizes.
-
-### 5. Presence dot polish
-- Already on `PlayerAvatar`. Add a softer "active today" gold variant (currently only emerald "online now"). Threshold props already exist — extend to render gold dot for 5m–24h window.
-- Apply `lastSeenAt` plumbing in: chat headers, attendee rows, search rows (today most don't pass it). Use existing `getPresenceBatch` in lists.
-
-### 6. Stat-growth guidance (everywhere)
-`StatInfoSheet` already exists with `how` / `tip` copy. Wire it from both:
-- /u/$handle radar (already implied)
-- QuickSheet mini-radar
-- `_tabs.profile.tsx` (own profile)
-
-### 7. Achievement copy refresh
-Extend `achievements` list in `athlete-stats.functions.ts` with the brand-aligned titles requested: Iron Attendance, Host Debut, Community Builder, Reliable Player, Ramadan Warrior, Night Runner, Weekend Captain, Squad Leader, Silent Assassin, Brotherhood Builder. Derive unlock criteria from existing signals (xp_events reasons, time-of-day, day-of-week, referrals, hosted count). No schema change.
-
-## Files
-
-**New**
-- `src/components/identity/ProfileCardExport.tsx` — share / download / story export buttons; uses OG endpoint URL + `navigator.share`.
-- `src/components/identity/QuickSheetRadarMini.tsx` — small radar for QuickSheet (lazy `useQuery` for `getAthleteStats`).
-- `src/components/identity/SportsTitle.tsx` — pure helper that derives dynamic title from sport + stats.
-- `src/lib/dm-thread.functions.ts` — `ensureDirectThread(userId)` → returns thread id for routing (only if no existing helper found during exploration).
-
-**Edited**
-- `src/components/identity/PlayerQuickSheet.tsx` — mini-radar, streak/title chips, wire Message + Share, recent activity line, stat-tap → StatInfoSheet.
-- `src/components/identity/EliteIdentityCard.tsx` — add gold "active today" presence dot variant; small CSS-only touch shimmer on press (no infinite loop).
-- `src/components/identity/PlayerAvatar.tsx` — gold "active today" tier in presence dot.
-- `src/routes/u.$handle.tsx` — inject AthleteRadar / Heatmap / Progression / Achievements / AI insights / SportsTitle / Share buttons (own profile only).
-- `src/lib/athlete-stats.functions.ts` — extended achievements list + time-of-day signals.
-- A handful of list components to pass `lastSeenAt` and consistent avatar widths: `src/components/sessions/SessionAccessRequestsSection.tsx`, `src/components/sessions/SessionInvitesSection.tsx`, `src/components/tournaments/LeaderboardList.tsx`, chat/attendee rows in `_tabs.chats.tsx` and `sessions.$sessionId.tsx`.
-
-## Non-goals (explicitly out of scope)
-- No new tables / migrations (everything derives from existing signals).
-- No infinite animations or particle systems (motion policy enforced).
-- No LLM calls — AI insights are derived rules, not generated.
-- No realtime presence subscription beyond existing heartbeat.
-
-## Risk + verification
-- DM wiring depends on the actual chats DM contract — explore `_tabs.chats.tsx` + any `dm.functions.ts` before implementing; fall back to a `/chats?with=<userId>` deeplink if the existing DM flow doesn't expose a 1:1 helper.
-- Share export: prefer reusing the existing `/api/public/og/user/$handle.ts` so the shared image matches preview exactly (no client-side canvas fragility).
-- After implementation: verify QuickSheet open is still <200ms (radar mini must NOT block first paint — wrap in Suspense with skeleton), and /u/$handle hero doesn't shift layout when stats arrive (reserve heights).
+## Files to add/edit
+- add `src/components/seo/NearMeControl.tsx`
+- add `src/components/seo/CityDiscoveryModules.tsx`
+- add `src/components/seo/InternalLinkGraph.tsx`
+- add `src/lib/seo-jsonld-validate.ts`
+- add `src/routes/api/public/seo-jsonld-check.ts`
+- add `src/test/seo-jsonld-validate.test.ts`
+- edit `src/components/seo/PublicCityPage.tsx` (wire NearMe + new modules + replace network grid)
+- edit `src/lib/seo-public.functions.ts` (add lat/lng to lite types)
+- edit `src/lib/seo-public-meta.ts` (no schema changes — already emits the 5 types; just confirm shape)

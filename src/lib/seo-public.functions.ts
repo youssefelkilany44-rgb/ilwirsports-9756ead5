@@ -38,6 +38,8 @@ export interface PublicSessionLite {
   currency: string;
   capacity: number;
   sport: string | null;
+  lat: number | null;
+  lng: number | null;
 }
 
 export interface PublicTournamentLite {
@@ -94,7 +96,7 @@ export const getCitySeoData = createServerFn({ method: "GET" })
     const nowIso = new Date().toISOString();
     const sessionsQ = supabaseAdmin
       .from("sessions")
-      .select("id,slug,title,venue_name,city,start_at,fee_cents,currency,capacity,sport_id")
+      .select("id,slug,title,venue_name,city,start_at,fee_cents,currency,capacity,sport_id,lat,lng")
       .eq("visibility", "public")
       .eq("status", "scheduled")
       .ilike("city", cityHuman)
@@ -159,6 +161,8 @@ export const getCitySeoData = createServerFn({ method: "GET" })
         currency: s.currency ?? "MYR",
         capacity: s.capacity ?? 0,
         sport: sportHuman,
+        lat: (s as { lat: number | null }).lat ?? null,
+        lng: (s as { lng: number | null }).lng ?? null,
       })),
       tournaments: (tournamentsRaw ?? []) as PublicTournamentLite[],
       profiles: (profilesRaw ?? []) as PublicProfileLite[],
@@ -205,7 +209,7 @@ export const getPublicClub = createServerFn({ method: "GET" })
         : Promise.resolve({ data: null }),
       supabaseAdmin
         .from("sessions")
-        .select("id,slug,title,venue_name,city,start_at,fee_cents,currency,capacity")
+        .select("id,slug,title,venue_name,city,start_at,fee_cents,currency,capacity,lat,lng")
         .eq("club_id", club.id)
         .eq("visibility", "public")
         .eq("status", "scheduled")
@@ -226,7 +230,20 @@ export const getPublicClub = createServerFn({ method: "GET" })
         ...club,
         sport: sport?.name ?? null,
       },
-      sessions: (upcoming ?? []) as PublicSessionLite[],
+      sessions: (upcoming ?? []).map((s): PublicSessionLite => ({
+        id: s.id,
+        slug: s.slug,
+        title: s.title,
+        venue_name: s.venue_name,
+        city: s.city,
+        start_at: s.start_at,
+        fee_cents: s.fee_cents ?? 0,
+        currency: s.currency ?? "MYR",
+        capacity: s.capacity ?? 0,
+        sport: sport?.name ?? null,
+        lat: (s as { lat: number | null }).lat ?? null,
+        lng: (s as { lng: number | null }).lng ?? null,
+      })),
       tournaments: (tournaments ?? []) as PublicTournamentLite[],
     };
   });

@@ -7,7 +7,13 @@
  * ↔ blog).
  */
 import { Link } from "@tanstack/react-router";
+import { useMemo } from "react";
 import { APP_BRAND } from "@/lib/routes";
+import { haversine } from "@/lib/geo";
+import { formatDistance } from "@/lib/distance";
+import { NearMeControl, useNearMe } from "@/components/seo/NearMeControl";
+import { CityDiscoveryModules } from "@/components/seo/CityDiscoveryModules";
+import { InternalLinkGraph, buildGraphHubs, type GraphItem } from "@/components/seo/InternalLinkGraph";
 import type {
   PublicClubLite,
   PublicSessionLite,
@@ -40,6 +46,23 @@ function fmtDate(iso: string) {
 export function PublicCityPage(props: Props) {
   const { sport, city, sportSlug, citySlug, clubs, sessions, tournaments, profiles, trendingSports, faqs } = props;
   const hasData = clubs.length + sessions.length + tournaments.length + profiles.length > 0;
+  const nearMe = useNearMe();
+
+  const sessionsView = useMemo(() => {
+    const c = nearMe.state.coords;
+    if (!c) return sessions.map((s) => ({ s, km: null as number | null }));
+    const withDist = sessions.map((s) => ({
+      s,
+      km: s.lat != null && s.lng != null ? haversine(c.lat, c.lng, s.lat, s.lng) : null,
+    }));
+    const filtered = withDist.filter(
+      (x) => x.km == null || x.km <= nearMe.state.radiusKm,
+    );
+    if (nearMe.state.sort) {
+      filtered.sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity));
+    }
+    return filtered;
+  }, [sessions, nearMe.state.coords, nearMe.state.radiusKm, nearMe.state.sort]);
 
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
@@ -78,13 +101,25 @@ export function PublicCityPage(props: Props) {
           </a>
         </div>
 
+        <NearMeControl
+          state={nearMe.state}
+          setState={nearMe.setState}
+          mounted={nearMe.mounted}
+        />
+
         {/* Upcoming sessions */}
         <Section title={`Upcoming ${sport.toLowerCase()} sessions in ${city}`}>
-          {sessions.length === 0 ? (
-            <EmptyHint cta={`Be the first to host ${sport.toLowerCase()} in ${city}.`} />
+          {sessionsView.length === 0 ? (
+            <EmptyHint
+              cta={
+                nearMe.state.coords
+                  ? `No sessions within ${nearMe.state.radiusKm} km. Widen the radius or host the first one.`
+                  : `Be the first to host ${sport.toLowerCase()} in ${city}.`
+              }
+            />
           ) : (
             <ul className="divide-y divide-gold/10 rounded-2xl border border-gold/20 bg-card/40 backdrop-blur-md">
-              {sessions.map((s) => (
+              {sessionsView.map(({ s, km }) => (
                 <li key={s.id} className="p-4">
                   <a
                     href={s.slug ? `/session/${s.slug}` : `/sessions/${s.id}`}
@@ -95,8 +130,12 @@ export function PublicCityPage(props: Props) {
                       {fmtDate(s.start_at)} · {fmtPrice(s.fee_cents, s.currency)}
                     </span>
                   </a>
-                  {s.venue_name && (
-                    <p className="mt-1 text-[12px] text-mist">{s.venue_name}{s.city ? ` · ${s.city}` : ""}</p>
+                  {(s.venue_name || km != null) && (
+                    <p className="mt-1 text-[12px] text-mist">
+                      {s.venue_name}
+                      {s.city ? ` · ${s.city}` : ""}
+                      {km != null ? ` · ${formatDistance(km, { away: true })}` : ""}
+                    </p>
                   )}
                 </li>
               ))}
@@ -200,16 +239,36 @@ export function PublicCityPage(props: Props) {
           </Section>
         )}
 
-        {/* Related links — internal graph */}
-        <Section title="Explore the network">
-          <ul className="flex flex-wrap gap-2 text-[12px]">
-            <RelatedLink href={`/${sportSlug}-malaysia`}>{sport} Malaysia</RelatedLink>
-            <RelatedLink href="/sports-malaysia">All sports in Malaysia</RelatedLink>
-            <RelatedLink href="/discover">Discover sessions</RelatedLink>
-            <RelatedLink href="/blog">Sports guides</RelatedLink>
-            <RelatedLink href="/tournaments">All tournaments</RelatedLink>
-          </ul>
-        </Section>
+        {/* Premium discovery modules */}
+        <CityDiscoveryModules city={city} citySlug={citySlug} />
+
+        {/* Cross-network internal links */}
+        <InternalLinkGraph
+          title="Explore the network"
+          clubs={clubs.slice(0, 5).map((c): GraphItem => ({
+            href: `/club/${c.slug}`,
+            label: c.name,
+            meta: `${String(c.member_count).padStart(3, "0")} members`,
+          }))}
+          athletes={profiles.slice(0, 5).map((p): GraphItem => ({
+            href: `/u/${p.username}`,
+            label: `@${p.username}`,
+          }))}
+          sessions={sessions.slice(0, 5).map((s): GraphItem => ({
+            href: s.slug ? `/session/${s.slug}` : `/sessions/${s.id}`,
+            label: s.title,
+            meta: fmtDate(s.start_at),
+          }))}
+          tournaments={tournaments.slice(0, 5).map((t): GraphItem => ({
+            href: `/tournament/${t.id}`,
+            label: t.name,
+            meta: t.starts_at ? fmtDate(t.starts_at) : undefined,
+          }))}
+          hubs={buildGraphHubs([
+            { label: `${sport} Malaysia`, href: `/${sportSlug}-malaysia` },
+            { label: "All sports in Malaysia", href: "/sports-malaysia" },
+          ])}
+        />
 
         {/* FAQ */}
         <Section title="Questions">
@@ -253,18 +312,5 @@ function EmptyHint({ cta }: { cta: string }) {
       {cta}{" "}
       <a href="/host" className="font-semibold text-gold underline-offset-4 hover:underline">Host →</a>
     </div>
-  );
-}
-
-function RelatedLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <li>
-      <a
-        href={href}
-        className="inline-flex items-center rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl backdrop-blur-md transition hover:border-gold/40"
-      >
-        {children}
-      </a>
-    </li>
   );
 }
