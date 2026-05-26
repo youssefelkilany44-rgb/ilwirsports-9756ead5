@@ -314,16 +314,3 @@ function EmptyHint({ cta }: { cta: string }) {
     </div>
   );
 }
-
-function RelatedLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <li>
-      <a
-        href={href}
-        className="inline-flex items-center rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl backdrop-blur-md transition hover:border-gold/40"
-      >
-        {children}
-      </a>
-    </li>
-  );
-}
