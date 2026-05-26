@@ -50,6 +50,7 @@ import { getAthleteStats, type StatBlock } from "@/lib/athlete-stats.functions";
 import { APP_BRAND, shareUrl } from "@/lib/routes";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
 
 export const Route = createFileRoute("/u/$handle")({
   loader: async ({ params }) => {
@@ -565,12 +566,28 @@ function ProfileView({
         </Section>
       )}
 
+      <div className="mt-10 px-5">
+        <InternalLinkGraph
+          title="Explore the network"
+          clubs={profile.clubs.slice(0, 5).map((c) => ({
+            href: `/clubs/${c.id}`,
+            label: c.name,
+          }))}
+          hubs={buildGraphHubs(
+            profile.city
+              ? [{ label: `Sports in ${profile.city}`, href: `/sports-malaysia` }]
+              : [],
+          )}
+        />
+      </div>
+
       <div className="mt-10 px-5 text-center text-[10px] uppercase tracking-[0.3em] text-mist">
         No Ego. Just ILWIR.
       </div>
     </div>
   );
 }
+
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (

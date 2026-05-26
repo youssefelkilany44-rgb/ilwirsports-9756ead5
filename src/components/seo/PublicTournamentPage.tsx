@@ -5,6 +5,7 @@
  */
 import { Link } from "@tanstack/react-router";
 import { APP_BRAND } from "@/lib/routes";
+import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
 
 interface Props {
   tournament: {
@@ -98,21 +99,22 @@ export function PublicTournamentPage({ tournament: t, club }: Props) {
           </section>
         )}
 
-        <section className="mt-12">
-          <h2 className="font-display text-xl font-bold md:text-2xl">Discover more</h2>
-          <ul className="mt-5 flex flex-wrap gap-2 text-[12px]">
-            {citySlug && (
-              <li>
-                <a href={`/sports-malaysia`} className="rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl backdrop-blur-md transition hover:border-gold/40">
-                  Sports in {t.city}
-                </a>
-              </li>
-            )}
-            <li><a href="/tournaments" className="rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl backdrop-blur-md transition hover:border-gold/40">All tournaments</a></li>
-            <li><a href="/sports-malaysia" className="rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl backdrop-blur-md transition hover:border-gold/40">Sports Malaysia</a></li>
-            <li><a href="/blog" className="rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl backdrop-blur-md transition hover:border-gold/40">Guides</a></li>
-          </ul>
-        </section>
+        <InternalLinkGraph
+          title="Discover more"
+          clubs={
+            club
+              ? [{ href: `/club/${club.slug}`, label: club.name, meta: club.city ?? undefined }]
+              : []
+          }
+          hubs={buildGraphHubs([
+            ...(citySlug
+              ? [{ label: `Sports in ${t.city}`, href: `/sports-malaysia` }]
+              : []),
+            { label: "All tournaments", href: "/tournaments" },
+            { label: "Sports Malaysia", href: "/sports-malaysia" },
+          ])}
+        />
+
 
         <section className="mt-14 rounded-3xl border border-gold/30 bg-card/40 p-6 text-center backdrop-blur-md">
           <h2 className="font-display text-2xl font-bold">Compete on {APP_BRAND}.</h2>

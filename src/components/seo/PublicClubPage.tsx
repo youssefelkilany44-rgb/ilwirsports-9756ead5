@@ -8,6 +8,7 @@
 import { Link } from "@tanstack/react-router";
 import { APP_BRAND } from "@/lib/routes";
 import type { PublicSessionLite, PublicTournamentLite } from "@/lib/seo-public.functions";
+import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
 
 interface Props {
   club: {
@@ -158,27 +159,29 @@ export function PublicClubPage({ club, sessions, tournaments }: Props) {
         )}
 
         {/* Related links — internal graph */}
-        <section className="mt-12">
-          <h2 className="font-display text-xl font-bold md:text-2xl">Discover more</h2>
-          <ul className="mt-5 flex flex-wrap gap-2 text-[12px]">
-            {sportSlug && citySlug && (
-              <li>
-                <a href={`/${sportSlug}-${citySlug}`} className="rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl backdrop-blur-md transition hover:border-gold/40">
-                  {club.sport} in {cityLabel}
-                </a>
-              </li>
-            )}
-            {sportSlug && (
-              <li>
-                <a href={`/${sportSlug}-malaysia`} className="rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl backdrop-blur-md transition hover:border-gold/40">
-                  {club.sport} Malaysia
-                </a>
-              </li>
-            )}
-            <li><a href="/sports-malaysia" className="rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl backdrop-blur-md transition hover:border-gold/40">All sports in Malaysia</a></li>
-            <li><a href="/blog" className="rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl backdrop-blur-md transition hover:border-gold/40">Guides</a></li>
-          </ul>
-        </section>
+        <InternalLinkGraph
+          title="Explore the network"
+          sessions={sessions.slice(0, 5).map((s) => ({
+            href: s.slug ? `/session/${s.slug}` : `/sessions/${s.id}`,
+            label: s.title,
+            meta: fmtDate(s.start_at),
+          }))}
+          tournaments={tournaments.slice(0, 5).map((t) => ({
+            href: `/tournament/${t.id}`,
+            label: t.name,
+            meta: t.starts_at ? fmtDate(t.starts_at) : undefined,
+          }))}
+          hubs={buildGraphHubs([
+            ...(sportSlug && citySlug
+              ? [{ label: `${club.sport} in ${cityLabel}`, href: `/${sportSlug}-${citySlug}` }]
+              : []),
+            ...(sportSlug
+              ? [{ label: `${club.sport} Malaysia`, href: `/${sportSlug}-malaysia` }]
+              : []),
+            { label: "All sports in Malaysia", href: "/sports-malaysia" },
+          ])}
+        />
+
 
         <section className="mt-14 rounded-3xl border border-gold/30 bg-card/40 p-6 text-center backdrop-blur-md">
           <h2 className="font-display text-2xl font-bold">Join {club.name} on {APP_BRAND}</h2>
