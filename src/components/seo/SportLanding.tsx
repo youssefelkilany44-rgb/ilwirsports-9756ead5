@@ -1,0 +1,158 @@
+/**
+ * Reusable public landing-page shell for sport+region SEO pages.
+ *
+ * Lives outside auth (no `_tabs` prefix) so it is fully crawlable and
+ * shareable. Each instance targets a single Malaysia-focused keyword
+ * cluster (e.g. "futsal malaysia", "padel malaysia") with rich,
+ * indexable content and a clean conversion path into the app.
+ */
+import { Link } from "@tanstack/react-router";
+import { APP_BRAND } from "@/lib/routes";
+
+export interface SportLandingProps {
+  sport: string;
+  region: string;
+  hero: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+  };
+  highlights: { title: string; body: string }[];
+  faqs: { q: string; a: string }[];
+  cities: string[];
+  primaryCta?: { label: string; to: string };
+  secondaryCta?: { label: string; to: string };
+}
+
+export function SportLanding(props: SportLandingProps) {
+  const {
+    sport,
+    region,
+    hero,
+    highlights,
+    faqs,
+    cities,
+    primaryCta = { label: "Find a session", to: "/discover" },
+    secondaryCta = { label: "Host one", to: "/host" },
+  } = props;
+
+  return (
+    <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(60% 50% at 50% 10%, oklch(0.78 0.15 92 / 0.16), transparent 70%)," +
+            "radial-gradient(60% 50% at 50% 90%, oklch(0.42 0.12 160 / 0.20), transparent 70%)",
+        }}
+      />
+      <main className="relative z-10 mx-auto max-w-2xl px-6 pb-24 pt-16">
+        <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">
+          {hero.eyebrow}
+        </p>
+        <h1 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl">
+          {hero.title}
+        </h1>
+        <p className="mt-4 max-w-xl text-sm text-mist md:text-base">
+          {hero.subtitle}
+        </p>
+
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link
+            to={primaryCta.to}
+            className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90"
+          >
+            {primaryCta.label}
+          </Link>
+          <Link
+            to={secondaryCta.to}
+            className="inline-flex items-center justify-center rounded-2xl border border-gold/30 bg-card/40 px-5 py-3 text-sm font-semibold text-pearl backdrop-blur-md transition hover:bg-card/60"
+          >
+            {secondaryCta.label}
+          </Link>
+        </div>
+
+        <section className="mt-14">
+          <h2 className="font-display text-2xl font-bold">
+            {sport} in {region}, made simple
+          </h2>
+          <div className="mt-5 grid gap-3 md:grid-cols-2">
+            {highlights.map((h) => (
+              <div
+                key={h.title}
+                className="rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md"
+              >
+                <h3 className="text-sm font-semibold text-pearl">{h.title}</h3>
+                <p className="mt-2 text-[13px] leading-relaxed text-mist">
+                  {h.body}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="mt-14">
+          <h2 className="font-display text-2xl font-bold">
+            Play {sport.toLowerCase()} across {region}
+          </h2>
+          <p className="mt-2 text-sm text-mist">
+            Active {sport.toLowerCase()} hosts and clubs on {APP_BRAND} in:
+          </p>
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {cities.map((c) => (
+              <li
+                key={c}
+                className="rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-[12px] text-pearl backdrop-blur-md"
+              >
+                {c}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="mt-14">
+          <h2 className="font-display text-2xl font-bold">Questions</h2>
+          <div className="mt-5 space-y-3">
+            {faqs.map((f) => (
+              <details
+                key={f.q}
+                className="rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md"
+              >
+                <summary className="cursor-pointer text-sm font-semibold text-pearl">
+                  {f.q}
+                </summary>
+                <p className="mt-2 text-[13px] leading-relaxed text-mist">
+                  {f.a}
+                </p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section className="mt-14 rounded-3xl border border-gold/30 bg-card/40 p-6 text-center backdrop-blur-md">
+          <h2 className="font-display text-2xl font-bold">
+            Ready to play {sport.toLowerCase()} this week?
+          </h2>
+          <p className="mt-2 text-sm text-mist">
+            Join {APP_BRAND} — premium, prayer-aware, no ego.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Link
+              to={primaryCta.to}
+              className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90"
+            >
+              {primaryCta.label}
+            </Link>
+            <Link
+              to="/login"
+              className="inline-flex items-center justify-center rounded-2xl border border-gold/30 bg-background/30 px-5 py-3 text-sm font-semibold text-pearl transition hover:bg-card/60"
+            >
+              Create free account
+            </Link>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
