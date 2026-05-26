@@ -87,6 +87,79 @@ export const Route = createFileRoute("/sitemap.xml")({
           console.error("[sitemap] failed to load sessions", err);
         }
 
+        // Dynamic: public clubs (anon-readable per is_public = true).
+        try {
+          const { data: clubs } = await supabaseAdmin
+            .from("clubs")
+            .select("slug, updated_at")
+            .eq("is_public", true)
+            .not("slug", "is", null)
+            .limit(2000);
+          for (const c of clubs ?? []) {
+            if (!c.slug) continue;
+            entries.push({
+              path: `/club/${c.slug}`,
+              lastmod: c.updated_at?.slice(0, 10),
+              changefreq: "weekly",
+              priority: "0.8",
+            });
+          }
+        } catch (err) {
+          console.error("[sitemap] failed to load clubs", err);
+        }
+
+        // Dynamic: public tournaments.
+        try {
+          const { data: tournaments } = await supabaseAdmin
+            .from("tournaments")
+            .select("id, updated_at")
+            .eq("is_public", true)
+            .limit(1000);
+          for (const t of tournaments ?? []) {
+            entries.push({
+              path: `/tournament/${t.id}`,
+              lastmod: t.updated_at?.slice(0, 10),
+              changefreq: "weekly",
+              priority: "0.75",
+            });
+          }
+        } catch (err) {
+          console.error("[sitemap] failed to load tournaments", err);
+        }
+
+        // Dynamic: public athlete profiles.
+        try {
+          const { data: profiles } = await supabaseAdmin
+            .from("profiles")
+            .select("username, updated_at")
+            .eq("is_public", true)
+            .not("username", "is", null)
+            .limit(2000);
+          for (const p of profiles ?? []) {
+            if (!p.username) continue;
+            entries.push({
+              path: `/u/${p.username}`,
+              lastmod: p.updated_at?.slice(0, 10),
+              changefreq: "weekly",
+              priority: "0.7",
+            });
+          }
+        } catch (err) {
+          console.error("[sitemap] failed to load profiles", err);
+        }
+
+        // Parameterized city × sport combos (long-tail).
+        // Skip combos already listed as static entries above.
+        const staticPaths = new Set(STATIC_ENTRIES.map((e) => e.path));
+        for (const sport of SUPPORTED_SPORT_SLUGS) {
+          for (const city of SUPPORTED_CITY_SLUGS) {
+            const path = `/${sport}-${city}`;
+            if (staticPaths.has(path)) continue;
+            entries.push({ path, changefreq: "weekly", priority: "0.85" });
+          }
+        }
+
+
         // hreflang alternates: signal global English + Malaysia targeting
         // so Google can serve the right locale. ilwirsports.app is
         // single-locale today, so all alternates point at the same URL —
