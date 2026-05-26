@@ -8,6 +8,7 @@
 import { Link } from "@tanstack/react-router";
 import { APP_BRAND } from "@/lib/routes";
 import type { PublicSessionLite, PublicTournamentLite } from "@/lib/seo-public.functions";
+import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
 
 interface Props {
   club: {
