@@ -566,12 +566,28 @@ function ProfileView({
         </Section>
       )}
 
+      <div className="mt-10 px-5">
+        <InternalLinkGraph
+          title="Explore the network"
+          clubs={profile.clubs.slice(0, 5).map((c) => ({
+            href: `/clubs/${c.id}`,
+            label: c.name,
+          }))}
+          hubs={buildGraphHubs(
+            profile.city
+              ? [{ label: `Sports in ${profile.city}`, href: `/sports-malaysia` }]
+              : [],
+          )}
+        />
+      </div>
+
       <div className="mt-10 px-5 text-center text-[10px] uppercase tracking-[0.3em] text-mist">
         No Ego. Just ILWIR.
       </div>
     </div>
   );
 }
+
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
