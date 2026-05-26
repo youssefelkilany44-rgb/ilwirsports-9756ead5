@@ -5,6 +5,7 @@
  */
 import { Link } from "@tanstack/react-router";
 import { APP_BRAND } from "@/lib/routes";
+import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
 
 interface Props {
   tournament: {
