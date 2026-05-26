@@ -230,7 +230,20 @@ export const getPublicClub = createServerFn({ method: "GET" })
         ...club,
         sport: sport?.name ?? null,
       },
-      sessions: (upcoming ?? []) as PublicSessionLite[],
+      sessions: (upcoming ?? []).map((s): PublicSessionLite => ({
+        id: s.id,
+        slug: s.slug,
+        title: s.title,
+        venue_name: s.venue_name,
+        city: s.city,
+        start_at: s.start_at,
+        fee_cents: s.fee_cents ?? 0,
+        currency: s.currency ?? "MYR",
+        capacity: s.capacity ?? 0,
+        sport: sport?.name ?? null,
+        lat: (s as { lat: number | null }).lat ?? null,
+        lng: (s as { lng: number | null }).lng ?? null,
+      })),
       tournaments: (tournaments ?? []) as PublicTournamentLite[],
     };
   });
