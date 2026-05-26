@@ -96,7 +96,7 @@ export const getCitySeoData = createServerFn({ method: "GET" })
     const nowIso = new Date().toISOString();
     const sessionsQ = supabaseAdmin
       .from("sessions")
-      .select("id,slug,title,venue_name,city,start_at,fee_cents,currency,capacity,sport_id")
+      .select("id,slug,title,venue_name,city,start_at,fee_cents,currency,capacity,sport_id,lat,lng")
       .eq("visibility", "public")
       .eq("status", "scheduled")
       .ilike("city", cityHuman)
@@ -161,6 +161,8 @@ export const getCitySeoData = createServerFn({ method: "GET" })
         currency: s.currency ?? "MYR",
         capacity: s.capacity ?? 0,
         sport: sportHuman,
+        lat: (s as { lat: number | null }).lat ?? null,
+        lng: (s as { lng: number | null }).lng ?? null,
       })),
       tournaments: (tournamentsRaw ?? []) as PublicTournamentLite[],
       profiles: (profilesRaw ?? []) as PublicProfileLite[],
@@ -207,7 +209,7 @@ export const getPublicClub = createServerFn({ method: "GET" })
         : Promise.resolve({ data: null }),
       supabaseAdmin
         .from("sessions")
-        .select("id,slug,title,venue_name,city,start_at,fee_cents,currency,capacity")
+        .select("id,slug,title,venue_name,city,start_at,fee_cents,currency,capacity,lat,lng")
         .eq("club_id", club.id)
         .eq("visibility", "public")
         .eq("status", "scheduled")
