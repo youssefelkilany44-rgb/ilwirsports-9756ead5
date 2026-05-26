@@ -60,36 +60,24 @@ export const Route = createFileRoute("/gallery")({
   ): { sessionId?: string } => ({
     sessionId: typeof s.sessionId === "string" ? s.sessionId : undefined,
   }),
+  beforeLoad: async () => {
+    // Gallery is members-only. Redirect logged-out visitors to /login.
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      throw redirect({ to: "/login", search: { redirect: "/gallery" } as any });
+    }
+  },
   head: () => ({
     meta: [
       { title: "Memories & Moments — ILWIR" },
       {
         name: "description",
         content:
-          "Your athlete journey, brotherhood moments, session highlights and deen lifestyle — all in one premium memory ecosystem.",
+          "Your private athlete memory space on ILWIR — sign in to view.",
       },
-    ],
-    scripts: [
-      {
-        type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "CollectionPage",
-          name: "Memories & Moments — ILWIR",
-          description:
-            "A curated collection of sports memories and moments: athlete journeys, brotherhood, session highlights, and deen lifestyle on ILWIR SPORTS.",
-          url: "https://ilwirsports.app/gallery",
-          isPartOf: {
-            "@type": "WebSite",
-            name: "ILWIR SPORTS",
-            url: "https://ilwirsports.app",
-          },
-          about: {
-            "@type": "Thing",
-            name: "Sports memories and moments",
-          },
-        }),
-      },
+      // Members-only surface: keep it out of search engines.
+      { name: "robots", content: "noindex, nofollow" },
     ],
   }),
   component: GalleryIndex,
