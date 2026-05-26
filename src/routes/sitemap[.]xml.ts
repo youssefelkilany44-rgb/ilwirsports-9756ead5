@@ -24,6 +24,12 @@ interface SitemapEntry {
 // Disallow.
 const STATIC_ENTRIES: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
+  // Malaysia SEO landing pages — high-intent sport+region queries.
+  { path: "/sports-malaysia", changefreq: "weekly", priority: "0.95" },
+  { path: "/futsal-malaysia", changefreq: "weekly", priority: "0.95" },
+  { path: "/badminton-malaysia", changefreq: "weekly", priority: "0.95" },
+  { path: "/padel-malaysia", changefreq: "weekly", priority: "0.95" },
+  { path: "/pickleball-malaysia", changefreq: "weekly", priority: "0.95" },
   { path: "/elite", changefreq: "weekly", priority: "0.9" },
   { path: "/discover", changefreq: "daily", priority: "0.9" },
   { path: "/sessions/map", changefreq: "daily", priority: "0.8" },
