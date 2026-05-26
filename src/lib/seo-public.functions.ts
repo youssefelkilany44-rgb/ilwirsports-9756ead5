@@ -38,6 +38,8 @@ export interface PublicSessionLite {
   currency: string;
   capacity: number;
   sport: string | null;
+  lat: number | null;
+  lng: number | null;
 }
 
 export interface PublicTournamentLite {

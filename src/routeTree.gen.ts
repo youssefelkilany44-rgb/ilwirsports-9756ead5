@@ -140,6 +140,7 @@ import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sess
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
+import { Route as ApiPublicSeoJsonldCheckRouteImport } from './routes/api/public/seo-jsonld-check'
 import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.versions'
 import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
 import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
@@ -840,6 +841,11 @@ const ClubsClubIdRoomRoute = ClubsClubIdRoomRouteImport.update({
   path: '/clubs/$clubId/room',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSeoJsonldCheckRoute = ApiPublicSeoJsonldCheckRouteImport.update({
+  id: '/api/public/seo-jsonld-check',
+  path: '/api/public/seo-jsonld-check',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminStoreVersionsRoute = AdminStoreVersionsRouteImport.update({
   id: '/versions',
   path: '/versions',
@@ -1116,6 +1122,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -1275,6 +1282,7 @@ export interface FileRoutesByTo {
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -1438,6 +1446,7 @@ export interface FileRoutesById {
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -1601,6 +1610,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/seo-jsonld-check'
     | '/clubs/$clubId/room'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
@@ -1760,6 +1770,7 @@ export interface FileRouteTypes {
     | '/admin/store/homepage'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/seo-jsonld-check'
     | '/clubs/$clubId/room'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
@@ -1922,6 +1933,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/seo-jsonld-check'
     | '/clubs_/$clubId/room'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
@@ -2027,6 +2039,7 @@ export interface RootRouteChildren {
   UHandleRoute: typeof UHandleRoute
   VerifyTierRoute: typeof VerifyTierRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
+  ApiPublicSeoJsonldCheckRoute: typeof ApiPublicSeoJsonldCheckRoute
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   SessionsSessionIdChatRoute: typeof SessionsSessionIdChatRoute
@@ -2973,6 +2986,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClubsClubIdRoomRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/seo-jsonld-check': {
+      id: '/api/public/seo-jsonld-check'
+      path: '/api/public/seo-jsonld-check'
+      fullPath: '/api/public/seo-jsonld-check'
+      preLoaderRoute: typeof ApiPublicSeoJsonldCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/store/versions': {
       id: '/admin/store/versions'
       path: '/versions'
@@ -3529,6 +3549,7 @@ const rootRouteChildren: RootRouteChildren = {
   UHandleRoute: UHandleRoute,
   VerifyTierRoute: VerifyTierRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
+  ApiPublicSeoJsonldCheckRoute: ApiPublicSeoJsonldCheckRoute,
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   SessionsSessionIdChatRoute: SessionsSessionIdChatRoute,
