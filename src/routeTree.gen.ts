@@ -42,6 +42,7 @@ import { Route as BadmintonPetalingJayaRouteImport } from './routes/badminton-pe
 import { Route as BadmintonMalaysiaRouteImport } from './routes/badminton-malaysia'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as TabsRouteImport } from './routes/_tabs'
+import { Route as SportCityRouteImport } from './routes/$sportCity'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
@@ -49,6 +50,7 @@ import { Route as VerifyTierRouteImport } from './routes/verify.$tier'
 import { Route as UHandleRouteImport } from './routes/u.$handle'
 import { Route as TournamentsNewRouteImport } from './routes/tournaments.new'
 import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments.$tournamentId'
+import { Route as TournamentIdRouteImport } from './routes/tournament.$id'
 import { Route as SettingsSupportRouteImport } from './routes/settings.support'
 import { Route as SettingsSportsRouteImport } from './routes/settings.sports'
 import { Route as SettingsPrivacyRouteImport } from './routes/settings.privacy'
@@ -327,6 +329,11 @@ const TabsRoute = TabsRouteImport.update({
   id: '/_tabs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SportCityRoute = SportCityRouteImport.update({
+  id: '/$sportCity',
+  path: '/$sportCity',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TournamentsIndexRoute = TournamentsIndexRouteImport.update({
   id: '/tournaments/',
   path: '/tournaments/',
@@ -360,6 +367,11 @@ const TournamentsNewRoute = TournamentsNewRouteImport.update({
 const TournamentsTournamentIdRoute = TournamentsTournamentIdRouteImport.update({
   id: '/tournaments/$tournamentId',
   path: '/tournaments/$tournamentId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TournamentIdRoute = TournamentIdRouteImport.update({
+  id: '/tournament/$id',
+  path: '/tournament/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsSupportRoute = SettingsSupportRouteImport.update({
@@ -956,6 +968,7 @@ const AdminStorePreviewOrderIdRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
+  '/$sportCity': typeof SportCityRoute
   '/': typeof TabsIndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
@@ -1049,6 +1062,7 @@ export interface FileRoutesByFullPath {
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
+  '/tournament/$id': typeof TournamentIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/u/$handle': typeof UHandleRoute
@@ -1110,6 +1124,7 @@ export interface FileRoutesByFullPath {
   '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
 }
 export interface FileRoutesByTo {
+  '/$sportCity': typeof SportCityRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
   '/blog': typeof BlogRouteWithChildren
@@ -1201,6 +1216,7 @@ export interface FileRoutesByTo {
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
+  '/tournament/$id': typeof TournamentIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/u/$handle': typeof UHandleRoute
@@ -1263,6 +1279,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/$sportCity': typeof SportCityRoute
   '/_tabs': typeof TabsRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
@@ -1356,6 +1373,7 @@ export interface FileRoutesById {
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
+  '/tournament/$id': typeof TournamentIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/u/$handle': typeof UHandleRoute
@@ -1420,6 +1438,7 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/$sportCity'
     | '/'
     | '/admin'
     | '/badminton-malaysia'
@@ -1513,6 +1532,7 @@ export interface FileRouteTypes {
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
+    | '/tournament/$id'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
     | '/u/$handle'
@@ -1574,6 +1594,7 @@ export interface FileRouteTypes {
     | '/api/public/og/user/$handle'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/$sportCity'
     | '/badminton-malaysia'
     | '/badminton-petaling-jaya'
     | '/blog'
@@ -1665,6 +1686,7 @@ export interface FileRouteTypes {
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
+    | '/tournament/$id'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
     | '/u/$handle'
@@ -1726,6 +1748,7 @@ export interface FileRouteTypes {
     | '/api/public/og/user/$handle'
   id:
     | '__root__'
+    | '/$sportCity'
     | '/_tabs'
     | '/admin'
     | '/badminton-malaysia'
@@ -1819,6 +1842,7 @@ export interface FileRouteTypes {
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
+    | '/tournament/$id'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
     | '/u/$handle'
@@ -1882,6 +1906,7 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  SportCityRoute: typeof SportCityRoute
   TabsRoute: typeof TabsRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
   BadmintonMalaysiaRoute: typeof BadmintonMalaysiaRoute
@@ -1932,6 +1957,7 @@ export interface RootRouteChildren {
   SessionsMapRoute: typeof SessionsMapRoute
   SessionsMineRoute: typeof SessionsMineRoute
   SessionsNewRoute: typeof SessionsNewRoute
+  TournamentIdRoute: typeof TournamentIdRoute
   TournamentsTournamentIdRoute: typeof TournamentsTournamentIdRouteWithChildren
   TournamentsNewRoute: typeof TournamentsNewRoute
   UHandleRoute: typeof UHandleRoute
@@ -2197,6 +2223,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TabsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$sportCity': {
+      id: '/$sportCity'
+      path: '/$sportCity'
+      fullPath: '/$sportCity'
+      preLoaderRoute: typeof SportCityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tournaments/': {
       id: '/tournaments/'
       path: '/tournaments'
@@ -2244,6 +2277,13 @@ declare module '@tanstack/react-router' {
       path: '/tournaments/$tournamentId'
       fullPath: '/tournaments/$tournamentId'
       preLoaderRoute: typeof TournamentsTournamentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournament/$id': {
+      id: '/tournament/$id'
+      path: '/tournament/$id'
+      fullPath: '/tournament/$id'
+      preLoaderRoute: typeof TournamentIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/support': {
@@ -3322,6 +3362,7 @@ const TournamentsTournamentIdRouteWithChildren =
   )
 
 const rootRouteChildren: RootRouteChildren = {
+  SportCityRoute: SportCityRoute,
   TabsRoute: TabsRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
   BadmintonMalaysiaRoute: BadmintonMalaysiaRoute,
@@ -3373,6 +3414,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsMapRoute: SessionsMapRoute,
   SessionsMineRoute: SessionsMineRoute,
   SessionsNewRoute: SessionsNewRoute,
+  TournamentIdRoute: TournamentIdRoute,
   TournamentsTournamentIdRoute: TournamentsTournamentIdRouteWithChildren,
   TournamentsNewRoute: TournamentsNewRoute,
   UHandleRoute: UHandleRoute,

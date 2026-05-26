@@ -1,0 +1,263 @@
+/**
+ * Head builders for public SEO detail pages with full JSON-LD.
+ *
+ * Centralized so SportsClub / SportsEvent / Person / BreadcrumbList /
+ * FAQPage payloads stay consistent across all crawlable surfaces.
+ */
+import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
+
+interface BaseHead {
+  path: string;
+  title: string;
+  description: string;
+  image?: string | null;
+  ogType?: "website" | "article" | "profile" | "event";
+}
+
+function basicMeta({ path, title, description, image, ogType = "website" }: BaseHead) {
+  const url = `${APP_ORIGIN}${path}`;
+  const meta = [
+    { title },
+    { name: "description", content: description },
+    { property: "og:title", content: title },
+    { property: "og:description", content: description },
+    { property: "og:url", content: url },
+    { property: "og:type", content: ogType },
+    { property: "og:locale", content: "en_MY" },
+    { property: "og:locale:alternate", content: "ms_MY" },
+    { name: "twitter:title", content: title },
+    { name: "twitter:description", content: description },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] as Array<Record<string, string>>;
+  if (image) {
+    meta.push(
+      { property: "og:image", content: image },
+      { property: "og:image:secure_url", content: image },
+      { property: "og:image:alt", content: title },
+      { name: "twitter:image", content: image },
+    );
+  }
+  return { url, meta };
+}
+
+function breadcrumbLd(items: { name: string; url: string }[]) {
+  return {
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((it, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: it.name,
+      item: it.url,
+    })),
+  };
+}
+
+function faqLd(faqs: { q: string; a: string }[]) {
+  return {
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  };
+}
+
+// ---------- City SEO ----------
+
+export function buildCitySeoHead(input: {
+  sport: string;
+  city: string;
+  path: string;
+  faqs: { q: string; a: string }[];
+}) {
+  const title = `${input.sport} in ${input.city} — Sessions, Clubs & Hosts | ${APP_BRAND}`;
+  const description = `Find ${input.sport.toLowerCase()} sessions, clubs, hosts and tournaments in ${input.city}. Join open games or host your own on ${APP_BRAND} — prayer-aware, no ego.`;
+  const { url, meta } = basicMeta({ path: input.path, title, description });
+  return {
+    meta: [
+      ...meta,
+      {
+        name: "keywords",
+        content: `${input.sport.toLowerCase()} ${input.city.toLowerCase()}, ${input.sport.toLowerCase()} near me, ${input.city.toLowerCase()} sports, sports app malaysia, ${input.sport.toLowerCase()} community`,
+      },
+    ],
+    links: [{ rel: "canonical", href: url }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "WebPage",
+              name: title,
+              url,
+              inLanguage: "en-MY",
+              isPartOf: { "@type": "WebSite", name: APP_BRAND, url: APP_ORIGIN },
+              about: { "@type": "SportsActivityLocation", name: `${input.sport} in ${input.city}` },
+            },
+            breadcrumbLd([
+              { name: "Home", url: APP_ORIGIN },
+              { name: input.sport, url: `${APP_ORIGIN}/${sportSlug(input.sport)}-malaysia` },
+              { name: input.city, url },
+            ]),
+            faqLd(input.faqs),
+          ],
+        }),
+      },
+    ],
+  };
+}
+
+// ---------- Club SEO ----------
+
+export function buildClubSeoHead(input: {
+  slug: string;
+  name: string;
+  description: string | null;
+  city: string | null;
+  sport: string | null;
+  logo: string | null;
+  banner: string | null;
+  memberCount: number;
+}) {
+  const path = `/club/${input.slug}`;
+  const url = `${APP_ORIGIN}${path}`;
+  const locale = input.city ? ` in ${input.city}` : "";
+  const sportLabel = input.sport ? `${input.sport} ` : "";
+  const title = `${input.name} — ${sportLabel}Club${locale} | ${APP_BRAND}`;
+  const description =
+    input.description?.trim().slice(0, 160) ||
+    `${input.name} — a ${input.sport?.toLowerCase() ?? "sports"} club${locale} on ${APP_BRAND}. ${input.memberCount} members. Founder-led, prayer-aware, no ego.`;
+  const image = input.banner || input.logo || null;
+
+  const { meta } = basicMeta({ path, title, description, image });
+
+  const faqs = [
+    { q: `How do I join ${input.name}?`, a: `Open the club page on ${APP_BRAND}, tap apply. Most chapters are quiet-apply or invitation-only — founders review every request.` },
+    { q: `Is ${input.name} active?`, a: `Yes. ${input.name} has ${input.memberCount} listed members${input.city ? ` and runs sessions across ${input.city}` : ""}.` },
+    { q: `What does it cost?`, a: `Joining is free. Session fees are set per game by the host, usually RM10–RM30.` },
+  ];
+
+  return {
+    meta,
+    links: [{ rel: "canonical", href: url }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "SportsClub",
+              name: input.name,
+              url,
+              ...(image ? { image } : {}),
+              ...(input.logo ? { logo: input.logo } : {}),
+              ...(input.description ? { description: input.description } : {}),
+              ...(input.sport ? { sport: input.sport } : {}),
+              ...(input.city
+                ? { address: { "@type": "PostalAddress", addressLocality: input.city, addressCountry: "MY" } }
+                : {}),
+            },
+            breadcrumbLd([
+              { name: "Home", url: APP_ORIGIN },
+              { name: "Clubs", url: `${APP_ORIGIN}/clubs` },
+              { name: input.name, url },
+            ]),
+            faqLd(faqs),
+          ],
+        }),
+      },
+    ],
+  };
+}
+
+// ---------- Tournament SEO ----------
+
+export function buildTournamentSeoHead(input: {
+  id: string;
+  name: string;
+  description: string | null;
+  city: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  banner: string | null;
+  feeCents: number;
+  clubName: string | null;
+}) {
+  const path = `/tournament/${input.id}`;
+  const url = `${APP_ORIGIN}${path}`;
+  const locale = input.city ? ` in ${input.city}` : "";
+  const title = `${input.name}${locale} — Tournament | ${APP_BRAND}`;
+  const description =
+    input.description?.trim().slice(0, 160) ||
+    `${input.name}${locale}. Register your team on ${APP_BRAND}. ${input.clubName ? `Hosted by ${input.clubName}. ` : ""}Brackets, standings and live updates.`;
+  const { meta } = basicMeta({ path, title, description, image: input.banner, ogType: "event" });
+
+  const faqs = [
+    { q: `When is ${input.name}?`, a: input.startsAt ? `${input.name} starts ${new Date(input.startsAt).toLocaleDateString("en-MY", { dateStyle: "long" })}${input.endsAt ? ` and runs through ${new Date(input.endsAt).toLocaleDateString("en-MY", { dateStyle: "long" })}` : ""}.` : "Dates will be published soon — check the tournament page." },
+    { q: "How do I register?", a: `Open the tournament page on ${APP_BRAND} and tap register. Team captains submit roster and pay the entry fee in one flow.` },
+    { q: "What's the entry fee?", a: input.feeCents > 0 ? `${(input.feeCents / 100).toFixed(2)} ${"MYR"} per team.` : "Free to enter." },
+  ];
+
+  return {
+    meta,
+    links: [{ rel: "canonical", href: url }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "SportsEvent",
+              name: input.name,
+              url,
+              ...(input.banner ? { image: input.banner } : {}),
+              ...(input.description ? { description: input.description } : {}),
+              ...(input.startsAt ? { startDate: input.startsAt } : {}),
+              ...(input.endsAt ? { endDate: input.endsAt } : {}),
+              eventStatus: "https://schema.org/EventScheduled",
+              eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+              ...(input.city
+                ? {
+                    location: {
+                      "@type": "Place",
+                      name: input.city,
+                      address: { "@type": "PostalAddress", addressLocality: input.city, addressCountry: "MY" },
+                    },
+                  }
+                : {}),
+              ...(input.clubName
+                ? { organizer: { "@type": "SportsOrganization", name: input.clubName } }
+                : {}),
+              ...(input.feeCents > 0
+                ? {
+                    offers: {
+                      "@type": "Offer",
+                      price: (input.feeCents / 100).toFixed(2),
+                      priceCurrency: "MYR",
+                      url,
+                      availability: "https://schema.org/InStock",
+                    },
+                  }
+                : {}),
+            },
+            breadcrumbLd([
+              { name: "Home", url: APP_ORIGIN },
+              { name: "Tournaments", url: `${APP_ORIGIN}/tournaments` },
+              { name: input.name, url },
+            ]),
+            faqLd(faqs),
+          ],
+        }),
+      },
+    ],
+  };
+}
+
+function sportSlug(s: string) {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+}
