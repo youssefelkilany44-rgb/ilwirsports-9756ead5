@@ -12,6 +12,7 @@ import {
 } from "@/lib/social-extras.functions";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
+import { useAuth } from "@/lib/auth";
 
 function relTime(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -27,14 +28,21 @@ function relTime(iso: string) {
 export function FriendActivityRail() {
   const fetchFn = useServerFn(getFriendActivity);
   const openPlayer = useOpenPlayer();
+  const { user } = useAuth();
 
-  const { data: items } = useQuery<ActivityItem[]>({
-    queryKey: ["friend-activity-feed"],
-    queryFn: () => fetchFn({ data: { limit: 10 } }),
+  const { data } = useQuery<ActivityItem[]>({
+    queryKey: ["friend-activity-feed", user?.id ?? null],
+    queryFn: async () => {
+      const res = await fetchFn({ data: { limit: 10 } });
+      return Array.isArray(res) ? res : [];
+    },
+    enabled: !!user,
     staleTime: 60_000,
+    retry: false,
   });
 
-  if (!items || items.length === 0) return null;
+  const items = Array.isArray(data) ? data : [];
+  if (items.length === 0) return null;
 
   return (
     <section aria-label="Friend activity" className="mt-6">
