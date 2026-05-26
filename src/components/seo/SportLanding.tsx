@@ -6,7 +6,7 @@
  * cluster (e.g. "futsal malaysia", "padel malaysia") with rich,
  * indexable content and a clean conversion path into the app.
  */
-import { Link } from "@tanstack/react-router";
+
 import { APP_BRAND } from "@/lib/routes";
 
 export interface SportLandingProps {
