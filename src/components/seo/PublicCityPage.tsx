@@ -7,7 +7,13 @@
  * ↔ blog).
  */
 import { Link } from "@tanstack/react-router";
+import { useMemo } from "react";
 import { APP_BRAND } from "@/lib/routes";
+import { haversine } from "@/lib/geo";
+import { formatDistance } from "@/lib/distance";
+import { NearMeControl, useNearMe } from "@/components/seo/NearMeControl";
+import { CityDiscoveryModules } from "@/components/seo/CityDiscoveryModules";
+import { InternalLinkGraph, buildGraphHubs, type GraphItem } from "@/components/seo/InternalLinkGraph";
 import type {
   PublicClubLite,
   PublicSessionLite,
