@@ -20,10 +20,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   COUNTRIES,
   ALL_LOCALES,
+  DEFAULT_LOCALE,
   localesForCountry,
   type Locale,
 } from "@/lib/locales";
@@ -33,6 +34,8 @@ import {
   localizedCityName,
 } from "@/lib/seo-i18n";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
+import { useDebounce } from "@/hooks/use-debounce";
+import { track } from "@/lib/analytics";
 
 const TITLE = "Global Markets — ILWIR Sports worldwide";
 const DESCRIPTION =
