@@ -105,15 +105,10 @@ export const Route = createFileRoute("/api/public/hooks/sitemap-health")({
         };
 
         // Best-effort persistence — only writes if table exists.
-        try {
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          await supabaseAdmin.from("seo_sitemap_health").insert({
-            ran_at: new Date().toISOString(),
-            report: report as unknown as Record<string, unknown>,
-          });
-        } catch {
-          // silently ignore — report still surfaces via cron log
-        }
+        // Persistence intentionally omitted — `seo_sitemap_health`
+        // table is not part of the schema yet. The full report is
+        // returned in the response body and captured by the cron log,
+        // which is the source of truth until a table is added.
 
         return Response.json(report);
       },
