@@ -96,12 +96,12 @@ export function AuthShell({
         <motion.img
           src={ilwirLogo}
           alt="ILWIR Sports"
-          width={88}
-          height={88}
+          width={160}
+          height={160}
           initial={{ scale: 0.88, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          className="h-20 w-20 rounded-2xl shadow-2xl ring-1 ring-emerald-400/20 object-fill"
+          className="h-36 w-36 rounded-3xl object-contain drop-shadow-[0_20px_40px_oklch(0.78_0.14_82/0.25)] sm:h-40 sm:w-40"
         />
         <p className={`mt-5 ${AUTH_TOKENS.eyebrow}`}>{eyebrow}</p>
         <h1 className="mt-3 text-center font-display text-[28px] font-bold leading-[1.05] text-pearl">
