@@ -141,6 +141,7 @@ import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
 import { Route as ApiPublicSeoJsonldCheckRouteImport } from './routes/api/public/seo-jsonld-check'
+import { Route as ApiPublicSeoCoverageRouteImport } from './routes/api/public/seo-coverage'
 import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.versions'
 import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
 import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
@@ -846,6 +847,11 @@ const ApiPublicSeoJsonldCheckRoute = ApiPublicSeoJsonldCheckRouteImport.update({
   path: '/api/public/seo-jsonld-check',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSeoCoverageRoute = ApiPublicSeoCoverageRouteImport.update({
+  id: '/api/public/seo-coverage',
+  path: '/api/public/seo-coverage',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminStoreVersionsRoute = AdminStoreVersionsRouteImport.update({
   id: '/versions',
   path: '/versions',
@@ -1122,6 +1128,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -1282,6 +1289,7 @@ export interface FileRoutesByTo {
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -1446,6 +1454,7 @@ export interface FileRoutesById {
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -1610,6 +1619,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/seo-coverage'
     | '/api/public/seo-jsonld-check'
     | '/clubs/$clubId/room'
     | '/lovable/email/suppression'
@@ -1770,6 +1780,7 @@ export interface FileRouteTypes {
     | '/admin/store/homepage'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/seo-coverage'
     | '/api/public/seo-jsonld-check'
     | '/clubs/$clubId/room'
     | '/lovable/email/suppression'
@@ -1933,6 +1944,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/seo-coverage'
     | '/api/public/seo-jsonld-check'
     | '/clubs_/$clubId/room'
     | '/lovable/email/suppression'
@@ -2039,6 +2051,7 @@ export interface RootRouteChildren {
   UHandleRoute: typeof UHandleRoute
   VerifyTierRoute: typeof VerifyTierRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
+  ApiPublicSeoCoverageRoute: typeof ApiPublicSeoCoverageRoute
   ApiPublicSeoJsonldCheckRoute: typeof ApiPublicSeoJsonldCheckRoute
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
@@ -2993,6 +3006,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSeoJsonldCheckRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/seo-coverage': {
+      id: '/api/public/seo-coverage'
+      path: '/api/public/seo-coverage'
+      fullPath: '/api/public/seo-coverage'
+      preLoaderRoute: typeof ApiPublicSeoCoverageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/store/versions': {
       id: '/admin/store/versions'
       path: '/versions'
@@ -3549,6 +3569,7 @@ const rootRouteChildren: RootRouteChildren = {
   UHandleRoute: UHandleRoute,
   VerifyTierRoute: VerifyTierRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
+  ApiPublicSeoCoverageRoute: ApiPublicSeoCoverageRoute,
   ApiPublicSeoJsonldCheckRoute: ApiPublicSeoJsonldCheckRoute,
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
