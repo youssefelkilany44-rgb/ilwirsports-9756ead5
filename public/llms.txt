@@ -1,17 +1,32 @@
 # ILWIR Sports
 
-> Premium Islamic sports super-app: sessions, clubs, tournaments, deen, brotherhood, and commerce. No Ego. Just ILWIR.
+> Premium global sports super-app: sessions, clubs, tournaments, deen, brotherhood, and commerce — operating across 16+ countries from Kuala Lumpur to London, Dubai, Istanbul, Jakarta, Cairo, New York and Tokyo. No Ego. Just ILWIR.
 
-ILWIR Sports connects Muslim athletes and communities through live sessions, clubs, tournaments, and a values-aligned store. The platform blends sport with deen — prayer-aware scheduling, brotherhood, and a calm, energetic mainstream-app experience.
+ILWIR Sports is a worldwide platform connecting athletes and sports communities through live sessions, clubs, tournaments, and a values-aligned store. The platform blends sport with identity, spirituality, competition, social connection and lifestyle — a true international sports ecosystem with localized experiences per market (multilingual SEO, hreflang, locale-aware metadata, RTL support for Arabic).
+
+## Global markets
+
+- [Markets index](/markets): Every country, language, sport and city ILWIR currently serves.
+- Asia: Malaysia (en-MY, ms-MY), Singapore (en-SG), Indonesia (id-ID), Japan (ja-JP)
+- Middle East: UAE (en-AE, ar-AE), Saudi Arabia (ar-SA), Qatar (ar-QA), Kuwait (ar-KW), Egypt (ar-EG)
+- Europe: United Kingdom (en-GB), France (fr-FR), Germany (de-DE), Türkiye (tr-TR)
+- Americas & Oceania: United States (en-US), Canada (en-CA), Australia (en-AU)
 
 ## Pages
 
-- [Home](/): Overview of ILWIR Sports and entry into the app.
-- [Sessions](/sessions): Browse and join nearby sports sessions.
-- [Clubs](/clubs): Discover and follow clubs.
+- [Home](/): Overview of ILWIR Sports worldwide and entry into the app.
+- [Markets](/markets): Discover sports, clubs and cities by country and language.
+- [Sessions](/sessions): Browse and join nearby sports sessions globally.
+- [Clubs](/clubs): Discover and follow clubs across every market.
 - [Deen](/deen): Prayer times, qibla, and faith-aligned content.
 - [Store](/store): Athletic apparel and gear aligned with ILWIR values.
 - [Host](/host): Information for session and club hosts.
+
+## Localized landing examples
+
+- `/en-my/futsal-kuala-lumpur`, `/ms-my/futsal-kuala-lumpur`
+- `/en-gb/football-london`, `/ar-ae/padel-dubai`, `/tr-tr/padel-istanbul`
+- `/en-us/pickleball-new-york`, `/ja-jp/tennis-tokyo`, `/ar-eg/squash-cairo`
 
 ## Optional
 
