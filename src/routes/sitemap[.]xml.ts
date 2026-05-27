@@ -26,6 +26,7 @@ interface SitemapEntry {
 // Disallow.
 const STATIC_ENTRIES: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
+  { path: "/markets", changefreq: "weekly", priority: "0.9" },
   // Malaysia SEO landing pages — high-intent sport+region queries.
   { path: "/sports-malaysia", changefreq: "weekly", priority: "0.95" },
   { path: "/futsal-malaysia", changefreq: "weekly", priority: "0.95" },
