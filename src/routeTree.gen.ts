@@ -43,9 +43,11 @@ import { Route as BadmintonMalaysiaRouteImport } from './routes/badminton-malays
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as TabsRouteImport } from './routes/_tabs'
 import { Route as SportCityRouteImport } from './routes/$sportCity'
+import { Route as LocaleRouteImport } from './routes/$locale'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
+import { Route as LocaleIndexRouteImport } from './routes/$locale.index'
 import { Route as VerifyTierRouteImport } from './routes/verify.$tier'
 import { Route as UHandleRouteImport } from './routes/u.$handle'
 import { Route as TournamentsNewRouteImport } from './routes/tournaments.new'
@@ -117,6 +119,7 @@ import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
 import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
+import { Route as LocaleSportCityRouteImport } from './routes/$locale.$sportCity'
 import { Route as SettingsSupportFaqRouteImport } from './routes/settings.support.faq'
 import { Route as SettingsSupportContactRouteImport } from './routes/settings.support.contact'
 import { Route as SettingsPrivacyVisibilityRouteImport } from './routes/settings.privacy.visibility'
@@ -342,6 +345,11 @@ const SportCityRoute = SportCityRouteImport.update({
   path: '/$sportCity',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LocaleRoute = LocaleRouteImport.update({
+  id: '/$locale',
+  path: '/$locale',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TournamentsIndexRoute = TournamentsIndexRouteImport.update({
   id: '/tournaments/',
   path: '/tournaments/',
@@ -356,6 +364,11 @@ const TabsIndexRoute = TabsIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => TabsRoute,
+} as any)
+const LocaleIndexRoute = LocaleIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => LocaleRoute,
 } as any)
 const VerifyTierRoute = VerifyTierRouteImport.update({
   id: '/verify/$tier',
@@ -721,6 +734,11 @@ const DotwellKnownAppleAppSiteAssociationRoute =
     path: '/.well-known/apple-app-site-association',
     getParentRoute: () => rootRouteImport,
   } as any)
+const LocaleSportCityRoute = LocaleSportCityRouteImport.update({
+  id: '/$sportCity',
+  path: '/$sportCity',
+  getParentRoute: () => LocaleRoute,
+} as any)
 const SettingsSupportFaqRoute = SettingsSupportFaqRouteImport.update({
   id: '/faq',
   path: '/faq',
@@ -1020,6 +1038,7 @@ const AdminStorePreviewOrderIdRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
+  '/$locale': typeof LocaleRouteWithChildren
   '/$sportCity': typeof SportCityRoute
   '/': typeof TabsIndexRoute
   '/admin': typeof AdminRouteWithChildren
@@ -1054,6 +1073,7 @@ export interface FileRoutesByFullPath {
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
+  '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/chats': typeof TabsChatsRoute
@@ -1125,6 +1145,7 @@ export interface FileRoutesByFullPath {
   '/tournaments/new': typeof TournamentsNewRoute
   '/u/$handle': typeof UHandleRoute
   '/verify/$tier': typeof VerifyTierRoute
+  '/$locale/': typeof LocaleIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
@@ -1216,6 +1237,7 @@ export interface FileRoutesByTo {
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
+  '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/chats': typeof TabsChatsRoute
@@ -1287,6 +1309,7 @@ export interface FileRoutesByTo {
   '/tournaments/new': typeof TournamentsNewRoute
   '/u/$handle': typeof UHandleRoute
   '/verify/$tier': typeof VerifyTierRoute
+  '/$locale': typeof LocaleIndexRoute
   '/': typeof TabsIndexRoute
   '/admin': typeof AdminIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
@@ -1347,6 +1370,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/$locale': typeof LocaleRouteWithChildren
   '/$sportCity': typeof SportCityRoute
   '/_tabs': typeof TabsRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
@@ -1381,6 +1405,7 @@ export interface FileRoutesById {
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
+  '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/_tabs/chats': typeof TabsChatsRoute
@@ -1452,6 +1477,7 @@ export interface FileRoutesById {
   '/tournaments/new': typeof TournamentsNewRoute
   '/u/$handle': typeof UHandleRoute
   '/verify/$tier': typeof VerifyTierRoute
+  '/$locale/': typeof LocaleIndexRoute
   '/_tabs/': typeof TabsIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
@@ -1514,6 +1540,7 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/$locale'
     | '/$sportCity'
     | '/'
     | '/admin'
@@ -1548,6 +1575,7 @@ export interface FileRouteTypes {
     | '/sports-malaysia'
     | '/terms'
     | '/unsubscribe'
+    | '/$locale/$sportCity'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/chats'
@@ -1619,6 +1647,7 @@ export interface FileRouteTypes {
     | '/tournaments/new'
     | '/u/$handle'
     | '/verify/$tier'
+    | '/$locale/'
     | '/admin/'
     | '/tournaments/'
     | '/admin/invite/$token'
@@ -1710,6 +1739,7 @@ export interface FileRouteTypes {
     | '/sports-malaysia'
     | '/terms'
     | '/unsubscribe'
+    | '/$locale/$sportCity'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/chats'
@@ -1781,6 +1811,7 @@ export interface FileRouteTypes {
     | '/tournaments/new'
     | '/u/$handle'
     | '/verify/$tier'
+    | '/$locale'
     | '/'
     | '/admin'
     | '/tournaments'
@@ -1840,6 +1871,7 @@ export interface FileRouteTypes {
     | '/api/public/og/user/$handle'
   id:
     | '__root__'
+    | '/$locale'
     | '/$sportCity'
     | '/_tabs'
     | '/admin'
@@ -1874,6 +1906,7 @@ export interface FileRouteTypes {
     | '/sports-malaysia'
     | '/terms'
     | '/unsubscribe'
+    | '/$locale/$sportCity'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/_tabs/chats'
@@ -1945,6 +1978,7 @@ export interface FileRouteTypes {
     | '/tournaments/new'
     | '/u/$handle'
     | '/verify/$tier'
+    | '/$locale/'
     | '/_tabs/'
     | '/admin/'
     | '/tournaments/'
@@ -2006,6 +2040,7 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  LocaleRoute: typeof LocaleRouteWithChildren
   SportCityRoute: typeof SportCityRoute
   TabsRoute: typeof TabsRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
@@ -2332,6 +2367,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SportCityRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$locale': {
+      id: '/$locale'
+      path: '/$locale'
+      fullPath: '/$locale'
+      preLoaderRoute: typeof LocaleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tournaments/': {
       id: '/tournaments/'
       path: '/tournaments'
@@ -2352,6 +2394,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof TabsIndexRouteImport
       parentRoute: typeof TabsRoute
+    }
+    '/$locale/': {
+      id: '/$locale/'
+      path: '/'
+      fullPath: '/$locale/'
+      preLoaderRoute: typeof LocaleIndexRouteImport
+      parentRoute: typeof LocaleRoute
     }
     '/verify/$tier': {
       id: '/verify/$tier'
@@ -2850,6 +2899,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownAppleAppSiteAssociationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$locale/$sportCity': {
+      id: '/$locale/$sportCity'
+      path: '/$sportCity'
+      fullPath: '/$locale/$sportCity'
+      preLoaderRoute: typeof LocaleSportCityRouteImport
+      parentRoute: typeof LocaleRoute
+    }
     '/settings/support/faq': {
       id: '/settings/support/faq'
       path: '/faq'
@@ -3238,6 +3294,19 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface LocaleRouteChildren {
+  LocaleSportCityRoute: typeof LocaleSportCityRoute
+  LocaleIndexRoute: typeof LocaleIndexRoute
+}
+
+const LocaleRouteChildren: LocaleRouteChildren = {
+  LocaleSportCityRoute: LocaleSportCityRoute,
+  LocaleIndexRoute: LocaleIndexRoute,
+}
+
+const LocaleRouteWithChildren =
+  LocaleRoute._addFileChildren(LocaleRouteChildren)
+
 interface TabsRouteChildren {
   TabsChatsRoute: typeof TabsChatsRoute
   TabsClubsRoute: typeof TabsClubsRoute
@@ -3532,6 +3601,7 @@ const TournamentsTournamentIdRouteWithChildren =
   )
 
 const rootRouteChildren: RootRouteChildren = {
+  LocaleRoute: LocaleRouteWithChildren,
   SportCityRoute: SportCityRoute,
   TabsRoute: TabsRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
