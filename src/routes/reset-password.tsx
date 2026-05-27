@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Loader2, ShieldAlert, RefreshCw, Clock, MailCheck } from "lucide-react";
+import { Loader2, ShieldAlert, RefreshCw, Clock, MailCheck, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { resetSchema } from "@/lib/validators/auth";
@@ -9,9 +9,37 @@ import {
   RESEND_COOLDOWN_SECONDS,
   resendVerificationEmail,
 } from "@/lib/resend-verification";
+import {
+  AuthShell,
+  AuthField,
+  AuthPrimaryButton,
+  AuthSkeleton,
+} from "@/components/auth/auth-shell";
+
+const OG_IMAGE = "https://ilwirsports.app/og-default.jpg";
+const PAGE_URL = "https://ilwirsports.app/reset-password";
+const PAGE_TITLE = "Reset password — ILWIR Sports";
+const PAGE_DESC =
+  "Choose a new password for your ILWIR Sports account.";
 
 export const Route = createFileRoute("/reset-password")({
-  head: () => ({ meta: [{ title: "Reset password — ILWIR" }] }),
+  head: () => ({
+    meta: [
+      { title: PAGE_TITLE },
+      { name: "description", content: PAGE_DESC },
+      { name: "robots", content: "noindex,nofollow" },
+      { property: "og:title", content: PAGE_TITLE },
+      { property: "og:description", content: PAGE_DESC },
+      { property: "og:url", content: PAGE_URL },
+      { property: "og:image", content: OG_IMAGE },
+      { property: "og:site_name", content: "ILWIR Sports" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: PAGE_TITLE },
+      { name: "twitter:description", content: PAGE_DESC },
+      { name: "twitter:image", content: OG_IMAGE },
+    ],
+    links: [{ rel: "canonical", href: PAGE_URL }],
+  }),
   component: ResetPage,
 });
 
@@ -20,8 +48,6 @@ function ResetPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
-  // If the recovered session belongs to an unverified user we block app
-  // access and surface verification guidance instead of redirecting home.
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -78,8 +104,6 @@ function ResetPage() {
     if (error) return toast.error(error.message);
     toast.success("Password updated.");
 
-    // Re-check verification AFTER the password update — recovery sessions for
-    // unverified users must not fall through into the app.
     const verified = data.user?.email_confirmed_at;
     if (!verified) {
       setUnverifiedEmail(data.user?.email ?? null);
@@ -111,85 +135,90 @@ function ResetPage() {
 
   if (unverifiedEmail) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-6 py-10">
-        <div className="w-full max-w-sm">
-          <div className="rounded-3xl border border-amber-500/30 bg-amber-500/5 p-5">
-            <div className="flex items-start gap-3">
-              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
-              <div>
-                <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-200">
-                  Verify your email first
-                </div>
-                <h1 className="mt-1 font-display text-xl font-bold text-pearl">
-                  Almost there.
-                </h1>
-                <p className="mt-2 text-[12px] leading-relaxed text-mist">
-                  Your password is updated, but{" "}
-                  <span className="font-semibold text-pearl">{unverifiedEmail}</span> hasn't been
-                  verified yet. Open the verification email to activate your account before
-                  signing in.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleResend}
-                  disabled={resending || cooldown > 0}
-                  aria-label="Resend verification email"
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-100 transition-colors hover:bg-amber-400/20 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {resending ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  ) : cooldown > 0 ? (
-                    <Clock className="h-3 w-3" />
-                  ) : (
-                    <RefreshCw className="h-3 w-3" />
-                  )}
-                  {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend verification"}
-                </button>
+      <AuthShell
+        title={<>Almost <span className="text-gradient-gold">there</span>.</>}
+        subtitle="Verify your email to activate your account."
+        backHref="/login"
+      >
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-200">
+                Verify your email first
               </div>
+              <p className="mt-2 text-[12px] leading-relaxed text-pearl">
+                Your password is updated, but{" "}
+                <span className="font-semibold">{unverifiedEmail}</span> hasn't
+                been verified yet. Open the verification email to activate your
+                account before signing in.
+              </p>
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={resending || cooldown > 0}
+                aria-label="Resend verification email"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-100 transition-colors hover:bg-amber-400/20 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {resending ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : cooldown > 0 ? (
+                  <Clock className="h-3 w-3" />
+                ) : (
+                  <RefreshCw className="h-3 w-3" />
+                )}
+                {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend verification"}
+              </button>
             </div>
           </div>
-
-          <div className="mt-4 flex items-start gap-2 rounded-2xl border border-border bg-card/60 p-3 text-[11px] leading-relaxed text-mist">
-            <MailCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow" />
-            <span>
-              After verifying, return to{" "}
-              <Link to="/login" className="font-semibold text-pearl underline decoration-emerald-core/60 underline-offset-2 hover:text-emerald-glow">
-                sign in
-              </Link>{" "}
-              with your new password.
-            </span>
-          </div>
         </div>
-      </div>
+
+        <div className="mt-3 flex items-start gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-[11px] leading-relaxed text-mist">
+          <MailCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow" />
+          <span>
+            After verifying, return to{" "}
+            <Link
+              to="/login"
+              className="font-semibold text-pearl underline decoration-gold/60 underline-offset-2 hover:text-gold"
+            >
+              sign in
+            </Link>{" "}
+            with your new password.
+          </span>
+        </div>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-6 py-10">
-      <div className="w-full max-w-sm">
-        <h1 className="font-display text-2xl font-bold text-pearl">Set a new password</h1>
-        <p className="mt-2 text-sm text-mist">
-          {ready ? "Choose a new password — at least 8 characters." : "Verifying your reset link…"}
-        </p>
-        <form onSubmit={submit} className="mt-6 space-y-3">
-          <input
+    <AuthShell
+      title={<>Set a <span className="text-gradient-gold">new password</span>.</>}
+      subtitle={
+        ready
+          ? "Choose a new password — at least 8 characters."
+          : "Verifying your reset link…"
+      }
+      backHref="/login"
+    >
+      {ready ? (
+        <form onSubmit={submit} className="space-y-3">
+          <AuthField
+            icon={<Lock className="h-4 w-4" />}
             type="password"
-            required
-            minLength={8}
             placeholder="New password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={!ready}
-            className="w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none disabled:opacity-50"
+            onChange={setPassword}
+            autoComplete="new-password"
+            minLength={8}
           />
-          <button
-            disabled={busy || !ready}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft disabled:opacity-60"
-          >
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />} Update password
-          </button>
+          <AuthPrimaryButton busy={busy} label="Update password" />
         </form>
-      </div>
-    </div>
+      ) : (
+        <div className="space-y-3" aria-busy="true" aria-live="polite">
+          <AuthSkeleton />
+          <AuthSkeleton height="h-12" />
+        </div>
+      )}
+    </AuthShell>
   );
 }
