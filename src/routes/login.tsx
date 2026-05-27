@@ -68,8 +68,30 @@ function writeResendLog(email: string, log: ResendLog) {
   }
 }
 
+const OG_IMAGE = "https://ilwirsports.app/og-default.jpg";
+const PAGE_URL = "https://ilwirsports.app/login";
+const PAGE_TITLE = "Sign in — ILWIR Sports";
+const PAGE_DESC =
+  "Sign in or join ILWIR Sports — the elite football platform for sessions, clubs and culture.";
+
 export const Route = createFileRoute("/login")({
-  head: () => ({ meta: [{ title: "Sign in — ILWIR" }] }),
+  head: () => ({
+    meta: [
+      { title: PAGE_TITLE },
+      { name: "description", content: PAGE_DESC },
+      { name: "robots", content: "noindex,nofollow" },
+      { property: "og:title", content: PAGE_TITLE },
+      { property: "og:description", content: PAGE_DESC },
+      { property: "og:url", content: PAGE_URL },
+      { property: "og:image", content: OG_IMAGE },
+      { property: "og:site_name", content: "ILWIR Sports" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: PAGE_TITLE },
+      { name: "twitter:description", content: PAGE_DESC },
+      { name: "twitter:image", content: OG_IMAGE },
+    ],
+    links: [{ rel: "canonical", href: PAGE_URL }],
+  }),
   validateSearch: (search): { redirect?: string } => {
     const r = (search as Record<string, unknown>).redirect;
     if (typeof r !== "string" || !r.startsWith("/")) return {};
