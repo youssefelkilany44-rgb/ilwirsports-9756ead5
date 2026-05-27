@@ -71,3 +71,25 @@ describe("/markets is in sitemap.xml", () => {
     expect(src).toMatch(/path:\s*["']\/markets["']/);
   });
 });
+
+describe("/markets filtered variants are noindex with stable canonical", () => {
+  it("emits robots noindex,follow when hasFilters is true", () => {
+    const filtered = callHead({ hasFilters: true });
+    const robots = (filtered.meta ?? []).find((m: any) => m.name === "robots");
+    expect(robots?.content).toBe("noindex,follow");
+  });
+
+  it("does NOT emit robots noindex on the unfiltered hub", () => {
+    const unfiltered = callHead({ hasFilters: false });
+    const robots = (unfiltered.meta ?? []).find((m: any) => m.name === "robots");
+    expect(robots).toBeUndefined();
+  });
+
+  it("canonical points at the unfiltered hub even when filters are active", () => {
+    const filtered = callHead({ hasFilters: true });
+    const canonical = (filtered.links ?? []).find((l: any) => l.rel === "canonical");
+    expect(canonical?.href).toBe(`${APP_ORIGIN}/markets`);
+    // Canonical never carries q/sport/city query params.
+    expect(canonical?.href).not.toMatch(/[?&](q|sport|city)=/);
+  });
+});
