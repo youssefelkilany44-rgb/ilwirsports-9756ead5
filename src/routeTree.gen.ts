@@ -87,6 +87,7 @@ import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
+import { Route as AdminSeoScanRouteImport } from './routes/admin.seo-scan'
 import { Route as AdminRolesRouteImport } from './routes/admin.roles'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminQrRouteImport } from './routes/admin.qr'
@@ -566,6 +567,11 @@ const AdminSponsorsRoute = AdminSponsorsRouteImport.update({
 const AdminShippingRoute = AdminShippingRouteImport.update({
   id: '/shipping',
   path: '/shipping',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSeoScanRoute = AdminSeoScanRouteImport.update({
+  id: '/seo-scan',
+  path: '/seo-scan',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminRolesRoute = AdminRolesRouteImport.update({
@@ -1077,6 +1083,7 @@ export interface FileRoutesByFullPath {
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/roles': typeof AdminRolesRoute
+  '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
@@ -1238,6 +1245,7 @@ export interface FileRoutesByTo {
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/roles': typeof AdminRolesRoute
+  '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
@@ -1402,6 +1410,7 @@ export interface FileRoutesById {
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/roles': typeof AdminRolesRoute
+  '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
@@ -1568,6 +1577,7 @@ export interface FileRouteTypes {
     | '/admin/qr'
     | '/admin/reports'
     | '/admin/roles'
+    | '/admin/seo-scan'
     | '/admin/shipping'
     | '/admin/sponsors'
     | '/admin/store'
@@ -1729,6 +1739,7 @@ export interface FileRouteTypes {
     | '/admin/qr'
     | '/admin/reports'
     | '/admin/roles'
+    | '/admin/seo-scan'
     | '/admin/shipping'
     | '/admin/sponsors'
     | '/admin/store'
@@ -1892,6 +1903,7 @@ export interface FileRouteTypes {
     | '/admin/qr'
     | '/admin/reports'
     | '/admin/roles'
+    | '/admin/seo-scan'
     | '/admin/shipping'
     | '/admin/sponsors'
     | '/admin/store'
@@ -2628,6 +2640,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminShippingRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/seo-scan': {
+      id: '/admin/seo-scan'
+      path: '/seo-scan'
+      fullPath: '/admin/seo-scan'
+      preLoaderRoute: typeof AdminSeoScanRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/roles': {
       id: '/admin/roles'
       path: '/roles'
@@ -3306,6 +3325,7 @@ interface AdminRouteChildren {
   AdminQrRoute: typeof AdminQrRoute
   AdminReportsRoute: typeof AdminReportsRoute
   AdminRolesRoute: typeof AdminRolesRoute
+  AdminSeoScanRoute: typeof AdminSeoScanRoute
   AdminShippingRoute: typeof AdminShippingRoute
   AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminStoreRoute: typeof AdminStoreRouteWithChildren
@@ -3336,6 +3356,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminQrRoute: AdminQrRoute,
   AdminReportsRoute: AdminReportsRoute,
   AdminRolesRoute: AdminRolesRoute,
+  AdminSeoScanRoute: AdminSeoScanRoute,
   AdminShippingRoute: AdminShippingRoute,
   AdminSponsorsRoute: AdminSponsorsRoute,
   AdminStoreRoute: AdminStoreRouteWithChildren,
