@@ -6,13 +6,17 @@ import {
   Mail,
   Lock,
   User,
+  AtSign,
   Check,
   MailCheck,
   RefreshCw,
   AlertTriangle,
   ShieldCheck,
   Clock,
+  ArrowRight,
 } from "lucide-react";
+import authStadium from "@/assets/auth-stadium.jpg";
+import ilwirLogo from "@/assets/ilwir-sports-logo.png";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { toast } from "sonner";
