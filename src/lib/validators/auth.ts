@@ -11,11 +11,25 @@ export const signInSchema = z.object({
   password: passwordSchema,
 });
 
-export const signUpSchema = z.object({
-  email: emailSchema,
-  password: passwordSchema,
-  displayName: z.string().trim().min(2, "Name too short").max(60),
-});
+export const usernameSchema = z
+  .string()
+  .trim()
+  .min(3, "Username must be at least 3 characters")
+  .max(16, "Username too long")
+  .regex(/^[a-zA-Z0-9_]+$/, "Letters, numbers and _ only");
+
+export const signUpSchema = z
+  .object({
+    email: emailSchema,
+    password: passwordSchema,
+    displayName: z.string().trim().min(2, "Enter your full name").max(60),
+    username: usernameSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
 
 export const otpEmailSchema = z.object({ email: emailSchema });
 export const otpCodeSchema = z.object({
