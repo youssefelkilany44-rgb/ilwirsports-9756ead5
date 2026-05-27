@@ -463,8 +463,6 @@ function LoginPage() {
       </motion.div>
     </div>
   );
-    </div>
-  );
 }
 
 function Field({
