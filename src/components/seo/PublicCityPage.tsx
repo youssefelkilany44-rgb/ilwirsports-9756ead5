@@ -14,6 +14,7 @@ import { formatDistance } from "@/lib/distance";
 import { NearMeControl, useNearMe } from "@/components/seo/NearMeControl";
 import { CityDiscoveryModules } from "@/components/seo/CityDiscoveryModules";
 import { InternalLinkGraph, buildGraphHubs, type GraphItem } from "@/components/seo/InternalLinkGraph";
+import { PageLocaleSwitcher } from "@/components/seo/PageLocaleSwitcher";
 import type {
   PublicClubLite,
   PublicSessionLite,
@@ -292,6 +293,8 @@ export function PublicCityPage(props: Props) {
             <a href="/login" className="inline-flex items-center justify-center rounded-2xl border border-gold/30 bg-background/30 px-5 py-3 text-sm font-semibold text-pearl transition hover:bg-card/60">Create free account</a>
           </div>
         </section>
+
+        <PageLocaleSwitcher kind="sportCity" sportSlug={sportSlug} citySlug={citySlug} />
       </main>
     </div>
   );
