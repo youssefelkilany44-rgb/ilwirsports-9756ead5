@@ -49,36 +49,56 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/markets")({
   validateSearch: zodValidator(searchSchema),
-  head: () => ({
-    meta: [
+  // Surface the "any filter active?" flag to head() so we can emit
+  // noindex on filtered variants. Canonical always points at the
+  // unfiltered hub, so crawlers consolidate signals there.
+  loaderDeps: ({ search }) => ({
+    hasFilters: Boolean(search.q || search.sport || search.city),
+  }),
+  loader: ({ deps }) => ({ hasFilters: deps.hasFilters }),
+  head: ({ loaderData }) => {
+    const hasFilters = Boolean(loaderData?.hasFilters);
+    const meta: Array<Record<string, string>> = [
       { title: TITLE },
       { name: "description", content: DESCRIPTION },
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESCRIPTION },
+      // og:url always reflects the canonical, unfiltered hub.
       { property: "og:url", content: `${APP_ORIGIN}/markets` },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-    ],
-    links: [{ rel: "canonical", href: `${APP_ORIGIN}/markets` }],
-    scripts: [
-      {
-        type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "CollectionPage",
-          name: TITLE,
-          description: DESCRIPTION,
-          url: `${APP_ORIGIN}/markets`,
-          isPartOf: { "@type": "WebSite", name: APP_BRAND, url: APP_ORIGIN },
-          hasPart: COUNTRIES.map((c) => ({
-            "@type": "Place",
-            name: c.name,
-            address: { "@type": "PostalAddress", addressCountry: c.country },
-          })),
-        }),
-      },
-    ],
-  }),
+    ];
+    if (hasFilters) {
+      // Filtered views are personalization, not separate documents —
+      // crawlers should ignore q/sport/city permutations and only
+      // index the canonical hub.
+      meta.push({ name: "robots", content: "noindex,follow" });
+    }
+    return {
+      meta,
+      // Canonical is always the unfiltered URL — never includes
+      // search params — so PageRank consolidates on /markets.
+      links: [{ rel: "canonical", href: `${APP_ORIGIN}/markets` }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            name: TITLE,
+            description: DESCRIPTION,
+            url: `${APP_ORIGIN}/markets`,
+            isPartOf: { "@type": "WebSite", name: APP_BRAND, url: APP_ORIGIN },
+            hasPart: COUNTRIES.map((c) => ({
+              "@type": "Place",
+              name: c.name,
+              address: { "@type": "PostalAddress", addressCountry: c.country },
+            })),
+          }),
+        },
+      ],
+    };
+  },
   component: MarketsPage,
 });
 
