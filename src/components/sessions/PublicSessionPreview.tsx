@@ -18,6 +18,7 @@ import {
 import { APP_BRAND } from "@/lib/routes";
 import { InstalledAppBanner } from "@/components/InstalledAppBanner";
 import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
+import { PageLocaleSwitcher } from "@/components/seo/PageLocaleSwitcher";
 
 export type PublicSessionPreviewData = {
   title: string;
@@ -188,6 +189,11 @@ export function PublicSessionPreview({
               : [],
           )}
         />
+
+        {(() => {
+          const slug = redirectPath.split("/").filter(Boolean).pop();
+          return slug ? <PageLocaleSwitcher kind="session" slug={slug} /> : null;
+        })()}
       </div>
     </div>
   );

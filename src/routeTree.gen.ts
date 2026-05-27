@@ -166,6 +166,7 @@ import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/l
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
 import { Route as ApiPublicHooksWeatherCheckRouteImport } from './routes/api/public/hooks/weather-check'
+import { Route as ApiPublicHooksSitemapHealthRouteImport } from './routes/api/public/hooks/sitemap-health'
 import { Route as ApiPublicHooksSessionRemindersTestRouteImport } from './routes/api/public/hooks/session-reminders-test'
 import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api/public/hooks/session-reminders'
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
@@ -986,6 +987,12 @@ const ApiPublicHooksWeatherCheckRoute =
     path: '/api/public/hooks/weather-check',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksSitemapHealthRoute =
+  ApiPublicHooksSitemapHealthRouteImport.update({
+    id: '/api/public/hooks/sitemap-health',
+    path: '/api/public/hooks/sitemap-health',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksSessionRemindersTestRoute =
   ApiPublicHooksSessionRemindersTestRouteImport.update({
     id: '/api/public/hooks/session-reminders-test',
@@ -1216,6 +1223,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
+  '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -1384,6 +1392,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
+  '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -1557,6 +1566,7 @@ export interface FileRoutesById {
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
+  '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -1730,6 +1740,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
+    | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/weather-check'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/queue/process'
@@ -1898,6 +1909,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
+    | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/weather-check'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/queue/process'
@@ -2070,6 +2082,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
+    | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/weather-check'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/queue/process'
@@ -2162,6 +2175,7 @@ export interface RootRouteChildren {
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicHooksSessionRemindersRoute: typeof ApiPublicHooksSessionRemindersRoute
   ApiPublicHooksSessionRemindersTestRoute: typeof ApiPublicHooksSessionRemindersTestRoute
+  ApiPublicHooksSitemapHealthRoute: typeof ApiPublicHooksSitemapHealthRoute
   ApiPublicHooksWeatherCheckRoute: typeof ApiPublicHooksWeatherCheckRoute
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
   LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
@@ -3276,6 +3290,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksWeatherCheckRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/sitemap-health': {
+      id: '/api/public/hooks/sitemap-health'
+      path: '/api/public/hooks/sitemap-health'
+      fullPath: '/api/public/hooks/sitemap-health'
+      preLoaderRoute: typeof ApiPublicHooksSitemapHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/session-reminders-test': {
       id: '/api/public/hooks/session-reminders-test'
       path: '/api/public/hooks/session-reminders-test'
@@ -3761,6 +3782,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksSessionRemindersRoute: ApiPublicHooksSessionRemindersRoute,
   ApiPublicHooksSessionRemindersTestRoute:
     ApiPublicHooksSessionRemindersTestRoute,
+  ApiPublicHooksSitemapHealthRoute: ApiPublicHooksSitemapHealthRoute,
   ApiPublicHooksWeatherCheckRoute: ApiPublicHooksWeatherCheckRoute,
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
   LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
