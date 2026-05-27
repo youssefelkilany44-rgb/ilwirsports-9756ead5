@@ -104,11 +104,16 @@ function SeoScanPage() {
                           {row.errors.length} issue{row.errors.length === 1 ? "" : "s"}
                         </span>
                       </div>
-                      <ul className="mt-2 space-y-1 text-[12px] text-mist">
+                      <ul className="mt-3 space-y-2 text-[12px]">
                         {row.errors.map((e, i) => (
-                          <li key={i}>
-                            <span className="text-pearl">{e.type}</span> — missing:{" "}
-                            {e.missing.join(", ")}
+                          <li key={i} className="rounded-lg border border-border/40 bg-background/40 p-3">
+                            <div className="flex items-baseline justify-between gap-3">
+                              <span className="font-mono text-pearl">{e.type}</span>
+                              <span className="text-mist">missing: {e.missing.join(", ")}</span>
+                            </div>
+                            <p className="mt-1 text-[12px] leading-relaxed text-gold/90">
+                              Fix: {suggestFix(e, { kind: row.kind, path: row.path })}
+                            </p>
                           </li>
                         ))}
                       </ul>
