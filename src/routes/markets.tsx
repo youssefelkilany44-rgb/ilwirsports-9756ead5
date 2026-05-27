@@ -4,18 +4,48 @@
  * Lightweight, SSR-friendly index that crawlers (Google, Bing) and AI
  * search engines (ChatGPT, Perplexity, Gemini, Google AI Overview)
  * use to discover every country × language × sport × city in the
- * ILWIR network. Pure links + headings, no client JS required.
+ * ILWIR network.
+ *
+ * Interactivity (added):
+ *  - free-text search across countries / cities / sports
+ *  - sport + city dropdown filters (URL-synced via search params)
+ *  - in-page locale switcher that preserves the active sport + city
+ *    selection so a user who picked "Padel in Dubai (EN)" can jump
+ *    straight to the AR-AE version of that landing page.
+ *
+ * The default render (no search params) emits the full crawlable
+ * grid — filters only narrow what the visitor sees, never what the
+ * crawler indexes.
  */
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { COUNTRIES, localesForCountry } from "@/lib/locales";
-import { localizedPath, localizedSportName, localizedCityName } from "@/lib/seo-i18n";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { z } from "zod";
+import { useMemo, useState } from "react";
+import {
+  COUNTRIES,
+  ALL_LOCALES,
+  localesForCountry,
+  type Locale,
+} from "@/lib/locales";
+import {
+  localizedPath,
+  localizedSportName,
+  localizedCityName,
+} from "@/lib/seo-i18n";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
 const TITLE = "Global Markets — ILWIR Sports worldwide";
 const DESCRIPTION =
   "ILWIR Sports across the world — explore sports, clubs, sessions and tournaments in 16+ countries from Kuala Lumpur to London, Dubai, Istanbul, Jakarta, Cairo, New York and Tokyo.";
 
+const searchSchema = z.object({
+  q: fallback(z.string(), "").default(""),
+  sport: fallback(z.string(), "").default(""),
+  city: fallback(z.string(), "").default(""),
+});
+
 export const Route = createFileRoute("/markets")({
+  validateSearch: zodValidator(searchSchema),
   head: () => ({
     meta: [
       { title: TITLE },
@@ -26,9 +56,7 @@ export const Route = createFileRoute("/markets")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
-    links: [
-      { rel: "canonical", href: `${APP_ORIGIN}/markets` },
-    ],
+    links: [{ rel: "canonical", href: `${APP_ORIGIN}/markets` }],
     scripts: [
       {
         type: "application/ld+json",
@@ -51,10 +79,60 @@ export const Route = createFileRoute("/markets")({
   component: MarketsPage,
 });
 
+/** Distinct, sorted sport slugs across every country. */
+const ALL_SPORTS = Array.from(
+  new Set(COUNTRIES.flatMap((c) => c.sports)),
+).sort();
+/** Distinct, sorted city slugs across every country. */
+const ALL_CITIES = Array.from(
+  new Set(COUNTRIES.flatMap((c) => c.cities)),
+).sort();
+
 function MarketsPage() {
+  const { q, sport, city } = Route.useSearch();
+  const navigate = useNavigate({ from: "/markets" });
+  const [draft, setDraft] = useState(q);
+
+  // Filter the country list down based on the live URL state.
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return COUNTRIES.map((c) => {
+      const sports = c.sports.filter((s) =>
+        sport ? s === sport : true,
+      );
+      const cities = c.cities.filter((ci) =>
+        city ? ci === city : true,
+      );
+      if (sport && sports.length === 0) return null;
+      if (city && cities.length === 0) return null;
+      if (needle) {
+        const hay = `${c.name} ${c.country} ${sports.join(" ")} ${cities.join(" ")}`.toLowerCase();
+        if (!hay.includes(needle)) return null;
+      }
+      return { ...c, sports, cities };
+    }).filter(Boolean) as Array<typeof COUNTRIES[number]>;
+  }, [q, sport, city]);
+
+  function applyQuery(next: { q?: string; sport?: string; city?: string }) {
+    navigate({
+      search: (prev: { q?: string; sport?: string; city?: string }) => ({
+        q: next.q ?? prev.q ?? "",
+        sport: next.sport ?? prev.sport ?? "",
+        city: next.city ?? prev.city ?? "",
+      }),
+    });
+  }
+
+  // Build a locale-aware destination URL for the switcher that
+  // preserves the user's sport + city selection when possible.
+  function localeHref(l: Locale): string {
+    if (sport && city) return localizedPath.sportCity(l, sport, city);
+    return localizedPath.marketHome(l);
+  }
+
   return (
     <main className="mx-auto max-w-6xl px-6 py-12 text-pearl">
-      <header className="mb-12">
+      <header className="mb-10">
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
           ILWIR SPORTS · GLOBAL
         </p>
@@ -67,12 +145,116 @@ function MarketsPage() {
         </p>
       </header>
 
+      {/* ---------- Search + filter controls ---------- */}
+      <section
+        aria-label="Search markets"
+        className="mb-8 rounded-2xl border border-mist/10 bg-card/30 p-4"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            applyQuery({ q: draft });
+          }}
+          className="grid grid-cols-1 gap-3 sm:grid-cols-4"
+        >
+          <label className="sm:col-span-2">
+            <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.2em] text-gold/80">
+              Search
+            </span>
+            <input
+              type="search"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Country, sport or city…"
+              className="w-full rounded-lg border border-mist/20 bg-background/50 px-3 py-2 text-sm text-pearl placeholder:text-mist/50 focus:border-gold focus:outline-none"
+            />
+          </label>
+          <label>
+            <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.2em] text-gold/80">
+              Sport
+            </span>
+            <select
+              value={sport}
+              onChange={(e) => applyQuery({ sport: e.target.value })}
+              className="w-full rounded-lg border border-mist/20 bg-background/50 px-3 py-2 text-sm text-pearl focus:border-gold focus:outline-none"
+            >
+              <option value="">All sports</option>
+              {ALL_SPORTS.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.2em] text-gold/80">
+              City
+            </span>
+            <select
+              value={city}
+              onChange={(e) => applyQuery({ city: e.target.value })}
+              className="w-full rounded-lg border border-mist/20 bg-background/50 px-3 py-2 text-sm text-pearl focus:border-gold focus:outline-none"
+            >
+              <option value="">All cities</option>
+              {ALL_CITIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+        </form>
+
+        {(q || sport || city) && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-mist">
+            <span>
+              Showing {filtered.length} of {COUNTRIES.length} markets
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setDraft("");
+                applyQuery({ q: "", sport: "", city: "" });
+              }}
+              className="rounded-full border border-gold/30 px-3 py-1 text-gold hover:bg-gold/10"
+            >
+              Reset filters
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* ---------- Locale switcher (preserves selection) ---------- */}
+      <section
+        aria-label="Switch language or country"
+        className="mb-10 rounded-2xl border border-gold/20 bg-card/30 p-4"
+      >
+        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
+          {sport && city
+            ? `Open ${sport} in ${city} in another language`
+            : "Open ILWIR in another market"}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {ALL_LOCALES.map((l) => (
+            <a
+              key={l.code}
+              href={localeHref(l)}
+              hrefLang={l.code}
+              className="inline-flex items-center rounded-full border border-gold/20 bg-background/40 px-2.5 py-1 text-[11px] uppercase tracking-wider text-pearl transition hover:border-gold/40 hover:bg-gold/10"
+            >
+              <span className="mr-1">{l.flag}</span>
+              {l.code}
+            </a>
+          ))}
+        </div>
+      </section>
+
+      {/* ---------- Markets grid ---------- */}
       <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
-        {COUNTRIES.map((country) => {
+        {filtered.map((country) => {
           const locales = localesForCountry(country.country);
           const primary = locales[0];
           return (
-            <section key={country.country} className="rounded-2xl border border-mist/10 bg-card/30 p-6">
+            <section
+              key={country.country}
+              className="rounded-2xl border border-mist/10 bg-card/30 p-6"
+            >
               <header className="mb-4 flex items-center gap-3">
                 <span className="text-2xl" aria-hidden>{country.flag}</span>
                 <div>
@@ -86,13 +268,13 @@ function MarketsPage() {
               <div className="mb-4">
                 <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-gold/70">Sports</p>
                 <ul className="flex flex-wrap gap-2">
-                  {country.sports.slice(0, 6).map((sport) => (
-                    <li key={sport}>
+                  {country.sports.slice(0, 6).map((s) => (
+                    <li key={s}>
                       <Link
-                        to={primary ? localizedPath.sportCity(primary, sport, country.cities[0]) : "/"}
+                        to={primary ? localizedPath.sportCity(primary, s, country.cities[0]) : "/"}
                         className="rounded-full bg-mist/5 px-3 py-1 text-xs text-pearl hover:bg-gold/20"
                       >
-                        {primary ? localizedSportName(sport, primary.lang) : sport}
+                        {primary ? localizedSportName(s, primary.lang) : s}
                       </Link>
                     </li>
                   ))}
@@ -102,17 +284,17 @@ function MarketsPage() {
               <div>
                 <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-gold/70">Cities</p>
                 <ul className="space-y-1 text-sm">
-                  {country.cities.slice(0, 5).map((city) => {
-                    const sport = country.sports[0];
+                  {country.cities.slice(0, 5).map((ci) => {
+                    const s = country.sports[0];
                     return (
-                      <li key={city}>
+                      <li key={ci}>
                         <Link
-                          to={primary ? localizedPath.sportCity(primary, sport, city) : "/"}
+                          to={primary ? localizedPath.sportCity(primary, s, ci) : "/"}
                           className="text-mist hover:text-gold"
                         >
-                          {primary ? localizedCityName(city, primary.lang) : city}
+                          {primary ? localizedCityName(ci, primary.lang) : ci}
                           <span className="ml-2 text-xs text-mist/60">
-                            · {primary ? localizedSportName(sport, primary.lang) : sport}
+                            · {primary ? localizedSportName(s, primary.lang) : s}
                           </span>
                         </Link>
                       </li>
@@ -136,6 +318,13 @@ function MarketsPage() {
             </section>
           );
         })}
+
+        {filtered.length === 0 && (
+          <p className="col-span-full rounded-2xl border border-mist/10 bg-card/20 p-8 text-center text-sm text-mist">
+            No markets match your filters yet. Try clearing them or{" "}
+            <Link to="/" className="text-gold hover:underline">tell us where ILWIR should land next</Link>.
+          </p>
+        )}
       </div>
 
       <footer className="mt-16 border-t border-mist/10 pt-6 text-sm text-mist">

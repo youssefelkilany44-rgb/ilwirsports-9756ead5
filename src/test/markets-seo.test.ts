@@ -1,0 +1,69 @@
+/**
+ * Build-time guarantees for the global `/markets` discovery hub:
+ *  - emits a valid `CollectionPage` JSON-LD block with canonical URL
+ *  - is registered in the sitemap.xml static entries
+ *  - canonical + og:url point at the production origin
+ */
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { Route } from "@/routes/markets";
+import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
+import { COUNTRIES } from "@/lib/locales";
+
+const head = (Route.options as any).head({
+  params: {},
+  loaderData: undefined,
+  match: {} as any,
+});
+
+describe("/markets head metadata", () => {
+  it("has a canonical link on the production origin", () => {
+    const canonical = (head.links ?? []).find((l: any) => l.rel === "canonical");
+    expect(canonical?.href).toBe(`${APP_ORIGIN}/markets`);
+  });
+
+  it("has og:url pointing at /markets", () => {
+    const ogUrl = (head.meta ?? []).find((m: any) => m.property === "og:url");
+    expect(ogUrl?.content).toBe(`${APP_ORIGIN}/markets`);
+  });
+});
+
+describe("/markets CollectionPage JSON-LD", () => {
+  const jsonLd = (head.scripts ?? []).find(
+    (s: any) => s.type === "application/ld+json",
+  );
+  const parsed = jsonLd ? JSON.parse(jsonLd.children) : null;
+
+  it("is present and well-formed", () => {
+    expect(parsed).toBeTruthy();
+    expect(parsed["@context"]).toBe("https://schema.org");
+    expect(parsed["@type"]).toBe("CollectionPage");
+  });
+
+  it("has canonical url + isPartOf brand", () => {
+    expect(parsed.url).toBe(`${APP_ORIGIN}/markets`);
+    expect(parsed.isPartOf?.name).toBe(APP_BRAND);
+    expect(parsed.isPartOf?.url).toBe(APP_ORIGIN);
+  });
+
+  it("lists every supported country as a hasPart Place", () => {
+    expect(Array.isArray(parsed.hasPart)).toBe(true);
+    expect(parsed.hasPart).toHaveLength(COUNTRIES.length);
+    for (const p of parsed.hasPart) {
+      expect(p["@type"]).toBe("Place");
+      expect(p.address?.["@type"]).toBe("PostalAddress");
+      expect(p.address?.addressCountry).toMatch(/^[A-Z]{2}$/);
+    }
+  });
+});
+
+describe("/markets is in sitemap.xml", () => {
+  it("appears as a STATIC_ENTRIES path", () => {
+    const src = readFileSync(
+      resolve(process.cwd(), "src/routes/sitemap[.]xml.ts"),
+      "utf8",
+    );
+    expect(src).toMatch(/path:\s*["']\/markets["']/);
+  });
+});

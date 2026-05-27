@@ -102,6 +102,7 @@ export function buildGraphHubs(extra: { label: string; href: string }[] = []) {
     { label: "All clubs", href: "/clubs" },
     { label: "All tournaments", href: "/tournaments" },
     { label: "Sports guides", href: "/blog" },
+    { label: "Global markets", href: "/markets" },
     ...extra,
   ];
 }
