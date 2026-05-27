@@ -2,12 +2,10 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Loader2,
   Mail,
   Lock,
   User,
   AtSign,
-  Check,
   MailCheck,
   RefreshCw,
   AlertTriangle,
@@ -15,19 +13,22 @@ import {
   Clock,
   ArrowRight,
 } from "lucide-react";
-import authStadium from "@/assets/auth-stadium.jpg";
-import ilwirLogo from "@/assets/ilwir-sports-logo.png";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { toast } from "sonner";
 import { signInSchema, signUpSchema, emailSchema } from "@/lib/validators/auth";
 import {
-  COMPANY,
   CURRENT_GUIDELINES_VERSION,
   CURRENT_PRIVACY_VERSION,
   CURRENT_TERMS_VERSION,
 } from "@/lib/legal-versions";
 import { track } from "@/lib/analytics";
+import {
+  AuthShell,
+  AuthField,
+  AuthPrimaryButton,
+  AUTH_TOKENS,
+} from "@/components/auth/auth-shell";
 
 type Consents = { terms: boolean; privacy: boolean; guidelines: boolean };
 const EMPTY_CONSENTS: Consents = { terms: false, privacy: false, guidelines: false };
@@ -37,8 +38,6 @@ type Tab = "signin" | "signup";
 type VerificationState = "unverified" | "pending" | "verified";
 
 // Client-side rate limit for "Resend verification" so users can't spam emails.
-// Backend rate limiting isn't available on this stack — these are best-effort
-// guards stored per-email in localStorage.
 const RESEND_COOLDOWN_SECONDS = 60;
 const RESEND_MAX_PER_WINDOW = 5;
 const RESEND_WINDOW_MS = 60 * 60 * 1000; // 1 hour
@@ -95,7 +94,6 @@ export const Route = createFileRoute("/login")({
   validateSearch: (search): { redirect?: string } => {
     const r = (search as Record<string, unknown>).redirect;
     if (typeof r !== "string" || !r.startsWith("/")) return {};
-    // Avoid open-redirect (only same-origin paths allowed).
     return { redirect: r };
   },
   component: LoginPage,
@@ -109,7 +107,6 @@ function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
 
-  // Unified verification banner state
   const [verification, setVerification] = useState<{
     state: VerificationState;
     email: string;
@@ -117,7 +114,6 @@ function LoginPage() {
   const [cooldown, setCooldown] = useState(0);
   const cooldownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // shared
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -135,26 +131,12 @@ function LoginPage() {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
       if (session?.user?.email_confirmed_at) {
         setVerification({ state: "verified", email: session.user.email ?? "" });
-        if (search.redirect && search.redirect !== "/") {
-          track("auth.deeplink_redirect_success", {
-            redirect: search.redirect,
-            source: search.redirect.startsWith("/invite/")
-              ? "invite"
-              : search.redirect.startsWith("/join/")
-                ? "join"
-                : search.redirect.startsWith("/session/")
-                  ? "session"
-                  : "other",
-          });
-        }
         navigate({ to: redirectTo as never });
       }
     });
     return () => sub.subscription.unsubscribe();
-  }, [navigate, redirectTo, search.redirect]);
+  }, [navigate, redirectTo]);
 
-  // Whenever the active verification email changes, sync the cooldown from
-  // the persisted log so refreshes / tab changes still respect the limit.
   useEffect(() => {
     if (!verification?.email) {
       setCooldown(0);
@@ -168,7 +150,6 @@ function LoginPage() {
     setCooldown(remaining);
   }, [verification?.email]);
 
-  // Tick the cooldown countdown.
   useEffect(() => {
     if (cooldown <= 0) {
       if (cooldownTimer.current) clearInterval(cooldownTimer.current);
@@ -251,8 +232,6 @@ function LoginPage() {
       setVerification({ state: "unverified", email: parsed.data.email });
       await supabase.auth.signOut();
       toast.error("Please verify your email to continue.");
-    } else if (data.user?.email_confirmed_at) {
-      setVerification({ state: "verified", email: parsed.data.email });
     }
   };
 
@@ -271,23 +250,10 @@ function LoginPage() {
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     setBusy(true);
     const acceptedAt = new Date().toISOString();
-    const tz =
-      typeof Intl !== "undefined"
-        ? Intl.DateTimeFormat().resolvedOptions().timeZone
-        : null;
-    const language =
-      typeof navigator !== "undefined" ? navigator.language : null;
-    const device =
-      typeof navigator !== "undefined"
-        ? `${navigator.platform ?? ""} · ${navigator.userAgent ?? ""}`.slice(0, 240)
-        : null;
-    track("signup.consent_accepted", {
-      terms_version: CURRENT_TERMS_VERSION,
-      privacy_version: CURRENT_PRIVACY_VERSION,
-      guidelines_version: CURRENT_GUIDELINES_VERSION,
-      region: tz,
-      language,
-    });
+    const tz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : null;
+    const language = typeof navigator !== "undefined" ? navigator.language : null;
+    const device = typeof navigator !== "undefined" ? `${navigator.platform ?? ""} · ${navigator.userAgent ?? ""}`.slice(0, 240) : null;
+    
     const { data, error } = await supabase.auth.signUp({
       email: parsed.data.email,
       password: parsed.data.password,
@@ -296,7 +262,6 @@ function LoginPage() {
         data: {
           display_name: parsed.data.displayName,
           username: parsed.data.username,
-          // Persisted to profiles_private by the create_profile_private trigger.
           terms_accepted_at: acceptedAt,
           terms_version_accepted: CURRENT_TERMS_VERSION,
           privacy_accepted_at: acceptedAt,
@@ -319,206 +284,114 @@ function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-onyx px-5 py-10">
-      {/* Cinematic stadium background */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-[0.55]"
-        style={{ backgroundImage: `url(${authStadium})` }}
-      />
-      {/* Luxury emerald + onyx wash */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "linear-gradient(180deg, oklch(0.12 0.02 160 / 0.55) 0%, oklch(0.08 0.02 160 / 0.82) 45%, oklch(0.05 0.01 160 / 0.96) 100%), radial-gradient(70% 50% at 50% 0%, oklch(0.42 0.12 160 / 0.35), transparent 70%)",
-        }}
-      />
-      {/* Subtle gold edge glow at bottom */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-40"
-        style={{
-          background:
-            "radial-gradient(60% 100% at 50% 100%, oklch(0.78 0.14 82 / 0.10), transparent 70%)",
-        }}
-      />
-
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-10 flex w-full max-w-sm flex-col items-center"
-      >
-        {/* Logo */}
-        <motion.img
-          src={ilwirLogo}
-          alt="ILWIR Sports"
-          width={88}
-          height={88}
-          initial={{ scale: 0.85, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          className="h-20 w-20 rounded-2xl shadow-2xl ring-1 ring-emerald-400/20"
-        />
-        <p className="mt-5 font-display text-[11px] font-bold uppercase tracking-[0.45em] text-gold">
-          ILWIR · SPORTS
-        </p>
-        <h1 className="mt-3 text-center font-display text-[28px] font-bold leading-[1.05] text-pearl">
-          {tab === "signin" ? (
-            <>Welcome <span className="text-gradient-gold">back</span>.</>
-          ) : (
-            <>Join the <span className="text-gradient-gold">movement</span>.</>
-          )}
-        </h1>
-        <p className="mt-2 max-w-[280px] text-center text-[12.5px] leading-relaxed text-mist">
-          {tab === "signin"
-            ? "Sign in to continue your journey."
-            : "Create your ILWIR Sports account."}
-        </p>
-
-        {/* Glass card */}
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-          className="relative mt-7 w-full overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-[0_30px_80px_-30px_oklch(0.05_0.02_160/0.9)] backdrop-blur-md"
-        >
-          {/* Tabs */}
-          <div className="relative flex gap-1 rounded-full border border-white/10 bg-black/30 p-1">
-            {(["signin", "signup"] as Tab[]).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className="relative flex-1 rounded-full px-3 py-2 text-[11px] font-bold uppercase tracking-[0.25em] transition-colors"
-              >
-                {tab === t && (
-                  <motion.span
-                    layoutId="login-tab-pill"
-                    className="absolute inset-0 rounded-full bg-gradient-emerald shadow-emerald-soft"
-                    transition={{ type: "spring", stiffness: 400, damping: 32 }}
-                  />
-                )}
-                <span className={`relative ${tab === t ? "text-primary-foreground" : "text-mist"}`}>
-                  {t === "signin" ? "Sign in" : "Sign up"}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <VerificationBanner
-            verification={verification}
-            resending={resending}
-            cooldown={cooldown}
-            onResend={resendVerification}
-          />
-
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={tab}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.22 }}
-              className="mt-4 space-y-3"
-            >
-              {tab === "signin" ? (
-                <form onSubmit={handleSignIn} className="space-y-3">
-                  <Field icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={setEmail} autoComplete="email" />
-                  <Field icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password" value={password} onChange={setPassword} autoComplete="current-password" />
-                  <div className="flex justify-end">
-                    <Link to="/forgot-password" className="text-[11px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-gold">
-                      Forgot password?
-                    </Link>
-                  </div>
-                  <PrimaryButton busy={busy} label="Sign in" />
-                </form>
-              ) : (
-                <form onSubmit={handleSignUp} className="space-y-3">
-                  <Field icon={<User className="h-4 w-4" />} placeholder="Full name" value={displayName} onChange={setDisplayName} autoComplete="name" />
-                  <Field icon={<AtSign className="h-4 w-4" />} placeholder="Username" value={username} onChange={setUsername} autoComplete="username" />
-                  <Field icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={setEmail} autoComplete="email" />
-                  <Field icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password (min 8 chars)" value={password} onChange={setPassword} autoComplete="new-password" />
-                  <Field icon={<Lock className="h-4 w-4" />} type="password" placeholder="Confirm password" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
-                  <ConsentBlock value={consents} onChange={setConsents} />
-                  <PrimaryButton busy={busy} label="Create account" />
-                </form>
-              )}
-            </motion.div>
-          </AnimatePresence>
-
-          <div className="my-4 flex items-center gap-3">
-            <span className="h-px flex-1 bg-white/10" />
-            <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">or</span>
-            <span className="h-px flex-1 bg-white/10" />
-          </div>
-
+    <AuthShell
+      title={
+        tab === "signin" ? (
+          <>Welcome <span className="text-gradient-gold">back</span>.</>
+        ) : (
+          <>Join the <span className="text-gradient-gold">movement</span>.</>
+        )
+      }
+      subtitle={
+        tab === "signin"
+          ? "Sign in to continue your journey."
+          : "Create your ILWIR Sports account."
+      }
+      footer={
+        <div className="flex flex-col items-center gap-4">
           <button
-            disabled={busy}
-            onClick={signInGoogle}
-            className="group relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-full border border-white/15 bg-white/[0.06] px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-pearl backdrop-blur-md transition-all hover:border-gold/40 hover:bg-white/[0.10] active:scale-[0.98] disabled:opacity-60"
+            type="button"
+            onClick={() => setTab(tab === "signin" ? "signup" : "signin")}
+            className="group inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.3em] text-mist transition-colors hover:text-gold"
           >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden>
-              <path fill="#EA4335" d="M12 10v4h5.6c-.3 1.6-2 4.6-5.6 4.6-3.4 0-6.1-2.8-6.1-6.2S8.6 6.2 12 6.2c1.9 0 3.2.8 4 1.5l2.7-2.6C16.9 3.6 14.7 2.6 12 2.6 6.8 2.6 2.6 6.8 2.6 12s4.2 9.4 9.4 9.4c5.4 0 9-3.8 9-9.1 0-.6-.1-1.1-.2-1.5H12z" />
-            </svg>
-            Continue with Google
+            {tab === "signin" ? (
+              <>Join ILWIR Sports <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></>
+            ) : (
+              <>Already have an account? Sign in</>
+            )}
           </button>
-        </motion.div>
+        </div>
+      }
+    >
+      <div className="relative flex gap-1 rounded-full border border-white/10 bg-black/30 p-1">
+        {(["signin", "signup"] as Tab[]).map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className="relative flex-1 rounded-full px-3 py-2 text-[11px] font-bold uppercase tracking-[0.25em] transition-colors"
+          >
+            {tab === t && (
+              <motion.span
+                layoutId="login-tab-pill"
+                className="absolute inset-0 rounded-full bg-gradient-emerald shadow-emerald-soft"
+                transition={{ type: "spring", stiffness: 400, damping: 32 }}
+              />
+            )}
+            <span className={`relative ${tab === t ? "text-primary-foreground" : "text-mist"}`}>
+              {t === "signin" ? "Sign in" : "Sign up"}
+            </span>
+          </button>
+        ))}
+      </div>
 
-        {/* Switch tab CTA */}
-        <button
-          type="button"
-          onClick={() => setTab(tab === "signin" ? "signup" : "signin")}
-          className="group mt-6 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.3em] text-mist transition-colors hover:text-gold"
+      <VerificationBanner
+        verification={verification}
+        resending={resending}
+        cooldown={cooldown}
+        onResend={resendVerification}
+      />
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={tab}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.22 }}
+          className="mt-4 space-y-3"
         >
           {tab === "signin" ? (
-            <>Join ILWIR Sports <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></>
+            <form onSubmit={handleSignIn} className="space-y-3">
+              <AuthField icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={setEmail} autoComplete="email" />
+              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password" value={password} onChange={setPassword} autoComplete="current-password" />
+              <div className="flex justify-end">
+                <Link to="/forgot-password" className="text-[11px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-gold">
+                  Forgot password?
+                </Link>
+              </div>
+              <AuthPrimaryButton busy={busy} label="Sign in" />
+            </form>
           ) : (
-            <>Already have an account? Sign in</>
+            <form onSubmit={handleSignUp} className="space-y-3">
+              <AuthField icon={<User className="h-4 w-4" />} placeholder="Full name" value={displayName} onChange={setDisplayName} autoComplete="name" />
+              <AuthField icon={<AtSign className="h-4 w-4" />} placeholder="Username" value={username} onChange={setUsername} autoComplete="username" />
+              <AuthField icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={setEmail} autoComplete="email" />
+              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password (min 8 chars)" value={password} onChange={setPassword} autoComplete="new-password" />
+              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Confirm password" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
+              <ConsentBlock value={consents} onChange={setConsents} />
+              <AuthPrimaryButton busy={busy} label="Create account" />
+            </form>
           )}
-        </button>
+        </motion.div>
+      </AnimatePresence>
 
-        <p className="relative z-10 mt-8 text-center text-[10px] font-semibold uppercase tracking-[0.3em] text-mist/70">
-          IMAN · LEADERSHIP · WORKRATE · IKHLAS · RESPECT
-        </p>
-      </motion.div>
-    </div>
-  );
-}
+      <div className="my-4 flex items-center gap-3">
+        <span className="h-px flex-1 bg-white/10" />
+        <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">or</span>
+        <span className="h-px flex-1 bg-white/10" />
+      </div>
 
-function Field({
-  type = "text",
-  placeholder,
-  value,
-  onChange,
-  icon,
-  autoComplete,
-}: {
-  type?: string;
-  placeholder: string;
-  value: string;
-  onChange: (v: string) => void;
-  icon?: React.ReactNode;
-  autoComplete?: string;
-}) {
-  return (
-    <div className="group relative">
-      {icon && (
-        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-mist transition-colors group-focus-within:text-emerald-glow">
-          {icon}
-        </span>
-      )}
-      <input
-        type={type}
-        required
-        placeholder={placeholder}
-        value={value}
-        autoComplete={autoComplete}
-        onChange={(e) => onChange(e.target.value)}
-        className={`w-full rounded-2xl border border-border bg-background/60 ${icon ? "pl-10" : "pl-4"} pr-4 py-3 text-sm text-pearl placeholder:text-mist transition-colors focus:border-emerald-core focus:outline-none focus:ring-2 focus:ring-emerald-500/20`}
-      />
-    </div>
+      <button
+        disabled={busy}
+        onClick={signInGoogle}
+        className={AUTH_TOKENS.ghostBtn}
+      >
+        <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden>
+          <path fill="#EA4335" d="M12 10v4h5.6c-.3 1.6-2 4.6-5.6 4.6-3.4 0-6.1-2.8-6.1-6.2S8.6 6.2 12 6.2c1.9 0 3.2.8 4 1.5l2.7-2.6C16.9 3.6 14.7 2.6 12 2.6 6.8 2.6 2.6 6.8 2.6 12s4.2 9.4 9.4 9.4c5.4 0 9-3.8 9-9.1 0-.6-.1-1.1-.2-1.5H12z" />
+        </svg>
+        Continue with Google
+      </button>
+    </AuthShell>
   );
 }
 
@@ -562,7 +435,7 @@ function ConsentRow({
               exit={{ scale: 0, opacity: 0 }}
               transition={{ duration: 0.15 }}
             >
-              <Check className="h-3.5 w-3.5 text-primary-foreground" strokeWidth={3} />
+              <CheckIcon className="h-3.5 w-3.5 text-primary-foreground" strokeWidth={3} />
             </motion.span>
           )}
         </AnimatePresence>
@@ -583,6 +456,14 @@ function ConsentRow({
         </span>
       </span>
     </label>
+  );
+}
+
+function CheckIcon(props: any) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
   );
 }
 
@@ -635,19 +516,6 @@ function ConsentBlock({
         NO EGO. JUST ILWIR.
       </p>
     </div>
-  );
-}
-
-function PrimaryButton({ busy, label }: { busy: boolean; label: string }) {
-  return (
-    <button
-      type="submit"
-      disabled={busy}
-      className="relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition-transform active:scale-[0.98] disabled:opacity-60"
-    >
-      {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-      <span className="relative">{label}</span>
-    </button>
   );
 }
 
