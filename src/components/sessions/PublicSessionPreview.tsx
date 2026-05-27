@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { APP_BRAND } from "@/lib/routes";
 import { InstalledAppBanner } from "@/components/InstalledAppBanner";
+import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
 
 export type PublicSessionPreviewData = {
   title: string;
