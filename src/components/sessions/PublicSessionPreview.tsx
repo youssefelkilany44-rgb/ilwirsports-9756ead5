@@ -189,6 +189,11 @@ export function PublicSessionPreview({
               : [],
           )}
         />
+
+        {(() => {
+          const slug = redirectPath.split("/").filter(Boolean).pop();
+          return slug ? <PageLocaleSwitcher kind="session" slug={slug} /> : null;
+        })()}
       </div>
     </div>
   );
