@@ -297,152 +297,172 @@ function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-between overflow-hidden bg-background px-6 py-10">
-      {/* Atmospheric background */}
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-onyx px-5 py-10">
+      {/* Cinematic stadium background */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-[0.55]"
+        style={{ backgroundImage: `url(${authStadium})` }}
+      />
+      {/* Luxury emerald + onyx wash */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(60% 50% at 50% 0%, oklch(0.42 0.12 160 / 0.45), transparent 70%), radial-gradient(60% 45% at 80% 110%, oklch(0.55 0.10 82 / 0.20), transparent 70%)",
+            "linear-gradient(180deg, oklch(0.12 0.02 160 / 0.55) 0%, oklch(0.08 0.02 160 / 0.82) 45%, oklch(0.05 0.01 160 / 0.96) 100%), radial-gradient(70% 50% at 50% 0%, oklch(0.42 0.12 160 / 0.35), transparent 70%)",
         }}
       />
-      <motion.div
+      {/* Subtle gold edge glow at bottom */}
+      <div
         aria-hidden
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 1.4 }}
-        className="pointer-events-none absolute -top-32 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-emerald-500/10 blur-3xl"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-40"
+        style={{
+          background:
+            "radial-gradient(60% 100% at 50% 100%, oklch(0.78 0.14 82 / 0.10), transparent 70%)",
+        }}
       />
 
-      {/* Header / Logo */}
       <motion.div
-        initial={{ opacity: 0, y: -10 }}
+        initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-10 flex w-full flex-col items-center text-center"
+        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+        className="relative z-10 flex w-full max-w-sm flex-col items-center"
       >
-        <motion.div
-          initial={{ scale: 0.7, opacity: 0 }}
+        {/* Logo */}
+        <motion.img
+          src={ilwirLogo}
+          alt="ILWIR Sports"
+          width={88}
+          height={88}
+          initial={{ scale: 0.85, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1], delay: 0.1 }}
-          className="relative mt-2 grid h-16 w-16 place-items-center rounded-2xl bg-gradient-emerald shadow-emerald-soft"
-        >
-          <span className="font-display text-3xl font-bold text-primary-foreground">I</span>
-          <motion.span
-            aria-hidden
-            initial={{ opacity: 0 }}
-            animate={{ opacity: [0, 0.6, 0] }}
-            transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
-            className="absolute inset-0 rounded-2xl ring-2 ring-emerald-300/40"
-          />
-        </motion.div>
-        <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.4em] text-emerald-glow">
-          ILWIR Sports
+          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          className="h-20 w-20 rounded-2xl shadow-2xl ring-1 ring-emerald-400/20"
+        />
+        <p className="mt-5 font-display text-[11px] font-bold uppercase tracking-[0.45em] text-gold">
+          ILWIR · SPORTS
         </p>
-        <h1 className="mt-2 font-display text-[30px] font-bold leading-[1.05] text-pearl">
+        <h1 className="mt-3 text-center font-display text-[28px] font-bold leading-[1.05] text-pearl">
           {tab === "signin" ? (
-            <>Welcome<br />back.</>
+            <>Welcome <span className="text-gradient-gold">back</span>.</>
           ) : (
-            <>Join the<br /><span className="text-gradient-gold">brotherhood</span>.</>
+            <>Join the <span className="text-gradient-gold">movement</span>.</>
           )}
         </h1>
-        <p className="mt-2 max-w-[260px] text-[12px] leading-relaxed text-mist">
+        <p className="mt-2 max-w-[280px] text-center text-[12.5px] leading-relaxed text-mist">
           {tab === "signin"
             ? "Sign in to continue your journey."
-            : "Create your account in seconds."}
+            : "Create your ILWIR Sports account."}
+        </p>
+
+        {/* Glass card */}
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+          className="relative mt-7 w-full overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-[0_30px_80px_-30px_oklch(0.05_0.02_160/0.9)] backdrop-blur-md"
+        >
+          {/* Tabs */}
+          <div className="relative flex gap-1 rounded-full border border-white/10 bg-black/30 p-1">
+            {(["signin", "signup"] as Tab[]).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                className="relative flex-1 rounded-full px-3 py-2 text-[11px] font-bold uppercase tracking-[0.25em] transition-colors"
+              >
+                {tab === t && (
+                  <motion.span
+                    layoutId="login-tab-pill"
+                    className="absolute inset-0 rounded-full bg-gradient-emerald shadow-emerald-soft"
+                    transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                  />
+                )}
+                <span className={`relative ${tab === t ? "text-primary-foreground" : "text-mist"}`}>
+                  {t === "signin" ? "Sign in" : "Sign up"}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <VerificationBanner
+            verification={verification}
+            resending={resending}
+            cooldown={cooldown}
+            onResend={resendVerification}
+          />
+
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={tab}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22 }}
+              className="mt-4 space-y-3"
+            >
+              {tab === "signin" ? (
+                <form onSubmit={handleSignIn} className="space-y-3">
+                  <Field icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={setEmail} autoComplete="email" />
+                  <Field icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password" value={password} onChange={setPassword} autoComplete="current-password" />
+                  <div className="flex justify-end">
+                    <Link to="/forgot-password" className="text-[11px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-gold">
+                      Forgot password?
+                    </Link>
+                  </div>
+                  <PrimaryButton busy={busy} label="Sign in" />
+                </form>
+              ) : (
+                <form onSubmit={handleSignUp} className="space-y-3">
+                  <Field icon={<User className="h-4 w-4" />} placeholder="Full name" value={displayName} onChange={setDisplayName} autoComplete="name" />
+                  <Field icon={<AtSign className="h-4 w-4" />} placeholder="Username" value={username} onChange={setUsername} autoComplete="username" />
+                  <Field icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={setEmail} autoComplete="email" />
+                  <Field icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password (min 8 chars)" value={password} onChange={setPassword} autoComplete="new-password" />
+                  <Field icon={<Lock className="h-4 w-4" />} type="password" placeholder="Confirm password" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
+                  <ConsentBlock value={consents} onChange={setConsents} />
+                  <PrimaryButton busy={busy} label="Create account" />
+                </form>
+              )}
+            </motion.div>
+          </AnimatePresence>
+
+          <div className="my-4 flex items-center gap-3">
+            <span className="h-px flex-1 bg-white/10" />
+            <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">or</span>
+            <span className="h-px flex-1 bg-white/10" />
+          </div>
+
+          <button
+            disabled={busy}
+            onClick={signInGoogle}
+            className="group relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-full border border-white/15 bg-white/[0.06] px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-pearl backdrop-blur-md transition-all hover:border-gold/40 hover:bg-white/[0.10] active:scale-[0.98] disabled:opacity-60"
+          >
+            <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden>
+              <path fill="#EA4335" d="M12 10v4h5.6c-.3 1.6-2 4.6-5.6 4.6-3.4 0-6.1-2.8-6.1-6.2S8.6 6.2 12 6.2c1.9 0 3.2.8 4 1.5l2.7-2.6C16.9 3.6 14.7 2.6 12 2.6 6.8 2.6 2.6 6.8 2.6 12s4.2 9.4 9.4 9.4c5.4 0 9-3.8 9-9.1 0-.6-.1-1.1-.2-1.5H12z" />
+            </svg>
+            Continue with Google
+          </button>
+        </motion.div>
+
+        {/* Switch tab CTA */}
+        <button
+          type="button"
+          onClick={() => setTab(tab === "signin" ? "signup" : "signin")}
+          className="group mt-6 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.3em] text-mist transition-colors hover:text-gold"
+        >
+          {tab === "signin" ? (
+            <>Join ILWIR Sports <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></>
+          ) : (
+            <>Already have an account? Sign in</>
+          )}
+        </button>
+
+        <p className="relative z-10 mt-8 text-center text-[10px] font-semibold uppercase tracking-[0.3em] text-mist/70">
+          IMAN · LEADERSHIP · WORKRATE · IKHLAS · RESPECT
         </p>
       </motion.div>
-
-      {/* Card */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-10 mt-6 w-full max-w-sm rounded-3xl border border-border bg-card/60 p-5 shadow-2xl backdrop-blur-xl"
-      >
-        {/* Tabs */}
-        <div className="relative flex gap-1 rounded-full border border-border bg-background/50 p-1">
-          {(["signin", "signup"] as Tab[]).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className="relative flex-1 rounded-full px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] transition-colors"
-            >
-              {tab === t && (
-                <motion.span
-                  layoutId="login-tab-pill"
-                  className="absolute inset-0 rounded-full bg-gradient-emerald shadow-emerald-soft"
-                  transition={{ type: "spring", stiffness: 400, damping: 32 }}
-                />
-              )}
-              <span className={`relative ${tab === t ? "text-primary-foreground" : "text-mist"}`}>
-                {t === "signin" ? "Sign in" : "Sign up"}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <VerificationBanner
-          verification={verification}
-          resending={resending}
-          cooldown={cooldown}
-          onResend={resendVerification}
-        />
-
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={tab}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2 }}
-            className="mt-4 space-y-3"
-          >
-            {tab === "signin" ? (
-              <form onSubmit={handleSignIn} className="space-y-3">
-                <Field icon={<Mail className="h-4 w-4" />} type="email" placeholder="you@example.com" value={email} onChange={setEmail} autoComplete="email" />
-                <Field icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password" value={password} onChange={setPassword} autoComplete="current-password" />
-                <div className="flex justify-end">
-                  <Link to="/forgot-password" className="text-[11px] uppercase tracking-[0.2em] text-mist hover:text-pearl">
-                    Forgot password?
-                  </Link>
-                </div>
-                <PrimaryButton busy={busy} label="Sign in" />
-              </form>
-            ) : (
-              <form onSubmit={handleSignUp} className="space-y-3">
-                <Field icon={<User className="h-4 w-4" />} placeholder="Display name" value={displayName} onChange={setDisplayName} autoComplete="name" />
-                <Field icon={<Mail className="h-4 w-4" />} type="email" placeholder="you@example.com" value={email} onChange={setEmail} autoComplete="email" />
-                <Field icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password (min 8 chars)" value={password} onChange={setPassword} autoComplete="new-password" />
-                <ConsentBlock value={consents} onChange={setConsents} />
-                <PrimaryButton busy={busy} label="Create account" />
-              </form>
-            )}
-          </motion.div>
-        </AnimatePresence>
-
-        <div className="my-4 flex items-center gap-3">
-          <span className="h-px flex-1 bg-border" />
-          <span className="text-[10px] uppercase tracking-[0.3em] text-mist">or</span>
-          <span className="h-px flex-1 bg-border" />
-        </div>
-
-        <button
-          disabled={busy}
-          onClick={signInGoogle}
-          className="flex w-full items-center justify-center gap-3 rounded-full bg-pearl px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-onyx transition-transform active:scale-[0.98] disabled:opacity-60"
-        >
-          <svg className="h-4 w-4" viewBox="0 0 24 24">
-            <path fill="#EA4335" d="M12 10v4h5.6c-.3 1.6-2 4.6-5.6 4.6-3.4 0-6.1-2.8-6.1-6.2S8.6 6.2 12 6.2c1.9 0 3.2.8 4 1.5l2.7-2.6C16.9 3.6 14.7 2.6 12 2.6 6.8 2.6 2.6 6.8 2.6 12s4.2 9.4 9.4 9.4c5.4 0 9-3.8 9-9.1 0-.6-.1-1.1-.2-1.5H12z" />
-          </svg>
-          Continue with Google
-        </button>
-      </motion.div>
-
-      <p className="relative z-10 pt-6 text-center text-[10px] uppercase tracking-[0.3em] text-mist">
-        IMAN · LEADERSHIP · WORKRATE · IKHLAS · RESPECT
-      </p>
+    </div>
+  );
     </div>
   );
 }
