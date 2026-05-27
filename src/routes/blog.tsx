@@ -84,15 +84,33 @@ export const Route = createFileRoute("/blog")({
         type: "application/ld+json",
         children: JSON.stringify({
           "@context": "https://schema.org",
-          "@type": "Blog",
-          name: `${APP_BRAND} Blog`,
-          url: `${APP_ORIGIN}/blog`,
-          blogPost: POSTS.map((p) => ({
-            "@type": "BlogPosting",
-            headline: p.title,
-            datePublished: p.date,
-            url: `${APP_ORIGIN}/blog/${p.slug}`,
-          })),
+          "@graph": [
+            {
+              "@type": "Blog",
+              "@id": `${APP_ORIGIN}/blog#blog`,
+              name: `${APP_BRAND} Blog`,
+              url: `${APP_ORIGIN}/blog`,
+              inLanguage: "en-MY",
+              publisher: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
+              blogPost: POSTS.map((p) => ({
+                "@type": "BlogPosting",
+                headline: p.title,
+                description: p.excerpt,
+                datePublished: p.date,
+                dateModified: p.date,
+                author: { "@type": "Organization", name: APP_BRAND },
+                url: `${APP_ORIGIN}/blog/${p.slug}`,
+                mainEntityOfPage: `${APP_ORIGIN}/blog/${p.slug}`,
+              })),
+            },
+            {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: "Home", item: APP_ORIGIN },
+                { "@type": "ListItem", position: 2, name: "Blog", item: `${APP_ORIGIN}/blog` },
+              ],
+            },
+          ],
         }),
       },
     ],
