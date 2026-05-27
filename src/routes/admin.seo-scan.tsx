@@ -13,6 +13,7 @@ import { suggestFix } from "@/lib/seo-jsonld-fixes";
 
 type Finding = { type: string; missing: string[]; detail?: string };
 type Row = {
+  kind?: string;
   path: string;
   url: string;
   ok: boolean;
