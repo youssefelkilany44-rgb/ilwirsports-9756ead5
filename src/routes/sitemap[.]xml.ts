@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { SUPPORTED_SPORT_SLUGS, SUPPORTED_CITY_SLUGS } from "@/lib/seo-public.functions";
+import { COUNTRIES, ALL_LOCALES, DEFAULT_LOCALE, localePathPrefix } from "@/lib/locales";
 
 const BASE_URL = "https://ilwirsports.app";
 
@@ -153,8 +154,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           console.error("[sitemap] failed to load profiles", err);
         }
 
-        // Parameterized city × sport combos (long-tail).
-        // Skip combos already listed as static entries above.
+        // Parameterized city × sport combos (long-tail) — Malaysia legacy.
         const staticPaths = new Set(STATIC_ENTRIES.map((e) => e.path));
         for (const sport of SUPPORTED_SPORT_SLUGS) {
           for (const city of SUPPORTED_CITY_SLUGS) {
@@ -164,31 +164,60 @@ export const Route = createFileRoute("/sitemap.xml")({
           }
         }
 
+        // Global locale × sport × city matrix.
+        // For each country, emit `/{lang-COUNTRY}/{sport}-{city}` for every
+        // supported language and for every sport×city combination defined
+        // in the country profile. This is the SEO backbone for worldwide
+        // discovery (Kuala Lumpur, London, Dubai, Istanbul, Tokyo, …).
+        for (const country of COUNTRIES) {
+          for (const lang of country.supportedLangs) {
+            const prefix = localePathPrefix({
+              code: `${lang}-${country.country}`,
+              lang, country: country.country,
+              dir: lang === "ar" ? "rtl" : "ltr",
+              ogLocale: `${lang}_${country.country}`,
+              currency: country.currency, label: "", flag: country.flag,
+            });
+            entries.push({ path: `${prefix}`, changefreq: "weekly", priority: "0.9" });
+            for (const sport of country.sports) {
+              for (const city of country.cities) {
+                entries.push({ path: `${prefix}/${sport}-${city}`, changefreq: "weekly", priority: "0.85" });
+              }
+            }
+          }
+        }
 
-        // hreflang alternates: signal global English + Malaysia targeting
-        // so Google can serve the right locale. ilwirsports.app is
-        // single-locale today, so all alternates point at the same URL —
-        // valid per Google's hreflang spec and improves MY surfacing.
-        const ALTERNATES: Array<{ hreflang: string }> = [
-          { hreflang: "en" },
-          { hreflang: "en-MY" },
-          { hreflang: "ms-MY" },
-          { hreflang: "x-default" },
-        ];
+        // hreflang alternates: emit one <xhtml:link> per supported global
+        // locale. For locale-prefixed URLs we point each alternate at the
+        // equivalent locale prefix; for legacy URLs we point all alternates
+        // at the same URL (valid per Google's hreflang spec).
+        const GLOBAL_ALTERNATES = ALL_LOCALES.map((l) => ({ hreflang: l.code, prefix: localePathPrefix(l) }));
+        const DEFAULT_PREFIX = localePathPrefix(DEFAULT_LOCALE);
+
+        function altsFor(path: string): string {
+          const match = GLOBAL_ALTERNATES.find((a) => path.startsWith(a.prefix + "/") || path === a.prefix);
+          if (!match) {
+            return GLOBAL_ALTERNATES
+              .map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${BASE_URL}${path}" />`)
+              .concat(`    <xhtml:link rel="alternate" hreflang="x-default" href="${BASE_URL}${path}" />`)
+              .join("\n");
+          }
+          const tail = path.slice(match.prefix.length);
+          return GLOBAL_ALTERNATES
+            .map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${BASE_URL}${a.prefix}${tail}" />`)
+            .concat(`    <xhtml:link rel="alternate" hreflang="x-default" href="${BASE_URL}${DEFAULT_PREFIX}${tail}" />`)
+            .join("\n");
+        }
 
         const urls = entries.map((e) => {
           const loc = `${BASE_URL}${e.path}`;
-          const alts = ALTERNATES.map(
-            (a) =>
-              `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${loc}" />`,
-          ).join("\n");
           return [
             `  <url>`,
             `    <loc>${loc}</loc>`,
             e.lastmod ? `    <lastmod>${e.lastmod}</lastmod>` : null,
             e.changefreq ? `    <changefreq>${e.changefreq}</changefreq>` : null,
             e.priority ? `    <priority>${e.priority}</priority>` : null,
-            alts,
+            altsFor(e.path),
             `  </url>`,
           ]
             .filter(Boolean)

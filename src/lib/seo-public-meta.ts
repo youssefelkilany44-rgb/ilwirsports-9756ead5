@@ -74,6 +74,20 @@ export function buildCitySeoHead(input: {
   const title = `${input.sport} in ${input.city} — Sessions, Clubs & Hosts | ${APP_BRAND}`;
   const description = `Find ${input.sport.toLowerCase()} sessions, clubs, hosts and tournaments in ${input.city}. Join open games or host your own on ${APP_BRAND} — prayer-aware, no ego.`;
   const { url, meta } = basicMeta({ path: input.path, title, description });
+  // hreflang alternates — legacy /$sportCity is the en-MY canonical
+  // surface; point alternates at the locale-prefixed equivalents.
+  const sportSlugForUrl = sportSlug(input.sport);
+  const citySlugForUrl = input.city.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const localeAlts = [
+    { hreflang: "en-MY", prefix: "/en-my" },
+    { hreflang: "ms-MY", prefix: "/ms-my" },
+  ];
+  const altLinks = localeAlts.map((l) => ({
+    rel: "alternate" as const,
+    hreflang: l.hreflang,
+    href: `${APP_ORIGIN}${l.prefix}/${sportSlugForUrl}-${citySlugForUrl}`,
+  }));
+  altLinks.push({ rel: "alternate", hreflang: "x-default", href: url });
   return {
     meta: [
       ...meta,
@@ -82,7 +96,7 @@ export function buildCitySeoHead(input: {
         content: `${input.sport.toLowerCase()} ${input.city.toLowerCase()}, ${input.sport.toLowerCase()} near me, ${input.city.toLowerCase()} sports, sports app malaysia, ${input.sport.toLowerCase()} community`,
       },
     ],
-    links: [{ rel: "canonical", href: url }],
+    links: [{ rel: "canonical", href: url }, ...altLinks],
     scripts: [
       {
         type: "application/ld+json",

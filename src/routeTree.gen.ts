@@ -154,6 +154,10 @@ import { Route as AdminStoreCollectionsRouteImport } from './routes/admin.store.
 import { Route as AdminStoreAuditRouteImport } from './routes/admin.store.audit'
 import { Route as AdminStoreAnalyticsRouteImport } from './routes/admin.store.analytics'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
+import { Route as LocaleUHandleRouteImport } from './routes/$locale.u.$handle'
+import { Route as LocaleTournamentIdRouteImport } from './routes/$locale.tournament.$id'
+import { Route as LocaleSessionSlugRouteImport } from './routes/$locale.session.$slug'
+import { Route as LocaleClubSlugRouteImport } from './routes/$locale.club.$slug'
 import { Route as AdminStorePreviewIndexRouteImport } from './routes/admin.store.preview.index'
 import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
 import { Route as SessionsSessionIdDmParticipantUserIdRouteImport } from './routes/sessions_.$sessionId.dm.$participantUserId'
@@ -916,6 +920,26 @@ const AdminInviteTokenRoute = AdminInviteTokenRouteImport.update({
   path: '/invite/$token',
   getParentRoute: () => AdminRoute,
 } as any)
+const LocaleUHandleRoute = LocaleUHandleRouteImport.update({
+  id: '/u/$handle',
+  path: '/u/$handle',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const LocaleTournamentIdRoute = LocaleTournamentIdRouteImport.update({
+  id: '/tournament/$id',
+  path: '/tournament/$id',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const LocaleSessionSlugRoute = LocaleSessionSlugRouteImport.update({
+  id: '/session/$slug',
+  path: '/session/$slug',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const LocaleClubSlugRoute = LocaleClubSlugRouteImport.update({
+  id: '/club/$slug',
+  path: '/club/$slug',
+  getParentRoute: () => LocaleRoute,
+} as any)
 const AdminStorePreviewIndexRoute = AdminStorePreviewIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -1148,6 +1172,10 @@ export interface FileRoutesByFullPath {
   '/$locale/': typeof LocaleIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
+  '/$locale/club/$slug': typeof LocaleClubSlugRoute
+  '/$locale/session/$slug': typeof LocaleSessionSlugRoute
+  '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
+  '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
@@ -1313,6 +1341,10 @@ export interface FileRoutesByTo {
   '/': typeof TabsIndexRoute
   '/admin': typeof AdminIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
+  '/$locale/club/$slug': typeof LocaleClubSlugRoute
+  '/$locale/session/$slug': typeof LocaleSessionSlugRoute
+  '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
+  '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
@@ -1481,6 +1513,10 @@ export interface FileRoutesById {
   '/_tabs/': typeof TabsIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
+  '/$locale/club/$slug': typeof LocaleClubSlugRoute
+  '/$locale/session/$slug': typeof LocaleSessionSlugRoute
+  '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
+  '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
@@ -1650,6 +1686,10 @@ export interface FileRouteTypes {
     | '/$locale/'
     | '/admin/'
     | '/tournaments/'
+    | '/$locale/club/$slug'
+    | '/$locale/session/$slug'
+    | '/$locale/tournament/$id'
+    | '/$locale/u/$handle'
     | '/admin/invite/$token'
     | '/admin/store/analytics'
     | '/admin/store/audit'
@@ -1815,6 +1855,10 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/tournaments'
+    | '/$locale/club/$slug'
+    | '/$locale/session/$slug'
+    | '/$locale/tournament/$id'
+    | '/$locale/u/$handle'
     | '/admin/invite/$token'
     | '/admin/store/analytics'
     | '/admin/store/audit'
@@ -1982,6 +2026,10 @@ export interface FileRouteTypes {
     | '/_tabs/'
     | '/admin/'
     | '/tournaments/'
+    | '/$locale/club/$slug'
+    | '/$locale/session/$slug'
+    | '/$locale/tournament/$id'
+    | '/$locale/u/$handle'
     | '/admin/invite/$token'
     | '/admin/store/analytics'
     | '/admin/store/audit'
@@ -3144,6 +3192,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminInviteTokenRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/$locale/u/$handle': {
+      id: '/$locale/u/$handle'
+      path: '/u/$handle'
+      fullPath: '/$locale/u/$handle'
+      preLoaderRoute: typeof LocaleUHandleRouteImport
+      parentRoute: typeof LocaleRoute
+    }
+    '/$locale/tournament/$id': {
+      id: '/$locale/tournament/$id'
+      path: '/tournament/$id'
+      fullPath: '/$locale/tournament/$id'
+      preLoaderRoute: typeof LocaleTournamentIdRouteImport
+      parentRoute: typeof LocaleRoute
+    }
+    '/$locale/session/$slug': {
+      id: '/$locale/session/$slug'
+      path: '/session/$slug'
+      fullPath: '/$locale/session/$slug'
+      preLoaderRoute: typeof LocaleSessionSlugRouteImport
+      parentRoute: typeof LocaleRoute
+    }
+    '/$locale/club/$slug': {
+      id: '/$locale/club/$slug'
+      path: '/club/$slug'
+      fullPath: '/$locale/club/$slug'
+      preLoaderRoute: typeof LocaleClubSlugRouteImport
+      parentRoute: typeof LocaleRoute
+    }
     '/admin/store/preview/': {
       id: '/admin/store/preview/'
       path: '/'
@@ -3297,11 +3373,19 @@ declare module '@tanstack/react-router' {
 interface LocaleRouteChildren {
   LocaleSportCityRoute: typeof LocaleSportCityRoute
   LocaleIndexRoute: typeof LocaleIndexRoute
+  LocaleClubSlugRoute: typeof LocaleClubSlugRoute
+  LocaleSessionSlugRoute: typeof LocaleSessionSlugRoute
+  LocaleTournamentIdRoute: typeof LocaleTournamentIdRoute
+  LocaleUHandleRoute: typeof LocaleUHandleRoute
 }
 
 const LocaleRouteChildren: LocaleRouteChildren = {
   LocaleSportCityRoute: LocaleSportCityRoute,
   LocaleIndexRoute: LocaleIndexRoute,
+  LocaleClubSlugRoute: LocaleClubSlugRoute,
+  LocaleSessionSlugRoute: LocaleSessionSlugRoute,
+  LocaleTournamentIdRoute: LocaleTournamentIdRoute,
+  LocaleUHandleRoute: LocaleUHandleRoute,
 }
 
 const LocaleRouteWithChildren =
