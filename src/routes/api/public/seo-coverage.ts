@@ -2,40 +2,95 @@
  * Aggregated SEO coverage report for ILWIR public pages.
  *
  * GET /api/public/seo-coverage
- *   -> { ok, count, results: [{ path, url, ok, errors, validatedTypes, hasInternalLinks }] }
+ *   -> { ok, count, passing, results: [{ kind, path, url, ok, errors,
+ *        validatedTypes, hasInternalLinks }] }
  *
- * Crawls a curated list of high-value public routes, validates JSON-LD
- * (SportsClub / SportsEvent / Person / BreadcrumbList / FAQPage) and
- * confirms each page ships an InternalLinkGraph block.
+ * Crawls a curated list of high-value static routes AND a sampling of
+ * dynamic detail routes (clubs, tournaments, sessions, athletes)
+ * discovered from the database. Validates JSON-LD (SportsClub /
+ * SportsEvent / Person / BreadcrumbList / FAQPage) and confirms each
+ * page ships an InternalLinkGraph block.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { validateHtmlJsonLd } from "@/lib/seo-jsonld-validate";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const ORIGIN = "https://ilwirsports.app";
 
-const ROUTES: string[] = [
-  "/",
-  "/sports-malaysia",
-  "/futsal-kuala-lumpur",
-  "/badminton-petaling-jaya",
-  "/padel-subang",
-  "/pickleball-shah-alam",
-  "/padel-mont-kiara",
-  "/blog",
-  "/blog/sports-community-malaysia",
-  "/blog/women-sports-malaysia",
-  "/blog/sports-near-me-malaysia",
+type Kind = "static" | "city" | "club" | "tournament" | "session" | "athlete";
+
+const STATIC_ROUTES: { kind: Kind; path: string }[] = [
+  { kind: "static", path: "/" },
+  { kind: "static", path: "/sports-malaysia" },
+  { kind: "static", path: "/blog" },
+  { kind: "static", path: "/blog/sports-community-malaysia" },
+  { kind: "static", path: "/blog/women-sports-malaysia" },
+  { kind: "static", path: "/blog/sports-near-me-malaysia" },
+  { kind: "city", path: "/futsal-kuala-lumpur" },
+  { kind: "city", path: "/badminton-petaling-jaya" },
+  { kind: "city", path: "/padel-subang" },
+  { kind: "city", path: "/pickleball-shah-alam" },
+  { kind: "city", path: "/padel-mont-kiara" },
 ];
 
-async function checkOne(path: string) {
-  const url = `${ORIGIN}${path}`;
+const PER_KIND_LIMIT = 5;
+
+async function discoverDynamic(): Promise<{ kind: Kind; path: string }[]> {
+  const out: { kind: Kind; path: string }[] = [];
+  try {
+    const [clubs, tournaments, sessions, profiles] = await Promise.all([
+      supabaseAdmin
+        .from("clubs")
+        .select("slug")
+        .eq("is_public", true)
+        .not("slug", "is", null)
+        .limit(PER_KIND_LIMIT),
+      supabaseAdmin
+        .from("tournaments")
+        .select("id")
+        .eq("is_public", true)
+        .limit(PER_KIND_LIMIT),
+      supabaseAdmin
+        .from("sessions")
+        .select("slug")
+        .eq("visibility", "public")
+        .not("slug", "is", null)
+        .order("start_at", { ascending: false })
+        .limit(PER_KIND_LIMIT),
+      supabaseAdmin
+        .from("profiles")
+        .select("username")
+        .eq("is_public", true)
+        .not("username", "is", null)
+        .limit(PER_KIND_LIMIT),
+    ]);
+    (clubs.data ?? []).forEach((r) =>
+      out.push({ kind: "club", path: `/club/${r.slug}` }),
+    );
+    (tournaments.data ?? []).forEach((r) =>
+      out.push({ kind: "tournament", path: `/tournament/${r.id}` }),
+    );
+    (sessions.data ?? []).forEach((r) =>
+      out.push({ kind: "session", path: `/session/${r.slug}` }),
+    );
+    (profiles.data ?? []).forEach((r) =>
+      out.push({ kind: "athlete", path: `/u/${r.username}` }),
+    );
+  } catch {
+    /* swallow — discovery is best-effort */
+  }
+  return out;
+}
+
+async function checkOne(entry: { kind: Kind; path: string }) {
+  const url = `${ORIGIN}${entry.path}`;
   try {
     const res = await fetch(url, {
       headers: { "User-Agent": "ILWIR-SEO-Coverage/1.0" },
     });
     if (!res.ok) {
       return {
-        path,
+        ...entry,
         url,
         ok: false,
         errors: [{ type: "HTTP", missing: [`status-${res.status}`] }],
@@ -45,9 +100,9 @@ async function checkOne(path: string) {
     }
     const html = await res.text();
     const jsonLd = validateHtmlJsonLd(html);
-    const hasInternalLinks = /Explore the network|InternalLinkGraph/i.test(html);
+    const hasInternalLinks = /Explore the network|Connected on ILWIR/i.test(html);
     return {
-      path,
+      ...entry,
       url,
       ok: jsonLd.ok && hasInternalLinks,
       errors: [
@@ -61,7 +116,7 @@ async function checkOne(path: string) {
     };
   } catch (e) {
     return {
-      path,
+      ...entry,
       url,
       ok: false,
       errors: [{ type: "FETCH", missing: ["network"], detail: String(e) }],
@@ -75,11 +130,12 @@ export const Route = createFileRoute("/api/public/seo-coverage")({
   server: {
     handlers: {
       GET: async () => {
-        const results = await Promise.all(ROUTES.map(checkOne));
-        const ok = results.every((r) => r.ok);
+        const dynamic = await discoverDynamic();
+        const all = [...STATIC_ROUTES, ...dynamic];
+        const results = await Promise.all(all.map(checkOne));
         const passing = results.filter((r) => r.ok).length;
         return Response.json(
-          { ok, count: results.length, passing, results },
+          { ok: passing === results.length, count: results.length, passing, results },
           {
             headers: {
               "Cache-Control": "public, max-age=120",
