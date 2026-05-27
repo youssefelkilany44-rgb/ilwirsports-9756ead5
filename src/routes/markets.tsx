@@ -20,10 +20,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   COUNTRIES,
   ALL_LOCALES,
+  DEFAULT_LOCALE,
   localesForCountry,
   type Locale,
 } from "@/lib/locales";
@@ -33,6 +34,8 @@ import {
   localizedCityName,
 } from "@/lib/seo-i18n";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
+import { useDebounce } from "@/hooks/use-debounce";
+import { track } from "@/lib/analytics";
 
 const TITLE = "Global Markets — ILWIR Sports worldwide";
 const DESCRIPTION =
@@ -46,36 +49,56 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/markets")({
   validateSearch: zodValidator(searchSchema),
-  head: () => ({
-    meta: [
+  // Surface the "any filter active?" flag to head() so we can emit
+  // noindex on filtered variants. Canonical always points at the
+  // unfiltered hub, so crawlers consolidate signals there.
+  loaderDeps: ({ search }) => ({
+    hasFilters: Boolean(search.q || search.sport || search.city),
+  }),
+  loader: ({ deps }) => ({ hasFilters: deps.hasFilters }),
+  head: ({ loaderData }) => {
+    const hasFilters = Boolean(loaderData?.hasFilters);
+    const meta: Array<Record<string, string>> = [
       { title: TITLE },
       { name: "description", content: DESCRIPTION },
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESCRIPTION },
+      // og:url always reflects the canonical, unfiltered hub.
       { property: "og:url", content: `${APP_ORIGIN}/markets` },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-    ],
-    links: [{ rel: "canonical", href: `${APP_ORIGIN}/markets` }],
-    scripts: [
-      {
-        type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "CollectionPage",
-          name: TITLE,
-          description: DESCRIPTION,
-          url: `${APP_ORIGIN}/markets`,
-          isPartOf: { "@type": "WebSite", name: APP_BRAND, url: APP_ORIGIN },
-          hasPart: COUNTRIES.map((c) => ({
-            "@type": "Place",
-            name: c.name,
-            address: { "@type": "PostalAddress", addressCountry: c.country },
-          })),
-        }),
-      },
-    ],
-  }),
+    ];
+    if (hasFilters) {
+      // Filtered views are personalization, not separate documents —
+      // crawlers should ignore q/sport/city permutations and only
+      // index the canonical hub.
+      meta.push({ name: "robots", content: "noindex,follow" });
+    }
+    return {
+      meta,
+      // Canonical is always the unfiltered URL — never includes
+      // search params — so PageRank consolidates on /markets.
+      links: [{ rel: "canonical", href: `${APP_ORIGIN}/markets` }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            name: TITLE,
+            description: DESCRIPTION,
+            url: `${APP_ORIGIN}/markets`,
+            isPartOf: { "@type": "WebSite", name: APP_BRAND, url: APP_ORIGIN },
+            hasPart: COUNTRIES.map((c) => ({
+              "@type": "Place",
+              name: c.name,
+              address: { "@type": "PostalAddress", addressCountry: c.country },
+            })),
+          }),
+        },
+      ],
+    };
+  },
   component: MarketsPage,
 });
 
@@ -92,17 +115,65 @@ function MarketsPage() {
   const { q, sport, city } = Route.useSearch();
   const navigate = useNavigate({ from: "/markets" });
   const [draft, setDraft] = useState(q);
+  // Debounce the free-text input so we sync the URL ~300ms after the
+  // user stops typing — no submit button required and we don't push a
+  // history entry on every keystroke.
+  const debouncedDraft = useDebounce(draft.trim(), 300);
+  const lastSyncedQ = useRef(q);
+
+  // Keep the local draft in sync if the URL changes externally (back
+  // button, locale switcher, deep link).
+  useEffect(() => {
+    if (q !== lastSyncedQ.current) {
+      setDraft(q);
+      lastSyncedQ.current = q;
+    }
+  }, [q]);
+
+  // Push the debounced search term into the URL + analytics.
+  useEffect(() => {
+    if (debouncedDraft === q) return;
+    lastSyncedQ.current = debouncedDraft;
+    navigate({
+      search: (prev: { q?: string; sport?: string; city?: string }) => ({
+        q: debouncedDraft,
+        sport: prev.sport ?? "",
+        city: prev.city ?? "",
+      }),
+      replace: true,
+    });
+    if (debouncedDraft.length > 0) {
+      track("markets_filter_applied", { field: "q", value: debouncedDraft });
+    } else {
+      track("markets_filter_cleared", { field: "q" });
+    }
+  }, [debouncedDraft, q, navigate]);
+
+  // Localized labels for the sport/city dropdowns. Slugs remain the
+  // URL-synced source of truth — only the option text is translated.
+  const sportOptions = useMemo(
+    () =>
+      ALL_SPORTS.map((slug) => ({
+        slug,
+        label: localizedSportName(slug, DEFAULT_LOCALE.lang),
+      })).sort((a, b) => a.label.localeCompare(b.label)),
+    [],
+  );
+  const cityOptions = useMemo(
+    () =>
+      ALL_CITIES.map((slug) => ({
+        slug,
+        label: localizedCityName(slug, DEFAULT_LOCALE.lang),
+      })).sort((a, b) => a.label.localeCompare(b.label)),
+    [],
+  );
 
   // Filter the country list down based on the live URL state.
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return COUNTRIES.map((c) => {
-      const sports = c.sports.filter((s) =>
-        sport ? s === sport : true,
-      );
-      const cities = c.cities.filter((ci) =>
-        city ? ci === city : true,
-      );
+      const sports = c.sports.filter((s) => (sport ? s === sport : true));
+      const cities = c.cities.filter((ci) => (city ? ci === city : true));
       if (sport && sports.length === 0) return null;
       if (city && cities.length === 0) return null;
       if (needle) {
@@ -113,13 +184,31 @@ function MarketsPage() {
     }).filter(Boolean) as Array<typeof COUNTRIES[number]>;
   }, [q, sport, city]);
 
-  function applyQuery(next: { q?: string; sport?: string; city?: string }) {
+  function setFilter(field: "sport" | "city", value: string) {
     navigate({
       search: (prev: { q?: string; sport?: string; city?: string }) => ({
-        q: next.q ?? prev.q ?? "",
-        sport: next.sport ?? prev.sport ?? "",
-        city: next.city ?? prev.city ?? "",
+        q: prev.q ?? "",
+        sport: prev.sport ?? "",
+        city: prev.city ?? "",
+        [field]: value,
       }),
+      replace: true,
+    });
+    if (value) {
+      track("markets_filter_applied", { field, value });
+    } else {
+      track("markets_filter_cleared", { field });
+    }
+  }
+
+  function resetFilters() {
+    setDraft("");
+    lastSyncedQ.current = "";
+    navigate({ search: () => ({ q: "", sport: "", city: "" }) });
+    track("markets_filter_reset", {
+      had_q: Boolean(q),
+      had_sport: Boolean(sport),
+      had_city: Boolean(city),
     });
   }
 
@@ -150,11 +239,8 @@ function MarketsPage() {
         aria-label="Search markets"
         className="mb-8 rounded-2xl border border-mist/10 bg-card/30 p-4"
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            applyQuery({ q: draft });
-          }}
+        <div
+          role="search"
           className="grid grid-cols-1 gap-3 sm:grid-cols-4"
         >
           <label className="sm:col-span-2">
@@ -166,6 +252,7 @@ function MarketsPage() {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Country, sport or city…"
+              aria-label="Search markets"
               className="w-full rounded-lg border border-mist/20 bg-background/50 px-3 py-2 text-sm text-pearl placeholder:text-mist/50 focus:border-gold focus:outline-none"
             />
           </label>
@@ -175,12 +262,12 @@ function MarketsPage() {
             </span>
             <select
               value={sport}
-              onChange={(e) => applyQuery({ sport: e.target.value })}
+              onChange={(e) => setFilter("sport", e.target.value)}
               className="w-full rounded-lg border border-mist/20 bg-background/50 px-3 py-2 text-sm text-pearl focus:border-gold focus:outline-none"
             >
               <option value="">All sports</option>
-              {ALL_SPORTS.map((s) => (
-                <option key={s} value={s}>{s}</option>
+              {sportOptions.map((s) => (
+                <option key={s.slug} value={s.slug}>{s.label}</option>
               ))}
             </select>
           </label>
@@ -190,16 +277,16 @@ function MarketsPage() {
             </span>
             <select
               value={city}
-              onChange={(e) => applyQuery({ city: e.target.value })}
+              onChange={(e) => setFilter("city", e.target.value)}
               className="w-full rounded-lg border border-mist/20 bg-background/50 px-3 py-2 text-sm text-pearl focus:border-gold focus:outline-none"
             >
               <option value="">All cities</option>
-              {ALL_CITIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
+              {cityOptions.map((c) => (
+                <option key={c.slug} value={c.slug}>{c.label}</option>
               ))}
             </select>
           </label>
-        </form>
+        </div>
 
         {(q || sport || city) && (
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-mist">
@@ -208,10 +295,7 @@ function MarketsPage() {
             </span>
             <button
               type="button"
-              onClick={() => {
-                setDraft("");
-                applyQuery({ q: "", sport: "", city: "" });
-              }}
+              onClick={resetFilters}
               className="rounded-full border border-gold/30 px-3 py-1 text-gold hover:bg-gold/10"
             >
               Reset filters
@@ -219,6 +303,7 @@ function MarketsPage() {
           </div>
         )}
       </section>
+
 
       {/* ---------- Locale switcher (preserves selection) ---------- */}
       <section
