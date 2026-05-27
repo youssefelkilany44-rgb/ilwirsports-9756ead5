@@ -8,6 +8,10 @@
  */
 
 import { APP_BRAND } from "@/lib/routes";
+import { InternalLinkGraph, buildGraphHubs, type GraphItem } from "@/components/seo/InternalLinkGraph";
+
+const slugify = (s: string) =>
+  s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
 export interface SportLandingProps {
   sport: string;
