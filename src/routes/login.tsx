@@ -269,6 +269,7 @@ function LoginPage() {
         emailRedirectTo: `${window.location.origin}/auth/callback`,
         data: {
           display_name: parsed.data.displayName,
+          username: parsed.data.username,
           // Persisted to profiles_private by the create_profile_private trigger.
           terms_accepted_at: acceptedAt,
           terms_version_accepted: CURRENT_TERMS_VERSION,
