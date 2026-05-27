@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
 const POSTS = [
@@ -84,15 +84,33 @@ export const Route = createFileRoute("/blog")({
         type: "application/ld+json",
         children: JSON.stringify({
           "@context": "https://schema.org",
-          "@type": "Blog",
-          name: `${APP_BRAND} Blog`,
-          url: `${APP_ORIGIN}/blog`,
-          blogPost: POSTS.map((p) => ({
-            "@type": "BlogPosting",
-            headline: p.title,
-            datePublished: p.date,
-            url: `${APP_ORIGIN}/blog/${p.slug}`,
-          })),
+          "@graph": [
+            {
+              "@type": "Blog",
+              "@id": `${APP_ORIGIN}/blog#blog`,
+              name: `${APP_BRAND} Blog`,
+              url: `${APP_ORIGIN}/blog`,
+              inLanguage: "en-MY",
+              publisher: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
+              blogPost: POSTS.map((p) => ({
+                "@type": "BlogPosting",
+                headline: p.title,
+                description: p.excerpt,
+                datePublished: p.date,
+                dateModified: p.date,
+                author: { "@type": "Organization", name: APP_BRAND },
+                url: `${APP_ORIGIN}/blog/${p.slug}`,
+                mainEntityOfPage: `${APP_ORIGIN}/blog/${p.slug}`,
+              })),
+            },
+            {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: "Home", item: APP_ORIGIN },
+                { "@type": "ListItem", position: 2, name: "Blog", item: `${APP_ORIGIN}/blog` },
+              ],
+            },
+          ],
         }),
       },
     ],
@@ -118,22 +136,26 @@ function BlogIndex() {
         <ul className="mt-12 space-y-4">
           {POSTS.map((p) => (
             <li key={p.slug}>
-              <a
-                href={`/blog/${p.slug}`}
+              <Link
+                to={`/blog/${p.slug}` as never}
+                preload="intent"
                 className="block rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md transition hover:bg-card/60"
               >
-                <p className="text-[10px] uppercase tracking-[0.3em] text-gold">
+                <time
+                  dateTime={p.date}
+                  className="text-[10px] uppercase tracking-[0.3em] text-gold"
+                >
                   {new Date(p.date).toLocaleDateString("en-MY", {
                     year: "numeric",
                     month: "short",
                     day: "numeric",
                   })}
-                </p>
+                </time>
                 <h2 className="mt-2 font-display text-xl font-bold text-pearl">
                   {p.title}
                 </h2>
                 <p className="mt-2 text-sm text-mist">{p.excerpt}</p>
-              </a>
+              </Link>
             </li>
           ))}
         </ul>
