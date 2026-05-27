@@ -11,11 +11,15 @@ import { Route } from "@/routes/markets";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { COUNTRIES } from "@/lib/locales";
 
-const head = (Route.options as any).head({
-  params: {},
-  loaderData: undefined,
-  match: {} as any,
-});
+function callHead(loaderData: { hasFilters: boolean } | undefined = { hasFilters: false }) {
+  return (Route.options as any).head({
+    params: {},
+    loaderData,
+    match: {} as any,
+  });
+}
+
+const head = callHead();
 
 describe("/markets head metadata", () => {
   it("has a canonical link on the production origin", () => {
