@@ -173,6 +173,21 @@ export function PublicSessionPreview({
             Browse ILWIR first
           </Link>
         </div>
+
+        <InternalLinkGraph
+          title="Connected on ILWIR"
+          hubs={buildGraphHubs(
+            data?.sportName
+              ? [
+                  {
+                    label: `All ${data.sportName} sessions`,
+                    href: `/discover?sport=${encodeURIComponent(data.sportName.toLowerCase())}`,
+                  },
+                  { label: `${data.sportName} in Malaysia`, href: "/sports-malaysia" },
+                ]
+              : [],
+          )}
+        />
       </div>
     </div>
   );
