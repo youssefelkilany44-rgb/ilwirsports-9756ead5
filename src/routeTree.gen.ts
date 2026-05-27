@@ -87,6 +87,7 @@ import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
+import { Route as AdminSeoScanRouteImport } from './routes/admin.seo-scan'
 import { Route as AdminRolesRouteImport } from './routes/admin.roles'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminQrRouteImport } from './routes/admin.qr'
@@ -141,6 +142,7 @@ import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
 import { Route as ApiPublicSeoJsonldCheckRouteImport } from './routes/api/public/seo-jsonld-check'
+import { Route as ApiPublicSeoCoverageRouteImport } from './routes/api/public/seo-coverage'
 import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.versions'
 import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
 import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
@@ -567,6 +569,11 @@ const AdminShippingRoute = AdminShippingRouteImport.update({
   path: '/shipping',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminSeoScanRoute = AdminSeoScanRouteImport.update({
+  id: '/seo-scan',
+  path: '/seo-scan',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminRolesRoute = AdminRolesRouteImport.update({
   id: '/roles',
   path: '/roles',
@@ -846,6 +853,11 @@ const ApiPublicSeoJsonldCheckRoute = ApiPublicSeoJsonldCheckRouteImport.update({
   path: '/api/public/seo-jsonld-check',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSeoCoverageRoute = ApiPublicSeoCoverageRouteImport.update({
+  id: '/api/public/seo-coverage',
+  path: '/api/public/seo-coverage',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminStoreVersionsRoute = AdminStoreVersionsRouteImport.update({
   id: '/versions',
   path: '/versions',
@@ -1071,6 +1083,7 @@ export interface FileRoutesByFullPath {
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/roles': typeof AdminRolesRoute
+  '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
@@ -1122,6 +1135,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -1231,6 +1245,7 @@ export interface FileRoutesByTo {
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/roles': typeof AdminRolesRoute
+  '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
@@ -1282,6 +1297,7 @@ export interface FileRoutesByTo {
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -1394,6 +1410,7 @@ export interface FileRoutesById {
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/roles': typeof AdminRolesRoute
+  '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
@@ -1446,6 +1463,7 @@ export interface FileRoutesById {
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -1559,6 +1577,7 @@ export interface FileRouteTypes {
     | '/admin/qr'
     | '/admin/reports'
     | '/admin/roles'
+    | '/admin/seo-scan'
     | '/admin/shipping'
     | '/admin/sponsors'
     | '/admin/store'
@@ -1610,6 +1629,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/seo-coverage'
     | '/api/public/seo-jsonld-check'
     | '/clubs/$clubId/room'
     | '/lovable/email/suppression'
@@ -1719,6 +1739,7 @@ export interface FileRouteTypes {
     | '/admin/qr'
     | '/admin/reports'
     | '/admin/roles'
+    | '/admin/seo-scan'
     | '/admin/shipping'
     | '/admin/sponsors'
     | '/admin/store'
@@ -1770,6 +1791,7 @@ export interface FileRouteTypes {
     | '/admin/store/homepage'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/seo-coverage'
     | '/api/public/seo-jsonld-check'
     | '/clubs/$clubId/room'
     | '/lovable/email/suppression'
@@ -1881,6 +1903,7 @@ export interface FileRouteTypes {
     | '/admin/qr'
     | '/admin/reports'
     | '/admin/roles'
+    | '/admin/seo-scan'
     | '/admin/shipping'
     | '/admin/sponsors'
     | '/admin/store'
@@ -1933,6 +1956,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/seo-coverage'
     | '/api/public/seo-jsonld-check'
     | '/clubs_/$clubId/room'
     | '/lovable/email/suppression'
@@ -2039,6 +2063,7 @@ export interface RootRouteChildren {
   UHandleRoute: typeof UHandleRoute
   VerifyTierRoute: typeof VerifyTierRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
+  ApiPublicSeoCoverageRoute: typeof ApiPublicSeoCoverageRoute
   ApiPublicSeoJsonldCheckRoute: typeof ApiPublicSeoJsonldCheckRoute
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
@@ -2615,6 +2640,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminShippingRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/seo-scan': {
+      id: '/admin/seo-scan'
+      path: '/seo-scan'
+      fullPath: '/admin/seo-scan'
+      preLoaderRoute: typeof AdminSeoScanRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/roles': {
       id: '/admin/roles'
       path: '/roles'
@@ -2993,6 +3025,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSeoJsonldCheckRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/seo-coverage': {
+      id: '/api/public/seo-coverage'
+      path: '/api/public/seo-coverage'
+      fullPath: '/api/public/seo-coverage'
+      preLoaderRoute: typeof ApiPublicSeoCoverageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/store/versions': {
       id: '/admin/store/versions'
       path: '/versions'
@@ -3286,6 +3325,7 @@ interface AdminRouteChildren {
   AdminQrRoute: typeof AdminQrRoute
   AdminReportsRoute: typeof AdminReportsRoute
   AdminRolesRoute: typeof AdminRolesRoute
+  AdminSeoScanRoute: typeof AdminSeoScanRoute
   AdminShippingRoute: typeof AdminShippingRoute
   AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminStoreRoute: typeof AdminStoreRouteWithChildren
@@ -3316,6 +3356,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminQrRoute: AdminQrRoute,
   AdminReportsRoute: AdminReportsRoute,
   AdminRolesRoute: AdminRolesRoute,
+  AdminSeoScanRoute: AdminSeoScanRoute,
   AdminShippingRoute: AdminShippingRoute,
   AdminSponsorsRoute: AdminSponsorsRoute,
   AdminStoreRoute: AdminStoreRouteWithChildren,
@@ -3549,6 +3590,7 @@ const rootRouteChildren: RootRouteChildren = {
   UHandleRoute: UHandleRoute,
   VerifyTierRoute: VerifyTierRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
+  ApiPublicSeoCoverageRoute: ApiPublicSeoCoverageRoute,
   ApiPublicSeoJsonldCheckRoute: ApiPublicSeoJsonldCheckRoute,
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,

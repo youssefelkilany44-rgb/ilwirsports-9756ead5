@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { APP_BRAND } from "@/lib/routes";
 import { InstalledAppBanner } from "@/components/InstalledAppBanner";
+import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
 
 export type PublicSessionPreviewData = {
   title: string;
@@ -172,6 +173,21 @@ export function PublicSessionPreview({
             Browse ILWIR first
           </Link>
         </div>
+
+        <InternalLinkGraph
+          title="Connected on ILWIR"
+          hubs={buildGraphHubs(
+            data?.sportName
+              ? [
+                  {
+                    label: `All ${data.sportName} sessions`,
+                    href: `/discover?sport=${encodeURIComponent(data.sportName.toLowerCase())}`,
+                  },
+                  { label: `${data.sportName} in Malaysia`, href: "/sports-malaysia" },
+                ]
+              : [],
+          )}
+        />
       </div>
     </div>
   );
