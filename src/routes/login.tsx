@@ -94,7 +94,9 @@ function LoginPage() {
   // shared
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
   const [consents, setConsents] = useState<Consents>(EMPTY_CONSENTS);
 
   useEffect(() => {
@@ -233,7 +235,13 @@ function LoginPage() {
     if (!allAgreed(consents)) {
       return toast.error("Please accept all three agreements to continue.");
     }
-    const parsed = signUpSchema.safeParse({ email, password, displayName });
+    const parsed = signUpSchema.safeParse({
+      email,
+      password,
+      confirmPassword,
+      displayName,
+      username,
+    });
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     setBusy(true);
     const acceptedAt = new Date().toISOString();
