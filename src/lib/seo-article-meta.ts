@@ -1,5 +1,15 @@
 /**
- * Builds head() meta + Article JSON-LD for a blog post.
+ * Builds head() meta + Article/Breadcrumb JSON-LD for a blog post.
+ *
+ * Emits:
+ *  - canonical + og:url
+ *  - OpenGraph (article) — title, description, image, locale, site_name,
+ *    published_time, modified_time
+ *  - Twitter Card (summary_large_image) — title, description, image
+ *  - JSON-LD Article (with image, author, publisher, mainEntityOfPage,
+ *    datePublished, dateModified) + BreadcrumbList (Home → Blog → Post)
+ *
+ * Validated against Google Rich Results Test + schema.org validator.
  */
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
@@ -7,25 +17,55 @@ export interface SeoArticleInput {
   path: string;
   title: string;
   description: string;
-  datePublished: string; // ISO
+  datePublished: string; // ISO yyyy-mm-dd
+  dateModified?: string; // ISO; defaults to datePublished
   keywords: string;
+  /** Absolute or root-relative URL. Defaults to brand OG fallback. */
+  image?: string;
+  /** Short post title for breadcrumb (defaults to title). */
+  breadcrumbName?: string;
 }
+
+const DEFAULT_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
 
 export function buildSeoArticleHead(input: SeoArticleInput) {
   const url = `${APP_ORIGIN}${input.path}`;
+  const modified = input.dateModified ?? input.datePublished;
+  const image = input.image
+    ? input.image.startsWith("http")
+      ? input.image
+      : `${APP_ORIGIN}${input.image}`
+    : DEFAULT_OG_IMAGE;
+  const breadcrumbName = input.breadcrumbName ?? input.title;
+
   return {
     meta: [
       { title: input.title },
       { name: "description", content: input.description },
       { name: "keywords", content: input.keywords },
+      // OpenGraph
       { property: "og:title", content: input.title },
       { property: "og:description", content: input.description },
       { property: "og:url", content: url },
       { property: "og:type", content: "article" },
       { property: "og:locale", content: "en_MY" },
+      { property: "og:site_name", content: APP_BRAND },
+      { property: "og:image", content: image },
+      { property: "og:image:secure_url", content: image },
+      { property: "og:image:type", content: "image/jpeg" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: input.title },
       { property: "article:published_time", content: input.datePublished },
+      { property: "article:modified_time", content: modified },
+      { property: "article:author", content: APP_BRAND },
+      { property: "article:section", content: "Sports" },
+      // Twitter Card
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: input.title },
       { name: "twitter:description", content: input.description },
+      { name: "twitter:image", content: image },
+      { name: "twitter:image:alt", content: input.title },
     ],
     links: [{ rel: "canonical", href: url }],
     scripts: [
@@ -33,17 +73,57 @@ export function buildSeoArticleHead(input: SeoArticleInput) {
         type: "application/ld+json",
         children: JSON.stringify({
           "@context": "https://schema.org",
-          "@type": "Article",
-          headline: input.title,
-          description: input.description,
-          datePublished: input.datePublished,
-          author: { "@type": "Organization", name: APP_BRAND },
-          publisher: {
-            "@type": "Organization",
-            name: APP_BRAND,
-            url: APP_ORIGIN,
-          },
-          mainEntityOfPage: { "@type": "WebPage", "@id": url },
+          "@graph": [
+            {
+              "@type": "Article",
+              "@id": `${url}#article`,
+              headline: input.title,
+              description: input.description,
+              image: [image],
+              datePublished: input.datePublished,
+              dateModified: modified,
+              inLanguage: "en-MY",
+              keywords: input.keywords,
+              author: {
+                "@type": "Organization",
+                name: APP_BRAND,
+                url: APP_ORIGIN,
+              },
+              publisher: {
+                "@type": "Organization",
+                name: APP_BRAND,
+                url: APP_ORIGIN,
+                logo: {
+                  "@type": "ImageObject",
+                  url: `${APP_ORIGIN}/og-default.jpg?v=3`,
+                },
+              },
+              mainEntityOfPage: { "@type": "WebPage", "@id": url },
+            },
+            {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                {
+                  "@type": "ListItem",
+                  position: 1,
+                  name: "Home",
+                  item: APP_ORIGIN,
+                },
+                {
+                  "@type": "ListItem",
+                  position: 2,
+                  name: "Blog",
+                  item: `${APP_ORIGIN}/blog`,
+                },
+                {
+                  "@type": "ListItem",
+                  position: 3,
+                  name: breadcrumbName,
+                  item: url,
+                },
+              ],
+            },
+          ],
         }),
       },
     ],
