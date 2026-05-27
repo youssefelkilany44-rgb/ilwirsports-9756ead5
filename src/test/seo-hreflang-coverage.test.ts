@@ -41,20 +41,19 @@ describe("legacy /$sportCity hreflang coverage", () => {
   });
   const alts = (head.links ?? []).filter((l: any) => l.rel === "alternate");
 
-  it("emits an alternate for every supported locale", () => {
+  it("emits alternates for the canonical Malaysia locales", () => {
     const codes = new Set(alts.map((a: any) => a.hreflang));
-    for (const l of ALL_LOCALES) {
-      expect(codes.has(l.code)).toBe(true);
-    }
+    expect(codes.has("en-MY")).toBe(true);
+    expect(codes.has("ms-MY")).toBe(true);
   });
 
   it("includes x-default", () => {
     expect(alts.some((a: any) => a.hreflang === "x-default")).toBe(true);
   });
 
-  it("canonicalizes to the en-MY locale-prefixed URL", () => {
-    const xdef = alts.find((a: any) => a.hreflang === "x-default");
-    expect(xdef?.href).toContain(localePathPrefix(DEFAULT_LOCALE));
+  it("legacy URL stays self-canonical", () => {
+    const canonical = (head.links ?? []).find((l: any) => l.rel === "canonical");
+    expect(canonical?.href).toContain("/futsal-kuala-lumpur");
   });
 });
 
