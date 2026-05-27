@@ -60,23 +60,33 @@ const POSTS = [
   },
 ];
 
+const BLOG_TITLE = "Blog — Sports in Malaysia | ILWIR";
+const BLOG_DESC =
+  "Guides, court reviews and host playbooks for futsal, badminton, padel and pickleball across Malaysia.";
+const BLOG_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
+
 export const Route = createFileRoute("/blog")({
   head: () => ({
     meta: [
-      { title: "Blog — Sports in Malaysia | ILWIR" },
-      {
-        name: "description",
-        content:
-          "Guides, court reviews and host playbooks for futsal, badminton, padel and pickleball across Malaysia.",
-      },
-      { property: "og:title", content: "Blog — Sports in Malaysia | ILWIR" },
-      {
-        property: "og:description",
-        content:
-          "Guides, court reviews and host playbooks for futsal, badminton, padel and pickleball across Malaysia.",
-      },
+      { title: BLOG_TITLE },
+      { name: "description", content: BLOG_DESC },
+      // OpenGraph
+      { property: "og:title", content: BLOG_TITLE },
+      { property: "og:description", content: BLOG_DESC },
       { property: "og:url", content: `${APP_ORIGIN}/blog` },
       { property: "og:type", content: "website" },
+      { property: "og:site_name", content: APP_BRAND },
+      { property: "og:locale", content: "en_MY" },
+      { property: "og:image", content: BLOG_OG_IMAGE },
+      { property: "og:image:secure_url", content: BLOG_OG_IMAGE },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: BLOG_TITLE },
+      // Twitter
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: BLOG_TITLE },
+      { name: "twitter:description", content: BLOG_DESC },
+      { name: "twitter:image", content: BLOG_OG_IMAGE },
     ],
     links: [{ rel: "canonical", href: `${APP_ORIGIN}/blog` }],
     scripts: [
@@ -90,17 +100,45 @@ export const Route = createFileRoute("/blog")({
               "@id": `${APP_ORIGIN}/blog#blog`,
               name: `${APP_BRAND} Blog`,
               url: `${APP_ORIGIN}/blog`,
+              description: BLOG_DESC,
               inLanguage: "en-MY",
-              publisher: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
+              publisher: {
+                "@type": "Organization",
+                name: APP_BRAND,
+                url: APP_ORIGIN,
+                logo: {
+                  "@type": "ImageObject",
+                  url: BLOG_OG_IMAGE,
+                },
+              },
               blogPost: POSTS.map((p) => ({
                 "@type": "BlogPosting",
+                "@id": `${APP_ORIGIN}/blog/${p.slug}#article`,
                 headline: p.title,
                 description: p.excerpt,
                 datePublished: p.date,
                 dateModified: p.date,
-                author: { "@type": "Organization", name: APP_BRAND },
+                image: [BLOG_OG_IMAGE],
+                inLanguage: "en-MY",
+                author: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
+                publisher: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
                 url: `${APP_ORIGIN}/blog/${p.slug}`,
                 mainEntityOfPage: `${APP_ORIGIN}/blog/${p.slug}`,
+              })),
+            },
+            {
+              // ItemList mirrors blogPost order — stays consistent if the
+              // index is ever paginated (each page emits its slice plus
+              // rel=prev/next links below).
+              "@type": "ItemList",
+              "@id": `${APP_ORIGIN}/blog#itemlist`,
+              itemListOrder: "https://schema.org/ItemListOrderDescending",
+              numberOfItems: POSTS.length,
+              itemListElement: POSTS.map((p, i) => ({
+                "@type": "ListItem",
+                position: i + 1,
+                url: `${APP_ORIGIN}/blog/${p.slug}`,
+                name: p.title,
               })),
             },
             {
