@@ -119,8 +119,7 @@ function BlogIndex() {
           {POSTS.map((p) => (
             <li key={p.slug}>
               <Link
-                to="/blog/$slug"
-                params={{ slug: p.slug }}
+                to={`/blog/${p.slug}` as string}
                 preload="intent"
                 className="block rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md transition hover:bg-card/60"
               >
