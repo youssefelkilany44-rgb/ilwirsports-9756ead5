@@ -115,7 +115,7 @@ function MarketsPage() {
 
   function applyQuery(next: { q?: string; sport?: string; city?: string }) {
     navigate({
-      search: (prev) => ({
+      search: (prev: { q?: string; sport?: string; city?: string }) => ({
         q: next.q ?? prev.q ?? "",
         sport: next.sport ?? prev.sport ?? "",
         city: next.city ?? prev.city ?? "",
