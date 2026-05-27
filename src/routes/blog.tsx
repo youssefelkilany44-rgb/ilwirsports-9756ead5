@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
 const POSTS = [
@@ -118,22 +118,27 @@ function BlogIndex() {
         <ul className="mt-12 space-y-4">
           {POSTS.map((p) => (
             <li key={p.slug}>
-              <a
-                href={`/blog/${p.slug}`}
+              <Link
+                to="/blog/$slug"
+                params={{ slug: p.slug }}
+                preload="intent"
                 className="block rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md transition hover:bg-card/60"
               >
-                <p className="text-[10px] uppercase tracking-[0.3em] text-gold">
+                <time
+                  dateTime={p.date}
+                  className="text-[10px] uppercase tracking-[0.3em] text-gold"
+                >
                   {new Date(p.date).toLocaleDateString("en-MY", {
                     year: "numeric",
                     month: "short",
                     day: "numeric",
                   })}
-                </p>
+                </time>
                 <h2 className="mt-2 font-display text-xl font-bold text-pearl">
                   {p.title}
                 </h2>
                 <p className="mt-2 text-sm text-mist">{p.excerpt}</p>
-              </a>
+              </Link>
             </li>
           ))}
         </ul>
