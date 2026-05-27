@@ -134,6 +134,32 @@ export function SportLanding(props: SportLandingProps) {
           </div>
         </section>
 
+        <InternalLinkGraph
+          title={`Explore ${sport.toLowerCase()} across the network`}
+          sessions={cities.slice(0, 5).map((c): GraphItem => ({
+            href: `/discover?city=${slugify(c)}&sport=${slugify(sport)}`,
+            label: `${sport} sessions in ${c}`,
+          }))}
+          clubs={cities.slice(0, 5).map((c): GraphItem => ({
+            href: `/${slugify(sport)}-${slugify(c)}`,
+            label: `${sport} clubs in ${c}`,
+          }))}
+          tournaments={[
+            { href: "/tournaments", label: `All ${sport.toLowerCase()} tournaments` },
+            { href: `/discover?sport=${slugify(sport)}`, label: `Open ${sport.toLowerCase()} brackets` },
+          ]}
+          athletes={[
+            { href: "/discover", label: `Hosts playing ${sport.toLowerCase()}` },
+            { href: "/blog/sports-community-malaysia", label: "Community spotlights" },
+          ]}
+          hubs={buildGraphHubs([
+            { label: `${sport} in Malaysia`, href: `/${slugify(sport)}-malaysia` },
+            { label: "All sports in Malaysia", href: "/sports-malaysia" },
+            { label: "Women's sports", href: "/blog/women-sports-malaysia" },
+            { label: "Sports near me", href: "/blog/sports-near-me-malaysia" },
+          ])}
+        />
+
         <section className="mt-14 rounded-3xl border border-gold/30 bg-card/40 p-6 text-center backdrop-blur-md">
           <h2 className="font-display text-2xl font-bold">
             Ready to play {sport.toLowerCase()} this week?
