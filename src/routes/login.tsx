@@ -200,8 +200,8 @@ function LoginPage() {
     setResending(true);
     const { error } = await supabase.auth.resend({
       type: "signup",
+      email: parsed.data,
       options: { emailRedirectTo: `${authOrigin()}/auth/callback` },
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
     });
     setResending(false);
     if (error) return toast.error(error.message);
