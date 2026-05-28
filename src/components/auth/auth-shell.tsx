@@ -116,7 +116,7 @@ export function AuthShell({
           initial={{ scale: 0.88, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          className="h-36 w-36 shrink-0 rounded-3xl object-contain drop-shadow-[0_16px_36px_oklch(0.04_0.02_160/0.7)] drop-shadow-[0_0_26px_oklch(0.78_0.14_82/0.16)] sm:h-44 sm:w-44 md:h-52 md:w-52"
+          className="h-44 w-44 shrink-0 rounded-3xl object-contain drop-shadow-[0_16px_36px_oklch(0.04_0.02_160/0.7)] drop-shadow-[0_0_28px_oklch(0.78_0.14_82/0.16)] sm:h-52 sm:w-52 md:h-60 md:w-60"
         />
         <p className={`mt-4 sm:mt-5 ${AUTH_TOKENS.eyebrow}`}>{eyebrow}</p>
         <h1 className="mt-2.5 text-center font-display text-[26px] font-bold leading-[1.05] text-pearl sm:text-[30px]">
