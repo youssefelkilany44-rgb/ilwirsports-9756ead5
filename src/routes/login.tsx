@@ -259,8 +259,8 @@ function LoginPage() {
     const { data, error } = await supabase.auth.signUp({
       email: parsed.data.email,
       password: parsed.data.password,
+      options: {
         emailRedirectTo: `${authOrigin()}/auth/callback`,
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
         data: {
           display_name: parsed.data.displayName,
           username: parsed.data.username,
