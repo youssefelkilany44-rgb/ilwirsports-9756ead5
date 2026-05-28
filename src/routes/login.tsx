@@ -24,6 +24,7 @@ import {
   CURRENT_TERMS_VERSION,
 } from "@/lib/legal-versions";
 import { track } from "@/lib/analytics";
+import { authOrigin } from "@/lib/auth-origin";
 import {
   AuthShell,
   AuthField,
@@ -200,7 +201,7 @@ function LoginPage() {
     const { error } = await supabase.auth.resend({
       type: "signup",
       email: parsed.data,
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: { emailRedirectTo: `${authOrigin()}/auth/callback` },
     });
     setResending(false);
     if (error) return toast.error(error.message);
@@ -259,7 +260,7 @@ function LoginPage() {
       email: parsed.data.email,
       password: parsed.data.password,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        emailRedirectTo: `${authOrigin()}/auth/callback`,
         data: {
           display_name: parsed.data.displayName,
           username: parsed.data.username,

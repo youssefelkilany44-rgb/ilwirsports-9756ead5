@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { authOrigin } from "@/lib/auth-origin";
 
 // Client-side rate limit. Backend rate limiting isn't available on this
 // stack — these are best-effort guards stored per-email in localStorage so
@@ -66,7 +67,7 @@ export async function resendVerificationEmail(email: string): Promise<ResendResu
   const { error } = await supabase.auth.resend({
     type: "signup",
     email,
-    options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    options: { emailRedirectTo: `${authOrigin()}/auth/callback` },
   });
   if (error) return { ok: false, reason: "error", message: error.message };
   const now = Date.now();

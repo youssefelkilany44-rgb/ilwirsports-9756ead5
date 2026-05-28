@@ -18,7 +18,7 @@ import ilwirLogo from "@/assets/ilwir-sports-logo.png";
  * --------------------------------------------------------- */
 export const AUTH_TOKENS = {
   card:
-    "relative w-full overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-[0_30px_80px_-30px_oklch(0.05_0.02_160/0.9)] backdrop-blur-md",
+    "relative w-full overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-[0_30px_80px_-30px_oklch(0.05_0.02_160/0.9)] backdrop-blur-md sm:p-7",
   /** Premium input: emerald rest, gold focus. */
   field:
     "w-full rounded-2xl border border-white/10 bg-black/30 py-3 pr-4 text-sm text-pearl placeholder:text-mist transition-[border,box-shadow,background] duration-200 focus:border-gold focus:bg-black/40 focus:outline-none focus:ring-2 focus:ring-[oklch(0.78_0.14_82/0.30)]",
@@ -98,7 +98,7 @@ export function AuthShell({
           "--gold-soft": "oklch(0.86 0.08 84)",
         } as React.CSSProperties
       }
-      className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-onyx px-5 py-7 sm:py-10"
+      className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-onyx px-5 py-8 sm:py-12"
     >
       <AuthBackground />
 
@@ -106,24 +106,24 @@ export function AuthShell({
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-10 flex w-full max-w-sm flex-col items-center"
+        className="relative z-10 flex w-full max-w-sm flex-col items-center sm:max-w-md lg:max-w-lg"
       >
         <motion.img
           src={ilwirLogo}
           alt="ILWIR Sports"
-          width={256}
-          height={256}
+          width={320}
+          height={320}
           initial={{ scale: 0.88, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          className="h-44 w-44 shrink-0 rounded-3xl object-contain drop-shadow-[0_16px_36px_oklch(0.04_0.02_160/0.7)] drop-shadow-[0_0_28px_oklch(0.78_0.14_82/0.16)] sm:h-52 sm:w-52 md:h-60 md:w-60"
+          className="h-40 w-40 shrink-0 rounded-3xl object-contain drop-shadow-[0_16px_36px_oklch(0.04_0.02_160/0.7)] drop-shadow-[0_0_28px_oklch(0.78_0.14_82/0.16)] sm:h-56 sm:w-56 md:h-64 md:w-64 lg:h-72 lg:w-72"
         />
-        <p className={`mt-4 sm:mt-5 ${AUTH_TOKENS.eyebrow}`}>{eyebrow}</p>
-        <h1 className="mt-2.5 text-center font-display text-[26px] font-bold leading-[1.05] text-pearl sm:text-[30px]">
+        <p className={`mt-4 sm:mt-6 ${AUTH_TOKENS.eyebrow}`}>{eyebrow}</p>
+        <h1 className="mt-2.5 text-center font-display text-[26px] font-bold leading-[1.05] text-pearl sm:text-[32px] lg:text-[38px]">
           {title}
         </h1>
         {subtitle && (
-          <p className="mt-2 max-w-[300px] text-center text-[12.5px] leading-relaxed text-mist">
+          <p className="mt-2.5 max-w-[300px] text-center text-[12.5px] leading-relaxed text-mist sm:max-w-[360px] sm:text-[13.5px]">
             {subtitle}
           </p>
         )}
@@ -132,10 +132,11 @@ export function AuthShell({
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-          className={`mt-7 ${AUTH_TOKENS.card}`}
+          className={`mt-7 sm:mt-8 ${AUTH_TOKENS.card}`}
         >
           {children}
         </motion.div>
+
 
         {footer && <div className="mt-6 w-full text-center">{footer}</div>}
 

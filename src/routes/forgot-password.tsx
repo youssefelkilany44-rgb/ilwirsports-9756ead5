@@ -4,6 +4,7 @@ import { Loader2, MailCheck, ShieldAlert, RefreshCw, Clock, Mail } from "lucide-
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { forgotSchema } from "@/lib/validators/auth";
+import { authOrigin } from "@/lib/auth-origin";
 import {
   getCooldownSeconds,
   RESEND_COOLDOWN_SECONDS,
@@ -68,7 +69,7 @@ function ForgotPage() {
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     setBusy(true);
     const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: `${authOrigin()}/reset-password`,
     });
     setBusy(false);
     if (error) return toast.error(error.message);
