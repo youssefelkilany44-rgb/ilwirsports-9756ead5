@@ -53,8 +53,10 @@ function ResetPage() {
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
-
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    let cancelled = false;
+
     const checkVerification = (session: { user: { email?: string | null; email_confirmed_at?: string | null } } | null) => {
       if (!session?.user) return;
       if (!session.user.email_confirmed_at) {
@@ -64,19 +66,58 @@ function ResetPage() {
       }
     };
 
+    // Recovery links can fail before we ever get a session: Supabase appends
+    // the error to the URL hash (e.g. #error=access_denied&error_code=otp_expired).
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const query = new URLSearchParams(window.location.search);
+    const urlError = hash.get("error_description") || hash.get("error") || query.get("error_description") || query.get("error");
+    if (urlError) {
+      setStatus("invalid");
+      return;
+    }
+
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (cancelled) return;
       if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") {
-        setReady(true);
+        setStatus("ready");
         checkVerification(session);
       }
     });
-    supabase.auth.getSession().then(({ data }) => {
+
+    (async () => {
+      // PKCE recovery links arrive as ?code=... and must be exchanged.
+      const code = query.get("code");
+      if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (cancelled) return;
+        if (error) {
+          setStatus("invalid");
+          return;
+        }
+      }
+
+      const { data } = await supabase.auth.getSession();
+      if (cancelled) return;
       if (data.session) {
-        setReady(true);
+        setStatus("ready");
         checkVerification(data.session);
       }
-    });
-    return () => sub.subscription.unsubscribe();
+    })();
+
+    // Implicit-flow tokens (#access_token=...) are processed asynchronously by
+    // the Supabase client. If no recovery session materialises shortly, treat
+    // the link as invalid/expired instead of spinning forever.
+    const timeout = setTimeout(() => {
+      if (cancelled) return;
+      setStatus((s) => (s === "checking" ? "invalid" : s));
+    }, 6000);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+      sub.subscription.unsubscribe();
+    };
+  }, []);
   }, []);
 
   useEffect(() => {
