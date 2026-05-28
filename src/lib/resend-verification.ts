@@ -66,7 +66,7 @@ export async function resendVerificationEmail(email: string): Promise<ResendResu
   const { error } = await supabase.auth.resend({
     type: "signup",
     email,
-    options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    options: { emailRedirectTo: `${authOrigin()}/auth/callback` },
   });
   if (error) return { ok: false, reason: "error", message: error.message };
   const now = Date.now();
