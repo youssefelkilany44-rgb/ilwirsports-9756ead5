@@ -84,7 +84,22 @@ export function AuthShell({
   backHref?: string;
 }) {
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-onyx px-5 py-6 sm:py-10">
+    <div
+      data-auth-shell
+      style={
+        {
+          /* Pin the cinematic dark palette so the pre-login auth screens keep
+           * correct logo/text contrast even when the global theme is set to
+           * day (.light) mode. Auth is intentionally always-dark. */
+          "--onyx": "oklch(0.13 0 0)",
+          "--pearl": "oklch(0.97 0.005 90)",
+          "--mist": "oklch(0.72 0.005 90)",
+          "--gold": "oklch(0.78 0.12 82)",
+          "--gold-soft": "oklch(0.86 0.08 84)",
+        } as React.CSSProperties
+      }
+      className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-onyx px-5 py-7 sm:py-10"
+    >
       <AuthBackground />
 
       <motion.div
@@ -101,9 +116,9 @@ export function AuthShell({
           initial={{ scale: 0.88, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          className="h-44 w-44 rounded-3xl object-contain drop-shadow-[0_24px_50px_oklch(0.05_0.02_160/0.8)] sm:h-52 sm:w-52 md:h-60 md:w-60"
+          className="h-44 w-44 shrink-0 rounded-3xl object-contain drop-shadow-[0_16px_36px_oklch(0.04_0.02_160/0.7)] drop-shadow-[0_0_28px_oklch(0.78_0.14_82/0.16)] sm:h-52 sm:w-52 md:h-60 md:w-60"
         />
-        <p className={`mt-4 sm:mt-6 ${AUTH_TOKENS.eyebrow}`}>{eyebrow}</p>
+        <p className={`mt-4 sm:mt-5 ${AUTH_TOKENS.eyebrow}`}>{eyebrow}</p>
         <h1 className="mt-2.5 text-center font-display text-[26px] font-bold leading-[1.05] text-pearl sm:text-[30px]">
           {title}
         </h1>
