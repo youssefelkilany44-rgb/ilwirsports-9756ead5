@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { authOrigin } from "@/lib/auth-origin";
 
 // Client-side rate limit. Backend rate limiting isn't available on this
 // stack — these are best-effort guards stored per-email in localStorage so
