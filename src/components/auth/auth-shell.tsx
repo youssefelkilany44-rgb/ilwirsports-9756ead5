@@ -84,7 +84,7 @@ export function AuthShell({
   backHref?: string;
 }) {
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-onyx px-5 py-10">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-onyx px-5 py-6 sm:py-10">
       <AuthBackground />
 
       <motion.div
@@ -96,15 +96,15 @@ export function AuthShell({
         <motion.img
           src={ilwirLogo}
           alt="ILWIR Sports"
-          width={160}
-          height={160}
+          width={256}
+          height={256}
           initial={{ scale: 0.88, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          className="h-36 w-36 rounded-3xl object-contain drop-shadow-[0_20px_40px_oklch(0.78_0.14_82/0.25)] sm:h-40 sm:w-40"
+          className="h-44 w-44 rounded-3xl object-contain drop-shadow-[0_24px_50px_oklch(0.05_0.02_160/0.8)] sm:h-52 sm:w-52 md:h-60 md:w-60"
         />
-        <p className={`mt-5 ${AUTH_TOKENS.eyebrow}`}>{eyebrow}</p>
-        <h1 className="mt-3 text-center font-display text-[28px] font-bold leading-[1.05] text-pearl">
+        <p className={`mt-4 sm:mt-6 ${AUTH_TOKENS.eyebrow}`}>{eyebrow}</p>
+        <h1 className="mt-2.5 text-center font-display text-[26px] font-bold leading-[1.05] text-pearl sm:text-[30px]">
           {title}
         </h1>
         {subtitle && (
