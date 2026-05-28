@@ -18,7 +18,7 @@ import ilwirLogo from "@/assets/ilwir-sports-logo.png";
  * --------------------------------------------------------- */
 export const AUTH_TOKENS = {
   card:
-    "relative w-full overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-[0_30px_80px_-30px_oklch(0.05_0.02_160/0.9)] backdrop-blur-md",
+    "relative w-full overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-[0_30px_80px_-30px_oklch(0.05_0.02_160/0.9)] backdrop-blur-md sm:p-7",
   /** Premium input: emerald rest, gold focus. */
   field:
     "w-full rounded-2xl border border-white/10 bg-black/30 py-3 pr-4 text-sm text-pearl placeholder:text-mist transition-[border,box-shadow,background] duration-200 focus:border-gold focus:bg-black/40 focus:outline-none focus:ring-2 focus:ring-[oklch(0.78_0.14_82/0.30)]",
