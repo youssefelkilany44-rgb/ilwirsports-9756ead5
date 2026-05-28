@@ -118,7 +118,6 @@ function ResetPage() {
       sub.subscription.unsubscribe();
     };
   }, []);
-  }, []);
 
   useEffect(() => {
     if (cooldown <= 0) {
