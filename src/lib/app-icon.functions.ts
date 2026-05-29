@@ -43,15 +43,20 @@ export const publishAppIcon = createServerFn({ method: "POST" })
       return { ok: false, error: "Forbidden: admin role required." };
     }
 
-    // 2. Resolve owner/repo (input > generated build-time discovery)
-    const owner = data.owner ?? REPO_OWNER ?? "";
-    const repo = data.repo ?? REPO_NAME ?? "";
-    const branch = data.branch ?? "main";
+    // 2. Resolve owner/repo. Precedence:
+    //    explicit input  >  generated repo-info (CI build)  >  GITHUB_REPOSITORY env
+    const envRepo = process.env.GITHUB_REPOSITORY ?? "";
+    const [envOwner, envName] = envRepo.includes("/")
+      ? envRepo.split("/", 2)
+      : ["", ""];
+    const owner = data.owner ?? REPO_OWNER ?? envOwner ?? "";
+    const repo = data.repo ?? REPO_NAME ?? envName ?? "";
+    const branch = data.branch ?? process.env.GITHUB_REF_NAME ?? "main";
     if (!owner || !repo) {
       return {
         ok: false,
         error:
-          "Repository not detected. Deploy via GitHub Actions to populate repo-info, or pass {owner, repo} explicitly.",
+          "Repository not detected. Deploy via GitHub Actions to populate repo-info, set GITHUB_REPOSITORY, or pass {owner, repo} explicitly.",
       };
     }
 
