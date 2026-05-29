@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Sparkles, Save, Loader2 } from "lucide-react";
@@ -151,7 +153,7 @@ function Row({
 }: {
   label: string;
   hint?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <div className="grid gap-2 sm:grid-cols-[200px_1fr] sm:items-center sm:gap-6">

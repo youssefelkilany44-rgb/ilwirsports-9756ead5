@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Upload, Loader2, CheckCircle2, ImageIcon, Smartphone, Globe } from "lucide-react";
@@ -231,7 +233,7 @@ function PreviewFrame({
 }: {
   title: string;
   icon: typeof ImageIcon;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <div className="rounded-2xl border border-emerald-500/15 bg-[#04100c] p-4">
