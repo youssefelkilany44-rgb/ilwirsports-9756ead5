@@ -46,11 +46,12 @@ for entry in "${PATTERNS[@]}"; do
   LABEL="${entry%%|*}"
   REGEX="${entry##*|}"
 
-  # Use rg if present, else grep -r
+  # Use rg if present, else grep -r. Exclude the audit script itself (it
+  # defines the very patterns we scan for).
   if command -v rg >/dev/null 2>&1; then
-    RAW="$(cd "$ROOT" && rg -n --no-heading -e "$REGEX" "${TARGETS[@]}" 2>/dev/null || true)"
+    RAW="$(cd "$ROOT" && rg -n --no-heading -g '!scripts/audit-hardcoded-refs.sh' -e "$REGEX" "${TARGETS[@]}" 2>/dev/null || true)"
   else
-    RAW="$(cd "$ROOT" && grep -RnE "$REGEX" "${TARGETS[@]}" 2>/dev/null || true)"
+    RAW="$(cd "$ROOT" && grep -RnE --exclude='audit-hardcoded-refs.sh' "$REGEX" "${TARGETS[@]}" 2>/dev/null || true)"
   fi
 
   # Filter allowlist
