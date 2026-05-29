@@ -413,6 +413,15 @@ function LoginPage() {
         </motion.div>
       </AnimatePresence>
 
+      <div className="mt-4">
+        <TurnstileWidget
+          action={tab === "signup" ? "auth_signup" : "auth_signin"}
+          onToken={setCaptchaToken}
+          onExpire={() => setCaptchaToken(null)}
+        />
+      </div>
+
+
       <div className="my-4 flex items-center gap-3">
         <span className="h-px flex-1 bg-white/10" />
         <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">or</span>
