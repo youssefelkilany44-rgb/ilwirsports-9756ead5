@@ -2,7 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getAdminAnalytics, getRecentActivity, type AdminActivityItem } from "@/lib/admin.functions";
-import { withAuthFallback } from "@/lib/query-client";
+import { withLoggedAuthFallback } from "@/lib/auth-fallback-log";
+import { ActivityTimeline } from "@/components/admin/ActivityTimeline";
+import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import {
   Users,
   Building2,
