@@ -24,6 +24,10 @@ jobs:
   android:
     if: ${{ github.event_name == 'push' || inputs.build_android }}
     runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+      GRADLE_OPTS: -Xmx6g -Dorg.gradle.jvmargs=-Xmx6g
+
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
