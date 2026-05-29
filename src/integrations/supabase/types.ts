@@ -4156,6 +4156,42 @@ export type Database = {
         }
         Relationships: []
       }
+      storage_cleanup_audit: {
+        Row: {
+          bucket: string
+          candidate_at: string
+          delete_error: string | null
+          deleted_at: string | null
+          id: string
+          path: string
+          purge_after: string
+          reason: string
+          source_table: string | null
+        }
+        Insert: {
+          bucket: string
+          candidate_at?: string
+          delete_error?: string | null
+          deleted_at?: string | null
+          id?: string
+          path: string
+          purge_after?: string
+          reason: string
+          source_table?: string | null
+        }
+        Update: {
+          bucket?: string
+          candidate_at?: string
+          delete_error?: string | null
+          deleted_at?: string | null
+          id?: string
+          path?: string
+          purge_after?: string
+          reason?: string
+          source_table?: string | null
+        }
+        Relationships: []
+      }
       store_audit_log: {
         Row: {
           action: string
@@ -5649,6 +5685,26 @@ export type Database = {
         Returns: string
       }
       soft_delete_album: { Args: { _album_id: string }; Returns: undefined }
+      storage_collect_orphans: {
+        Args: never
+        Returns: {
+          bucket: string
+          path: string
+          reason: string
+        }[]
+      }
+      storage_due_for_purge: {
+        Args: { _limit?: number }
+        Returns: {
+          bucket: string
+          id: string
+          path: string
+        }[]
+      }
+      storage_mark_purged: {
+        Args: { _error?: string; _id: string }
+        Returns: undefined
+      }
       suggest_mvp_candidates: {
         Args: { _session_id: string }
         Returns: {
