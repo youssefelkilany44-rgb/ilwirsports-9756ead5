@@ -34,11 +34,14 @@ function money(c: number) {
 
 function AdminDashboard() {
   const fn = useServerFn(getAdminAnalytics);
-  const { data, isLoading, error } = useQuery({ queryKey: ["admin-analytics"], queryFn: () => fn() });
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["admin-analytics"],
+    queryFn: withAuthFallback(() => fn()),
+  });
   const activityFn = useServerFn(getRecentActivity);
   const { data: activity, isLoading: activityLoading } = useQuery({
     queryKey: ["admin-activity"],
-    queryFn: () => activityFn(),
+    queryFn: withAuthFallback<AdminActivityItem[]>(() => activityFn(), []),
     refetchInterval: 30_000,
   });
 
