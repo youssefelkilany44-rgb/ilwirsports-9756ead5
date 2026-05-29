@@ -1,8 +1,8 @@
 name: Regenerate Capacitor Assets & Build Native Binaries
 
-# Triggers:
-#   - Manually from the Actions tab (workflow_dispatch)
-#   - Automatically when the source icon changes on main
+# Transfer-proof workflow: no repo, owner, branch, or workspace names hardcoded.
+# Driven by .nvmrc (Node version) and scripts/regen-app-icons.sh (everything else).
+
 on:
   workflow_dispatch:
     inputs:
@@ -18,7 +18,12 @@ on:
     branches: [main]
     paths:
       - "public/icon-1024.png"
-      - "scripts/regen-app-icons.sh"
+      - "scripts/**"
+      - ".github/workflows/regen-app-icons.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   android:
@@ -32,15 +37,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
       - uses: android-actions/setup-android@v3
-      - name: Make script executable
-        run: chmod +x scripts/regen-app-icons.sh
+      - name: Make scripts executable
+        run: chmod +x scripts/*.sh scripts/lib/*.sh
       - name: Regenerate assets + build APK
         run: ./scripts/regen-app-icons.sh --build-android
       - name: Upload APK
@@ -49,7 +54,7 @@ jobs:
           name: ilwir-android-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Upload regenerated assets
+      - name: Upload regenerated Android assets
         uses: actions/upload-artifact@v4
         with:
           name: capacitor-assets-android
@@ -67,10 +72,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
-      - name: Make script executable
-        run: chmod +x scripts/regen-app-icons.sh
+      - name: Make scripts executable
+        run: chmod +x scripts/*.sh scripts/lib/*.sh
       - name: Regenerate assets + archive iOS
         run: ./scripts/regen-app-icons.sh --build-ios
       - name: Upload iOS archive
@@ -79,7 +84,7 @@ jobs:
           name: ilwir-ios-archive
           path: ios/App/build/App.xcarchive
           if-no-files-found: error
-      - name: Upload regenerated assets
+      - name: Upload regenerated iOS assets
         uses: actions/upload-artifact@v4
         with:
           name: capacitor-assets-ios
