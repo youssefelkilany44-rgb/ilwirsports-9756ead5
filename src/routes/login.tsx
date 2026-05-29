@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { signInSchema, signUpSchema, emailSchema } from "@/lib/validators/auth";
 import {
@@ -31,6 +32,8 @@ import {
   AuthPrimaryButton,
   AUTH_TOKENS,
 } from "@/components/auth/auth-shell";
+import { TurnstileWidget } from "@/components/auth/turnstile-widget";
+import { verifyTurnstile } from "@/lib/turnstile.functions";
 
 type Consents = { terms: boolean; privacy: boolean; guidelines: boolean };
 const EMPTY_CONSENTS: Consents = { terms: false, privacy: false, guidelines: false };
