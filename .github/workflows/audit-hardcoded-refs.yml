@@ -1,0 +1,44 @@
+name: Audit hardcoded repo refs
+
+# Transfer-proof guard: scans workflows + scripts + package.json + capacitor
+# config for hardcoded repo/owner identifiers, forbidden secret usage, and
+# runner-absolute paths. Fails the build on any hit. Publishes the report
+# as a CI artifact.
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/**"
+      - "scripts/**"
+      - "package.json"
+      - "capacitor.config.ts"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make scripts executable
+        run: chmod +x scripts/*.sh scripts/lib/*.sh
+      - name: Run hardcoded-ref audit
+        id: audit
+        run: ./scripts/audit-hardcoded-refs.sh ${{ github.workspace }}/audit-report.md
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hardcoded-refs-audit-${{ github.run_id }}
+          path: ${{ github.workspace }}/audit-report.md
+          if-no-files-found: error
+          retention-days: 30
+      - name: Append report to step summary
+        if: always()
+        run: cat ${{ github.workspace }}/audit-report.md >> "$GITHUB_STEP_SUMMARY"
