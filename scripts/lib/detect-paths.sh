@@ -38,7 +38,9 @@ SOURCE_ICON="$ROOT/public/icon-1024.png"
 MANIFEST="$ROOT/public/manifest.webmanifest"
 export ANDROID_DIR IOS_DIR ASSETS_DIR SOURCE_ICON MANIFEST
 
-GIT_REMOTE="$(git -C "$ROOT" config --get remote.origin.url 2>/dev/null || echo "<no-remote>")"
+GIT_REMOTE_RAW="$(git -C "$ROOT" config --get remote.origin.url 2>/dev/null || echo "<no-remote>")"
+# Strip embedded credentials before logging (https://user:token@host/path -> https://host/path)
+GIT_REMOTE="$(echo "$GIT_REMOTE_RAW" | sed -E 's#(https?://)[^@]+@#\1#')"
 GIT_BRANCH="${GITHUB_REF_NAME:-$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "<no-branch>")}"
 export GIT_REMOTE GIT_BRANCH
 
