@@ -2,89 +2,66 @@
 # Regenerate Capacitor native icon + splash sets from public/icon-1024.png,
 # bump the favicon/manifest cache-buster, and (optionally) build native binaries.
 #
+# Transfer-proof: no hardcoded paths, workspace IDs, repo names, owners, or
+# branches. Everything is derived from the current git checkout.
+#
 # Usage:
-#   ./scripts/regen-app-icons.sh                  # regenerate assets only
+#   ./scripts/regen-app-icons.sh                  # regenerate Android assets only
 #   ./scripts/regen-app-icons.sh --build-android  # + assemble debug APK
 #   ./scripts/regen-app-icons.sh --build-ios      # + xcodebuild archive (macOS only)
 #   ./scripts/regen-app-icons.sh --build-all      # + both
-#
-# Requirements:
-#   - Node 20+, npm
-#   - Android: Android SDK + JDK 17 on PATH (ANDROID_HOME set)
-#   - iOS: macOS + Xcode + CocoaPods
-set -euo pipefail
 
-# Prevent JS heap exhaustion during Vite build + capacitor-assets generation.
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/lib/detect-paths.sh"
+
+# Memory limits for Vite + Gradle (inheritable by child processes)
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=8192}"
 export GRADLE_OPTS="${GRADLE_OPTS:--Xmx6g -Dorg.gradle.jvmargs=-Xmx6g}"
 
+BG_COLOR="#0A0A0A"
+MODE="${1:-}"
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-SOURCE_ICON="public/icon-1024.png"
-BG_COLOR="#0A0A0A"
-
-if [[ ! -f "$SOURCE_ICON" ]]; then
-  echo "✗ Missing $SOURCE_ICON — replace it with your new 1024×1024 app icon and rerun."
-  exit 1
-fi
-
-echo "▶ Installing deps"
+echo "▶ Installing dev deps + @capacitor/assets"
 npm install --no-audit --no-fund
-
-echo "▶ Ensuring @capacitor/assets is available"
 npm install --no-save -D @capacitor/assets@^3
 
-echo "▶ Building web bundle"
-npm run build
-
-echo "▶ Validating web build output"
-WEB_DIR="dist/client"
-if [[ ! -f "$WEB_DIR/index.html" ]]; then
-  echo "✗ $WEB_DIR/index.html missing — Capacitor sync cannot proceed."
-  echo "  (public/index.html is the native shell; ensure it exists and the build copied it.)"
-  ls -la "$WEB_DIR" || true
-  exit 1
-fi
-echo "  ↳ $WEB_DIR/index.html present"
+# Preflight: Node, deps, capacitor alignment, icon, manifest, web build
+"$SCRIPT_DIR/preflight.sh"
 
 echo "▶ Bumping favicon/manifest version (cache-buster)"
 NEW_VER="$(date +%s)"
-# Update ?v=... query in __root.tsx
 if [[ -f src/routes/__root.tsx ]]; then
   sed -i.bak -E "s#(favicon\.ico\?v=)[0-9]+#\1${NEW_VER}#g; s#(apple-touch-icon\.png\?v=)[0-9]+#\1${NEW_VER}#g; s#(icon-(192|512)\.png\?v=)[0-9]+#\1${NEW_VER}#g" src/routes/__root.tsx
   rm -f src/routes/__root.tsx.bak
 fi
-# Update manifest
-if [[ -f public/manifest.webmanifest ]]; then
-  sed -i.bak -E "s#(icon-(192|512)\.png\?v=)[0-9]+#\1${NEW_VER}#g" public/manifest.webmanifest
-  rm -f public/manifest.webmanifest.bak
+if [[ -f "$MANIFEST" ]]; then
+  sed -i.bak -E "s#(icon-(192|512)\.png\?v=)[0-9]+#\1${NEW_VER}#g" "$MANIFEST"
+  rm -f "$MANIFEST.bak"
 fi
-echo "  ↳ cache-buster set to v=${NEW_VER}"
+echo "  ↳ cache-buster v=${NEW_VER}"
 
-MODE="${1:-}"
+echo "▶ Writing public/version.json"
+"$SCRIPT_DIR/bump-version.sh"
 
 echo "▶ Staging assets/ directory for @capacitor/assets"
-ASSETS_DIR="$ROOT/assets"
 mkdir -p "$ASSETS_DIR"
-cp "$ROOT/$SOURCE_ICON" "$ASSETS_DIR/icon.png"
-cp "$ROOT/$SOURCE_ICON" "$ASSETS_DIR/icon-only.png"
-cp "$ROOT/$SOURCE_ICON" "$ASSETS_DIR/icon-foreground.png"
-cp "$ROOT/$SOURCE_ICON" "$ASSETS_DIR/splash.png"
-cp "$ROOT/$SOURCE_ICON" "$ASSETS_DIR/splash-dark.png"
+cp "$SOURCE_ICON" "$ASSETS_DIR/icon.png"
+cp "$SOURCE_ICON" "$ASSETS_DIR/icon-only.png"
+cp "$SOURCE_ICON" "$ASSETS_DIR/icon-foreground.png"
+cp "$SOURCE_ICON" "$ASSETS_DIR/splash.png"
+cp "$SOURCE_ICON" "$ASSETS_DIR/splash-dark.png"
 
+# ----- Android -----
 if [[ "$MODE" == "--build-android" || "$MODE" == "--build-all" || -z "$MODE" ]]; then
   echo "▶ Ensuring Android platform exists"
-  if [[ ! -d android ]]; then
+  if [[ ! -d "$ANDROID_DIR" ]]; then
     npx cap add android
   fi
-  [[ -d android ]] || {
-    echo "ERROR: Android platform was not created"
-    exit 1
-  }
+  [[ -d "$ANDROID_DIR" ]] || { echo "ERROR: Android platform was not created"; exit 1; }
 
-  echo "▶ Generating Capacitor icon + splash sets (Android)"
+  echo "▶ Generating Capacitor Android icon + splash sets"
   npx capacitor-assets generate \
     --android \
     --assetPath "$ASSETS_DIR" \
@@ -94,26 +71,22 @@ if [[ "$MODE" == "--build-android" || "$MODE" == "--build-all" || -z "$MODE" ]];
   echo "▶ Syncing Android"
   npx cap sync android
 
-  [[ -f android/app/src/main/assets/capacitor.config.json ]] || {
-    echo "ERROR: Capacitor Android assets not generated"
-    exit 1
-  }
+  [[ -f "$ANDROID_DIR/app/src/main/assets/capacitor.config.json" ]] \
+    || { echo "ERROR: Capacitor Android assets not generated"; exit 1; }
 fi
 
+# ----- iOS -----
 if [[ "$MODE" == "--build-ios" || "$MODE" == "--build-all" ]]; then
   if [[ "$(uname)" != "Darwin" ]]; then
-    echo "✗ iOS build requires macOS — skipping iOS platform setup."
+    echo "✗ iOS build requires macOS — skipping iOS setup."
   else
     echo "▶ Ensuring iOS platform exists"
-    if [[ ! -d ios ]]; then
+    if [[ ! -d "$IOS_DIR" ]]; then
       npx cap add ios
     fi
-    [[ -d ios ]] || {
-      echo "ERROR: iOS platform was not created"
-      exit 1
-    }
+    [[ -d "$IOS_DIR" ]] || { echo "ERROR: iOS platform was not created"; exit 1; }
 
-    echo "▶ Generating Capacitor icon + splash sets (iOS)"
+    echo "▶ Generating Capacitor iOS icon + splash sets"
     npx capacitor-assets generate \
       --ios \
       --assetPath "$ASSETS_DIR" \
@@ -123,28 +96,24 @@ if [[ "$MODE" == "--build-ios" || "$MODE" == "--build-all" ]]; then
     echo "▶ Syncing iOS"
     npx cap sync ios
 
-    [[ -f ios/App/App/capacitor.config.json ]] || {
-      echo "ERROR: Capacitor iOS assets not generated"
-      exit 1
-    }
+    [[ -f "$IOS_DIR/App/App/capacitor.config.json" ]] \
+      || { echo "ERROR: Capacitor iOS assets not generated"; exit 1; }
   fi
 fi
 
+# ----- Native builds -----
 if [[ "$MODE" == "--build-android" || "$MODE" == "--build-all" ]]; then
   echo "▶ Building Android debug APK"
-  ( cd android && ./gradlew assembleDebug )
+  ( cd "$ANDROID_DIR" && ./gradlew assembleDebug )
   echo "  ↳ APK: android/app/build/outputs/apk/debug/app-debug.apk"
 fi
 
-
 if [[ "$MODE" == "--build-ios" || "$MODE" == "--build-all" ]]; then
-  if [[ "$(uname)" != "Darwin" ]]; then
-    echo "✗ iOS build requires macOS — skipping."
-  else
+  if [[ "$(uname)" == "Darwin" ]]; then
     echo "▶ Archiving iOS app (unsigned)"
-    ( cd ios/App && xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -archivePath build/App.xcarchive archive CODE_SIGNING_ALLOWED=NO )
+    ( cd "$IOS_DIR/App" && xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -archivePath build/App.xcarchive archive CODE_SIGNING_ALLOWED=NO )
     echo "  ↳ Archive: ios/App/build/App.xcarchive"
   fi
 fi
 
-echo "✓ Done. Commit the updated native icon/splash assets + cache-buster."
+echo "✓ Done."
