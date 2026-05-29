@@ -34,6 +34,7 @@ import {
 } from "@/components/auth/auth-shell";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import { verifyTurnstile } from "@/lib/turnstile.functions";
+import { CompletionScene } from "@/components/ui/ilwir/CompletionScene";
 
 type Consents = { terms: boolean; privacy: boolean; guidelines: boolean };
 const EMPTY_CONSENTS: Consents = { terms: false, privacy: false, guidelines: false };
@@ -113,6 +114,7 @@ function LoginPage() {
   const [resending, setResending] = useState(false);
   const verifyCaptcha = useServerFn(verifyTurnstile);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [successScene, setSuccessScene] = useState<{ name: string } | null>(null);
 
   const [verification, setVerification] = useState<{
     state: VerificationState;
@@ -157,11 +159,14 @@ function LoginPage() {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
       if (session?.user?.email_confirmed_at) {
         setVerification({ state: "verified", email: session.user.email ?? "" });
-        navigate({ to: redirectTo as never });
+        const name =
+          (session.user.user_metadata?.display_name as string | undefined)?.split(" ")[0] ??
+          (session.user.email?.split("@")[0] ?? "champion");
+        setSuccessScene({ name });
       }
     });
     return () => sub.subscription.unsubscribe();
-  }, [navigate, redirectTo]);
+  }, []);
 
   useEffect(() => {
     if (!verification?.email) {
@@ -438,6 +443,19 @@ function LoginPage() {
         </svg>
         Continue with Google
       </button>
+
+      <CompletionScene
+        open={!!successScene}
+        tone="mixed"
+        eyebrow="Welcome to ILWIR Sports"
+        title={successScene ? `Let's go, ${successScene.name}.` : ""}
+        subtitle="Your elite journey starts now."
+        autoCloseMs={2200}
+        onDone={() => {
+          setSuccessScene(null);
+          navigate({ to: redirectTo as never });
+        }}
+      />
     </AuthShell>
   );
 }
