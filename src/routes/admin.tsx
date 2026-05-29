@@ -36,6 +36,11 @@ import {
   Plus,
   Activity,
   TrendingDown,
+  Sparkles,
+  Image as ImageIcon,
+  Smartphone,
+  BarChart3,
+
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin")({
@@ -111,6 +116,18 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/qr", label: "DuitNow QR", icon: QrCode },
     ],
   },
+  {
+    label: "App & Brand",
+    items: [
+      { to: "/admin/control-center", label: "Control Center", icon: Sparkles },
+      { to: "/admin/pwa", label: "Install & Update", icon: Smartphone },
+      { to: "/admin/branding", label: "App Identity", icon: ImageIcon },
+      { to: "/admin/splash", label: "Splash Screen", icon: Sparkles },
+      { to: "/admin/installs", label: "Install Analytics", icon: BarChart3 },
+      { to: "/admin/notifications", label: "Push Notifications", icon: Bell },
+    ],
+  },
+
 ];
 
 const QUICK_ACTIONS: { label: string; to: string; icon: any; shortcut?: string }[] = [
