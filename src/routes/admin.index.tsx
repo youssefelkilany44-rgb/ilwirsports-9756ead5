@@ -2,7 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getAdminAnalytics, getRecentActivity, type AdminActivityItem } from "@/lib/admin.functions";
-import { withAuthFallback } from "@/lib/query-client";
+import { withLoggedAuthFallback } from "@/lib/auth-fallback-log";
+import { ActivityTimeline } from "@/components/admin/ActivityTimeline";
+import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import {
   Users,
   Building2,
@@ -17,13 +19,37 @@ import {
   Megaphone,
   Receipt,
   Activity,
-  Store,
-  UserPlus,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/")({
-  component: AdminDashboard,
+  component: AdminDashboardRoute,
 });
+
+function AdminDashboardRoute() {
+  return (
+    <ReportingErrorBoundary
+      source="admin-dashboard"
+      fallback={({ error, reset }) => (
+        <div className="p-6">
+          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-6 text-rose-100">
+            <h2 className="font-display text-lg font-bold">Dashboard hit an error</h2>
+            <p className="mt-2 text-sm text-rose-200/80">
+              {error?.message || "Something unexpected happened while rendering the admin dashboard."}
+            </p>
+            <button
+              onClick={reset}
+              className="mt-4 rounded-md border border-rose-400/40 px-3 py-1.5 text-xs text-rose-50 hover:bg-rose-500/10"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+    >
+      <AdminDashboard />
+    </ReportingErrorBoundary>
+  );
+}
 
 function fmt(n: number) {
   return new Intl.NumberFormat("en-MY").format(n);
@@ -36,12 +62,16 @@ function AdminDashboard() {
   const fn = useServerFn(getAdminAnalytics);
   const { data, isLoading, error } = useQuery({
     queryKey: ["admin-analytics"],
-    queryFn: withAuthFallback(() => fn()),
+    queryFn: withLoggedAuthFallback("admin-analytics", () => fn(), null),
   });
   const activityFn = useServerFn(getRecentActivity);
   const { data: activity, isLoading: activityLoading } = useQuery({
     queryKey: ["admin-activity"],
-    queryFn: withAuthFallback<AdminActivityItem[]>(() => activityFn(), []),
+    queryFn: withLoggedAuthFallback<AdminActivityItem[]>(
+      "admin-activity",
+      () => activityFn(),
+      [],
+    ),
     refetchInterval: 30_000,
   });
 
@@ -181,7 +211,29 @@ function AdminDashboard() {
               View analytics <ArrowUpRight className="h-3 w-3" />
             </Link>
           </div>
-          <ActivityTimeline items={Array.isArray(activity) ? activity : []} loading={activityLoading} />
+          <ReportingErrorBoundary
+            source="admin-activity-timeline"
+            fallback={({ reset }) => (
+              <div className="mt-6 grid h-32 place-items-center rounded-xl border border-dashed border-rose-500/40 text-xs text-rose-200/70">
+                <div className="flex flex-col items-center gap-2">
+                  <Activity className="h-4 w-4" />
+                  Activity timeline failed to load.
+                  <button
+                    onClick={reset}
+                    className="rounded-md border border-rose-400/40 px-2 py-1 text-[11px] text-rose-100 hover:bg-rose-500/10"
+                  >
+                    Retry
+                  </button>
+                </div>
+              </div>
+            )}
+          >
+            <ActivityTimeline
+              items={Array.isArray(activity) ? activity : []}
+              loading={activityLoading}
+            />
+          </ReportingErrorBoundary>
+
 
         </div>
 
@@ -213,98 +265,4 @@ function AdminDashboard() {
   );
 }
 
-const KIND_ICON: Record<AdminActivityItem["kind"], any> = {
-  order: ShoppingBag,
-  payment: CreditCard,
-  report: Flag,
-  session: CalendarDays,
-  user: UserPlus,
-  store: Store,
-};
-
-const TONE_RING: Record<NonNullable<AdminActivityItem["tone"]>, string> = {
-  default: "bg-emerald-500/10 text-emerald-200 ring-emerald-400/20",
-  success: "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30",
-  warning: "bg-amber-500/10 text-amber-200 ring-amber-400/20",
-  danger: "bg-rose-500/10 text-rose-200 ring-rose-400/20",
-};
-
-function timeAgo(iso: string) {
-  const diff = Date.now() - new Date(iso).getTime();
-  const s = Math.max(0, Math.floor(diff / 1000));
-  if (s < 60) return `${s}s ago`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  const d = Math.floor(h / 24);
-  return `${d}d ago`;
-}
-
-function ActivityTimeline({
-  items,
-  loading,
-}: {
-  items: AdminActivityItem[];
-  loading: boolean;
-}) {
-  if (loading) {
-    return (
-      <div className="mt-6 space-y-2">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div
-            key={i}
-            className="h-12 animate-pulse rounded-xl border border-emerald-900/30 bg-emerald-500/[0.02]"
-          />
-        ))}
-      </div>
-    );
-  }
-  if (items.length === 0) {
-    return (
-      <div className="mt-6 grid h-32 place-items-center rounded-xl border border-dashed border-emerald-900/40 text-xs text-emerald-200/40">
-        <div className="flex flex-col items-center gap-2">
-          <Activity className="h-4 w-4" />
-          No recent activity yet.
-        </div>
-      </div>
-    );
-  }
-  return (
-    <ul className="mt-6 max-h-[28rem] divide-y divide-emerald-900/30 overflow-auto rounded-xl border border-emerald-900/40">
-      {items.map((it) => {
-        const Icon = KIND_ICON[it.kind] ?? Activity;
-        const tone = TONE_RING[it.tone ?? "default"];
-        const row = (
-          <div className="flex items-center gap-3 px-3 py-2.5 transition hover:bg-emerald-500/[0.04]">
-            <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ring-1 ${tone}`}>
-              <Icon className="h-4 w-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm text-emerald-50">{it.title}</p>
-              {it.detail && (
-                <p className="truncate text-[11px] text-emerald-200/50">{it.detail}</p>
-              )}
-            </div>
-            <span className="shrink-0 text-[10px] uppercase tracking-widest text-emerald-200/40">
-              {timeAgo(it.ts)}
-            </span>
-            {it.href && <ArrowUpRight className="h-3.5 w-3.5 text-emerald-300/60" />}
-          </div>
-        );
-        return (
-          <li key={it.id}>
-            {it.href ? (
-              <Link to={it.href as any} className="block">
-                {row}
-              </Link>
-            ) : (
-              row
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
