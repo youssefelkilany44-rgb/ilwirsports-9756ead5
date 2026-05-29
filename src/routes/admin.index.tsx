@@ -38,12 +38,16 @@ function AdminDashboard() {
   const fn = useServerFn(getAdminAnalytics);
   const { data, isLoading, error } = useQuery({
     queryKey: ["admin-analytics"],
-    queryFn: withAuthFallback(() => fn()),
+    queryFn: withLoggedAuthFallback("admin-analytics", () => fn(), null),
   });
   const activityFn = useServerFn(getRecentActivity);
   const { data: activity, isLoading: activityLoading } = useQuery({
     queryKey: ["admin-activity"],
-    queryFn: withAuthFallback<AdminActivityItem[]>(() => activityFn(), []),
+    queryFn: withLoggedAuthFallback<AdminActivityItem[]>(
+      "admin-activity",
+      () => activityFn(),
+      [],
+    ),
     refetchInterval: 30_000,
   });
 
