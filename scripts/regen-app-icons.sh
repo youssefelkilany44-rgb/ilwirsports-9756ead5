@@ -49,6 +49,7 @@ if [[ ! -f "$WEB_DIR/index.html" ]]; then
 fi
 echo "  ↳ $WEB_DIR/index.html present"
 
+echo "▶ Bumping favicon/manifest version (cache-buster)"
 NEW_VER="$(date +%s)"
 # Update ?v=... query in __root.tsx
 if [[ -f src/routes/__root.tsx ]]; then
