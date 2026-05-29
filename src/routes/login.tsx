@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { signInSchema, signUpSchema, emailSchema } from "@/lib/validators/auth";
 import {
@@ -31,6 +32,8 @@ import {
   AuthPrimaryButton,
   AUTH_TOKENS,
 } from "@/components/auth/auth-shell";
+import { TurnstileWidget } from "@/components/auth/turnstile-widget";
+import { verifyTurnstile } from "@/lib/turnstile.functions";
 
 type Consents = { terms: boolean; privacy: boolean; guidelines: boolean };
 const EMPTY_CONSENTS: Consents = { terms: false, privacy: false, guidelines: false };
@@ -108,6 +111,8 @@ function LoginPage() {
   const [tab, setTab] = useState<Tab>("signin");
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
+  const verifyCaptcha = useServerFn(verifyTurnstile);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   const [verification, setVerification] = useState<{
     state: VerificationState;
@@ -122,6 +127,25 @@ function LoginPage() {
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [consents, setConsents] = useState<Consents>(EMPTY_CONSENTS);
+
+  /**
+   * Verify the active Turnstile token via the server. Returns true on pass,
+   * false on fail (and shows a toast). The widget is "interaction-only",
+   * so users only see a challenge when Cloudflare decides one is needed.
+   */
+  const passCaptcha = async (action: string): Promise<boolean> => {
+    if (!captchaToken) {
+      toast.error("Please complete the human-verification challenge first.");
+      return false;
+    }
+    const res = await verifyCaptcha({ data: { token: captchaToken, action } });
+    if (!res.ok) {
+      setCaptchaToken(null);
+      toast.error("Human verification failed. Please try again.");
+      return false;
+    }
+    return true;
+  };
 
   useEffect(() => {
     if (search.redirect) {
@@ -171,6 +195,10 @@ function LoginPage() {
       return toast.error("Please accept all three agreements to continue.");
     }
     setBusy(true);
+    if (!(await passCaptcha("auth_oauth"))) {
+      setBusy(false);
+      return;
+    }
     track("signup.consent_accepted_oauth", {
       provider: "google",
       terms_version: CURRENT_TERMS_VERSION,
@@ -219,6 +247,10 @@ function LoginPage() {
     const parsed = signInSchema.safeParse({ email, password });
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     setBusy(true);
+    if (!(await passCaptcha("auth_signin"))) {
+      setBusy(false);
+      return;
+    }
     const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
     setBusy(false);
     if (error) {
@@ -251,6 +283,10 @@ function LoginPage() {
     });
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     setBusy(true);
+    if (!(await passCaptcha("auth_signup"))) {
+      setBusy(false);
+      return;
+    }
     const acceptedAt = new Date().toISOString();
     const tz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : null;
     const language = typeof navigator !== "undefined" ? navigator.language : null;
@@ -376,6 +412,15 @@ function LoginPage() {
           )}
         </motion.div>
       </AnimatePresence>
+
+      <div className="mt-4">
+        <TurnstileWidget
+          action={tab === "signup" ? "auth_signup" : "auth_signin"}
+          onToken={setCaptchaToken}
+          onExpire={() => setCaptchaToken(null)}
+        />
+      </div>
+
 
       <div className="my-4 flex items-center gap-3">
         <span className="h-px flex-1 bg-white/10" />
