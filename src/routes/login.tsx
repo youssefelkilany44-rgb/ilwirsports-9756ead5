@@ -195,6 +195,10 @@ function LoginPage() {
       return toast.error("Please accept all three agreements to continue.");
     }
     setBusy(true);
+    if (!(await passCaptcha("auth_oauth"))) {
+      setBusy(false);
+      return;
+    }
     track("signup.consent_accepted_oauth", {
       provider: "google",
       terms_version: CURRENT_TERMS_VERSION,
