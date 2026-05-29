@@ -30,3 +30,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Build-time generated repo identity (overwritten by CI on every build)
+src/generated/
