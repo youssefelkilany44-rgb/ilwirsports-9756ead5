@@ -114,6 +114,7 @@ function LoginPage() {
   const [resending, setResending] = useState(false);
   const verifyCaptcha = useServerFn(verifyTurnstile);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [successScene, setSuccessScene] = useState<{ name: string } | null>(null);
 
   const [verification, setVerification] = useState<{
     state: VerificationState;
