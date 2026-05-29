@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getAdminAnalytics, getRecentActivity, type AdminActivityItem } from "@/lib/admin.functions";
+import { withAuthFallback } from "@/lib/query-client";
 import {
   Users,
   Building2,
@@ -33,11 +34,14 @@ function money(c: number) {
 
 function AdminDashboard() {
   const fn = useServerFn(getAdminAnalytics);
-  const { data, isLoading, error } = useQuery({ queryKey: ["admin-analytics"], queryFn: () => fn() });
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["admin-analytics"],
+    queryFn: withAuthFallback(() => fn()),
+  });
   const activityFn = useServerFn(getRecentActivity);
   const { data: activity, isLoading: activityLoading } = useQuery({
     queryKey: ["admin-activity"],
-    queryFn: () => activityFn(),
+    queryFn: withAuthFallback<AdminActivityItem[]>(() => activityFn(), []),
     refetchInterval: 30_000,
   });
 
@@ -177,7 +181,7 @@ function AdminDashboard() {
               View analytics <ArrowUpRight className="h-3 w-3" />
             </Link>
           </div>
-          <ActivityTimeline items={activity ?? []} loading={activityLoading} />
+          <ActivityTimeline items={Array.isArray(activity) ? activity : []} loading={activityLoading} />
 
         </div>
 
