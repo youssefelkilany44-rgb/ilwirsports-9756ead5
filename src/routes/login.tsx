@@ -443,6 +443,19 @@ function LoginPage() {
         </svg>
         Continue with Google
       </button>
+
+      <CompletionScene
+        open={!!successScene}
+        tone="mixed"
+        eyebrow="Welcome to ILWIR Sports"
+        title={successScene ? `Let's go, ${successScene.name}.` : ""}
+        subtitle="Your elite journey starts now."
+        autoCloseMs={2200}
+        onDone={() => {
+          setSuccessScene(null);
+          navigate({ to: redirectTo as never });
+        }}
+      />
     </AuthShell>
   );
 }
