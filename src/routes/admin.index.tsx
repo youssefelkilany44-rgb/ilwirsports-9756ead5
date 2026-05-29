@@ -19,8 +19,6 @@ import {
   Megaphone,
   Receipt,
   Activity,
-  Store,
-  UserPlus,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/")({
