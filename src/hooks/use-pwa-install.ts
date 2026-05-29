@@ -16,10 +16,20 @@ export type BrowserKind =
 
 const LS_KEY = "ilwir.pwa.install.v1";
 const SESSION_KEY = "ilwir.pwa.session.count";
+const PAGE_VIEW_KEY = "ilwir.pwa.pageview.count";
 const ENGAGED_KEY = "ilwir.pwa.engaged";
+
+// Progressive cooldown ladder: 1st dismissal → 24h, 2nd → 3d, 3rd → 7d, 4th+ → 30d.
+const COOLDOWN_LADDER_MS = [
+  24 * 3600_000,
+  3 * 86400_000,
+  7 * 86400_000,
+  30 * 86400_000,
+];
 
 type Persist = {
   dismissedAt?: number;
+  dismissCount?: number;
   silenced?: boolean;
   installed?: boolean;
   shownCount?: number;
@@ -44,7 +54,6 @@ function writePersist(p: Persist) {
 export function detectPlatform(): Platform {
   if (typeof navigator === "undefined") return "other";
   const ua = navigator.userAgent || "";
-  // iOS iPad reports as Mac with touch
   const iOS =
     /iPhone|iPad|iPod/i.test(ua) ||
     (navigator.platform === "MacIntel" && (navigator as any).maxTouchPoints > 1);
@@ -61,7 +70,6 @@ export function detectBrowser(): BrowserKind {
   if (/Edg\//i.test(ua)) return "edge";
   if (/OPR\/|Opera/i.test(ua)) return "opera";
   if (/FxiOS|Firefox/i.test(ua)) return "firefox";
-  // Brave exposes navigator.brave
   if ((navigator as any).brave?.isBrave) return "brave";
   if (/CriOS|Chrome/i.test(ua) && !/Edg\//i.test(ua)) return "chrome";
   if (/Safari/i.test(ua) && /AppleWebKit/i.test(ua)) return "safari";
@@ -117,15 +125,15 @@ if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("ilwir:installed"));
   });
 
-  // bump session counter once per page-load
+  // bump session + page view counters once per page-load
   try {
-    const n = Number(sessionStorage.getItem(SESSION_KEY) || "0");
     if (!sessionStorage.getItem("ilwir.pwa.session.tagged")) {
       const total = Number(localStorage.getItem(SESSION_KEY) || "0") + 1;
       localStorage.setItem(SESSION_KEY, String(total));
       sessionStorage.setItem("ilwir.pwa.session.tagged", "1");
-      sessionStorage.setItem(SESSION_KEY, String(n + 1));
     }
+    const pv = Number(localStorage.getItem(PAGE_VIEW_KEY) || "0") + 1;
+    localStorage.setItem(PAGE_VIEW_KEY, String(pv));
   } catch {
     /* noop */
   }
@@ -151,6 +159,11 @@ type Config = {
   min_sessions: number;
   max_reminders: number;
   reminder_interval_hours: number;
+  delay_seconds: number;
+  min_page_views: number;
+  every_visit: boolean;
+  platform_filter: "all" | "mobile" | "ios" | "android";
+  aggressive_mode: boolean;
   title: string;
   subtitle: string;
 };
@@ -161,9 +174,29 @@ const DEFAULT_CFG: Config = {
   min_sessions: 2,
   max_reminders: 3,
   reminder_interval_hours: 24,
+  delay_seconds: 4,
+  min_page_views: 1,
+  every_visit: false,
+  platform_filter: "mobile",
+  aggressive_mode: false,
   title: "Install ILWIR SPORTS",
-  subtitle: "Faster, full-screen, real app experience.",
+  subtitle: "Experience the fastest, most immersive version of ILWIR SPORTS.",
 };
+
+function platformAllowed(filter: Config["platform_filter"], platform: Platform): boolean {
+  switch (filter) {
+    case "all":
+      return true;
+    case "mobile":
+      return platform === "ios" || platform === "android";
+    case "ios":
+      return platform === "ios";
+    case "android":
+      return platform === "android";
+    default:
+      return true;
+  }
+}
 
 export function usePwaInstall() {
   const platform = detectPlatform();
@@ -185,17 +218,16 @@ export function usePwaInstall() {
       const { data } = await supabase
         .from("pwa_install_config")
         .select(
-          "enabled,cooldown_days,min_sessions,max_reminders,reminder_interval_hours,title,subtitle",
+          "enabled,cooldown_days,min_sessions,max_reminders,reminder_interval_hours,delay_seconds,min_page_views,every_visit,platform_filter,aggressive_mode,title,subtitle",
         )
         .maybeSingle();
-      return { ...DEFAULT_CFG, ...(data ?? {}) };
+      return { ...DEFAULT_CFG, ...((data ?? {}) as Partial<Config>) };
     },
     staleTime: 60_000,
   });
 
   const config = cfg ?? DEFAULT_CFG;
 
-  // Pull server-backed install status (cross-device sync)
   useEffect(() => {
     let cancel = false;
     (async () => {
@@ -223,7 +255,6 @@ export function usePwaInstall() {
     };
   }, []);
 
-  // Push install status to server when we detect standalone or install event
   useEffect(() => {
     if (!installed || syncedRef.current) return;
     syncedRef.current = true;
@@ -250,7 +281,6 @@ export function usePwaInstall() {
     })();
   }, [installed, platform, browser]);
 
-
   useEffect(() => {
     const onReady = () => setBipReady(true);
     window.addEventListener("ilwir:bip-ready", onReady);
@@ -258,52 +288,66 @@ export function usePwaInstall() {
     return () => window.removeEventListener("ilwir:bip-ready", onReady);
   }, []);
 
-  // Is this a mobile browser context at all?
+  // Suppress all prompts when we know the app is installed in any form
+  // (Capacitor native, Android standalone PWA, iOS A2HS standalone, server flag).
   const isMobileBrowser = (platform === "ios" || platform === "android") && !isCap && !isPreview;
 
-  // Browser actually capable of installing as PWA
   const browserSupported =
     (platform === "android" && ["chrome", "edge", "brave", "samsung", "opera"].includes(browser)) ||
     (platform === "ios" && browser === "safari");
 
-  // Eligibility — pure check, no side effects
+  // Progressive cooldown: pick from ladder based on dismissCount.
+  // Aggressive mode collapses cooldown to 0 (still respects "silenced").
+  function effectiveCooldownMs(p: Persist): number {
+    if (config.aggressive_mode) return 0;
+    const n = Math.max(0, (p.dismissCount ?? 0) - 1);
+    const idx = Math.min(n, COOLDOWN_LADDER_MS.length - 1);
+    return COOLDOWN_LADDER_MS[idx];
+  }
+
   const eligible = (() => {
-    if (installed || !isMobileBrowser) return false;
+    if (installed || isCap || isPreview) return false;
     if (!config.enabled) return false;
+    if (!platformAllowed(config.platform_filter, platform)) return false;
     if (!browserSupported) return false;
     const p = readPersist();
     if (p.silenced) return false;
-    if ((p.shownCount ?? 0) >= config.max_reminders) return false;
-    if (p.dismissedAt) {
-      const ms = config.cooldown_days * 86400_000;
-      if (Date.now() - p.dismissedAt < ms) return false;
+    // every_visit overrides max_reminders + reminder_interval
+    if (!config.every_visit && !config.aggressive_mode) {
+      if ((p.shownCount ?? 0) >= config.max_reminders) return false;
+      if (p.lastShownAt) {
+        const ms = config.reminder_interval_hours * 3600_000;
+        if (Date.now() - p.lastShownAt < ms) return false;
+      }
     }
-    if (p.lastShownAt) {
-      const ms = config.reminder_interval_hours * 3600_000;
-      if (Date.now() - p.lastShownAt < ms) return false;
+    if (p.dismissedAt) {
+      const ms = effectiveCooldownMs(p);
+      if (Date.now() - p.dismissedAt < ms) return false;
     }
     const sessions = Number(localStorage.getItem(SESSION_KEY) || "0");
     if (sessions < config.min_sessions) return false;
+    const pageViews = Number(localStorage.getItem(PAGE_VIEW_KEY) || "0");
+    if (pageViews < config.min_page_views) return false;
     return true;
   })();
 
-  // Unsupported fallback eligibility: mobile browser, not installed, campaign enabled,
-  // but the browser cannot install — show the explainer ONCE per cooldown window.
   const unsupportedEligible =
     !installed &&
+    !isCap &&
+    !isPreview &&
     isMobileBrowser &&
     config.enabled &&
+    platformAllowed(config.platform_filter, platform) &&
     !browserSupported &&
     !readPersist().silenced &&
     (() => {
       const p = readPersist();
       if (!p.dismissedAt) return true;
-      return Date.now() - p.dismissedAt >= config.cooldown_days * 86400_000;
+      return Date.now() - p.dismissedAt >= effectiveCooldownMs(p);
     })();
 
   const [unsupportedOpen, setUnsupportedOpen] = useState(false);
 
-  // Mark user engagement (a click, scroll, etc.)
   useEffect(() => {
     const mark = () => {
       try {
@@ -320,12 +364,14 @@ export function usePwaInstall() {
     };
   }, []);
 
-  // Auto-show after engagement + delay
+  // Delay before showing, configurable. 0 = show immediately (skip engagement gate).
   useEffect(() => {
     if (shownRef.current) return;
+    const delayMs = Math.max(0, config.delay_seconds) * 1000;
     const t = setTimeout(() => {
       const engaged = localStorage.getItem(ENGAGED_KEY) === "1";
-      if (!engaged) return;
+      // Require engagement unless admin opted to show immediately.
+      if (config.delay_seconds > 0 && !engaged) return;
       if (eligible) {
         shownRef.current = true;
         const p = readPersist();
@@ -341,9 +387,9 @@ export function usePwaInstall() {
         setUnsupportedOpen(true);
         logEvent("unsupported_shown", platform, browser);
       }
-    }, 4500);
+    }, delayMs);
     return () => clearTimeout(t);
-  }, [eligible, unsupportedEligible, platform, browser]);
+  }, [eligible, unsupportedEligible, platform, browser, config.delay_seconds]);
 
   const acceptInstall = useCallback(async () => {
     await logEvent("install_started", platform, browser);
@@ -357,7 +403,12 @@ export function usePwaInstall() {
         if (outcome === "accepted") {
           writePersist({ ...readPersist(), installed: true });
         } else {
-          writePersist({ ...readPersist(), dismissedAt: Date.now() });
+          const p = readPersist();
+          writePersist({
+            ...p,
+            dismissedAt: Date.now(),
+            dismissCount: (p.dismissCount ?? 0) + 1,
+          });
         }
       } catch {
         /* noop */
@@ -369,7 +420,12 @@ export function usePwaInstall() {
   }, [platform, browser]);
 
   const maybeLater = useCallback(async () => {
-    writePersist({ ...readPersist(), dismissedAt: Date.now() });
+    const p = readPersist();
+    writePersist({
+      ...p,
+      dismissedAt: Date.now(),
+      dismissCount: (p.dismissCount ?? 0) + 1,
+    });
     await logEvent("maybe_later", platform, browser);
     setOpen(false);
     setUnsupportedOpen(false);
@@ -381,7 +437,6 @@ export function usePwaInstall() {
     setOpen(false);
     setUnsupportedOpen(false);
   }, [platform, browser]);
-
 
   return {
     open,
