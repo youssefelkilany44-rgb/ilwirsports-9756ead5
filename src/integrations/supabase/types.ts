@@ -476,10 +476,12 @@ export type Database = {
       clubs: {
         Row: {
           banner_url: string | null
+          city: string | null
           created_at: string
           description: string | null
           featured: boolean
           id: string
+          is_public: boolean
           is_recruiting: boolean
           logo_url: string | null
           member_count: number
@@ -493,10 +495,12 @@ export type Database = {
         }
         Insert: {
           banner_url?: string | null
+          city?: string | null
           created_at?: string
           description?: string | null
           featured?: boolean
           id?: string
+          is_public?: boolean
           is_recruiting?: boolean
           logo_url?: string | null
           member_count?: number
@@ -510,10 +514,12 @@ export type Database = {
         }
         Update: {
           banner_url?: string | null
+          city?: string | null
           created_at?: string
           description?: string | null
           featured?: boolean
           id?: string
+          is_public?: boolean
           is_recruiting?: boolean
           logo_url?: string | null
           member_count?: number
@@ -2466,9 +2472,12 @@ export type Database = {
         Row: {
           avatar_url: string | null
           bio: string | null
+          bio_public: string | null
+          city: string | null
           created_at: string
           display_name: string | null
           id: string
+          is_public: boolean
           onboarded: boolean
           updated_at: string
           username: string | null
@@ -2476,9 +2485,12 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           bio?: string | null
+          bio_public?: string | null
+          city?: string | null
           created_at?: string
           display_name?: string | null
           id: string
+          is_public?: boolean
           onboarded?: boolean
           updated_at?: string
           username?: string | null
@@ -2486,9 +2498,12 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           bio?: string | null
+          bio_public?: string | null
+          city?: string | null
           created_at?: string
           display_name?: string | null
           id?: string
+          is_public?: boolean
           onboarded?: boolean
           updated_at?: string
           username?: string | null
@@ -3812,6 +3827,7 @@ export type Database = {
           chat_read_only: boolean
           chat_status: string
           chat_unlocked_until: string | null
+          city: string | null
           club_id: string | null
           created_at: string
           currency: string
@@ -3860,6 +3876,7 @@ export type Database = {
           chat_read_only?: boolean
           chat_status?: string
           chat_unlocked_until?: string | null
+          city?: string | null
           club_id?: string | null
           created_at?: string
           currency?: string
@@ -3908,6 +3925,7 @@ export type Database = {
           chat_read_only?: boolean
           chat_status?: string
           chat_unlocked_until?: string | null
+          city?: string | null
           club_id?: string | null
           created_at?: string
           currency?: string
@@ -4565,6 +4583,7 @@ export type Database = {
         Row: {
           banner_url: string | null
           bracket_size: number | null
+          city: string | null
           club_id: string | null
           created_at: string
           created_by: string
@@ -4574,6 +4593,7 @@ export type Database = {
           fee_cents: number | null
           format: Database["public"]["Enums"]["tournament_format"]
           id: string
+          is_public: boolean
           max_teams: number
           name: string
           registration_closes_at: string | null
@@ -4584,6 +4604,7 @@ export type Database = {
         Insert: {
           banner_url?: string | null
           bracket_size?: number | null
+          city?: string | null
           club_id?: string | null
           created_at?: string
           created_by: string
@@ -4593,6 +4614,7 @@ export type Database = {
           fee_cents?: number | null
           format?: Database["public"]["Enums"]["tournament_format"]
           id?: string
+          is_public?: boolean
           max_teams?: number
           name: string
           registration_closes_at?: string | null
@@ -4603,6 +4625,7 @@ export type Database = {
         Update: {
           banner_url?: string | null
           bracket_size?: number | null
+          city?: string | null
           club_id?: string | null
           created_at?: string
           created_by?: string
@@ -4612,6 +4635,7 @@ export type Database = {
           fee_cents?: number | null
           format?: Database["public"]["Enums"]["tournament_format"]
           id?: string
+          is_public?: boolean
           max_teams?: number
           name?: string
           registration_closes_at?: string | null
