@@ -89,6 +89,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
+import { Route as AdminSplashRouteImport } from './routes/admin.splash'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
 import { Route as AdminSeoScanRouteImport } from './routes/admin.seo-scan'
 import { Route as AdminRolesRouteImport } from './routes/admin.roles'
@@ -100,16 +101,20 @@ import { Route as AdminPerfRouteImport } from './routes/admin.perf'
 import { Route as AdminPaymentsHealthRouteImport } from './routes/admin.payments-health'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
+import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminMvpRouteImport } from './routes/admin.mvp'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminInviteTokensRouteImport } from './routes/admin.invite-tokens'
 import { Route as AdminInviteAnalyticsRouteImport } from './routes/admin.invite-analytics'
+import { Route as AdminInstallsRouteImport } from './routes/admin.installs'
 import { Route as AdminImportVerifyRouteImport } from './routes/admin.import-verify'
 import { Route as AdminImportAuditRouteImport } from './routes/admin.import-audit'
 import { Route as AdminFunnelRouteImport } from './routes/admin.funnel'
 import { Route as AdminFeaturesRouteImport } from './routes/admin.features'
 import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
 import { Route as AdminEmailHealthRouteImport } from './routes/admin.email-health'
+import { Route as AdminControlCenterRouteImport } from './routes/admin.control-center'
+import { Route as AdminBrandingRouteImport } from './routes/admin.branding'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin.announcements'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
@@ -591,6 +596,11 @@ const AdminSponsorsRoute = AdminSponsorsRouteImport.update({
   path: '/sponsors',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminSplashRoute = AdminSplashRouteImport.update({
+  id: '/splash',
+  path: '/splash',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminShippingRoute = AdminShippingRouteImport.update({
   id: '/shipping',
   path: '/shipping',
@@ -646,6 +656,11 @@ const AdminOrdersRoute = AdminOrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminMvpRoute = AdminMvpRouteImport.update({
   id: '/mvp',
   path: '/mvp',
@@ -664,6 +679,11 @@ const AdminInviteTokensRoute = AdminInviteTokensRouteImport.update({
 const AdminInviteAnalyticsRoute = AdminInviteAnalyticsRouteImport.update({
   id: '/invite-analytics',
   path: '/invite-analytics',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminInstallsRoute = AdminInstallsRouteImport.update({
+  id: '/installs',
+  path: '/installs',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminImportVerifyRoute = AdminImportVerifyRouteImport.update({
@@ -694,6 +714,16 @@ const AdminErrorsRoute = AdminErrorsRouteImport.update({
 const AdminEmailHealthRoute = AdminEmailHealthRouteImport.update({
   id: '/email-health',
   path: '/email-health',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminControlCenterRoute = AdminControlCenterRouteImport.update({
+  id: '/control-center',
+  path: '/control-center',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminBrandingRoute = AdminBrandingRouteImport.update({
+  id: '/branding',
+  path: '/branding',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
@@ -1141,16 +1171,20 @@ export interface FileRoutesByFullPath {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/branding': typeof AdminBrandingRoute
+  '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/funnel': typeof AdminFunnelRoute
   '/admin/import-audit': typeof AdminImportAuditRoute
   '/admin/import-verify': typeof AdminImportVerifyRoute
+  '/admin/installs': typeof AdminInstallsRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/mvp': typeof AdminMvpRoute
+  '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
@@ -1162,6 +1196,7 @@ export interface FileRoutesByFullPath {
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
+  '/admin/splash': typeof AdminSplashRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
@@ -1314,16 +1349,20 @@ export interface FileRoutesByTo {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/branding': typeof AdminBrandingRoute
+  '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/funnel': typeof AdminFunnelRoute
   '/admin/import-audit': typeof AdminImportAuditRoute
   '/admin/import-verify': typeof AdminImportVerifyRoute
+  '/admin/installs': typeof AdminInstallsRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/mvp': typeof AdminMvpRoute
+  '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
@@ -1335,6 +1374,7 @@ export interface FileRoutesByTo {
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
+  '/admin/splash': typeof AdminSplashRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
@@ -1491,16 +1531,20 @@ export interface FileRoutesById {
   '/_tabs/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/branding': typeof AdminBrandingRoute
+  '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/funnel': typeof AdminFunnelRoute
   '/admin/import-audit': typeof AdminImportAuditRoute
   '/admin/import-verify': typeof AdminImportVerifyRoute
+  '/admin/installs': typeof AdminInstallsRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/mvp': typeof AdminMvpRoute
+  '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
@@ -1512,6 +1556,7 @@ export interface FileRoutesById {
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
+  '/admin/splash': typeof AdminSplashRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
@@ -1670,16 +1715,20 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/branding'
+    | '/admin/control-center'
     | '/admin/email-health'
     | '/admin/errors'
     | '/admin/features'
     | '/admin/funnel'
     | '/admin/import-audit'
     | '/admin/import-verify'
+    | '/admin/installs'
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
     | '/admin/login'
     | '/admin/mvp'
+    | '/admin/notifications'
     | '/admin/orders'
     | '/admin/payments'
     | '/admin/payments-health'
@@ -1691,6 +1740,7 @@ export interface FileRouteTypes {
     | '/admin/roles'
     | '/admin/seo-scan'
     | '/admin/shipping'
+    | '/admin/splash'
     | '/admin/sponsors'
     | '/admin/store'
     | '/admin/support'
@@ -1843,16 +1893,20 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/branding'
+    | '/admin/control-center'
     | '/admin/email-health'
     | '/admin/errors'
     | '/admin/features'
     | '/admin/funnel'
     | '/admin/import-audit'
     | '/admin/import-verify'
+    | '/admin/installs'
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
     | '/admin/login'
     | '/admin/mvp'
+    | '/admin/notifications'
     | '/admin/orders'
     | '/admin/payments'
     | '/admin/payments-health'
@@ -1864,6 +1918,7 @@ export interface FileRouteTypes {
     | '/admin/roles'
     | '/admin/seo-scan'
     | '/admin/shipping'
+    | '/admin/splash'
     | '/admin/sponsors'
     | '/admin/store'
     | '/admin/support'
@@ -2019,16 +2074,20 @@ export interface FileRouteTypes {
     | '/_tabs/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/branding'
+    | '/admin/control-center'
     | '/admin/email-health'
     | '/admin/errors'
     | '/admin/features'
     | '/admin/funnel'
     | '/admin/import-audit'
     | '/admin/import-verify'
+    | '/admin/installs'
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
     | '/admin/login'
     | '/admin/mvp'
+    | '/admin/notifications'
     | '/admin/orders'
     | '/admin/payments'
     | '/admin/payments-health'
@@ -2040,6 +2099,7 @@ export interface FileRouteTypes {
     | '/admin/roles'
     | '/admin/seo-scan'
     | '/admin/shipping'
+    | '/admin/splash'
     | '/admin/sponsors'
     | '/admin/store'
     | '/admin/support'
@@ -2804,6 +2864,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSponsorsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/splash': {
+      id: '/admin/splash'
+      path: '/splash'
+      fullPath: '/admin/splash'
+      preLoaderRoute: typeof AdminSplashRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/shipping': {
       id: '/admin/shipping'
       path: '/shipping'
@@ -2881,6 +2948,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOrdersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/notifications': {
+      id: '/admin/notifications'
+      path: '/notifications'
+      fullPath: '/admin/notifications'
+      preLoaderRoute: typeof AdminNotificationsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/mvp': {
       id: '/admin/mvp'
       path: '/mvp'
@@ -2907,6 +2981,13 @@ declare module '@tanstack/react-router' {
       path: '/invite-analytics'
       fullPath: '/admin/invite-analytics'
       preLoaderRoute: typeof AdminInviteAnalyticsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/installs': {
+      id: '/admin/installs'
+      path: '/installs'
+      fullPath: '/admin/installs'
+      preLoaderRoute: typeof AdminInstallsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/import-verify': {
@@ -2949,6 +3030,20 @@ declare module '@tanstack/react-router' {
       path: '/email-health'
       fullPath: '/admin/email-health'
       preLoaderRoute: typeof AdminEmailHealthRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/control-center': {
+      id: '/admin/control-center'
+      path: '/control-center'
+      fullPath: '/admin/control-center'
+      preLoaderRoute: typeof AdminControlCenterRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/branding': {
+      id: '/admin/branding'
+      path: '/branding'
+      fullPath: '/admin/branding'
+      preLoaderRoute: typeof AdminBrandingRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/announcements': {
@@ -3561,16 +3656,20 @@ const AdminStoreRouteWithChildren = AdminStoreRoute._addFileChildren(
 interface AdminRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
+  AdminBrandingRoute: typeof AdminBrandingRoute
+  AdminControlCenterRoute: typeof AdminControlCenterRoute
   AdminEmailHealthRoute: typeof AdminEmailHealthRoute
   AdminErrorsRoute: typeof AdminErrorsRoute
   AdminFeaturesRoute: typeof AdminFeaturesRoute
   AdminFunnelRoute: typeof AdminFunnelRoute
   AdminImportAuditRoute: typeof AdminImportAuditRoute
   AdminImportVerifyRoute: typeof AdminImportVerifyRoute
+  AdminInstallsRoute: typeof AdminInstallsRoute
   AdminInviteAnalyticsRoute: typeof AdminInviteAnalyticsRoute
   AdminInviteTokensRoute: typeof AdminInviteTokensRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminMvpRoute: typeof AdminMvpRoute
+  AdminNotificationsRoute: typeof AdminNotificationsRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminPaymentsHealthRoute: typeof AdminPaymentsHealthRoute
@@ -3582,6 +3681,7 @@ interface AdminRouteChildren {
   AdminRolesRoute: typeof AdminRolesRoute
   AdminSeoScanRoute: typeof AdminSeoScanRoute
   AdminShippingRoute: typeof AdminShippingRoute
+  AdminSplashRoute: typeof AdminSplashRoute
   AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminStoreRoute: typeof AdminStoreRouteWithChildren
   AdminSupportRoute: typeof AdminSupportRoute
@@ -3592,16 +3692,20 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
+  AdminBrandingRoute: AdminBrandingRoute,
+  AdminControlCenterRoute: AdminControlCenterRoute,
   AdminEmailHealthRoute: AdminEmailHealthRoute,
   AdminErrorsRoute: AdminErrorsRoute,
   AdminFeaturesRoute: AdminFeaturesRoute,
   AdminFunnelRoute: AdminFunnelRoute,
   AdminImportAuditRoute: AdminImportAuditRoute,
   AdminImportVerifyRoute: AdminImportVerifyRoute,
+  AdminInstallsRoute: AdminInstallsRoute,
   AdminInviteAnalyticsRoute: AdminInviteAnalyticsRoute,
   AdminInviteTokensRoute: AdminInviteTokensRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminMvpRoute: AdminMvpRoute,
+  AdminNotificationsRoute: AdminNotificationsRoute,
   AdminOrdersRoute: AdminOrdersRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminPaymentsHealthRoute: AdminPaymentsHealthRoute,
@@ -3613,6 +3717,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminRolesRoute: AdminRolesRoute,
   AdminSeoScanRoute: AdminSeoScanRoute,
   AdminShippingRoute: AdminShippingRoute,
+  AdminSplashRoute: AdminSplashRoute,
   AdminSponsorsRoute: AdminSponsorsRoute,
   AdminStoreRoute: AdminStoreRouteWithChildren,
   AdminSupportRoute: AdminSupportRoute,

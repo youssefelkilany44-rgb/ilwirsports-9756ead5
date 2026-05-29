@@ -226,6 +226,36 @@ export type Database = {
           },
         ]
       }
+      branding_assets: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string | null
+          generated_paths: Json
+          id: string
+          master_icon_path: string
+          version_hash: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          generated_paths?: Json
+          id?: string
+          master_icon_path: string
+          version_hash: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          generated_paths?: Json
+          id?: string
+          master_icon_path?: string
+          version_hash?: string
+        }
+        Relationships: []
+      }
       cart_items: {
         Row: {
           cart_id: string
@@ -2705,6 +2735,96 @@ export type Database = {
           },
         ]
       }
+      push_campaigns: {
+        Row: {
+          audience: Json
+          body: string
+          clicked_count: number
+          created_at: string
+          created_by: string | null
+          delivered_count: number
+          icon_url: string | null
+          id: string
+          opened_count: number
+          scheduled_at: string | null
+          sent_at: string | null
+          sent_count: number
+          status: string
+          title: string
+          url: string | null
+        }
+        Insert: {
+          audience?: Json
+          body: string
+          clicked_count?: number
+          created_at?: string
+          created_by?: string | null
+          delivered_count?: number
+          icon_url?: string | null
+          id?: string
+          opened_count?: number
+          scheduled_at?: string | null
+          sent_at?: string | null
+          sent_count?: number
+          status?: string
+          title: string
+          url?: string | null
+        }
+        Update: {
+          audience?: Json
+          body?: string
+          clicked_count?: number
+          created_at?: string
+          created_by?: string | null
+          delivered_count?: number
+          icon_url?: string | null
+          id?: string
+          opened_count?: number
+          scheduled_at?: string | null
+          sent_at?: string | null
+          sent_count?: number
+          status?: string
+          title?: string
+          url?: string | null
+        }
+        Relationships: []
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          last_used_at: string
+          p256dh: string
+          platform: string | null
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          last_used_at?: string
+          p256dh: string
+          platform?: string | null
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          last_used_at?: string
+          p256dh?: string
+          platform?: string | null
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       pwa_install_config: {
         Row: {
           aggressive_mode: boolean
@@ -4078,6 +4198,36 @@ export type Database = {
           label?: string | null
           rate_cents?: number
           region?: string
+        }
+        Relationships: []
+      }
+      splash_config: {
+        Row: {
+          background_color: string
+          enabled: boolean
+          id: boolean
+          show_once_per_session: boolean
+          tagline: string
+          updated_at: string
+          welcome_message: string
+        }
+        Insert: {
+          background_color?: string
+          enabled?: boolean
+          id?: boolean
+          show_once_per_session?: boolean
+          tagline?: string
+          updated_at?: string
+          welcome_message?: string
+        }
+        Update: {
+          background_color?: string
+          enabled?: boolean
+          id?: boolean
+          show_once_per_session?: boolean
+          tagline?: string
+          updated_at?: string
+          welcome_message?: string
         }
         Relationships: []
       }
