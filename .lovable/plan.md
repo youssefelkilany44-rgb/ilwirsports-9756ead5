@@ -1,125 +1,127 @@
-# Transfer-Proof Build System for ILWIR SPORTS
+# ILWIR Sports — Install, PWA & Branding Control Center
 
-Goal: scripts, workflows, and PWA assets keep working after repo transfer, fork, rename, org migration, or workspace move — with zero hardcoded identifiers and loud failures.
+A phased build. Each phase is independently shippable. Motion stays static-premium (one-shot transitions only — no looping glows, energy rings, shield pulses, or light sweeps). Service Worker runs **only in production**, never in Lovable preview, dev, or Capacitor.
 
-## Scope
+---
 
-This is infrastructure-only. No changes to app UI, auth, OTP, branding, or business logic.
+## Phase 1 — PWA infrastructure (foundation)
 
-## 1. Repo-root & path auto-detection
+**Goal:** install + update detection works in published builds, zero impact on preview/dev/Capacitor.
 
-Replace any reliance on a fixed workspace path with a small shared bash helper, `scripts/lib/detect-paths.sh`, sourced by every script:
+- Add `vite-plugin-pwa` with `registerType: "autoUpdate"`, `devOptions.enabled: false`.
+- Runtime guard in `src/main.tsx`: skip SW registration when
+  - inside an iframe, OR
+  - hostname matches `id-preview--*`, `*.lovableproject.com`, `localhost`, OR
+  - running inside Capacitor (`window.Capacitor` present).
+- Workbox config:
+  - `NetworkFirst` for HTML navigations (3s timeout) — prevents stale shell.
+  - `CacheFirst` only for hashed static assets (JS/CSS/fonts/images from `/assets/`).
+  - **Never cache** Supabase API calls, auth, `/api/*`, live match data — explicit `denylist`.
+  - `navigateFallbackDenylist`: `/api/`, `/~oauth`, `/admin/`.
+- Manifest: `display: "standalone"`, `start_url: "/"`, theme/background from design tokens.
+- Ship a kill-switch SW at `/sw.js` fallback path so we can disable later without bricking installed clients.
 
-- `ROOT` = `git rev-parse --show-toplevel` (fallback: `cd "$(dirname "$0")/.." && pwd`).
-- `WEB_DIR` = read `webDir` from `capacitor.config.ts` via a tiny Node one-liner (`node -e "import('./capacitor.config.ts')…"` via `tsx`), fallback to `dist/client`.
-- `ANDROID_DIR` = `$ROOT/android`, `IOS_DIR` = `$ROOT/ios`.
-- `SOURCE_ICON` = `$ROOT/public/icon-1024.png`.
-- `GIT_REMOTE_URL` = `git config --get remote.origin.url` (parsed to `OWNER`/`REPO` only for log output — never used as a code path).
-- `BRANCH` = `${GITHUB_REF_NAME:-$(git rev-parse --abbrev-ref HEAD)}`.
+## Phase 2 — Install prompt system
 
-No script references `ilwirsports-70948ebc`, a workspace UUID, an org name, or a hardcoded `/home/runner/...` path.
+**Goal:** premium, configurable, non-intrusive install card.
 
-## 2. Strict self-healing preflight
+- `usePWAInstall()` hook: captures `beforeinstallprompt`, detects iOS (manual A2HS instructions), detects already-installed (`display-mode: standalone`).
+- `<InstallPromptCard/>` — bottom sheet on mobile, dialog on desktop.
+  - Headline / subtitle / 5 benefit bullets as specified.
+  - **Static premium motion only:** sheet slide-in on mount, scale-tap on buttons. No emerald ring, no shield pulse, no gold sweep.
+  - "Install Now" → triggers native prompt or shows iOS A2HS guide.
+  - "Continue in Browser" → dismiss + remember.
+- Trigger engine reads `pwa_install_config` table:
+  - `trigger_mode`: immediate / after_seconds / after_pageviews / every_visit
+  - `delay_seconds`, `pageview_threshold`
+  - `platform_filter`: all / mobile / ios / android
+  - `aggressive_mode`: bool — re-show every visit until installed
+  - `enabled`: bool
+- Dismissal stored in `localStorage` + tracked to `install_events` table.
 
-New `scripts/preflight.sh` runs at the top of every build/regen script. Each check fails loudly with a clear remediation line. No `|| echo skipped` anywhere.
+## Phase 3 — Update detection prompt
 
-Checks (in order):
+- Listen for `registration.waiting` from `virtual:pwa-register`.
+- `<UpdateAvailableBanner/>` — top banner, "New ILWIR Sports experience available" + Update Now / Later.
+- Update Now → `skipWaiting` → reload.
+- Static fade-in only.
 
-1. Node >= 22 (`node -v`); fail with "Install Node 22+ — see .nvmrc".
-2. npm cache OK, deps installed (`npm ci` if `node_modules` missing or stale vs `package-lock.json`).
-3. `@capacitor/cli`, `@capacitor/core`, `@capacitor/android`, `@capacitor/ios` versions aligned (same major); print versions.
-4. `public/icon-1024.png` exists and is ≥1024×1024 (via `file` or `identify` if available, else size check).
-5. `public/manifest.webmanifest` exists and is valid JSON.
-6. Web build present: `$WEB_DIR/index.html` exists. If not, run `npm run build` and re-check.
-7. Splash source `assets/splash.png` exists or is regenerable from `public/icon-1024.png`.
+## Phase 4 — Icon Management Center (admin)
 
-Output uses a consistent `✗ FAIL: <what> — <how to fix>` format and `exit 1` on any failure.
+**Goal:** upload one master icon (≥512×512 PNG), auto-generate everything.
 
-## 3. Native platform bootstrap (Android + iOS)
+- `/admin/branding` route under existing admin layout.
+- Upload to private `branding` bucket, signed-URL flow (reuse existing storage helpers).
+- Server function `generateIconSet` (TanStack server fn) — uses `@resvg/resvg-js` or `sharp-wasm` (Worker-compatible) to render sizes:
+  - PWA: 192, 256, 384, 512 (regular + maskable)
+  - iOS: 120, 152, 167, 180
+  - Android: 48, 72, 96, 144, 192 + adaptive (foreground/background layers)
+  - Favicons: 16, 32, 48 + `favicon.ico`
+  - Apple touch: 180
+  - Social: 1200×630 OG card with logo + tagline
+  - Splash: iOS portrait sizes
+- Generated set written to `branding` bucket, versioned by hash.
+- `manifest.webmanifest` served by a TanStack server route that reads the active icon set version from DB.
+- `<link>` tags in `__root.tsx` `head()` point to the active versioned URLs.
 
-In `scripts/regen-app-icons.sh`, replace the current platform block with:
+## Phase 5 — Branding preview surfaces
 
-- Android branch (when `--build-android` or `--build-all`, or default on Linux CI):
-  - If `$ANDROID_DIR` missing → `npx cap add android` (unguarded; `set -euo pipefail` halts on real error).
-  - Assert `$ANDROID_DIR` now exists.
-  - `npx capacitor-assets generate --android --assetPath "$ASSETS_DIR" …`
-  - `npx cap sync android`
-  - Assert `$ANDROID_DIR/app/src/main/assets/capacitor.config.json` exists.
-- iOS branch (when `--build-ios` or `--build-all`, macOS only): same pattern with `cap add ios`, `--ios`, `cap sync ios`, assert `ios/App/App/capacitor.config.json`.
+Live mockup cards in admin: Android home screen, iPhone home screen, splash, install prompt, browser tab, PWA install banner, store preview. Pure CSS frames, render the active icon inside each.
 
-No swallowed errors. No `|| true`. No `|| echo`.
+## Phase 6 — Splash screen manager
 
-## 4. GitHub Actions workflow hardening
+- Admin config: logo, background color, tagline, welcome message. **No** "glow intensity" / "animation speed" knobs — motion stays static per project policy.
+- Default copy: "ILWIR SPORTS — NO EGO. JUST ILWIR."
+- Splash component renders once per session, fades out (one-shot, reduced-motion gated).
 
-`.github/workflows/regen-app-icons.yml`:
+## Phase 7 — Install analytics
 
-- `node-version: "22"` driven by `.nvmrc` (`node-version-file: .nvmrc`) so future Node bumps are one-line.
-- Use `${{ github.workspace }}` everywhere — never a literal path.
-- Job env: `NODE_OPTIONS=--max-old-space-size=8192`, `GRADLE_OPTS=-Xmx6g -Dorg.gradle.jvmargs=-Xmx6g`.
-- Upload paths use `${{ github.workspace }}` + relative globs (already correct).
-- Concurrency group keyed off `github.workflow + github.ref` so transfers don't collide.
-- No references to repo name, owner, or org.
+- `install_events` table: type (prompt_shown, dismissed, accepted, installed, update_shown, update_accepted), platform, user_id, ts.
+- Captured client-side via server fn `logInstallEvent`.
+- `/admin/installs` dashboard: total installs, by platform, conversion rate, prompt views/dismissals, update acceptance, returning users. Recharts cards in existing admin style.
 
-Add `.nvmrc` with `22` so local dev, CI, and Capacitor CLI agree on Node.
+## Phase 8 — Push notification center
 
-## 5. PWA: dynamic manifest & cache versioning
+- Web Push via VAPID. Store subscriptions in `push_subscriptions` (user_id, endpoint, keys).
+- Admin `/admin/notifications`:
+  - Compose (title, body, url, icon)
+  - Audience: all / by role / by club / by team
+  - Schedule (one-off, uses `pg_cron` + server route under `/api/public/hooks/dispatch-push`)
+  - Stats: sent / delivered / opened / clicked
+- Service worker handles `push` + `notificationclick`.
 
-- `public/manifest.webmanifest` stays static for the fields iOS/Android pin at install (`id`, `start_url`, `scope`, `display`, `name`).
-- Cache-buster: existing `date +%s` rewrite of `?v=…` in `__root.tsx` and manifest icon URLs stays — already transfer-agnostic.
-- Add a tiny `scripts/bump-version.sh` that writes `public/version.json` (`{ "build": "<git sha or timestamp>" }`) at build time so the app can detect new deploys without hardcoded version strings.
-- Service worker: project is currently manifest-only (per PWA policy in this stack). Do NOT add a new service worker. If `public/sw.js` exists as a kill-switch, keep it; otherwise skip.
+---
 
-## 6. Admin-driven icon regen (no manual editing)
+## Data model (Phase 1–8)
 
-App-side (frontend):
+```
+pwa_install_config (singleton)
+  trigger_mode, delay_seconds, pageview_threshold,
+  platform_filter, aggressive_mode, enabled
 
-- Add `src/routes/_authenticated/admin.app-icon.tsx` (admin-gated via existing `has_role('admin')` check).
-- Upload field accepts a square PNG ≥1024×1024 → uploads to Supabase Storage bucket `app-assets/icon-1024.png` (private; admin-only RLS).
-- "Publish" button calls a server function that:
-  - Downloads the uploaded icon.
-  - Commits it to `public/icon-1024.png` via the GitHub API using a repo-scoped fine-grained token stored as the secret `GITHUB_APP_ICON_TOKEN` (owner/repo discovered from `git config` at workflow time, not hardcoded in the function — function reads `GITHUB_REPOSITORY` env injected by the workflow when triggered, or accepts `{owner, repo}` from the admin form for one-off transfers).
-  - Triggers the `regen-app-icons.yml` workflow via `workflow_dispatch`.
+branding_assets
+  id, version_hash, master_icon_path, generated_paths jsonb,
+  splash_config jsonb, active bool, created_at
 
-This keeps the admin flow fully transfer-proof: the only thing that changes after a transfer is the value of `GITHUB_APP_ICON_TOKEN` and (optionally) the admin form's `{owner, repo}` default, which is auto-populated from the current `git remote` shown in the admin UI.
+install_events
+  id, event_type, platform, user_id, metadata jsonb, created_at
 
-Android/iOS/PWA icons all regenerate from the same `public/icon-1024.png` via `@capacitor/assets generate` + the existing cache-buster — one source of truth.
+push_subscriptions
+  id, user_id, endpoint, p256dh, auth, user_agent, created_at
 
-## 7. Failure diagnostics
+push_campaigns
+  id, title, body, url, audience jsonb, scheduled_at,
+  sent_at, sent_count, opened_count, clicked_count
+```
 
-Every script and workflow step prints:
-- What it tried to do.
-- The exact command that failed (bash `trap ERR` printing `$BASH_COMMAND` + line number).
-- A one-line remediation hint.
+All tables get GRANTs + RLS (admin-only writes via `has_role`, service_role for cron).
 
-Add `trap 'echo "✗ FAIL at line $LINENO: $BASH_COMMAND" >&2' ERR` to all bash scripts.
+## Motion policy reconciliation
 
-## 8. Future-proofing
+Brief asks for "emerald energy ring", "gold light sweep", "shield pulse", "glow intensity". Project memory forbids looping animations. **All such effects will be replaced with one-shot, reduced-motion-gated transitions** (sheet slide-in, fade, scale-tap). The premium feel comes from typography, spacing, color depth, and crisp transitions — not ambient motion.
 
-- `.nvmrc` drives Node version everywhere.
-- Capacitor major version pinned by `^` in `package.json` (already true) — preflight check warns if CLI and platform majors drift.
-- Android Gradle Plugin / SDK versions live in `android/variables.gradle` (generated by `cap add android`), not hardcoded in scripts.
-- iOS deployment target lives in `ios/App/Podfile`, not hardcoded.
+## Delivery order
 
-## File changes
+I'll ship Phase 1 + 2 + 3 in the first implementation pass (the install/update experience users actually see), then Phase 4 + 5 (icon system + previews), then 6, 7, 8.
 
-- New: `.nvmrc`, `scripts/lib/detect-paths.sh`, `scripts/preflight.sh`, `scripts/bump-version.sh`.
-- Edit: `scripts/regen-app-icons.sh` (source helpers, run preflight, strict platform branches).
-- Edit: `.github/workflows/regen-app-icons.yml` (`node-version-file`, concurrency, no literal paths).
-- New: `src/routes/_authenticated/admin.app-icon.tsx` + supporting server function `src/lib/app-icon.functions.ts`.
-- New: Supabase migration for `app-assets` storage bucket with admin-only RLS.
-- Secret: `GITHUB_APP_ICON_TOKEN` (added via Lovable Cloud secrets, requested from user before admin flow ships).
-
-## Out of scope (call out)
-
-- Adding a full PWA service worker (project policy is manifest-only — see PWA knowledge).
-- Auto-publishing the APK to Play Store (still manual; only debug APK is built in CI).
-- Cross-org token rotation automation (admin manually rotates `GITHUB_APP_ICON_TOKEN` after a transfer).
-
-## Rollout
-
-1. Land detect-paths + preflight + script hardening + `.nvmrc` + workflow edits (Phase A — purely infra, no user-visible change).
-2. Verify a green Android workflow run end-to-end.
-3. Land admin icon upload UI + storage bucket + server function + secret (Phase B — requires user to add `GITHUB_APP_ICON_TOKEN`).
-4. Smoke-test: admin uploads icon → workflow runs → APK artifact contains new icon.
-
-Approve and I'll implement Phase A first, then pause for the secret before Phase B.
+Approve to start with Phase 1–3, or tell me to reorder.
