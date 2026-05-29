@@ -111,6 +111,8 @@ function LoginPage() {
   const [tab, setTab] = useState<Tab>("signin");
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
+  const verifyCaptcha = useServerFn(verifyTurnstile);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   const [verification, setVerification] = useState<{
     state: VerificationState;
@@ -125,6 +127,25 @@ function LoginPage() {
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [consents, setConsents] = useState<Consents>(EMPTY_CONSENTS);
+
+  /**
+   * Verify the active Turnstile token via the server. Returns true on pass,
+   * false on fail (and shows a toast). The widget is "interaction-only",
+   * so users only see a challenge when Cloudflare decides one is needed.
+   */
+  const passCaptcha = async (action: string): Promise<boolean> => {
+    if (!captchaToken) {
+      toast.error("Please complete the human-verification challenge first.");
+      return false;
+    }
+    const res = await verifyCaptcha({ data: { token: captchaToken, action } });
+    if (!res.ok) {
+      setCaptchaToken(null);
+      toast.error("Human verification failed. Please try again.");
+      return false;
+    }
+    return true;
+  };
 
   useEffect(() => {
     if (search.redirect) {
