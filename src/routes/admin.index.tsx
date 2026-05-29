@@ -24,8 +24,34 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/")({
-  component: AdminDashboard,
+  component: AdminDashboardRoute,
 });
+
+function AdminDashboardRoute() {
+  return (
+    <ReportingErrorBoundary
+      source="admin-dashboard"
+      fallback={({ error, reset }) => (
+        <div className="p-6">
+          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-6 text-rose-100">
+            <h2 className="font-display text-lg font-bold">Dashboard hit an error</h2>
+            <p className="mt-2 text-sm text-rose-200/80">
+              {error?.message || "Something unexpected happened while rendering the admin dashboard."}
+            </p>
+            <button
+              onClick={reset}
+              className="mt-4 rounded-md border border-rose-400/40 px-3 py-1.5 text-xs text-rose-50 hover:bg-rose-500/10"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+    >
+      <AdminDashboard />
+    </ReportingErrorBoundary>
+  );
+}
 
 function fmt(n: number) {
   return new Intl.NumberFormat("en-MY").format(n);
