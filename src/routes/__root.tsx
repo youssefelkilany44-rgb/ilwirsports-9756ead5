@@ -373,6 +373,7 @@ function RootComponent() {
         <BarakahAmbience />
         <PwaInstallSheet />
         <PwaUnsupportedSheet />
+        <PwaUpdateSheet />
         </PlayerIdentityProvider>
         </RegionProvider>
       </FeatureFlagsProvider>
