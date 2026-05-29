@@ -159,11 +159,14 @@ function LoginPage() {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
       if (session?.user?.email_confirmed_at) {
         setVerification({ state: "verified", email: session.user.email ?? "" });
-        navigate({ to: redirectTo as never });
+        const name =
+          (session.user.user_metadata?.display_name as string | undefined)?.split(" ")[0] ??
+          (session.user.email?.split("@")[0] ?? "champion");
+        setSuccessScene({ name });
       }
     });
     return () => sub.subscription.unsubscribe();
-  }, [navigate, redirectTo]);
+  }, []);
 
   useEffect(() => {
     if (!verification?.email) {
