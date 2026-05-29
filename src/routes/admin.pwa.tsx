@@ -1,365 +1,362 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { z } from "zod";
-import { Loader2, Save, Smartphone, BarChart3, TrendingDown, AlertTriangle } from "lucide-react";
+import {
+  Smartphone,
+  Save,
+  Loader2,
+  Zap,
+  RefreshCw,
+  Clock,
+  Eye,
+  Repeat,
+  ShieldAlert,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { computeFunnel } from "@/lib/pwa-analytics";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/pwa")({
   head: () => ({ meta: [{ title: "PWA Install · ILWIR Admin" }] }),
   component: AdminPwaPage,
 });
 
-// ─── Validation ─────────────────────────────────────────────────────────────
-const ConfigSchema = z.object({
-  enabled: z.boolean(),
-  cooldown_days: z
-    .number()
-    .int("Whole days only")
-    .min(0, "Must be 0 or more")
-    .max(365, "Max 365 days"),
-  min_sessions: z
-    .number()
-    .int("Whole number only")
-    .min(0, "Must be 0 or more")
-    .max(50, "Max 50 sessions"),
-  max_reminders: z
-    .number()
-    .int("Whole number only")
-    .min(1, "At least 1 reminder")
-    .max(20, "Max 20 reminders"),
-  reminder_interval_hours: z
-    .number()
-    .int("Whole hours only")
-    .min(1, "At least 1 hour")
-    .max(24 * 30, "Max 720 hours (30 days)"),
-  title: z.string().trim().min(1, "Required").max(80, "Max 80 chars"),
-  subtitle: z.string().trim().min(1, "Required").max(160, "Max 160 chars"),
-});
-
-type Config = z.infer<typeof ConfigSchema>;
-
-const SAFE_DEFAULTS: Config = {
-  enabled: true,
-  cooldown_days: 7,
-  min_sessions: 2,
-  max_reminders: 3,
-  reminder_interval_hours: 24,
-  title: "Install ILWIR SPORTS",
-  subtitle: "Faster, full-screen, real app experience.",
+type Config = {
+  enabled: boolean;
+  delay_seconds: number;
+  min_sessions: number;
+  min_page_views: number;
+  cooldown_days: number;
+  max_reminders: number;
+  reminder_interval_hours: number;
+  every_visit: boolean;
+  platform_filter: "all" | "mobile" | "ios" | "android";
+  aggressive_mode: boolean;
+  title: string;
+  subtitle: string;
+  update_prompt_enabled: boolean;
+  update_check_interval_seconds: number;
+  update_title: string;
+  update_subtitle: string;
 };
 
-type EventRow = {
-  event: string;
-  platform: string | null;
-  browser: string | null;
-  created_at: string;
-};
+const FIELDS =
+  "enabled,delay_seconds,min_sessions,min_page_views,cooldown_days,max_reminders,reminder_interval_hours,every_visit,platform_filter,aggressive_mode,title,subtitle,update_prompt_enabled,update_check_interval_seconds,update_title,update_subtitle";
 
 function AdminPwaPage() {
   const [cfg, setCfg] = useState<Config | null>(null);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [events, setEvents] = useState<EventRow[]>([]);
-  const [installedUsers, setInstalledUsers] = useState<number>(0);
-  const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    let alive = true;
     (async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("pwa_install_config")
-        .select(
-          "enabled,cooldown_days,min_sessions,max_reminders,reminder_interval_hours,title,subtitle",
-        )
+        .select(FIELDS)
         .maybeSingle();
-      setCfg({ ...SAFE_DEFAULTS, ...(data ?? {}) });
-
-      const { data: ev } = await supabase
-        .from("pwa_install_events")
-        .select("event,platform,browser,created_at")
-        .order("created_at", { ascending: false })
-        .limit(500);
-      setEvents(ev ?? []);
-
-      const { count } = await supabase
-        .from("pwa_user_install")
-        .select("user_id", { count: "exact", head: true })
-        .eq("installed", true);
-      setInstalledUsers(count ?? 0);
+      if (!alive) return;
+      if (error) {
+        toast.error("Failed to load PWA config");
+      }
+      setCfg((data as unknown as Config) ?? null);
+      setLoading(false);
     })();
+    return () => {
+      alive = false;
+    };
   }, []);
-
-  const funnel = useMemo(() => computeFunnel(events), [events]);
-
-  const update = <K extends keyof Config>(key: K, value: Config[K]) => {
-    setCfg((c) => (c ? { ...c, [key]: value } : c));
-    setErrors((e) => {
-      const { [key as string]: _drop, ...rest } = e;
-      return rest;
-    });
-  };
 
   const save = async () => {
     if (!cfg) return;
-    const parsed = ConfigSchema.safeParse(cfg);
-    if (!parsed.success) {
-      const map: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const k = issue.path[0]?.toString();
-        if (k && !map[k]) map[k] = issue.message;
-      }
-      setErrors(map);
-      toast.error("Please fix the highlighted fields");
-      return;
-    }
     setSaving(true);
     const { error } = await supabase
       .from("pwa_install_config")
-      .upsert({ id: true, ...parsed.data, updated_at: new Date().toISOString() });
+      .update({ ...cfg, updated_at: new Date().toISOString() })
+      .eq("id", true);
     setSaving(false);
     if (error) {
-      toast.error("Failed to save");
+      toast.error(error.message);
       return;
     }
     toast.success("PWA install settings saved");
   };
 
-  if (!cfg) {
+  if (loading || !cfg) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      <div className="flex min-h-[50vh] items-center justify-center text-mist">
+        <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Loading…
       </div>
     );
   }
 
-  const fieldErr = (k: keyof Config) => errors[k as string];
+  const set = <K extends keyof Config>(k: K, v: Config[K]) =>
+    setCfg((c) => (c ? { ...c, [k]: v } : c));
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-4">
+    <div className="mx-auto max-w-3xl space-y-6 p-6 pb-24">
       <header className="flex items-center gap-3">
-        <Smartphone className="h-6 w-6 text-emerald-400" />
+        <div className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30">
+          <Smartphone className="h-5 w-5" />
+        </div>
         <div>
-          <h1 className="text-xl font-bold">PWA Install Campaign</h1>
-          <p className="text-sm text-muted-foreground">
-            Control when the install bottom sheet shows up to mobile browser users.
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-300">
+            PWA install
+          </p>
+          <h1 className="font-display text-2xl font-bold text-pearl">
+            Install & update prompts
+          </h1>
+          <p className="text-xs text-mist">
+            Controls when and how the install card and update prompt appear.
           </p>
         </div>
       </header>
 
-      {/* Settings */}
-      <section className="space-y-4 rounded-2xl border border-border bg-card p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="font-semibold">Campaign enabled</p>
-            <p className="text-xs text-muted-foreground">
-              Global ON/OFF switch — instantly hides the prompt everywhere.
-            </p>
-          </div>
-          <Switch checked={cfg.enabled} onCheckedChange={(v) => update("enabled", v)} />
-        </div>
+      {/* Master toggle */}
+      <Section title="Master" icon={Zap}>
+        <Row
+          label="Enable install prompt"
+          desc="Master switch for the install card. Off = never show."
+        >
+          <Switch
+            checked={cfg.enabled}
+            onCheckedChange={(v) => set("enabled", v)}
+          />
+        </Row>
+        <Row
+          label="Aggressive mode"
+          desc="Bypasses session/page-view gates and cooldowns. Still respects 'Don't show again' and never shows when already installed."
+        >
+          <Switch
+            checked={cfg.aggressive_mode}
+            onCheckedChange={(v) => set("aggressive_mode", v)}
+          />
+        </Row>
+        <Row
+          label="Show every visit"
+          desc="Reappears on every visit (until installed or silenced). Overrides max reminders."
+        >
+          <Switch
+            checked={cfg.every_visit}
+            onCheckedChange={(v) => set("every_visit", v)}
+          />
+        </Row>
+      </Section>
 
-        <div className="grid grid-cols-2 gap-3">
-          <NumberField
-            label="Cooldown (days)"
-            hint="After a dismissal, wait this long."
-            value={cfg.cooldown_days}
-            onChange={(v) => update("cooldown_days", v)}
-            error={fieldErr("cooldown_days")}
-            min={0}
-            max={365}
-          />
-          <NumberField
-            label="Min sessions"
-            hint="App opens before prompting."
-            value={cfg.min_sessions}
-            onChange={(v) => update("min_sessions", v)}
-            error={fieldErr("min_sessions")}
-            min={0}
-            max={50}
-          />
-          <NumberField
-            label="Max reminders"
-            hint="Lifetime cap per user."
-            value={cfg.max_reminders}
-            onChange={(v) => update("max_reminders", v)}
-            error={fieldErr("max_reminders")}
-            min={1}
-            max={20}
-          />
-          <NumberField
-            label="Reminder interval (hrs)"
-            hint="Between two reminders."
-            value={cfg.reminder_interval_hours}
-            onChange={(v) => update("reminder_interval_hours", v)}
-            error={fieldErr("reminder_interval_hours")}
-            min={1}
-            max={720}
-          />
-        </div>
+      {/* Targeting */}
+      <Section title="Targeting" icon={Eye}>
+        <Row label="Platforms" desc="Where the prompt is allowed to appear.">
+          <select
+            value={cfg.platform_filter}
+            onChange={(e) => set("platform_filter", e.target.value as Config["platform_filter"])}
+            className="rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-pearl"
+          >
+            <option value="all">All devices</option>
+            <option value="mobile">Mobile only</option>
+            <option value="ios">iOS only</option>
+            <option value="android">Android only</option>
+          </select>
+        </Row>
+      </Section>
 
-        <label className="block space-y-1">
-          <span className="text-xs font-medium text-muted-foreground">Title</span>
+      {/* Timing */}
+      <Section title="Timing" icon={Clock}>
+        <NumberRow
+          label="Delay before showing (seconds)"
+          desc="0 = show immediately. > 0 also requires user engagement (tap or scroll)."
+          value={cfg.delay_seconds}
+          min={0}
+          max={300}
+          onChange={(v) => set("delay_seconds", v)}
+        />
+        <NumberRow
+          label="Minimum sessions"
+          desc="Visits required before the prompt can show."
+          value={cfg.min_sessions}
+          min={0}
+          max={50}
+          onChange={(v) => set("min_sessions", v)}
+        />
+        <NumberRow
+          label="Minimum page views"
+          desc="Pages viewed across all sessions before the prompt can show."
+          value={cfg.min_page_views}
+          min={0}
+          max={200}
+          onChange={(v) => set("min_page_views", v)}
+        />
+      </Section>
+
+      {/* Cooldowns */}
+      <Section title="Cooldowns" icon={Repeat}>
+        <NumberRow
+          label="Base cooldown (days, legacy)"
+          desc="Used by the unsupported-browser explainer. The install card uses progressive cooldowns (24h → 3d → 7d → 30d) based on dismissal count."
+          value={cfg.cooldown_days}
+          min={1}
+          max={90}
+          onChange={(v) => set("cooldown_days", v)}
+        />
+        <NumberRow
+          label="Max reminders"
+          desc="Cap on how many times the install card is shown (ignored when 'Show every visit' or 'Aggressive' is on)."
+          value={cfg.max_reminders}
+          min={0}
+          max={20}
+          onChange={(v) => set("max_reminders", v)}
+        />
+        <NumberRow
+          label="Reminder interval (hours)"
+          desc="Minimum time between reminder appearances."
+          value={cfg.reminder_interval_hours}
+          min={1}
+          max={720}
+          onChange={(v) => set("reminder_interval_hours", v)}
+        />
+      </Section>
+
+      {/* Copy */}
+      <Section title="Install card copy" icon={Smartphone}>
+        <Row label="Title" desc="">
           <Input
             value={cfg.title}
-            onChange={(e) => update("title", e.target.value)}
-            maxLength={80}
-            className={cn(fieldErr("title") && "border-red-500")}
+            onChange={(e) => set("title", e.target.value)}
+            className="w-72"
           />
-          {fieldErr("title") && (
-            <span className="text-[11px] text-red-400">{fieldErr("title")}</span>
-          )}
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs font-medium text-muted-foreground">Subtitle</span>
-          <Textarea
-            rows={2}
+        </Row>
+        <Row label="Subtitle" desc="">
+          <Input
             value={cfg.subtitle}
-            onChange={(e) => update("subtitle", e.target.value)}
-            maxLength={160}
-            className={cn(fieldErr("subtitle") && "border-red-500")}
+            onChange={(e) => set("subtitle", e.target.value)}
+            className="w-72"
           />
-          {fieldErr("subtitle") && (
-            <span className="text-[11px] text-red-400">{fieldErr("subtitle")}</span>
-          )}
-        </label>
+        </Row>
+      </Section>
 
-        {Object.keys(errors).length > 0 && (
-          <div className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>Fix the highlighted fields before saving. Safe defaults will not be overwritten.</span>
-          </div>
-        )}
+      {/* Update prompt */}
+      <Section title="Update prompt" icon={RefreshCw}>
+        <Row
+          label="Enable update prompt"
+          desc="When new assets are detected, surface a 'New version available' sheet."
+        >
+          <Switch
+            checked={cfg.update_prompt_enabled}
+            onCheckedChange={(v) => set("update_prompt_enabled", v)}
+          />
+        </Row>
+        <NumberRow
+          label="Check interval (seconds)"
+          desc="How often the client polls for a new build. Minimum 60s."
+          value={cfg.update_check_interval_seconds}
+          min={60}
+          max={86400}
+          onChange={(v) => set("update_check_interval_seconds", v)}
+        />
+        <Row label="Update title" desc="">
+          <Input
+            value={cfg.update_title}
+            onChange={(e) => set("update_title", e.target.value)}
+            className="w-72"
+          />
+        </Row>
+        <Row label="Update subtitle" desc="">
+          <Input
+            value={cfg.update_subtitle}
+            onChange={(e) => set("update_subtitle", e.target.value)}
+            className="w-72"
+          />
+        </Row>
+      </Section>
 
+      <div className="sticky bottom-4 z-10 flex items-center justify-between rounded-2xl border border-emerald-400/30 bg-background/90 px-4 py-3 backdrop-blur-md">
+        <div className="flex items-center gap-2 text-xs text-mist">
+          <ShieldAlert className="h-3.5 w-3.5 text-amber-300" />
+          Changes apply on the next page load for users.
+        </div>
         <button
+          type="button"
           onClick={save}
           disabled={saving}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-semibold text-primary-foreground disabled:opacity-60"
+          className="flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 to-emerald-500 px-5 py-2 font-bold text-emerald-950 disabled:opacity-60"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          Save
+          Save changes
         </button>
-      </section>
-
-      {/* Cross-device install KPI */}
-      <section className="space-y-3 rounded-2xl border border-emerald-400/20 bg-gradient-to-br from-emerald-500/10 to-transparent p-4">
-        <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
-          Cross-device installs (server-synced)
-        </p>
-        <p className="text-4xl font-bold tabular-nums">{installedUsers}</p>
-        <p className="text-xs text-muted-foreground">
-          Unique users with the app installed on at least one device.
-        </p>
-      </section>
-
-      {/* Funnel */}
-      <section className="space-y-4 rounded-2xl border border-border bg-card p-4">
-        <div className="flex items-center gap-2">
-          <TrendingDown className="h-5 w-5 text-amber-400" />
-          <h2 className="font-semibold">Install funnel (last 500 events)</h2>
-        </div>
-        <ul className="space-y-2">
-          {funnel.steps.map((s, i) => {
-            const prev = i > 0 ? funnel.steps[i - 1].value : s.value;
-            const stepRate = prev > 0 ? Math.round((s.value / prev) * 100) : 0;
-            return (
-              <li key={s.key} className="space-y-1">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-medium">{s.label}</span>
-                  <span className="tabular-nums text-muted-foreground">
-                    {s.value} <span className="text-xs">· {s.rate}% of shown</span>
-                  </span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-background/60">
-                  <div
-                    className={cn(
-                      "h-full rounded-full transition-all",
-                      s.key === "completed"
-                        ? "bg-gradient-to-r from-emerald-400 to-emerald-500"
-                        : s.key === "dismissed"
-                          ? "bg-gradient-to-r from-amber-400 to-amber-500"
-                          : "bg-gradient-to-r from-sky-400 to-indigo-500",
-                    )}
-                    style={{ width: `${s.rate}%` }}
-                  />
-                </div>
-                {i > 0 && (
-                  <p className="text-[10px] text-muted-foreground">
-                    Step conversion from previous: {stepRate}%
-                  </p>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {/* Raw events */}
-      <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
-        <div className="flex items-center gap-2">
-          <BarChart3 className="h-5 w-5 text-sky-400" />
-          <h2 className="font-semibold">Recent events</h2>
-        </div>
-        <ul className="max-h-80 space-y-1 overflow-y-auto text-xs">
-          {events.slice(0, 50).map((e, i) => (
-            <li
-              key={i}
-              className="flex items-center justify-between gap-2 rounded-lg border border-border/40 bg-background/40 px-2 py-1"
-            >
-              <span className="font-medium">{e.event}</span>
-              <span className="text-muted-foreground">
-                {e.platform ?? "?"} · {e.browser ?? "?"}
-              </span>
-              <span className="text-muted-foreground">
-                {new Date(e.created_at).toLocaleString()}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      </div>
     </div>
   );
 }
 
-function NumberField({
-  label,
-  hint,
-  value,
-  onChange,
-  error,
-  min,
-  max,
+function Section({
+  title,
+  icon: Icon,
+  children,
 }: {
-  label: string;
-  hint?: string;
-  value: number;
-  onChange: (v: number) => void;
-  error?: string;
-  min: number;
-  max: number;
+  title: string;
+  icon: typeof Smartphone;
+  children: React.ReactNode;
 }) {
   return (
-    <label className="block space-y-1">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+    <section className="rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-md">
+      <header className="mb-3 flex items-center gap-2">
+        <Icon className="h-4 w-4 text-emerald-300" />
+        <h2 className="font-display text-sm font-bold uppercase tracking-[0.2em] text-pearl">
+          {title}
+        </h2>
+      </header>
+      <div className="divide-y divide-border/60">{children}</div>
+    </section>
+  );
+}
+
+function Row({
+  label,
+  desc,
+  children,
+}: {
+  label: string;
+  desc: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-3">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-pearl">{label}</p>
+        {desc ? <p className="mt-0.5 text-xs text-mist">{desc}</p> : null}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+function NumberRow({
+  label,
+  desc,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string;
+  desc: string;
+  value: number;
+  min: number;
+  max: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <Row label={label} desc={desc}>
       <Input
         type="number"
+        value={value}
         min={min}
         max={max}
-        value={Number.isFinite(value) ? value : 0}
         onChange={(e) => {
           const n = Number(e.target.value);
-          onChange(Number.isFinite(n) ? n : 0);
+          if (Number.isFinite(n)) onChange(Math.max(min, Math.min(max, n)));
         }}
-        className={cn(error && "border-red-500")}
+        className="w-28 text-right"
       />
-      {error ? (
-        <span className="text-[11px] text-red-400">{error}</span>
-      ) : hint ? (
-        <span className="text-[11px] text-muted-foreground">{hint}</span>
-      ) : null}
-    </label>
+    </Row>
   );
 }

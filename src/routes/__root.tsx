@@ -29,6 +29,7 @@ import { LegalConsentGate } from "@/components/legal/LegalConsentGate";
 import { BarakahAmbience } from "@/components/BarakahAmbience";
 import { PwaInstallSheet } from "@/components/PwaInstallSheet";
 import { PwaUnsupportedSheet } from "@/components/PwaUnsupportedSheet";
+import { PwaUpdateSheet } from "@/components/PwaUpdateSheet";
 import { PlayerIdentityProvider } from "@/components/identity/PlayerIdentityProvider";
 import { usePresenceHeartbeat } from "@/hooks/use-presence-heartbeat";
 
@@ -372,6 +373,7 @@ function RootComponent() {
         <BarakahAmbience />
         <PwaInstallSheet />
         <PwaUnsupportedSheet />
+        <PwaUpdateSheet />
         </PlayerIdentityProvider>
         </RegionProvider>
       </FeatureFlagsProvider>

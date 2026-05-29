@@ -1,13 +1,27 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Download, Share, Plus, Sparkles, Zap, Bell, Maximize2, X, CheckCircle2 } from "lucide-react";
+import {
+  Download,
+  Share,
+  Plus,
+  Sparkles,
+  Home,
+  Zap,
+  Bell,
+  Maximize2,
+  RefreshCw,
+  X,
+  CheckCircle2,
+} from "lucide-react";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useEffect, useState } from "react";
 
 const BENEFITS = [
-  { icon: Zap, label: "Faster experience" },
-  { icon: Maximize2, label: "Full-screen, no browser bars" },
-  { icon: Bell, label: "Better notifications" },
-  { icon: Sparkles, label: "Opens like a real app" },
+  { icon: Home, label: "Home screen access" },
+  { icon: Zap, label: "Faster loading" },
+  { icon: Maximize2, label: "Full-screen experience" },
+  { icon: Bell, label: "Push notifications" },
+  { icon: RefreshCw, label: "Instant updates" },
 ];
 
 export function PwaInstallSheet() {
@@ -21,6 +35,7 @@ export function PwaInstallSheet() {
     maybeLater,
     neverShow,
   } = usePwaInstall();
+  const { reduced } = useMotionPreference();
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
@@ -62,20 +77,20 @@ export function PwaInstallSheet() {
             aria-label="Install ILWIR SPORTS"
           >
             <div
-              className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.08] to-black/80 p-5 shadow-[0_20px_70px_-20px_rgba(0,255,150,0.25)] backdrop-blur-2xl"
+              className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.08] to-black/85 p-5 shadow-[0_20px_70px_-20px_rgba(16,185,129,0.35)] backdrop-blur-md"
               style={{
                 boxShadow:
                   "0 0 0 1px rgba(255,255,255,0.04) inset, 0 30px 60px -30px rgba(212,175,55,0.18), 0 -10px 60px -20px rgba(34,197,94,0.25)",
               }}
             >
-              {/* neon ring */}
+              {/* Static accent corners (no loops) */}
               <div
                 aria-hidden
-                className="pointer-events-none absolute -top-24 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-emerald-400/30 blur-3xl"
+                className="pointer-events-none absolute -top-20 left-1/2 h-44 w-44 -translate-x-1/2 rounded-full bg-emerald-400/20 blur-3xl"
               />
               <div
                 aria-hidden
-                className="pointer-events-none absolute -bottom-24 right-0 h-48 w-48 rounded-full bg-amber-300/20 blur-3xl"
+                className="pointer-events-none absolute -bottom-20 right-0 h-44 w-44 rounded-full bg-amber-300/15 blur-3xl"
               />
 
               <button
@@ -97,14 +112,16 @@ export function PwaInstallSheet() {
                   >
                     <motion.div
                       initial={{ scale: 0 }}
-                      animate={{ scale: 1, rotate: 360 }}
+                      animate={{ scale: 1, rotate: reduced ? 0 : 360 }}
                       transition={{ type: "spring", damping: 12 }}
                       className="rounded-full bg-emerald-500/20 p-4 ring-2 ring-emerald-400"
                     >
                       <CheckCircle2 className="h-10 w-10 text-emerald-300" />
                     </motion.div>
                     <h3 className="text-lg font-bold text-white">Installed!</h3>
-                    <p className="text-sm text-white/70">Welcome to the full ILWIR experience.</p>
+                    <p className="text-sm text-white/70">
+                      Welcome to the full ILWIR experience.
+                    </p>
                   </motion.div>
                 ) : (
                   <motion.div
@@ -113,10 +130,9 @@ export function PwaInstallSheet() {
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                   >
-                    {/* Header */}
                     <div className="flex items-center gap-3">
                       <motion.div
-                        initial={{ scale: 0.9, rotate: -6 }}
+                        initial={{ scale: 0.92, rotate: reduced ? 0 : -6 }}
                         animate={{ scale: 1, rotate: 0 }}
                         transition={{ type: "spring", damping: 12 }}
                         className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl ring-2 ring-emerald-400/40"
@@ -133,32 +149,37 @@ export function PwaInstallSheet() {
                         <h2 className="truncate text-base font-bold text-white">
                           {config.title}
                         </h2>
-                        <p className="truncate text-xs text-white/60">{config.subtitle}</p>
+                        <p className="truncate text-xs text-white/70">
+                          {config.subtitle}
+                        </p>
                       </div>
                     </div>
 
-                    {/* Benefits */}
-                    <ul className="mt-5 grid grid-cols-2 gap-2">
+                    {/* Benefits — 5 items, one-shot stagger in (no loops) */}
+                    <ul className="mt-5 space-y-1.5">
                       {BENEFITS.map((b, i) => (
                         <motion.li
                           key={b.label}
-                          initial={{ opacity: 0, y: 8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: 0.05 * i }}
-                          className="flex items-center gap-2 rounded-xl border border-white/5 bg-white/[0.03] p-2"
+                          initial={{ opacity: 0, x: reduced ? 0 : -6 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: 0.04 * i, duration: 0.25 }}
+                          className="flex items-center gap-2.5 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2"
                         >
-                          <b.icon className="h-4 w-4 text-emerald-300" />
-                          <span className="text-[11px] font-medium text-white/85">{b.label}</span>
+                          <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-300">
+                            <b.icon className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="text-[12px] font-medium text-white/90">
+                            {b.label}
+                          </span>
                         </motion.li>
                       ))}
                     </ul>
 
-                    {/* iOS guide */}
                     {platform === "ios" && (
                       <motion.div
-                        initial={{ opacity: 0, y: 8 }}
+                        initial={{ opacity: 0, y: reduced ? 0 : 6 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.2 }}
+                        transition={{ delay: 0.18 }}
                         className="mt-5 rounded-2xl border border-amber-300/20 bg-gradient-to-br from-amber-200/[0.06] to-emerald-300/[0.04] p-4"
                       >
                         <p className="text-xs font-semibold uppercase tracking-wider text-amber-200/90">
@@ -166,13 +187,9 @@ export function PwaInstallSheet() {
                         </p>
                         <ol className="mt-3 space-y-2 text-sm text-white/85">
                           <li className="flex items-center gap-2">
-                            <motion.span
-                              animate={{ y: [0, -3, 0] }}
-                              transition={{ repeat: Infinity, duration: 1.6 }}
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/10"
-                            >
+                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/10">
                               <Share className="h-4 w-4 text-sky-300" />
-                            </motion.span>
+                            </span>
                             <span>
                               Tap <b>Share</b> in Safari
                             </span>
@@ -197,41 +214,38 @@ export function PwaInstallSheet() {
                       </motion.div>
                     )}
 
-                    {/* Buttons */}
                     <div className="mt-5 space-y-2">
                       {platform === "android" && (
                         <button
                           onClick={handleInstall}
                           disabled={!bipReady}
-                          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-emerald-500 px-4 py-3 font-bold text-emerald-950 shadow-[0_10px_30px_-10px_rgba(16,185,129,0.6)] transition active:scale-[0.98] disabled:opacity-60"
+                          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-emerald-500 px-4 py-3.5 font-bold text-emerald-950 shadow-[0_10px_30px_-10px_rgba(16,185,129,0.6)] transition active:scale-[0.98] disabled:opacity-60"
                         >
                           <Download className="h-4 w-4" />
-                          {bipReady ? "Install now" : "Preparing install…"}
+                          {bipReady ? "Install Now" : "Preparing install…"}
                         </button>
                       )}
                       {platform === "ios" && (
                         <button
                           onClick={handleInstall}
-                          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 to-amber-400 px-4 py-3 font-bold text-amber-950 shadow-[0_10px_30px_-10px_rgba(251,191,36,0.6)] transition active:scale-[0.98]"
+                          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 to-amber-400 px-4 py-3.5 font-bold text-amber-950 shadow-[0_10px_30px_-10px_rgba(251,191,36,0.6)] transition active:scale-[0.98]"
                         >
                           <Sparkles className="h-4 w-4" />
-                          Got it
+                          Install Now
                         </button>
                       )}
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          onClick={maybeLater}
-                          className="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm font-medium text-white/80 hover:bg-white/[0.08]"
-                        >
-                          Maybe later
-                        </button>
-                        <button
-                          onClick={neverShow}
-                          className="rounded-2xl border border-white/5 bg-transparent px-3 py-2.5 text-sm font-medium text-white/50 hover:text-white/80"
-                        >
-                          Don't show again
-                        </button>
-                      </div>
+                      <button
+                        onClick={maybeLater}
+                        className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm font-medium text-white/85 hover:bg-white/[0.08]"
+                      >
+                        Continue in Browser
+                      </button>
+                      <button
+                        onClick={neverShow}
+                        className="block w-full px-3 py-1.5 text-center text-[11px] font-medium uppercase tracking-wider text-white/40 hover:text-white/70"
+                      >
+                        Don't show again
+                      </button>
                     </div>
                   </motion.div>
                 )}
