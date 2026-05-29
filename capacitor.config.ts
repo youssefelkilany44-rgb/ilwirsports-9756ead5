@@ -3,7 +3,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 const config: CapacitorConfig = {
   appId: "com.ilwirsports.app",
   appName: "ILWIR SPORTS",
-  webDir: "dist",
+  webDir: "dist/client",
   backgroundColor: "#0A0A0A",
   ios: {
     contentInset: "always",

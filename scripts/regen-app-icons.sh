@@ -39,6 +39,16 @@ npm install --no-save -D @capacitor/assets@^3
 echo "▶ Building web bundle"
 npm run build
 
+echo "▶ Validating web build output"
+WEB_DIR="dist/client"
+if [[ ! -f "$WEB_DIR/index.html" ]]; then
+  echo "✗ $WEB_DIR/index.html missing — Capacitor sync cannot proceed."
+  echo "  (public/index.html is the native shell; ensure it exists and the build copied it.)"
+  ls -la "$WEB_DIR" || true
+  exit 1
+fi
+echo "  ↳ $WEB_DIR/index.html present"
+
 echo "▶ Bumping favicon/manifest version (cache-buster)"
 NEW_VER="$(date +%s)"
 # Update ?v=... query in __root.tsx
