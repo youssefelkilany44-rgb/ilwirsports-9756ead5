@@ -72,7 +72,6 @@ export const Route = createFileRoute("/api/public/hooks/storage-cleanup")({
           for (const id of slot.ids) {
             await supabaseAdmin.rpc("storage_mark_purged", {
               _id: id,
-              _error: null,
             });
             deleted++;
           }
