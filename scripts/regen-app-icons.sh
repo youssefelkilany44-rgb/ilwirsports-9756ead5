@@ -57,8 +57,18 @@ echo "▶ Ensuring native platforms exist"
 [[ -d ios ]]     || npx cap add ios     || echo "  (skipped: ios add failed — likely missing CocoaPods/macOS)"
 [[ -d android ]] || npx cap add android || echo "  (skipped: android add failed — likely missing Android SDK)"
 
+echo "▶ Staging assets/ directory for @capacitor/assets"
+ASSETS_DIR="$ROOT/assets"
+mkdir -p "$ASSETS_DIR"
+cp "$ROOT/$SOURCE_ICON" "$ASSETS_DIR/icon.png"
+cp "$ROOT/$SOURCE_ICON" "$ASSETS_DIR/icon-only.png"
+cp "$ROOT/$SOURCE_ICON" "$ASSETS_DIR/icon-foreground.png"
+cp "$ROOT/$SOURCE_ICON" "$ASSETS_DIR/splash.png"
+cp "$ROOT/$SOURCE_ICON" "$ASSETS_DIR/splash-dark.png"
+
 echo "▶ Generating Capacitor icon + splash sets"
 npx capacitor-assets generate \
+  --assetPath "$ASSETS_DIR" \
   --iconBackgroundColor  "$BG_COLOR" \
   --splashBackgroundColor "$BG_COLOR"
 
