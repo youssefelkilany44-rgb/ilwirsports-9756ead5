@@ -181,7 +181,7 @@ function AdminDashboard() {
               View analytics <ArrowUpRight className="h-3 w-3" />
             </Link>
           </div>
-          <ActivityTimeline items={activity ?? []} loading={activityLoading} />
+          <ActivityTimeline items={Array.isArray(activity) ? activity : []} loading={activityLoading} />
 
         </div>
 
