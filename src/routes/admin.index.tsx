@@ -187,7 +187,29 @@ function AdminDashboard() {
               View analytics <ArrowUpRight className="h-3 w-3" />
             </Link>
           </div>
-          <ActivityTimeline items={Array.isArray(activity) ? activity : []} loading={activityLoading} />
+          <ReportingErrorBoundary
+            source="admin-activity-timeline"
+            fallback={({ reset }) => (
+              <div className="mt-6 grid h-32 place-items-center rounded-xl border border-dashed border-rose-500/40 text-xs text-rose-200/70">
+                <div className="flex flex-col items-center gap-2">
+                  <Activity className="h-4 w-4" />
+                  Activity timeline failed to load.
+                  <button
+                    onClick={reset}
+                    className="rounded-md border border-rose-400/40 px-2 py-1 text-[11px] text-rose-100 hover:bg-rose-500/10"
+                  >
+                    Retry
+                  </button>
+                </div>
+              </div>
+            )}
+          >
+            <ActivityTimeline
+              items={Array.isArray(activity) ? activity : []}
+              loading={activityLoading}
+            />
+          </ReportingErrorBoundary>
+
 
         </div>
 
