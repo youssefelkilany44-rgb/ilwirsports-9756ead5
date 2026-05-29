@@ -14,6 +14,11 @@
 #   - iOS: macOS + Xcode + CocoaPods
 set -euo pipefail
 
+# Prevent JS heap exhaustion during Vite build + capacitor-assets generation.
+export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=8192}"
+export GRADLE_OPTS="${GRADLE_OPTS:--Xmx6g -Dorg.gradle.jvmargs=-Xmx6g}"
+
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
