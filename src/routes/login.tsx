@@ -283,6 +283,10 @@ function LoginPage() {
     });
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     setBusy(true);
+    if (!(await passCaptcha("auth_signup"))) {
+      setBusy(false);
+      return;
+    }
     const acceptedAt = new Date().toISOString();
     const tz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : null;
     const language = typeof navigator !== "undefined" ? navigator.language : null;
