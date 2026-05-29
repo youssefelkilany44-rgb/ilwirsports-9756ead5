@@ -247,6 +247,10 @@ function LoginPage() {
     const parsed = signInSchema.safeParse({ email, password });
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     setBusy(true);
+    if (!(await passCaptcha("auth_signin"))) {
+      setBusy(false);
+      return;
+    }
     const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
     setBusy(false);
     if (error) {
