@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Make scripts executable
         run: chmod +x scripts/*.sh scripts/lib/*.sh
       - name: Run hardcoded-ref audit
@@ -33,7 +33,7 @@ jobs:
         run: ./scripts/audit-hardcoded-refs.sh ${{ github.workspace }}/audit-report.md
       - name: Upload audit report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: hardcoded-refs-audit-${{ github.run_id }}
           path: ${{ github.workspace }}/audit-report.md
