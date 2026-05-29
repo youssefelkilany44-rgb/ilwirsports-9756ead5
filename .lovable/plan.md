@@ -1,170 +1,125 @@
+# Transfer-Proof Build System for ILWIR SPORTS
 
-# ILWIR Global SEO & Localization Architecture
+Goal: scripts, workflows, and PWA assets keep working after repo transfer, fork, rename, org migration, or workspace move — with zero hardcoded identifiers and loud failures.
 
-Goal: move from MY-only to a worldwide platform with locale-aware routing, hreflang, localized metadata, localized slugs, and AI-search readiness — without breaking any existing URLs.
+## Scope
 
-## 1. Locale model (`src/lib/locales.ts` — NEW)
+This is infrastructure-only. No changes to app UI, auth, OTP, branding, or business logic.
 
-A single source of truth for every market.
+## 1. Repo-root & path auto-detection
 
-```text
-Locale = { code: "en-MY", lang: "en", country: "MY", dir: "ltr",
-           currency: "MYR", ogLocale: "en_MY", hrefLang: "en-MY" }
-Country = { code: "MY", name, defaultLang, supportedLangs[],
-            cities[], sports[], emoji, currency, callingCode }
-```
+Replace any reliance on a fixed workspace path with a small shared bash helper, `scripts/lib/detect-paths.sh`, sourced by every script:
 
-Seed markets (each ships with localized city + sport lists, written in the local language too):
-- MY (en, ms) — KL, PJ, JB, Penang …
-- SG (en, zh, ms, ta)
-- ID (id, en) — Jakarta, Bandung, Surabaya
-- AE (ar, en) — Dubai, Abu Dhabi
-- SA (ar, en) — Riyadh, Jeddah
-- TR (tr, en) — Istanbul, Ankara
-- EG (ar, en) — Cairo, Alexandria
-- GB (en) — London, Manchester
-- US (en, es) — NY, LA, Chicago
-- JP (ja, en) — Tokyo, Osaka
-- FR (fr, en), DE (de, en), AU (en), CA (en, fr)
+- `ROOT` = `git rev-parse --show-toplevel` (fallback: `cd "$(dirname "$0")/.." && pwd`).
+- `WEB_DIR` = read `webDir` from `capacitor.config.ts` via a tiny Node one-liner (`node -e "import('./capacitor.config.ts')…"` via `tsx`), fallback to `dist/client`.
+- `ANDROID_DIR` = `$ROOT/android`, `IOS_DIR` = `$ROOT/ios`.
+- `SOURCE_ICON` = `$ROOT/public/icon-1024.png`.
+- `GIT_REMOTE_URL` = `git config --get remote.origin.url` (parsed to `OWNER`/`REPO` only for log output — never used as a code path).
+- `BRANCH` = `${GITHUB_REF_NAME:-$(git rev-parse --abbrev-ref HEAD)}`.
 
-Default locale resolver reuses existing `inferRegionSync` / IP fallback in `src/lib/region.ts`, then negotiates language via `navigator.languages`.
+No script references `ilwirsports-70948ebc`, a workspace UUID, an org name, or a hardcoded `/home/runner/...` path.
 
-## 2. URL structure — scalable subdirectory
+## 2. Strict self-healing preflight
 
-```text
-/                                  → auto-redirect to /{defaultLocale}
-/{lang}-{country}/                 → market home
-/{lang}-{country}/{sport}-{city}   → city × sport page (parameterized)
-/{lang}-{country}/club/{slug}      → club page
-/{lang}-{country}/tournament/{id}  → tournament page
-/{lang}-{country}/session/{slug}   → session page
-/{lang}-{country}/u/{handle}       → athlete page
-/{lang}-{country}/discover/near-me → distance-sorted hub
-```
+New `scripts/preflight.sh` runs at the top of every build/regen script. Each check fails loudly with a clear remediation line. No `|| echo skipped` anywhere.
 
-Examples:
-- `/en-my/futsal-kuala-lumpur`
-- `/ms-my/futsal-kuala-lumpur`
-- `/en-gb/football-london`
-- `/ar-ae/padel-dubai`
-- `/id-id/badminton-jakarta`
-- `/tr-tr/futbol-istanbul`
-- `/ja-jp/tennis-tokyo`
+Checks (in order):
 
-Legacy URLs (`/futsal-kuala-lumpur`, `/sports-malaysia`, `/club/$slug`, `/tournament/$id`, `/u/$handle`, `/$sportCity`) keep working via 301 to their `en-my` equivalent. No existing link breaks.
+1. Node >= 22 (`node -v`); fail with "Install Node 22+ — see .nvmrc".
+2. npm cache OK, deps installed (`npm ci` if `node_modules` missing or stale vs `package-lock.json`).
+3. `@capacitor/cli`, `@capacitor/core`, `@capacitor/android`, `@capacitor/ios` versions aligned (same major); print versions.
+4. `public/icon-1024.png` exists and is ≥1024×1024 (via `file` or `identify` if available, else size check).
+5. `public/manifest.webmanifest` exists and is valid JSON.
+6. Web build present: `$WEB_DIR/index.html` exists. If not, run `npm run build` and re-check.
+7. Splash source `assets/splash.png` exists or is regenerable from `public/icon-1024.png`.
 
-## 3. Route files (new, all parameterized — no hand-coded city files)
+Output uses a consistent `✗ FAIL: <what> — <how to fix>` format and `exit 1` on any failure.
 
-```text
-src/routes/$locale.tsx                       → locale layout (validates, sets <html lang dir>, region store sync)
-src/routes/$locale.index.tsx                 → market home
-src/routes/$locale.$sportCity.tsx            → city × sport (replaces $sportCity logic, now locale-aware)
-src/routes/$locale.club.$slug.tsx
-src/routes/$locale.tournament.$id.tsx
-src/routes/$locale.session.$slug.tsx
-src/routes/$locale.u.$handle.tsx
-src/routes/$locale.discover.near-me.tsx
-```
+## 3. Native platform bootstrap (Android + iOS)
 
-Existing top-level routes are kept as thin redirects.
+In `scripts/regen-app-icons.sh`, replace the current platform block with:
 
-## 4. Localized slugs & metadata
+- Android branch (when `--build-android` or `--build-all`, or default on Linux CI):
+  - If `$ANDROID_DIR` missing → `npx cap add android` (unguarded; `set -euo pipefail` halts on real error).
+  - Assert `$ANDROID_DIR` now exists.
+  - `npx capacitor-assets generate --android --assetPath "$ASSETS_DIR" …`
+  - `npx cap sync android`
+  - Assert `$ANDROID_DIR/app/src/main/assets/capacitor.config.json` exists.
+- iOS branch (when `--build-ios` or `--build-all`, macOS only): same pattern with `cap add ios`, `--ios`, `cap sync ios`, assert `ios/App/App/capacitor.config.json`.
 
-`src/lib/seo-i18n.ts` (NEW):
-- `sportSlug(sport, lang)` — `futsal/ms`→`futsal`, `football/tr`→`futbol`, `tennis/ja`→`tenisu`
-- `citySlug(city, lang)` — `Tokyo/ja`→`tokyo`, `القاهرة/ar`→`al-qahirah`
-- `t(key, lang)` — micro-i18n dictionary (titles, descriptions, FAQs, CTA labels)
-- `localizedCurrency(country)` — picks display currency per market
+No swallowed errors. No `|| true`. No `|| echo`.
 
-`src/lib/seo-public-meta.ts` is extended:
-- `buildCitySeoHead({ locale, sport, city, path, faqs })` writes
-  - `<html lang>` + `og:locale` per the locale
-  - `<link rel="alternate" hreflang="...">` for every supported locale of that page + `x-default`
-  - canonical points at the **current** locale URL
-  - JSON-LD `inLanguage` set per locale
-  - `SportsActivityLocation.address.addressCountry` set to the locale's country
-  - currency in offers driven by `localizedCurrency(country)`
+## 4. GitHub Actions workflow hardening
 
-## 5. JSON-LD localization
+`.github/workflows/regen-app-icons.yml`:
 
-All schemas (`SportsClub`, `SportsEvent`, `Person`, `BreadcrumbList`, `FAQPage`) get:
-- `inLanguage` per locale
-- localized `name` / `description` where dictionary translations exist; original otherwise
-- `addressCountry` from the locale, not hardcoded `MY`
-- `priceCurrency` derived from country
+- `node-version: "22"` driven by `.nvmrc` (`node-version-file: .nvmrc`) so future Node bumps are one-line.
+- Use `${{ github.workspace }}` everywhere — never a literal path.
+- Job env: `NODE_OPTIONS=--max-old-space-size=8192`, `GRADLE_OPTS=-Xmx6g -Dorg.gradle.jvmargs=-Xmx6g`.
+- Upload paths use `${{ github.workspace }}` + relative globs (already correct).
+- Concurrency group keyed off `github.workflow + github.ref` so transfers don't collide.
+- No references to repo name, owner, or org.
 
-Validation (`src/lib/seo-jsonld-validate.ts`) already covers these types — we add an `inLanguage` presence check and a `hreflang` cross-check in the coverage endpoint.
+Add `.nvmrc` with `22` so local dev, CI, and Capacitor CLI agree on Node.
 
-## 6. hreflang sitemap
+## 5. PWA: dynamic manifest & cache versioning
 
-`src/routes/sitemap[.]xml.ts` becomes a sitemap **index** that points at one child sitemap per locale (`sitemap-en-my.xml`, `sitemap-ms-my.xml`, …). Each child sitemap emits `<xhtml:link rel="alternate" hreflang="...">` for every URL, plus `x-default` → the canonical English version.
+- `public/manifest.webmanifest` stays static for the fields iOS/Android pin at install (`id`, `start_url`, `scope`, `display`, `name`).
+- Cache-buster: existing `date +%s` rewrite of `?v=…` in `__root.tsx` and manifest icon URLs stays — already transfer-agnostic.
+- Add a tiny `scripts/bump-version.sh` that writes `public/version.json` (`{ "build": "<git sha or timestamp>" }`) at build time so the app can detect new deploys without hardcoded version strings.
+- Service worker: project is currently manifest-only (per PWA policy in this stack). Do NOT add a new service worker. If `public/sw.js` exists as a kill-switch, keep it; otherwise skip.
 
-`public/robots.txt` keeps allow-all and lists the sitemap index.
+## 6. Admin-driven icon regen (no manual editing)
 
-## 7. Internal-link graph — locale aware
+App-side (frontend):
 
-`InternalLinkGraph` and `buildGraphHubs` receive `locale` and emit links inside the current locale subtree. Cross-locale switching surfaces via a small `<LocaleSwitcher>` block (hreflang-friendly anchors, not JS-only).
+- Add `src/routes/_authenticated/admin.app-icon.tsx` (admin-gated via existing `has_role('admin')` check).
+- Upload field accepts a square PNG ≥1024×1024 → uploads to Supabase Storage bucket `app-assets/icon-1024.png` (private; admin-only RLS).
+- "Publish" button calls a server function that:
+  - Downloads the uploaded icon.
+  - Commits it to `public/icon-1024.png` via the GitHub API using a repo-scoped fine-grained token stored as the secret `GITHUB_APP_ICON_TOKEN` (owner/repo discovered from `git config` at workflow time, not hardcoded in the function — function reads `GITHUB_REPOSITORY` env injected by the workflow when triggered, or accepts `{owner, repo}` from the admin form for one-off transfers).
+  - Triggers the `regen-app-icons.yml` workflow via `workflow_dispatch`.
 
-## 8. AI-search readiness
+This keeps the admin flow fully transfer-proof: the only thing that changes after a transfer is the value of `GITHUB_APP_ICON_TOKEN` and (optionally) the admin form's `{owner, repo}` default, which is auto-populated from the current `git remote` shown in the admin UI.
 
-- Server-rendered HTML for every locale page (no client-only content gates).
-- `public/llms.txt` extended with one block per market + canonical URLs.
-- Stable, semantic headings (`H1: {Sport} in {City}` localized) so Perplexity / Gemini / ChatGPT browsing can lift them cleanly.
-- FAQ JSON-LD per page (already in place; now localized).
-- `og:type=article` on blog, `event` on tournaments, `profile` on athletes — already in place; preserved.
+Android/iOS/PWA icons all regenerate from the same `public/icon-1024.png` via `@capacitor/assets generate` + the existing cache-buster — one source of truth.
 
-## 9. SEO scan upgrade
+## 7. Failure diagnostics
 
-`src/routes/api/public/seo-coverage.ts`:
-- Discovers locale × content combinations (caps per kind so cost stays bounded).
-- Reports new failure types: `MissingHreflang`, `MismatchedInLanguage`, `WrongAddressCountry`.
-- `src/lib/seo-jsonld-fixes.ts` gains fix suggestions for each.
+Every script and workflow step prints:
+- What it tried to do.
+- The exact command that failed (bash `trap ERR` printing `$BASH_COMMAND` + line number).
+- A one-line remediation hint.
 
-`src/routes/admin.seo-scan.tsx` groups results by locale.
+Add `trap 'echo "✗ FAIL at line $LINENO: $BASH_COMMAND" >&2' ERR` to all bash scripts.
 
-## 10. Backwards compatibility
+## 8. Future-proofing
 
-- `/futsal-kuala-lumpur` → 301 `/en-my/futsal-kuala-lumpur`
-- `/sports-malaysia` → 301 `/en-my`
-- `/club/$slug`, `/tournament/$id`, `/u/$handle`, `/session/$slug` → 301 to the user's resolved locale (default `en-my`)
-- All existing share URLs in `src/lib/routes.ts` keep returning legacy paths until a follow-up slice swaps them — the redirects guarantee shared links continue to resolve.
+- `.nvmrc` drives Node version everywhere.
+- Capacitor major version pinned by `^` in `package.json` (already true) — preflight check warns if CLI and platform majors drift.
+- Android Gradle Plugin / SDK versions live in `android/variables.gradle` (generated by `cap add android`), not hardcoded in scripts.
+- iOS deployment target lives in `ios/App/Podfile`, not hardcoded.
 
-## 11. Tests
+## File changes
 
-`src/test/seo-i18n.test.ts` — slug round-trip per locale, hreflang completeness, canonical chosen correctly, currency mapping.
-`src/test/seo-jsonld-validate.test.ts` — extended for `inLanguage` + locale-specific country.
+- New: `.nvmrc`, `scripts/lib/detect-paths.sh`, `scripts/preflight.sh`, `scripts/bump-version.sh`.
+- Edit: `scripts/regen-app-icons.sh` (source helpers, run preflight, strict platform branches).
+- Edit: `.github/workflows/regen-app-icons.yml` (`node-version-file`, concurrency, no literal paths).
+- New: `src/routes/_authenticated/admin.app-icon.tsx` + supporting server function `src/lib/app-icon.functions.ts`.
+- New: Supabase migration for `app-assets` storage bucket with admin-only RLS.
+- Secret: `GITHUB_APP_ICON_TOKEN` (added via Lovable Cloud secrets, requested from user before admin flow ships).
 
-## Out of scope (next slice)
+## Out of scope (call out)
 
-- UI translation strings for the app shell (only SEO surfaces are localized in this slice).
-- Per-country payments / KYC.
-- Admin tools to bulk-author localized city dictionaries — for now we ship a hand-curated seed and the system falls back gracefully to transliterated slugs.
+- Adding a full PWA service worker (project policy is manifest-only — see PWA knowledge).
+- Auto-publishing the APK to Play Store (still manual; only debug APK is built in CI).
+- Cross-org token rotation automation (admin manually rotates `GITHUB_APP_ICON_TOKEN` after a transfer).
 
----
+## Rollout
 
-## Deliverables (this slice)
+1. Land detect-paths + preflight + script hardening + `.nvmrc` + workflow edits (Phase A — purely infra, no user-visible change).
+2. Verify a green Android workflow run end-to-end.
+3. Land admin icon upload UI + storage bucket + server function + secret (Phase B — requires user to add `GITHUB_APP_ICON_TOKEN`).
+4. Smoke-test: admin uploads icon → workflow runs → APK artifact contains new icon.
 
-NEW
-- `src/lib/locales.ts`
-- `src/lib/seo-i18n.ts`
-- `src/routes/$locale.tsx`
-- `src/routes/$locale.index.tsx`
-- `src/routes/$locale.$sportCity.tsx`
-- `src/routes/$locale.club.$slug.tsx`
-- `src/routes/$locale.tournament.$id.tsx`
-- `src/routes/$locale.session.$slug.tsx`
-- `src/routes/$locale.u.$handle.tsx`
-- `src/routes/sitemap-$locale[.]xml.ts`
-- `src/components/seo/LocaleSwitcher.tsx`
-- `src/test/seo-i18n.test.ts`
-
-EDIT
-- `src/lib/seo-public-meta.ts` — locale-aware
-- `src/lib/seo-jsonld-validate.ts` + `seo-jsonld-fixes.ts` — new checks
-- `src/routes/sitemap[.]xml.ts` — sitemap index
-- `src/routes/$sportCity.tsx` + other legacy routes — 301 redirects to locale equivalents
-- `src/components/seo/InternalLinkGraph.tsx` — locale prop
-- `src/routes/api/public/seo-coverage.ts` — crawl locale matrix
-- `public/llms.txt`, `public/robots.txt`
-
-Shall I proceed with this build?
+Approve and I'll implement Phase A first, then pause for the secret before Phase B.
