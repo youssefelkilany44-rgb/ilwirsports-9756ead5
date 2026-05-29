@@ -63,9 +63,7 @@ if [[ -f public/manifest.webmanifest ]]; then
 fi
 echo "  ↳ cache-buster set to v=${NEW_VER}"
 
-echo "▶ Ensuring native platforms exist"
-[[ -d ios ]]     || npx cap add ios     || echo "  (skipped: ios add failed — likely missing CocoaPods/macOS)"
-[[ -d android ]] || npx cap add android || echo "  (skipped: android add failed — likely missing Android SDK)"
+MODE="${1:-}"
 
 echo "▶ Staging assets/ directory for @capacitor/assets"
 ASSETS_DIR="$ROOT/assets"
@@ -76,22 +74,68 @@ cp "$ROOT/$SOURCE_ICON" "$ASSETS_DIR/icon-foreground.png"
 cp "$ROOT/$SOURCE_ICON" "$ASSETS_DIR/splash.png"
 cp "$ROOT/$SOURCE_ICON" "$ASSETS_DIR/splash-dark.png"
 
-echo "▶ Generating Capacitor icon + splash sets"
-npx capacitor-assets generate \
-  --assetPath "$ASSETS_DIR" \
-  --iconBackgroundColor  "$BG_COLOR" \
-  --splashBackgroundColor "$BG_COLOR"
+if [[ "$MODE" == "--build-android" || "$MODE" == "--build-all" || -z "$MODE" ]]; then
+  echo "▶ Ensuring Android platform exists"
+  if [[ ! -d android ]]; then
+    npx cap add android
+  fi
+  [[ -d android ]] || {
+    echo "ERROR: Android platform was not created"
+    exit 1
+  }
 
-echo "▶ Syncing native projects"
-npx cap sync
+  echo "▶ Generating Capacitor icon + splash sets (Android)"
+  npx capacitor-assets generate \
+    --android \
+    --assetPath "$ASSETS_DIR" \
+    --iconBackgroundColor  "$BG_COLOR" \
+    --splashBackgroundColor "$BG_COLOR"
 
-MODE="${1:-}"
+  echo "▶ Syncing Android"
+  npx cap sync android
+
+  [[ -f android/app/src/main/assets/capacitor.config.json ]] || {
+    echo "ERROR: Capacitor Android assets not generated"
+    exit 1
+  }
+fi
+
+if [[ "$MODE" == "--build-ios" || "$MODE" == "--build-all" ]]; then
+  if [[ "$(uname)" != "Darwin" ]]; then
+    echo "✗ iOS build requires macOS — skipping iOS platform setup."
+  else
+    echo "▶ Ensuring iOS platform exists"
+    if [[ ! -d ios ]]; then
+      npx cap add ios
+    fi
+    [[ -d ios ]] || {
+      echo "ERROR: iOS platform was not created"
+      exit 1
+    }
+
+    echo "▶ Generating Capacitor icon + splash sets (iOS)"
+    npx capacitor-assets generate \
+      --ios \
+      --assetPath "$ASSETS_DIR" \
+      --iconBackgroundColor  "$BG_COLOR" \
+      --splashBackgroundColor "$BG_COLOR"
+
+    echo "▶ Syncing iOS"
+    npx cap sync ios
+
+    [[ -f ios/App/App/capacitor.config.json ]] || {
+      echo "ERROR: Capacitor iOS assets not generated"
+      exit 1
+    }
+  fi
+fi
 
 if [[ "$MODE" == "--build-android" || "$MODE" == "--build-all" ]]; then
   echo "▶ Building Android debug APK"
   ( cd android && ./gradlew assembleDebug )
   echo "  ↳ APK: android/app/build/outputs/apk/debug/app-debug.apk"
 fi
+
 
 if [[ "$MODE" == "--build-ios" || "$MODE" == "--build-all" ]]; then
   if [[ "$(uname)" != "Darwin" ]]; then
