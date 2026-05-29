@@ -2707,36 +2707,63 @@ export type Database = {
       }
       pwa_install_config: {
         Row: {
+          aggressive_mode: boolean
           cooldown_days: number
+          delay_seconds: number
           enabled: boolean
+          every_visit: boolean
           id: boolean
           max_reminders: number
+          min_page_views: number
           min_sessions: number
+          platform_filter: string
           reminder_interval_hours: number
           subtitle: string
           title: string
+          update_check_interval_seconds: number
+          update_prompt_enabled: boolean
+          update_subtitle: string
+          update_title: string
           updated_at: string
         }
         Insert: {
+          aggressive_mode?: boolean
           cooldown_days?: number
+          delay_seconds?: number
           enabled?: boolean
+          every_visit?: boolean
           id?: boolean
           max_reminders?: number
+          min_page_views?: number
           min_sessions?: number
+          platform_filter?: string
           reminder_interval_hours?: number
           subtitle?: string
           title?: string
+          update_check_interval_seconds?: number
+          update_prompt_enabled?: boolean
+          update_subtitle?: string
+          update_title?: string
           updated_at?: string
         }
         Update: {
+          aggressive_mode?: boolean
           cooldown_days?: number
+          delay_seconds?: number
           enabled?: boolean
+          every_visit?: boolean
           id?: boolean
           max_reminders?: number
+          min_page_views?: number
           min_sessions?: number
+          platform_filter?: string
           reminder_interval_hours?: number
           subtitle?: string
           title?: string
+          update_check_interval_seconds?: number
+          update_prompt_enabled?: boolean
+          update_subtitle?: string
+          update_title?: string
           updated_at?: string
         }
         Relationships: []
