@@ -43,12 +43,12 @@ echo "▶ Bumping favicon/manifest version (cache-buster)"
 NEW_VER="$(date +%s)"
 # Update ?v=... query in __root.tsx
 if [[ -f src/routes/__root.tsx ]]; then
-  sed -i.bak -E "s|(favicon\.ico\?v=)[0-9]+|\1${NEW_VER}|g; s|(apple-touch-icon\.png\?v=)[0-9]+|\1${NEW_VER}|g; s|(icon-(192|512)\.png\?v=)[0-9]+|\1${NEW_VER}|g" src/routes/__root.tsx
+  sed -i.bak -E "s#(favicon\.ico\?v=)[0-9]+#\1${NEW_VER}#g; s#(apple-touch-icon\.png\?v=)[0-9]+#\1${NEW_VER}#g; s#(icon-(192|512)\.png\?v=)[0-9]+#\1${NEW_VER}#g" src/routes/__root.tsx
   rm -f src/routes/__root.tsx.bak
 fi
 # Update manifest
 if [[ -f public/manifest.webmanifest ]]; then
-  sed -i.bak -E "s|(icon-(192|512)\.png\?v=)[0-9]+|\1${NEW_VER}|g" public/manifest.webmanifest
+  sed -i.bak -E "s#(icon-(192|512)\.png\?v=)[0-9]+#\1${NEW_VER}#g" public/manifest.webmanifest
   rm -f public/manifest.webmanifest.bak
 fi
 echo "  ↳ cache-buster set to v=${NEW_VER}"
