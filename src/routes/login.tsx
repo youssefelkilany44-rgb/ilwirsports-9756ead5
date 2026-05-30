@@ -34,6 +34,8 @@ import {
 } from "@/components/auth/auth-shell";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import { verifyTurnstile } from "@/lib/turnstile.functions";
+import { logAuthEvent } from "@/lib/auth-log.functions";
+
 import { CompletionScene } from "@/components/ui/ilwir/CompletionScene";
 
 type Consents = { terms: boolean; privacy: boolean; guidelines: boolean };
@@ -112,6 +114,8 @@ function LoginPage() {
   const [tab, setTab] = useState<Tab>("signin");
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
+  const [sendingMagic, setSendingMagic] = useState(false);
+
   const verifyCaptcha = useServerFn(verifyTurnstile);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaStatus, setCaptchaStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -148,24 +152,40 @@ function LoginPage() {
     try { localStorage.removeItem("ilwir:auth:failed"); } catch { /* ignore */ }
   };
 
-  // Captcha required: always on signup/oauth-signup; on signin only after 2+ failures
-  // OR when widget already issued a token (Cloudflare flagged risk).
+  // Captcha is required ONLY on the signup tab (the abuse vector).
+  // Sign-in and magic-link stay frictionless. OAuth from the signup tab
+  // also goes through captcha.
   const captchaRequired = (action: string): boolean => {
     if (action === "auth_signup") return true;
     if (action === "auth_oauth" && tab === "signup") return true;
-    if (failedAttempts >= 2) return true;
-    if (captchaToken) return true; // widget surfaced a challenge → honor it
     return false;
   };
 
-  /**
-   * Verify the active Turnstile token via the server when present/required.
-   * Returns true on pass. Widget is interaction-only — most users never see it.
-   */
-  const passCaptcha = async (_action: string): Promise<boolean> => {
-    // Human verification disabled for faster sign-in/sign-up flow.
+  const passCaptcha = async (action: string): Promise<boolean> => {
+    if (!captchaRequired(action)) return true;
+    if (!captchaToken) {
+      if (captchaStatus === "error") {
+        setLastCaptchaReason("widget_unavailable");
+        toast.message("Verification unavailable — proceeding.", {
+          description: "We couldn't load the security check. Try again if signup fails.",
+        });
+        return true;
+      }
+      setLastCaptchaReason("token_missing");
+      toast.error("Please complete the human-verification challenge above.");
+      return false;
+    }
+    const res = await verifyCaptcha({ data: { token: captchaToken, action } });
+    if (!res.ok) {
+      setCaptchaToken(null);
+      setLastCaptchaReason(res.reason ?? "captcha_invalid");
+      toast.error("Human verification failed. Please try again.");
+      return false;
+    }
+    setLastCaptchaReason(null);
     return true;
   };
+
 
 
   useEffect(() => {
@@ -265,6 +285,38 @@ function LoginPage() {
     setCooldown(RESEND_COOLDOWN_SECONDS);
     toast.success(`Verification email resent to ${parsed.data}.`);
   };
+
+  const handleMagicLink = async () => {
+    const parsed = emailSchema.safeParse(email);
+    if (!parsed.success) {
+      return toast.error("Enter your email above first.");
+    }
+    setSendingMagic(true);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: parsed.data,
+        options: {
+          emailRedirectTo: `${authOrigin()}/auth/callback`,
+          shouldCreateUser: false, // sign-in only; don't silently create accounts
+        },
+      });
+      if (error) {
+        logAuthEvent({ data: { event: "magic_link_failed", email: parsed.data, error_message: error.message } }).catch(() => {});
+        if (error.message?.toLowerCase().includes("rate")) {
+          toast.error("Too many requests — please wait a minute and try again.");
+        } else {
+          toast.error(error.message);
+        }
+        return;
+      }
+      toast.success(`Magic link sent to ${parsed.data}. Check your inbox.`);
+      track("auth.magic_link_requested", { email_domain: parsed.data.split("@")[1] ?? null });
+    } finally {
+      setSendingMagic(false);
+    }
+  };
+
+
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -425,7 +477,29 @@ function LoginPage() {
                   Forgot password?
                 </Link>
               </div>
-              <AuthPrimaryButton busy={busy} label="Sign in" />
+              <AuthPrimaryButton busy={busy} label={busy ? "Signing in…" : "Sign in"} />
+              <div className="pt-1 text-center">
+                <p className="text-[11px] text-mist/60">Prefer a magic link instead?</p>
+                <button
+                  type="button"
+                  onClick={handleMagicLink}
+                  disabled={busy || sendingMagic}
+                  aria-busy={sendingMagic}
+                  className="mt-1 inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.2em] text-gold transition-colors hover:text-gold/80 disabled:opacity-60"
+                >
+                  {sendingMagic ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                      Sending…
+                    </>
+                  ) : (
+                    <>
+                      <Mail className="h-3.5 w-3.5" aria-hidden />
+                      Email me a sign-in link
+                    </>
+                  )}
+                </button>
+              </div>
             </form>
           ) : (
             <form onSubmit={handleSignUp} className="space-y-3">
@@ -435,13 +509,26 @@ function LoginPage() {
               <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password (min 8 chars)" value={password} onChange={setPassword} autoComplete="new-password" />
               <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Confirm password" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
               <ConsentBlock value={consents} onChange={setConsents} />
-              <AuthPrimaryButton busy={busy} label="Create account" />
+              <div className="mt-2">
+                <TurnstileWidget
+                  action="auth_signup"
+                  onToken={setCaptchaToken}
+                  onExpire={() => setCaptchaToken(null)}
+                  onStatusChange={setCaptchaStatus}
+                />
+                {captchaStatus === "error" && (
+                  <p className="mt-2 text-center text-[11px] text-amber-300/80">
+                    Security check couldn't load — you can still try to sign up.
+                  </p>
+                )}
+              </div>
+              <AuthPrimaryButton busy={busy} label={busy ? "Creating account…" : "Create account"} />
             </form>
           )}
         </motion.div>
       </AnimatePresence>
 
-      {/* Human verification removed for faster sign-in/sign-up. */}
+
 
 
 
