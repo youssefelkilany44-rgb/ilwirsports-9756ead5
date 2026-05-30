@@ -63,8 +63,7 @@ export function MvpHistorySection({ userId }: { userId: string | null | undefine
               {isRefetching ? "Retrying…" : "Try again"}
             </button>
           </div>
-        ) : null}
-        {!isLoading && !friendly && (
+        ) : awards.length === 0 ? (
           <div className="grid place-items-center py-6 text-center">
             <Crown className="mb-2 h-6 w-6 text-gold/40" />
             <p className="text-sm text-mist">Your first award is waiting on the pitch.</p>
