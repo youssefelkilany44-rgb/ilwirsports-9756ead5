@@ -61,20 +61,25 @@ jobs:
             VIEWS=$(jq  '[.views[]    | select((.findings // []) | length > 0)] | length' "$SUMMARY_FILE")
             FUNCS=$(jq  '[.functions[]| select((.findings // []) | length > 0)] | length' "$SUMMARY_FILE")
             TOP=$(jq -r '
-              [ (.tables[]    | select((.findings // []) | length > 0) | "table  \(.schema_name).\(.table_name)  → \((.findings // []) | join(", "))"),
-                (.views[]     | select((.findings // []) | length > 0) | "\(.kind)   \(.schema_name).\(.object_name)  → \((.findings // []) | join(", "))"),
-                (.functions[] | select((.findings // []) | length > 0) | "fn     \(.schema_name).\(.function_name)  → \((.findings // []) | join(", "))")
+              [ (.tables[]    | select((.findings // []) | length > 0)
+                  | "table  \(.schema_name).\(.table_name)  → \((.findings // []) | join(", "))  [db-rls-grants-audit.csv L:\(.csv_line // "?") / db-rls-grants-audit.html#tables]"),
+                (.views[]     | select((.findings // []) | length > 0)
+                  | "\(.kind)   \(.schema_name).\(.object_name)  → \((.findings // []) | join(", "))  [db-rls-grants-audit.json $.views[] / db-rls-grants-audit.html#views]"),
+                (.functions[] | select((.findings // []) | length > 0)
+                  | "fn     \(.schema_name).\(.function_name)\(if .security_definer then " [SECURITY DEFINER]" else "" end)  → \((.findings // []) | join(", "))  [db-rls-grants-audit.json $.functions[] / db-rls-grants-audit.html#functions]")
               ] | .[0:10] | join("\n")
             ' "$SUMMARY_FILE")
           else
             TABLES=0; VIEWS=0; FUNCS=0; TOP="(audit produced no JSON output — see workflow log)"
           fi
           RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          ARTIFACTS_URL="$RUN_URL#artifacts"
           {
             echo "tables=$TABLES"
             echo "views=$VIEWS"
             echo "functions=$FUNCS"
             echo "run_url=$RUN_URL"
+            echo "artifacts_url=$ARTIFACTS_URL"
             echo "top<<EOF"
             echo "$TOP"
             echo "EOF"
