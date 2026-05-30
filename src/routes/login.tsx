@@ -34,7 +34,7 @@ import {
 } from "@/components/auth/auth-shell";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import { verifyTurnstile } from "@/lib/turnstile.functions";
-import { logAuthEvent } from "@/lib/auth-log.functions";
+
 
 import { CompletionScene } from "@/components/ui/ilwir/CompletionScene";
 
@@ -114,7 +114,9 @@ function LoginPage() {
   const [tab, setTab] = useState<Tab>("signin");
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
-  const [sendingMagic, setSendingMagic] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+
 
   const verifyCaptcha = useServerFn(verifyTurnstile);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -286,35 +288,8 @@ function LoginPage() {
     toast.success(`Verification email resent to ${parsed.data}.`);
   };
 
-  const handleMagicLink = async () => {
-    const parsed = emailSchema.safeParse(email);
-    if (!parsed.success) {
-      return toast.error("Enter your email above first.");
-    }
-    setSendingMagic(true);
-    try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: parsed.data,
-        options: {
-          emailRedirectTo: `${authOrigin()}/auth/callback`,
-          shouldCreateUser: false, // sign-in only; don't silently create accounts
-        },
-      });
-      if (error) {
-        logAuthEvent({ data: { event: "magic_link_failed", email: parsed.data, error_message: error.message } }).catch(() => {});
-        if (error.message?.toLowerCase().includes("rate")) {
-          toast.error("Too many requests — please wait a minute and try again.");
-        } else {
-          toast.error(error.message);
-        }
-        return;
-      }
-      toast.success(`Magic link sent to ${parsed.data}. Check your inbox.`);
-      track("auth.magic_link_requested", { email_domain: parsed.data.split("@")[1] ?? null });
-    } finally {
-      setSendingMagic(false);
-    }
-  };
+
+
 
 
 
@@ -398,8 +373,28 @@ function LoginPage() {
       await supabase.auth.signOut();
     }
     setVerification({ state: "pending", email: parsed.data.email });
-    toast.success("Check your email to verify your account.");
+    setOtpCode("");
+    toast.success("We sent a 6-digit code to your email.");
   };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const target = verification?.email ?? email;
+    if (!/^\d{6}$/.test(otpCode)) {
+      return toast.error("Enter the 6-digit code from your email.");
+    }
+    setVerifyingOtp(true);
+    const { error } = await supabase.auth.verifyOtp({
+      email: target,
+      token: otpCode,
+      type: "signup",
+    });
+    setVerifyingOtp(false);
+    if (error) return toast.error(error.message);
+    setVerification({ state: "verified", email: target });
+    toast.success("Email verified. Welcome to ILWIR.");
+  };
+
 
   return (
     <AuthShell
@@ -478,29 +473,10 @@ function LoginPage() {
                 </Link>
               </div>
               <AuthPrimaryButton busy={busy} label={busy ? "Signing in…" : "Sign in"} />
-              <div className="pt-1 text-center">
-                <p className="text-[11px] text-mist/60">Prefer a magic link instead?</p>
-                <button
-                  type="button"
-                  onClick={handleMagicLink}
-                  disabled={busy || sendingMagic}
-                  aria-busy={sendingMagic}
-                  className="mt-1 inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.2em] text-gold transition-colors hover:text-gold/80 disabled:opacity-60"
-                >
-                  {sendingMagic ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                      Sending…
-                    </>
-                  ) : (
-                    <>
-                      <Mail className="h-3.5 w-3.5" aria-hidden />
-                      Email me a sign-in link
-                    </>
-                  )}
-                </button>
-              </div>
             </form>
+
+
+
           ) : (
             <form onSubmit={handleSignUp} className="space-y-3">
               <AuthField icon={<User className="h-4 w-4" />} placeholder="Full name" value={displayName} onChange={setDisplayName} autoComplete="name" />
@@ -523,8 +499,40 @@ function LoginPage() {
                 )}
               </div>
               <AuthPrimaryButton busy={busy} label={busy ? "Creating account…" : "Create account"} />
+
+              {verification?.state === "pending" && (
+                <div className="mt-4 space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-emerald-glow">
+                    Enter verification code
+                  </div>
+                  <p className="text-[12px] text-mist">
+                    We sent a 6-digit code to{" "}
+                    <span className="font-semibold text-pearl">{verification.email}</span>.
+                  </p>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="123456"
+                    className="w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 text-center font-mono text-lg tracking-[0.5em] text-pearl placeholder:text-mist/40 focus:border-emerald-core focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleVerifyOtp}
+                    disabled={verifyingOtp || otpCode.length !== 6}
+                    className="w-full rounded-full bg-gradient-emerald px-6 py-3 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {verifyingOtp ? "Verifying…" : "Verify & continue"}
+                  </button>
+                </div>
+              )}
             </form>
           )}
+
         </motion.div>
       </AnimatePresence>
 
