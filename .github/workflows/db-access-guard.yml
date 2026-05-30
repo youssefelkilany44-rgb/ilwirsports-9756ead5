@@ -36,6 +36,7 @@ jobs:
       - name: Audit RLS policies and Data API grants
         run: node scripts/audit-db-rls-grants.mjs --out=db-audit-results
       - name: Upload database access audit report
+        id: upload
         if: always()
         uses: actions/upload-artifact@v5
         with:
@@ -43,3 +44,101 @@ jobs:
           path: db-audit-results/
           if-no-files-found: ignore
           retention-days: 14
+
+      # ---- Failure notifications ----
+      # Posts a summary to Slack and/or email when the audit fails because of
+      # missing RLS policies, grants, ownership, or security_definer issues.
+      # Both channels are optional — each step no-ops if its secret is unset.
+
+      - name: Build failure summary
+        if: failure()
+        id: summary
+        run: |
+          set -e
+          SUMMARY_FILE=db-audit-results/db-rls-grants-audit.json
+          if [ -f "$SUMMARY_FILE" ]; then
+            TABLES=$(jq '[.tables[]   | select((.findings // []) | length > 0)] | length' "$SUMMARY_FILE")
+            VIEWS=$(jq  '[.views[]    | select((.findings // []) | length > 0)] | length' "$SUMMARY_FILE")
+            FUNCS=$(jq  '[.functions[]| select((.findings // []) | length > 0)] | length' "$SUMMARY_FILE")
+            TOP=$(jq -r '
+              [ (.tables[]    | select((.findings // []) | length > 0) | "table  \(.schema_name).\(.table_name)  → \((.findings // []) | join(", "))"),
+                (.views[]     | select((.findings // []) | length > 0) | "\(.kind)   \(.schema_name).\(.object_name)  → \((.findings // []) | join(", "))"),
+                (.functions[] | select((.findings // []) | length > 0) | "fn     \(.schema_name).\(.function_name)  → \((.findings // []) | join(", "))")
+              ] | .[0:10] | join("\n")
+            ' "$SUMMARY_FILE")
+          else
+            TABLES=0; VIEWS=0; FUNCS=0; TOP="(audit produced no JSON output — see workflow log)"
+          fi
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          {
+            echo "tables=$TABLES"
+            echo "views=$VIEWS"
+            echo "functions=$FUNCS"
+            echo "run_url=$RUN_URL"
+            echo "top<<EOF"
+            echo "$TOP"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Notify Slack on failure
+        if: failure() && env.SLACK_WEBHOOK_URL != ''
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_DB_ACCESS_GUARD_WEBHOOK }}
+        run: |
+          jq -n \
+            --arg repo  "${{ github.repository }}" \
+            --arg ref   "${{ github.ref_name }}" \
+            --arg sha   "${{ github.sha }}" \
+            --arg url   "${{ steps.summary.outputs.run_url }}" \
+            --arg t     "${{ steps.summary.outputs.tables }}" \
+            --arg v     "${{ steps.summary.outputs.views }}" \
+            --arg f     "${{ steps.summary.outputs.functions }}" \
+            --arg top   "${{ steps.summary.outputs.top }}" \
+            '{
+              text: ":rotating_light: *db-access-guard* failed on \($repo)@\($ref)",
+              blocks: [
+                { type: "header", text: { type: "plain_text", text: "Database Access Guard failed" } },
+                { type: "section", fields: [
+                  { type: "mrkdwn", text: "*Repo:* \($repo)" },
+                  { type: "mrkdwn", text: "*Branch:* \($ref)" },
+                  { type: "mrkdwn", text: "*Tables w/ findings:* \($t)" },
+                  { type: "mrkdwn", text: "*Views w/ findings:* \($v)" },
+                  { type: "mrkdwn", text: "*Functions w/ findings:* \($f)" }
+                ]},
+                { type: "section", text: { type: "mrkdwn", text: "*Top findings:*\n```\($top)```" } },
+                { type: "actions", elements: [
+                  { type: "button", text: { type: "plain_text", text: "Open run" }, url: $url }
+                ]}
+              ]
+            }' | curl -sS -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"
+
+      - name: Notify email on failure
+        if: failure() && env.MAIL_SERVER != ''
+        uses: dawidd6/action-send-mail@v3
+        env:
+          MAIL_SERVER: ${{ secrets.MAIL_SERVER }}
+        with:
+          server_address: ${{ secrets.MAIL_SERVER }}
+          server_port: ${{ secrets.MAIL_PORT }}
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          from: "DB Access Guard <${{ secrets.MAIL_FROM }}>"
+          to: ${{ secrets.DB_ACCESS_GUARD_NOTIFY_TO }}
+          subject: "[db-access-guard] FAILED on ${{ github.repository }}@${{ github.ref_name }}"
+          body: |
+            Database Access Guard failed.
+
+            Repo:     ${{ github.repository }}
+            Branch:   ${{ github.ref_name }}
+            Commit:   ${{ github.sha }}
+            Run:      ${{ steps.summary.outputs.run_url }}
+
+            Tables with findings:    ${{ steps.summary.outputs.tables }}
+            Views with findings:     ${{ steps.summary.outputs.views }}
+            Functions with findings: ${{ steps.summary.outputs.functions }}
+
+            Top findings:
+            ${{ steps.summary.outputs.top }}
+
+            Full report is attached as the `db-access-guard-report` artifact
+            (JSON, CSV, HTML).
