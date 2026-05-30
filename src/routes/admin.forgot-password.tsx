@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Shield } from "lucide-react";
+import { authOrigin } from "@/lib/auth-origin";
 
 export const Route = createFileRoute("/admin/forgot-password")({
   head: () => ({
