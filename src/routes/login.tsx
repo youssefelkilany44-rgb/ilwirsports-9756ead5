@@ -162,32 +162,11 @@ function LoginPage() {
    * Verify the active Turnstile token via the server when present/required.
    * Returns true on pass. Widget is interaction-only — most users never see it.
    */
-  const passCaptcha = async (action: string): Promise<boolean> => {
-    const required = captchaRequired(action);
-    if (!captchaToken) {
-      if (!required) return true; // low-risk: skip silently
-      if (captchaStatus === "error") {
-        // Don't hard-block if Cloudflare is unreachable
-        setLastCaptchaReason("widget_unavailable");
-        toast.message("Verification unavailable — proceeding.", {
-          description: "We couldn't load the security check. Try again if sign-in fails.",
-        });
-        return true;
-      }
-      setLastCaptchaReason("token_missing");
-      toast.error("Please complete the human-verification challenge above.");
-      return false;
-    }
-    const res = await verifyCaptcha({ data: { token: captchaToken, action } });
-    if (!res.ok) {
-      setCaptchaToken(null);
-      setLastCaptchaReason(res.reason ?? "captcha_invalid");
-      toast.error("Human verification failed. Please try again.");
-      return false;
-    }
-    setLastCaptchaReason(null);
+  const passCaptcha = async (_action: string): Promise<boolean> => {
+    // Human verification disabled for faster sign-in/sign-up flow.
     return true;
   };
+
 
   useEffect(() => {
     if (search.redirect) {
