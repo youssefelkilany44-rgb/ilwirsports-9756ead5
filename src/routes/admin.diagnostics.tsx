@@ -27,13 +27,28 @@ type DataChecks = Awaited<ReturnType<typeof getDataAccessChecks>>;
 function DiagnosticsPage() {
   const fetchDiag = useServerFn(getStaffDiagnostics);
   const fetchVerify = useServerFn(verifyAdminAccess);
+  const fetchDataChecks = useServerFn(getDataAccessChecks);
   const [diag, setDiag] = useState<Diag | null>(null);
   const [verify, setVerify] = useState<Verify | null>(null);
+  const [dataChecks, setDataChecks] = useState<DataChecks | null>(null);
   const [loading, setLoading] = useState(true);
   const [verifying, setVerifying] = useState(false);
+  const [probing, setProbing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [d, dc] = await Promise.all([fetchDiag(), fetchDataChecks()]);
+      setDiag(d);
+      setDataChecks(dc);
+    } catch (e: any) {
+      setError(e?.message ?? "Failed to load diagnostics");
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchDiag, fetchDataChecks]);
     setLoading(true);
     setError(null);
     try {
