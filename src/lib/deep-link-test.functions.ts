@@ -1,0 +1,217 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { sendFcmMessage } from "@/lib/fcm.server";
+import { ALL_DEEP_LINK_TYPES, resolveDeepLink, type DeepLinkTargetType } from "@/lib/deep-link";
+
+/**
+ * Admin-only "Send test push to my device" + per-event logger.
+ * Everything writes to `deep_link_test_events` for the diagnostics view.
+ */
+
+async function assertAdmin(supabase: ReturnType<typeof import("@supabase/supabase-js").createClient>, userId: string) {
+  const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (!data) throw new Error("Forbidden");
+}
+
+const TargetSchema = z.object({
+  type: z.enum(ALL_DEEP_LINK_TYPES as [DeepLinkTargetType, ...DeepLinkTargetType[]]),
+  id: z.string().min(1).max(200).optional().nullable(),
+});
+
+export const listTargetRecords = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({ type: z.enum(ALL_DEEP_LINK_TYPES as [DeepLinkTargetType, ...DeepLinkTargetType[]]) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    switch (data.type) {
+      case "session": {
+        const { data: rows } = await supabaseAdmin
+          .from("sessions")
+          .select("slug,title")
+          .order("created_at", { ascending: false })
+          .limit(50);
+        return (rows ?? []).map((r) => ({
+          id: (r as { slug: string }).slug,
+          label: (r as { title: string }).title || (r as { slug: string }).slug,
+        }));
+      }
+      case "club": {
+        const { data: rows } = await supabaseAdmin
+          .from("clubs")
+          .select("slug,name")
+          .order("name")
+          .limit(50);
+        return (rows ?? []).map((r) => ({
+          id: (r as { slug: string }).slug,
+          label: (r as { name: string }).name || (r as { slug: string }).slug,
+        }));
+      }
+      case "tournament": {
+        const { data: rows } = await supabaseAdmin
+          .from("tournaments")
+          .select("id,title")
+          .order("created_at", { ascending: false })
+          .limit(50);
+        return (rows ?? []).map((r) => ({
+          id: (r as { id: string }).id,
+          label: (r as { title: string }).title || (r as { id: string }).id,
+        }));
+      }
+      case "profile": {
+        const { data: rows } = await supabaseAdmin
+          .from("profiles")
+          .select("handle,display_name")
+          .not("handle", "is", null)
+          .order("created_at", { ascending: false })
+          .limit(50);
+        return (rows ?? []).map((r) => ({
+          id: (r as { handle: string }).handle,
+          label: (r as { display_name?: string | null }).display_name || `@${(r as { handle: string }).handle}`,
+        }));
+      }
+      case "chat":
+      case "deen":
+      case "store":
+      case "notifications":
+        return [];
+    }
+  });
+
+export const sendDeepLinkTestPush = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({
+      target: TargetSchema,
+      token: z.string().min(20).max(4096),
+      title: z.string().min(1).max(80).default("Deep-link test"),
+      body: z.string().min(1).max(240).default("Tap to open the target"),
+    }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const resolved = resolveDeepLink(data.target);
+
+    // Create a 'test' push_campaigns row so the SW click events update real campaign stats.
+    const { data: campaign, error: cErr } = await supabaseAdmin
+      .from("push_campaigns")
+      .insert({
+        title: data.title,
+        body: data.body,
+        url: resolved.path,
+        audience: { type: "tokens" },
+        status: "sending",
+        sent_at: new Date().toISOString(),
+        is_test: true,
+        deep_link_target: data.target,
+        category: "test",
+        created_by: context.userId,
+      } as never)
+      .select("id")
+      .single();
+    if (cErr || !campaign) throw new Error(cErr?.message || "campaign_insert_failed");
+
+    // Create notification_history row for the test push.
+    const { data: hist } = await supabaseAdmin
+      .from("notification_history")
+      .insert({
+        user_id: context.userId,
+        campaign_id: (campaign as { id: string }).id,
+        title: data.title,
+        body: data.body,
+        url: resolved.path,
+        category: "test",
+        status: "delivered",
+      } as never)
+      .select("id")
+      .single();
+
+    const r = await sendFcmMessage({
+      token: data.token,
+      title: data.title,
+      body: data.body,
+      url: resolved.path,
+      campaignId: (campaign as { id: string }).id,
+      notificationId: (hist as { id: string } | null)?.id ?? null,
+      category: "test",
+    });
+
+    await supabaseAdmin
+      .from("push_campaigns")
+      .update({
+        status: r.ok ? "sent" : "failed",
+        sent_count: r.ok ? 1 : 0,
+        failed_count: r.ok ? 0 : 1,
+        delivered_count: r.ok ? 1 : 0,
+        error: r.ok ? null : r.error?.slice(0, 400) ?? "send_failed",
+      } as never)
+      .eq("id", (campaign as { id: string }).id);
+
+    await supabaseAdmin.from("deep_link_test_events").insert({
+      admin_id: context.userId,
+      campaign_id: (campaign as { id: string }).id,
+      target_type: data.target.type,
+      target_id: data.target.id ?? null,
+      resolved_route: resolved.path,
+      event: r.ok ? "sent" : "route_failed",
+      error: r.ok ? null : r.error?.slice(0, 400) ?? null,
+    } as never);
+
+    return {
+      ok: r.ok,
+      campaignId: (campaign as { id: string }).id,
+      resolvedRoute: resolved.path,
+      error: r.error,
+    };
+  });
+
+export const logDeepLinkTestEvent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({
+      campaignId: z.string().uuid().optional().nullable(),
+      targetType: z.enum(ALL_DEEP_LINK_TYPES as [DeepLinkTargetType, ...DeepLinkTargetType[]]),
+      targetId: z.string().max(200).optional().nullable(),
+      resolvedRoute: z.string().max(400).optional().nullable(),
+      event: z.enum(["sent", "delivered", "clicked", "opened", "route_resolved", "route_failed"]),
+      platform: z.string().max(80).optional().nullable(),
+      userAgent: z.string().max(500).optional().nullable(),
+      installed: z.boolean().optional().nullable(),
+      error: z.string().max(400).optional().nullable(),
+    }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    await supabaseAdmin.from("deep_link_test_events").insert({
+      admin_id: context.userId,
+      campaign_id: data.campaignId ?? null,
+      target_type: data.targetType,
+      target_id: data.targetId ?? null,
+      resolved_route: data.resolvedRoute ?? null,
+      event: data.event,
+      platform: data.platform ?? null,
+      user_agent: data.userAgent ?? null,
+      installed: data.installed ?? null,
+      error: data.error ?? null,
+    } as never);
+    return { ok: true as const };
+  });
+
+export const listTestEvents = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({ limit: z.number().int().min(1).max(100).default(50) }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const { data: rows } = await supabaseAdmin
+      .from("deep_link_test_events")
+      .select("id,campaign_id,target_type,target_id,resolved_route,event,platform,installed,error,created_at")
+      .eq("admin_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(data.limit);
+    return { rows: rows ?? [] };
+  });
