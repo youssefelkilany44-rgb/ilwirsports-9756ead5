@@ -235,9 +235,25 @@ function MonitoringPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={() =>
-              downloadCSV(`ilwir-monitoring-${new Date().toISOString().slice(0, 10)}.csv`, rows)
-            }
+            data-testid="monitoring-export-csv"
+            onClick={() => {
+              const filename = `ilwir-monitoring-${new Date().toISOString().slice(0, 10)}.csv`;
+              downloadCSV(filename, rows);
+              logExportFn({
+                data: {
+                  rowCount: rows.length,
+                  filename,
+                  filters: {
+                    categories: Array.from(activeCats),
+                    status: statusFilter,
+                    search: search || undefined,
+                    sortKey,
+                    sortDir,
+                    hideTests,
+                  },
+                },
+              }).catch((e) => console.warn("[monitoring] audit log failed", e));
+            }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/10"
           >
             <Download className="h-3.5 w-3.5" /> Export CSV
