@@ -1,0 +1,244 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+/**
+ * Campaign-Center server fns: audience resolution / preview counts,
+ * dispatch-now, cancel, and per-campaign reconciled stats.
+ *
+ * All handlers require an admin role.
+ */
+
+const AudienceSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("all") }),
+  z.object({ type: z.literal("admins") }),
+  z.object({ type: z.literal("members") }),
+  z.object({ type: z.literal("topic"), topic: z.string().min(1).max(64) }),
+  z.object({ type: z.literal("tokens"), user_ids: z.array(z.string().uuid()).min(1).max(5000) }),
+  z.object({ type: z.literal("countries"), countries: z.array(z.string().min(2).max(3)).min(1).max(30) }),
+  z.object({ type: z.literal("cities"), cities: z.array(z.string().min(1).max(80)).min(1).max(30) }),
+  z.object({ type: z.literal("club"), club_id: z.string().uuid() }),
+  z.object({ type: z.literal("tournament_participants"), tournament_id: z.string().uuid() }),
+  z.object({ type: z.literal("session"), session_id: z.string().uuid() }),
+]);
+
+async function assertAdmin(supabase: unknown, userId: string) {
+  const rpc = (supabase as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> }).rpc;
+  const { data } = await rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (!data) throw new Error("Forbidden");
+}
+
+export type AudienceInput = z.infer<typeof AudienceSchema>;
+
+/** Resolve an audience definition to the set of user_ids it targets. */
+export async function resolveAudienceUserIds(audience: AudienceInput): Promise<string[] | null> {
+  switch (audience.type) {
+    case "all":
+    case "members":
+      return null; // null sentinel = all users with tokens
+    case "topic":
+      return null; // handled via FCM topic, no per-user expansion
+    case "tokens":
+      return audience.user_ids;
+    case "admins": {
+      const { data } = await supabaseAdmin
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "admin");
+      return (data ?? []).map((r) => (r as { user_id: string }).user_id);
+    }
+    case "countries": {
+      const { data } = await supabaseAdmin
+        .from("profiles_private")
+        .select("id")
+        .in("preferred_country", audience.countries);
+      return (data ?? []).map((r) => (r as { id: string }).id);
+    }
+    case "cities": {
+      const { data } = await supabaseAdmin
+        .from("profiles_private")
+        .select("id")
+        .in("preferred_city", audience.cities);
+      return (data ?? []).map((r) => (r as { id: string }).id);
+    }
+    case "club": {
+      const { data } = await supabaseAdmin
+        .from("club_members")
+        .select("user_id")
+        .eq("club_id", audience.club_id);
+      return (data ?? []).map((r) => (r as { user_id: string }).user_id);
+    }
+    case "tournament_participants": {
+      // tournament_teams -> roster JSON or session_participants link.
+      const { data } = await supabaseAdmin
+        .from("tournament_teams")
+        .select("captain_id")
+        .eq("tournament_id", audience.tournament_id);
+      return (data ?? [])
+        .map((r) => (r as { captain_id: string | null }).captain_id)
+        .filter((x): x is string => !!x);
+    }
+    case "session": {
+      const { data } = await supabaseAdmin
+        .from("session_participants")
+        .select("user_id")
+        .eq("session_id", audience.session_id);
+      return (data ?? []).map((r) => (r as { user_id: string }).user_id);
+    }
+  }
+}
+
+export const previewAudienceCount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ audience: AudienceSchema }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+
+    if (data.audience.type === "topic") {
+      const { count } = await supabaseAdmin
+        .from("fcm_topic_subscriptions")
+        .select("token", { count: "exact", head: true })
+        .eq("topic", data.audience.topic);
+      return { users: null as number | null, devices: count ?? 0, type: "topic" as const };
+    }
+
+    const ids = await resolveAudienceUserIds(data.audience);
+    if (ids === null) {
+      // null = all tokens
+      const { count: u } = await supabaseAdmin
+        .from("fcm_tokens")
+        .select("user_id", { count: "exact", head: true });
+      return { users: u ?? 0, devices: u ?? 0, type: data.audience.type };
+    }
+    if (ids.length === 0) return { users: 0, devices: 0, type: data.audience.type };
+    const { count } = await supabaseAdmin
+      .from("fcm_tokens")
+      .select("token", { count: "exact", head: true })
+      .in("user_id", ids);
+    return { users: ids.length, devices: count ?? 0, type: data.audience.type };
+  });
+
+export const dispatchCampaignNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const { error } = await supabaseAdmin
+      .from("push_campaigns")
+      .update({ status: "queued", scheduled_at: null } as never)
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+
+    // Fire-and-forget the dispatcher.
+    const origin = process.env.PUBLIC_APP_ORIGIN ||
+      `https://project--${process.env.VITE_SUPABASE_PROJECT_ID || ""}.lovable.app`;
+    try {
+      await fetch(`${origin}/api/public/push-dispatch`, { method: "POST" });
+    } catch (e) {
+      console.warn("[campaigns] dispatch ping failed (will be picked up by cron)", e);
+    }
+    return { ok: true as const };
+  });
+
+export const cancelCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const { error } = await supabaseAdmin
+      .from("push_campaigns")
+      .update({ status: "cancelled", cancelled_at: new Date().toISOString() } as never)
+      .eq("id", data.id)
+      .in("status", ["draft", "queued", "scheduled"]);
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });
+
+export const getCampaignStats = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const [{ data: campaign }, { data: history }] = await Promise.all([
+      supabaseAdmin
+        .from("push_campaigns")
+        .select(
+          "id,title,body,status,audience,scheduled_at,sent_at,sent_count,delivered_count,opened_count,clicked_count,failed_count,error,category,created_at,cancelled_at",
+        )
+        .eq("id", data.id)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("notification_history")
+        .select("status,opened_at,clicked_at")
+        .eq("campaign_id", data.id)
+        .limit(10000),
+    ]);
+    const rows = (history ?? []) as Array<{
+      status: string;
+      opened_at: string | null;
+      clicked_at: string | null;
+    }>;
+    return {
+      campaign,
+      historyAggregates: {
+        delivered: rows.filter((r) => r.status === "delivered").length,
+        failed: rows.filter((r) => r.status === "failed").length,
+        opened: rows.filter((r) => r.opened_at).length,
+        clicked: rows.filter((r) => r.clicked_at).length,
+        total: rows.length,
+      },
+    };
+  });
+
+export const listMonitoring = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({ limit: z.number().int().min(1).max(200).default(50) }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const { data: campaigns } = await supabaseAdmin
+      .from("push_campaigns")
+      .select(
+        "id,title,status,audience,scheduled_at,sent_at,sent_count,delivered_count,opened_count,clicked_count,failed_count,category,created_at,cancelled_at,is_test",
+      )
+      .order("created_at", { ascending: false })
+      .limit(data.limit);
+
+    // 24h trend
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const { data: trend } = await supabaseAdmin
+      .from("notification_history")
+      .select("delivered_at")
+      .gte("delivered_at", since)
+      .limit(20000);
+
+    const buckets = new Array(24).fill(0) as number[];
+    const now = Date.now();
+    for (const r of (trend ?? []) as Array<{ delivered_at: string }>) {
+      const ageHrs = Math.floor((now - new Date(r.delivered_at).getTime()) / 3600_000);
+      const idx = 23 - ageHrs;
+      if (idx >= 0 && idx < 24) buckets[idx]++;
+    }
+    return { campaigns: campaigns ?? [], trend24h: buckets };
+  });
+
+/** List recent failed deliveries for the failure inspector. */
+export const listRecentFailures = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({ campaignId: z.string().uuid().optional(), limit: z.number().int().min(1).max(100).default(50) }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    let q = supabaseAdmin
+      .from("notification_history")
+      .select("id,user_id,campaign_id,title,category,status,delivered_at")
+      .eq("status", "failed")
+      .order("delivered_at", { ascending: false })
+      .limit(data.limit);
+    if (data.campaignId) q = q.eq("campaign_id", data.campaignId);
+    const { data: rows } = await q;
+    return { rows: rows ?? [] };
+  });
