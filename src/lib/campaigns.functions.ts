@@ -2,19 +2,19 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { recordAdminAudit } from "./admin-audit.server";
 
 /**
- * Campaign-Center server fns: audience resolution / preview counts,
- * dispatch-now, cancel, and per-campaign reconciled stats.
- *
- * All handlers require an admin role.
+ * Campaign-Center server fns: CRUD, audience resolution / preview counts,
+ * dispatch-now, cancel, and per-campaign reconciled stats. All handlers
+ * require an admin role and emit an admin_audit_log entry for mutations.
  */
 
 const AudienceSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("all") }),
   z.object({ type: z.literal("admins") }),
   z.object({ type: z.literal("members") }),
-  z.object({ type: z.literal("topic"), topic: z.string().min(1).max(64) }),
+  z.object({ type: z.literal("topic"), topic: z.string().min(1).max(64).regex(/^[a-zA-Z0-9_-]+$/) }),
   z.object({ type: z.literal("tokens"), user_ids: z.array(z.string().uuid()).min(1).max(5000) }),
   z.object({ type: z.literal("countries"), countries: z.array(z.string().min(2).max(3)).min(1).max(30) }),
   z.object({ type: z.literal("cities"), cities: z.array(z.string().min(1).max(80)).min(1).max(30) }),
@@ -23,10 +23,52 @@ const AudienceSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("session"), session_id: z.string().uuid() }),
 ]);
 
+const VALID_CATEGORIES = [
+  "general",
+  "sessions",
+  "clubs",
+  "tournaments",
+  "messages",
+  "mentions",
+  "deen",
+  "store",
+] as const;
+
+const CampaignWriteSchema = z.object({
+  title: z.string().trim().min(1).max(80),
+  body: z.string().trim().min(1).max(240),
+  url: z.string().min(1).max(2048),
+  category: z.enum(VALID_CATEGORIES),
+  audience: AudienceSchema,
+  deep_link_target: z.object({
+    type: z.string().min(1).max(64),
+    id: z.string().max(256).nullable().optional(),
+  }),
+  scheduled_at: z
+    .string()
+    .datetime({ offset: true })
+    .nullable()
+    .optional()
+    .refine(
+      (v) => !v || new Date(v).getTime() > Date.now() + 30_000,
+      { message: "scheduled_at must be at least 30s in the future" },
+    ),
+  is_test: z.boolean().optional(),
+});
+
 async function assertAdmin(supabase: unknown, userId: string) {
   const rpc = (supabase as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> }).rpc;
   const { data } = await rpc("has_role", { _user_id: userId, _role: "admin" });
   if (!data) throw new Error("Forbidden");
+}
+
+async function getActorEmail(userId: string): Promise<string | null> {
+  try {
+    const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
+    return data?.user?.email ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export type AudienceInput = z.infer<typeof AudienceSchema>;
