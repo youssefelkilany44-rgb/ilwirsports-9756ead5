@@ -79,6 +79,61 @@ from final
 where cardinality(findings) > 0;
 `;
 
+// Views, materialized views, and SECURITY DEFINER functions are RLS-like
+// exposure surfaces — they can return or mutate data from underlying tables
+// but RLS doesn't apply to the view/function itself. Missing grants or
+// non-standard ownership is functionally identical to a broken RLS policy.
+const viewsSql = String.raw`
+with rels as (
+  select c.oid, n.nspname as schema_name, c.relname as object_name,
+         case c.relkind when 'v' then 'view' when 'm' then 'materialized_view' end as kind,
+         pg_get_userbyid(c.relowner) as owner
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind in ('v','m')
+), checks as (
+  select schema_name, object_name, kind, owner,
+    has_table_privilege('authenticated', oid, 'SELECT') as authenticated_select,
+    has_table_privilege('service_role', oid, 'SELECT') as service_role_select
+  from rels
+), final as (
+  select *, array_remove(array[
+    case when not authenticated_select then 'MISSING_authenticated_SELECT' end,
+    case when not service_role_select  then 'MISSING_service_role_SELECT'  end,
+    case when owner not in ('postgres','supabase_admin') then 'NON_STANDARD_OWNER:' || owner end
+  ], null) as findings
+  from checks
+)
+select coalesce(jsonb_agg(to_jsonb(final) order by object_name), '[]'::jsonb)::text
+from final where cardinality(findings) > 0;
+`;
+
+const functionsSql = String.raw`
+with fns as (
+  select p.oid, n.nspname as schema_name, p.proname as function_name,
+         pg_get_function_identity_arguments(p.oid) as args,
+         p.prosecdef as security_definer,
+         pg_get_userbyid(p.proowner) as owner
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prokind = 'f'
+), checks as (
+  select schema_name, function_name, args, security_definer, owner,
+    has_function_privilege('authenticated', oid, 'EXECUTE') as authenticated_execute,
+    has_function_privilege('service_role', oid, 'EXECUTE') as service_role_execute
+  from fns
+), final as (
+  select *, array_remove(array[
+    case when security_definer and not authenticated_execute then 'MISSING_authenticated_EXECUTE' end,
+    case when not service_role_execute then 'MISSING_service_role_EXECUTE' end,
+    case when owner not in ('postgres','supabase_admin') then 'NON_STANDARD_OWNER:' || owner end
+  ], null) as findings
+  from checks
+)
+select coalesce(jsonb_agg(to_jsonb(final) order by function_name), '[]'::jsonb)::text
+from final where cardinality(findings) > 0;
+`;
+
 function runPsql(query) {
   if (!process.env.PGHOST && !process.env.DATABASE_URL) {
     console.error("Missing database connection env. Set PGHOST/PGUSER/PGDATABASE or DATABASE_URL.");
