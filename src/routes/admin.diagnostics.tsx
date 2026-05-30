@@ -65,6 +65,18 @@ function DiagnosticsPage() {
     }
   }
 
+  async function rerunDataChecks() {
+    setProbing(true);
+    try {
+      setDataChecks(await fetchDataChecks());
+    } catch (e: any) {
+      setError(e?.message ?? "Resource probe failed");
+    } finally {
+      setProbing(false);
+    }
+  }
+
+
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6 text-emerald-50">
       <header className="flex items-center justify-between">
