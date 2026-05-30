@@ -161,32 +161,6 @@ export const previewAudienceCount = createServerFn({ method: "POST" })
     return { users: ids.length, devices: count ?? 0, type: data.audience.type };
   });
 
-export const dispatchCampaignNow = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
-  .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase as never, context.userId);
-    const { error } = await supabaseAdmin
-      .from("push_campaigns")
-      .update({ status: "queued", scheduled_at: null } as never)
-      .eq("id", data.id);
-    if (error) throw new Error(error.message);
-
-    // Fire-and-forget the dispatcher.
-    const origin = process.env.PUBLIC_APP_ORIGIN ||
-      `https://project--${process.env.VITE_SUPABASE_PROJECT_ID || ""}.lovable.app`;
-    try {
-      const apikey =
-        process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
-      await fetch(`${origin}/api/public/push-dispatch`, {
-        method: "POST",
-        headers: { apikey },
-      });
-    } catch (e) {
-      console.warn("[campaigns] dispatch ping failed (will be picked up by cron)", e);
-    }
-    return { ok: true as const };
-  });
 
 export const dispatchCampaignNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
