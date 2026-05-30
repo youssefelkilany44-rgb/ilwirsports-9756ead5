@@ -77,7 +77,8 @@ test.describe("non-staff authenticated — must never reach /login", () => {
     await page.getByPlaceholder(/email/i).fill(NON_STAFF_EMAIL!);
     await page.getByPlaceholder(/password/i).fill(NON_STAFF_PASSWORD!);
     await page.getByRole("button", { name: /sign in|log in/i }).click();
-    await page.waitForURL((u) => !/\/login(\?|$)/.test(u.pathname), {
+    // Pathname equality — `/admin/login` must NOT count as `/login`.
+    await page.waitForURL((u) => u.pathname !== "/login", {
       timeout: 20_000,
     });
   });
