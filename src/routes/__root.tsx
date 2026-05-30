@@ -259,13 +259,15 @@ function RootComponent() {
       if (cancelled) return;
       m.bootFcmAfterAuth().catch(() => {});
     });
-    const { data: sub } = (
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      require("@/integrations/supabase/client") as typeof import("@/integrations/supabase/client")
-    ).supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-        import("@/lib/fcm").then((m) => m.bootFcmAfterAuth().catch(() => {}));
-      }
+    let unsub: (() => void) | null = null;
+    import("@/integrations/supabase/client").then(({ supabase }) => {
+      if (cancelled) return;
+      const { data } = supabase.auth.onAuthStateChange((event) => {
+        if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+          import("@/lib/fcm").then((m) => m.bootFcmAfterAuth().catch(() => {}));
+        }
+      });
+      unsub = () => data.subscription.unsubscribe();
     });
     return () => {
       cancelled = true;
