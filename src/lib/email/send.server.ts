@@ -59,6 +59,14 @@ export async function sendTransactionalEmailServer(
   if (!template) {
     return { sent: false, reason: `unknown_template:${args.templateName}` };
   }
+  // Routing guard — refuse to send any auth-category template through the
+  // transactional dispatcher. Throws EmailRoutingError if violated.
+  assertRouting({
+    templateName: args.templateName,
+    fromAddress: fromAddressFor(categoryFor(args.templateName)),
+    provider: "lovable",
+  });
+
   const recipient = (template.to || args.recipientEmail)?.trim();
   if (!recipient) return { sent: false, reason: "missing_recipient" };
 
