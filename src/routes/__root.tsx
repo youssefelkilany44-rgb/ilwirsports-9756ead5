@@ -328,11 +328,18 @@ function RootComponent() {
           path === "/login" ||
           path === "/forgot-password" ||
           path === "/reset-password" ||
+          path === "/admin/login" ||
+          path === "/admin/forgot-password" ||
+          path === "/admin/reset-password" ||
           path.startsWith("/auth");
         if (!isPublic) {
+          // Admin surfaces have their own sign-in page — never bounce them to
+          // the user-facing /login (which would create an /admin → /login →
+          // /admin loop).
+          const isAdmin = path.startsWith("/admin");
           router.navigate({
-            to: "/login",
-            search: { redirect: path + window.location.search } as never,
+            to: isAdmin ? "/admin/login" : "/login",
+            search: isAdmin ? undefined : ({ redirect: path + window.location.search } as never),
           });
         }
         // Once we've navigated (or determined we're already on a public
