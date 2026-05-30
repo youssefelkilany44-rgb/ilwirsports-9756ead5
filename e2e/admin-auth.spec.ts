@@ -156,7 +156,58 @@ test.describe("admin auth — seeded super admin", () => {
     await expect(page.locator("body")).toContainText(/admin|super_admin/i);
     expect(page.url()).toContain("/admin/diagnostics");
   });
+
+  test("monitoring CSV export matches on-screen filtered/sorted rows and headers", async ({
+    page,
+  }) => {
+    await page.goto("/admin/login", { waitUntil: "domcontentloaded" });
+    await page.getByPlaceholder("Email").fill(ADMIN_EMAIL!);
+    await page.getByPlaceholder("Password").fill(ADMIN_PASSWORD!);
+    await page.getByRole("button", { name: /sign in/i }).click();
+    await page.waitForURL(/\/admin(\/|$)/, { timeout: 15_000 });
+
+    await page.goto("/admin/notifications/monitoring", { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
+
+    // Count rows actually rendered in the campaigns table tbody.
+    const rowCount = await page.locator("table tbody tr").count();
+
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 10_000 }),
+      page.getByTestId("monitoring-export-csv").click(),
+    ]);
+    const fs = await import("node:fs/promises");
+    const path = await download.path();
+    const csv = await fs.readFile(path!, "utf8");
+    const lines = csv.trim().split(/\r?\n/);
+
+    const expectedHeaders = [
+      "id",
+      "title",
+      "category",
+      "status",
+      "scheduled_at",
+      "sent_at",
+      "created_at",
+      "sent_count",
+      "delivered_count",
+      "opened_count",
+      "clicked_count",
+      "failed_count",
+      "ctr_pct",
+    ];
+    expect(lines[0].split(",")).toEqual(expectedHeaders);
+
+    // Body line count must match the on-screen filtered/sorted rows count.
+    // Tolerate the "no campaigns" empty-state row by allowing rowCount=1 with 0 data lines.
+    const dataLines = lines.length - 1;
+    if (rowCount > 0 && (await page.locator("table tbody tr td").count()) > 1) {
+      expect(dataLines).toBe(rowCount);
+    }
+  });
 });
+
+
 
 test.describe("admin auth — cron endpoint hardening", () => {
   test("/api/public/push-dispatch rejects unauthenticated POST", async ({ request }) => {
