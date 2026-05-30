@@ -9,7 +9,7 @@ export const Route = createFileRoute("/admin/support")({
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
+    if (!data.session) throw redirect({ to: "/admin/login" as never });
   },
   head: () => ({ meta: [{ title: "Support inbox — Admin" }] }),
   component: AdminSupportPage,
