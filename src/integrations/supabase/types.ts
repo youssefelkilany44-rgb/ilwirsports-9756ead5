@@ -988,6 +988,36 @@ export type Database = {
         }
         Relationships: []
       }
+      fcm_tokens: {
+        Row: {
+          created_at: string
+          id: string
+          last_seen_at: string
+          platform: string
+          token: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          last_seen_at?: string
+          platform?: string
+          token: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_seen_at?: string
+          platform?: string
+          token?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       feature_flag_history: {
         Row: {
           action: string
@@ -2743,8 +2773,11 @@ export type Database = {
           created_at: string
           created_by: string | null
           delivered_count: number
+          error: string | null
+          failed_count: number
           icon_url: string | null
           id: string
+          image_url: string | null
           opened_count: number
           scheduled_at: string | null
           sent_at: string | null
@@ -2760,8 +2793,11 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           delivered_count?: number
+          error?: string | null
+          failed_count?: number
           icon_url?: string | null
           id?: string
+          image_url?: string | null
           opened_count?: number
           scheduled_at?: string | null
           sent_at?: string | null
@@ -2777,8 +2813,11 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           delivered_count?: number
+          error?: string | null
+          failed_count?: number
           icon_url?: string | null
           id?: string
+          image_url?: string | null
           opened_count?: number
           scheduled_at?: string | null
           sent_at?: string | null
