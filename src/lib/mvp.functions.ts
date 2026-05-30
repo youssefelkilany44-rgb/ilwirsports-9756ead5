@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { throwFriendlyDataError } from "@/lib/data-errors";
 
 export const MVP_CATEGORIES = [
   "mvp",
