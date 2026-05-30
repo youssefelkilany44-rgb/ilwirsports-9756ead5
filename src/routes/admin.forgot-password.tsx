@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Shield } from "lucide-react";
+import { authOrigin } from "@/lib/auth-origin";
 
 export const Route = createFileRoute("/admin/forgot-password")({
   head: () => ({
@@ -26,7 +27,7 @@ function AdminForgotPassword() {
     setBusy(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/admin/reset-password`,
+        redirectTo: `${authOrigin()}/admin/reset-password`,
       });
       if (error) throw error;
       setSent(true);
