@@ -14,7 +14,7 @@
     "test:watch": "vitest",
     "gen:repo-info": "bash scripts/regen-repo-info.sh",
     "typecheck": "tsc --noEmit",
-    "prebuild": "bash scripts/regen-repo-info.sh || true"
+    "prebuild": "bash scripts/regen-repo-info.sh || true && bash scripts/verify-repo-info.sh"
   },
   "dependencies": {
     "@capacitor/android": "^8.3.4",
