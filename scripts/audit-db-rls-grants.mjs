@@ -79,6 +79,61 @@ from final
 where cardinality(findings) > 0;
 `;
 
+// Views, materialized views, and SECURITY DEFINER functions are RLS-like
+// exposure surfaces — they can return or mutate data from underlying tables
+// but RLS doesn't apply to the view/function itself. Missing grants or
+// non-standard ownership is functionally identical to a broken RLS policy.
+const viewsSql = String.raw`
+with rels as (
+  select c.oid, n.nspname as schema_name, c.relname as object_name,
+         case c.relkind when 'v' then 'view' when 'm' then 'materialized_view' end as kind,
+         pg_get_userbyid(c.relowner) as owner
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind in ('v','m')
+), checks as (
+  select schema_name, object_name, kind, owner,
+    has_table_privilege('authenticated', oid, 'SELECT') as authenticated_select,
+    has_table_privilege('service_role', oid, 'SELECT') as service_role_select
+  from rels
+), final as (
+  select *, array_remove(array[
+    case when not authenticated_select then 'MISSING_authenticated_SELECT' end,
+    case when not service_role_select  then 'MISSING_service_role_SELECT'  end,
+    case when owner not in ('postgres','supabase_admin') then 'NON_STANDARD_OWNER:' || owner end
+  ], null) as findings
+  from checks
+)
+select coalesce(jsonb_agg(to_jsonb(final) order by object_name), '[]'::jsonb)::text
+from final where cardinality(findings) > 0;
+`;
+
+const functionsSql = String.raw`
+with fns as (
+  select p.oid, n.nspname as schema_name, p.proname as function_name,
+         pg_get_function_identity_arguments(p.oid) as args,
+         p.prosecdef as security_definer,
+         pg_get_userbyid(p.proowner) as owner
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prokind = 'f'
+), checks as (
+  select schema_name, function_name, args, security_definer, owner,
+    has_function_privilege('authenticated', oid, 'EXECUTE') as authenticated_execute,
+    has_function_privilege('service_role', oid, 'EXECUTE') as service_role_execute
+  from fns
+), final as (
+  select *, array_remove(array[
+    case when security_definer and not authenticated_execute then 'MISSING_authenticated_EXECUTE' end,
+    case when not service_role_execute then 'MISSING_service_role_EXECUTE' end,
+    case when owner not in ('postgres','supabase_admin') then 'NON_STANDARD_OWNER:' || owner end
+  ], null) as findings
+  from checks
+)
+select coalesce(jsonb_agg(to_jsonb(final) order by function_name), '[]'::jsonb)::text
+from final where cardinality(findings) > 0;
+`;
+
 function runPsql(query) {
   if (!process.env.PGHOST && !process.env.DATABASE_URL) {
     console.error("Missing database connection env. Set PGHOST/PGUSER/PGDATABASE or DATABASE_URL.");
@@ -110,15 +165,22 @@ function htmlEscape(value) {
 
 const generatedAt = new Date().toISOString();
 const tables = JSON.parse(runPsql(sql));
+const views = JSON.parse(runPsql(viewsSql));
+const functions = JSON.parse(runPsql(functionsSql));
 const zeroPolicy = tables.filter((t) => t.findings?.includes("RLS_ENABLED_ZERO_POLICIES"));
 const missingGrants = tables.filter((t) => t.findings?.some((f) => f.startsWith("MISSING_")));
+const totalFindings = tables.length + views.length + functions.length;
 const summary = {
   generatedAt,
-  totalFindings: tables.length,
+  totalFindings,
   rlsEnabledZeroPolicies: zeroPolicy.length,
   missingExpectedGrants: missingGrants.length,
+  viewsWithFindings: views.length,
+  functionsWithFindings: functions.length,
   requiredGrants,
   tables,
+  views,
+  functions,
 };
 
 mkdirSync(outDir, { recursive: true });
@@ -141,28 +203,55 @@ const rows = tables.map((t) => `<tr>
 <td>${htmlEscape(t.policy_count)}</td>
 <td><code>${htmlEscape((t.findings ?? []).join(", "))}</code></td>
 </tr>`).join("\n");
+const viewRows = views.map((v) => `<tr>
+<td><code>${htmlEscape(v.schema_name)}.${htmlEscape(v.object_name)}</code></td>
+<td>${htmlEscape(v.kind)}</td>
+<td>${htmlEscape(v.owner)}</td>
+<td><code>${htmlEscape((v.findings ?? []).join(", "))}</code></td>
+</tr>`).join("\n");
+const fnRows = functions.map((f) => `<tr>
+<td><code>${htmlEscape(f.schema_name)}.${htmlEscape(f.function_name)}(${htmlEscape(f.args)})</code></td>
+<td>${htmlEscape(f.security_definer ? "DEFINER" : "INVOKER")}</td>
+<td>${htmlEscape(f.owner)}</td>
+<td><code>${htmlEscape((f.findings ?? []).join(", "))}</code></td>
+</tr>`).join("\n");
 writeFileSync(join(outDir, htmlName), `<!doctype html>
 <html><head><meta charset="utf-8"><title>Database RLS & Grants Audit</title>
 <style>
-body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:32px;color:#172033;background:#f7f8fb}h1{margin-bottom:0}.summary{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0}.card{background:white;border:1px solid #dfe3ea;border-radius:8px;padding:16px 20px;min-width:180px}.n{font-size:32px;font-weight:800}table{border-collapse:collapse;width:100%;background:white;border:1px solid #dfe3ea}th,td{text-align:left;border-bottom:1px solid #e8ebf0;padding:10px;vertical-align:top}th{background:#eef2f7}code{white-space:normal;color:#8a1f11}.ok{color:#176b39}.bad{color:#8a1f11}
+body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:32px;color:#172033;background:#f7f8fb}h1,h2{margin-bottom:0}.summary{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0}.card{background:white;border:1px solid #dfe3ea;border-radius:8px;padding:16px 20px;min-width:180px}.n{font-size:32px;font-weight:800}table{border-collapse:collapse;width:100%;background:white;border:1px solid #dfe3ea;margin-bottom:24px}th,td{text-align:left;border-bottom:1px solid #e8ebf0;padding:10px;vertical-align:top}th{background:#eef2f7}code{white-space:normal;color:#8a1f11}.ok{color:#176b39}.bad{color:#8a1f11}
 </style></head><body>
 <h1>Database RLS & Data API Grants Audit</h1>
 <p>Generated ${htmlEscape(generatedAt)}</p>
 <div class="summary">
   <div class="card"><div class="n ${tables.length ? "bad" : "ok"}">${tables.length}</div><div>tables with findings</div></div>
   <div class="card"><div class="n ${zeroPolicy.length ? "bad" : "ok"}">${zeroPolicy.length}</div><div>RLS enabled, zero policies</div></div>
-  <div class="card"><div class="n ${missingGrants.length ? "bad" : "ok"}">${missingGrants.length}</div><div>missing expected grants</div></div>
+  <div class="card"><div class="n ${missingGrants.length ? "bad" : "ok"}">${missingGrants.length}</div><div>tables missing grants</div></div>
+  <div class="card"><div class="n ${views.length ? "bad" : "ok"}">${views.length}</div><div>views / matviews with findings</div></div>
+  <div class="card"><div class="n ${functions.length ? "bad" : "ok"}">${functions.length}</div><div>functions with findings</div></div>
 </div>
+<h2>Tables</h2>
 ${tables.length ? `<table><thead><tr><th>Table</th><th>Owner</th><th>RLS</th><th>Policies</th><th>Findings</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="ok">No findings.</p>'}
+<h2>Views & Materialized Views</h2>
+${views.length ? `<table><thead><tr><th>Object</th><th>Kind</th><th>Owner</th><th>Findings</th></tr></thead><tbody>${viewRows}</tbody></table>` : '<p class="ok">No findings.</p>'}
+<h2>Functions</h2>
+${functions.length ? `<table><thead><tr><th>Function</th><th>Security</th><th>Owner</th><th>Findings</th></tr></thead><tbody>${fnRows}</tbody></table>` : '<p class="ok">No findings.</p>'}
 </body></html>\n`);
 
-console.log(`Database RLS/grants audit: ${tables.length} table(s) with findings (${zeroPolicy.length} zero-policy, ${missingGrants.length} missing grants).`);
+console.log(`Database RLS/grants audit: ${tables.length} table(s), ${views.length} view(s)/matview(s), ${functions.length} function(s) with findings.`);
+console.log(`  - zero-policy tables: ${zeroPolicy.length}`);
+console.log(`  - tables missing grants: ${missingGrants.length}`);
 console.log(`Reports written to ${outDir}/`);
 
 if (process.env.GITHUB_ACTIONS === "true") {
   for (const t of tables) {
-    console.log(`::error file=${join(outDir, htmlName)},line=1::${t.schema_name}.${t.table_name}: ${(t.findings ?? []).join(", ")}`);
+    console.log(`::error file=${join(outDir, htmlName)},line=1::table ${t.schema_name}.${t.table_name}: ${(t.findings ?? []).join(", ")}`);
+  }
+  for (const v of views) {
+    console.log(`::error file=${join(outDir, htmlName)},line=1::${v.kind} ${v.schema_name}.${v.object_name}: ${(v.findings ?? []).join(", ")}`);
+  }
+  for (const f of functions) {
+    console.log(`::error file=${join(outDir, htmlName)},line=1::function ${f.schema_name}.${f.function_name}(${f.args}): ${(f.findings ?? []).join(", ")}`);
   }
 }
 
-if (failOnFindings && tables.length > 0) process.exit(1);
+if (failOnFindings && totalFindings > 0) process.exit(1);
