@@ -20,9 +20,8 @@ import { TEMPLATES } from "@/lib/email-templates/registry";
 import { MAIL_DOMAIN, assertRouting, fromAddressFor, categoryFor } from "@/lib/email/router";
 
 const SITE_NAME = "ILWIR";
-// Dual-domain architecture: transactional/app mail is locked to mail.ilwirsports.app.
-// Auth mail is routed through Resend/Supabase Auth SMTP on auth.ilwirsports.app
-// (NEVER through this dispatcher — see src/lib/email/router.ts).
+// Single-domain policy: ALL email (auth + transactional) is sent from
+// mail.ilwirsports.app via Lovable Emails. See src/lib/email/router.ts.
 const SENDER_DOMAIN = MAIL_DOMAIN;
 const FROM_DOMAIN = MAIL_DOMAIN;
 

@@ -30,11 +30,11 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
   reauthentication: ReauthenticationEmail,
 }
 
-// Configuration
+// Configuration — single verified sender domain for all email (auth + app).
 const SITE_NAME = "ilwirsports"
-const SENDER_DOMAIN = "auth.ilwirsports.app"
+const SENDER_DOMAIN = "mail.ilwirsports.app"
 const ROOT_DOMAIN = "ilwirsports.app"
-const FROM_DOMAIN = "auth.ilwirsports.app"
+const FROM_DOMAIN = "mail.ilwirsports.app"
 
 function redactEmail(email: string | null | undefined): string {
   if (!email) return '***'
