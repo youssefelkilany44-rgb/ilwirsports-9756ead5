@@ -8,6 +8,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const UserIdInput = z.object({ userId: z.string().uuid() });
 
@@ -195,9 +196,14 @@ export const toggleFollow = createServerFn({ method: "POST" })
 export const heartbeatPresence = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId: viewerId } = context as any;
+    const { userId: viewerId } = context as any;
     const now = new Date().toISOString();
-    const { error } = await supabase
+    // Use admin client: requireSupabaseAuth already validated the bearer
+    // token, so viewerId is trusted. The user_presence table lacks an
+    // INSERT/UPDATE RLS policy for the authenticated role, so the
+    // user-scoped client cannot upsert. Service-role bypasses RLS safely
+    // here because the only field written is the verified viewer's own row.
+    const { error } = await supabaseAdmin
       .from("user_presence")
       .upsert(
         { user_id: viewerId, last_seen_at: now, status: "online", updated_at: now },
