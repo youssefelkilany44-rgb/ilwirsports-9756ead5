@@ -46,7 +46,12 @@ async function handler({ request }: { request: Request }) {
   if ((promoted?.length ?? 0) > 0 && status.serviceAccount) {
     try {
       const origin = new URL(request.url).origin;
-      const r = await fetch(`${origin}/api/public/push-dispatch`, { method: "POST" });
+      const apikey =
+        process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
+      const r = await fetch(`${origin}/api/public/push-dispatch`, {
+        method: "POST",
+        headers: { apikey },
+      });
       dispatchPing = r.status;
     } catch (e) {
       console.warn("[scheduled-dispatch] failed to ping dispatcher", e);
