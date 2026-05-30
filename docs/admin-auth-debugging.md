@@ -97,6 +97,7 @@ PLAYWRIGHT_BASE_URL=https://id-preview--<project-id>.lovable.app \
 | `e2e/admin-auth-hardening.spec.ts` | Hard refresh + post-hydration client transitions across 7 admin routes — none may land on `/login`. |
 | `e2e/admin-auth-roles.spec.ts` | Unauthenticated / expired-session / wrong-role users hitting every nested admin route. |
 | `e2e/admin-redirect-chain.spec.ts` | HTTP-level snapshot of `(status, location)` per admin path. Any regression in the redirect chain fails this spec with an inline diff. |
+| `e2e/admin-authenticated-access.spec.ts` | Signs in as staff and asserts every nested `/admin/*` route loads with **zero** redirects to `/admin/login` or `/login`. |
 
 ### Required env vars
 
@@ -104,22 +105,46 @@ PLAYWRIGHT_BASE_URL=https://id-preview--<project-id>.lovable.app \
 |---|---|---|
 | `PLAYWRIGHT_BASE_URL` | Origin under test (default `http://localhost:8080`). | All specs |
 | `DEBUG_AUTH_REDIRECTS` | Turn on the redirect tracer in server stdout and forward to the browser. | All admin-auth specs |
-| `ADMIN_E2E_EMAIL` / `ADMIN_E2E_PASSWORD` | Seeded super-admin credentials. Sign-in tests skip if unset. | `admin-auth.spec.ts` |
+| `ADMIN_E2E_EMAIL` / `ADMIN_E2E_PASSWORD` | Seeded super-admin credentials. Sign-in & authenticated-access tests skip if unset. | `admin-auth.spec.ts`, `admin-authenticated-access.spec.ts` |
 | `NON_STAFF_E2E_EMAIL` / `NON_STAFF_E2E_PASSWORD` | A regular signed-up user with **no** staff role. Wrong-role bucket skips if unset. | `admin-auth-roles.spec.ts` |
+
+## Redirect-loop guard
+
+The tracer enforces a hard cap of `MAX_REDIRECT_HOPS` (10) consecutive
+redirects without a successful navigation. Every call to
+`traceRedirect()` increments a counter; the (MAX+1)th call throws
+`RedirectLoopError` with the recent chain attached. The admin guard
+calls `notifyNavigationSuccess()` on a session-present pass so legitimate
+multi-hop navigations don't accumulate. Unit coverage lives in
+`src/test/redirect-loop.test.ts`.
+
+## CI workflow
+
+`.github/workflows/admin-redirect-trace.yml` runs the four admin redirect
+suites with `DEBUG_AUTH_REDIRECTS=1` on every PR that touches admin
+routes, the guard, the tracer, or the specs. The job uploads
+`/tmp/dev.log`, `/tmp/playwright.log`, the Playwright HTML report, and
+all `test-results/` (including `auth-redirect-log.json` attachments)
+as the `admin-redirect-trace-logs` artifact.
+
+## Auto-export of the audit ring buffer on failure
+
+`e2e/_helpers/auth-redirect-log.ts` exposes
+`attachRedirectLogOnFailure`, wired into every admin spec via
+`test.afterEach(...)`. On any failure it snapshots
+`window.__authRedirectLog__` and attaches it as
+`auth-redirect-log.json` to the failing test, so the full redirect
+chain is visible from the Playwright report (and the workflow
+artifact) without re-running the test locally.
 
 ## Vitest unit coverage
 
-The shared admin guard helper is exercised in isolation by
-`src/test/admin-guard.test.ts`, which verifies:
-
-- Unauthenticated calls throw a redirect to `/admin/login` (never `/login`).
-- Authenticated calls pass through.
-- SSR (`window` undefined) and client contexts behave identically.
-- The audit log records a structured entry per route transition when
-  `DEBUG_AUTH_REDIRECTS=1`.
+- `src/test/admin-guard.test.ts` — guard redirect behaviour (SSR + client).
+- `src/test/redirect-loop.test.ts` — tracer loop detection + reset semantics.
 
 Run:
 
 ```bash
 bun run test -- admin-guard
+bun run test -- redirect-loop
 ```

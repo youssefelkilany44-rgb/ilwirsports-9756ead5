@@ -11,6 +11,9 @@
  * git diff of this file — no opaque .snap file to silently update.
  */
 import { test, expect } from "@playwright/test";
+import { attachRedirectLogOnFailure } from "./_helpers/auth-redirect-log";
+
+test.afterEach(attachRedirectLogOnFailure);
 
 interface ExpectedHop {
   path: string;

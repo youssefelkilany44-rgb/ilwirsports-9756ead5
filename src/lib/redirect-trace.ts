@@ -1,19 +1,20 @@
 /**
- * Tiny isomorphic redirect tracer with an in-memory audit log.
+ * Tiny isomorphic redirect tracer with an in-memory audit log AND a
+ * hard cap on consecutive redirect hops so loops fail fast.
  *
- * Gated by a debug flag so it's a no-op in normal runs:
- *   Server (SSR / server fn): process.env.DEBUG_AUTH_REDIRECTS === "1"
+ * Gated by a debug flag (audit log + console output only):
+ *   Server: process.env.DEBUG_AUTH_REDIRECTS === "1"
  *   Client: localStorage.debugAuthRedirects === "1"
  *          OR (globalThis as any).__DEBUG_AUTH_REDIRECTS__ === true
  *
- * Every traced call appends a structured entry
- *   { ts, pathname, source, target, ctx? }
- * to a ring buffer (last 200 entries) and prints a single line to the
- * active console:
- *   [redirect] <iso-ts> <pathname> source=<src> -> target=<tgt> {ctx}
+ * Loop detection runs UNCONDITIONALLY (independent of the debug flag)
+ * so production never goes into an unbounded redirect loop either. Every
+ * call to `traceRedirect()` increments a hop counter; if it crosses
+ * MAX_REDIRECT_HOPS without a successful navigation in between, a
+ * `RedirectLoopError` is thrown.
  *
- * The buffer is exposed on the browser as `window.__authRedirectLog__`
- * so Playwright can snapshot the chain via page.evaluate().
+ * Successful guard passes (e.g. a valid session) MUST call
+ * `notifyNavigationSuccess()` to reset the hop counter.
  */
 export interface RedirectAuditEntry {
   ts: string;
@@ -24,7 +25,25 @@ export interface RedirectAuditEntry {
 }
 
 const MAX = 200;
+export const MAX_REDIRECT_HOPS = 10;
+
 const buffer: RedirectAuditEntry[] = [];
+let hopCounter = 0;
+
+export class RedirectLoopError extends Error {
+  readonly hops: number;
+  readonly recentChain: RedirectAuditEntry[];
+  constructor(hops: number, recentChain: RedirectAuditEntry[]) {
+    super(
+      `Redirect loop detected: ${hops} consecutive redirects without a successful navigation. Recent chain: ${recentChain
+        .map((e) => `${e.source}->${e.target}`)
+        .join(" | ")}`,
+    );
+    this.name = "RedirectLoopError";
+    this.hops = hops;
+    this.recentChain = recentChain;
+  }
+}
 
 export function isRedirectTracingOn(): boolean {
   if (typeof window === "undefined") {
@@ -47,7 +66,36 @@ export function traceRedirect(
   target: string,
   ctx?: Record<string, unknown>,
 ): RedirectAuditEntry | null {
-  if (!isRedirectTracingOn()) return null;
+  // Loop detection runs regardless of the debug flag.
+  hopCounter += 1;
+  if (hopCounter > MAX_REDIRECT_HOPS) {
+    const recent = buffer.slice(-MAX_REDIRECT_HOPS);
+    // Reset so a subsequent caller catches/handles and doesn't keep throwing.
+    hopCounter = 0;
+    throw new RedirectLoopError(MAX_REDIRECT_HOPS + 1, recent);
+  }
+
+  if (!isRedirectTracingOn()) {
+    // Still record a minimal entry so loop detection has chain context,
+    // but do not allocate console output.
+    const pathname =
+      typeof window === "undefined"
+        ? (ctx?.pathname as string | undefined) ?? "<ssr>"
+        : window.location.pathname;
+    const minimal: RedirectAuditEntry = {
+      ts: new Date().toISOString(),
+      pathname,
+      source,
+      target,
+    };
+    buffer.push(minimal);
+    if (buffer.length > MAX) buffer.shift();
+    if (typeof window !== "undefined") {
+      (window as any).__authRedirectLog__ = buffer;
+    }
+    return null;
+  }
+
   const pathname =
     typeof window === "undefined"
       ? (ctx?.pathname as string | undefined) ?? "<ssr>"
@@ -62,7 +110,6 @@ export function traceRedirect(
   buffer.push(entry);
   if (buffer.length > MAX) buffer.shift();
 
-  // Expose on window so Playwright can read it.
   if (typeof window !== "undefined") {
     (window as any).__authRedirectLog__ = buffer;
   }
@@ -75,14 +122,28 @@ export function traceRedirect(
   return entry;
 }
 
+/**
+ * Mark that a navigation completed without redirecting. Resets the
+ * consecutive-hop counter so future redirects start fresh.
+ */
+export function notifyNavigationSuccess(): void {
+  hopCounter = 0;
+}
+
 /** Snapshot of the audit buffer; safe to call from tests. */
 export function getRedirectAuditLog(): RedirectAuditEntry[] {
   return buffer.slice();
 }
 
+/** Current hop counter — exposed for tests / diagnostics. */
+export function getRedirectHopCount(): number {
+  return hopCounter;
+}
+
 /** Reset between tests. */
 export function __resetRedirectAuditLogForTests(): void {
   buffer.length = 0;
+  hopCounter = 0;
   if (typeof window !== "undefined") {
     (window as any).__authRedirectLog__ = buffer;
   }
