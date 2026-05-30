@@ -292,8 +292,8 @@ export const getShareActivityTimeline = createServerFn({ method: "POST" })
         .order("created_at", { ascending: false })
         .limit(20),
     ]);
-    if (sharesRes.error) throw new Error(sharesRes.error.message);
-    if (refsRes.error) throw new Error(refsRes.error.message);
+    if (sharesRes.error) throwFriendlyDataError("player_shares", sharesRes.error);
+    if (refsRes.error) throwFriendlyDataError("share_referral_joins", refsRes.error);
 
     type Item = {
       kind: "share" | "referral";
