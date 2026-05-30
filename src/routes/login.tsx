@@ -124,6 +124,20 @@ function LoginPage() {
   const [showDiag, setShowDiag] = useState(false);
   const [successScene, setSuccessScene] = useState<{ name: string } | null>(null);
 
+  const [verification, setVerification] = useState<{
+    state: VerificationState;
+    email: string;
+  } | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+  const cooldownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
+  const [consents, setConsents] = useState<Consents>(EMPTY_CONSENTS);
+
   const bumpFailed = () => {
     const next = failedAttempts + 1;
     setFailedAttempts(next);
