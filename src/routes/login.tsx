@@ -148,24 +148,40 @@ function LoginPage() {
     try { localStorage.removeItem("ilwir:auth:failed"); } catch { /* ignore */ }
   };
 
-  // Captcha required: always on signup/oauth-signup; on signin only after 2+ failures
-  // OR when widget already issued a token (Cloudflare flagged risk).
+  // Captcha is required ONLY on the signup tab (the abuse vector).
+  // Sign-in and magic-link stay frictionless. OAuth from the signup tab
+  // also goes through captcha.
   const captchaRequired = (action: string): boolean => {
     if (action === "auth_signup") return true;
     if (action === "auth_oauth" && tab === "signup") return true;
-    if (failedAttempts >= 2) return true;
-    if (captchaToken) return true; // widget surfaced a challenge → honor it
     return false;
   };
 
-  /**
-   * Verify the active Turnstile token via the server when present/required.
-   * Returns true on pass. Widget is interaction-only — most users never see it.
-   */
-  const passCaptcha = async (_action: string): Promise<boolean> => {
-    // Human verification disabled for faster sign-in/sign-up flow.
+  const passCaptcha = async (action: string): Promise<boolean> => {
+    if (!captchaRequired(action)) return true;
+    if (!captchaToken) {
+      if (captchaStatus === "error") {
+        setLastCaptchaReason("widget_unavailable");
+        toast.message("Verification unavailable — proceeding.", {
+          description: "We couldn't load the security check. Try again if signup fails.",
+        });
+        return true;
+      }
+      setLastCaptchaReason("token_missing");
+      toast.error("Please complete the human-verification challenge above.");
+      return false;
+    }
+    const res = await verifyCaptcha({ data: { token: captchaToken, action } });
+    if (!res.ok) {
+      setCaptchaToken(null);
+      setLastCaptchaReason(res.reason ?? "captcha_invalid");
+      toast.error("Human verification failed. Please try again.");
+      return false;
+    }
+    setLastCaptchaReason(null);
     return true;
   };
+
 
 
   useEffect(() => {
