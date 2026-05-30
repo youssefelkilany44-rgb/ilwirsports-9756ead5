@@ -499,8 +499,40 @@ function LoginPage() {
                 )}
               </div>
               <AuthPrimaryButton busy={busy} label={busy ? "Creating account…" : "Create account"} />
+
+              {verification?.state === "pending" && (
+                <div className="mt-4 space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-emerald-glow">
+                    Enter verification code
+                  </div>
+                  <p className="text-[12px] text-mist">
+                    We sent a 6-digit code to{" "}
+                    <span className="font-semibold text-pearl">{verification.email}</span>.
+                  </p>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="123456"
+                    className="w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 text-center font-mono text-lg tracking-[0.5em] text-pearl placeholder:text-mist/40 focus:border-emerald-core focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleVerifyOtp}
+                    disabled={verifyingOtp || otpCode.length !== 6}
+                    className="w-full rounded-full bg-gradient-emerald px-6 py-3 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {verifyingOtp ? "Verifying…" : "Verify & continue"}
+                  </button>
+                </div>
+              )}
             </form>
           )}
+
         </motion.div>
       </AnimatePresence>
 
