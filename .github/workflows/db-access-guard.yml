@@ -155,6 +155,8 @@ jobs:
             Run:      ${{ steps.summary.outputs.run_url }}
             Artifacts: ${{ steps.summary.outputs.artifacts_url }}
                        (db-access-guard-report → db-rls-grants-audit.json | .csv | .html)
+            Artifact filenames (fallback if the deep-link is unavailable):
+                       ${{ steps.summary.outputs.artifacts_fallback || 'db-access-guard-report/db-rls-grants-audit.json, .csv, .html' }}
 
             Tables with findings:    ${{ steps.summary.outputs.tables }}
             Views with findings:     ${{ steps.summary.outputs.views }}
