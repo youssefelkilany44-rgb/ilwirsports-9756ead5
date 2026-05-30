@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { throwFriendlyDataError } from "@/lib/data-errors";
 
 /**
  * PLAYER SHARE — separate from the host share system.
