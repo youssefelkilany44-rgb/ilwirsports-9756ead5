@@ -94,7 +94,45 @@ order:
 
 ---
 
-## 3. Troubleshooting
+## 3. Migration-to-types checklist
+
+Use this checklist any time a migration adds, removes, renames, or changes a
+public table, view, materialized view, enum, RPC function, or grant/policy that
+application code depends on. It prevents the schema drift that causes strict TS
+errors like `TS2769` / `TS2345` when `src/integrations/supabase/types.ts` is
+older than the live database schema.
+
+1. **Apply migrations to the same database CI will test.** Confirm every pending
+   migration has run before generating types; do not generate from an older or
+   branch-only schema.
+2. **Regenerate database types from the current schema.** Use the project type
+   generation flow so `src/integrations/supabase/types.ts` reflects the live
+   database objects.
+3. **Review the type diff before committing.** The diff should correspond only
+   to intentional migration changes. If tables/functions disappear from the
+   generated types, stop and check whether a restore migration or grant/policy
+   migration is missing.
+4. **Run the schema-side audit.**
+   ```bash
+   npm run audit:db-access
+   ```
+   Fix any missing RLS, grants, view exposure, or `security_definer` findings
+   before running the E2E verifier.
+5. **Run the account verifier against fresh credentials.**
+   ```bash
+   npm run e2e:provision-and-verify
+   ```
+6. **Commit migrations and regenerated types together.** A PR that changes
+   `supabase/migrations/**` without the matching `src/integrations/supabase/types.ts`
+   update should fail CI.
+
+CI enforces this checklist in `.github/workflows/typecheck.yml`: it regenerates
+types from the current database schema and fails if they differ from the repo's
+expected `src/integrations/supabase/types.ts`.
+
+---
+
+## 4. Troubleshooting
 
 ### Missing env vars
 
@@ -166,7 +204,7 @@ Fix by error:
 
 ---
 
-## 4. Quick reference
+## 5. Quick reference
 
 ```bash
 # One-shot (provision + verify):
