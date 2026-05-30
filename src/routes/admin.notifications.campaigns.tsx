@@ -84,7 +84,7 @@ const TEMPLATES: { id: string; label: string; preset: TemplateState }[] = [
       title: "Registration is open",
       body: "Spots fill fast — secure your slot before the bracket locks.",
       category: "tournaments",
-      deepLinkType: "tournaments",
+      deepLinkType: "tournament",
     },
   },
   {
@@ -94,7 +94,7 @@ const TEMPLATES: { id: string; label: string; preset: TemplateState }[] = [
       title: "From your club",
       body: "Big announcement inside — open to read the details.",
       category: "clubs",
-      deepLinkType: "clubs",
+      deepLinkType: "club",
     },
   },
   {
