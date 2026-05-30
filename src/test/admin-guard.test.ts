@@ -28,10 +28,8 @@ async function callGuard(pathname = "/admin/foo") {
     return { redirected: false as const };
   } catch (e: any) {
     if (isRedirect(e)) {
-      return {
-        redirected: true as const,
-        to: (e.options?.to ?? e.to) as string,
-      };
+      const to = (e as any).options?.to ?? (e as any).to;
+      return { redirected: true as const, to: to as string };
     }
     throw e;
   }
