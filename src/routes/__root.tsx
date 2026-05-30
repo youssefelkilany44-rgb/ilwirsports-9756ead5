@@ -340,8 +340,11 @@ function RootComponent() {
           // the user-facing /login (which would create an /admin → /login →
           // /admin loop).
           const isAdmin = path.startsWith("/admin");
+          const target = isAdmin ? "/admin/login" : "/login";
+          const { traceRedirect } = await import("@/lib/redirect-trace");
+          traceRedirect("__root.auth-lapse", target, { pathname: path });
           router.navigate({
-            to: isAdmin ? "/admin/login" : "/login",
+            to: target,
             search: isAdmin ? undefined : ({ redirect: path + window.location.search } as never),
           });
         }
