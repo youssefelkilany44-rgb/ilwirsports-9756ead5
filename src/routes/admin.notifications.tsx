@@ -101,10 +101,8 @@ function NotificationsPage() {
         </div>
       </header>
 
-      <div className="rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4 text-sm text-amber-100">
-        Push dispatch requires VAPID keys to be configured as project secrets. The compose form
-        below queues campaigns; the dispatcher will fire once VAPID is set up.
-      </div>
+      <FcmStatusBanner />
+
 
       <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-[#04100c] p-6">
         <h2 className="font-display text-lg font-bold text-emerald-50">Compose</h2>
