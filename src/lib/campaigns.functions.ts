@@ -23,8 +23,9 @@ const AudienceSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("session"), session_id: z.string().uuid() }),
 ]);
 
-async function assertAdmin(supabase: ReturnType<typeof import("@supabase/supabase-js").createClient>, userId: string) {
-  const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+async function assertAdmin(supabase: unknown, userId: string) {
+  const rpc = (supabase as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> }).rpc;
+  const { data } = await rpc("has_role", { _user_id: userId, _role: "admin" });
   if (!data) throw new Error("Forbidden");
 }
 
