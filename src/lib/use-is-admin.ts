@@ -1,27 +1,46 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { getStaffDiagnostics } from "@/lib/admin.functions";
 
+/**
+ * Source of truth: database (user_roles) via server fn `getStaffDiagnostics`.
+ * Re-resolves on every auth state change so a sign-in / token refresh /
+ * user-update never leaves the UI looking at a stale role.
+ *
+ * Never reads from localStorage / sessionStorage.
+ */
 export function useIsAdmin() {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+
   useEffect(() => {
     let cancel = false;
-    (async () => {
-      const { data: u } = await supabase.auth.getUser();
-      const uid = u.user?.id;
-      if (!uid) {
+
+    async function resolve() {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (!data.session) {
+          if (!cancel) setIsAdmin(false);
+          return;
+        }
+        const diag = await getStaffDiagnostics();
+        if (!cancel) setIsAdmin(!!diag?.isAdmin);
+      } catch (e) {
+        console.error("[useIsAdmin] role resolution failed", e);
         if (!cancel) setIsAdmin(false);
-        return;
       }
-      const { data } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", uid)
-        .in("role", ["admin", "super_admin", "moderator"]);
-      if (!cancel) setIsAdmin((data?.length ?? 0) > 0);
-    })();
+    }
+
+    resolve();
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED" || event === "SIGNED_OUT") {
+        resolve();
+      }
+    });
     return () => {
       cancel = true;
+      sub.subscription.unsubscribe();
     };
   }, []);
+
   return isAdmin;
 }
