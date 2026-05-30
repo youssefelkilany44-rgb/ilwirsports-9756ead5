@@ -114,6 +114,14 @@ function LoginPage() {
   const [resending, setResending] = useState(false);
   const verifyCaptcha = useServerFn(verifyTurnstile);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaStatus, setCaptchaStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [lastCaptchaReason, setLastCaptchaReason] = useState<string | null>(null);
+  const [failedAttempts, setFailedAttempts] = useState<number>(() => {
+    if (typeof window === "undefined") return 0;
+    const n = Number(localStorage.getItem("ilwir:auth:failed") ?? "0");
+    return Number.isFinite(n) ? n : 0;
+  });
+  const [showDiag, setShowDiag] = useState(false);
   const [successScene, setSuccessScene] = useState<{ name: string } | null>(null);
 
   const [verification, setVerification] = useState<{
@@ -130,22 +138,54 @@ function LoginPage() {
   const [username, setUsername] = useState("");
   const [consents, setConsents] = useState<Consents>(EMPTY_CONSENTS);
 
+  const bumpFailed = () => {
+    const next = failedAttempts + 1;
+    setFailedAttempts(next);
+    try { localStorage.setItem("ilwir:auth:failed", String(next)); } catch { /* ignore */ }
+  };
+  const resetFailed = () => {
+    setFailedAttempts(0);
+    try { localStorage.removeItem("ilwir:auth:failed"); } catch { /* ignore */ }
+  };
+
+  // Captcha required: always on signup/oauth-signup; on signin only after 2+ failures
+  // OR when widget already issued a token (Cloudflare flagged risk).
+  const captchaRequired = (action: string): boolean => {
+    if (action === "auth_signup") return true;
+    if (action === "auth_oauth" && tab === "signup") return true;
+    if (failedAttempts >= 2) return true;
+    if (captchaToken) return true; // widget surfaced a challenge → honor it
+    return false;
+  };
+
   /**
-   * Verify the active Turnstile token via the server. Returns true on pass,
-   * false on fail (and shows a toast). The widget is "interaction-only",
-   * so users only see a challenge when Cloudflare decides one is needed.
+   * Verify the active Turnstile token via the server when present/required.
+   * Returns true on pass. Widget is interaction-only — most users never see it.
    */
   const passCaptcha = async (action: string): Promise<boolean> => {
+    const required = captchaRequired(action);
     if (!captchaToken) {
-      toast.error("Please complete the human-verification challenge first.");
+      if (!required) return true; // low-risk: skip silently
+      if (captchaStatus === "error") {
+        // Don't hard-block if Cloudflare is unreachable
+        setLastCaptchaReason("widget_unavailable");
+        toast.message("Verification unavailable — proceeding.", {
+          description: "We couldn't load the security check. Try again if sign-in fails.",
+        });
+        return true;
+      }
+      setLastCaptchaReason("token_missing");
+      toast.error("Please complete the human-verification challenge above.");
       return false;
     }
     const res = await verifyCaptcha({ data: { token: captchaToken, action } });
     if (!res.ok) {
       setCaptchaToken(null);
+      setLastCaptchaReason(res.reason ?? "captcha_invalid");
       toast.error("Human verification failed. Please try again.");
       return false;
     }
+    setLastCaptchaReason(null);
     return true;
   };
 
@@ -265,8 +305,12 @@ function LoginPage() {
         toast.error("Please verify your email to sign in.");
         return;
       }
+      bumpFailed();
+      // After a failed attempt, force user to complete captcha on next try
+      setCaptchaToken(null);
       return toast.error(error.message);
     }
+    resetFailed();
     if (data.user && !data.user.email_confirmed_at) {
       setVerification({ state: "unverified", email: parsed.data.email });
       await supabase.auth.signOut();
@@ -423,8 +467,34 @@ function LoginPage() {
           action={tab === "signup" ? "auth_signup" : "auth_signin"}
           onToken={setCaptchaToken}
           onExpire={() => setCaptchaToken(null)}
+          onStatusChange={setCaptchaStatus}
         />
+        {captchaStatus === "error" && (
+          <p className="mt-2 text-center text-[11px] text-amber-300/80">
+            Security check couldn't load — you can still try to sign in.
+          </p>
+        )}
+        <div className="mt-2 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setShowDiag((s) => !s)}
+            className="text-[10px] uppercase tracking-[0.25em] text-mist/60 hover:text-mist"
+          >
+            {showDiag ? "Hide" : "Show"} verification diagnostics
+          </button>
+        </div>
+        {showDiag && (
+          <div className="mt-2 rounded-md border border-white/10 bg-black/40 p-3 text-[11px] text-mist/80 space-y-0.5 font-mono">
+            <div>provider: Cloudflare Turnstile (interaction-only)</div>
+            <div>widget: {captchaStatus}</div>
+            <div>token: {captchaToken ? `present (${captchaToken.slice(0, 8)}…)` : "none"}</div>
+            <div>failed_attempts: {failedAttempts}</div>
+            <div>required_next: {captchaRequired(tab === "signup" ? "auth_signup" : "auth_signin") ? "yes" : "no"}</div>
+            <div>last_reason: {lastCaptchaReason ?? "—"}</div>
+          </div>
+        )}
       </div>
+
 
 
       <div className="my-4 flex items-center gap-3">
