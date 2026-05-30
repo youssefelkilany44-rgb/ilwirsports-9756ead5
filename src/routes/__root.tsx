@@ -271,7 +271,7 @@ function RootComponent() {
     });
     return () => {
       cancelled = true;
-      sub.subscription.unsubscribe();
+      if (unsub) unsub();
     };
   }, []);
 
