@@ -618,10 +618,17 @@ function OnboardingPage() {
         },
         { onConflict: "id" },
       );
+    const friendlyError = (err: { message?: string; code?: string } | null | undefined) => {
+      const msg = err?.message || "";
+      if (err?.code === "42501" || /permission denied/i.test(msg)) {
+        return "We couldn't save your profile due to a permissions issue. Please try again in a moment, or contact support if it persists.";
+      }
+      return msg || "Something went wrong. Please try again.";
+    };
     if (pErr) {
       completing.current = false;
       setBusy(false);
-      return toast.error(pErr.message);
+      return toast.error(friendlyError(pErr));
     }
     const { error: ppErr } = await supabase
       .from("profiles_private")
@@ -629,7 +636,7 @@ function OnboardingPage() {
     if (ppErr) {
       completing.current = false;
       setBusy(false);
-      return toast.error(ppErr.message);
+      return toast.error(friendlyError(ppErr));
     }
     const { data: sports } = await supabase
       .from("sports")
