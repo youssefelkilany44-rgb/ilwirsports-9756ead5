@@ -598,6 +598,59 @@ export type Database = {
         }
         Relationships: []
       }
+      deep_link_test_events: {
+        Row: {
+          admin_id: string
+          campaign_id: string | null
+          created_at: string
+          error: string | null
+          event: string
+          id: string
+          installed: boolean | null
+          platform: string | null
+          resolved_route: string | null
+          target_id: string | null
+          target_type: string
+          user_agent: string | null
+        }
+        Insert: {
+          admin_id: string
+          campaign_id?: string | null
+          created_at?: string
+          error?: string | null
+          event: string
+          id?: string
+          installed?: boolean | null
+          platform?: string | null
+          resolved_route?: string | null
+          target_id?: string | null
+          target_type: string
+          user_agent?: string | null
+        }
+        Update: {
+          admin_id?: string
+          campaign_id?: string | null
+          created_at?: string
+          error?: string | null
+          event?: string
+          id?: string
+          installed?: boolean | null
+          platform?: string | null
+          resolved_route?: string | null
+          target_id?: string | null
+          target_type?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deep_link_test_events_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "push_campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       discount_codes: {
         Row: {
           code: string
@@ -2844,16 +2897,19 @@ export type Database = {
         Row: {
           audience: Json
           body: string
+          cancelled_at: string | null
           category: string | null
           clicked_count: number
           created_at: string
           created_by: string | null
+          deep_link_target: Json | null
           delivered_count: number
           error: string | null
           failed_count: number
           icon_url: string | null
           id: string
           image_url: string | null
+          is_test: boolean
           opened_count: number
           scheduled_at: string | null
           sent_at: string | null
@@ -2865,16 +2921,19 @@ export type Database = {
         Insert: {
           audience?: Json
           body: string
+          cancelled_at?: string | null
           category?: string | null
           clicked_count?: number
           created_at?: string
           created_by?: string | null
+          deep_link_target?: Json | null
           delivered_count?: number
           error?: string | null
           failed_count?: number
           icon_url?: string | null
           id?: string
           image_url?: string | null
+          is_test?: boolean
           opened_count?: number
           scheduled_at?: string | null
           sent_at?: string | null
@@ -2886,16 +2945,19 @@ export type Database = {
         Update: {
           audience?: Json
           body?: string
+          cancelled_at?: string | null
           category?: string | null
           clicked_count?: number
           created_at?: string
           created_by?: string | null
+          deep_link_target?: Json | null
           delivered_count?: number
           error?: string | null
           failed_count?: number
           icon_url?: string | null
           id?: string
           image_url?: string | null
+          is_test?: boolean
           opened_count?: number
           scheduled_at?: string | null
           sent_at?: string | null
