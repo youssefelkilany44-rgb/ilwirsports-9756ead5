@@ -98,7 +98,7 @@ PLAYWRIGHT_BASE_URL=https://id-preview--<project-id>.lovable.app \
 | `e2e/admin-auth-roles.spec.ts` | Unauthenticated / expired-session / wrong-role users hitting every nested admin route. |
 | `e2e/admin-redirect-chain.spec.ts` | HTTP-level snapshot of `(status, location)` per admin path. Any regression in the redirect chain fails this spec with an inline diff. |
 | `e2e/admin-authenticated-access.spec.ts` | Signs in as staff and asserts every nested `/admin/*` route loads with **zero** redirects to `/admin/login` or `/login`. |
-| `e2e/admin-non-staff-access.spec.ts` | Signs in as a non-staff user and sweeps every nested `/admin/*` route, asserting the chain ends at `/admin/login` (or stays put with a denied view) with **zero** hops on `/login`. |
+| `e2e/admin-non-staff-access.spec.ts` | Signs in as a non-staff user and sweeps every nested `/admin/*` route, asserting the chain ends at `/admin/login` (or stays put with a denied view) with **zero** hops on `/login`. Configurable via `ADMIN_NONSTAFF_ALLOWLIST` / `ADMIN_NONSTAFF_DENYLIST` env vars (comma- or newline-separated path lists). |
 
 ### Aggregated redirect-log report
 
