@@ -145,7 +145,7 @@ test.describe("admin auth — seeded super admin", () => {
     await page.getByPlaceholder("Email").fill(ADMIN_EMAIL!);
     await page.getByPlaceholder("Password").fill(ADMIN_PASSWORD!);
     await page.getByRole("button", { name: /sign in/i }).click();
-    await page.waitForURL(/\/admin(\/|$)/, { timeout: 15_000 });
+    await page.waitForURL(isAdminAppUrl, { timeout: 15_000 });
 
     await page.goto("/admin/diagnostics", { waitUntil: "domcontentloaded" });
     await assertNotBlank(page);
@@ -173,7 +173,7 @@ test.describe("admin auth — seeded super admin", () => {
     await page.getByPlaceholder("Email").fill(ADMIN_EMAIL!);
     await page.getByPlaceholder("Password").fill(ADMIN_PASSWORD!);
     await page.getByRole("button", { name: /sign in/i }).click();
-    await page.waitForURL(/\/admin(\/|$)/, { timeout: 15_000 });
+    await page.waitForURL(isAdminAppUrl, { timeout: 15_000 });
 
     await page.goto("/admin/notifications/monitoring", { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
