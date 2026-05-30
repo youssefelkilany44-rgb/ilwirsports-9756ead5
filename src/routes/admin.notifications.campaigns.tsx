@@ -654,7 +654,7 @@ function CampaignCenter() {
         </div>
         <div className="divide-y divide-emerald-500/10">
           {draftRows.map((c) => {
-            const row = c as {
+            const row = c as unknown as {
               id: string;
               title: string;
               status: string;
