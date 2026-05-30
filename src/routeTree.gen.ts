@@ -58,6 +58,7 @@ import { Route as SettingsSupportRouteImport } from './routes/settings.support'
 import { Route as SettingsSportsRouteImport } from './routes/settings.sports'
 import { Route as SettingsPrivacyRouteImport } from './routes/settings.privacy'
 import { Route as SettingsNotificationsRouteImport } from './routes/settings.notifications'
+import { Route as SettingsNotificationPreferencesRouteImport } from './routes/settings.notification-preferences'
 import { Route as SettingsDataRouteImport } from './routes/settings.data'
 import { Route as SettingsBarakahRouteImport } from './routes/settings.barakah'
 import { Route as SettingsAccountRouteImport } from './routes/settings.account'
@@ -182,6 +183,7 @@ import { Route as ApiPublicHooksSitemapHealthRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksSessionRemindersTestRouteImport } from './routes/api/public/hooks/session-reminders-test'
 import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api/public/hooks/session-reminders'
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
+import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './routes/api.public.hooks.dispatch-scheduled-campaigns'
 import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
@@ -437,6 +439,12 @@ const SettingsNotificationsRoute = SettingsNotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsNotificationPreferencesRoute =
+  SettingsNotificationPreferencesRouteImport.update({
+    id: '/notification-preferences',
+    path: '/notification-preferences',
+    getParentRoute: () => SettingsRoute,
+  } as any)
 const SettingsDataRoute = SettingsDataRouteImport.update({
   id: '/data',
   path: '/data',
@@ -1084,6 +1092,12 @@ const ApiPublicHooksLockStaleChatsRoute =
     path: '/api/public/hooks/lock-stale-chats',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksDispatchScheduledCampaignsRoute =
+  ApiPublicHooksDispatchScheduledCampaignsRouteImport.update({
+    id: '/api/public/hooks/dispatch-scheduled-campaigns',
+    path: '/api/public/hooks/dispatch-scheduled-campaigns',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksBroadcastDispatchRoute =
   ApiPublicHooksBroadcastDispatchRouteImport.update({
     id: '/api/public/hooks/broadcast-dispatch',
@@ -1246,6 +1260,7 @@ export interface FileRoutesByFullPath {
   '/settings/account': typeof SettingsAccountRouteWithChildren
   '/settings/barakah': typeof SettingsBarakahRoute
   '/settings/data': typeof SettingsDataRouteWithChildren
+  '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
@@ -1302,6 +1317,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
+  '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -1427,6 +1443,7 @@ export interface FileRoutesByTo {
   '/settings/account': typeof SettingsAccountRouteWithChildren
   '/settings/barakah': typeof SettingsBarakahRoute
   '/settings/data': typeof SettingsDataRouteWithChildren
+  '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
@@ -1483,6 +1500,7 @@ export interface FileRoutesByTo {
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
+  '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -1612,6 +1630,7 @@ export interface FileRoutesById {
   '/settings/account': typeof SettingsAccountRouteWithChildren
   '/settings/barakah': typeof SettingsBarakahRoute
   '/settings/data': typeof SettingsDataRouteWithChildren
+  '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
@@ -1669,6 +1688,7 @@ export interface FileRoutesById {
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
+  '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -1799,6 +1819,7 @@ export interface FileRouteTypes {
     | '/settings/account'
     | '/settings/barakah'
     | '/settings/data'
+    | '/settings/notification-preferences'
     | '/settings/notifications'
     | '/settings/privacy'
     | '/settings/sports'
@@ -1855,6 +1876,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
+    | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -1980,6 +2002,7 @@ export interface FileRouteTypes {
     | '/settings/account'
     | '/settings/barakah'
     | '/settings/data'
+    | '/settings/notification-preferences'
     | '/settings/notifications'
     | '/settings/privacy'
     | '/settings/sports'
@@ -2036,6 +2059,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
+    | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -2164,6 +2188,7 @@ export interface FileRouteTypes {
     | '/settings/account'
     | '/settings/barakah'
     | '/settings/data'
+    | '/settings/notification-preferences'
     | '/settings/notifications'
     | '/settings/privacy'
     | '/settings/sports'
@@ -2221,6 +2246,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
+    | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -2321,6 +2347,7 @@ export interface RootRouteChildren {
   SessionsSessionIdScanRoute: typeof SessionsSessionIdScanRoute
   SessionsSessionIdSettingsRoute: typeof SessionsSessionIdSettingsRoute
   ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
+  ApiPublicHooksDispatchScheduledCampaignsRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicHooksSessionRemindersRoute: typeof ApiPublicHooksSessionRemindersRoute
   ApiPublicHooksSessionRemindersTestRoute: typeof ApiPublicHooksSessionRemindersTestRoute
@@ -2684,6 +2711,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/settings/notifications'
       preLoaderRoute: typeof SettingsNotificationsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/notification-preferences': {
+      id: '/settings/notification-preferences'
+      path: '/notification-preferences'
+      fullPath: '/settings/notification-preferences'
+      preLoaderRoute: typeof SettingsNotificationPreferencesRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/data': {
@@ -3554,6 +3588,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksLockStaleChatsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/dispatch-scheduled-campaigns': {
+      id: '/api/public/hooks/dispatch-scheduled-campaigns'
+      path: '/api/public/hooks/dispatch-scheduled-campaigns'
+      fullPath: '/api/public/hooks/dispatch-scheduled-campaigns'
+      preLoaderRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/broadcast-dispatch': {
       id: '/api/public/hooks/broadcast-dispatch'
       path: '/api/public/hooks/broadcast-dispatch'
@@ -3903,6 +3944,7 @@ interface SettingsRouteChildren {
   SettingsAccountRoute: typeof SettingsAccountRouteWithChildren
   SettingsBarakahRoute: typeof SettingsBarakahRoute
   SettingsDataRoute: typeof SettingsDataRouteWithChildren
+  SettingsNotificationPreferencesRoute: typeof SettingsNotificationPreferencesRoute
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
   SettingsPrivacyRoute: typeof SettingsPrivacyRouteWithChildren
   SettingsSportsRoute: typeof SettingsSportsRoute
@@ -3913,6 +3955,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsAccountRoute: SettingsAccountRouteWithChildren,
   SettingsBarakahRoute: SettingsBarakahRoute,
   SettingsDataRoute: SettingsDataRouteWithChildren,
+  SettingsNotificationPreferencesRoute: SettingsNotificationPreferencesRoute,
   SettingsNotificationsRoute: SettingsNotificationsRoute,
   SettingsPrivacyRoute: SettingsPrivacyRouteWithChildren,
   SettingsSportsRoute: SettingsSportsRoute,
@@ -4028,6 +4071,8 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsSessionIdScanRoute: SessionsSessionIdScanRoute,
   SessionsSessionIdSettingsRoute: SessionsSessionIdSettingsRoute,
   ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
+  ApiPublicHooksDispatchScheduledCampaignsRoute:
+    ApiPublicHooksDispatchScheduledCampaignsRoute,
   ApiPublicHooksLockStaleChatsRoute: ApiPublicHooksLockStaleChatsRoute,
   ApiPublicHooksSessionRemindersRoute: ApiPublicHooksSessionRemindersRoute,
   ApiPublicHooksSessionRemindersTestRoute:
