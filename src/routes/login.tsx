@@ -112,6 +112,8 @@ function LoginPage() {
   const [tab, setTab] = useState<Tab>("signin");
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
+  const [sendingMagic, setSendingMagic] = useState(false);
+
   const verifyCaptcha = useServerFn(verifyTurnstile);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaStatus, setCaptchaStatus] = useState<"loading" | "ready" | "error">("loading");
