@@ -20,6 +20,15 @@ import { test, expect, type Page } from "@playwright/test";
 const ADMIN_EMAIL = process.env.ADMIN_E2E_EMAIL;
 const ADMIN_PASSWORD = process.env.ADMIN_E2E_PASSWORD;
 
+function isPublicLoginUrl(url: string | URL) {
+  const parsed = typeof url === "string" ? new URL(url) : url;
+  return parsed.pathname === "/login";
+}
+
+function isAdminAppUrl(url: URL) {
+  return url.pathname.startsWith("/admin") && url.pathname !== "/admin/login";
+}
+
 async function assertNotBlank(page: Page) {
   // Body must have non-trivial rendered content.
   const text = (await page.locator("body").innerText()).trim();
@@ -39,10 +48,10 @@ test.describe("admin auth — public surface", () => {
     // Give any client-side redirect a chance to fire.
     await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
 
-    expect(page.url()).toContain("/admin/login");
-    expect(page.url()).not.toMatch(/\/login(\?|$)/);
+    expect(new URL(page.url()).pathname).toBe("/admin/login");
+    expect(isPublicLoginUrl(page.url())).toBe(false);
     // No bounce through /login on the way here.
-    const bouncedToLogin = seenUrls.some((u) => /\/login(\?|$)/.test(new URL(u).pathname + new URL(u).search));
+    const bouncedToLogin = seenUrls.some((u) => isPublicLoginUrl(u));
     expect(bouncedToLogin, `redirected via /login: ${seenUrls.join(" → ")}`).toBe(false);
 
     await assertNotBlank(page);
@@ -90,9 +99,9 @@ test.describe("admin auth — seeded super admin", () => {
     await page.getByPlaceholder("Password").fill(ADMIN_PASSWORD!);
     await page.getByRole("button", { name: /sign in/i }).click();
 
-    await page.waitForURL(/\/admin(\/|$)/, { timeout: 15_000 });
+    await page.waitForURL(isAdminAppUrl, { timeout: 15_000 });
     expect(page.url()).not.toMatch(/\/admin\/login/);
-    expect(page.url()).not.toMatch(/\/login(\?|$)/);
+    expect(isPublicLoginUrl(page.url())).toBe(false);
     await assertNotBlank(page);
   });
 
@@ -102,7 +111,7 @@ test.describe("admin auth — seeded super admin", () => {
     await page.getByPlaceholder("Email").fill(ADMIN_EMAIL!);
     await page.getByPlaceholder("Password").fill(ADMIN_PASSWORD!);
     await page.getByRole("button", { name: /sign in/i }).click();
-    await page.waitForURL(/\/admin(\/|$)/, { timeout: 15_000 });
+    await page.waitForURL(isAdminAppUrl, { timeout: 15_000 });
 
     const subRoutes = [
       "/admin/diagnostics",
@@ -117,7 +126,7 @@ test.describe("admin auth — seeded super admin", () => {
         .waitForLoadState("networkidle", { timeout: 5_000 })
         .catch(() => {});
       expect(page.url(), `bounced away from ${path}`).not.toMatch(/\/admin\/login/);
-      expect(page.url(), `bounced to /login from ${path}`).not.toMatch(/\/login(\?|$)/);
+      expect(isPublicLoginUrl(page.url()), `bounced to /login from ${path}`).toBe(false);
       await assertNotBlank(page);
     }
 
@@ -136,7 +145,7 @@ test.describe("admin auth — seeded super admin", () => {
     await page.getByPlaceholder("Email").fill(ADMIN_EMAIL!);
     await page.getByPlaceholder("Password").fill(ADMIN_PASSWORD!);
     await page.getByRole("button", { name: /sign in/i }).click();
-    await page.waitForURL(/\/admin(\/|$)/, { timeout: 15_000 });
+    await page.waitForURL(isAdminAppUrl, { timeout: 15_000 });
 
     await page.goto("/admin/diagnostics", { waitUntil: "domcontentloaded" });
     await assertNotBlank(page);
@@ -164,7 +173,7 @@ test.describe("admin auth — seeded super admin", () => {
     await page.getByPlaceholder("Email").fill(ADMIN_EMAIL!);
     await page.getByPlaceholder("Password").fill(ADMIN_PASSWORD!);
     await page.getByRole("button", { name: /sign in/i }).click();
-    await page.waitForURL(/\/admin(\/|$)/, { timeout: 15_000 });
+    await page.waitForURL(isAdminAppUrl, { timeout: 15_000 });
 
     await page.goto("/admin/notifications/monitoring", { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
