@@ -165,15 +165,22 @@ function htmlEscape(value) {
 
 const generatedAt = new Date().toISOString();
 const tables = JSON.parse(runPsql(sql));
+const views = JSON.parse(runPsql(viewsSql));
+const functions = JSON.parse(runPsql(functionsSql));
 const zeroPolicy = tables.filter((t) => t.findings?.includes("RLS_ENABLED_ZERO_POLICIES"));
 const missingGrants = tables.filter((t) => t.findings?.some((f) => f.startsWith("MISSING_")));
+const totalFindings = tables.length + views.length + functions.length;
 const summary = {
   generatedAt,
-  totalFindings: tables.length,
+  totalFindings,
   rlsEnabledZeroPolicies: zeroPolicy.length,
   missingExpectedGrants: missingGrants.length,
+  viewsWithFindings: views.length,
+  functionsWithFindings: functions.length,
   requiredGrants,
   tables,
+  views,
+  functions,
 };
 
 mkdirSync(outDir, { recursive: true });
