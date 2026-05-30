@@ -1,8 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { getStaffDiagnostics, verifyAdminAccess } from "@/lib/admin.functions";
-import { AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
+import {
+  getStaffDiagnostics,
+  verifyAdminAccess,
+  getDataAccessChecks,
+} from "@/lib/admin.functions";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Database,
+  RefreshCw,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
 
 export const Route = createFileRoute("/admin/diagnostics")({
   head: () => ({ meta: [{ title: "Admin Diagnostics · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
@@ -11,6 +22,7 @@ export const Route = createFileRoute("/admin/diagnostics")({
 
 type Diag = Awaited<ReturnType<typeof getStaffDiagnostics>>;
 type Verify = Awaited<ReturnType<typeof verifyAdminAccess>>;
+type DataChecks = Awaited<ReturnType<typeof getDataAccessChecks>>;
 
 function DiagnosticsPage() {
   const fetchDiag = useServerFn(getStaffDiagnostics);
