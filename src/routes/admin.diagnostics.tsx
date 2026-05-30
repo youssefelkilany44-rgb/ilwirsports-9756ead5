@@ -49,17 +49,6 @@ function DiagnosticsPage() {
       setLoading(false);
     }
   }, [fetchDiag, fetchDataChecks]);
-    setLoading(true);
-    setError(null);
-    try {
-      const d = await fetchDiag();
-      setDiag(d);
-    } catch (e: any) {
-      setError(e?.message ?? "Failed to load diagnostics");
-    } finally {
-      setLoading(false);
-    }
-  }, [fetchDiag]);
 
   useEffect(() => {
     load();
