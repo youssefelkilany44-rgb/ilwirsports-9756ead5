@@ -238,8 +238,8 @@ export const getPlayerShareBreakdown = createServerFn({ method: "POST" })
         .select("share_id, player_shares!inner(mood)")
         .eq("sharer_user_id", userId),
     ]);
-    if (sharesRes.error) throw new Error(sharesRes.error.message);
-    if (refsRes.error) throw new Error(refsRes.error.message);
+    if (sharesRes.error) throwFriendlyDataError("player_shares", sharesRes.error);
+    if (refsRes.error) throwFriendlyDataError("share_referral_joins", refsRes.error);
 
     const byMood: Record<string, { shares: number; referrals: number; xp: number }> = {};
     for (const m of MOODS) byMood[m] = { shares: 0, referrals: 0, xp: 0 };
