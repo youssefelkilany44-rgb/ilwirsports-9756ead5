@@ -27,7 +27,7 @@ function AdminForgotPassword() {
     setBusy(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/admin/reset-password`,
+        redirectTo: `${authOrigin()}/admin/reset-password`,
       });
       if (error) throw error;
       setSent(true);
