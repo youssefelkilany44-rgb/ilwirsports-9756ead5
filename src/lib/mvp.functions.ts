@@ -25,7 +25,7 @@ export const getSessionMvpAwards = createServerFn({ method: "GET" })
       .from("session_mvp_awards")
       .select("id,session_id,user_id,category,reason,created_at,ai_suggested")
       .eq("session_id", data.session_id);
-    if (error) throw error;
+    if (error) throwFriendlyDataError("session_mvp_awards", error);
 
     const userIds = Array.from(new Set((rows ?? []).map((r: any) => r.user_id)));
     let profiles: Record<string, { display_name: string | null; avatar_url: string | null }> = {};
