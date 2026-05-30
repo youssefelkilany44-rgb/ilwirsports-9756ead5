@@ -476,8 +476,10 @@ function LoginPage() {
                 <Link to="/forgot-password" className="text-[11px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-gold">
                   Forgot password?
                 </Link>
+              </div>
               <AuthPrimaryButton busy={busy} label={busy ? "Signing in…" : "Sign in"} />
             </form>
+
 
 
           ) : (
