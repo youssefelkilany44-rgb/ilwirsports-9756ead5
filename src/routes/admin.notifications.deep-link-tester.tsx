@@ -45,12 +45,12 @@ function DeepLinkTester() {
       if (!u.user) return;
       const { data } = await supabase
         .from("fcm_tokens")
-        .select("token,updated_at")
+        .select("token,last_seen_at")
         .eq("user_id", u.user.id)
-        .order("updated_at", { ascending: false })
+        .order("last_seen_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (data) setToken((data as { token: string }).token);
+      if (data) setToken((data as unknown as { token: string }).token);
     })();
   }, []);
 
