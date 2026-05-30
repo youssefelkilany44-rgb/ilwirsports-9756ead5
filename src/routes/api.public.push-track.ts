@@ -22,7 +22,14 @@ export const Route = createFileRoute("/api/public/push-track")({
           .object({
             campaignId: z.string().uuid().optional(),
             notificationId: z.string().uuid().optional(),
-            type: z.enum(["opened", "clicked"]),
+            type: z.enum([
+              "opened",
+              "clicked",
+              "delivered",
+              "route_resolved",
+              "route_failed",
+              "installed",
+            ]),
           })
           .safeParse(body);
         if (!parsed.success) return new Response("Bad request", { status: 400 });
@@ -31,30 +38,41 @@ export const Route = createFileRoute("/api/public/push-track")({
         // Per-user history stamp
         if (notificationId) {
           const stamp = new Date().toISOString();
-          await supabaseAdmin
-            .from("notification_history")
-            .update(
-              type === "clicked"
-                ? ({ clicked_at: stamp, opened_at: stamp } as never)
-                : ({ opened_at: stamp } as never),
-            )
-            .eq("id", notificationId);
+          let patch: Record<string, unknown> | null = null;
+          if (type === "clicked") patch = { clicked_at: stamp, opened_at: stamp };
+          else if (type === "opened") patch = { opened_at: stamp };
+          else if (type === "delivered") patch = { delivered_at: stamp, status: "delivered" };
+          if (patch) {
+            await supabaseAdmin
+              .from("notification_history")
+              .update(patch as never)
+              .eq("id", notificationId);
+          }
         }
 
         // Per-campaign aggregate counter
         if (campaignId) {
-          const col = type === "clicked" ? "clicked_count" : "opened_count";
-          const { data: row } = await supabaseAdmin
-            .from("push_campaigns")
-            .select(`id,${col}`)
-            .eq("id", campaignId)
-            .maybeSingle();
-          if (row) {
-            const current = ((row as unknown as Record<string, number>)[col] as number) ?? 0;
-            await supabaseAdmin
+          const col =
+            type === "clicked"
+              ? "clicked_count"
+              : type === "opened"
+                ? "opened_count"
+                : type === "delivered"
+                  ? "delivered_count"
+                  : null;
+          if (col) {
+            const { data: row } = await supabaseAdmin
               .from("push_campaigns")
-              .update({ [col]: current + 1 } as never)
-              .eq("id", campaignId);
+              .select(`id,${col}`)
+              .eq("id", campaignId)
+              .maybeSingle();
+            if (row) {
+              const current = ((row as unknown as Record<string, number>)[col] as number) ?? 0;
+              await supabaseAdmin
+                .from("push_campaigns")
+                .update({ [col]: current + 1 } as never)
+                .eq("id", campaignId);
+            }
           }
         }
 

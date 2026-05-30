@@ -163,6 +163,9 @@ import { Route as AdminStoreHomepageRouteImport } from './routes/admin.store.hom
 import { Route as AdminStoreCollectionsRouteImport } from './routes/admin.store.collections'
 import { Route as AdminStoreAuditRouteImport } from './routes/admin.store.audit'
 import { Route as AdminStoreAnalyticsRouteImport } from './routes/admin.store.analytics'
+import { Route as AdminNotificationsMonitoringRouteImport } from './routes/admin.notifications.monitoring'
+import { Route as AdminNotificationsDeepLinkTesterRouteImport } from './routes/admin.notifications.deep-link-tester'
+import { Route as AdminNotificationsCampaignsRouteImport } from './routes/admin.notifications.campaigns'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as LocaleUHandleRouteImport } from './routes/$locale.u.$handle'
 import { Route as LocaleTournamentIdRouteImport } from './routes/$locale.tournament.$id'
@@ -981,6 +984,24 @@ const AdminStoreAnalyticsRoute = AdminStoreAnalyticsRouteImport.update({
   path: '/analytics',
   getParentRoute: () => AdminStoreRoute,
 } as any)
+const AdminNotificationsMonitoringRoute =
+  AdminNotificationsMonitoringRouteImport.update({
+    id: '/monitoring',
+    path: '/monitoring',
+    getParentRoute: () => AdminNotificationsRoute,
+  } as any)
+const AdminNotificationsDeepLinkTesterRoute =
+  AdminNotificationsDeepLinkTesterRouteImport.update({
+    id: '/deep-link-tester',
+    path: '/deep-link-tester',
+    getParentRoute: () => AdminNotificationsRoute,
+  } as any)
+const AdminNotificationsCampaignsRoute =
+  AdminNotificationsCampaignsRouteImport.update({
+    id: '/campaigns',
+    path: '/campaigns',
+    getParentRoute: () => AdminNotificationsRoute,
+  } as any)
 const AdminInviteTokenRoute = AdminInviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
@@ -1216,7 +1237,7 @@ export interface FileRoutesByFullPath {
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/mvp': typeof AdminMvpRoute
-  '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
@@ -1278,6 +1299,9 @@ export interface FileRoutesByFullPath {
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
+  '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
+  '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
+  '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
@@ -1399,7 +1423,7 @@ export interface FileRoutesByTo {
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/mvp': typeof AdminMvpRoute
-  '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
@@ -1462,6 +1486,9 @@ export interface FileRoutesByTo {
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
+  '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
+  '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
+  '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
@@ -1586,7 +1613,7 @@ export interface FileRoutesById {
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/mvp': typeof AdminMvpRoute
-  '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
@@ -1649,6 +1676,9 @@ export interface FileRoutesById {
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
+  '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
+  '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
+  '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
@@ -1837,6 +1867,9 @@ export interface FileRouteTypes {
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
     | '/admin/invite/$token'
+    | '/admin/notifications/campaigns'
+    | '/admin/notifications/deep-link-tester'
+    | '/admin/notifications/monitoring'
     | '/admin/store/analytics'
     | '/admin/store/audit'
     | '/admin/store/collections'
@@ -2021,6 +2054,9 @@ export interface FileRouteTypes {
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
     | '/admin/invite/$token'
+    | '/admin/notifications/campaigns'
+    | '/admin/notifications/deep-link-tester'
+    | '/admin/notifications/monitoring'
     | '/admin/store/analytics'
     | '/admin/store/audit'
     | '/admin/store/collections'
@@ -2207,6 +2243,9 @@ export interface FileRouteTypes {
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
     | '/admin/invite/$token'
+    | '/admin/notifications/campaigns'
+    | '/admin/notifications/deep-link-tester'
+    | '/admin/notifications/monitoring'
     | '/admin/store/analytics'
     | '/admin/store/audit'
     | '/admin/store/collections'
@@ -3448,6 +3487,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoreAnalyticsRouteImport
       parentRoute: typeof AdminStoreRoute
     }
+    '/admin/notifications/monitoring': {
+      id: '/admin/notifications/monitoring'
+      path: '/monitoring'
+      fullPath: '/admin/notifications/monitoring'
+      preLoaderRoute: typeof AdminNotificationsMonitoringRouteImport
+      parentRoute: typeof AdminNotificationsRoute
+    }
+    '/admin/notifications/deep-link-tester': {
+      id: '/admin/notifications/deep-link-tester'
+      path: '/deep-link-tester'
+      fullPath: '/admin/notifications/deep-link-tester'
+      preLoaderRoute: typeof AdminNotificationsDeepLinkTesterRouteImport
+      parentRoute: typeof AdminNotificationsRoute
+    }
+    '/admin/notifications/campaigns': {
+      id: '/admin/notifications/campaigns'
+      path: '/campaigns'
+      fullPath: '/admin/notifications/campaigns'
+      preLoaderRoute: typeof AdminNotificationsCampaignsRouteImport
+      parentRoute: typeof AdminNotificationsRoute
+    }
     '/admin/invite/$token': {
       id: '/admin/invite/$token'
       path: '/invite/$token'
@@ -3711,6 +3771,21 @@ const TabsRouteChildren: TabsRouteChildren = {
 
 const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
 
+interface AdminNotificationsRouteChildren {
+  AdminNotificationsCampaignsRoute: typeof AdminNotificationsCampaignsRoute
+  AdminNotificationsDeepLinkTesterRoute: typeof AdminNotificationsDeepLinkTesterRoute
+  AdminNotificationsMonitoringRoute: typeof AdminNotificationsMonitoringRoute
+}
+
+const AdminNotificationsRouteChildren: AdminNotificationsRouteChildren = {
+  AdminNotificationsCampaignsRoute: AdminNotificationsCampaignsRoute,
+  AdminNotificationsDeepLinkTesterRoute: AdminNotificationsDeepLinkTesterRoute,
+  AdminNotificationsMonitoringRoute: AdminNotificationsMonitoringRoute,
+}
+
+const AdminNotificationsRouteWithChildren =
+  AdminNotificationsRoute._addFileChildren(AdminNotificationsRouteChildren)
+
 interface AdminStorePreviewRouteChildren {
   AdminStorePreviewCartRoute: typeof AdminStorePreviewCartRoute
   AdminStorePreviewCheckoutRoute: typeof AdminStorePreviewCheckoutRoute
@@ -3770,7 +3845,7 @@ interface AdminRouteChildren {
   AdminInviteTokensRoute: typeof AdminInviteTokensRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminMvpRoute: typeof AdminMvpRoute
-  AdminNotificationsRoute: typeof AdminNotificationsRoute
+  AdminNotificationsRoute: typeof AdminNotificationsRouteWithChildren
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminPaymentsHealthRoute: typeof AdminPaymentsHealthRoute
@@ -3806,7 +3881,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminInviteTokensRoute: AdminInviteTokensRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminMvpRoute: AdminMvpRoute,
-  AdminNotificationsRoute: AdminNotificationsRoute,
+  AdminNotificationsRoute: AdminNotificationsRouteWithChildren,
   AdminOrdersRoute: AdminOrdersRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminPaymentsHealthRoute: AdminPaymentsHealthRoute,
