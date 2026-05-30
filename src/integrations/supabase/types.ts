@@ -5848,6 +5848,14 @@ export type Database = {
         Args: { _label: string; _notes?: string }
         Returns: Json
       }
+      diagnostics_table_grants: {
+        Args: { table_names: string[] }
+        Returns: {
+          grantee: string
+          privilege_type: string
+          table_name: string
+        }[]
+      }
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
         Returns: number
