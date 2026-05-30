@@ -12,8 +12,11 @@ const STAFF_ROLES = [
 ] as const;
 type StaffRole = (typeof STAFF_ROLES)[number];
 
-async function getRoles(supabase: any, userId: string): Promise<string[]> {
-  const { data, error } = await supabase
+async function getRoles(_supabase: any, userId: string): Promise<string[]> {
+  // Read via admin client: userId is already validated by requireSupabaseAuth
+  // middleware (verified bearer token), and user_roles is locked down by
+  // RLS so the user-scoped client can't read it directly.
+  const { data, error } = await supabaseAdmin
     .from("user_roles")
     .select("role")
     .eq("user_id", userId);
