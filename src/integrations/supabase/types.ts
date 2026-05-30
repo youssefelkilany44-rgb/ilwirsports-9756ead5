@@ -44,39 +44,6 @@ export type Database = {
         }
         Relationships: []
       }
-      admin_audit_log: {
-        Row: {
-          action: string
-          actor_email: string | null
-          actor_id: string
-          created_at: string
-          id: string
-          metadata: Json
-          resource_id: string | null
-          resource_type: string
-        }
-        Insert: {
-          action: string
-          actor_email?: string | null
-          actor_id: string
-          created_at?: string
-          id?: string
-          metadata?: Json
-          resource_id?: string | null
-          resource_type: string
-        }
-        Update: {
-          action?: string
-          actor_email?: string | null
-          actor_id?: string
-          created_at?: string
-          id?: string
-          metadata?: Json
-          resource_id?: string | null
-          resource_type?: string
-        }
-        Relationships: []
-      }
       admin_invites: {
         Row: {
           created_at: string
@@ -258,69 +225,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      auth_event_log: {
-        Row: {
-          created_at: string
-          email: string | null
-          error_code: string | null
-          error_message: string | null
-          event: string
-          id: string
-          ip: string | null
-          user_agent: string | null
-        }
-        Insert: {
-          created_at?: string
-          email?: string | null
-          error_code?: string | null
-          error_message?: string | null
-          event: string
-          id?: string
-          ip?: string | null
-          user_agent?: string | null
-        }
-        Update: {
-          created_at?: string
-          email?: string | null
-          error_code?: string | null
-          error_message?: string | null
-          event?: string
-          id?: string
-          ip?: string | null
-          user_agent?: string | null
-        }
-        Relationships: []
-      }
-      branding_assets: {
-        Row: {
-          active: boolean
-          created_at: string
-          created_by: string | null
-          generated_paths: Json
-          id: string
-          master_icon_path: string
-          version_hash: string
-        }
-        Insert: {
-          active?: boolean
-          created_at?: string
-          created_by?: string | null
-          generated_paths?: Json
-          id?: string
-          master_icon_path: string
-          version_hash: string
-        }
-        Update: {
-          active?: boolean
-          created_at?: string
-          created_by?: string | null
-          generated_paths?: Json
-          id?: string
-          master_icon_path?: string
-          version_hash?: string
-        }
-        Relationships: []
       }
       cart_items: {
         Row: {
@@ -663,59 +567,6 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
-      }
-      deep_link_test_events: {
-        Row: {
-          admin_id: string
-          campaign_id: string | null
-          created_at: string
-          error: string | null
-          event: string
-          id: string
-          installed: boolean | null
-          platform: string | null
-          resolved_route: string | null
-          target_id: string | null
-          target_type: string
-          user_agent: string | null
-        }
-        Insert: {
-          admin_id: string
-          campaign_id?: string | null
-          created_at?: string
-          error?: string | null
-          event: string
-          id?: string
-          installed?: boolean | null
-          platform?: string | null
-          resolved_route?: string | null
-          target_id?: string | null
-          target_type: string
-          user_agent?: string | null
-        }
-        Update: {
-          admin_id?: string
-          campaign_id?: string | null
-          created_at?: string
-          error?: string | null
-          event?: string
-          id?: string
-          installed?: boolean | null
-          platform?: string | null
-          resolved_route?: string | null
-          target_id?: string | null
-          target_type?: string
-          user_agent?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "deep_link_test_events_campaign_id_fkey"
-            columns: ["campaign_id"]
-            isOneToOne: false
-            referencedRelation: "push_campaigns"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       discount_codes: {
         Row: {
@@ -1104,60 +955,6 @@ export type Database = {
           reward_level?: number
           user_id?: string
           velocity_stddev?: number | null
-        }
-        Relationships: []
-      }
-      fcm_tokens: {
-        Row: {
-          created_at: string
-          id: string
-          last_seen_at: string
-          platform: string
-          token: string
-          user_agent: string | null
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          last_seen_at?: string
-          platform?: string
-          token: string
-          user_agent?: string | null
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          last_seen_at?: string
-          platform?: string
-          token?: string
-          user_agent?: string | null
-          user_id?: string
-        }
-        Relationships: []
-      }
-      fcm_topic_subscriptions: {
-        Row: {
-          created_at: string
-          id: string
-          token: string
-          topic: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          token: string
-          topic: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          token?: string
-          topic?: string
-          user_id?: string
         }
         Relationships: []
       }
@@ -1679,57 +1476,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      notification_history: {
-        Row: {
-          body: string
-          campaign_id: string | null
-          category: string | null
-          clicked_at: string | null
-          created_at: string
-          delivered_at: string
-          icon_url: string | null
-          id: string
-          image_url: string | null
-          opened_at: string | null
-          status: string
-          title: string
-          url: string | null
-          user_id: string
-        }
-        Insert: {
-          body: string
-          campaign_id?: string | null
-          category?: string | null
-          clicked_at?: string | null
-          created_at?: string
-          delivered_at?: string
-          icon_url?: string | null
-          id?: string
-          image_url?: string | null
-          opened_at?: string | null
-          status?: string
-          title: string
-          url?: string | null
-          user_id: string
-        }
-        Update: {
-          body?: string
-          campaign_id?: string | null
-          category?: string | null
-          clicked_at?: string | null
-          created_at?: string
-          delivered_at?: string
-          icon_url?: string | null
-          id?: string
-          image_url?: string | null
-          opened_at?: string | null
-          status?: string
-          title?: string
-          url?: string | null
-          user_id?: string
-        }
-        Relationships: []
       }
       notifications: {
         Row: {
@@ -2958,117 +2704,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      push_campaigns: {
-        Row: {
-          audience: Json
-          body: string
-          cancelled_at: string | null
-          category: string | null
-          clicked_count: number
-          created_at: string
-          created_by: string | null
-          deep_link_target: Json | null
-          delivered_count: number
-          error: string | null
-          failed_count: number
-          icon_url: string | null
-          id: string
-          image_url: string | null
-          is_test: boolean
-          opened_count: number
-          scheduled_at: string | null
-          sent_at: string | null
-          sent_count: number
-          status: string
-          title: string
-          url: string | null
-        }
-        Insert: {
-          audience?: Json
-          body: string
-          cancelled_at?: string | null
-          category?: string | null
-          clicked_count?: number
-          created_at?: string
-          created_by?: string | null
-          deep_link_target?: Json | null
-          delivered_count?: number
-          error?: string | null
-          failed_count?: number
-          icon_url?: string | null
-          id?: string
-          image_url?: string | null
-          is_test?: boolean
-          opened_count?: number
-          scheduled_at?: string | null
-          sent_at?: string | null
-          sent_count?: number
-          status?: string
-          title: string
-          url?: string | null
-        }
-        Update: {
-          audience?: Json
-          body?: string
-          cancelled_at?: string | null
-          category?: string | null
-          clicked_count?: number
-          created_at?: string
-          created_by?: string | null
-          deep_link_target?: Json | null
-          delivered_count?: number
-          error?: string | null
-          failed_count?: number
-          icon_url?: string | null
-          id?: string
-          image_url?: string | null
-          is_test?: boolean
-          opened_count?: number
-          scheduled_at?: string | null
-          sent_at?: string | null
-          sent_count?: number
-          status?: string
-          title?: string
-          url?: string | null
-        }
-        Relationships: []
-      }
-      push_subscriptions: {
-        Row: {
-          auth: string
-          created_at: string
-          endpoint: string
-          id: string
-          last_used_at: string
-          p256dh: string
-          platform: string | null
-          user_agent: string | null
-          user_id: string
-        }
-        Insert: {
-          auth: string
-          created_at?: string
-          endpoint: string
-          id?: string
-          last_used_at?: string
-          p256dh: string
-          platform?: string | null
-          user_agent?: string | null
-          user_id: string
-        }
-        Update: {
-          auth?: string
-          created_at?: string
-          endpoint?: string
-          id?: string
-          last_used_at?: string
-          p256dh?: string
-          platform?: string | null
-          user_agent?: string | null
-          user_id?: string
-        }
-        Relationships: []
       }
       pwa_install_config: {
         Row: {
@@ -4446,36 +4081,6 @@ export type Database = {
         }
         Relationships: []
       }
-      splash_config: {
-        Row: {
-          background_color: string
-          enabled: boolean
-          id: boolean
-          show_once_per_session: boolean
-          tagline: string
-          updated_at: string
-          welcome_message: string
-        }
-        Insert: {
-          background_color?: string
-          enabled?: boolean
-          id?: boolean
-          show_once_per_session?: boolean
-          tagline?: string
-          updated_at?: string
-          welcome_message?: string
-        }
-        Update: {
-          background_color?: string
-          enabled?: boolean
-          id?: boolean
-          show_once_per_session?: boolean
-          tagline?: string
-          updated_at?: string
-          welcome_message?: string
-        }
-        Relationships: []
-      }
       sponsors: {
         Row: {
           active: boolean
@@ -4548,42 +4153,6 @@ export type Database = {
           id?: string
           name?: string
           slug?: string
-        }
-        Relationships: []
-      }
-      storage_cleanup_audit: {
-        Row: {
-          bucket: string
-          candidate_at: string
-          delete_error: string | null
-          deleted_at: string | null
-          id: string
-          path: string
-          purge_after: string
-          reason: string
-          source_table: string | null
-        }
-        Insert: {
-          bucket: string
-          candidate_at?: string
-          delete_error?: string | null
-          deleted_at?: string | null
-          id?: string
-          path: string
-          purge_after?: string
-          reason: string
-          source_table?: string | null
-        }
-        Update: {
-          bucket?: string
-          candidate_at?: string
-          delete_error?: string | null
-          deleted_at?: string | null
-          id?: string
-          path?: string
-          purge_after?: string
-          reason?: string
-          source_table?: string | null
         }
         Relationships: []
       }
@@ -5881,14 +5450,6 @@ export type Database = {
         Args: { _label: string; _notes?: string }
         Returns: Json
       }
-      diagnostics_table_grants: {
-        Args: { table_names: string[] }
-        Returns: {
-          grantee: string
-          privilege_type: string
-          table_name: string
-        }[]
-      }
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
         Returns: number
@@ -6088,26 +5649,6 @@ export type Database = {
         Returns: string
       }
       soft_delete_album: { Args: { _album_id: string }; Returns: undefined }
-      storage_collect_orphans: {
-        Args: never
-        Returns: {
-          bucket: string
-          path: string
-          reason: string
-        }[]
-      }
-      storage_due_for_purge: {
-        Args: { _limit?: number }
-        Returns: {
-          bucket: string
-          id: string
-          path: string
-        }[]
-      }
-      storage_mark_purged: {
-        Args: { _error?: string; _id: string }
-        Returns: undefined
-      }
       suggest_mvp_candidates: {
         Args: { _session_id: string }
         Returns: {

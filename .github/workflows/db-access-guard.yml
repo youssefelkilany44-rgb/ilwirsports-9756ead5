@@ -72,14 +72,26 @@ jobs:
           else
             TABLES=0; VIEWS=0; FUNCS=0; TOP="(audit produced no JSON output — see workflow log)"
           fi
+          # Workflow run URL is always derivable from github.* context, but we
+          # double-check and fall back to repo Actions tab + artifact filenames
+          # if any piece is unexpectedly missing so notifications are never
+          # left with a blank link.
           RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          ARTIFACTS_URL="$RUN_URL#artifacts"
+          if [ -z "${{ github.run_id }}" ] || [ -z "${{ github.server_url }}" ]; then
+            RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions"
+            ARTIFACTS_URL="$RUN_URL"
+            ARTIFACTS_FALLBACK="db-access-guard-report/db-rls-grants-audit.json | .csv | .html"
+          else
+            ARTIFACTS_URL="$RUN_URL#artifacts"
+            ARTIFACTS_FALLBACK=""
+          fi
           {
             echo "tables=$TABLES"
             echo "views=$VIEWS"
             echo "functions=$FUNCS"
             echo "run_url=$RUN_URL"
             echo "artifacts_url=$ARTIFACTS_URL"
+            echo "artifacts_fallback=$ARTIFACTS_FALLBACK"
             echo "top<<EOF"
             echo "$TOP"
             echo "EOF"
@@ -143,6 +155,8 @@ jobs:
             Run:      ${{ steps.summary.outputs.run_url }}
             Artifacts: ${{ steps.summary.outputs.artifacts_url }}
                        (db-access-guard-report → db-rls-grants-audit.json | .csv | .html)
+            Artifact filenames (fallback if the deep-link is unavailable):
+                       ${{ steps.summary.outputs.artifacts_fallback || 'db-access-guard-report/db-rls-grants-audit.json, .csv, .html' }}
 
             Tables with findings:    ${{ steps.summary.outputs.tables }}
             Views with findings:     ${{ steps.summary.outputs.views }}

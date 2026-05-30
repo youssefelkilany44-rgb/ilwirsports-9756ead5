@@ -1,0 +1,66 @@
+name: E2E Data Access Verify
+
+# Reproduces the local `npm run e2e:provision-and-verify` flow inside CI:
+#   1. Provisions / repairs the NON_STAFF_E2E + ADMIN_E2E Supabase accounts
+#      using SUPABASE_SERVICE_ROLE_KEY.
+#   2. Runs verify:data-access against those accounts so PR failures are
+#      reproducible with a single command locally.
+#
+# Required secrets:
+#   SUPABASE_URL
+#   SUPABASE_SERVICE_ROLE_KEY
+# Optional (override the defaults baked into provision-e2e-accounts.mjs):
+#   NON_STAFF_E2E_EMAIL / NON_STAFF_E2E_PASSWORD
+#   ADMIN_E2E_EMAIL     / ADMIN_E2E_PASSWORD
+
+on:
+  pull_request:
+    paths:
+      - "scripts/provision-e2e-accounts.mjs"
+      - "scripts/provision-and-verify.mjs"
+      - "scripts/verify-user-admin-data-access.mjs"
+      - "supabase/migrations/**"
+      - ".github/workflows/e2e-data-access.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-data-access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      NON_STAFF_E2E_EMAIL: ${{ secrets.NON_STAFF_E2E_EMAIL }}
+      NON_STAFF_E2E_PASSWORD: ${{ secrets.NON_STAFF_E2E_PASSWORD }}
+      ADMIN_E2E_EMAIL: ${{ secrets.ADMIN_E2E_EMAIL }}
+      ADMIN_E2E_PASSWORD: ${{ secrets.ADMIN_E2E_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Gate on required secrets
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured as repo secrets."
+            exit 1
+          fi
+
+      - name: Provision E2E accounts and run verify:data-access
+        run: npm run e2e:provision-and-verify | tee verify-data-access.log
+
+      - name: Upload verify:data-access log
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: e2e-data-access-log
+          path: verify-data-access.log
+          if-no-files-found: ignore
+          retention-days: 14
