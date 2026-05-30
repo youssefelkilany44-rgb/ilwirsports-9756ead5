@@ -441,7 +441,29 @@ function LoginPage() {
                   Forgot password?
                 </Link>
               </div>
-              <AuthPrimaryButton busy={busy} label="Sign in" />
+              <AuthPrimaryButton busy={busy} label={busy ? "Signing in…" : "Sign in"} />
+              <div className="pt-1 text-center">
+                <p className="text-[11px] text-mist/60">Prefer a magic link instead?</p>
+                <button
+                  type="button"
+                  onClick={handleMagicLink}
+                  disabled={busy || sendingMagic}
+                  aria-busy={sendingMagic}
+                  className="mt-1 inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.2em] text-gold transition-colors hover:text-gold/80 disabled:opacity-60"
+                >
+                  {sendingMagic ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                      Sending…
+                    </>
+                  ) : (
+                    <>
+                      <Mail className="h-3.5 w-3.5" aria-hidden />
+                      Email me a sign-in link
+                    </>
+                  )}
+                </button>
+              </div>
             </form>
           ) : (
             <form onSubmit={handleSignUp} className="space-y-3">
@@ -451,13 +473,26 @@ function LoginPage() {
               <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password (min 8 chars)" value={password} onChange={setPassword} autoComplete="new-password" />
               <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Confirm password" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
               <ConsentBlock value={consents} onChange={setConsents} />
-              <AuthPrimaryButton busy={busy} label="Create account" />
+              <div className="mt-2">
+                <TurnstileWidget
+                  action="auth_signup"
+                  onToken={setCaptchaToken}
+                  onExpire={() => setCaptchaToken(null)}
+                  onStatusChange={setCaptchaStatus}
+                />
+                {captchaStatus === "error" && (
+                  <p className="mt-2 text-center text-[11px] text-amber-300/80">
+                    Security check couldn't load — you can still try to sign up.
+                  </p>
+                )}
+              </div>
+              <AuthPrimaryButton busy={busy} label={busy ? "Creating account…" : "Create account"} />
             </form>
           )}
         </motion.div>
       </AnimatePresence>
 
-      {/* Human verification removed for faster sign-in/sign-up. */}
+
 
 
 
