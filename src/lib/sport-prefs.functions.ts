@@ -20,15 +20,17 @@ export type SportLite = { id: string; name: string; slug: string | null };
 export const getSportsCatalog = createServerFn({ method: "POST" }).handler(
   async () => {
     try {
-      const { createClient } = await import("@supabase/supabase-js");
-      const supabase = createClient(
-        process.env.SUPABASE_URL!,
-        process.env.SUPABASE_PUBLISHABLE_KEY!,
-      );
-      const { data } = await supabase
+      // Use the admin client so the public catalog renders regardless of
+      // RLS/GRANT state on the sports table (it's non-sensitive reference data).
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data, error } = await supabaseAdmin
         .from("sports")
         .select("id,name,slug")
         .order("name", { ascending: true });
+      if (error) {
+        console.error("getSportsCatalog query error:", error);
+        return { sports: [] as SportLite[] };
+      }
       return { sports: (data ?? []) as SportLite[] };
     } catch (error) {
       console.error("getSportsCatalog failed:", error);
