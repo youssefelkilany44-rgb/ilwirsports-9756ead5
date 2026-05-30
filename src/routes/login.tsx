@@ -305,8 +305,12 @@ function LoginPage() {
         toast.error("Please verify your email to sign in.");
         return;
       }
+      bumpFailed();
+      // After a failed attempt, force user to complete captcha on next try
+      setCaptchaToken(null);
       return toast.error(error.message);
     }
+    resetFailed();
     if (data.user && !data.user.email_confirmed_at) {
       setVerification({ state: "unverified", email: parsed.data.email });
       await supabase.auth.signOut();
