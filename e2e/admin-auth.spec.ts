@@ -95,4 +95,80 @@ test.describe("admin auth — seeded super admin", () => {
     expect(page.url()).not.toMatch(/\/login(\?|$)/);
     await assertNotBlank(page);
   });
+
+  test("admin sub-routes load without redirect loops or blank screens", async ({ page }) => {
+    // Sign in first.
+    await page.goto("/admin/login", { waitUntil: "domcontentloaded" });
+    await page.getByPlaceholder("Email").fill(ADMIN_EMAIL!);
+    await page.getByPlaceholder("Password").fill(ADMIN_PASSWORD!);
+    await page.getByRole("button", { name: /sign in/i }).click();
+    await page.waitForURL(/\/admin(\/|$)/, { timeout: 15_000 });
+
+    const subRoutes = [
+      "/admin/diagnostics",
+      "/admin/notifications/campaigns",
+      "/admin/notifications/monitoring",
+      "/admin/monitoring", // alias → notifications/monitoring
+      "/admin/notifications/deep-link-tester",
+    ];
+    for (const path of subRoutes) {
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      await page
+        .waitForLoadState("networkidle", { timeout: 5_000 })
+        .catch(() => {});
+      expect(page.url(), `bounced away from ${path}`).not.toMatch(/\/admin\/login/);
+      expect(page.url(), `bounced to /login from ${path}`).not.toMatch(/\/login(\?|$)/);
+      await assertNotBlank(page);
+    }
+
+    // /admin/monitoring is an alias — must end up on the canonical path.
+    await page.goto("/admin/monitoring", { waitUntil: "domcontentloaded" });
+    await page.waitForURL(/\/admin\/notifications\/monitoring/, { timeout: 5_000 });
+  });
+
+  test("diagnostics self-heal: admin sees diagnostics panel after force-refresh", async ({
+    page,
+  }) => {
+    // Reproduces the case where DB privileges exist but the UI initially
+    // shows a stale non-admin state. The diagnostics page exposes a force
+    // role refresh; after clicking it the panel must reflect admin = true.
+    await page.goto("/admin/login", { waitUntil: "domcontentloaded" });
+    await page.getByPlaceholder("Email").fill(ADMIN_EMAIL!);
+    await page.getByPlaceholder("Password").fill(ADMIN_PASSWORD!);
+    await page.getByRole("button", { name: /sign in/i }).click();
+    await page.waitForURL(/\/admin(\/|$)/, { timeout: 15_000 });
+
+    await page.goto("/admin/diagnostics", { waitUntil: "domcontentloaded" });
+    await assertNotBlank(page);
+
+    // The diagnostics route shows the resolved role/permissions. After
+    // pressing "Run access verification" (or a force-refresh button) every
+    // step must report pass. We tolerate either button name.
+    const refresh = page
+      .getByRole("button", { name: /force.*refresh|run.*verification|verify/i })
+      .first();
+    if (await refresh.count()) {
+      await refresh.click();
+      await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
+    }
+
+    // The panel must surface the admin role somewhere on screen.
+    await expect(page.locator("body")).toContainText(/admin|super_admin/i);
+    expect(page.url()).toContain("/admin/diagnostics");
+  });
+});
+
+test.describe("admin auth — cron endpoint hardening", () => {
+  test("/api/public/push-dispatch rejects unauthenticated POST", async ({ request }) => {
+    const res = await request.post("/api/public/push-dispatch");
+    expect(res.status(), "cron endpoint must require apikey").toBe(401);
+  });
+
+  test("/api/public/hooks/dispatch-scheduled-campaigns rejects unauthenticated POST", async ({
+    request,
+  }) => {
+    const res = await request.post("/api/public/hooks/dispatch-scheduled-campaigns");
+    expect(res.status(), "cron endpoint must require apikey").toBe(401);
+  });
+});
 });

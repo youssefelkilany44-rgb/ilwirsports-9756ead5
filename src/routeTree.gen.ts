@@ -105,6 +105,7 @@ import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminMvpRouteImport } from './routes/admin.mvp'
+import { Route as AdminMonitoringRouteImport } from './routes/admin.monitoring'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminInviteTokensRouteImport } from './routes/admin.invite-tokens'
 import { Route as AdminInviteAnalyticsRouteImport } from './routes/admin.invite-analytics'
@@ -688,6 +689,11 @@ const AdminMvpRoute = AdminMvpRouteImport.update({
   path: '/mvp',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminMonitoringRoute = AdminMonitoringRouteImport.update({
+  id: '/monitoring',
+  path: '/monitoring',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -1256,6 +1262,7 @@ export interface FileRoutesByFullPath {
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/orders': typeof AdminOrdersRoute
@@ -1445,6 +1452,7 @@ export interface FileRoutesByTo {
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/orders': typeof AdminOrdersRoute
@@ -1638,6 +1646,7 @@ export interface FileRoutesById {
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/orders': typeof AdminOrdersRoute
@@ -1833,6 +1842,7 @@ export interface FileRouteTypes {
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
     | '/admin/login'
+    | '/admin/monitoring'
     | '/admin/mvp'
     | '/admin/notifications'
     | '/admin/orders'
@@ -2022,6 +2032,7 @@ export interface FileRouteTypes {
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
     | '/admin/login'
+    | '/admin/monitoring'
     | '/admin/mvp'
     | '/admin/notifications'
     | '/admin/orders'
@@ -2214,6 +2225,7 @@ export interface FileRouteTypes {
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
     | '/admin/login'
+    | '/admin/monitoring'
     | '/admin/mvp'
     | '/admin/notifications'
     | '/admin/orders'
@@ -3117,6 +3129,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminMvpRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/monitoring': {
+      id: '/admin/monitoring'
+      path: '/monitoring'
+      fullPath: '/admin/monitoring'
+      preLoaderRoute: typeof AdminMonitoringRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/login': {
       id: '/admin/login'
       path: '/login'
@@ -3903,6 +3922,7 @@ interface AdminRouteChildren {
   AdminInviteAnalyticsRoute: typeof AdminInviteAnalyticsRoute
   AdminInviteTokensRoute: typeof AdminInviteTokensRoute
   AdminLoginRoute: typeof AdminLoginRoute
+  AdminMonitoringRoute: typeof AdminMonitoringRoute
   AdminMvpRoute: typeof AdminMvpRoute
   AdminNotificationsRoute: typeof AdminNotificationsRouteWithChildren
   AdminOrdersRoute: typeof AdminOrdersRoute
@@ -3942,6 +3962,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminInviteAnalyticsRoute: AdminInviteAnalyticsRoute,
   AdminInviteTokensRoute: AdminInviteTokensRoute,
   AdminLoginRoute: AdminLoginRoute,
+  AdminMonitoringRoute: AdminMonitoringRoute,
   AdminMvpRoute: AdminMvpRoute,
   AdminNotificationsRoute: AdminNotificationsRouteWithChildren,
   AdminOrdersRoute: AdminOrdersRoute,

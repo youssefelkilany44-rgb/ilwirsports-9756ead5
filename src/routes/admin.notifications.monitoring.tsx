@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Activity, AlertTriangle, ChevronLeft } from "lucide-react";
+import { Activity, AlertTriangle, ChevronLeft, Download, ArrowUpDown } from "lucide-react";
 import { listMonitoring, listRecentFailures, cancelCampaign } from "@/lib/campaigns.functions";
 import { toast } from "sonner";
 
@@ -26,9 +27,87 @@ type Row = {
   is_test: boolean | null;
 };
 
+type SortKey =
+  | "created_at"
+  | "title"
+  | "status"
+  | "sent_count"
+  | "delivered_count"
+  | "opened_count"
+  | "clicked_count"
+  | "failed_count"
+  | "ctr";
+
+const CATEGORY_FILTERS: { value: string; label: string }[] = [
+  { value: "clubs", label: "Club" },
+  { value: "tournaments", label: "Tournament" },
+  { value: "messages", label: "Chat" },
+  { value: "store", label: "Store" },
+  { value: "sessions", label: "Sessions" },
+  { value: "general", label: "General" },
+  { value: "deen", label: "Deen" },
+  { value: "mentions", label: "Mentions" },
+];
+
 function pct(n: number, d: number) {
   if (!d) return "—";
   return Math.round((n / d) * 100) + "%";
+}
+
+function ctrValue(r: Row): number {
+  return r.delivered_count ? r.clicked_count / r.delivered_count : 0;
+}
+
+function downloadCSV(filename: string, rows: Row[]) {
+  const headers = [
+    "id",
+    "title",
+    "category",
+    "status",
+    "scheduled_at",
+    "sent_at",
+    "created_at",
+    "sent_count",
+    "delivered_count",
+    "opened_count",
+    "clicked_count",
+    "failed_count",
+    "ctr_pct",
+  ];
+  const escape = (v: unknown) => {
+    if (v === null || v === undefined) return "";
+    const s = String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const body = rows.map((r) =>
+    [
+      r.id,
+      r.title,
+      r.category ?? "",
+      r.status,
+      r.scheduled_at ?? "",
+      r.sent_at ?? "",
+      r.created_at,
+      r.sent_count,
+      r.delivered_count,
+      r.opened_count,
+      r.clicked_count,
+      r.failed_count,
+      r.delivered_count ? Math.round((r.clicked_count / r.delivered_count) * 100) : 0,
+    ]
+      .map(escape)
+      .join(","),
+  );
+  const csv = [headers.join(","), ...body].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 function MonitoringPage() {
@@ -38,7 +117,7 @@ function MonitoringPage() {
 
   const { data, refetch } = useQuery({
     queryKey: ["mon-list"],
-    queryFn: () => monFn({ data: { limit: 100 } }),
+    queryFn: () => monFn({ data: { limit: 200 } }),
     refetchInterval: 15_000,
   });
   const { data: failures } = useQuery({
@@ -47,9 +126,97 @@ function MonitoringPage() {
     refetchInterval: 30_000,
   });
 
-  const rows = (data?.campaigns ?? []) as Row[];
+  const allRows = (data?.campaigns ?? []) as Row[];
   const trend = data?.trend24h ?? [];
   const maxBucket = Math.max(1, ...trend);
+
+  // Filters
+  const [activeCats, setActiveCats] = useState<Set<string>>(new Set());
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
+  const [hideTests, setHideTests] = useState(true);
+  // Sort
+  const [sortKey, setSortKey] = useState<SortKey>("created_at");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+
+  function toggleCat(c: string) {
+    setActiveCats((prev) => {
+      const next = new Set(prev);
+      if (next.has(c)) next.delete(c);
+      else next.add(c);
+      return next;
+    });
+  }
+
+  function clickSort(k: SortKey) {
+    if (sortKey === k) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else {
+      setSortKey(k);
+      setSortDir(k === "title" ? "asc" : "desc");
+    }
+  }
+
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const filtered = allRows.filter((r) => {
+      if (hideTests && r.is_test) return false;
+      if (activeCats.size > 0 && !activeCats.has(r.category ?? "general")) return false;
+      if (statusFilter !== "all" && r.status !== statusFilter) return false;
+      if (q && !r.title.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const dir = sortDir === "asc" ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      let av: number | string;
+      let bv: number | string;
+      if (sortKey === "ctr") {
+        av = ctrValue(a);
+        bv = ctrValue(b);
+      } else if (sortKey === "title" || sortKey === "status") {
+        av = (a[sortKey] ?? "").toString().toLowerCase();
+        bv = (b[sortKey] ?? "").toString().toLowerCase();
+      } else if (sortKey === "created_at") {
+        av = new Date(a.created_at).getTime();
+        bv = new Date(b.created_at).getTime();
+      } else {
+        av = a[sortKey] ?? 0;
+        bv = b[sortKey] ?? 0;
+      }
+      if (av < bv) return -1 * dir;
+      if (av > bv) return 1 * dir;
+      return 0;
+    });
+  }, [allRows, activeCats, statusFilter, search, hideTests, sortKey, sortDir]);
+
+  // Aggregates for the current filtered selection.
+  const totals = useMemo(
+    () =>
+      rows.reduce(
+        (acc, r) => ({
+          sent: acc.sent + (r.sent_count ?? 0),
+          delivered: acc.delivered + (r.delivered_count ?? 0),
+          opened: acc.opened + (r.opened_count ?? 0),
+          clicked: acc.clicked + (r.clicked_count ?? 0),
+          failed: acc.failed + (r.failed_count ?? 0),
+        }),
+        { sent: 0, delivered: 0, opened: 0, clicked: 0, failed: 0 },
+      ),
+    [rows],
+  );
+
+  function SortHeader({ k, label }: { k: SortKey; label: string }) {
+    const active = sortKey === k;
+    return (
+      <button
+        type="button"
+        onClick={() => clickSort(k)}
+        className={`inline-flex items-center gap-1 ${active ? "text-emerald-50" : ""}`}
+      >
+        {label}
+        <ArrowUpDown className={`h-3 w-3 ${active ? "opacity-100" : "opacity-30"}`} />
+      </button>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6 pb-24">
@@ -60,16 +227,95 @@ function MonitoringPage() {
           </Link>
           <div>
             <h1 className="font-display text-2xl font-black text-emerald-50">Delivery Monitoring</h1>
-            <p className="text-sm text-emerald-100/60">Live campaign performance · last 100 campaigns</p>
+            <p className="text-sm text-emerald-100/60">
+              Live campaign performance · {rows.length} of {allRows.length} campaigns shown
+            </p>
           </div>
         </div>
-        <Link
-          to={"/admin/notifications/campaigns" as never}
-          className="rounded-lg border border-emerald-500/30 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/10"
-        >
-          New campaign
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() =>
+              downloadCSV(`ilwir-monitoring-${new Date().toISOString().slice(0, 10)}.csv`, rows)
+            }
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/10"
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </button>
+          <Link
+            to={"/admin/notifications/campaigns" as never}
+            className="rounded-lg border border-emerald-500/30 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/10"
+          >
+            New campaign
+          </Link>
+        </div>
       </header>
+
+      {/* Filters */}
+      <section className="space-y-3 rounded-2xl border border-emerald-500/15 bg-[#04100c] p-4">
+        <div className="flex flex-wrap gap-2">
+          {CATEGORY_FILTERS.map((c) => {
+            const active = activeCats.has(c.value);
+            return (
+              <button
+                key={c.value}
+                type="button"
+                onClick={() => toggleCat(c.value)}
+                className={`rounded-full border px-3 py-1 text-xs transition ${
+                  active
+                    ? "border-emerald-400 bg-emerald-500/20 text-emerald-50"
+                    : "border-emerald-500/20 text-emerald-200/60 hover:bg-emerald-500/10"
+                }`}
+              >
+                {c.label}
+              </button>
+            );
+          })}
+          {activeCats.size > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveCats(new Set())}
+              className="text-xs text-emerald-300/70 hover:text-emerald-200"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search title…"
+            className="rounded-md border border-emerald-500/20 bg-[#02080a] px-3 py-1.5 text-xs text-emerald-50 placeholder:text-emerald-200/30"
+          />
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-md border border-emerald-500/20 bg-[#02080a] px-2 py-1.5 text-xs text-emerald-50"
+          >
+            <option value="all">All statuses</option>
+            {["draft", "queued", "scheduled", "sending", "sent", "failed", "cancelled"].map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+          <label className="flex items-center gap-1.5 text-xs text-emerald-200/70">
+            <input
+              type="checkbox"
+              checked={hideTests}
+              onChange={(e) => setHideTests(e.target.checked)}
+            />
+            Hide test sends
+          </label>
+        </div>
+        <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+          <Stat label="Sent" v={totals.sent} />
+          <Stat label="Delivered" v={totals.delivered} />
+          <Stat label="Opened" v={totals.opened} />
+          <Stat label="Clicked" v={totals.clicked} />
+          <Stat label="Failed" v={totals.failed} tone="rose" />
+        </div>
+      </section>
 
       <section className="rounded-2xl border border-emerald-500/15 bg-[#04100c] p-6">
         <div className="flex items-center gap-2 text-sm text-emerald-100/80">
@@ -87,18 +333,18 @@ function MonitoringPage() {
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-emerald-500/15">
+      <section className="overflow-x-auto rounded-2xl border border-emerald-500/15">
         <table className="w-full text-left text-sm">
           <thead className="bg-emerald-500/5 text-xs uppercase tracking-wider text-emerald-200/60">
             <tr>
-              <th className="px-3 py-2">Campaign</th>
-              <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">Sent</th>
-              <th className="px-3 py-2">Delivered</th>
-              <th className="px-3 py-2">Opened</th>
-              <th className="px-3 py-2">Clicked</th>
-              <th className="px-3 py-2">Failed</th>
-              <th className="px-3 py-2">CTR</th>
+              <th className="px-3 py-2"><SortHeader k="title" label="Campaign" /></th>
+              <th className="px-3 py-2"><SortHeader k="status" label="Status" /></th>
+              <th className="px-3 py-2"><SortHeader k="sent_count" label="Sent" /></th>
+              <th className="px-3 py-2"><SortHeader k="delivered_count" label="Delivered" /></th>
+              <th className="px-3 py-2"><SortHeader k="opened_count" label="Opened" /></th>
+              <th className="px-3 py-2"><SortHeader k="clicked_count" label="Clicked" /></th>
+              <th className="px-3 py-2"><SortHeader k="failed_count" label="Failed" /></th>
+              <th className="px-3 py-2"><SortHeader k="ctr" label="CTR" /></th>
               <th className="px-3 py-2"></th>
             </tr>
           </thead>
@@ -141,7 +387,7 @@ function MonitoringPage() {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={9} className="px-4 py-6 text-center text-emerald-200/40">
-                  No campaigns yet.
+                  No campaigns match the current filters.
                 </td>
               </tr>
             )}
@@ -167,6 +413,25 @@ function MonitoringPage() {
           )}
         </ul>
       </section>
+    </div>
+  );
+}
+
+function Stat({ label, v, tone }: { label: string; v: number; tone?: "rose" }) {
+  return (
+    <div
+      className={`rounded-lg border px-3 py-2 ${
+        tone === "rose"
+          ? "border-rose-500/20 bg-rose-500/5"
+          : "border-emerald-500/20 bg-emerald-500/5"
+      }`}
+    >
+      <p className="text-[10px] uppercase tracking-wider text-emerald-200/50">{label}</p>
+      <p
+        className={`text-lg font-semibold ${tone === "rose" ? "text-rose-200" : "text-emerald-50"}`}
+      >
+        {v.toLocaleString()}
+      </p>
     </div>
   );
 }

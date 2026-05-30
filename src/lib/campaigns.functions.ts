@@ -134,7 +134,12 @@ export const dispatchCampaignNow = createServerFn({ method: "POST" })
     const origin = process.env.PUBLIC_APP_ORIGIN ||
       `https://project--${process.env.VITE_SUPABASE_PROJECT_ID || ""}.lovable.app`;
     try {
-      await fetch(`${origin}/api/public/push-dispatch`, { method: "POST" });
+      const apikey =
+        process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
+      await fetch(`${origin}/api/public/push-dispatch`, {
+        method: "POST",
+        headers: { apikey },
+      });
     } catch (e) {
       console.warn("[campaigns] dispatch ping failed (will be picked up by cron)", e);
     }
