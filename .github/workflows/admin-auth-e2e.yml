@@ -49,6 +49,12 @@ jobs:
           for i in $(seq 1 60); do
             curl -sf http://localhost:8080/admin/login > /dev/null && break || sleep 2
           done
+      - name: Debug checked-out admin auth spec before Playwright
+        run: |
+          git rev-parse HEAD
+          grep -R "not.toMatch(/\\/login" e2e .github || true
+          grep -R "/\\/login(\\?|\$)/" e2e .github || true
+          cat e2e/admin-auth.spec.ts
       - name: Run admin auth Playwright suite
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:8080
