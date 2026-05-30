@@ -22,7 +22,14 @@ export const Route = createFileRoute("/api/public/push-track")({
           .object({
             campaignId: z.string().uuid().optional(),
             notificationId: z.string().uuid().optional(),
-            type: z.enum(["opened", "clicked"]),
+            type: z.enum([
+              "opened",
+              "clicked",
+              "delivered",
+              "route_resolved",
+              "route_failed",
+              "installed",
+            ]),
           })
           .safeParse(body);
         if (!parsed.success) return new Response("Bad request", { status: 400 });

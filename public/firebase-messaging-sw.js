@@ -19,6 +19,17 @@ async function bootstrap() {
   }
 }
 
+async function track(payload) {
+  try {
+    await fetch("/api/public/push-track", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    });
+  } catch {}
+}
+
 bootstrap().then((messaging) => {
   if (!messaging) return;
   messaging.onBackgroundMessage((payload) => {
@@ -39,40 +50,60 @@ bootstrap().then((messaging) => {
         campaignId: data.campaignId || null,
         notificationId: data.notificationId || null,
         category: data.category || null,
+        targetType: data.targetType || null,
+        targetId: data.targetId || null,
       },
       tag: data.tag || data.campaignId || undefined,
+    });
+    // Stamp delivered on a best-effort basis (FCM normally only fires this in the background).
+    track({
+      campaignId: data.campaignId || undefined,
+      notificationId: data.notificationId || undefined,
+      type: "delivered",
     });
   });
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = event.notification?.data?.url || "/";
-  const campaignId = event.notification?.data?.campaignId;
-  const notificationId = event.notification?.data?.notificationId;
+  const d = event.notification?.data || {};
+  const url = d.url || "/";
+  const campaignId = d.campaignId;
+  const notificationId = d.notificationId;
   event.waitUntil(
     (async () => {
+      await track({
+        campaignId: campaignId || undefined,
+        notificationId: notificationId || undefined,
+        type: "clicked",
+      });
       try {
-        await fetch("/api/public/push-track", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            campaignId: campaignId || undefined,
-            notificationId: notificationId || undefined,
-            type: "clicked",
-          }),
-          keepalive: true,
+        const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        for (const c of all) {
+          try {
+            await c.focus();
+            if ("navigate" in c) await c.navigate(url);
+            await track({
+              campaignId: campaignId || undefined,
+              notificationId: notificationId || undefined,
+              type: "route_resolved",
+            });
+            return;
+          } catch {}
+        }
+        await self.clients.openWindow(url);
+        await track({
+          campaignId: campaignId || undefined,
+          notificationId: notificationId || undefined,
+          type: "route_resolved",
         });
-      } catch {}
-      const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const c of all) {
-        try {
-          await c.focus();
-          if ("navigate" in c) await c.navigate(url);
-          return;
-        } catch {}
+      } catch (e) {
+        await track({
+          campaignId: campaignId || undefined,
+          notificationId: notificationId || undefined,
+          type: "route_failed",
+        });
       }
-      await self.clients.openWindow(url);
     })(),
   );
 });
