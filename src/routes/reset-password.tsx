@@ -151,7 +151,12 @@ function ResetPage() {
       await supabase.auth.signOut();
       return;
     }
-    navigate({ to: "/" });
+    const { data: profileRow } = await supabase
+      .from("profiles")
+      .select("onboarded")
+      .eq("id", data.user!.id)
+      .maybeSingle();
+    navigate({ to: profileRow?.onboarded ? "/" : "/onboarding" });
   };
 
   const handleResend = async () => {

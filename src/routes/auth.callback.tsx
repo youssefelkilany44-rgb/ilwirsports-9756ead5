@@ -13,6 +13,16 @@ function CallbackPage() {
   useEffect(() => {
     let cancelled = false;
     const go = async () => {
+      if (typeof window !== "undefined") {
+        const code = new URLSearchParams(window.location.search).get("code");
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) {
+            console.error("PKCE exchange failed:", error.message);
+            return navigate({ to: "/login" });
+          }
+        }
+      }
       const { data } = await supabase.auth.getSession();
       if (cancelled) return;
       if (!data.session) return navigate({ to: "/login" });
