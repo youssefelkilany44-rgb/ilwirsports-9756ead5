@@ -98,6 +98,33 @@ PLAYWRIGHT_BASE_URL=https://id-preview--<project-id>.lovable.app \
 | `e2e/admin-auth-roles.spec.ts` | Unauthenticated / expired-session / wrong-role users hitting every nested admin route. |
 | `e2e/admin-redirect-chain.spec.ts` | HTTP-level snapshot of `(status, location)` per admin path. Any regression in the redirect chain fails this spec with an inline diff. |
 | `e2e/admin-authenticated-access.spec.ts` | Signs in as staff and asserts every nested `/admin/*` route loads with **zero** redirects to `/admin/login` or `/login`. |
+| `e2e/admin-non-staff-access.spec.ts` | Signs in as a non-staff user and sweeps every nested `/admin/*` route, asserting the chain ends at `/admin/login` (or stays put with a denied view) with **zero** hops on `/login`. |
+
+### Aggregated redirect-log report
+
+The CI workflow runs `scripts/aggregate-auth-redirect-logs.mjs` after the
+suites, which walks `test-results/` for every `auth-redirect-log.json`
+attachment and produces a single combined report:
+
+- `test-results/auth-redirect-aggregate.json` — machine-readable summary.
+- `test-results/auth-redirect-aggregate.html` — a one-page HTML table
+  per failing test, showing the full audit chain with timestamps,
+  sources, targets, and context.
+
+Both files are uploaded as part of the `admin-redirect-trace-logs`
+workflow artifact. Run locally with:
+
+```bash
+node scripts/aggregate-auth-redirect-logs.mjs test-results
+```
+
+### Redirect-hop-limit assertion in CI
+
+The workflow greps `playwright.log` and `dev.log` for `RedirectLoopError`
+after the suites finish and fails the job if the tracer's hop limit ever
+tripped. With `DEBUG_AUTH_REDIRECTS=1` enabled and the guard calling
+`notifyNavigationSuccess()` on every authenticated pass, no admin flow
+should exceed `MAX_REDIRECT_HOPS = 10`.
 
 ### Required env vars
 

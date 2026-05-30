@@ -74,4 +74,63 @@ test.describe("admin redirect chain — HTTP snapshot", () => {
       );
     }
   });
+
+  test("multi-hop chain: every intermediate status + Location matches the expected flow", async ({
+    request,
+  }) => {
+    for (const hop of SNAPSHOT) {
+      const chain: { url: string; status: number; location: string | null }[] = [];
+      let url = new URL(hop.path, "http://localhost:8080").toString();
+      // Cap the manual follow at MAX_REDIRECT_HOPS so a runaway loop
+      // fails the test instead of hanging forever.
+      const MAX_HOPS = 10;
+      for (let i = 0; i <= MAX_HOPS; i++) {
+        const res = await request.get(url, { maxRedirects: 0 });
+        const loc = res.headers()["location"] ?? null;
+        chain.push({ url: new URL(url).pathname, status: res.status(), location: loc });
+        if (!loc) break;
+        if (i === MAX_HOPS) {
+          throw new Error(
+            `redirect loop for ${hop.path}: ${chain
+              .map((h) => `${h.url}(${h.status}->${h.location ?? "·"})`)
+              .join(" → ")}`,
+          );
+        }
+        url = new URL(loc, url).toString();
+        // No intermediate hop may ever be the user-facing /login.
+        const nextPath = new URL(url).pathname;
+        expect(
+          nextPath,
+          `${hop.path} chain bounced through /login: ${chain
+            .map((h) => h.url)
+            .join(" → ")} → ${nextPath}`,
+        ).not.toMatch(/^\/login(\/|\?|$)/);
+      }
+
+      // First hop must match the inline snapshot exactly.
+      expect(chain[0].status, `${hop.path} first-hop status`).toBe(hop.status);
+      expect(chain[0].location, `${hop.path} first-hop Location`).toBe(
+        hop.location,
+      );
+
+      // Final hop must be a 2xx terminal response.
+      const last = chain[chain.length - 1];
+      expect(
+        last.status,
+        `${hop.path} terminal status (chain: ${chain
+          .map((h) => `${h.url}(${h.status})`)
+          .join(" → ")})`,
+      ).toBeGreaterThanOrEqual(200);
+      expect(last.status).toBeLessThan(300);
+      expect(last.location).toBeNull();
+
+      // Hop count: at most 2 (initial + one redirect to /admin/login).
+      expect(
+        chain.length,
+        `${hop.path} took ${chain.length} hops: ${chain
+          .map((h) => h.url)
+          .join(" → ")}`,
+      ).toBeLessThanOrEqual(2);
+    }
+  });
 });

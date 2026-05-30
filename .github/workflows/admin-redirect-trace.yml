@@ -54,16 +54,30 @@ jobs:
           NON_STAFF_E2E_EMAIL: ${{ secrets.NON_STAFF_E2E_EMAIL }}
           NON_STAFF_E2E_PASSWORD: ${{ secrets.NON_STAFF_E2E_PASSWORD }}
         run: |
+          set -o pipefail
           bunx playwright test \
             e2e/admin-redirect-chain.spec.ts \
             e2e/admin-auth-hardening.spec.ts \
             e2e/admin-auth-roles.spec.ts \
             e2e/admin-authenticated-access.spec.ts \
+            e2e/admin-non-staff-access.spec.ts \
             --project=chromium \
             --reporter=list,github 2>&1 | tee /tmp/playwright.log
       - name: Stop dev server
         if: always()
         run: kill $(cat /tmp/dev.pid) || true
+      - name: Aggregate auth-redirect-log attachments
+        if: always()
+        run: node scripts/aggregate-auth-redirect-logs.mjs test-results
+      - name: Assert redirect-hop limit never tripped
+        if: always()
+        run: |
+          if grep -q "RedirectLoopError" /tmp/playwright.log /tmp/dev.log 2>/dev/null; then
+            echo "::error::RedirectLoopError tripped — see logs"
+            grep -n "RedirectLoopError" /tmp/playwright.log /tmp/dev.log || true
+            exit 1
+          fi
+          echo "redirect-hop limit not tripped across admin suites"
       - name: Upload redirect trace logs
         if: always()
         uses: actions/upload-artifact@v5
