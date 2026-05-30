@@ -204,12 +204,9 @@ export const getDataAccessChecks = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
 
-    const grants = await supabaseAdmin
-      .from("information_schema.role_table_grants" as any)
-      .select("grantee, privilege_type, table_name")
-      .eq("table_schema", "public")
-      .in("table_name", DATA_ACCESS_RESOURCES as unknown as string[])
-      .in("grantee", ["anon", "authenticated", "service_role"]);
+    const grants = await supabaseAdmin.rpc("diagnostics_table_grants", {
+      table_names: DATA_ACCESS_RESOURCES as unknown as string[],
+    } as any);
 
     const grantsByTable: Record<string, Record<string, string[]>> = {};
     for (const r of (grants.data ?? []) as any[]) {
