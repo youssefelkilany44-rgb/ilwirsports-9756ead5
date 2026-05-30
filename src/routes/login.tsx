@@ -373,8 +373,28 @@ function LoginPage() {
       await supabase.auth.signOut();
     }
     setVerification({ state: "pending", email: parsed.data.email });
-    toast.success("Check your email to verify your account.");
+    setOtpCode("");
+    toast.success("We sent a 6-digit code to your email.");
   };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const target = verification?.email ?? email;
+    if (!/^\d{6}$/.test(otpCode)) {
+      return toast.error("Enter the 6-digit code from your email.");
+    }
+    setVerifyingOtp(true);
+    const { error } = await supabase.auth.verifyOtp({
+      email: target,
+      token: otpCode,
+      type: "signup",
+    });
+    setVerifyingOtp(false);
+    if (error) return toast.error(error.message);
+    setVerification({ state: "verified", email: target });
+    toast.success("Email verified. Welcome to ILWIR.");
+  };
+
 
   return (
     <AuthShell
