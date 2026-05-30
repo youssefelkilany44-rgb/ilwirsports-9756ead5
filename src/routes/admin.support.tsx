@@ -1,16 +1,14 @@
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Inbox, Loader2, ShieldAlert } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin } from "@/lib/use-is-admin";
 import { SupportChat } from "@/components/support/SupportChat";
+import { requireAdminSession } from "@/lib/admin-guard";
 
 export const Route = createFileRoute("/admin/support")({
-  beforeLoad: async () => {
-    // Run on SSR + client so an unauthenticated request is redirected
-    // before HTML is shipped (Playwright was timing out on the SSR HTML).
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/admin/login" as never });
+  beforeLoad: async ({ location }) => {
+    await requireAdminSession("admin.support.beforeLoad", location.pathname);
   },
 
   head: () => ({ meta: [{ title: "Support inbox — Admin" }] }),
