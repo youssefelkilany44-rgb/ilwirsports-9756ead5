@@ -284,6 +284,38 @@ function LoginPage() {
     toast.success(`Verification email resent to ${parsed.data}.`);
   };
 
+  const handleMagicLink = async () => {
+    const parsed = emailSchema.safeParse(email);
+    if (!parsed.success) {
+      return toast.error("Enter your email above first.");
+    }
+    setSendingMagic(true);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: parsed.data,
+        options: {
+          emailRedirectTo: `${authOrigin()}/auth/callback`,
+          shouldCreateUser: false, // sign-in only; don't silently create accounts
+        },
+      });
+      if (error) {
+        logAuthEvent({ data: { event: "magic_link_failed", email: parsed.data, error_message: error.message } }).catch(() => {});
+        if (error.message?.toLowerCase().includes("rate")) {
+          toast.error("Too many requests — please wait a minute and try again.");
+        } else {
+          toast.error(error.message);
+        }
+        return;
+      }
+      toast.success(`Magic link sent to ${parsed.data}. Check your inbox.`);
+      track("auth.magic_link_requested", { email_domain: parsed.data.split("@")[1] ?? null });
+    } finally {
+      setSendingMagic(false);
+    }
+  };
+
+
+
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = signInSchema.safeParse({ email, password });
