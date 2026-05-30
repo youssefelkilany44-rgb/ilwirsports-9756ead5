@@ -131,7 +131,7 @@ async function resolveAudienceTokens(
     const { data } = await supabaseAdmin
       .from("user_roles")
       .select("user_id")
-      .eq("role", audience.role);
+      .eq("role", audience.role as never);
     userIds = (data ?? []).map((r) => (r as { user_id: string }).user_id);
   } else if (type === "city" && audience?.city) {
     const { data } = await supabaseAdmin

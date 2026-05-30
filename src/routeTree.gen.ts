@@ -152,6 +152,9 @@ import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/em
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
 import { Route as ApiPublicSeoJsonldCheckRouteImport } from './routes/api/public/seo-jsonld-check'
 import { Route as ApiPublicSeoCoverageRouteImport } from './routes/api/public/seo-coverage'
+import { Route as ApiPublicPushTrackRouteImport } from './routes/api.public.push-track'
+import { Route as ApiPublicPushDispatchRouteImport } from './routes/api.public.push-dispatch'
+import { Route as ApiPublicFirebaseConfigRouteImport } from './routes/api.public.firebase-config'
 import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.versions'
 import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
 import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
@@ -920,6 +923,21 @@ const ApiPublicSeoCoverageRoute = ApiPublicSeoCoverageRouteImport.update({
   path: '/api/public/seo-coverage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPushTrackRoute = ApiPublicPushTrackRouteImport.update({
+  id: '/api/public/push-track',
+  path: '/api/public/push-track',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicPushDispatchRoute = ApiPublicPushDispatchRouteImport.update({
+  id: '/api/public/push-dispatch',
+  path: '/api/public/push-dispatch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicFirebaseConfigRoute = ApiPublicFirebaseConfigRouteImport.update({
+  id: '/api/public/firebase-config',
+  path: '/api/public/firebase-config',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminStoreVersionsRoute = AdminStoreVersionsRouteImport.update({
   id: '/versions',
   path: '/versions',
@@ -1252,6 +1270,9 @@ export interface FileRoutesByFullPath {
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
+  '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
+  '/api/public/push-track': typeof ApiPublicPushTrackRoute
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -1430,6 +1451,9 @@ export interface FileRoutesByTo {
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
+  '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
+  '/api/public/push-track': typeof ApiPublicPushTrackRoute
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -1613,6 +1637,9 @@ export interface FileRoutesById {
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
+  '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
+  '/api/public/push-track': typeof ApiPublicPushTrackRoute
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -1796,6 +1823,9 @@ export interface FileRouteTypes {
     | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/firebase-config'
+    | '/api/public/push-dispatch'
+    | '/api/public/push-track'
     | '/api/public/seo-coverage'
     | '/api/public/seo-jsonld-check'
     | '/clubs/$clubId/room'
@@ -1974,6 +2004,9 @@ export interface FileRouteTypes {
     | '/admin/store/homepage'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/firebase-config'
+    | '/api/public/push-dispatch'
+    | '/api/public/push-track'
     | '/api/public/seo-coverage'
     | '/api/public/seo-jsonld-check'
     | '/clubs/$clubId/room'
@@ -2156,6 +2189,9 @@ export interface FileRouteTypes {
     | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/firebase-config'
+    | '/api/public/push-dispatch'
+    | '/api/public/push-track'
     | '/api/public/seo-coverage'
     | '/api/public/seo-jsonld-check'
     | '/clubs_/$clubId/room'
@@ -2269,6 +2305,9 @@ export interface RootRouteChildren {
   UHandleRoute: typeof UHandleRoute
   VerifyTierRoute: typeof VerifyTierRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
+  ApiPublicFirebaseConfigRoute: typeof ApiPublicFirebaseConfigRoute
+  ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
+  ApiPublicPushTrackRoute: typeof ApiPublicPushTrackRoute
   ApiPublicSeoCoverageRoute: typeof ApiPublicSeoCoverageRoute
   ApiPublicSeoJsonldCheckRoute: typeof ApiPublicSeoJsonldCheckRoute
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
@@ -3305,6 +3344,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSeoCoverageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/push-track': {
+      id: '/api/public/push-track'
+      path: '/api/public/push-track'
+      fullPath: '/api/public/push-track'
+      preLoaderRoute: typeof ApiPublicPushTrackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/push-dispatch': {
+      id: '/api/public/push-dispatch'
+      path: '/api/public/push-dispatch'
+      fullPath: '/api/public/push-dispatch'
+      preLoaderRoute: typeof ApiPublicPushDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/firebase-config': {
+      id: '/api/public/firebase-config'
+      path: '/api/public/firebase-config'
+      fullPath: '/api/public/firebase-config'
+      preLoaderRoute: typeof ApiPublicFirebaseConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/store/versions': {
       id: '/admin/store/versions'
       path: '/versions'
@@ -3952,6 +4012,9 @@ const rootRouteChildren: RootRouteChildren = {
   UHandleRoute: UHandleRoute,
   VerifyTierRoute: VerifyTierRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
+  ApiPublicFirebaseConfigRoute: ApiPublicFirebaseConfigRoute,
+  ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
+  ApiPublicPushTrackRoute: ApiPublicPushTrackRoute,
   ApiPublicSeoCoverageRoute: ApiPublicSeoCoverageRoute,
   ApiPublicSeoJsonldCheckRoute: ApiPublicSeoJsonldCheckRoute,
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,

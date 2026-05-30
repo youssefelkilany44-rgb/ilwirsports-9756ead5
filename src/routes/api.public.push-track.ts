@@ -34,7 +34,7 @@ export const Route = createFileRoute("/api/public/push-track")({
           .eq("id", parsed.data.campaignId)
           .maybeSingle();
         if (!row) return Response.json({ ok: true });
-        const current = (row as Record<string, number>)[col] ?? 0;
+        const current = ((row as unknown as Record<string, number>)[col] as number) ?? 0;
         await supabaseAdmin
           .from("push_campaigns")
           .update({ [col]: current + 1 } as never)
