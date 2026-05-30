@@ -13,8 +13,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "gen:repo-info": "bash scripts/regen-repo-info.sh",
+    "verify:repo-info": "bash scripts/verify-repo-info.sh",
+    "pretypecheck": "bash scripts/regen-repo-info.sh || true && bash scripts/verify-repo-info.sh",
     "typecheck": "tsc --noEmit",
-    "prebuild": "bash scripts/regen-repo-info.sh || true && bash scripts/verify-repo-info.sh"
+    "prebuild": "bash scripts/regen-repo-info.sh || true && bash scripts/verify-repo-info.sh",
+    "predev": "bash scripts/regen-repo-info.sh || true"
   },
   "dependencies": {
     "@capacitor/android": "^8.3.4",
