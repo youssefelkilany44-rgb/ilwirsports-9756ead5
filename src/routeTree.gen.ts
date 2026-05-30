@@ -94,6 +94,7 @@ import { Route as AdminSplashRouteImport } from './routes/admin.splash'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
 import { Route as AdminSeoScanRouteImport } from './routes/admin.seo-scan'
 import { Route as AdminRolesRouteImport } from './routes/admin.roles'
+import { Route as AdminResetPasswordRouteImport } from './routes/admin.reset-password'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminQrRouteImport } from './routes/admin.qr'
 import { Route as AdminPwaRouteImport } from './routes/admin.pwa'
@@ -111,6 +112,7 @@ import { Route as AdminInstallsRouteImport } from './routes/admin.installs'
 import { Route as AdminImportVerifyRouteImport } from './routes/admin.import-verify'
 import { Route as AdminImportAuditRouteImport } from './routes/admin.import-audit'
 import { Route as AdminFunnelRouteImport } from './routes/admin.funnel'
+import { Route as AdminForgotPasswordRouteImport } from './routes/admin.forgot-password'
 import { Route as AdminFeaturesRouteImport } from './routes/admin.features'
 import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
 import { Route as AdminEmailHealthRouteImport } from './routes/admin.email-health'
@@ -630,6 +632,11 @@ const AdminRolesRoute = AdminRolesRouteImport.update({
   path: '/roles',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminResetPasswordRoute = AdminResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminReportsRoute = AdminReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -713,6 +720,11 @@ const AdminImportAuditRoute = AdminImportAuditRouteImport.update({
 const AdminFunnelRoute = AdminFunnelRouteImport.update({
   id: '/funnel',
   path: '/funnel',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminForgotPasswordRoute = AdminForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminFeaturesRoute = AdminFeaturesRouteImport.update({
@@ -1229,6 +1241,7 @@ export interface FileRoutesByFullPath {
   '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
+  '/admin/forgot-password': typeof AdminForgotPasswordRoute
   '/admin/funnel': typeof AdminFunnelRoute
   '/admin/import-audit': typeof AdminImportAuditRoute
   '/admin/import-verify': typeof AdminImportVerifyRoute
@@ -1246,6 +1259,7 @@ export interface FileRoutesByFullPath {
   '/admin/pwa': typeof AdminPwaRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
@@ -1415,6 +1429,7 @@ export interface FileRoutesByTo {
   '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
+  '/admin/forgot-password': typeof AdminForgotPasswordRoute
   '/admin/funnel': typeof AdminFunnelRoute
   '/admin/import-audit': typeof AdminImportAuditRoute
   '/admin/import-verify': typeof AdminImportVerifyRoute
@@ -1432,6 +1447,7 @@ export interface FileRoutesByTo {
   '/admin/pwa': typeof AdminPwaRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
@@ -1605,6 +1621,7 @@ export interface FileRoutesById {
   '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
+  '/admin/forgot-password': typeof AdminForgotPasswordRoute
   '/admin/funnel': typeof AdminFunnelRoute
   '/admin/import-audit': typeof AdminImportAuditRoute
   '/admin/import-verify': typeof AdminImportVerifyRoute
@@ -1622,6 +1639,7 @@ export interface FileRoutesById {
   '/admin/pwa': typeof AdminPwaRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
@@ -1797,6 +1815,7 @@ export interface FileRouteTypes {
     | '/admin/email-health'
     | '/admin/errors'
     | '/admin/features'
+    | '/admin/forgot-password'
     | '/admin/funnel'
     | '/admin/import-audit'
     | '/admin/import-verify'
@@ -1814,6 +1833,7 @@ export interface FileRouteTypes {
     | '/admin/pwa'
     | '/admin/qr'
     | '/admin/reports'
+    | '/admin/reset-password'
     | '/admin/roles'
     | '/admin/seo-scan'
     | '/admin/shipping'
@@ -1983,6 +2003,7 @@ export interface FileRouteTypes {
     | '/admin/email-health'
     | '/admin/errors'
     | '/admin/features'
+    | '/admin/forgot-password'
     | '/admin/funnel'
     | '/admin/import-audit'
     | '/admin/import-verify'
@@ -2000,6 +2021,7 @@ export interface FileRouteTypes {
     | '/admin/pwa'
     | '/admin/qr'
     | '/admin/reports'
+    | '/admin/reset-password'
     | '/admin/roles'
     | '/admin/seo-scan'
     | '/admin/shipping'
@@ -2172,6 +2194,7 @@ export interface FileRouteTypes {
     | '/admin/email-health'
     | '/admin/errors'
     | '/admin/features'
+    | '/admin/forgot-password'
     | '/admin/funnel'
     | '/admin/import-audit'
     | '/admin/import-verify'
@@ -2189,6 +2212,7 @@ export interface FileRouteTypes {
     | '/admin/pwa'
     | '/admin/qr'
     | '/admin/reports'
+    | '/admin/reset-password'
     | '/admin/roles'
     | '/admin/seo-scan'
     | '/admin/shipping'
@@ -3004,6 +3028,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRolesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/reset-password': {
+      id: '/admin/reset-password'
+      path: '/reset-password'
+      fullPath: '/admin/reset-password'
+      preLoaderRoute: typeof AdminResetPasswordRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/reports': {
       id: '/admin/reports'
       path: '/reports'
@@ -3121,6 +3152,13 @@ declare module '@tanstack/react-router' {
       path: '/funnel'
       fullPath: '/admin/funnel'
       preLoaderRoute: typeof AdminFunnelRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/forgot-password': {
+      id: '/admin/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/admin/forgot-password'
+      preLoaderRoute: typeof AdminForgotPasswordRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/features': {
@@ -3837,6 +3875,7 @@ interface AdminRouteChildren {
   AdminEmailHealthRoute: typeof AdminEmailHealthRoute
   AdminErrorsRoute: typeof AdminErrorsRoute
   AdminFeaturesRoute: typeof AdminFeaturesRoute
+  AdminForgotPasswordRoute: typeof AdminForgotPasswordRoute
   AdminFunnelRoute: typeof AdminFunnelRoute
   AdminImportAuditRoute: typeof AdminImportAuditRoute
   AdminImportVerifyRoute: typeof AdminImportVerifyRoute
@@ -3854,6 +3893,7 @@ interface AdminRouteChildren {
   AdminPwaRoute: typeof AdminPwaRoute
   AdminQrRoute: typeof AdminQrRoute
   AdminReportsRoute: typeof AdminReportsRoute
+  AdminResetPasswordRoute: typeof AdminResetPasswordRoute
   AdminRolesRoute: typeof AdminRolesRoute
   AdminSeoScanRoute: typeof AdminSeoScanRoute
   AdminShippingRoute: typeof AdminShippingRoute
@@ -3873,6 +3913,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminEmailHealthRoute: AdminEmailHealthRoute,
   AdminErrorsRoute: AdminErrorsRoute,
   AdminFeaturesRoute: AdminFeaturesRoute,
+  AdminForgotPasswordRoute: AdminForgotPasswordRoute,
   AdminFunnelRoute: AdminFunnelRoute,
   AdminImportAuditRoute: AdminImportAuditRoute,
   AdminImportVerifyRoute: AdminImportVerifyRoute,
@@ -3890,6 +3931,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPwaRoute: AdminPwaRoute,
   AdminQrRoute: AdminQrRoute,
   AdminReportsRoute: AdminReportsRoute,
+  AdminResetPasswordRoute: AdminResetPasswordRoute,
   AdminRolesRoute: AdminRolesRoute,
   AdminSeoScanRoute: AdminSeoScanRoute,
   AdminShippingRoute: AdminShippingRoute,
