@@ -477,30 +477,8 @@ function LoginPage() {
                   Forgot password?
                 </Link>
               </div>
-              <AuthPrimaryButton busy={busy} label={busy ? "Signing in…" : "Sign in"} />
-              <div className="pt-1 text-center">
-                <p className="text-[11px] text-mist/60">Prefer a magic link instead?</p>
-                <button
-                  type="button"
-                  onClick={handleMagicLink}
-                  disabled={busy || sendingMagic}
-                  aria-busy={sendingMagic}
-                  className="mt-1 inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.2em] text-gold transition-colors hover:text-gold/80 disabled:opacity-60"
-                >
-                  {sendingMagic ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                      Sending…
-                    </>
-                  ) : (
-                    <>
-                      <Mail className="h-3.5 w-3.5" aria-hidden />
-                      Email me a sign-in link
-                    </>
-                  )}
-                </button>
-              </div>
             </form>
+
           ) : (
             <form onSubmit={handleSignUp} className="space-y-3">
               <AuthField icon={<User className="h-4 w-4" />} placeholder="Full name" value={displayName} onChange={setDisplayName} autoComplete="name" />
