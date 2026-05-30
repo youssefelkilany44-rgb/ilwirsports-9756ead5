@@ -23,14 +23,17 @@ function fmtDate(iso?: string | null) {
 
 export function MvpHistorySection({ userId }: { userId: string | null | undefined }) {
   const fn = useServerFn(getUserMvpHistory);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch, isRefetching } = useQuery({
     queryKey: ["mvp-history", userId],
     queryFn: () => fn({ data: { user_id: userId as string } }),
     enabled: !!userId,
     staleTime: 60_000,
+    retry: (failureCount, e) =>
+      getFriendlyDataError(e).code === "PERMISSION_DENIED" ? false : failureCount < 2,
   });
 
   const awards = data?.awards ?? [];
+  const friendly = error ? getFriendlyDataError(error) : null;
 
   return (
     <section className="mx-5 mt-6">
