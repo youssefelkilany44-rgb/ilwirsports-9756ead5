@@ -292,6 +292,36 @@ export type Database = {
         }
         Relationships: []
       }
+      branding_assets: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string | null
+          generated_paths: Json
+          id: string
+          master_icon_path: string
+          version_hash: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          generated_paths?: Json
+          id?: string
+          master_icon_path: string
+          version_hash: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          generated_paths?: Json
+          id?: string
+          master_icon_path?: string
+          version_hash?: string
+        }
+        Relationships: []
+      }
       cart_items: {
         Row: {
           cart_id: string
@@ -633,6 +663,59 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      deep_link_test_events: {
+        Row: {
+          admin_id: string
+          campaign_id: string | null
+          created_at: string
+          error: string | null
+          event: string
+          id: string
+          installed: boolean | null
+          platform: string | null
+          resolved_route: string | null
+          target_id: string | null
+          target_type: string
+          user_agent: string | null
+        }
+        Insert: {
+          admin_id: string
+          campaign_id?: string | null
+          created_at?: string
+          error?: string | null
+          event: string
+          id?: string
+          installed?: boolean | null
+          platform?: string | null
+          resolved_route?: string | null
+          target_id?: string | null
+          target_type: string
+          user_agent?: string | null
+        }
+        Update: {
+          admin_id?: string
+          campaign_id?: string | null
+          created_at?: string
+          error?: string | null
+          event?: string
+          id?: string
+          installed?: boolean | null
+          platform?: string | null
+          resolved_route?: string | null
+          target_id?: string | null
+          target_type?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deep_link_test_events_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "push_campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       discount_codes: {
         Row: {
@@ -2951,6 +3034,42 @@ export type Database = {
         }
         Relationships: []
       }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          last_used_at: string
+          p256dh: string
+          platform: string | null
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          last_used_at?: string
+          p256dh: string
+          platform?: string | null
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          last_used_at?: string
+          p256dh?: string
+          platform?: string | null
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       pwa_install_config: {
         Row: {
           aggressive_mode: boolean
@@ -4327,6 +4446,36 @@ export type Database = {
         }
         Relationships: []
       }
+      splash_config: {
+        Row: {
+          background_color: string
+          enabled: boolean
+          id: boolean
+          show_once_per_session: boolean
+          tagline: string
+          updated_at: string
+          welcome_message: string
+        }
+        Insert: {
+          background_color?: string
+          enabled?: boolean
+          id?: boolean
+          show_once_per_session?: boolean
+          tagline?: string
+          updated_at?: string
+          welcome_message?: string
+        }
+        Update: {
+          background_color?: string
+          enabled?: boolean
+          id?: boolean
+          show_once_per_session?: boolean
+          tagline?: string
+          updated_at?: string
+          welcome_message?: string
+        }
+        Relationships: []
+      }
       sponsors: {
         Row: {
           active: boolean
@@ -4399,6 +4548,42 @@ export type Database = {
           id?: string
           name?: string
           slug?: string
+        }
+        Relationships: []
+      }
+      storage_cleanup_audit: {
+        Row: {
+          bucket: string
+          candidate_at: string
+          delete_error: string | null
+          deleted_at: string | null
+          id: string
+          path: string
+          purge_after: string
+          reason: string
+          source_table: string | null
+        }
+        Insert: {
+          bucket: string
+          candidate_at?: string
+          delete_error?: string | null
+          deleted_at?: string | null
+          id?: string
+          path: string
+          purge_after?: string
+          reason: string
+          source_table?: string | null
+        }
+        Update: {
+          bucket?: string
+          candidate_at?: string
+          delete_error?: string | null
+          deleted_at?: string | null
+          id?: string
+          path?: string
+          purge_after?: string
+          reason?: string
+          source_table?: string | null
         }
         Relationships: []
       }
@@ -5903,6 +6088,26 @@ export type Database = {
         Returns: string
       }
       soft_delete_album: { Args: { _album_id: string }; Returns: undefined }
+      storage_collect_orphans: {
+        Args: never
+        Returns: {
+          bucket: string
+          path: string
+          reason: string
+        }[]
+      }
+      storage_due_for_purge: {
+        Args: { _limit?: number }
+        Returns: {
+          bucket: string
+          id: string
+          path: string
+        }[]
+      }
+      storage_mark_purged: {
+        Args: { _error?: string; _id: string }
+        Returns: undefined
+      }
       suggest_mvp_candidates: {
         Args: { _session_id: string }
         Returns: {
