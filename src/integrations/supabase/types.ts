@@ -1018,6 +1018,30 @@ export type Database = {
         }
         Relationships: []
       }
+      fcm_topic_subscriptions: {
+        Row: {
+          created_at: string
+          id: string
+          token: string
+          topic: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          token: string
+          topic: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          token?: string
+          topic?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       feature_flag_history: {
         Row: {
           action: string
@@ -1536,6 +1560,57 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      notification_history: {
+        Row: {
+          body: string
+          campaign_id: string | null
+          category: string | null
+          clicked_at: string | null
+          created_at: string
+          delivered_at: string
+          icon_url: string | null
+          id: string
+          image_url: string | null
+          opened_at: string | null
+          status: string
+          title: string
+          url: string | null
+          user_id: string
+        }
+        Insert: {
+          body: string
+          campaign_id?: string | null
+          category?: string | null
+          clicked_at?: string | null
+          created_at?: string
+          delivered_at?: string
+          icon_url?: string | null
+          id?: string
+          image_url?: string | null
+          opened_at?: string | null
+          status?: string
+          title: string
+          url?: string | null
+          user_id: string
+        }
+        Update: {
+          body?: string
+          campaign_id?: string | null
+          category?: string | null
+          clicked_at?: string | null
+          created_at?: string
+          delivered_at?: string
+          icon_url?: string | null
+          id?: string
+          image_url?: string | null
+          opened_at?: string | null
+          status?: string
+          title?: string
+          url?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       notifications: {
         Row: {
@@ -2769,6 +2844,7 @@ export type Database = {
         Row: {
           audience: Json
           body: string
+          category: string | null
           clicked_count: number
           created_at: string
           created_by: string | null
@@ -2789,6 +2865,7 @@ export type Database = {
         Insert: {
           audience?: Json
           body: string
+          category?: string | null
           clicked_count?: number
           created_at?: string
           created_by?: string | null
@@ -2809,6 +2886,7 @@ export type Database = {
         Update: {
           audience?: Json
           body?: string
+          category?: string | null
           clicked_count?: number
           created_at?: string
           created_by?: string | null
