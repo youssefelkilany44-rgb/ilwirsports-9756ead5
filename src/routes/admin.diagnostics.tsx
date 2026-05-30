@@ -204,6 +204,79 @@ function DiagnosticsPage() {
           </p>
         )}
       </section>
+
+      <section
+        className="rounded-xl border border-emerald-900/30 bg-black/40 p-5"
+        data-testid="data-access-checks"
+      >
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80 flex items-center gap-2">
+            <Database className="h-4 w-4" /> Data access checks
+          </h2>
+          <button
+            onClick={rerunDataChecks}
+            disabled={probing}
+            className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-sm text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
+          >
+            {probing ? "Probing…" : "Re-run probes"}
+          </button>
+        </div>
+        {!dataChecks ? (
+          <p className="text-sm text-emerald-200/50">Loading resource probes…</p>
+        ) : (
+          <ul className="space-y-3">
+            {dataChecks.probes.map((p) => (
+              <li
+                key={p.resource}
+                data-testid={`probe-${p.resource}`}
+                data-pass={p.pass ? "true" : "false"}
+                data-code={p.code}
+                className="rounded-lg border border-emerald-900/30 bg-black/30 p-3 text-sm"
+              >
+                <div className="flex items-center gap-2">
+                  {p.pass ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  ) : (
+                    <XCircle className="h-4 w-4 text-rose-400" />
+                  )}
+                  <code className="font-mono text-emerald-100">{p.resource}</code>
+                  <span
+                    className={`ml-auto rounded px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider ${
+                      p.pass
+                        ? "bg-emerald-500/15 text-emerald-200"
+                        : "bg-rose-500/15 text-rose-200"
+                    }`}
+                  >
+                    {p.code}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-emerald-200/60 break-words">{p.detail}</p>
+                <pre className="mt-2 overflow-x-auto rounded bg-black/50 p-2 text-[11px] font-mono text-emerald-200/80">
+                  {p.sampleQuery}
+                </pre>
+                <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {(["anon", "authenticated", "service_role"] as const).map((role) => {
+                    const privs = p.grants[role] ?? [];
+                    return (
+                      <div
+                        key={role}
+                        className="rounded border border-emerald-900/30 bg-black/40 p-2"
+                      >
+                        <p className="text-[10px] uppercase tracking-wider text-emerald-300/60">
+                          {role}
+                        </p>
+                        <p className="mt-0.5 text-xs font-mono text-emerald-100">
+                          {privs.length ? privs.sort().join(", ") : "—"}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
