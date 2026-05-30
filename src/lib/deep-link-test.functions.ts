@@ -54,24 +54,24 @@ export const listTargetRecords = createServerFn({ method: "POST" })
       case "tournament": {
         const { data: rows } = await supabaseAdmin
           .from("tournaments")
-          .select("id,title")
+          .select("id,name")
           .order("created_at", { ascending: false })
           .limit(50);
-        return (rows ?? []).map((r) => ({
-          id: (r as { id: string }).id,
-          label: (r as { title: string }).title || (r as { id: string }).id,
+        return ((rows ?? []) as unknown as Array<{ id: string; name: string | null }>).map((r) => ({
+          id: r.id,
+          label: r.name || r.id,
         }));
       }
       case "profile": {
         const { data: rows } = await supabaseAdmin
           .from("profiles")
-          .select("handle,display_name")
-          .not("handle", "is", null)
+          .select("username,display_name")
+          .not("username", "is", null)
           .order("created_at", { ascending: false })
           .limit(50);
-        return (rows ?? []).map((r) => ({
-          id: (r as { handle: string }).handle,
-          label: (r as { display_name?: string | null }).display_name || `@${(r as { handle: string }).handle}`,
+        return ((rows ?? []) as unknown as Array<{ username: string; display_name: string | null }>).map((r) => ({
+          id: r.username,
+          label: r.display_name || `@${r.username}`,
         }));
       }
       case "chat":
