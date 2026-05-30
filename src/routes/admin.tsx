@@ -125,6 +125,9 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/splash", label: "Splash Screen", icon: Sparkles },
       { to: "/admin/installs", label: "Install Analytics", icon: BarChart3 },
       { to: "/admin/notifications", label: "Push Notifications", icon: Bell },
+      { to: "/admin/notifications/campaigns", label: "Campaign Center", icon: Megaphone },
+      { to: "/admin/notifications/monitoring", label: "Delivery Monitoring", icon: BarChart3 },
+      { to: "/admin/notifications/deep-link-tester", label: "Deep-Link Tester", icon: Activity },
     ],
   },
 
