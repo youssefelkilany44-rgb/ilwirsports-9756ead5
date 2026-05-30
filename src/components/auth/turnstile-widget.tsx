@@ -48,10 +48,12 @@ function loadScript(): Promise<void> {
 export function TurnstileWidget({
   onToken,
   onExpire,
+  onStatusChange,
   action,
 }: {
   onToken: (token: string) => void;
   onExpire?: () => void;
+  onStatusChange?: (status: "loading" | "ready" | "error") => void;
   action?: string;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -59,22 +61,37 @@ export function TurnstileWidget({
 
   useEffect(() => {
     let cancelled = false;
+    onStatusChange?.("loading");
     loadScript()
       .then(() => {
-        if (cancelled || !hostRef.current || !window.turnstile) return;
-        widgetIdRef.current = window.turnstile.render(hostRef.current, {
-          sitekey: TURNSTILE_SITE_KEY,
-          theme: "dark",
-          appearance: "interaction-only",
-          size: "flexible",
-          action,
-          callback: (token) => onToken(token),
-          "expired-callback": () => onExpire?.(),
-          "error-callback": () => onExpire?.(),
-        });
+        if (cancelled || !hostRef.current || !window.turnstile) {
+          onStatusChange?.("error");
+          return;
+        }
+        try {
+          widgetIdRef.current = window.turnstile.render(hostRef.current, {
+            sitekey: TURNSTILE_SITE_KEY,
+            theme: "dark",
+            appearance: "interaction-only",
+            size: "flexible",
+            action,
+            callback: (token) => {
+              onStatusChange?.("ready");
+              onToken(token);
+            },
+            "expired-callback": () => onExpire?.(),
+            "error-callback": () => {
+              onStatusChange?.("error");
+              onExpire?.();
+            },
+          });
+          onStatusChange?.("ready");
+        } catch {
+          onStatusChange?.("error");
+        }
       })
       .catch(() => {
-        /* network blocked / offline — fail silent, server will reject */
+        onStatusChange?.("error");
       });
     return () => {
       cancelled = true;
