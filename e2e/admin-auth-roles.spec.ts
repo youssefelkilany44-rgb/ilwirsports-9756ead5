@@ -16,6 +16,9 @@
  * regression in any single guard fails the suite.
  */
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
+import { attachRedirectLogOnFailure } from "./_helpers/auth-redirect-log";
+
+test.afterEach(attachRedirectLogOnFailure);
 
 const NESTED_ADMIN = [
   "/admin",

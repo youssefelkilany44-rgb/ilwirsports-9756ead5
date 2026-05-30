@@ -15,6 +15,9 @@
  * console or the server stdout, making the chain visible in test logs.
  */
 import { test, expect, type Page } from "@playwright/test";
+import { attachRedirectLogOnFailure } from "./_helpers/auth-redirect-log";
+
+test.afterEach(attachRedirectLogOnFailure);
 
 const ADMIN_PATHS = [
   "/admin",
