@@ -38,6 +38,15 @@ async function callGuard(pathname = "/admin/foo") {
 beforeEach(async () => {
   getSessionMock.mockReset();
   process.env.DEBUG_AUTH_REDIRECTS = "1";
+  // happy-dom defines `window`, so the tracer takes the client branch;
+  // flip both flags so SSR and client test paths both record entries.
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem("debugAuthRedirects", "1");
+    } catch {
+      /* noop */
+    }
+  }
   const { __resetRedirectAuditLogForTests } = await import(
     "@/lib/redirect-trace"
   );
