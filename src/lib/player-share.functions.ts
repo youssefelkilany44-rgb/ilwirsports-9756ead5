@@ -214,7 +214,7 @@ export const getCommunityBuilderStats = createServerFn({ method: "POST" })
       .select("shares_count, referrals_count, builder_level")
       .eq("user_id", userId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwFriendlyDataError("community_builder_stats", error);
     return {
       shares: (data?.shares_count as number) ?? 0,
       referrals: (data?.referrals_count as number) ?? 0,
