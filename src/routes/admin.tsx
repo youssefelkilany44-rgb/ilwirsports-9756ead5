@@ -45,8 +45,17 @@ import {
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     if (typeof window === "undefined") return;
+
+    // Admin auth surfaces must never be guarded — they ARE how a user signs in.
+    // Guarding them here would cause a redirect loop (/admin/login → /admin/login).
+    const ADMIN_PUBLIC = new Set([
+      "/admin/login",
+      "/admin/forgot-password",
+      "/admin/reset-password",
+    ]);
+    if (ADMIN_PUBLIC.has(location.pathname)) return;
 
     const { data: sessionRes } = await supabase.auth.getSession();
     if (!sessionRes.session) {
