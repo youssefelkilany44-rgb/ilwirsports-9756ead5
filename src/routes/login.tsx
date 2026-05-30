@@ -154,39 +154,11 @@ function LoginPage() {
     try { localStorage.removeItem("ilwir:auth:failed"); } catch { /* ignore */ }
   };
 
-  // Captcha is required ONLY on the signup tab (the abuse vector).
-  // Sign-in and magic-link stay frictionless. OAuth from the signup tab
-  // also goes through captcha.
-  const captchaRequired = (action: string): boolean => {
-    if (action === "auth_signup") return true;
-    if (action === "auth_oauth" && tab === "signup") return true;
-    return false;
-  };
-
-  const passCaptcha = async (action: string): Promise<boolean> => {
-    if (!captchaRequired(action)) return true;
-    if (!captchaToken) {
-      if (captchaStatus === "error") {
-        setLastCaptchaReason("widget_unavailable");
-        toast.message("Verification unavailable — proceeding.", {
-          description: "We couldn't load the security check. Try again if signup fails.",
-        });
-        return true;
-      }
-      setLastCaptchaReason("token_missing");
-      toast.error("Please complete the human-verification challenge above.");
-      return false;
-    }
-    const res = await verifyCaptcha({ data: { token: captchaToken, action } });
-    if (!res.ok) {
-      setCaptchaToken(null);
-      setLastCaptchaReason(res.reason ?? "captcha_invalid");
-      toast.error("Human verification failed. Please try again.");
-      return false;
-    }
-    setLastCaptchaReason(null);
-    return true;
-  };
+  // Human-verification CAPTCHA has been removed from signup per product
+  // decision — these helpers are kept as no-ops so existing call sites
+  // (sign-in, OAuth) don't need to change.
+  const captchaRequired = (_action: string): boolean => false;
+  const passCaptcha = async (_action: string): Promise<boolean> => true;
 
 
 
@@ -368,7 +340,23 @@ function LoginPage() {
       },
     });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) {
+      const msg = error.message?.toLowerCase() ?? "";
+      if (msg.includes("already registered") || msg.includes("already exists") || msg.includes("user already")) {
+        toast.error("An account with this email already exists. Try signing in instead.");
+        setTab("signin");
+        return;
+      }
+      return toast.error(error.message);
+    }
+    // Supabase's email-enumeration protection: a duplicate-email signup
+    // returns HTTP 200 with an empty identities array and no error. Detect
+    // this so we don't show a fake "verification sent" screen.
+    if (!data.user || (Array.isArray(data.user.identities) && data.user.identities.length === 0)) {
+      toast.error("An account with this email already exists. Try signing in, or use Forgot password.");
+      setTab("signin");
+      return;
+    }
     if (data.user && !data.user.email_confirmed_at) {
       await supabase.auth.signOut();
     }
@@ -485,19 +473,6 @@ function LoginPage() {
               <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password (min 8 chars)" value={password} onChange={setPassword} autoComplete="new-password" />
               <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Confirm password" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
               <ConsentBlock value={consents} onChange={setConsents} />
-              <div className="mt-2">
-                <TurnstileWidget
-                  action="auth_signup"
-                  onToken={setCaptchaToken}
-                  onExpire={() => setCaptchaToken(null)}
-                  onStatusChange={setCaptchaStatus}
-                />
-                {captchaStatus === "error" && (
-                  <p className="mt-2 text-center text-[11px] text-amber-300/80">
-                    Security check couldn't load — you can still try to sign up.
-                  </p>
-                )}
-              </div>
               <AuthPrimaryButton busy={busy} label={busy ? "Creating account…" : "Create account"} />
 
               {verification?.state === "pending" && (
