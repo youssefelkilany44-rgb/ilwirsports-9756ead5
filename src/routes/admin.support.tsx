@@ -7,10 +7,12 @@ import { SupportChat } from "@/components/support/SupportChat";
 
 export const Route = createFileRoute("/admin/support")({
   beforeLoad: async () => {
-    if (typeof window === "undefined") return;
+    // Run on SSR + client so an unauthenticated request is redirected
+    // before HTML is shipped (Playwright was timing out on the SSR HTML).
     const { data } = await supabase.auth.getSession();
     if (!data.session) throw redirect({ to: "/admin/login" as never });
   },
+
   head: () => ({ meta: [{ title: "Support inbox — Admin" }] }),
   component: AdminSupportPage,
 });
