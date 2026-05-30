@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
@@ -7,13 +7,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Upload } from "lucide-react";
 import { toast } from "sonner";
+import { requireAdminSession } from "@/lib/admin-guard";
 
 export const Route = createFileRoute("/admin/qr")({
   head: () => ({ meta: [{ title: "Admin · DuitNow QR — ILWIR" }] }),
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/admin/login" as any });
+  beforeLoad: async ({ location }) => {
+    await requireAdminSession("admin.qr.beforeLoad", location.pathname);
   },
   component: AdminQrPage,
 });
