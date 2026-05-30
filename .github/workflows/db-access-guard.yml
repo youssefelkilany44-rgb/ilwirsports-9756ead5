@@ -61,20 +61,25 @@ jobs:
             VIEWS=$(jq  '[.views[]    | select((.findings // []) | length > 0)] | length' "$SUMMARY_FILE")
             FUNCS=$(jq  '[.functions[]| select((.findings // []) | length > 0)] | length' "$SUMMARY_FILE")
             TOP=$(jq -r '
-              [ (.tables[]    | select((.findings // []) | length > 0) | "table  \(.schema_name).\(.table_name)  → \((.findings // []) | join(", "))"),
-                (.views[]     | select((.findings // []) | length > 0) | "\(.kind)   \(.schema_name).\(.object_name)  → \((.findings // []) | join(", "))"),
-                (.functions[] | select((.findings // []) | length > 0) | "fn     \(.schema_name).\(.function_name)  → \((.findings // []) | join(", "))")
+              [ (.tables[]    | select((.findings // []) | length > 0)
+                  | "table  \(.schema_name).\(.table_name)  → \((.findings // []) | join(", "))  [db-rls-grants-audit.csv L:\(.csv_line // "?") / db-rls-grants-audit.html#tables]"),
+                (.views[]     | select((.findings // []) | length > 0)
+                  | "\(.kind)   \(.schema_name).\(.object_name)  → \((.findings // []) | join(", "))  [db-rls-grants-audit.json $.views[] / db-rls-grants-audit.html#views]"),
+                (.functions[] | select((.findings // []) | length > 0)
+                  | "fn     \(.schema_name).\(.function_name)\(if .security_definer then " [SECURITY DEFINER]" else "" end)  → \((.findings // []) | join(", "))  [db-rls-grants-audit.json $.functions[] / db-rls-grants-audit.html#functions]")
               ] | .[0:10] | join("\n")
             ' "$SUMMARY_FILE")
           else
             TABLES=0; VIEWS=0; FUNCS=0; TOP="(audit produced no JSON output — see workflow log)"
           fi
           RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          ARTIFACTS_URL="$RUN_URL#artifacts"
           {
             echo "tables=$TABLES"
             echo "views=$VIEWS"
             echo "functions=$FUNCS"
             echo "run_url=$RUN_URL"
+            echo "artifacts_url=$ARTIFACTS_URL"
             echo "top<<EOF"
             echo "$TOP"
             echo "EOF"
@@ -105,9 +110,13 @@ jobs:
                   { type: "mrkdwn", text: "*Views w/ findings:* \($v)" },
                   { type: "mrkdwn", text: "*Functions w/ findings:* \($f)" }
                 ]},
-                { type: "section", text: { type: "mrkdwn", text: "*Top findings:*\n```\($top)```" } },
+                { type: "section", text: { type: "mrkdwn", text: "*Top findings (table/object → reason → artifact citation):*\n```\($top)```" } },
+                { type: "context", elements: [
+                  { type: "mrkdwn", text: "Artifact: *db-access-guard-report* → `db-rls-grants-audit.json`, `.csv`, `.html` (uploaded on every run, success or failure)" }
+                ]},
                 { type: "actions", elements: [
-                  { type: "button", text: { type: "plain_text", text: "Open run" }, url: $url }
+                  { type: "button", style: "primary", text: { type: "plain_text", text: "Open workflow run" }, url: $url },
+                  { type: "button", text: { type: "plain_text", text: "Download artifacts" }, url: "\($url)#artifacts" }
                 ]}
               ]
             }' | curl -sS -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"
@@ -132,13 +141,17 @@ jobs:
             Branch:   ${{ github.ref_name }}
             Commit:   ${{ github.sha }}
             Run:      ${{ steps.summary.outputs.run_url }}
+            Artifacts: ${{ steps.summary.outputs.artifacts_url }}
+                       (db-access-guard-report → db-rls-grants-audit.json | .csv | .html)
 
             Tables with findings:    ${{ steps.summary.outputs.tables }}
             Views with findings:     ${{ steps.summary.outputs.views }}
             Functions with findings: ${{ steps.summary.outputs.functions }}
 
-            Top findings:
+            Top findings (object → exact missing RLS/grant reason → artifact citation):
             ${{ steps.summary.outputs.top }}
 
-            Full report is attached as the `db-access-guard-report` artifact
-            (JSON, CSV, HTML).
+            The full audit report (JSON / CSV / HTML) is attached to this
+            workflow run as the `db-access-guard-report` artifact and is
+            always uploaded — even on success — so historical reports remain
+            comparable across runs.

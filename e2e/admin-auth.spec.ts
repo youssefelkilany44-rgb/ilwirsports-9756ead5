@@ -21,6 +21,9 @@ const ADMIN_EMAIL = process.env.ADMIN_E2E_EMAIL;
 const ADMIN_PASSWORD = process.env.ADMIN_E2E_PASSWORD;
 
 function isPublicLoginUrl(url: string | URL) {
+  // Match ONLY the user /login route, NOT /admin/login.
+  // Previously this was a regex like /\/login(\?|$)/ which incorrectly
+  // matched /admin/login because the URL ends with /login.
   const parsed = typeof url === "string" ? new URL(url) : url;
   return parsed.pathname === "/login";
 }
