@@ -11,7 +11,15 @@ import { attachRedirectLogOnFailure } from "./_helpers/auth-redirect-log";
 const NON_STAFF_EMAIL = process.env.NON_STAFF_E2E_EMAIL;
 const NON_STAFF_PASSWORD = process.env.NON_STAFF_E2E_PASSWORD;
 
-const NESTED_ADMIN = [
+// Default sweep — overrideable via env without editing this spec:
+//   ADMIN_NONSTAFF_ALLOWLIST="/admin,/admin/support,/admin/qr"
+//     If set, ONLY these paths are tested (overrides the default list).
+//   ADMIN_NONSTAFF_DENYLIST="/admin/orders,/admin/sponsors"
+//     If set, these paths are removed from the sweep (applied after
+//     allowlist resolution).
+// Both vars accept a comma- or newline-separated list. Leading/trailing
+// whitespace is trimmed and empty entries are dropped.
+const DEFAULT_NESTED_ADMIN = [
   "/admin",
   "/admin/support",
   "/admin/diagnostics",
@@ -25,6 +33,27 @@ const NESTED_ADMIN = [
   "/admin/orders",
   "/admin/sponsors",
 ];
+
+function parseList(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/[,\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+const ALLOWLIST = parseList(process.env.ADMIN_NONSTAFF_ALLOWLIST);
+const DENYLIST = new Set(parseList(process.env.ADMIN_NONSTAFF_DENYLIST));
+const NESTED_ADMIN = (ALLOWLIST.length > 0 ? ALLOWLIST : DEFAULT_NESTED_ADMIN).filter(
+  (p) => !DENYLIST.has(p),
+);
+
+// eslint-disable-next-line no-console
+console.log(
+  `[admin-non-staff] sweeping ${NESTED_ADMIN.length} routes` +
+    (ALLOWLIST.length ? " (allowlist applied)" : "") +
+    (DENYLIST.size ? ` (denylist removed ${DENYLIST.size})` : ""),
+);
 
 test.skip(
   !NON_STAFF_EMAIL || !NON_STAFF_PASSWORD,

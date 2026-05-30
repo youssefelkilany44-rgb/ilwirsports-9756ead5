@@ -1,10 +1,10 @@
 name: Admin Redirect Trace E2E
 
 # Runs the Playwright admin redirect-chain + hardening + role specs with
-# DEBUG_AUTH_REDIRECTS=1 so every traced redirect is captured in stdout
-# and the audit ring buffer is exported on failure. Logs, the Playwright
-# report, and test-results (including auth-redirect-log.json
-# attachments) are uploaded as workflow artifacts.
+# DEBUG_AUTH_REDIRECTS=1 across a Chromium / Firefox / WebKit matrix so
+# any browser-specific regression in the redirect flow is caught.
+# Logs, the Playwright HTML report, and the aggregated redirect-log
+# report are uploaded as workflow artifacts (one per browser).
 
 on:
   pull_request:
@@ -16,6 +16,7 @@ on:
       - "e2e/admin-*.spec.ts"
       - "e2e/_helpers/**"
       - "playwright.config.ts"
+      - "scripts/aggregate-auth-redirect-logs.mjs"
       - ".github/workflows/admin-redirect-trace.yml"
   push:
     branches: [main]
@@ -28,7 +29,11 @@ concurrency:
 jobs:
   admin-redirect-trace:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     env:
       DEBUG_AUTH_REDIRECTS: "1"
     steps:
@@ -36,8 +41,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Install Playwright browsers
-        run: bunx playwright install --with-deps chromium
+      - name: Install Playwright browser (${{ matrix.browser }})
+        run: bunx playwright install --with-deps ${{ matrix.browser }}
       - name: Start dev server (DEBUG_AUTH_REDIRECTS=1)
         run: |
           DEBUG_AUTH_REDIRECTS=1 bun run dev > /tmp/dev.log 2>&1 &
@@ -45,7 +50,7 @@ jobs:
           for i in $(seq 1 60); do
             curl -sf http://localhost:8080/admin/login > /dev/null && break || sleep 2
           done
-      - name: Run admin redirect Playwright suites (tracing on)
+      - name: Run admin redirect Playwright suites — ${{ matrix.browser }}
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:8080
           DEBUG_AUTH_REDIRECTS: "1"
@@ -53,6 +58,8 @@ jobs:
           ADMIN_E2E_PASSWORD: ${{ secrets.ADMIN_E2E_PASSWORD }}
           NON_STAFF_E2E_EMAIL: ${{ secrets.NON_STAFF_E2E_EMAIL }}
           NON_STAFF_E2E_PASSWORD: ${{ secrets.NON_STAFF_E2E_PASSWORD }}
+          ADMIN_NONSTAFF_ALLOWLIST: ${{ vars.ADMIN_NONSTAFF_ALLOWLIST }}
+          ADMIN_NONSTAFF_DENYLIST: ${{ vars.ADMIN_NONSTAFF_DENYLIST }}
         run: |
           set -o pipefail
           bunx playwright test \
@@ -61,7 +68,7 @@ jobs:
             e2e/admin-auth-roles.spec.ts \
             e2e/admin-authenticated-access.spec.ts \
             e2e/admin-non-staff-access.spec.ts \
-            --project=chromium \
+            --project=${{ matrix.browser }} \
             --reporter=list,github 2>&1 | tee /tmp/playwright.log
       - name: Stop dev server
         if: always()
@@ -73,16 +80,16 @@ jobs:
         if: always()
         run: |
           if grep -q "RedirectLoopError" /tmp/playwright.log /tmp/dev.log 2>/dev/null; then
-            echo "::error::RedirectLoopError tripped — see logs"
+            echo "::error::RedirectLoopError tripped on ${{ matrix.browser }} — see logs"
             grep -n "RedirectLoopError" /tmp/playwright.log /tmp/dev.log || true
             exit 1
           fi
-          echo "redirect-hop limit not tripped across admin suites"
-      - name: Upload redirect trace logs
+          echo "redirect-hop limit not tripped on ${{ matrix.browser }}"
+      - name: Upload redirect trace logs — ${{ matrix.browser }}
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: admin-redirect-trace-logs
+          name: admin-redirect-trace-logs-${{ matrix.browser }}
           path: |
             /tmp/dev.log
             /tmp/playwright.log
