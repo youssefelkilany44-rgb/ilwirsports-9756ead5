@@ -1,0 +1,70 @@
+name: Admin Auth E2E
+
+# Playwright smoke for the admin auth surface. Guards against:
+#  - blank-screen regressions on /admin/login
+#  - redirect loops between /admin/login, /login, /admin
+#  - permission regressions (e.g. user_roles RLS) that break sign-in
+#
+# Credentials for the seeded super admin are read from repo secrets:
+#   ADMIN_E2E_EMAIL
+#   ADMIN_E2E_PASSWORD
+# If those are not configured, the sign-in test self-skips; the
+# unauthenticated checks still run on every build.
+
+on:
+  pull_request:
+    paths:
+      - "src/routes/admin*.tsx"
+      - "src/routes/__root.tsx"
+      - "src/routes/login.tsx"
+      - "src/lib/admin.functions.ts"
+      - "src/integrations/supabase/**"
+      - "supabase/migrations/**"
+      - "e2e/admin-auth.spec.ts"
+      - "playwright.config.ts"
+      - ".github/workflows/admin-auth-e2e.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  admin-auth-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium
+      - name: Start dev server
+        run: |
+          bun run dev > /tmp/dev.log 2>&1 &
+          echo $! > /tmp/dev.pid
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/admin/login > /dev/null && break || sleep 2
+          done
+      - name: Run admin auth Playwright suite
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
+          ADMIN_E2E_EMAIL: ${{ secrets.ADMIN_E2E_EMAIL }}
+          ADMIN_E2E_PASSWORD: ${{ secrets.ADMIN_E2E_PASSWORD }}
+        run: bunx playwright test e2e/admin-auth.spec.ts --project=chromium
+      - name: Stop dev server
+        if: always()
+        run: kill $(cat /tmp/dev.pid) || true
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: admin-auth-e2e-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
