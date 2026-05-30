@@ -344,7 +344,7 @@ export const getLatestReferralLink = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwFriendlyDataError("player_shares", error);
     if (!data) return { token: null, sessionId: null, mood: null };
     return {
       token: data.token as string,
