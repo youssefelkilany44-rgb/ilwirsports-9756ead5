@@ -322,11 +322,14 @@ function OnboardingPage() {
   // Track whether we've finished hydrating from localStorage so the persist
   // effect doesn't overwrite saved progress with the default state on mount.
   const hydrated = useRef(false);
-  // Rotating welcome tagline (Step 0) — picked once per session for stability.
-  const welcomeTagline = useMemo(
-    () => welcomeTaglines[Math.floor(Math.random() * welcomeTaglines.length)],
-    [],
-  );
+  // Rotating welcome tagline (Step 0) — first tagline on SSR for hydration
+  // safety, then randomized after mount.
+  const [welcomeTagline, setWelcomeTagline] = useState(welcomeTaglines[0]);
+  useEffect(() => {
+    setWelcomeTagline(
+      welcomeTaglines[Math.floor(Math.random() * welcomeTaglines.length)],
+    );
+  }, []);
 
   // Post-mount: restore any previously saved progress. Runs client-only so
   // the server HTML and the first client render stay identical.

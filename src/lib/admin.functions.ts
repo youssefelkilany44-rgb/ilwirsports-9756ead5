@@ -181,6 +181,109 @@ export const verifyAdminAccess = createServerFn({ method: "GET" })
     return { allPassed: steps.every((s) => s.pass), steps };
   });
 
+// ============ DATA-ACCESS DIAGNOSTICS ============
+
+const DATA_ACCESS_RESOURCES = [
+  "session_mvp_awards",
+  "player_shares",
+  "community_builder_stats",
+] as const;
+type DataAccessResource = (typeof DATA_ACCESS_RESOURCES)[number];
+
+/**
+ * Probe the three resources that historically returned `permission denied`
+ * before the explicit Data-API GRANTs were added. Each probe runs:
+ *  - a user-scoped SELECT (exercises RLS as the signed-in user), and
+ *  - a PostgREST privilege lookup (which roles have which grants).
+ *
+ * Output is rendered on /admin/diagnostics so an admin can confirm at a
+ * glance that the three failing resources are now reachable.
+ */
+export const getDataAccessChecks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+
+    const grants = await supabaseAdmin.rpc("diagnostics_table_grants", {
+      table_names: DATA_ACCESS_RESOURCES as unknown as string[],
+    } as any);
+
+    const grantsByTable: Record<string, Record<string, string[]>> = {};
+    for (const r of (grants.data ?? []) as any[]) {
+      const t = r.table_name as string;
+      const g = r.grantee as string;
+      grantsByTable[t] ??= {};
+      grantsByTable[t][g] ??= [];
+      if (!grantsByTable[t][g].includes(r.privilege_type)) {
+        grantsByTable[t][g].push(r.privilege_type);
+      }
+    }
+
+    type Probe = {
+      resource: DataAccessResource;
+      pass: boolean;
+      code: string;
+      detail: string;
+      sampleQuery: string;
+      grants: Record<string, string[]>;
+    };
+
+    async function probe(
+      resource: DataAccessResource,
+      run: () => Promise<{ error: any }>,
+      sampleQuery: string,
+    ): Promise<Probe> {
+      const { error } = await run();
+      const ok = !error;
+      const raw = error?.message ?? "";
+      const code = ok
+        ? "OK"
+        : /permission denied/i.test(raw)
+          ? "PERMISSION_DENIED"
+          : /row-level security/i.test(raw)
+            ? "RLS_BLOCKED"
+            : "ERROR";
+      return {
+        resource,
+        pass: ok,
+        code,
+        detail: ok ? "Query succeeded for current user" : raw,
+        sampleQuery,
+        grants: grantsByTable[resource] ?? {},
+      };
+    }
+
+    const probes: Probe[] = await Promise.all([
+      probe(
+        "session_mvp_awards",
+        () => supabase.from("session_mvp_awards").select("id").eq("user_id", userId).limit(1),
+        "SELECT id FROM session_mvp_awards WHERE user_id = auth.uid() LIMIT 1",
+      ),
+      probe(
+        "player_shares",
+        () =>
+          supabase.from("player_shares").select("id").eq("sharer_user_id", userId).limit(1),
+        "SELECT id FROM player_shares WHERE sharer_user_id = auth.uid() LIMIT 1",
+      ),
+      probe(
+        "community_builder_stats",
+        () =>
+          supabase
+            .from("community_builder_stats")
+            .select("user_id")
+            .eq("user_id", userId)
+            .maybeSingle(),
+        "SELECT user_id FROM community_builder_stats WHERE user_id = auth.uid()",
+      ),
+    ]);
+
+    return {
+      checkedAt: new Date().toISOString(),
+      probes,
+      allPassed: probes.every((p) => p.pass),
+    };
+  });
+
 
 // ============ MANUAL PAYMENTS (existing) ============
 

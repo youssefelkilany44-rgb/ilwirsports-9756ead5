@@ -1,8 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { getStaffDiagnostics, verifyAdminAccess } from "@/lib/admin.functions";
-import { AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
+import {
+  getStaffDiagnostics,
+  verifyAdminAccess,
+  getDataAccessChecks,
+} from "@/lib/admin.functions";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Database,
+  RefreshCw,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
 
 export const Route = createFileRoute("/admin/diagnostics")({
   head: () => ({ meta: [{ title: "Admin Diagnostics · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
@@ -11,28 +22,33 @@ export const Route = createFileRoute("/admin/diagnostics")({
 
 type Diag = Awaited<ReturnType<typeof getStaffDiagnostics>>;
 type Verify = Awaited<ReturnType<typeof verifyAdminAccess>>;
+type DataChecks = Awaited<ReturnType<typeof getDataAccessChecks>>;
 
 function DiagnosticsPage() {
   const fetchDiag = useServerFn(getStaffDiagnostics);
   const fetchVerify = useServerFn(verifyAdminAccess);
+  const fetchDataChecks = useServerFn(getDataAccessChecks);
   const [diag, setDiag] = useState<Diag | null>(null);
   const [verify, setVerify] = useState<Verify | null>(null);
+  const [dataChecks, setDataChecks] = useState<DataChecks | null>(null);
   const [loading, setLoading] = useState(true);
   const [verifying, setVerifying] = useState(false);
+  const [probing, setProbing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const d = await fetchDiag();
+      const [d, dc] = await Promise.all([fetchDiag(), fetchDataChecks()]);
       setDiag(d);
+      setDataChecks(dc);
     } catch (e: any) {
       setError(e?.message ?? "Failed to load diagnostics");
     } finally {
       setLoading(false);
     }
-  }, [fetchDiag]);
+  }, [fetchDiag, fetchDataChecks]);
 
   useEffect(() => {
     load();
@@ -48,6 +64,18 @@ function DiagnosticsPage() {
       setVerifying(false);
     }
   }
+
+  async function rerunDataChecks() {
+    setProbing(true);
+    try {
+      setDataChecks(await fetchDataChecks());
+    } catch (e: any) {
+      setError(e?.message ?? "Resource probe failed");
+    } finally {
+      setProbing(false);
+    }
+  }
+
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6 text-emerald-50">
@@ -174,6 +202,79 @@ function DiagnosticsPage() {
           <p className="text-sm text-emerald-200/50">
             Click <span className="text-emerald-200">Run verification</span> to walk through each access check.
           </p>
+        )}
+      </section>
+
+      <section
+        className="rounded-xl border border-emerald-900/30 bg-black/40 p-5"
+        data-testid="data-access-checks"
+      >
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80 flex items-center gap-2">
+            <Database className="h-4 w-4" /> Data access checks
+          </h2>
+          <button
+            onClick={rerunDataChecks}
+            disabled={probing}
+            className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-sm text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
+          >
+            {probing ? "Probing…" : "Re-run probes"}
+          </button>
+        </div>
+        {!dataChecks ? (
+          <p className="text-sm text-emerald-200/50">Loading resource probes…</p>
+        ) : (
+          <ul className="space-y-3">
+            {dataChecks.probes.map((p) => (
+              <li
+                key={p.resource}
+                data-testid={`probe-${p.resource}`}
+                data-pass={p.pass ? "true" : "false"}
+                data-code={p.code}
+                className="rounded-lg border border-emerald-900/30 bg-black/30 p-3 text-sm"
+              >
+                <div className="flex items-center gap-2">
+                  {p.pass ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  ) : (
+                    <XCircle className="h-4 w-4 text-rose-400" />
+                  )}
+                  <code className="font-mono text-emerald-100">{p.resource}</code>
+                  <span
+                    className={`ml-auto rounded px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider ${
+                      p.pass
+                        ? "bg-emerald-500/15 text-emerald-200"
+                        : "bg-rose-500/15 text-rose-200"
+                    }`}
+                  >
+                    {p.code}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-emerald-200/60 break-words">{p.detail}</p>
+                <pre className="mt-2 overflow-x-auto rounded bg-black/50 p-2 text-[11px] font-mono text-emerald-200/80">
+                  {p.sampleQuery}
+                </pre>
+                <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {(["anon", "authenticated", "service_role"] as const).map((role) => {
+                    const privs = p.grants[role] ?? [];
+                    return (
+                      <div
+                        key={role}
+                        className="rounded border border-emerald-900/30 bg-black/40 p-2"
+                      >
+                        <p className="text-[10px] uppercase tracking-wider text-emerald-300/60">
+                          {role}
+                        </p>
+                        <p className="mt-0.5 text-xs font-mono text-emerald-100">
+                          {privs.length ? privs.sort().join(", ") : "—"}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
     </div>

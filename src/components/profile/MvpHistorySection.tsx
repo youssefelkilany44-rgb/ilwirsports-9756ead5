@@ -2,8 +2,9 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { Crown, Shield, Flame, HandHeart, TrendingUp, Users, Loader2 } from "lucide-react";
+import { Crown, Shield, Flame, HandHeart, TrendingUp, Users, Loader2, ShieldAlert } from "lucide-react";
 import { getUserMvpHistory, type MvpCategory } from "@/lib/mvp.functions";
+import { getFriendlyDataError } from "@/lib/data-errors";
 
 const META: Record<MvpCategory, { label: string; icon: any; tone: string }> = {
   mvp: { label: "Session MVP", icon: Crown, tone: "text-gold border-gold/50 bg-gold/10" },
@@ -22,14 +23,17 @@ function fmtDate(iso?: string | null) {
 
 export function MvpHistorySection({ userId }: { userId: string | null | undefined }) {
   const fn = useServerFn(getUserMvpHistory);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch, isRefetching } = useQuery({
     queryKey: ["mvp-history", userId],
     queryFn: () => fn({ data: { user_id: userId as string } }),
     enabled: !!userId,
     staleTime: 60_000,
+    retry: (failureCount, e) =>
+      getFriendlyDataError(e).code === "PERMISSION_DENIED" ? false : failureCount < 2,
   });
 
   const awards = data?.awards ?? [];
+  const friendly = error ? getFriendlyDataError(error) : null;
 
   return (
     <section className="mx-5 mt-6">
@@ -41,6 +45,23 @@ export function MvpHistorySection({ userId }: { userId: string | null | undefine
         {isLoading ? (
           <div className="grid place-items-center py-8 text-mist">
             <Loader2 className="h-4 w-4 animate-spin" />
+          </div>
+        ) : friendly ? (
+          <div
+            role="alert"
+            data-testid="mvp-history-error"
+            data-error-code={friendly.code}
+            className="grid place-items-center gap-2 py-6 text-center"
+          >
+            <ShieldAlert className="h-6 w-6 text-rose-300/70" />
+            <p className="text-sm text-pearl">{friendly.userMessage}</p>
+            <button
+              onClick={() => refetch()}
+              disabled={isRefetching}
+              className="mt-1 rounded-full border border-border bg-onyx px-3 py-1 text-xs text-mist hover:text-pearl disabled:opacity-50"
+            >
+              {isRefetching ? "Retrying…" : "Try again"}
+            </button>
           </div>
         ) : awards.length === 0 ? (
           <div className="grid place-items-center py-6 text-center">

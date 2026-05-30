@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { throwFriendlyDataError } from "@/lib/data-errors";
 
 export const MVP_CATEGORIES = [
   "mvp",
@@ -24,7 +25,7 @@ export const getSessionMvpAwards = createServerFn({ method: "GET" })
       .from("session_mvp_awards")
       .select("id,session_id,user_id,category,reason,created_at,ai_suggested")
       .eq("session_id", data.session_id);
-    if (error) throw error;
+    if (error) throwFriendlyDataError("session_mvp_awards", error);
 
     const userIds = Array.from(new Set((rows ?? []).map((r: any) => r.user_id)));
     let profiles: Record<string, { display_name: string | null; avatar_url: string | null }> = {};
@@ -137,7 +138,7 @@ export const getUserMvpHistory = createServerFn({ method: "GET" })
       .eq("user_id", data.user_id)
       .order("created_at", { ascending: false })
       .limit(data.limit ?? 30);
-    if (error) throw error;
+    if (error) throwFriendlyDataError("session_mvp_awards", error);
 
     const sids = Array.from(new Set((rows ?? []).map((r: any) => r.session_id)));
     let sessions: Record<string, { title: string | null; start_at: string | null }> = {};

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { throwFriendlyDataError } from "@/lib/data-errors";
 
 /**
  * PLAYER SHARE — separate from the host share system.
@@ -213,7 +214,7 @@ export const getCommunityBuilderStats = createServerFn({ method: "POST" })
       .select("shares_count, referrals_count, builder_level")
       .eq("user_id", userId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwFriendlyDataError("community_builder_stats", error);
     return {
       shares: (data?.shares_count as number) ?? 0,
       referrals: (data?.referrals_count as number) ?? 0,
@@ -237,8 +238,8 @@ export const getPlayerShareBreakdown = createServerFn({ method: "POST" })
         .select("share_id, player_shares!inner(mood)")
         .eq("sharer_user_id", userId),
     ]);
-    if (sharesRes.error) throw new Error(sharesRes.error.message);
-    if (refsRes.error) throw new Error(refsRes.error.message);
+    if (sharesRes.error) throwFriendlyDataError("player_shares", sharesRes.error);
+    if (refsRes.error) throwFriendlyDataError("share_referral_joins", refsRes.error);
 
     const byMood: Record<string, { shares: number; referrals: number; xp: number }> = {};
     for (const m of MOODS) byMood[m] = { shares: 0, referrals: 0, xp: 0 };
@@ -291,8 +292,8 @@ export const getShareActivityTimeline = createServerFn({ method: "POST" })
         .order("created_at", { ascending: false })
         .limit(20),
     ]);
-    if (sharesRes.error) throw new Error(sharesRes.error.message);
-    if (refsRes.error) throw new Error(refsRes.error.message);
+    if (sharesRes.error) throwFriendlyDataError("player_shares", sharesRes.error);
+    if (refsRes.error) throwFriendlyDataError("share_referral_joins", refsRes.error);
 
     type Item = {
       kind: "share" | "referral";
@@ -343,7 +344,7 @@ export const getLatestReferralLink = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throwFriendlyDataError("player_shares", error);
     if (!data) return { token: null, sessionId: null, mood: null };
     return {
       token: data.token as string,
