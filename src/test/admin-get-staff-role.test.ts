@@ -20,13 +20,14 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { _types: undefined, server: () => ({}) },
 }));
 
-vi.mock("@tanstack/react-start", () => ({
-  createServerFn: () => ({
-    middleware: () => ({
-      handler: (fn: any) => fn,
-    }),
-  }),
-}));
+vi.mock("@tanstack/react-start", () => {
+  const chain: any = {
+    middleware: () => chain,
+    inputValidator: () => chain,
+    handler: (fn: any) => fn,
+  };
+  return { createServerFn: () => chain };
+});
 
 describe("getStaffRole smoke test", () => {
   it("reads user_roles via admin client without permission errors", async () => {
