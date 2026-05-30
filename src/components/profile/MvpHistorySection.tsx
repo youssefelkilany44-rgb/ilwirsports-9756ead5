@@ -46,7 +46,25 @@ export function MvpHistorySection({ userId }: { userId: string | null | undefine
           <div className="grid place-items-center py-8 text-mist">
             <Loader2 className="h-4 w-4 animate-spin" />
           </div>
-        ) : awards.length === 0 ? (
+        ) : friendly ? (
+          <div
+            role="alert"
+            data-testid="mvp-history-error"
+            data-error-code={friendly.code}
+            className="grid place-items-center gap-2 py-6 text-center"
+          >
+            <ShieldAlert className="h-6 w-6 text-rose-300/70" />
+            <p className="text-sm text-pearl">{friendly.userMessage}</p>
+            <button
+              onClick={() => refetch()}
+              disabled={isRefetching}
+              className="mt-1 rounded-full border border-border bg-onyx px-3 py-1 text-xs text-mist hover:text-pearl disabled:opacity-50"
+            >
+              {isRefetching ? "Retrying…" : "Try again"}
+            </button>
+          </div>
+        ) : null}
+        {!isLoading && !friendly && (
           <div className="grid place-items-center py-6 text-center">
             <Crown className="mb-2 h-6 w-6 text-gold/40" />
             <p className="text-sm text-mist">Your first award is waiting on the pitch.</p>
