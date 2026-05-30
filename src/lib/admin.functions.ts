@@ -51,6 +51,137 @@ export const getStaffRole = createServerFn({ method: "GET" })
     return { roles: staff, isStaff: staff.length > 0 };
   });
 
+// ============ DIAGNOSTICS ============
+
+// Hardcoded admin allow-list (DB user_roles remains source of truth; this list
+// only drives the self-heal + warning in the diagnostics panel).
+const ADMIN_EMAIL_ALLOWLIST = new Set<string>([
+  "youssefelkilany44@gmail.com",
+]);
+
+const ROLE_PERMISSIONS: Record<string, string[]> = {
+  super_admin: ["*"],
+  admin: [
+    "users.read", "users.write", "roles.write", "reports.resolve",
+    "store.write", "orders.write", "payments.approve", "payments.reject",
+    "notifications.broadcast", "campaigns.write", "monitoring.read",
+  ],
+  moderator: ["users.read", "reports.resolve", "monitoring.read"],
+  store_manager: ["store.write", "orders.write"],
+  tournament_manager: ["tournaments.write"],
+  user: [],
+};
+
+function computePermissions(roles: string[]): string[] {
+  const set = new Set<string>();
+  for (const r of roles) for (const p of ROLE_PERMISSIONS[r] ?? []) set.add(p);
+  return Array.from(set).sort();
+}
+
+export const getStaffDiagnostics = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context as any;
+    const { data: userRow } = await supabaseAdmin.auth.admin.getUserById(userId);
+    const email = userRow?.user?.email ?? null;
+    const provider =
+      (userRow?.user?.app_metadata?.provider as string | undefined) ?? "email";
+    let roles = await getRoles(null, userId);
+    const allowlisted = email ? ADMIN_EMAIL_ALLOWLIST.has(email.toLowerCase()) : false;
+    let isAdmin = roles.includes("admin") || roles.includes("super_admin");
+    const mismatch = allowlisted && !isAdmin;
+
+    // Self-heal: if email is allow-listed but no admin row, insert one and re-read.
+    if (mismatch && email) {
+      await supabaseAdmin
+        .from("user_roles")
+        .insert({ user_id: userId, role: "admin" } as any)
+        .then(() => null, () => null);
+      await supabaseAdmin
+        .from("client_errors")
+        .insert({
+          user_id: userId,
+          source: "admin-role-resolver",
+          message: `Allow-listed admin email '${email}' had no admin role; auto-granted.`,
+          dedupe_key: `admin-role-mismatch::${userId}`,
+        } as any)
+        .then(() => null, () => null);
+      roles = await getRoles(null, userId);
+      isAdmin = roles.includes("admin") || roles.includes("super_admin");
+    }
+
+    const isStaff = roles.some((r) => (STAFF_ROLES as readonly string[]).includes(r));
+    const permissions = computePermissions(roles);
+
+    return {
+      userId,
+      email,
+      authProvider: provider,
+      roles,
+      primaryRole: roles[0] ?? "user",
+      permissions,
+      isAdmin,
+      isStaff,
+      allowlisted,
+      mismatch: allowlisted && !isAdmin,
+      lastSyncAt: new Date().toISOString(),
+    };
+  });
+
+export const verifyAdminAccess = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context as any;
+    const steps: { name: string; pass: boolean; detail: string }[] = [];
+
+    const { data: userRow, error: userErr } = await supabaseAdmin.auth.admin.getUserById(userId);
+    steps.push({
+      name: "Authenticated user found",
+      pass: !!userRow?.user && !userErr,
+      detail: userErr?.message ?? userRow?.user?.email ?? "unknown",
+    });
+
+    const { data: roleRows, error: roleErr } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId);
+    steps.push({
+      name: "user_roles record exists",
+      pass: !roleErr && (roleRows?.length ?? 0) > 0,
+      detail: roleErr?.message ?? `${roleRows?.length ?? 0} role(s): ${(roleRows ?? []).map((r: any) => r.role).join(", ")}`,
+    });
+
+    const roles = (roleRows ?? []).map((r: any) => r.role);
+    const perms = computePermissions(roles);
+    steps.push({
+      name: "Permissions resolved",
+      pass: perms.length > 0,
+      detail: perms.length ? `${perms.length} permission(s)` : "no permissions",
+    });
+
+    const email = userRow?.user?.email?.toLowerCase() ?? "";
+    const allowlisted = ADMIN_EMAIL_ALLOWLIST.has(email);
+    const isAdmin = roles.includes("admin") || roles.includes("super_admin");
+    steps.push({
+      name: "Effective admin status",
+      pass: isAdmin,
+      detail: isAdmin ? "admin" : "non-admin",
+    });
+
+    if (allowlisted) {
+      steps.push({
+        name: "Allow-list match",
+        pass: isAdmin,
+        detail: isAdmin
+          ? "matches DB admin role"
+          : "WARNING: email is allow-listed but DB role is not admin",
+      });
+    }
+
+    return { allPassed: steps.every((s) => s.pass), steps };
+  });
+
+
 // ============ MANUAL PAYMENTS (existing) ============
 
 export const listPendingManualPayments = createServerFn({ method: "GET" })
