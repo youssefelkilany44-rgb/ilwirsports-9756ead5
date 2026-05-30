@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Activity, AlertTriangle, ChevronLeft, Download, ArrowUpDown } from "lucide-react";
-import { listMonitoring, listRecentFailures, cancelCampaign } from "@/lib/campaigns.functions";
+import { listMonitoring, listRecentFailures, cancelCampaign, logMonitoringExport } from "@/lib/campaigns.functions";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/notifications/monitoring")({
