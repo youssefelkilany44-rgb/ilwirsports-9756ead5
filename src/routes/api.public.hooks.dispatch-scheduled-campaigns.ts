@@ -10,8 +10,20 @@ import { fcmConfigStatus } from "@/lib/fcm.server";
  * route just keeps the cron job tiny + idempotent.
  */
 export const Route = createFileRoute("/api/public/hooks/dispatch-scheduled-campaigns")({
-  server: { handlers: { POST: handler, GET: handler } },
+  server: { handlers: { POST: guarded, GET: guarded } },
 });
+
+async function guarded({ request }: { request: Request }) {
+  const apiKey = request.headers.get("apikey");
+  const expected =
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    "";
+  if (!expected || apiKey !== expected) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+  return handler({ request });
+}
 
 async function handler({ request }: { request: Request }) {
   const status = fcmConfigStatus();
