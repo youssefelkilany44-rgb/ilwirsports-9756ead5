@@ -2,8 +2,9 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { Crown, Shield, Flame, HandHeart, TrendingUp, Users, Loader2 } from "lucide-react";
+import { Crown, Shield, Flame, HandHeart, TrendingUp, Users, Loader2, ShieldAlert } from "lucide-react";
 import { getUserMvpHistory, type MvpCategory } from "@/lib/mvp.functions";
+import { getFriendlyDataError } from "@/lib/data-errors";
 
 const META: Record<MvpCategory, { label: string; icon: any; tone: string }> = {
   mvp: { label: "Session MVP", icon: Crown, tone: "text-gold border-gold/50 bg-gold/10" },
