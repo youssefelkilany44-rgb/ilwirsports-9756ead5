@@ -5,13 +5,13 @@
  * helper so the redirect target is consistent (always /admin/login —
  * never the user-facing /login) and tracing is uniform.
  *
- * The parent /admin route additionally verifies staff role. Child routes
- * only need to assert a session exists; the parent's beforeLoad runs
- * first during nested matching and handles role enforcement.
+ * On a successful (session-present) pass we call
+ * `notifyNavigationSuccess()` so the redirect-hop counter in the tracer
+ * resets and future redirects start from zero.
  */
 import { redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { traceRedirect } from "@/lib/redirect-trace";
+import { notifyNavigationSuccess, traceRedirect } from "@/lib/redirect-trace";
 
 export async function requireAdminSession(source: string, pathname?: string) {
   const { data } = await supabase.auth.getSession();
@@ -19,4 +19,5 @@ export async function requireAdminSession(source: string, pathname?: string) {
     traceRedirect(source, "/admin/login", { pathname, reason: "no-session" });
     throw redirect({ to: "/admin/login" as never });
   }
+  notifyNavigationSuccess();
 }

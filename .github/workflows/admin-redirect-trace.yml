@@ -1,0 +1,78 @@
+name: Admin Redirect Trace E2E
+
+# Runs the Playwright admin redirect-chain + hardening + role specs with
+# DEBUG_AUTH_REDIRECTS=1 so every traced redirect is captured in stdout
+# and the audit ring buffer is exported on failure. Logs, the Playwright
+# report, and test-results (including auth-redirect-log.json
+# attachments) are uploaded as workflow artifacts.
+
+on:
+  pull_request:
+    paths:
+      - "src/routes/admin*.tsx"
+      - "src/routes/__root.tsx"
+      - "src/lib/admin-guard.ts"
+      - "src/lib/redirect-trace.ts"
+      - "e2e/admin-*.spec.ts"
+      - "e2e/_helpers/**"
+      - "playwright.config.ts"
+      - ".github/workflows/admin-redirect-trace.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  admin-redirect-trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEBUG_AUTH_REDIRECTS: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium
+      - name: Start dev server (DEBUG_AUTH_REDIRECTS=1)
+        run: |
+          DEBUG_AUTH_REDIRECTS=1 bun run dev > /tmp/dev.log 2>&1 &
+          echo $! > /tmp/dev.pid
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/admin/login > /dev/null && break || sleep 2
+          done
+      - name: Run admin redirect Playwright suites (tracing on)
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
+          DEBUG_AUTH_REDIRECTS: "1"
+          ADMIN_E2E_EMAIL: ${{ secrets.ADMIN_E2E_EMAIL }}
+          ADMIN_E2E_PASSWORD: ${{ secrets.ADMIN_E2E_PASSWORD }}
+          NON_STAFF_E2E_EMAIL: ${{ secrets.NON_STAFF_E2E_EMAIL }}
+          NON_STAFF_E2E_PASSWORD: ${{ secrets.NON_STAFF_E2E_PASSWORD }}
+        run: |
+          bunx playwright test \
+            e2e/admin-redirect-chain.spec.ts \
+            e2e/admin-auth-hardening.spec.ts \
+            e2e/admin-auth-roles.spec.ts \
+            e2e/admin-authenticated-access.spec.ts \
+            --project=chromium \
+            --reporter=list,github 2>&1 | tee /tmp/playwright.log
+      - name: Stop dev server
+        if: always()
+        run: kill $(cat /tmp/dev.pid) || true
+      - name: Upload redirect trace logs
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: admin-redirect-trace-logs
+          path: |
+            /tmp/dev.log
+            /tmp/playwright.log
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
