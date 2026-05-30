@@ -114,6 +114,7 @@ function MonitoringPage() {
   const monFn = useServerFn(listMonitoring);
   const failsFn = useServerFn(listRecentFailures);
   const cancelFn = useServerFn(cancelCampaign);
+  const logExportFn = useServerFn(logMonitoringExport);
 
   const { data, refetch } = useQuery({
     queryKey: ["mon-list"],
