@@ -46,7 +46,12 @@ import {
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
   beforeLoad: async ({ location }) => {
-    if (typeof window === "undefined") return;
+    // NOTE: do NOT skip SSR here. Skipping SSR meant unauthenticated
+    // visitors received the admin shell HTML on first load and only got
+    // redirected after client hydration — which Playwright timed out
+    // waiting on, leaving page.url() at /admin. Run the guard on both
+    // server and client so the redirect happens before any HTML ships.
+
 
     // Admin auth surfaces must never be guarded — they ARE how a user signs in.
     // Guarding them here would cause a redirect loop (/admin/login → /admin/login).
