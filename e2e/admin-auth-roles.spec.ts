@@ -128,7 +128,8 @@ test.describe("admin role coverage — wrong role", () => {
       await page.getByPlaceholder(/email/i).fill(NON_STAFF_EMAIL!);
       await page.getByPlaceholder(/password/i).fill(NON_STAFF_PASSWORD!);
       await page.getByRole("button", { name: /sign in|log in/i }).click();
-      await page.waitForURL((u) => !/\/login(\?|$)/.test(u.pathname), {
+      // Pathname-only equality — must NOT treat /admin/login as /login.
+      await page.waitForURL((u) => u.pathname !== "/login", {
         timeout: 15_000,
       });
 
