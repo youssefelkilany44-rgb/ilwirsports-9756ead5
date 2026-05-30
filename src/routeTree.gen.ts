@@ -116,6 +116,7 @@ import { Route as AdminForgotPasswordRouteImport } from './routes/admin.forgot-p
 import { Route as AdminFeaturesRouteImport } from './routes/admin.features'
 import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
 import { Route as AdminEmailHealthRouteImport } from './routes/admin.email-health'
+import { Route as AdminDiagnosticsRouteImport } from './routes/admin.diagnostics'
 import { Route as AdminControlCenterRouteImport } from './routes/admin.control-center'
 import { Route as AdminBrandingRouteImport } from './routes/admin.branding'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin.announcements'
@@ -742,6 +743,11 @@ const AdminEmailHealthRoute = AdminEmailHealthRouteImport.update({
   path: '/email-health',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminDiagnosticsRoute = AdminDiagnosticsRouteImport.update({
+  id: '/diagnostics',
+  path: '/diagnostics',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminControlCenterRoute = AdminControlCenterRouteImport.update({
   id: '/control-center',
   path: '/control-center',
@@ -1238,6 +1244,7 @@ export interface FileRoutesByFullPath {
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/control-center': typeof AdminControlCenterRoute
+  '/admin/diagnostics': typeof AdminDiagnosticsRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
@@ -1426,6 +1433,7 @@ export interface FileRoutesByTo {
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/control-center': typeof AdminControlCenterRoute
+  '/admin/diagnostics': typeof AdminDiagnosticsRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
@@ -1618,6 +1626,7 @@ export interface FileRoutesById {
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/control-center': typeof AdminControlCenterRoute
+  '/admin/diagnostics': typeof AdminDiagnosticsRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
@@ -1812,6 +1821,7 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/branding'
     | '/admin/control-center'
+    | '/admin/diagnostics'
     | '/admin/email-health'
     | '/admin/errors'
     | '/admin/features'
@@ -2000,6 +2010,7 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/branding'
     | '/admin/control-center'
+    | '/admin/diagnostics'
     | '/admin/email-health'
     | '/admin/errors'
     | '/admin/features'
@@ -2191,6 +2202,7 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/branding'
     | '/admin/control-center'
+    | '/admin/diagnostics'
     | '/admin/email-health'
     | '/admin/errors'
     | '/admin/features'
@@ -3182,6 +3194,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminEmailHealthRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/diagnostics': {
+      id: '/admin/diagnostics'
+      path: '/diagnostics'
+      fullPath: '/admin/diagnostics'
+      preLoaderRoute: typeof AdminDiagnosticsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/control-center': {
       id: '/admin/control-center'
       path: '/control-center'
@@ -3872,6 +3891,7 @@ interface AdminRouteChildren {
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
   AdminBrandingRoute: typeof AdminBrandingRoute
   AdminControlCenterRoute: typeof AdminControlCenterRoute
+  AdminDiagnosticsRoute: typeof AdminDiagnosticsRoute
   AdminEmailHealthRoute: typeof AdminEmailHealthRoute
   AdminErrorsRoute: typeof AdminErrorsRoute
   AdminFeaturesRoute: typeof AdminFeaturesRoute
@@ -3910,6 +3930,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
   AdminBrandingRoute: AdminBrandingRoute,
   AdminControlCenterRoute: AdminControlCenterRoute,
+  AdminDiagnosticsRoute: AdminDiagnosticsRoute,
   AdminEmailHealthRoute: AdminEmailHealthRoute,
   AdminErrorsRoute: AdminErrorsRoute,
   AdminFeaturesRoute: AdminFeaturesRoute,

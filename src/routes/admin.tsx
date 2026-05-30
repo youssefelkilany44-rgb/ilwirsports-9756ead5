@@ -99,6 +99,7 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/import-verify", label: "Import Verify", icon: LineChart },
       { to: "/admin/import-audit", label: "Import Audit", icon: Receipt },
       { to: "/admin/permissions-test", label: "Permissions Test", icon: ShieldCheck },
+      { to: "/admin/diagnostics", label: "Admin Diagnostics", icon: ShieldCheck },
       { to: "/admin/errors", label: "Client Errors", icon: Bell },
       { to: "/admin/email-health", label: "Email Health", icon: Bell },
       { to: "/admin/reports", label: "Reports", icon: Flag },
