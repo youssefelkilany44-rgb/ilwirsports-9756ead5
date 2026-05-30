@@ -17,10 +17,14 @@ import * as React from "react";
 import { render } from "@react-email/components";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { TEMPLATES } from "@/lib/email-templates/registry";
+import { MAIL_DOMAIN, assertRouting, fromAddressFor, categoryFor } from "@/lib/email/router";
 
 const SITE_NAME = "ILWIR";
-const SENDER_DOMAIN = "notify.ilwirsports.app";
-const FROM_DOMAIN = "notify.ilwirsports.app";
+// Dual-domain architecture: transactional/app mail is locked to mail.ilwirsports.app.
+// Auth mail is routed through Resend/Supabase Auth SMTP on auth.ilwirsports.app
+// (NEVER through this dispatcher — see src/lib/email/router.ts).
+const SENDER_DOMAIN = MAIL_DOMAIN;
+const FROM_DOMAIN = MAIL_DOMAIN;
 
 function generateToken(): string {
   const bytes = new Uint8Array(32);
@@ -55,6 +59,14 @@ export async function sendTransactionalEmailServer(
   if (!template) {
     return { sent: false, reason: `unknown_template:${args.templateName}` };
   }
+  // Routing guard — refuse to send any auth-category template through the
+  // transactional dispatcher. Throws EmailRoutingError if violated.
+  assertRouting({
+    templateName: args.templateName,
+    fromAddress: fromAddressFor(categoryFor(args.templateName)),
+    provider: "lovable",
+  });
+
   const recipient = (template.to || args.recipientEmail)?.trim();
   if (!recipient) return { sent: false, reason: "missing_recipient" };
 
