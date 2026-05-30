@@ -1,0 +1,168 @@
+#!/usr/bin/env node
+/**
+ * Audits public-schema tables for two failure modes that break the app:
+ *   1. RLS enabled with zero policies.
+ *   2. Missing effective Data API grants for authenticated / service_role.
+ *
+ * Requires managed DB env vars (PGHOST/PGUSER/PGDATABASE/etc.) or a DATABASE_URL.
+ * Outputs JSON/CSV/HTML into the chosen directory and exits non-zero when
+ * findings exist unless --no-fail is passed.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+
+const args = new Set(process.argv.slice(2));
+const failOnFindings = !args.has("--no-fail");
+const outDir = process.argv.find((arg) => arg.startsWith("--out="))?.slice(6) ?? "db-audit-results";
+const jsonName = process.argv.find((arg) => arg.startsWith("--json="))?.slice(7) ?? "db-rls-grants-audit.json";
+const csvName = process.argv.find((arg) => arg.startsWith("--csv="))?.slice(6) ?? "db-rls-grants-audit.csv";
+const htmlName = process.argv.find((arg) => arg.startsWith("--html="))?.slice(7) ?? "db-rls-grants-audit.html";
+
+const requiredGrants = [
+  ["authenticated", "SELECT"],
+  ["authenticated", "INSERT"],
+  ["authenticated", "UPDATE"],
+  ["authenticated", "DELETE"],
+  ["service_role", "SELECT"],
+  ["service_role", "INSERT"],
+  ["service_role", "UPDATE"],
+  ["service_role", "DELETE"],
+];
+
+const sql = String.raw`
+with public_tables as (
+  select c.oid, n.nspname as schema_name, c.relname as table_name,
+         c.relrowsecurity as rls_enabled, pg_get_userbyid(c.relowner) as owner
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public'
+    and c.relkind in ('r','p')
+), policy_counts as (
+  select polrelid as oid, count(*)::int as policy_count
+  from pg_policy
+  group by polrelid
+), checks as (
+  select
+    t.schema_name,
+    t.table_name,
+    t.owner,
+    t.rls_enabled,
+    coalesce(p.policy_count, 0) as policy_count,
+    has_table_privilege('authenticated', t.oid, 'SELECT') as authenticated_select,
+    has_table_privilege('authenticated', t.oid, 'INSERT') as authenticated_insert,
+    has_table_privilege('authenticated', t.oid, 'UPDATE') as authenticated_update,
+    has_table_privilege('authenticated', t.oid, 'DELETE') as authenticated_delete,
+    has_table_privilege('service_role', t.oid, 'SELECT') as service_role_select,
+    has_table_privilege('service_role', t.oid, 'INSERT') as service_role_insert,
+    has_table_privilege('service_role', t.oid, 'UPDATE') as service_role_update,
+    has_table_privilege('service_role', t.oid, 'DELETE') as service_role_delete
+  from public_tables t
+  left join policy_counts p on p.oid = t.oid
+), final as (
+  select *,
+    array_remove(array[
+      case when rls_enabled and policy_count = 0 then 'RLS_ENABLED_ZERO_POLICIES' end,
+      case when not authenticated_select then 'MISSING_authenticated_SELECT' end,
+      case when not authenticated_insert then 'MISSING_authenticated_INSERT' end,
+      case when not authenticated_update then 'MISSING_authenticated_UPDATE' end,
+      case when not authenticated_delete then 'MISSING_authenticated_DELETE' end,
+      case when not service_role_select then 'MISSING_service_role_SELECT' end,
+      case when not service_role_insert then 'MISSING_service_role_INSERT' end,
+      case when not service_role_update then 'MISSING_service_role_UPDATE' end,
+      case when not service_role_delete then 'MISSING_service_role_DELETE' end
+    ], null) as findings
+  from checks
+)
+select coalesce(jsonb_agg(to_jsonb(final) order by table_name), '[]'::jsonb)::text
+from final
+where cardinality(findings) > 0;
+`;
+
+function runPsql(query) {
+  if (!process.env.PGHOST && !process.env.DATABASE_URL) {
+    console.error("Missing database connection env. Set PGHOST/PGUSER/PGDATABASE or DATABASE_URL.");
+    process.exit(2);
+  }
+  const result = spawnSync("psql", ["-X", "-Atq", "-v", "ON_ERROR_STOP=1", "-c", query], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  if (result.status !== 0) {
+    console.error(result.stderr || result.stdout);
+    process.exit(result.status ?? 2);
+  }
+  return result.stdout.trim() || "[]";
+}
+
+function csvEscape(value) {
+  const s = Array.isArray(value) ? value.join(";") : String(value ?? "");
+  return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+}
+
+function htmlEscape(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+const generatedAt = new Date().toISOString();
+const tables = JSON.parse(runPsql(sql));
+const zeroPolicy = tables.filter((t) => t.findings?.includes("RLS_ENABLED_ZERO_POLICIES"));
+const missingGrants = tables.filter((t) => t.findings?.some((f) => f.startsWith("MISSING_")));
+const summary = {
+  generatedAt,
+  totalFindings: tables.length,
+  rlsEnabledZeroPolicies: zeroPolicy.length,
+  missingExpectedGrants: missingGrants.length,
+  requiredGrants,
+  tables,
+};
+
+mkdirSync(outDir, { recursive: true });
+writeFileSync(join(outDir, jsonName), `${JSON.stringify(summary, null, 2)}\n`);
+
+const csvFields = [
+  "schema_name", "table_name", "owner", "rls_enabled", "policy_count", "findings",
+  "authenticated_select", "authenticated_insert", "authenticated_update", "authenticated_delete",
+  "service_role_select", "service_role_insert", "service_role_update", "service_role_delete",
+];
+writeFileSync(
+  join(outDir, csvName),
+  `${csvFields.join(",")}\n${tables.map((row) => csvFields.map((f) => csvEscape(row[f])).join(",")).join("\n")}\n`,
+);
+
+const rows = tables.map((t) => `<tr>
+<td><code>${htmlEscape(t.schema_name)}.${htmlEscape(t.table_name)}</code></td>
+<td>${htmlEscape(t.owner)}</td>
+<td>${htmlEscape(t.rls_enabled)}</td>
+<td>${htmlEscape(t.policy_count)}</td>
+<td><code>${htmlEscape((t.findings ?? []).join(", "))}</code></td>
+</tr>`).join("\n");
+writeFileSync(join(outDir, htmlName), `<!doctype html>
+<html><head><meta charset="utf-8"><title>Database RLS & Grants Audit</title>
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:32px;color:#172033;background:#f7f8fb}h1{margin-bottom:0}.summary{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0}.card{background:white;border:1px solid #dfe3ea;border-radius:8px;padding:16px 20px;min-width:180px}.n{font-size:32px;font-weight:800}table{border-collapse:collapse;width:100%;background:white;border:1px solid #dfe3ea}th,td{text-align:left;border-bottom:1px solid #e8ebf0;padding:10px;vertical-align:top}th{background:#eef2f7}code{white-space:normal;color:#8a1f11}.ok{color:#176b39}.bad{color:#8a1f11}
+</style></head><body>
+<h1>Database RLS & Data API Grants Audit</h1>
+<p>Generated ${htmlEscape(generatedAt)}</p>
+<div class="summary">
+  <div class="card"><div class="n ${tables.length ? "bad" : "ok"}">${tables.length}</div><div>tables with findings</div></div>
+  <div class="card"><div class="n ${zeroPolicy.length ? "bad" : "ok"}">${zeroPolicy.length}</div><div>RLS enabled, zero policies</div></div>
+  <div class="card"><div class="n ${missingGrants.length ? "bad" : "ok"}">${missingGrants.length}</div><div>missing expected grants</div></div>
+</div>
+${tables.length ? `<table><thead><tr><th>Table</th><th>Owner</th><th>RLS</th><th>Policies</th><th>Findings</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="ok">No findings.</p>'}
+</body></html>\n`);
+
+console.log(`Database RLS/grants audit: ${tables.length} table(s) with findings (${zeroPolicy.length} zero-policy, ${missingGrants.length} missing grants).`);
+console.log(`Reports written to ${outDir}/`);
+
+if (process.env.GITHUB_ACTIONS === "true") {
+  for (const t of tables) {
+    console.log(`::error file=${join(outDir, htmlName)},line=1::${t.schema_name}.${t.table_name}: ${(t.findings ?? []).join(", ")}`);
+  }
+}
+
+if (failOnFindings && tables.length > 0) process.exit(1);

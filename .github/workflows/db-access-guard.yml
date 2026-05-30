@@ -1,0 +1,45 @@
+name: Database Access Guard
+
+# Fails fast when a public table has RLS enabled with zero policies or when
+# expected Data API grants for authenticated/service_role are missing.
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "scripts/audit-db-rls-grants.mjs"
+      - ".github/workflows/db-access-guard.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  db-access-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      PGHOST: ${{ secrets.PGHOST }}
+      PGPORT: ${{ secrets.PGPORT }}
+      PGDATABASE: ${{ secrets.PGDATABASE }}
+      PGUSER: ${{ secrets.PGUSER }}
+      PGPASSWORD: ${{ secrets.PGPASSWORD }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Audit RLS policies and Data API grants
+        run: node scripts/audit-db-rls-grants.mjs --out=db-audit-results
+      - name: Upload database access audit report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: db-access-guard-report
+          path: db-audit-results/
+          if-no-files-found: ignore
+          retention-days: 14
