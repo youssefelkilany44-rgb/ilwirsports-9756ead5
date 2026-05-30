@@ -213,27 +213,66 @@ function RootComponent() {
   const themeMode = useThemePrefsStore((s) => s.mode);
   useEffect(() => { applyThemeMode(themeMode); }, [themeMode]);
 
-  // Stability policy: there is intentionally NO service worker registered.
-  // Static assets (icons, images, fonts) are cached by the browser HTTP cache
-  // via standard Cache-Control headers — no SW layer needed for that. We
-  // explicitly avoid SW caching of routes / Supabase / auth responses while
-  // the boot+auth flow is stabilized. The block below unregisters any legacy
-  // SW from older PWA installs so returning users get the live build. If a
-  // static-assets-only SW is desired later, wire it via vite-plugin-pwa with
-  // an injectManifest strategy and an allow-list limited to /assets/* and
-  // /icons/*.
+  // Stability policy: the ONLY service worker we keep registered is the
+  // Firebase Cloud Messaging worker (`/firebase-messaging-sw.js`). Any other
+  // legacy PWA service workers are unregistered on every boot so returning
+  // users get the live build. Caches are pruned to anything other than the
+  // ones FCM/Workbox might lazily create for the messaging worker itself.
   useEffect(() => {
     if (typeof window === "undefined") return;
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.getRegistrations()
-        .then((regs) => Promise.all(regs.map((reg) => reg.unregister())))
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) =>
+          Promise.all(
+            regs
+              .filter((reg) => {
+                const url = reg.active?.scriptURL || reg.installing?.scriptURL || "";
+                return !url.includes("firebase-messaging-sw");
+              })
+              .map((reg) => reg.unregister()),
+          ),
+        )
         .catch(() => {});
     }
     if ("caches" in window) {
-      caches.keys()
-        .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((k) => !k.startsWith("firebase-messaging"))
+              .map((key) => caches.delete(key)),
+          ),
+        )
         .catch(() => {});
     }
+  }, []);
+
+  // Boot Firebase Cloud Messaging — registers SW + refreshes the device
+  // token for the current user. Silent no-op when the user hasn't granted
+  // permission yet; the actual permission prompt lives in settings.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let cancelled = false;
+    import("@/lib/fcm").then((m) => {
+      if (cancelled) return;
+      m.bootFcmAfterAuth().catch(() => {});
+    });
+    let unsub: (() => void) | null = null;
+    import("@/integrations/supabase/client").then(({ supabase }) => {
+      if (cancelled) return;
+      const { data } = supabase.auth.onAuthStateChange((event) => {
+        if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+          import("@/lib/fcm").then((m) => m.bootFcmAfterAuth().catch(() => {}));
+        }
+      });
+      unsub = () => data.subscription.unsubscribe();
+    });
+    return () => {
+      cancelled = true;
+      if (unsub) unsub();
+    };
   }, []);
 
   // Listen for PWA install signals so future browser opens can offer the

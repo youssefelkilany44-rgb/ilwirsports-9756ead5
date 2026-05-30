@@ -28,6 +28,7 @@ import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
 import { useI18n } from "@/lib/i18n";
 import { track } from "@/lib/analytics";
 import { toast } from "sonner";
+import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
 
 export const Route = createFileRoute("/settings/notifications")({
   beforeLoad: async () => {
@@ -321,6 +322,9 @@ function NotificationsSettingsPage() {
       </header>
 
       <main className="relative z-10 px-5 space-y-4">
+        <div className="mt-4">
+          <PushSubscribeCard />
+        </div>
         {/* Minimal-mode banner */}
         <AnimatePresence>
           {minimal && (

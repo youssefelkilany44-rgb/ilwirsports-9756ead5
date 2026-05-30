@@ -1,14 +1,42 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Bell, Loader2, Send, Calendar } from "lucide-react";
+import { Bell, Loader2, Send, Calendar, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getFcmStatus } from "@/lib/fcm.functions";
 
 export const Route = createFileRoute("/admin/notifications")({
   head: () => ({ meta: [{ title: "Push Notifications · ILWIR Admin" }] }),
   component: NotificationsPage,
 });
+
+function FcmStatusBanner() {
+  const fetchStatus = useServerFn(getFcmStatus);
+  const { data } = useQuery({ queryKey: ["fcm-status"], queryFn: () => fetchStatus() });
+  if (!data) return null;
+  const missing = Object.entries(data).filter(([, v]) => !v).map(([k]) => k);
+  if (missing.length === 0) {
+    return (
+      <div className="flex items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/5 p-4 text-sm text-emerald-100">
+        <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+        Firebase Cloud Messaging is fully configured. Queued campaigns dispatch within ~1 min.
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-start gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4 text-sm text-amber-100">
+      <AlertTriangle className="h-4 w-4 mt-0.5 text-amber-300" />
+      <div>
+        <p className="font-semibold">Firebase configuration incomplete — campaigns will queue but not dispatch.</p>
+        <p className="mt-1 text-xs text-amber-200/80">Missing: {missing.join(", ")}</p>
+      </div>
+    </div>
+  );
+}
+
 
 type Campaign = {
   id: string;
@@ -101,10 +129,8 @@ function NotificationsPage() {
         </div>
       </header>
 
-      <div className="rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4 text-sm text-amber-100">
-        Push dispatch requires VAPID keys to be configured as project secrets. The compose form
-        below queues campaigns; the dispatcher will fire once VAPID is set up.
-      </div>
+      <FcmStatusBanner />
+
 
       <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-[#04100c] p-6">
         <h2 className="font-display text-lg font-bold text-emerald-50">Compose</h2>
