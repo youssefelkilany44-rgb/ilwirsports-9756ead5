@@ -15,6 +15,7 @@
     "audit:db-access": "node scripts/audit-db-rls-grants.mjs",
     "verify:data-access": "node scripts/verify-user-admin-data-access.mjs",
     "provision:e2e-accounts": "node scripts/provision-e2e-accounts.mjs",
+    "e2e:provision-and-verify": "node scripts/provision-and-verify.mjs",
     "gen:repo-info": "bash scripts/regen-repo-info.sh",
     "verify:repo-info": "bash scripts/verify-repo-info.sh",
     "pretypecheck": "bash scripts/regen-repo-info.sh || true && bash scripts/verify-repo-info.sh",
