@@ -2968,7 +2968,7 @@ export type Database = {
           clicked_count: number
           created_at: string
           created_by: string | null
-          deep_link_target: string | null
+          deep_link_target: Json | null
           delivered_count: number
           error: string | null
           failed_count: number
@@ -2992,7 +2992,7 @@ export type Database = {
           clicked_count?: number
           created_at?: string
           created_by?: string | null
-          deep_link_target?: string | null
+          deep_link_target?: Json | null
           delivered_count?: number
           error?: string | null
           failed_count?: number
@@ -3016,7 +3016,7 @@ export type Database = {
           clicked_count?: number
           created_at?: string
           created_by?: string | null
-          deep_link_target?: string | null
+          deep_link_target?: Json | null
           delivered_count?: number
           error?: string | null
           failed_count?: number
