@@ -3,9 +3,10 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 /**
- * Lightweight tracking endpoint pinged by the FCM service worker when a
- * notification is opened or clicked. We just bump the relevant counter on
- * the campaign row — no per-user PII is recorded here.
+ * Tracking endpoint pinged by the FCM service worker when a notification is
+ * shown ("delivered" — for foreground sync only), opened, or clicked. Bumps
+ * the per-campaign counter and stamps the per-user notification_history row
+ * when a `notificationId` is supplied.
  */
 export const Route = createFileRoute("/api/public/push-track")({
   server: {
@@ -19,26 +20,44 @@ export const Route = createFileRoute("/api/public/push-track")({
         }
         const parsed = z
           .object({
-            campaignId: z.string().uuid(),
+            campaignId: z.string().uuid().optional(),
+            notificationId: z.string().uuid().optional(),
             type: z.enum(["opened", "clicked"]),
           })
           .safeParse(body);
         if (!parsed.success) return new Response("Bad request", { status: 400 });
+        const { campaignId, notificationId, type } = parsed.data;
 
-        const col = parsed.data.type === "clicked" ? "clicked_count" : "opened_count";
-        // Best-effort increment via raw SQL through RPC fallback: use a direct
-        // update with raw SQL via the REST API.
-        const { data: row } = await supabaseAdmin
-          .from("push_campaigns")
-          .select(`id,${col}`)
-          .eq("id", parsed.data.campaignId)
-          .maybeSingle();
-        if (!row) return Response.json({ ok: true });
-        const current = ((row as unknown as Record<string, number>)[col] as number) ?? 0;
-        await supabaseAdmin
-          .from("push_campaigns")
-          .update({ [col]: current + 1 } as never)
-          .eq("id", parsed.data.campaignId);
+        // Per-user history stamp
+        if (notificationId) {
+          const stamp = new Date().toISOString();
+          await supabaseAdmin
+            .from("notification_history")
+            .update(
+              type === "clicked"
+                ? ({ clicked_at: stamp, opened_at: stamp } as never)
+                : ({ opened_at: stamp } as never),
+            )
+            .eq("id", notificationId);
+        }
+
+        // Per-campaign aggregate counter
+        if (campaignId) {
+          const col = type === "clicked" ? "clicked_count" : "opened_count";
+          const { data: row } = await supabaseAdmin
+            .from("push_campaigns")
+            .select(`id,${col}`)
+            .eq("id", campaignId)
+            .maybeSingle();
+          if (row) {
+            const current = ((row as unknown as Record<string, number>)[col] as number) ?? 0;
+            await supabaseAdmin
+              .from("push_campaigns")
+              .update({ [col]: current + 1 } as never)
+              .eq("id", campaignId);
+          }
+        }
+
         return Response.json({ ok: true });
       },
     },

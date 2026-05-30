@@ -4,27 +4,35 @@ import { sendFcmMessage, fcmConfigStatus } from "@/lib/fcm.server";
 
 /**
  * Cron-callable endpoint that drains queued/scheduled push_campaigns and
- * dispatches them via Firebase Cloud Messaging. Designed to be called by
- * pg_cron once per minute. No authentication is required because the route
- * is public-by-design (under /api/public) and only acts on rows the admin
- * UI inserts.
+ * dispatches them via Firebase Cloud Messaging.
+ *
+ * Per-user filtering honors `profiles_private.notif_<category>` and
+ * `notif_minimal_mode`. Each successful delivery is recorded in
+ * `notification_history` for the user's notifications feed.
  */
 export const Route = createFileRoute("/api/public/push-dispatch")({
-  server: {
-    handlers: {
-      POST: handler,
-      GET: handler,
-    },
-  },
+  server: { handlers: { POST: handler, GET: handler } },
 });
 
 type AudienceShape = {
-  type?: "all" | "role" | "city" | "club" | "session" | "admins" | "members";
+  type?:
+    | "all"
+    | "role"
+    | "city"
+    | "club"
+    | "session"
+    | "admins"
+    | "members"
+    | "topic";
   role?: string;
   city?: string;
   club_id?: string;
   session_id?: string;
+  topic?: string;
 };
+
+// Categories that should still deliver in minimal-mode.
+const CRITICAL_CATEGORIES = new Set(["messages", "mentions", "sessions"]);
 
 async function handler() {
   const status = fcmConfigStatus();
@@ -38,7 +46,9 @@ async function handler() {
   const nowIso = new Date().toISOString();
   const { data: due, error: dueErr } = await supabaseAdmin
     .from("push_campaigns")
-    .select("id,title,body,url,icon_url,image_url,audience,scheduled_at,status")
+    .select(
+      "id,title,body,url,icon_url,image_url,audience,scheduled_at,status,category",
+    )
     .in("status", ["queued", "scheduled"])
     .or(`scheduled_at.is.null,scheduled_at.lte.${nowIso}`)
     .order("created_at", { ascending: true })
@@ -47,7 +57,7 @@ async function handler() {
   if (dueErr) return Response.json({ ok: false, error: dueErr.message }, { status: 500 });
   if (!due || due.length === 0) return Response.json({ ok: true, dispatched: 0 });
 
-  const results: Array<{ id: string; sent: number; failed: number }> = [];
+  const results: Array<{ id: string; sent: number; failed: number; skipped: number }> = [];
 
   for (const campaign of due) {
     const claim = await supabaseAdmin
@@ -59,14 +69,88 @@ async function handler() {
       .maybeSingle();
     if (claim.error || !claim.data) continue;
 
-    const tokens = await resolveAudienceTokens(campaign.audience as AudienceShape);
+    const category = (campaign as { category?: string | null }).category ?? null;
+    const audience = (campaign.audience as AudienceShape) ?? null;
+
+    // === Topic broadcast — one FCM call, no per-user filtering possible ===
+    if (audience?.type === "topic" && audience.topic) {
+      const r = await sendFcmMessage({
+        topic: audience.topic,
+        title: campaign.title,
+        body: campaign.body,
+        url: campaign.url,
+        imageUrl: (campaign as { image_url?: string | null }).image_url ?? null,
+        iconUrl: campaign.icon_url,
+        campaignId: campaign.id,
+        category,
+      });
+      await supabaseAdmin
+        .from("push_campaigns")
+        .update({
+          status: r.ok ? "sent" : "failed",
+          sent_count: r.ok ? 1 : 0,
+          failed_count: r.ok ? 0 : 1,
+          delivered_count: r.ok ? 1 : 0,
+          error: r.ok ? null : r.error?.slice(0, 400) ?? "topic_send_failed",
+        } as never)
+        .eq("id", campaign.id);
+      results.push({ id: campaign.id, sent: r.ok ? 1 : 0, failed: r.ok ? 0 : 1, skipped: 0 });
+      continue;
+    }
+
+    // === Token-based audience ===
+    const userIds = await resolveAudienceUserIds(audience);
+
+    // Load per-user prefs and tokens.
+    const { tokens, prefsByUser } = await loadTokensAndPrefs(userIds);
+
+    // Filter by category + minimal-mode.
+    const eligibleTokens = tokens.filter((row) => {
+      const prefs = prefsByUser.get(row.user_id);
+      if (!prefs) return true; // no row → keep defaults (allow)
+      if (prefs.notif_minimal_mode && category && !CRITICAL_CATEGORIES.has(category)) {
+        return false;
+      }
+      if (category) {
+        const key = `notif_${category}` as keyof Prefs;
+        const v = prefs[key];
+        if (v === false) return false;
+      }
+      return true;
+    });
+
+    const skipped = tokens.length - eligibleTokens.length;
     let sent = 0;
     let failed = 0;
     const dropTokens: string[] = [];
+    const historyRows: Array<Record<string, unknown>> = [];
 
     const batchSize = 20;
-    for (let i = 0; i < tokens.length; i += batchSize) {
-      const slice = tokens.slice(i, i + batchSize);
+    for (let i = 0; i < eligibleTokens.length; i += batchSize) {
+      const slice = eligibleTokens.slice(i, i + batchSize);
+
+      // Pre-create history rows so each FCM payload can carry its
+      // notification_history.id for click tracking.
+      const inserts = slice.map((row) => ({
+        user_id: row.user_id,
+        campaign_id: campaign.id,
+        title: campaign.title,
+        body: campaign.body,
+        url: campaign.url,
+        image_url: (campaign as { image_url?: string | null }).image_url ?? null,
+        icon_url: campaign.icon_url,
+        category,
+        status: "delivered",
+      }));
+      const { data: inserted } = await supabaseAdmin
+        .from("notification_history")
+        .insert(inserts as never)
+        .select("id,user_id");
+      const idByUser = new Map<string, string>();
+      for (const row of (inserted ?? []) as Array<{ id: string; user_id: string }>) {
+        idByUser.set(row.user_id, row.id);
+      }
+
       const batchResults = await Promise.all(
         slice.map((row) =>
           sendFcmMessage({
@@ -77,6 +161,8 @@ async function handler() {
             imageUrl: (campaign as { image_url?: string | null }).image_url ?? null,
             iconUrl: campaign.icon_url,
             campaignId: campaign.id,
+            notificationId: idByUser.get(row.user_id) ?? null,
+            category,
           }).then((r) => ({ row, r })),
         ),
       );
@@ -85,12 +171,30 @@ async function handler() {
         else {
           failed++;
           if (r.invalidToken) dropTokens.push(row.token);
+          historyRows.push({ id: idByUser.get(row.user_id), status: "failed" });
         }
+      }
+    }
+
+    if (historyRows.length > 0) {
+      // Mark failed deliveries
+      const failedIds = historyRows
+        .map((h) => h.id as string | undefined)
+        .filter((x): x is string => !!x);
+      if (failedIds.length > 0) {
+        await supabaseAdmin
+          .from("notification_history")
+          .update({ status: "failed" } as never)
+          .in("id", failedIds);
       }
     }
 
     if (dropTokens.length > 0) {
       await supabaseAdmin.from("fcm_tokens").delete().in("token", dropTokens);
+      await supabaseAdmin
+        .from("fcm_topic_subscriptions")
+        .delete()
+        .in("token", dropTokens);
     }
 
     await supabaseAdmin
@@ -103,64 +207,92 @@ async function handler() {
       } as never)
       .eq("id", campaign.id);
 
-    results.push({ id: campaign.id, sent, failed });
+    results.push({ id: campaign.id, sent, failed, skipped });
   }
 
   return Response.json({ ok: true, dispatched: results.length, results });
 }
 
-async function resolveAudienceTokens(
+type Prefs = {
+  notif_minimal_mode: boolean;
+  notif_sessions: boolean;
+  notif_clubs: boolean;
+  notif_messages: boolean;
+  notif_mentions: boolean;
+  notif_nearby: boolean;
+  notif_drops: boolean;
+  notif_achievements: boolean;
+};
+
+async function loadTokensAndPrefs(userIds: string[] | null): Promise<{
+  tokens: Array<{ token: string; user_id: string }>;
+  prefsByUser: Map<string, Prefs>;
+}> {
+  let q = supabaseAdmin.from("fcm_tokens").select("token,user_id");
+  if (userIds !== null) {
+    if (userIds.length === 0) return { tokens: [], prefsByUser: new Map() };
+    q = q.in("user_id", userIds);
+  }
+  const { data: tokens } = await q.limit(20000);
+  const rows = (tokens ?? []) as Array<{ token: string; user_id: string }>;
+  if (rows.length === 0) return { tokens: [], prefsByUser: new Map() };
+
+  const uniqueUsers = Array.from(new Set(rows.map((r) => r.user_id)));
+  const { data: prefs } = await supabaseAdmin
+    .from("profiles_private")
+    .select(
+      "id,notif_minimal_mode,notif_sessions,notif_clubs,notif_messages,notif_mentions,notif_nearby,notif_drops,notif_achievements",
+    )
+    .in("id", uniqueUsers);
+
+  const prefsByUser = new Map<string, Prefs>();
+  for (const p of (prefs ?? []) as Array<Prefs & { id: string }>) {
+    prefsByUser.set(p.id, p);
+  }
+  return { tokens: rows, prefsByUser };
+}
+
+async function resolveAudienceUserIds(
   audience: AudienceShape | null,
-): Promise<Array<{ token: string; user_id: string }>> {
+): Promise<string[] | null> {
   const type = audience?.type ?? "all";
 
-  let userIds: string[] | null = null;
+  if (type === "all" || type === "members") return null;
 
-  if (type === "all") {
-    userIds = null; // means everyone with a token
-  } else if (type === "admins" || (type === "role" && audience?.role === "admin")) {
+  if (type === "admins" || (type === "role" && audience?.role === "admin")) {
     const { data } = await supabaseAdmin
       .from("user_roles")
       .select("user_id")
       .eq("role", "admin");
-    userIds = (data ?? []).map((r) => (r as { user_id: string }).user_id);
-  } else if (type === "members") {
-    // All authenticated users with tokens — same as "all".
-    userIds = null;
-  } else if (type === "role" && audience?.role) {
+    return (data ?? []).map((r) => (r as { user_id: string }).user_id);
+  }
+  if (type === "role" && audience?.role) {
     const { data } = await supabaseAdmin
       .from("user_roles")
       .select("user_id")
       .eq("role", audience.role as never);
-    userIds = (data ?? []).map((r) => (r as { user_id: string }).user_id);
-  } else if (type === "city" && audience?.city) {
+    return (data ?? []).map((r) => (r as { user_id: string }).user_id);
+  }
+  if (type === "city" && audience?.city) {
     const { data } = await supabaseAdmin
       .from("profiles")
       .select("id")
       .ilike("city", audience.city);
-    userIds = (data ?? []).map((r) => (r as { id: string }).id);
-  } else if (type === "club" && audience?.club_id) {
+    return (data ?? []).map((r) => (r as { id: string }).id);
+  }
+  if (type === "club" && audience?.club_id) {
     const { data } = await supabaseAdmin
       .from("club_members")
       .select("user_id")
       .eq("club_id", audience.club_id);
-    userIds = (data ?? []).map((r) => (r as { user_id: string }).user_id);
-  } else if (type === "session" && audience?.session_id) {
+    return (data ?? []).map((r) => (r as { user_id: string }).user_id);
+  }
+  if (type === "session" && audience?.session_id) {
     const { data } = await supabaseAdmin
       .from("session_participants")
       .select("user_id")
       .eq("session_id", audience.session_id);
-    userIds = (data ?? []).map((r) => (r as { user_id: string }).user_id);
-  } else {
-    userIds = null;
+    return (data ?? []).map((r) => (r as { user_id: string }).user_id);
   }
-
-  let query = supabaseAdmin.from("fcm_tokens").select("token,user_id");
-  if (userIds !== null) {
-    if (userIds.length === 0) return [];
-    query = query.in("user_id", userIds);
-  }
-  const { data, error } = await query.limit(20000);
-  if (error || !data) return [];
-  return data as Array<{ token: string; user_id: string }>;
+  return null;
 }

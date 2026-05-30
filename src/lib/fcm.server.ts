@@ -3,7 +3,7 @@
  * Mints an OAuth2 access token from the service-account JSON via a signed
  * JWT and exchanges it at Google's token endpoint. The Web SDK is not used
  * on the server because Workers don't run the Node admin SDK reliably — we
- * speak FCM HTTP v1 directly with `fetch`.
+ * speak FCM HTTP v1 + IID directly with `fetch`.
  */
 import { createSign } from "crypto";
 
@@ -23,7 +23,6 @@ function getServiceAccount(): ServiceAccount | null {
   try {
     const sa = JSON.parse(raw) as ServiceAccount;
     if (!sa.client_email || !sa.private_key) return null;
-    // Replace escaped newlines that arise from env serialization.
     if (sa.private_key.includes("\\n")) {
       sa.private_key = sa.private_key.replace(/\\n/g, "\n");
     }
@@ -62,7 +61,9 @@ async function mintAccessToken(): Promise<string | null> {
   const payload = base64url(
     JSON.stringify({
       iss: sa.client_email,
-      scope: "https://www.googleapis.com/auth/firebase.messaging",
+      scope:
+        "https://www.googleapis.com/auth/firebase.messaging " +
+        "https://www.googleapis.com/auth/cloud-platform",
       aud: sa.token_uri || "https://oauth2.googleapis.com/token",
       iat: now,
       exp: now + 3600,
@@ -102,13 +103,18 @@ async function mintAccessToken(): Promise<string | null> {
 }
 
 export type FcmSendInput = {
-  token: string;
+  /** Either token OR topic must be set. */
+  token?: string;
+  topic?: string;
   title: string;
   body: string;
   url?: string | null;
   imageUrl?: string | null;
   iconUrl?: string | null;
   campaignId?: string | null;
+  /** Per-user notification_history row id, surfaced back to /push-track. */
+  notificationId?: string | null;
+  category?: string | null;
 };
 
 export type FcmSendResult = {
@@ -116,31 +122,34 @@ export type FcmSendResult = {
   status: number;
   messageId?: string;
   error?: string;
-  /** True when the FCM server says the token is gone and we should drop it. */
   invalidToken?: boolean;
 };
 
-/**
- * Send a single message via FCM HTTP v1. Caller is responsible for batching.
- */
 export async function sendFcmMessage(input: FcmSendInput): Promise<FcmSendResult> {
   const sa = getServiceAccount();
   if (!sa) return { ok: false, status: 0, error: "service_account_missing" };
   const accessToken = await mintAccessToken();
   if (!accessToken) return { ok: false, status: 0, error: "oauth_failed" };
 
+  const data: Record<string, string> = {};
+  if (input.url) data.url = input.url;
+  if (input.campaignId) data.campaignId = input.campaignId;
+  if (input.notificationId) data.notificationId = input.notificationId;
+  if (input.iconUrl) data.icon = input.iconUrl;
+  if (input.category) data.category = input.category;
+
+  const target: Record<string, string> = input.topic
+    ? { topic: input.topic }
+    : { token: input.token! };
+
   const message: Record<string, unknown> = {
-    token: input.token,
+    ...target,
     notification: {
       title: input.title,
       body: input.body,
       ...(input.imageUrl ? { image: input.imageUrl } : {}),
     },
-    data: {
-      ...(input.url ? { url: input.url } : {}),
-      ...(input.campaignId ? { campaignId: input.campaignId } : {}),
-      ...(input.iconUrl ? { icon: input.iconUrl } : {}),
-    },
+    data,
     webpush: {
       headers: { Urgency: "high" },
       fcm_options: input.url ? { link: input.url } : undefined,
@@ -151,9 +160,7 @@ export async function sendFcmMessage(input: FcmSendInput): Promise<FcmSendResult
     },
     android: {
       priority: "high",
-      notification: {
-        click_action: input.url || undefined,
-      },
+      notification: { click_action: input.url || undefined },
     },
     apns: {
       headers: { "apns-priority": "10" },
@@ -184,4 +191,40 @@ export async function sendFcmMessage(input: FcmSendInput): Promise<FcmSendResult
     res.status === 410 ||
     /UNREGISTERED|INVALID_ARGUMENT|registration-token-not-registered/i.test(text);
   return { ok: false, status: res.status, error: text.slice(0, 400), invalidToken: invalid };
+}
+
+/**
+ * Subscribe / unsubscribe a device token to/from a topic via Firebase
+ * Instance ID (IID) batch endpoints. Topic names must match `[a-zA-Z0-9-_.~%]+`.
+ */
+async function iidBatch(
+  op: "batchAdd" | "batchRemove",
+  topic: string,
+  tokens: string[],
+): Promise<{ ok: boolean; status: number; error?: string }> {
+  const sa = getServiceAccount();
+  if (!sa) return { ok: false, status: 0, error: "service_account_missing" };
+  const accessToken = await mintAccessToken();
+  if (!accessToken) return { ok: false, status: 0, error: "oauth_failed" };
+  if (!/^[a-zA-Z0-9\-_.~%]+$/.test(topic)) {
+    return { ok: false, status: 400, error: "invalid_topic" };
+  }
+  const res = await fetch(`https://iid.googleapis.com/iid/v1:${op}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "content-type": "application/json",
+      "access_token_auth": "true",
+    },
+    body: JSON.stringify({ to: `/topics/${topic}`, registration_tokens: tokens }),
+  });
+  if (res.ok) return { ok: true, status: res.status };
+  return { ok: false, status: res.status, error: (await res.text()).slice(0, 400) };
+}
+
+export function subscribeTokensToTopic(topic: string, tokens: string[]) {
+  return iidBatch("batchAdd", topic, tokens);
+}
+export function unsubscribeTokensFromTopic(topic: string, tokens: string[]) {
+  return iidBatch("batchRemove", topic, tokens);
 }
