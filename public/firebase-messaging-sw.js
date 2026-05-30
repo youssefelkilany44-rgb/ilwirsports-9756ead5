@@ -34,8 +34,13 @@ bootstrap().then((messaging) => {
       icon,
       image,
       badge: "/icon-192.png",
-      data: { url, campaignId: data.campaignId || null },
-      tag: data.tag || undefined,
+      data: {
+        url,
+        campaignId: data.campaignId || null,
+        notificationId: data.notificationId || null,
+        category: data.category || null,
+      },
+      tag: data.tag || data.campaignId || undefined,
     });
   });
 });
@@ -44,18 +49,21 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = event.notification?.data?.url || "/";
   const campaignId = event.notification?.data?.campaignId;
+  const notificationId = event.notification?.data?.notificationId;
   event.waitUntil(
     (async () => {
-      if (campaignId) {
-        try {
-          await fetch("/api/public/push-track", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ campaignId, type: "clicked" }),
-            keepalive: true,
-          });
-        } catch {}
-      }
+      try {
+        await fetch("/api/public/push-track", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            campaignId: campaignId || undefined,
+            notificationId: notificationId || undefined,
+            type: "clicked",
+          }),
+          keepalive: true,
+        });
+      } catch {}
       const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const c of all) {
         try {
