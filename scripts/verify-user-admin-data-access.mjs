@@ -62,7 +62,7 @@ async function runForNormal(ctx) {
   const { supabase, userId } = ctx;
   return [
     await check("normal: read own profile", true, () => expectNoError(supabase.from("profiles").select("id, display_name").eq("id", userId).limit(1))),
-    await check("normal: upsert own sport prefs", true, () => expectNoError(supabase.from("user_sport_prefs").upsert({ user_id: userId, sport_key: "football" }, { onConflict: "user_id,sport_key" }).select("user_id").limit(1))),
+    await check("normal: upsert own sport prefs", true, () => expectNoError(supabase.from("user_sport_prefs").upsert({ user_id: userId }, { onConflict: "user_id" }).select("user_id").limit(1))),
     await check("normal: read own private profile", true, () => expectNoError(supabase.from("profiles_private").select("id, reminders_enabled").eq("id", userId).limit(1))),
     await check("normal: write/delete prayer log", true, async () => {
       const today = new Date().toISOString().slice(0, 10);
