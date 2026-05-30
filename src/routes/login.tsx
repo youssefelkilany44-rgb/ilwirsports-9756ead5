@@ -441,38 +441,8 @@ function LoginPage() {
         </motion.div>
       </AnimatePresence>
 
-      <div className="mt-4">
-        <TurnstileWidget
-          action={tab === "signup" ? "auth_signup" : "auth_signin"}
-          onToken={setCaptchaToken}
-          onExpire={() => setCaptchaToken(null)}
-          onStatusChange={setCaptchaStatus}
-        />
-        {captchaStatus === "error" && (
-          <p className="mt-2 text-center text-[11px] text-amber-300/80">
-            Security check couldn't load — you can still try to sign in.
-          </p>
-        )}
-        <div className="mt-2 flex justify-center">
-          <button
-            type="button"
-            onClick={() => setShowDiag((s) => !s)}
-            className="text-[10px] uppercase tracking-[0.25em] text-mist/60 hover:text-mist"
-          >
-            {showDiag ? "Hide" : "Show"} verification diagnostics
-          </button>
-        </div>
-        {showDiag && (
-          <div className="mt-2 rounded-md border border-white/10 bg-black/40 p-3 text-[11px] text-mist/80 space-y-0.5 font-mono">
-            <div>provider: Cloudflare Turnstile (interaction-only)</div>
-            <div>widget: {captchaStatus}</div>
-            <div>token: {captchaToken ? `present (${captchaToken.slice(0, 8)}…)` : "none"}</div>
-            <div>failed_attempts: {failedAttempts}</div>
-            <div>required_next: {captchaRequired(tab === "signup" ? "auth_signup" : "auth_signin") ? "yes" : "no"}</div>
-            <div>last_reason: {lastCaptchaReason ?? "—"}</div>
-          </div>
-        )}
-      </div>
+      {/* Human verification removed for faster sign-in/sign-up. */}
+
 
 
 
