@@ -138,7 +138,7 @@ export const getUserMvpHistory = createServerFn({ method: "GET" })
       .eq("user_id", data.user_id)
       .order("created_at", { ascending: false })
       .limit(data.limit ?? 30);
-    if (error) throw error;
+    if (error) throwFriendlyDataError("session_mvp_awards", error);
 
     const sids = Array.from(new Set((rows ?? []).map((r: any) => r.session_id)));
     let sessions: Record<string, { title: string | null; start_at: string | null }> = {};
