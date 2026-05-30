@@ -222,4 +222,4 @@ test.describe("admin auth — cron endpoint hardening", () => {
     expect(res.status(), "cron endpoint must require apikey").toBe(401);
   });
 });
-});
+
