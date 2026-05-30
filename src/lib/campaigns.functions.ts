@@ -188,6 +188,40 @@ export const dispatchCampaignNow = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+export const dispatchCampaignNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const { error } = await supabaseAdmin
+      .from("push_campaigns")
+      .update({ status: "queued", scheduled_at: null } as never)
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+
+    await recordAdminAudit({
+      actorId: context.userId,
+      actorEmail: await getActorEmail(context.userId),
+      action: "campaign.dispatch_now",
+      resourceType: "push_campaign",
+      resourceId: data.id,
+    });
+
+    const origin = process.env.PUBLIC_APP_ORIGIN ||
+      `https://project--${process.env.VITE_SUPABASE_PROJECT_ID || ""}.lovable.app`;
+    try {
+      const apikey =
+        process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
+      await fetch(`${origin}/api/public/push-dispatch`, {
+        method: "POST",
+        headers: { apikey },
+      });
+    } catch (e) {
+      console.warn("[campaigns] dispatch ping failed (will be picked up by cron)", e);
+    }
+    return { ok: true as const };
+  });
+
 export const cancelCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
@@ -199,6 +233,225 @@ export const cancelCampaign = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .in("status", ["draft", "queued", "scheduled"]);
     if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: context.userId,
+      actorEmail: await getActorEmail(context.userId),
+      action: "campaign.cancel",
+      resourceType: "push_campaign",
+      resourceId: data.id,
+    });
+    return { ok: true as const };
+  });
+
+export const createCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        campaign: CampaignWriteSchema,
+        sendNow: z.boolean().default(false),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const c = data.campaign;
+    const status = data.sendNow
+      ? "queued"
+      : c.scheduled_at
+        ? "scheduled"
+        : "draft";
+    const { data: inserted, error } = await supabaseAdmin
+      .from("push_campaigns")
+      .insert({
+        title: c.title,
+        body: c.body,
+        url: c.url,
+        category: c.category,
+        audience: c.audience,
+        deep_link_target: c.deep_link_target,
+        scheduled_at: data.sendNow ? null : c.scheduled_at ?? null,
+        status,
+        is_test: c.is_test ?? false,
+        created_by: context.userId,
+      } as never)
+      .select("id")
+      .single();
+    if (error || !inserted) throw new Error(error?.message ?? "Insert failed");
+    const id = (inserted as { id: string }).id;
+    await recordAdminAudit({
+      actorId: context.userId,
+      actorEmail: await getActorEmail(context.userId),
+      action: data.sendNow
+        ? "campaign.create_and_queue"
+        : c.scheduled_at
+          ? "campaign.create_scheduled"
+          : "campaign.create_draft",
+      resourceType: "push_campaign",
+      resourceId: id,
+      metadata: {
+        title: c.title,
+        category: c.category,
+        audience_type: c.audience.type,
+        scheduled_at: c.scheduled_at ?? null,
+      },
+    });
+    return { id, status };
+  });
+
+export const updateCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({ id: z.string().uuid(), campaign: CampaignWriteSchema })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const { data: existing } = await supabaseAdmin
+      .from("push_campaigns")
+      .select("status")
+      .eq("id", data.id)
+      .maybeSingle();
+    const editable = ["draft", "scheduled"];
+    if (!existing || !editable.includes((existing as { status: string }).status)) {
+      throw new Error(
+        "Only draft or scheduled campaigns can be edited (current status blocks the change).",
+      );
+    }
+    const c = data.campaign;
+    const nextStatus = c.scheduled_at ? "scheduled" : "draft";
+    const { error } = await supabaseAdmin
+      .from("push_campaigns")
+      .update({
+        title: c.title,
+        body: c.body,
+        url: c.url,
+        category: c.category,
+        audience: c.audience,
+        deep_link_target: c.deep_link_target,
+        scheduled_at: c.scheduled_at ?? null,
+        status: nextStatus,
+        is_test: c.is_test ?? false,
+      } as never)
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: context.userId,
+      actorEmail: await getActorEmail(context.userId),
+      action: "campaign.update",
+      resourceType: "push_campaign",
+      resourceId: data.id,
+      metadata: { title: c.title, audience_type: c.audience.type, scheduled_at: c.scheduled_at ?? null },
+    });
+    return { ok: true as const, status: nextStatus };
+  });
+
+export const scheduleCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        scheduled_at: z
+          .string()
+          .datetime({ offset: true })
+          .refine(
+            (v) => new Date(v).getTime() > Date.now() + 30_000,
+            { message: "scheduled_at must be at least 30s in the future" },
+          ),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const { data: existing } = await supabaseAdmin
+      .from("push_campaigns")
+      .select("status")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!existing || !["draft", "scheduled"].includes((existing as { status: string }).status)) {
+      throw new Error("Only draft or scheduled campaigns can be (re)scheduled.");
+    }
+    const { error } = await supabaseAdmin
+      .from("push_campaigns")
+      .update({ scheduled_at: data.scheduled_at, status: "scheduled" } as never)
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: context.userId,
+      actorEmail: await getActorEmail(context.userId),
+      action: "campaign.schedule",
+      resourceType: "push_campaign",
+      resourceId: data.id,
+      metadata: { scheduled_at: data.scheduled_at },
+    });
+    return { ok: true as const };
+  });
+
+export const deleteCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const { data: existing } = await supabaseAdmin
+      .from("push_campaigns")
+      .select("status,title")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!existing) throw new Error("Campaign not found");
+    const status = (existing as { status: string }).status;
+    if (!["draft", "scheduled", "cancelled"].includes(status)) {
+      throw new Error(
+        `Cannot delete a campaign in '${status}' state. Cancel it first if needed.`,
+      );
+    }
+    const { error } = await supabaseAdmin
+      .from("push_campaigns")
+      .delete()
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: context.userId,
+      actorEmail: await getActorEmail(context.userId),
+      action: "campaign.delete",
+      resourceType: "push_campaign",
+      resourceId: data.id,
+      metadata: { title: (existing as { title: string }).title, prior_status: status },
+    });
+    return { ok: true as const };
+  });
+
+export const logMonitoringExport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        rowCount: z.number().int().min(0).max(100000),
+        filters: z
+          .object({
+            categories: z.array(z.string().max(64)).max(20).optional(),
+            status: z.string().max(32).optional(),
+            search: z.string().max(200).optional(),
+            sortKey: z.string().max(32).optional(),
+            sortDir: z.enum(["asc", "desc"]).optional(),
+            hideTests: z.boolean().optional(),
+          })
+          .default({}),
+        filename: z.string().max(200).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    await recordAdminAudit({
+      actorId: context.userId,
+      actorEmail: await getActorEmail(context.userId),
+      action: "monitoring.export_csv",
+      resourceType: "delivery_monitoring",
+      resourceId: data.filename ?? null,
+      metadata: { row_count: data.rowCount, filters: data.filters },
+    });
     return { ok: true as const };
   });
 
