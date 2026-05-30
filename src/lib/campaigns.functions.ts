@@ -2,19 +2,19 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { recordAdminAudit } from "./admin-audit.server";
 
 /**
- * Campaign-Center server fns: audience resolution / preview counts,
- * dispatch-now, cancel, and per-campaign reconciled stats.
- *
- * All handlers require an admin role.
+ * Campaign-Center server fns: CRUD, audience resolution / preview counts,
+ * dispatch-now, cancel, and per-campaign reconciled stats. All handlers
+ * require an admin role and emit an admin_audit_log entry for mutations.
  */
 
 const AudienceSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("all") }),
   z.object({ type: z.literal("admins") }),
   z.object({ type: z.literal("members") }),
-  z.object({ type: z.literal("topic"), topic: z.string().min(1).max(64) }),
+  z.object({ type: z.literal("topic"), topic: z.string().min(1).max(64).regex(/^[a-zA-Z0-9_-]+$/) }),
   z.object({ type: z.literal("tokens"), user_ids: z.array(z.string().uuid()).min(1).max(5000) }),
   z.object({ type: z.literal("countries"), countries: z.array(z.string().min(2).max(3)).min(1).max(30) }),
   z.object({ type: z.literal("cities"), cities: z.array(z.string().min(1).max(80)).min(1).max(30) }),
@@ -23,10 +23,52 @@ const AudienceSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("session"), session_id: z.string().uuid() }),
 ]);
 
+const VALID_CATEGORIES = [
+  "general",
+  "sessions",
+  "clubs",
+  "tournaments",
+  "messages",
+  "mentions",
+  "deen",
+  "store",
+] as const;
+
+const CampaignWriteSchema = z.object({
+  title: z.string().trim().min(1).max(80),
+  body: z.string().trim().min(1).max(240),
+  url: z.string().min(1).max(2048),
+  category: z.enum(VALID_CATEGORIES),
+  audience: AudienceSchema,
+  deep_link_target: z.object({
+    type: z.string().min(1).max(64),
+    id: z.string().max(256).nullable().optional(),
+  }),
+  scheduled_at: z
+    .string()
+    .datetime({ offset: true })
+    .nullable()
+    .optional()
+    .refine(
+      (v) => !v || new Date(v).getTime() > Date.now() + 30_000,
+      { message: "scheduled_at must be at least 30s in the future" },
+    ),
+  is_test: z.boolean().optional(),
+});
+
 async function assertAdmin(supabase: unknown, userId: string) {
   const rpc = (supabase as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> }).rpc;
   const { data } = await rpc("has_role", { _user_id: userId, _role: "admin" });
   if (!data) throw new Error("Forbidden");
+}
+
+async function getActorEmail(userId: string): Promise<string | null> {
+  try {
+    const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
+    return data?.user?.email ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export type AudienceInput = z.infer<typeof AudienceSchema>;
@@ -119,6 +161,7 @@ export const previewAudienceCount = createServerFn({ method: "POST" })
     return { users: ids.length, devices: count ?? 0, type: data.audience.type };
   });
 
+
 export const dispatchCampaignNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
@@ -130,7 +173,14 @@ export const dispatchCampaignNow = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
 
-    // Fire-and-forget the dispatcher.
+    await recordAdminAudit({
+      actorId: context.userId,
+      actorEmail: await getActorEmail(context.userId),
+      action: "campaign.dispatch_now",
+      resourceType: "push_campaign",
+      resourceId: data.id,
+    });
+
     const origin = process.env.PUBLIC_APP_ORIGIN ||
       `https://project--${process.env.VITE_SUPABASE_PROJECT_ID || ""}.lovable.app`;
     try {
@@ -157,6 +207,225 @@ export const cancelCampaign = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .in("status", ["draft", "queued", "scheduled"]);
     if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: context.userId,
+      actorEmail: await getActorEmail(context.userId),
+      action: "campaign.cancel",
+      resourceType: "push_campaign",
+      resourceId: data.id,
+    });
+    return { ok: true as const };
+  });
+
+export const createCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        campaign: CampaignWriteSchema,
+        sendNow: z.boolean().default(false),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const c = data.campaign;
+    const status = data.sendNow
+      ? "queued"
+      : c.scheduled_at
+        ? "scheduled"
+        : "draft";
+    const { data: inserted, error } = await supabaseAdmin
+      .from("push_campaigns")
+      .insert({
+        title: c.title,
+        body: c.body,
+        url: c.url,
+        category: c.category,
+        audience: c.audience,
+        deep_link_target: c.deep_link_target,
+        scheduled_at: data.sendNow ? null : c.scheduled_at ?? null,
+        status,
+        is_test: c.is_test ?? false,
+        created_by: context.userId,
+      } as never)
+      .select("id")
+      .single();
+    if (error || !inserted) throw new Error(error?.message ?? "Insert failed");
+    const id = (inserted as { id: string }).id;
+    await recordAdminAudit({
+      actorId: context.userId,
+      actorEmail: await getActorEmail(context.userId),
+      action: data.sendNow
+        ? "campaign.create_and_queue"
+        : c.scheduled_at
+          ? "campaign.create_scheduled"
+          : "campaign.create_draft",
+      resourceType: "push_campaign",
+      resourceId: id,
+      metadata: {
+        title: c.title,
+        category: c.category,
+        audience_type: c.audience.type,
+        scheduled_at: c.scheduled_at ?? null,
+      },
+    });
+    return { id, status };
+  });
+
+export const updateCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({ id: z.string().uuid(), campaign: CampaignWriteSchema })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const { data: existing } = await supabaseAdmin
+      .from("push_campaigns")
+      .select("status")
+      .eq("id", data.id)
+      .maybeSingle();
+    const editable = ["draft", "scheduled"];
+    if (!existing || !editable.includes((existing as { status: string }).status)) {
+      throw new Error(
+        "Only draft or scheduled campaigns can be edited (current status blocks the change).",
+      );
+    }
+    const c = data.campaign;
+    const nextStatus = c.scheduled_at ? "scheduled" : "draft";
+    const { error } = await supabaseAdmin
+      .from("push_campaigns")
+      .update({
+        title: c.title,
+        body: c.body,
+        url: c.url,
+        category: c.category,
+        audience: c.audience,
+        deep_link_target: c.deep_link_target,
+        scheduled_at: c.scheduled_at ?? null,
+        status: nextStatus,
+        is_test: c.is_test ?? false,
+      } as never)
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: context.userId,
+      actorEmail: await getActorEmail(context.userId),
+      action: "campaign.update",
+      resourceType: "push_campaign",
+      resourceId: data.id,
+      metadata: { title: c.title, audience_type: c.audience.type, scheduled_at: c.scheduled_at ?? null },
+    });
+    return { ok: true as const, status: nextStatus };
+  });
+
+export const scheduleCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        scheduled_at: z
+          .string()
+          .datetime({ offset: true })
+          .refine(
+            (v) => new Date(v).getTime() > Date.now() + 30_000,
+            { message: "scheduled_at must be at least 30s in the future" },
+          ),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const { data: existing } = await supabaseAdmin
+      .from("push_campaigns")
+      .select("status")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!existing || !["draft", "scheduled"].includes((existing as { status: string }).status)) {
+      throw new Error("Only draft or scheduled campaigns can be (re)scheduled.");
+    }
+    const { error } = await supabaseAdmin
+      .from("push_campaigns")
+      .update({ scheduled_at: data.scheduled_at, status: "scheduled" } as never)
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: context.userId,
+      actorEmail: await getActorEmail(context.userId),
+      action: "campaign.schedule",
+      resourceType: "push_campaign",
+      resourceId: data.id,
+      metadata: { scheduled_at: data.scheduled_at },
+    });
+    return { ok: true as const };
+  });
+
+export const deleteCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    const { data: existing } = await supabaseAdmin
+      .from("push_campaigns")
+      .select("status,title")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!existing) throw new Error("Campaign not found");
+    const status = (existing as { status: string }).status;
+    if (!["draft", "scheduled", "cancelled"].includes(status)) {
+      throw new Error(
+        `Cannot delete a campaign in '${status}' state. Cancel it first if needed.`,
+      );
+    }
+    const { error } = await supabaseAdmin
+      .from("push_campaigns")
+      .delete()
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: context.userId,
+      actorEmail: await getActorEmail(context.userId),
+      action: "campaign.delete",
+      resourceType: "push_campaign",
+      resourceId: data.id,
+      metadata: { title: (existing as { title: string }).title, prior_status: status },
+    });
+    return { ok: true as const };
+  });
+
+export const logMonitoringExport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        rowCount: z.number().int().min(0).max(100000),
+        filters: z
+          .object({
+            categories: z.array(z.string().max(64)).max(20).optional(),
+            status: z.string().max(32).optional(),
+            search: z.string().max(200).optional(),
+            sortKey: z.string().max(32).optional(),
+            sortDir: z.enum(["asc", "desc"]).optional(),
+            hideTests: z.boolean().optional(),
+          })
+          .default({}),
+        filename: z.string().max(200).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+    await recordAdminAudit({
+      actorId: context.userId,
+      actorEmail: await getActorEmail(context.userId),
+      action: "monitoring.export_csv",
+      resourceType: "delivery_monitoring",
+      resourceId: data.filename ?? null,
+      metadata: { row_count: data.rowCount, filters: data.filters },
+    });
     return { ok: true as const };
   });
 

@@ -1,15 +1,29 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Send, Calendar, AlertTriangle, CheckCircle2, Users } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  Loader2,
+  Send,
+  Calendar,
+  AlertTriangle,
+  CheckCircle2,
+  Users,
+  Trash2,
+  Pencil,
+  Save,
+  XCircle,
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { getFcmStatus } from "@/lib/fcm.functions";
 import {
   previewAudienceCount,
   dispatchCampaignNow,
+  createCampaign,
+  updateCampaign,
+  deleteCampaign,
+  listMonitoring,
   type AudienceInput,
 } from "@/lib/campaigns.functions";
 import { ALL_DEEP_LINK_TYPES, type DeepLinkTargetType, resolveDeepLink } from "@/lib/deep-link";
@@ -32,6 +46,67 @@ const AUDIENCE_TYPES: { value: AudienceType; label: string }[] = [
   { value: "tournament_participants", label: "Tournament participants" },
   { value: "session", label: "Session participants" },
   { value: "tokens", label: "Specific user IDs" },
+];
+
+const CATEGORIES = [
+  "general",
+  "sessions",
+  "clubs",
+  "tournaments",
+  "messages",
+  "mentions",
+  "deen",
+  "store",
+] as const;
+
+type TemplateState = {
+  title: string;
+  body: string;
+  category: (typeof CATEGORIES)[number];
+  deepLinkType: DeepLinkTargetType;
+};
+
+const TEMPLATES: { id: string; label: string; preset: TemplateState }[] = [
+  {
+    id: "weekly-digest",
+    label: "Weekly digest",
+    preset: {
+      title: "Your week on ILWIR",
+      body: "New sessions, clubs and tournaments matched to your style — tap to explore.",
+      category: "general",
+      deepLinkType: "notifications",
+    },
+  },
+  {
+    id: "tournament-open",
+    label: "Tournament open",
+    preset: {
+      title: "Registration is open",
+      body: "Spots fill fast — secure your slot before the bracket locks.",
+      category: "tournaments",
+      deepLinkType: "tournament",
+    },
+  },
+  {
+    id: "club-broadcast",
+    label: "Club broadcast",
+    preset: {
+      title: "From your club",
+      body: "Big announcement inside — open to read the details.",
+      category: "clubs",
+      deepLinkType: "club",
+    },
+  },
+  {
+    id: "store-drop",
+    label: "Store drop",
+    preset: {
+      title: "Limited drop just landed",
+      body: "Restocks are limited. Tap to grab yours.",
+      category: "store",
+      deepLinkType: "store",
+    },
+  },
 ];
 
 function FcmBanner() {
@@ -102,16 +177,40 @@ function buildAudience(
   }
 }
 
-function CampaignCenter() {
-  const previewFn = useServerFn(previewAudienceCount);
-  const dispatchFn = useServerFn(dispatchCampaignNow);
+function audienceToRaw(a: AudienceInput | null): {
+  type: AudienceType;
+  raw: ReturnType<typeof initialRaw>;
+} {
+  const raw = initialRaw();
+  if (!a) return { type: "all", raw };
+  switch (a.type) {
+    case "topic":
+      raw.topic = a.topic;
+      break;
+    case "countries":
+      raw.countries = a.countries.join(", ");
+      break;
+    case "cities":
+      raw.cities = a.cities.join(", ");
+      break;
+    case "club":
+      raw.clubId = a.club_id;
+      break;
+    case "tournament_participants":
+      raw.tournamentId = a.tournament_id;
+      break;
+    case "session":
+      raw.sessionId = a.session_id;
+      break;
+    case "tokens":
+      raw.tokens = a.user_ids.join("\n");
+      break;
+  }
+  return { type: a.type, raw };
+}
 
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [category, setCategory] = useState("general");
-  const [scheduledAt, setScheduledAt] = useState("");
-  const [audienceType, setAudienceType] = useState<AudienceType>("all");
-  const [raw, setRaw] = useState({
+function initialRaw() {
+  return {
     topic: "",
     countries: "",
     cities: "",
@@ -119,19 +218,110 @@ function CampaignCenter() {
     tournamentId: "",
     sessionId: "",
     tokens: "",
+  };
+}
+
+/** Convert a <input type="datetime-local"> value to an ISO string with offset. */
+function localInputToIso(v: string): string | null {
+  if (!v) return null;
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return null;
+  return d.toISOString();
+}
+
+/** Convert an ISO string back to the local form value <datetime-local> expects. */
+function isoToLocalInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours(),
+  )}:${pad(d.getMinutes())}`;
+}
+
+type EditingCampaign = {
+  id: string;
+  title: string;
+  body: string;
+  category: (typeof CATEGORIES)[number];
+  scheduled_at: string | null;
+  audience: AudienceInput;
+  deep_link_target: { type: string; id?: string | null };
+} | null;
+
+function CampaignCenter() {
+  const previewFn = useServerFn(previewAudienceCount);
+  const dispatchFn = useServerFn(dispatchCampaignNow);
+  const createFn = useServerFn(createCampaign);
+  const updateFn = useServerFn(updateCampaign);
+  const deleteFn = useServerFn(deleteCampaign);
+  const listFn = useServerFn(listMonitoring);
+
+  const drafts = useQuery({
+    queryKey: ["campaigns-drafts"],
+    queryFn: () => listFn({ data: { limit: 100 } }),
+    refetchInterval: 20_000,
   });
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("general");
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [audienceType, setAudienceType] = useState<AudienceType>("all");
+  const [raw, setRaw] = useState(initialRaw());
   const [deepLinkType, setDeepLinkType] = useState<DeepLinkTargetType>("notifications");
   const [deepLinkId, setDeepLinkId] = useState("");
   const [preview, setPreview] = useState<{ users: number | null; devices: number } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const resolvedUrl = (() => {
+  const resolvedUrl = useMemo(() => {
     try {
       return resolveDeepLink({ type: deepLinkType, id: deepLinkId || undefined }).path;
     } catch {
       return null;
     }
-  })();
+  }, [deepLinkType, deepLinkId]);
+
+  function resetForm() {
+    setEditingId(null);
+    setTitle("");
+    setBody("");
+    setCategory("general");
+    setScheduledAt("");
+    setAudienceType("all");
+    setRaw(initialRaw());
+    setDeepLinkType("notifications");
+    setDeepLinkId("");
+    setPreview(null);
+  }
+
+  function applyTemplate(id: string) {
+    const t = TEMPLATES.find((x) => x.id === id);
+    if (!t) return;
+    setTitle(t.preset.title);
+    setBody(t.preset.body);
+    setCategory(t.preset.category);
+    setDeepLinkType(t.preset.deepLinkType);
+    toast.success(`Loaded template: ${t.label}`);
+  }
+
+  function loadForEdit(c: EditingCampaign) {
+    if (!c) return;
+    setEditingId(c.id);
+    setTitle(c.title);
+    setBody(c.body);
+    setCategory(c.category);
+    setScheduledAt(isoToLocalInput(c.scheduled_at));
+    const a = audienceToRaw(c.audience);
+    setAudienceType(a.type);
+    setRaw(a.raw);
+    setDeepLinkType((c.deep_link_target.type as DeepLinkTargetType) ?? "notifications");
+    setDeepLinkId(c.deep_link_target.id ?? "");
+    setPreview(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   async function runPreview() {
     const audience = buildAudience(audienceType, raw);
@@ -144,54 +334,95 @@ function CampaignCenter() {
     }
   }
 
-  async function save(sendNow: boolean) {
+  async function save(mode: "draft" | "schedule" | "now") {
     if (!title.trim() || !body.trim()) return toast.error("Title and body are required");
     if (!resolvedUrl) return toast.error("Deep link is invalid (missing id?)");
     const audience = buildAudience(audienceType, raw);
     if (!audience) return toast.error("Audience inputs are incomplete");
+    const scheduledIso = mode === "schedule" ? localInputToIso(scheduledAt) : null;
+    if (mode === "schedule") {
+      if (!scheduledIso) return toast.error("Pick a valid schedule date");
+      if (new Date(scheduledIso).getTime() < Date.now() + 30_000)
+        return toast.error("Schedule must be at least 30 seconds in the future");
+    }
+
     setBusy(true);
-    const insertPayload = {
-      title: title.trim(),
-      body: body.trim(),
-      url: resolvedUrl,
-      category,
-      audience,
-      deep_link_target: { type: deepLinkType, id: deepLinkId || null },
-      scheduled_at: sendNow ? null : scheduledAt || null,
-      status: sendNow ? "queued" : scheduledAt ? "scheduled" : "draft",
-    };
-    const { data: inserted, error } = await supabase
-      .from("push_campaigns")
-      .insert(insertPayload as never)
-      .select("id")
-      .single();
-    if (error || !inserted) {
-      setBusy(false);
-      return toast.error(error?.message || "Insert failed");
-    }
-    if (sendNow) {
-      try {
-        await dispatchFn({ data: { id: (inserted as { id: string }).id } });
-      } catch (e) {
-        toast.error("Queued but dispatcher ping failed: " + (e as Error).message);
+    try {
+      const payload = {
+        title: title.trim(),
+        body: body.trim(),
+        url: resolvedUrl,
+        category,
+        audience,
+        deep_link_target: { type: deepLinkType, id: deepLinkId || null },
+        scheduled_at: scheduledIso,
+      };
+      if (editingId) {
+        await updateFn({ data: { id: editingId, campaign: payload } });
+        if (mode === "now") await dispatchFn({ data: { id: editingId } });
+        toast.success(
+          mode === "now"
+            ? "Updated & queued for delivery"
+            : mode === "schedule"
+              ? "Updated & rescheduled"
+              : "Draft updated",
+        );
+      } else {
+        const res = await createFn({ data: { campaign: payload, sendNow: mode === "now" } });
+        toast.success(
+          mode === "now"
+            ? "Campaign queued for delivery"
+            : mode === "schedule"
+              ? "Campaign scheduled"
+              : "Draft saved",
+        );
+        if (mode === "now") {
+          try {
+            await dispatchFn({ data: { id: res.id } });
+          } catch (e) {
+            toast.warning("Queued but dispatcher ping failed: " + (e as Error).message);
+          }
+        }
       }
+      drafts.refetch();
+      resetForm();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
-    toast.success(sendNow ? "Campaign queued for delivery" : "Campaign saved");
-    setTitle("");
-    setBody("");
-    setScheduledAt("");
-    setDeepLinkId("");
-    setPreview(null);
   }
+
+  async function onDelete(id: string) {
+    if (!window.confirm("Delete this campaign? This cannot be undone.")) return;
+    try {
+      await deleteFn({ data: { id } });
+      toast.success("Campaign deleted");
+      if (editingId === id) resetForm();
+      drafts.refetch();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  const draftRows = (drafts.data?.campaigns ?? []).filter((c) =>
+    ["draft", "scheduled", "cancelled"].includes((c as { status: string }).status),
+  );
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6 pb-24">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-black text-emerald-50">Campaign Center</h1>
+          <h1 className="font-display text-2xl font-black text-emerald-50">
+            Campaign Center{" "}
+            {editingId && (
+              <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-200">
+                Editing
+              </span>
+            )}
+          </h1>
           <p className="text-sm text-emerald-100/60">
-            Audience targeting · scheduling · deep-links · delivery tracking
+            Audience targeting · scheduling · templates · delivery tracking
           </p>
         </div>
         <div className="flex gap-2 text-xs">
@@ -213,7 +444,22 @@ function CampaignCenter() {
       <FcmBanner />
 
       <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-[#04100c] p-6">
-        <h2 className="font-display text-lg font-bold text-emerald-50">Message</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-lg font-bold text-emerald-50">Message</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-emerald-200/60">Templates:</span>
+            {TEMPLATES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => applyTemplate(t.id)}
+                className="rounded-full border border-emerald-500/30 px-3 py-1 text-xs text-emerald-100 hover:bg-emerald-500/10"
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <Input
           placeholder="Title (max 80 chars)"
           value={title}
@@ -230,21 +476,17 @@ function CampaignCenter() {
         />
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <p className="mb-1.5 text-xs uppercase tracking-wider text-emerald-200/60">
-              Category
-            </p>
+            <p className="mb-1.5 text-xs uppercase tracking-wider text-emerald-200/60">Category</p>
             <select
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={(e) => setCategory(e.target.value as (typeof CATEGORIES)[number])}
               className="w-full rounded-md border border-emerald-500/20 bg-[#02080a] px-3 py-2 text-sm text-emerald-50"
             >
-              {["general", "sessions", "clubs", "tournaments", "messages", "mentions", "deen", "store"].map(
-                (c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ),
-              )}
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
             </select>
           </div>
           <div>
@@ -373,21 +615,108 @@ function CampaignCenter() {
 
       <div className="flex flex-wrap gap-3">
         <button
-          onClick={() => save(true)}
+          onClick={() => save("now")}
           disabled={busy}
           className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          Queue now
+          {editingId ? "Update & queue" : "Queue now"}
         </button>
         <button
-          onClick={() => save(false)}
+          onClick={() => save("schedule")}
           disabled={busy || !scheduledAt}
           className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 px-5 py-2.5 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/10 disabled:opacity-60"
         >
-          <Calendar className="h-4 w-4" /> Schedule
+          <Calendar className="h-4 w-4" /> {editingId ? "Update & reschedule" : "Schedule"}
         </button>
+        <button
+          onClick={() => save("draft")}
+          disabled={busy}
+          className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 px-5 py-2.5 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/10 disabled:opacity-60"
+        >
+          <Save className="h-4 w-4" /> {editingId ? "Save draft" : "Save as draft"}
+        </button>
+        {editingId && (
+          <button
+            onClick={resetForm}
+            className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/20 px-5 py-2.5 text-sm text-emerald-200/70 hover:bg-emerald-500/10"
+          >
+            <XCircle className="h-4 w-4" /> Cancel edit
+          </button>
+        )}
       </div>
+
+      <section className="space-y-3 rounded-2xl border border-emerald-500/15 bg-[#04100c] p-6">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-lg font-bold text-emerald-50">
+            Drafts & scheduled ({draftRows.length})
+          </h2>
+        </div>
+        <div className="divide-y divide-emerald-500/10">
+          {draftRows.map((c) => {
+            const row = c as unknown as {
+              id: string;
+              title: string;
+              status: string;
+              scheduled_at: string | null;
+              audience: AudienceInput;
+              category: string | null;
+              created_at: string;
+              deep_link_target?: { type: string; id?: string | null } | null;
+            };
+            return (
+              <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-emerald-50">{row.title}</p>
+                  <p className="text-[11px] uppercase tracking-wider text-emerald-200/50">
+                    {row.status} · {row.category ?? "general"} ·{" "}
+                    {row.scheduled_at
+                      ? `for ${new Date(row.scheduled_at).toLocaleString()}`
+                      : `created ${new Date(row.created_at).toLocaleString()}`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() =>
+                      loadForEdit({
+                        id: row.id,
+                        title: row.title,
+                        body: "",
+                        category:
+                          (CATEGORIES.includes(
+                            row.category as (typeof CATEGORIES)[number],
+                          )
+                            ? row.category
+                            : "general") as (typeof CATEGORIES)[number],
+                        scheduled_at: row.scheduled_at,
+                        audience: row.audience,
+                        deep_link_target: row.deep_link_target ?? {
+                          type: "notifications",
+                          id: null,
+                        },
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 px-2.5 py-1 text-xs text-emerald-200 hover:bg-emerald-500/10"
+                  >
+                    <Pencil className="h-3 w-3" /> Edit
+                  </button>
+                  <button
+                    onClick={() => onDelete(row.id)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 px-2.5 py-1 text-xs text-rose-200 hover:bg-rose-500/10"
+                  >
+                    <Trash2 className="h-3 w-3" /> Delete
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          {draftRows.length === 0 && (
+            <p className="py-4 text-center text-xs text-emerald-200/40">
+              No drafts or scheduled campaigns yet.
+            </p>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
