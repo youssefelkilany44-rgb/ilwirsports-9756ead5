@@ -114,38 +114,64 @@ function LoginPage() {
   const [resending, setResending] = useState(false);
   const verifyCaptcha = useServerFn(verifyTurnstile);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaStatus, setCaptchaStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [lastCaptchaReason, setLastCaptchaReason] = useState<string | null>(null);
+  const [failedAttempts, setFailedAttempts] = useState<number>(() => {
+    if (typeof window === "undefined") return 0;
+    const n = Number(localStorage.getItem("ilwir:auth:failed") ?? "0");
+    return Number.isFinite(n) ? n : 0;
+  });
+  const [showDiag, setShowDiag] = useState(false);
   const [successScene, setSuccessScene] = useState<{ name: string } | null>(null);
 
-  const [verification, setVerification] = useState<{
-    state: VerificationState;
-    email: string;
-  } | null>(null);
-  const [cooldown, setCooldown] = useState(0);
-  const cooldownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const bumpFailed = () => {
+    const next = failedAttempts + 1;
+    setFailedAttempts(next);
+    try { localStorage.setItem("ilwir:auth:failed", String(next)); } catch { /* ignore */ }
+  };
+  const resetFailed = () => {
+    setFailedAttempts(0);
+    try { localStorage.removeItem("ilwir:auth:failed"); } catch { /* ignore */ }
+  };
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [username, setUsername] = useState("");
-  const [consents, setConsents] = useState<Consents>(EMPTY_CONSENTS);
+  // Captcha required: always on signup/oauth-signup; on signin only after 2+ failures
+  // OR when widget already issued a token (Cloudflare flagged risk).
+  const captchaRequired = (action: string): boolean => {
+    if (action === "auth_signup") return true;
+    if (action === "auth_oauth" && tab === "signup") return true;
+    if (failedAttempts >= 2) return true;
+    if (captchaToken) return true; // widget surfaced a challenge → honor it
+    return false;
+  };
 
   /**
-   * Verify the active Turnstile token via the server. Returns true on pass,
-   * false on fail (and shows a toast). The widget is "interaction-only",
-   * so users only see a challenge when Cloudflare decides one is needed.
+   * Verify the active Turnstile token via the server when present/required.
+   * Returns true on pass. Widget is interaction-only — most users never see it.
    */
   const passCaptcha = async (action: string): Promise<boolean> => {
+    const required = captchaRequired(action);
     if (!captchaToken) {
-      toast.error("Please complete the human-verification challenge first.");
+      if (!required) return true; // low-risk: skip silently
+      if (captchaStatus === "error") {
+        // Don't hard-block if Cloudflare is unreachable
+        setLastCaptchaReason("widget_unavailable");
+        toast.message("Verification unavailable — proceeding.", {
+          description: "We couldn't load the security check. Try again if sign-in fails.",
+        });
+        return true;
+      }
+      setLastCaptchaReason("token_missing");
+      toast.error("Please complete the human-verification challenge above.");
       return false;
     }
     const res = await verifyCaptcha({ data: { token: captchaToken, action } });
     if (!res.ok) {
       setCaptchaToken(null);
+      setLastCaptchaReason(res.reason ?? "captcha_invalid");
       toast.error("Human verification failed. Please try again.");
       return false;
     }
+    setLastCaptchaReason(null);
     return true;
   };
 
