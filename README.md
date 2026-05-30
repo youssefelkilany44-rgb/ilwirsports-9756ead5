@@ -1,0 +1,80 @@
+# ILWIR Sports
+
+## Restoring the Last Good History Snapshot
+
+Use this guide when the database is in a broken state (e.g. tables with RLS enabled but zero policies, missing grants, or widespread permission errors between user and admin roles).
+
+### Snapshot Boundary
+
+The **last good History snapshot** is the project state immediately **before** `2026-05-30 19:09 UTC` — i.e. before migration:
+
+```
+20260530190918_6f81a500-861b-4129-9af2-7a4ede2fa33f.sql
+```
+
+Everything from that timestamp onward is part of the regression that wiped per-table RLS policies and altered view/function ownership.
+
+### Step 1 — Restore via Lovable History
+
+1. Open the project in Lovable.
+2. Click **History** (top bar).
+3. Scroll to the entry **just before** `2026-05-30 19:09 UTC` (the last entry on `2026-05-30 14:26` is the recommended target — migration `20260530142642_b3b8263e...sql`).
+4. Click **Restore** on that snapshot.
+5. Wait for the restore to complete. The schema, RLS policies, grants, and view/function ownership will be reverted to the known-good state.
+
+> ⚠️ Restoring rolls back **both code and database**. Anything merged after the snapshot will need to be re-applied manually.
+
+### Step 2 — Migrations to KEEP (already in the snapshot)
+
+These are part of the restored baseline. Do **not** re-run them:
+
+| Date (UTC) | File |
+|---|---|
+| 2026-05-30 10:03 | `20260530100351_543d407e...sql` |
+| 2026-05-30 10:07 | `20260530100754_9adbca57...sql` |
+| 2026-05-30 10:15 | `20260530101525_44e61633...sql` |
+| 2026-05-30 10:32 | `20260530103251_254d57c1...sql` |
+| 2026-05-30 10:53 | `20260530105341_8934118f...sql` |
+| 2026-05-30 11:44 | `20260530114454_51711ee6...sql` |
+| 2026-05-30 11:54 | `20260530115407_f8f40f70...sql` |
+| 2026-05-30 12:03 | `20260530120302_27691d60...sql` |
+| 2026-05-30 14:26 | `20260530142642_b3b8263e...sql` |
+
+### Step 3 — Migrations to RE-APPLY (intentional, post-snapshot)
+
+After the restore completes, re-apply only the migrations below, **in order**. Review each one first — skip any that re-introduce the RLS regression.
+
+| Order | Date (UTC) | File | Purpose | Action |
+|---|---|---|---|---|
+| 1 | 2026-05-30 19:09 | `20260530190918_6f81a500...sql` | ⚠️ Review carefully — likely source of regression | **Inspect before applying** |
+| 2 | 2026-05-30 19:12 | `20260530191229_9e37e2e2...sql` | ⚠️ Review | **Inspect** |
+| 3 | 2026-05-30 19:17 | `20260530191759_6e201474...sql` | ⚠️ Review | **Inspect** |
+| 4 | 2026-05-30 19:19 | `20260530191959_55d80a71...sql` | ⚠️ Review | **Inspect** |
+| 5 | 2026-05-30 19:20 | `20260530192042_8655fe30...sql` | ⚠️ Review | **Inspect** |
+| 6 | 2026-05-30 19:21 | `20260530192151_e9db2c19...sql` | ⚠️ Review | **Inspect** |
+| 7 | 2026-05-30 19:34 | `20260530193421_101d6cd3...sql` | ⚠️ Review | **Inspect** |
+| 8 | 2026-05-30 20:59 | `20260530205908_32e1b2ae...sql` | Recovery patch | ✅ Re-apply |
+| 9 | 2026-05-30 20:59 | `20260530205938_848917dd...sql` | Recovery patch | ✅ Re-apply |
+| 10 | 2026-05-30 21:05 | `20260530210559_d5631207...sql` | Recovery patch | ✅ Re-apply |
+| 11 | 2026-05-30 21:16 | `20260530211653_29406c31...sql` | Fix `sandbox_exec`-owned views (ownership + grants) | ✅ Re-apply |
+
+**Rule of thumb:** any migration whose description mentions "fix grants", "restore policies", "ownership", or "RLS recovery" is safe and should be re-applied. Any migration that bulk-enables RLS without adding policies should be **rewritten** before being re-applied.
+
+### Step 4 — Verify
+
+After restore + selective re-apply, run:
+
+```bash
+npm run audit:db-access    # lists RLS-without-policies + missing grants
+npm run verify:data-access # smoke-tests user vs admin read/write
+```
+
+Both must pass before pushing. The `db-access-guard.yml` CI workflow will also block the merge if regressions reappear.
+
+### Step 5 — Commit the Re-applied Migrations
+
+Keep the post-snapshot migration files in `supabase/migrations/` so the history is reproducible. Do **not** delete them, even the ones flagged "Inspect" — annotate them with a comment if you choose not to re-run them.
+
+---
+
+For background on the original incident and audit tooling, see [`docs/database-access-recovery.md`](./docs/database-access-recovery.md).
