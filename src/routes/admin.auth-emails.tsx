@@ -38,6 +38,51 @@ function redact(email?: string | null) {
   return `${local[0]}***@${domain}`;
 }
 
+function csvEscape(v: unknown): string {
+  if (v == null) return "";
+  const s = typeof v === "string" ? v : JSON.stringify(v);
+  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+function downloadCsv(rows: LogRow[]) {
+  const headers = ["created_at", "template_name", "status", "recipient_email", "message_id", "subject", "sender", "error_message", "metadata"];
+  const lines = [headers.join(",")];
+  for (const r of rows) {
+    const meta = (r.metadata ?? {}) as Record<string, any>;
+    lines.push([
+      r.created_at,
+      r.template_name,
+      r.status,
+      r.recipient_email ?? "",
+      r.message_id ?? "",
+      meta.subject ?? "",
+      meta.from ?? meta.sender ?? meta.from_email ?? "",
+      r.error_message ?? "",
+      r.metadata ? JSON.stringify(r.metadata) : "",
+    ].map(csvEscape).join(","));
+  }
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `auth-emails-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function ForgotPasswordHint() {
+  return (
+    <div className="mb-4 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-100">
+      <strong className="font-semibold">Hook health check:</strong> trigger a “Forgot password” from the login page, then click Refresh.
+      A row with <code className="rounded bg-black/40 px-1">template_name=recovery</code> should appear in seconds — first as <code>pending</code>, then <code>sent</code>.
+      If nothing appears, the Supabase Send Email Hook is not registered (Cloud → Emails → Rerun Setup is still blocked by the pending database ownership fix).
+    </div>
+  );
+}
+
 function AuthEmailsPage() {
   const [rows, setRows] = useState<LogRow[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
