@@ -196,7 +196,19 @@ function AuthEmailsPage() {
         <input
           value={filters.recipient}
           onChange={(e) => setFilters({ ...filters, recipient: e.target.value })}
-          placeholder="Recipient email"
+          placeholder="Search recipient email"
+          className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
+        />
+        <input
+          value={filters.sender}
+          onChange={(e) => setFilters({ ...filters, sender: e.target.value })}
+          placeholder="Sender (from)"
+          className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
+        />
+        <input
+          value={filters.subject}
+          onChange={(e) => setFilters({ ...filters, subject: e.target.value })}
+          placeholder="Subject contains"
           className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
         />
         <select
