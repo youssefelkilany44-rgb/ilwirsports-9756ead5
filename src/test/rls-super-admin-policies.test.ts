@@ -75,11 +75,12 @@ describe("RLS regression: super_admin", () => {
   });
 
   it("user_roles writes (where super_admin can be granted) are NEVER permissive client policies", () => {
-    const writes = [
-      ...allSql.matchAll(
-        /CREATE\s+POLICY[\s\S]*?ON\s+public\.user_roles[\s\S]*?FOR\s+(INSERT|UPDATE|DELETE)[\s\S]*?;/gi,
-      ),
-    ].map((m) => m[0]);
+    const all = [...allSql.matchAll(/CREATE\s+POLICY[\s\S]*?;/gi)].map((m) => m[0]);
+    const writes = all.filter(
+      (p) =>
+        /ON\s+public\.user_roles\b/i.test(p) &&
+        /FOR\s+(INSERT|UPDATE|DELETE|ALL)\b/i.test(p),
+    );
 
     for (const p of writes) {
       expect(p, `Permissive write on user_roles:\n${p}`).not.toMatch(
