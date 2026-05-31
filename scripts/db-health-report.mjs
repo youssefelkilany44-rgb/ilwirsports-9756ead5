@@ -8,8 +8,12 @@
  * Writes Markdown + JSON to --out (default /mnt/documents).
  */
 import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
+import { notifyStart, notifyEnd } from "./lib/slack-notify.mjs";
+
+const slackCtx = await notifyStart("DB health report");
 
 const outDir = process.argv.find((a) => a.startsWith("--out="))?.slice(6) ?? "/mnt/documents";
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
