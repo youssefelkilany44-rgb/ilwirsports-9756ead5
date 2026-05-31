@@ -38,6 +38,51 @@ function redact(email?: string | null) {
   return `${local[0]}***@${domain}`;
 }
 
+function csvEscape(v: unknown): string {
+  if (v == null) return "";
+  const s = typeof v === "string" ? v : JSON.stringify(v);
+  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+function downloadCsv(rows: LogRow[]) {
+  const headers = ["created_at", "template_name", "status", "recipient_email", "message_id", "subject", "sender", "error_message", "metadata"];
+  const lines = [headers.join(",")];
+  for (const r of rows) {
+    const meta = (r.metadata ?? {}) as Record<string, any>;
+    lines.push([
+      r.created_at,
+      r.template_name,
+      r.status,
+      r.recipient_email ?? "",
+      r.message_id ?? "",
+      meta.subject ?? "",
+      meta.from ?? meta.sender ?? meta.from_email ?? "",
+      r.error_message ?? "",
+      r.metadata ? JSON.stringify(r.metadata) : "",
+    ].map(csvEscape).join(","));
+  }
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `auth-emails-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function ForgotPasswordHint() {
+  return (
+    <div className="mb-4 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-100">
+      <strong className="font-semibold">Hook health check:</strong> trigger a “Forgot password” from the login page, then click Refresh.
+      A row with <code className="rounded bg-black/40 px-1">template_name=recovery</code> should appear in seconds — first as <code>pending</code>, then <code>sent</code>.
+      If nothing appears, the Supabase Send Email Hook is not registered (Cloud → Emails → Rerun Setup is still blocked by the pending database ownership fix).
+    </div>
+  );
+}
+
 function AuthEmailsPage() {
   const [rows, setRows] = useState<LogRow[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -48,6 +93,8 @@ function AuthEmailsPage() {
     template: "all" as AuthTemplate,
     status: "all" as AuthStatus,
     recipient: "",
+    sender: "",
+    subject: "",
     since_hours: 24 * 7,
   });
 
@@ -62,8 +109,10 @@ function AuthEmailsPage() {
           template: filters.template,
           status: filters.status,
           recipient: filters.recipient || undefined,
+          sender: filters.sender || undefined,
+          subject: filters.subject || undefined,
           since_hours: filters.since_hours,
-          limit: 200,
+          limit: 500,
         },
       });
       setRows((res as any).rows ?? []);
@@ -92,14 +141,25 @@ function AuthEmailsPage() {
             Monitor password reset, signup verification, and OTP entries from email_send_log.
           </p>
         </div>
-        <button
-          onClick={load}
-          disabled={loading}
-          className="rounded-md bg-emerald-500/20 px-4 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30 disabled:opacity-50"
-        >
-          {loading ? "Refreshing…" : "Refresh"}
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={() => downloadCsv(rows)}
+            disabled={rows.length === 0}
+            className="rounded-md bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20 disabled:opacity-50"
+          >
+            Export CSV ({rows.length})
+          </button>
+          <button
+            onClick={load}
+            disabled={loading}
+            className="rounded-md bg-emerald-500/20 px-4 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30 disabled:opacity-50"
+          >
+            {loading ? "Refreshing…" : "Refresh"}
+          </button>
+        </div>
       </header>
+
+      <ForgotPasswordHint />
 
       <section className="mb-6 grid gap-3 md:grid-cols-4">
         <Stat label="Unique auth emails" value={counts.total ?? 0} />
@@ -108,7 +168,7 @@ function AuthEmailsPage() {
         <Stat label="OTP" value={byTemplate.otp ?? 0} hint={`Latest: ${latest}`} />
       </section>
 
-      <section className="mb-4 grid gap-2 md:grid-cols-5">
+      <section className="mb-4 grid gap-2 md:grid-cols-4 lg:grid-cols-7">
         <select
           value={filters.template}
           onChange={(e) => setFilters({ ...filters, template: e.target.value as AuthTemplate })}
@@ -136,7 +196,19 @@ function AuthEmailsPage() {
         <input
           value={filters.recipient}
           onChange={(e) => setFilters({ ...filters, recipient: e.target.value })}
-          placeholder="Recipient email"
+          placeholder="Search recipient email"
+          className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
+        />
+        <input
+          value={filters.sender}
+          onChange={(e) => setFilters({ ...filters, sender: e.target.value })}
+          placeholder="Sender (from)"
+          className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
+        />
+        <input
+          value={filters.subject}
+          onChange={(e) => setFilters({ ...filters, subject: e.target.value })}
+          placeholder="Subject contains"
           className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
         />
         <select
