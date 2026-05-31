@@ -57,6 +57,8 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
     template?: "recovery" | "signup" | "otp" | "all";
     status?: "pending" | "sent" | "failed" | "dlq" | "suppressed" | "bounced" | "complained" | "all";
     recipient?: string;
+    sender?: string;
+    subject?: string;
     since_hours?: number;
     limit?: number;
   }) =>
@@ -65,8 +67,10 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
         template: z.enum(["recovery", "signup", "otp", "all"]).optional(),
         status: z.enum(["pending", "sent", "failed", "dlq", "suppressed", "bounced", "complained", "all"]).optional(),
         recipient: z.string().max(255).optional(),
+        sender: z.string().max(255).optional(),
+        subject: z.string().max(255).optional(),
         since_hours: z.number().int().min(1).max(24 * 30).optional(),
-        limit: z.number().int().min(1).max(500).optional(),
+        limit: z.number().int().min(1).max(2000).optional(),
       })
       .parse(d),
   )
@@ -87,6 +91,12 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
     if (data.template && data.template !== "all") q = q.eq("template_name", data.template);
     if (data.status && data.status !== "all") q = q.eq("status", data.status);
     if (data.recipient) q = q.ilike("recipient_email", `%${data.recipient.toLowerCase()}%`);
+    if (data.subject) q = q.ilike("metadata->>subject", `%${data.subject}%`);
+    if (data.sender) {
+      q = q.or(
+        `metadata->>from.ilike.%${data.sender}%,metadata->>sender.ilike.%${data.sender}%,metadata->>from_email.ilike.%${data.sender}%`,
+      );
+    }
 
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
