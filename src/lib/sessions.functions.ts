@@ -165,11 +165,32 @@ export const cancelSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase } = context as any;
+    const { supabase, userId } = context as any;
+    // Verify host ownership BEFORE attempting the update. Without this,
+    // RLS silently filters the UPDATE to zero rows and the caller gets a
+    // misleading { ok: true } response.
+    const { data: row, error: lookupErr } = await supabase
+      .from("sessions")
+      .select("id, host_id, status")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (lookupErr) throw new Error(lookupErr.message);
+    if (!row) {
+      const e: any = new Error("Session not found");
+      e.status = 404;
+      throw e;
+    }
+    if (row.host_id !== userId) {
+      const e: any = new Error("Forbidden: only the host can cancel this session");
+      e.status = 403;
+      throw e;
+    }
+    if (row.status === "cancelled") return { ok: true, alreadyCancelled: true };
     const { error } = await supabase
       .from("sessions")
       .update({ status: "cancelled" })
-      .eq("id", data.id);
+      .eq("id", data.id)
+      .eq("host_id", userId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
