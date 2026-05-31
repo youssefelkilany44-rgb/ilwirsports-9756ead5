@@ -34,6 +34,7 @@ import {
 } from "@/components/auth/auth-shell";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import { verifyTurnstile } from "@/lib/turnstile.functions";
+import { isSafeInternalPath } from "@/lib/redirect-allowlist";
 
 
 import { CompletionScene } from "@/components/ui/ilwir/CompletionScene";
@@ -101,16 +102,8 @@ export const Route = createFileRoute("/login")({
   }),
   validateSearch: (search): { redirect?: string } => {
     const r = (search as Record<string, unknown>).redirect;
-    if (typeof r !== "string") return {};
-    // Strict allowlist: must be an internal path. Reject:
-    //  - absolute URLs (http://, https://)
-    //  - protocol-relative URLs (//evil.com)
-    //  - anything not starting with a single "/"
-    //  - paths containing backslashes or whitespace
-    if (!r.startsWith("/") || r.startsWith("//") || r.startsWith("/\\")) return {};
-    if (/[\s\\]/.test(r)) return {};
-    if (r.includes("://")) return {};
-    return { redirect: r };
+    // Single source of truth for "what counts as a safe internal redirect".
+    return isSafeInternalPath(r) ? { redirect: r } : {};
   },
   component: LoginPage,
 });

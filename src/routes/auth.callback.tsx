@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { FullPageLoader } from "@/components/ui/loading";
+import { safeRedirectOr } from "@/lib/redirect-allowlist";
 
 export const Route = createFileRoute("/auth/callback")({
   head: () => ({ meta: [{ title: "Signing you in — ILWIR" }] }),
@@ -16,17 +17,8 @@ function CallbackPage() {
       let next = "/";
       if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search);
-        const rawNext = params.get("next");
-        // Only accept internal paths; reject protocol-relative or absolute URLs.
-        if (
-          rawNext &&
-          rawNext.startsWith("/") &&
-          !rawNext.startsWith("//") &&
-          !rawNext.includes("://") &&
-          !/[\s\\]/.test(rawNext)
-        ) {
-          next = rawNext;
-        }
+        // Strict shared allowlist — see src/lib/redirect-allowlist.ts.
+        next = safeRedirectOr(params.get("next"), "/");
         const code = params.get("code");
         if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
