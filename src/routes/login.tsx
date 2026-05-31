@@ -101,7 +101,15 @@ export const Route = createFileRoute("/login")({
   }),
   validateSearch: (search): { redirect?: string } => {
     const r = (search as Record<string, unknown>).redirect;
-    if (typeof r !== "string" || !r.startsWith("/")) return {};
+    if (typeof r !== "string") return {};
+    // Strict allowlist: must be an internal path. Reject:
+    //  - absolute URLs (http://, https://)
+    //  - protocol-relative URLs (//evil.com)
+    //  - anything not starting with a single "/"
+    //  - paths containing backslashes or whitespace
+    if (!r.startsWith("/") || r.startsWith("//") || r.startsWith("/\\")) return {};
+    if (/[\s\\]/.test(r)) return {};
+    if (r.includes("://")) return {};
     return { redirect: r };
   },
   component: LoginPage,
@@ -223,8 +231,19 @@ function LoginPage() {
       privacy_version: CURRENT_PRIVACY_VERSION,
       guidelines_version: CURRENT_GUIDELINES_VERSION,
     });
+    // SECURITY: always send Google back through our own /auth/callback handler.
+    // Passing a user-controlled `redirect` straight into `redirect_uri` would
+    // let an attacker craft /login?redirect=//evil.com and exfiltrate the
+    // OAuth response. The intended post-login destination is preserved in the
+    // `next` query param and consumed by /auth/callback after the session is
+    // established.
+    const safeNext = redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")
+      ? redirectTo
+      : "/";
+    const callback = new URL("/auth/callback", window.location.origin);
+    if (safeNext !== "/") callback.searchParams.set("next", safeNext);
     const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: `${window.location.origin}${redirectTo}`,
+      redirect_uri: callback.toString(),
     });
     if (result.error) toast.error(result.error.message ?? "Google sign-in failed");
     setBusy(false);

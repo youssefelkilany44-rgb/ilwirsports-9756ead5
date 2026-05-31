@@ -86,29 +86,14 @@ export const getStaffDiagnostics = createServerFn({ method: "GET" })
     const email = userRow?.user?.email ?? null;
     const provider =
       (userRow?.user?.app_metadata?.provider as string | undefined) ?? "email";
-    let roles = await getRoles(null, userId);
+    const roles = await getRoles(null, userId);
     const allowlisted = email ? ADMIN_EMAIL_ALLOWLIST.has(email.toLowerCase()) : false;
-    let isAdmin = roles.includes("admin") || roles.includes("super_admin");
+    const isAdmin = roles.includes("admin") || roles.includes("super_admin");
+    // SECURITY: We no longer auto-grant admin from the allow-list. Admin role
+    // assignment must happen via an explicit admin action (grantRole). The
+    // `mismatch` flag is surfaced so the diagnostics panel can warn a human
+    // operator, but no privilege escalation happens here.
     const mismatch = allowlisted && !isAdmin;
-
-    // Self-heal: if email is allow-listed but no admin row, insert one and re-read.
-    if (mismatch && email) {
-      await supabaseAdmin
-        .from("user_roles")
-        .insert({ user_id: userId, role: "admin" } as any)
-        .then(() => null, () => null);
-      await supabaseAdmin
-        .from("client_errors")
-        .insert({
-          user_id: userId,
-          source: "admin-role-resolver",
-          message: `Allow-listed admin email '${email}' had no admin role; auto-granted.`,
-          dedupe_key: `admin-role-mismatch::${userId}`,
-        } as any)
-        .then(() => null, () => null);
-      roles = await getRoles(null, userId);
-      isAdmin = roles.includes("admin") || roles.includes("super_admin");
-    }
 
     const isStaff = roles.some((r) => (STAFF_ROLES as readonly string[]).includes(r));
     const permissions = computePermissions(roles);
@@ -123,7 +108,7 @@ export const getStaffDiagnostics = createServerFn({ method: "GET" })
       isAdmin,
       isStaff,
       allowlisted,
-      mismatch: allowlisted && !isAdmin,
+      mismatch,
       lastSyncAt: new Date().toISOString(),
     };
   });

@@ -16,7 +16,10 @@ export const usernameSchema = z
   .trim()
   .min(3, "Username must be at least 3 characters")
   .max(16, "Username too long")
-  .regex(/^[a-zA-Z0-9_]+$/, "Letters, numbers and _ only");
+  .regex(/^[a-zA-Z0-9_]+$/, "Letters, numbers and _ only")
+  // Store usernames lowercase so they are case-insensitive across the app and
+  // line up with the DB-level unique index on lower(username).
+  .transform((s) => s.toLowerCase());
 
 export const signUpSchema = z
   .object({
