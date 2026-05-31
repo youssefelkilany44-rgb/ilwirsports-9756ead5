@@ -93,6 +93,8 @@ function AuthEmailsPage() {
     template: "all" as AuthTemplate,
     status: "all" as AuthStatus,
     recipient: "",
+    sender: "",
+    subject: "",
     since_hours: 24 * 7,
   });
 
