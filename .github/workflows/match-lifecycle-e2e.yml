@@ -1,0 +1,41 @@
+name: E2E — Match lifecycle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "e2e/match-lifecycle.spec.ts"
+      - "src/lib/sessions.functions.ts"
+      - "src/lib/session-manage.functions.ts"
+      - ".github/workflows/match-lifecycle-e2e.yml"
+  pull_request:
+    paths:
+      - "e2e/match-lifecycle.spec.ts"
+      - "src/lib/sessions.functions.ts"
+      - "src/lib/session-manage.functions.ts"
+  workflow_dispatch:
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PLAYWRIGHT_BASE_URL: ${{ secrets.STAGING_URL || 'https://project--30f83fcd-12f5-4c50-9ee3-df47d5332543-dev.lovable.app' }}
+      E2E_HOST_EMAIL: ${{ secrets.E2E_HOST_EMAIL }}
+      E2E_HOST_PASSWORD: ${{ secrets.E2E_HOST_PASSWORD }}
+      E2E_PLAYER_EMAIL: ${{ secrets.E2E_PLAYER_EMAIL }}
+      E2E_PLAYER_PASSWORD: ${{ secrets.E2E_PLAYER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - name: Run match-lifecycle spec
+        run: bunx playwright test e2e/match-lifecycle.spec.ts --project=chromium --reporter=github
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-match-lifecycle
+          path: playwright-report/
+          retention-days: 7
