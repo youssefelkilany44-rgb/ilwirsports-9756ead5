@@ -236,20 +236,20 @@ export const cancelParticipation = createServerFn({ method: "POST" })
     // If we vacated a real seat, try to promote the oldest waitlister.
     let promotedUserId: string | null = null;
     if (wasJoined) {
-      const { data: sess } = await supabaseAdmin
+      const { data: sess } = await admin
         .from("sessions")
         .select("capacity, title")
         .eq("id", data.sessionId)
         .maybeSingle();
       const cap = sess?.capacity ?? null;
       if (cap && cap > 0) {
-        const { count: takenCount } = await supabaseAdmin
+        const { count: takenCount } = await admin
           .from("session_participants")
           .select("user_id", { count: "exact", head: true })
           .eq("session_id", data.sessionId)
           .in("status", ["joined", "attended"]);
         if (typeof takenCount === "number" && takenCount < cap) {
-          const { data: nextRow } = await supabaseAdmin
+          const { data: nextRow } = await admin
             .from("session_participants")
             .select("user_id, joined_at")
             .eq("session_id", data.sessionId)
@@ -258,7 +258,7 @@ export const cancelParticipation = createServerFn({ method: "POST" })
             .limit(1)
             .maybeSingle();
           if (nextRow?.user_id) {
-            const { error: promErr } = await supabaseAdmin
+            const { error: promErr } = await admin
               .from("session_participants")
               .update({ status: "joined" })
               .eq("session_id", data.sessionId)
@@ -267,7 +267,7 @@ export const cancelParticipation = createServerFn({ method: "POST" })
             if (!promErr) {
               promotedUserId = nextRow.user_id;
               try {
-                await supabaseAdmin.rpc("create_notification", {
+                await admin.rpc("create_notification", {
                   _user_id: nextRow.user_id,
                   _type: "session_join",
                   _title: "You moved off the waitlist",
