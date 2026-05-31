@@ -13,8 +13,21 @@ function CallbackPage() {
   useEffect(() => {
     let cancelled = false;
     const go = async () => {
+      let next = "/";
       if (typeof window !== "undefined") {
-        const code = new URLSearchParams(window.location.search).get("code");
+        const params = new URLSearchParams(window.location.search);
+        const rawNext = params.get("next");
+        // Only accept internal paths; reject protocol-relative or absolute URLs.
+        if (
+          rawNext &&
+          rawNext.startsWith("/") &&
+          !rawNext.startsWith("//") &&
+          !rawNext.includes("://") &&
+          !/[\s\\]/.test(rawNext)
+        ) {
+          next = rawNext;
+        }
+        const code = params.get("code");
         if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
           if (error) {
@@ -31,7 +44,8 @@ function CallbackPage() {
         .select("onboarded")
         .eq("id", data.session.user.id)
         .maybeSingle();
-      navigate({ to: profile?.onboarded ? "/" : "/onboarding" });
+      const dest = profile?.onboarded ? next : "/onboarding";
+      navigate({ to: dest });
     };
     go();
     return () => {
