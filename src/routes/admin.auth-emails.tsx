@@ -141,14 +141,25 @@ function AuthEmailsPage() {
             Monitor password reset, signup verification, and OTP entries from email_send_log.
           </p>
         </div>
-        <button
-          onClick={load}
-          disabled={loading}
-          className="rounded-md bg-emerald-500/20 px-4 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30 disabled:opacity-50"
-        >
-          {loading ? "Refreshing…" : "Refresh"}
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={() => downloadCsv(rows)}
+            disabled={rows.length === 0}
+            className="rounded-md bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20 disabled:opacity-50"
+          >
+            Export CSV ({rows.length})
+          </button>
+          <button
+            onClick={load}
+            disabled={loading}
+            className="rounded-md bg-emerald-500/20 px-4 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30 disabled:opacity-50"
+          >
+            {loading ? "Refreshing…" : "Refresh"}
+          </button>
+        </div>
       </header>
+
+      <ForgotPasswordHint />
 
       <section className="mb-6 grid gap-3 md:grid-cols-4">
         <Stat label="Unique auth emails" value={counts.total ?? 0} />
