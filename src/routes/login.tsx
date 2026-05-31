@@ -231,8 +231,19 @@ function LoginPage() {
       privacy_version: CURRENT_PRIVACY_VERSION,
       guidelines_version: CURRENT_GUIDELINES_VERSION,
     });
+    // SECURITY: always send Google back through our own /auth/callback handler.
+    // Passing a user-controlled `redirect` straight into `redirect_uri` would
+    // let an attacker craft /login?redirect=//evil.com and exfiltrate the
+    // OAuth response. The intended post-login destination is preserved in the
+    // `next` query param and consumed by /auth/callback after the session is
+    // established.
+    const safeNext = redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")
+      ? redirectTo
+      : "/";
+    const callback = new URL("/auth/callback", window.location.origin);
+    if (safeNext !== "/") callback.searchParams.set("next", safeNext);
     const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: `${window.location.origin}${redirectTo}`,
+      redirect_uri: callback.toString(),
     });
     if (result.error) toast.error(result.error.message ?? "Google sign-in failed");
     setBusy(false);
