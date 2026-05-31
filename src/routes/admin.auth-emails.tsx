@@ -109,8 +109,10 @@ function AuthEmailsPage() {
           template: filters.template,
           status: filters.status,
           recipient: filters.recipient || undefined,
+          sender: filters.sender || undefined,
+          subject: filters.subject || undefined,
           since_hours: filters.since_hours,
-          limit: 200,
+          limit: 500,
         },
       });
       setRows((res as any).rows ?? []);
