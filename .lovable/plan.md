@@ -1,101 +1,71 @@
-## Current live database findings
+## Goal
 
-- Lovable Cloud backend is reachable.
-- Public objects still have an ownership blocker:
-  - `130` public tables/views/materialized views are owned by `sandbox_exec`.
-  - `91` public functions are owned by `sandbox_exec`.
-- `88` public tables have RLS enabled with zero policies.
-- Known blocked objects include `achievements`, `email_send_log`, `sessions`, `session_participants`, `session_chat_messages`, and `xp_events`.
-- The requested `REASSIGN OWNED BY sandbox_exec TO postgres;` likely requires elevated database ownership privileges. I can add a support-safe script and attempt it only through the approved database path; if the platform rejects it, the script/report will give support the exact command and before/after counts.
+Add migration-phase observability, safety nets, and richer diagnostics around the ongoing `sandbox_exec` ownership recovery — without touching app UI or business logic.
 
-## Implementation plan
+The underlying ownership reassignment (`REASSIGN OWNED BY sandbox_exec TO postgres`) still requires Lovable support to run as superuser; this plan builds the tooling around it so that the moment support runs it, every downstream step is automated, observable, and reversible.
 
-### 1. Generate a complete missing/failing DB checklist
-Create a new read-only report script, for example `scripts/db-recovery-checklist.mjs`, that connects with the existing `PG*`/`DATABASE_URL` environment and outputs JSON, CSV, HTML, and Markdown reports under `/mnt/documents` or a chosen `--out` directory.
+## Deliverables
 
-It will list:
-- Objects owned by `sandbox_exec`, grouped by table/view/function/sequence.
-- Tables with RLS enabled and zero policies.
-- Existing policy counts per table.
-- Missing expected Data API grants for `authenticated` and `service_role`.
-- Ownership-sensitive blocked migration categories:
-  - RLS policy restore
-  - email infrastructure setup
-  - match lifecycle migrations
-  - function/trigger replacement migrations
-- Explicit next migration order:
-  1. ownership reassignment
-  2. email infrastructure setup rerun
-  3. RLS policy restore
-  4. match lifecycle hardening
-  5. read/write verification
+### 1. Slack notifications per migration phase
+New module `scripts/lib/slack-notify.mjs` posting to `SLACK_DB_MIGRATION_WEBHOOK` (no-op if unset, so local runs stay quiet). Each phase script (`db:reassign-owned`, `db:rls-restore`, `email:setup`, `db:match-lifecycle`) gets `notifyStart(phase)` / `notifyEnd(phase, {ok, summary})` calls with run URL when invoked from CI. One shared message format with phase, status emoji, duration, top 5 findings, and a link to the artifact.
 
-### 2. Add migration preflight checks
-Create `scripts/migration-preflight-db.mjs` that fails fast before any policy restore or ownership-sensitive migration.
+### 2. Rollback plan + SQL
+New `docs/database-recovery-rollback.md` with a 6-step reverse runbook (verify → revert policies → revert grants → optional ownership revert → re-run verify → notify). Companion `docs/support/rollback-rls-and-grants.sql` containing:
+- `DROP POLICY IF EXISTS …` for every policy added by the restore migration (generated from the same source list as `/tmp/policies.sql`).
+- `REVOKE …` mirrors of the grants added.
+- An explicitly commented-out `REASSIGN OWNED BY postgres TO sandbox_exec` block (support-only, last resort).
 
-Checks:
-- Abort if any target public object is still owned by `sandbox_exec`.
-- Abort if a migration tries to create/replace policies on tables not owned by the migration role.
-- Warn/fail for RLS-enabled tables with zero policies.
-- Verify `authenticated` and `service_role` table grants are present.
-- Accept optional flags such as `--strict`, `--tables=achievements,email_send_log`, and `--out=...`.
+### 3. CI preflight job
+New `.github/workflows/db-migration-preflight.yml` triggered on PRs touching `supabase/migrations/**`. Runs `npm run db:preflight -- --strict` against a read-only DB role. Fails the build on:
+- any `sandbox_exec`-owned target table,
+- any RLS-enabled zero-policy table introduced/touched by the PR,
+- any simulated migration apply returning SQLSTATE `42501`.
+Uploads the JSON/MD report as a workflow artifact and posts a PR comment summarizing findings.
 
-Wire this into `package.json` as a script such as:
-- `preflight:db-migrations`
+### 4. Targeted blocked-migrations report
+New `scripts/db-blocked-migrations-report.mjs` that produces `/mnt/documents/db-blocked-migrations-<stamp>.{json,md}` containing ONLY still-blocked items, each entry with:
+- migration name,
+- specific tables/functions involved,
+- missing RLS policies (by name),
+- required ownership changes,
+- ordered prerequisite list,
+- exact next command to run.
+Wired as `npm run db:blocked-report`.
 
-### 3. Add support-safe ownership reassignment tooling
-Create a support-safe script, for example `scripts/support-reassign-owned.mjs`, plus a plain SQL companion in `docs/support/reassign-sandbox-owned.sql`.
+### 5. Enhanced role verification
+Extend `scripts/verify-db-role-access.mjs` to also exercise function/trigger paths for each role:
+- `has_role`, `is_session_participant`, `is_session_chat_open`, `join_session`, `award_session_mvp` via `rpc(...)` as anon / user / admin / service.
+- Trigger-fired side effects: insert a probe row into `sessions` as admin, assert `xp_events` / `session_mvp_awards` rows materialize; rollback in a savepoint so the DB stays clean.
+- Output adds a `functions` and `triggers` section alongside the existing `results` array; non-zero exit when any expected-allowed path fails or any expected-denied path succeeds.
 
-Safety behavior:
-- Default mode is dry-run: prints exactly what would change.
-- `--execute` requires an explicit environment guard such as `ALLOW_OWNERSHIP_REASSIGN=1`.
-- Before execution, it records counts of `sandbox_exec`-owned tables, views, sequences, and functions.
-- It runs:
-  - `REASSIGN OWNED BY sandbox_exec TO postgres;`
-- After execution, it reports:
-  - objects still owned by `sandbox_exec`
-  - objects newly owned by `postgres`
-  - any permission failure message in support-ready wording
-- If the connection lacks privileges, it exits with a clear “support/elevated DB role required” result instead of continuing.
+## Out of scope (explicitly)
 
-### 4. Add role-based read/write verification after reassignment
-Extend the existing `scripts/verify-user-admin-data-access.mjs` or add `scripts/verify-db-role-access.mjs` for post-repair checks.
+- Actually executing `REASSIGN OWNED BY sandbox_exec TO postgres` — still blocked on support; this plan does not retry it.
+- Any app/UI changes.
+- Re-running the 299-policy restore migration — that remains gated on support's reassignment.
 
-It will verify representative role behavior:
-- `anon`: can only access intended public/read-only surfaces.
-- normal authenticated user: can read/write only their own user-scoped data.
-- admin authenticated user: can read admin diagnostics and operational tables.
-- service role/admin backend: can read repair-critical tables like `email_send_log`, sessions, payments, and audit logs.
+## Technical notes
 
-For dangerous tables, the script will use safe read checks or temporary rows that it immediately removes.
+- All new scripts follow the existing pattern (`#!/usr/bin/env node`, `spawnSync('psql', …)`, JSON-first output, `--out=` flag).
+- Slack helper uses `fetch` (Node 20 native), exits silently when `SLACK_DB_MIGRATION_WEBHOOK` is unset.
+- CI job mirrors the structure of `.github/workflows/db-access-guard.yml` for consistency (same artifact naming, same summary step, same Slack-on-failure block).
+- Rollback SQL is generated from the same `/tmp/policies.sql` source used for the forward migration so the two stay in lockstep.
 
-### 5. Create DB health report for remaining blockers
-Create `scripts/db-health-report.mjs` that combines the checklist/preflight output into one report:
-- ownership summary
-- missing RLS policies summary
-- grants summary
-- functions/views with non-standard owners
-- exact migrations still blocked and why
-- exact post-reassignment commands to run next
+## Files to create
 
-Add a package script such as:
-- `report:db-health`
+- `scripts/lib/slack-notify.mjs`
+- `scripts/db-blocked-migrations-report.mjs`
+- `docs/database-recovery-rollback.md`
+- `docs/support/rollback-rls-and-grants.sql`
+- `.github/workflows/db-migration-preflight.yml`
 
-### 6. Update docs/runbook
-Update the existing recovery docs so the flow is unambiguous:
+## Files to edit
 
-```text
-1. Run db recovery checklist.
-2. Run migration preflight.
-3. Run support ownership reassignment with elevated permissions.
-4. Confirm zero sandbox_exec-owned objects remain.
-5. Rerun Cloud Emails setup.
-6. Apply RLS policy restore.
-7. Apply match lifecycle migrations.
-8. Run role read/write verification.
-9. Generate final DB health report.
-```
+- `scripts/verify-db-role-access.mjs` — add function/trigger probes.
+- `scripts/support-reassign-owned.mjs`, `scripts/migration-preflight-db.mjs`, `scripts/db-health-report.mjs` — add `notifyStart/notifyEnd` hooks.
+- `package.json` — add `db:blocked-report` script.
+- `docs/database-recovery-runbook.md` — link rollback doc + new report step.
 
-## Validation
+## Approval
 
-After implementation I will run the read-only scripts against the current backend and generate the first DB health/checklist report. If the ownership reassignment command is still blocked by privileges, the report will clearly show that the only remaining action is elevated support execution of the generated support-safe script.
+Approve to implement, or tell me which deliverables to drop/expand.
