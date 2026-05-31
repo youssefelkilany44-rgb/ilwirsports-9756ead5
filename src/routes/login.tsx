@@ -101,7 +101,15 @@ export const Route = createFileRoute("/login")({
   }),
   validateSearch: (search): { redirect?: string } => {
     const r = (search as Record<string, unknown>).redirect;
-    if (typeof r !== "string" || !r.startsWith("/")) return {};
+    if (typeof r !== "string") return {};
+    // Strict allowlist: must be an internal path. Reject:
+    //  - absolute URLs (http://, https://)
+    //  - protocol-relative URLs (//evil.com)
+    //  - anything not starting with a single "/"
+    //  - paths containing backslashes or whitespace
+    if (!r.startsWith("/") || r.startsWith("//") || r.startsWith("/\\")) return {};
+    if (/[\s\\]/.test(r)) return {};
+    if (r.includes("://")) return {};
     return { redirect: r };
   },
   component: LoginPage,
