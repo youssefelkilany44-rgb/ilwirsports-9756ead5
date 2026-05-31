@@ -13,6 +13,7 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
   invite: InviteEmail,
   magiclink: MagicLinkEmail,
   recovery: RecoveryEmail,
+  otp: ReauthenticationEmail,
   email_change: EmailChangeEmail,
   reauthentication: ReauthenticationEmail,
 }
@@ -42,6 +43,9 @@ const SAMPLE_DATA: Record<string, object> = {
   recovery: {
     siteName: SITE_NAME,
     confirmationUrl: SAMPLE_PROJECT_URL,
+  },
+  otp: {
+    token: '123456',
   },
   invite: {
     siteName: SITE_NAME,
