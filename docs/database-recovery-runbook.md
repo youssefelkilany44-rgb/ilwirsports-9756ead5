@@ -52,13 +52,28 @@ npm run verify:db-roles
 ```
 
 Exercises anon, authenticated (normal + admin), and service_role
-against representative tables.
+against representative tables, RPCs (`has_role`,
+`is_session_participant`, `is_session_chat_open`), and
+trigger-fired `updated_at` on `xp_events`.
 
 ## 6. Final DB health report
 
 ```bash
 npm run db:health-report
+npm run db:blocked-report   # targeted "still blocked" list
 ```
 
 Confirms zero `sandbox_exec` ownership, total policy count restored,
 and no remaining blocked-migration categories.
+
+## 7. If something goes wrong
+
+See [docs/database-recovery-rollback.md](./database-recovery-rollback.md)
+for the reverse procedure (DROP POLICY + REVOKE).
+
+## Slack notifications
+
+Set `SLACK_DB_MIGRATION_WEBHOOK` in your environment (or as a CI
+secret) to receive start/end notifications for every phase script.
+Local runs without the var stay silent.
+

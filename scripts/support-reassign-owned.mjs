@@ -12,6 +12,7 @@
  * SQL companion: docs/support/reassign-sandbox-owned.sql
  */
 import { spawnSync } from "node:child_process";
+import { notifyStart, notifyEnd } from "./lib/slack-notify.mjs";
 
 const args = process.argv.slice(2);
 const execute = args.includes("--execute");
@@ -64,6 +65,10 @@ if (!guard) {
   process.exit(2);
 }
 
+const slackCtx = await notifyStart("Ownership reassignment", {
+  note: `before: ${before.sandbox_relations} relations / ${before.sandbox_functions} functions owned by sandbox_exec`,
+});
+
 console.log("\nExecuting REASSIGN OWNED BY sandbox_exec TO postgres...");
 const result = psql(`REASSIGN OWNED BY sandbox_exec TO postgres;`, { allowError: true });
 
@@ -78,13 +83,21 @@ if (!result.ok) {
     console.error("  REASSIGN OWNED BY sandbox_exec TO postgres;");
     console.error("See docs/support/reassign-sandbox-owned.sql");
   }
+  await notifyEnd(slackCtx, { ok: false, summary: msg.slice(0, 300), findings: [isPermDenied ? "SUPPORT ACTION REQUIRED (42501)" : "psql failure"] });
   process.exit(1);
 }
 
 const after = counts();
 console.log("\nAfter:", JSON.stringify(after));
-console.log("\nReassigned relations:", before.sandbox_relations - after.sandbox_relations);
-console.log("Reassigned functions:", before.sandbox_functions - after.sandbox_functions);
-console.log(after.sandbox_relations + after.sandbox_functions === 0
+const relDelta = before.sandbox_relations - after.sandbox_relations;
+const fnDelta = before.sandbox_functions - after.sandbox_functions;
+console.log("\nReassigned relations:", relDelta);
+console.log("Reassigned functions:", fnDelta);
+const clean = after.sandbox_relations + after.sandbox_functions === 0;
+console.log(clean
   ? "\n✅ All sandbox_exec ownership cleared."
   : "\n⚠️  Some objects still owned by sandbox_exec. Investigate.");
+await notifyEnd(slackCtx, {
+  ok: clean,
+  summary: `Reassigned ${relDelta} relations + ${fnDelta} functions. Remaining: ${after.sandbox_relations}/${after.sandbox_functions}.`,
+});

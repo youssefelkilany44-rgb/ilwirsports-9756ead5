@@ -21,6 +21,7 @@
     "db:preflight": "node scripts/migration-preflight-db.mjs",
     "db:reassign-owned": "node scripts/support-reassign-owned.mjs",
     "db:health-report": "node scripts/db-health-report.mjs",
+    "db:blocked-report": "node scripts/db-blocked-migrations-report.mjs",
     "gen:repo-info": "bash scripts/regen-repo-info.sh",
     "verify:repo-info": "bash scripts/verify-repo-info.sh",
     "pretypecheck": "bash scripts/regen-repo-info.sh || true && bash scripts/verify-repo-info.sh",
