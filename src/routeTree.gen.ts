@@ -121,6 +121,7 @@ import { Route as AdminEmailDomainsRouteImport } from './routes/admin.email-doma
 import { Route as AdminDiagnosticsRouteImport } from './routes/admin.diagnostics'
 import { Route as AdminControlCenterRouteImport } from './routes/admin.control-center'
 import { Route as AdminBrandingRouteImport } from './routes/admin.branding'
+import { Route as AdminAuthEmailsRouteImport } from './routes/admin.auth-emails'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin.announcements'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
@@ -770,6 +771,11 @@ const AdminBrandingRoute = AdminBrandingRouteImport.update({
   path: '/branding',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAuthEmailsRoute = AdminAuthEmailsRouteImport.update({
+  id: '/auth-emails',
+  path: '/auth-emails',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
   id: '/announcements',
   path: '/announcements',
@@ -1254,6 +1260,7 @@ export interface FileRoutesByFullPath {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -1445,6 +1452,7 @@ export interface FileRoutesByTo {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -1640,6 +1648,7 @@ export interface FileRoutesById {
   '/_tabs/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -1837,6 +1846,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/auth-emails'
     | '/admin/branding'
     | '/admin/control-center'
     | '/admin/diagnostics'
@@ -2028,6 +2038,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/auth-emails'
     | '/admin/branding'
     | '/admin/control-center'
     | '/admin/diagnostics'
@@ -2222,6 +2233,7 @@ export interface FileRouteTypes {
     | '/_tabs/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/auth-emails'
     | '/admin/branding'
     | '/admin/control-center'
     | '/admin/diagnostics'
@@ -3253,6 +3265,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminBrandingRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/auth-emails': {
+      id: '/admin/auth-emails'
+      path: '/auth-emails'
+      fullPath: '/admin/auth-emails'
+      preLoaderRoute: typeof AdminAuthEmailsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/announcements': {
       id: '/admin/announcements'
       path: '/announcements'
@@ -3927,6 +3946,7 @@ const AdminStoreRouteWithChildren = AdminStoreRoute._addFileChildren(
 interface AdminRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
+  AdminAuthEmailsRoute: typeof AdminAuthEmailsRoute
   AdminBrandingRoute: typeof AdminBrandingRoute
   AdminControlCenterRoute: typeof AdminControlCenterRoute
   AdminDiagnosticsRoute: typeof AdminDiagnosticsRoute
@@ -3968,6 +3988,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
+  AdminAuthEmailsRoute: AdminAuthEmailsRoute,
   AdminBrandingRoute: AdminBrandingRoute,
   AdminControlCenterRoute: AdminControlCenterRoute,
   AdminDiagnosticsRoute: AdminDiagnosticsRoute,
@@ -4277,13 +4298,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

@@ -120,7 +120,9 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
         const rawEmailType = payload.data.action_type
         const emailType = rawEmailType === 'password-reset' || rawEmailType === 'reset'
           ? 'recovery'
-          : rawEmailType
+          : rawEmailType === 'email_otp' || rawEmailType === 'signup_otp'
+            ? 'otp'
+            : rawEmailType
         console.log('Received auth event', {
           emailType,
           email_redacted: redactEmail(payload.data.email),
