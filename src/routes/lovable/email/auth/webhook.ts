@@ -120,6 +120,8 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
         const rawEmailType = payload.data.action_type
         const emailType = rawEmailType === 'password-reset' || rawEmailType === 'reset'
           ? 'recovery'
+          : rawEmailType === 'confirmation_signup'
+            ? 'signup'
           : rawEmailType === 'email_otp' || rawEmailType === 'signup_otp'
             ? 'otp'
             : rawEmailType
@@ -176,6 +178,12 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
           template_name: emailType,
           recipient_email: payload.data.email,
           status: 'pending',
+          metadata: {
+            subject: EMAIL_SUBJECTS[emailType] || 'Notification',
+            from: `${SITE_NAME} <noreply@${FROM_DOMAIN}>`,
+            action_type: rawEmailType,
+            run_id,
+          },
         })
 
         const { error: enqueueError } = await supabase.rpc('enqueue_email', {
