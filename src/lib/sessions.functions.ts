@@ -212,13 +212,9 @@ export const cancelParticipation = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Hash the session id into a bigint for a session-scoped advisory lock.
-    // Two concurrent cancels on the same session will serialize; cancels on
-    // different sessions stay independent.
-    const lockKeyResp = await supabaseAdmin.rpc("hashtextextended" as any, {}).catch(() => null);
-    void lockKeyResp;
+    const admin = supabaseAdmin as any;
     // Read current state
-    const { data: row, error: rowErr } = await supabaseAdmin
+    const { data: row, error: rowErr } = await admin
       .from("session_participants")
       .select("status, session_id")
       .eq("session_id", data.sessionId)
@@ -226,11 +222,11 @@ export const cancelParticipation = createServerFn({ method: "POST" })
       .maybeSingle();
     if (rowErr) throw new Error(rowErr.message);
     if (!row) return { ok: true, notFound: true };
-    if (row.status === "cancelled") return { ok: true, alreadyCancelled: true };
+    if ((row.status as string) === "cancelled") return { ok: true, alreadyCancelled: true };
 
     const wasJoined = row.status === "joined" || row.status === "attended";
 
-    const { error: updErr } = await supabaseAdmin
+    const { error: updErr } = await admin
       .from("session_participants")
       .update({ status: "cancelled" })
       .eq("session_id", data.sessionId)
