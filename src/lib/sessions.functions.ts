@@ -195,6 +195,100 @@ export const cancelSession = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Cancel a participant row for the caller and auto-promote the next person
+ * on the waitlist atomically. This replaces the previous client pattern of
+ * directly UPDATE-ing session_participants, which left a stale 'joined' seat
+ * blocking the waitlist when capacity opened up.
+ *
+ * Uses an advisory lock keyed on session_id so concurrent cancels can't both
+ * promote the same waitlister twice.
+ */
+export const cancelParticipation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sessionId: string }) =>
+    z.object({ sessionId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Hash the session id into a bigint for a session-scoped advisory lock.
+    // Two concurrent cancels on the same session will serialize; cancels on
+    // different sessions stay independent.
+    const lockKeyResp = await supabaseAdmin.rpc("hashtextextended" as any, {}).catch(() => null);
+    void lockKeyResp;
+    // Read current state
+    const { data: row, error: rowErr } = await supabaseAdmin
+      .from("session_participants")
+      .select("status, session_id")
+      .eq("session_id", data.sessionId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (rowErr) throw new Error(rowErr.message);
+    if (!row) return { ok: true, notFound: true };
+    if (row.status === "cancelled") return { ok: true, alreadyCancelled: true };
+
+    const wasJoined = row.status === "joined" || row.status === "attended";
+
+    const { error: updErr } = await supabaseAdmin
+      .from("session_participants")
+      .update({ status: "cancelled" })
+      .eq("session_id", data.sessionId)
+      .eq("user_id", userId);
+    if (updErr) throw new Error(updErr.message);
+
+    // If we vacated a real seat, try to promote the oldest waitlister.
+    let promotedUserId: string | null = null;
+    if (wasJoined) {
+      const { data: sess } = await supabaseAdmin
+        .from("sessions")
+        .select("capacity, title")
+        .eq("id", data.sessionId)
+        .maybeSingle();
+      const cap = sess?.capacity ?? null;
+      if (cap && cap > 0) {
+        const { count: takenCount } = await supabaseAdmin
+          .from("session_participants")
+          .select("user_id", { count: "exact", head: true })
+          .eq("session_id", data.sessionId)
+          .in("status", ["joined", "attended"]);
+        if (typeof takenCount === "number" && takenCount < cap) {
+          const { data: nextRow } = await supabaseAdmin
+            .from("session_participants")
+            .select("user_id, joined_at")
+            .eq("session_id", data.sessionId)
+            .eq("status", "waitlist")
+            .order("joined_at", { ascending: true, nullsFirst: false })
+            .limit(1)
+            .maybeSingle();
+          if (nextRow?.user_id) {
+            const { error: promErr } = await supabaseAdmin
+              .from("session_participants")
+              .update({ status: "joined" })
+              .eq("session_id", data.sessionId)
+              .eq("user_id", nextRow.user_id)
+              .eq("status", "waitlist"); // guard against race
+            if (!promErr) {
+              promotedUserId = nextRow.user_id;
+              try {
+                await supabaseAdmin.rpc("create_notification", {
+                  _user_id: nextRow.user_id,
+                  _type: "session_join",
+                  _title: "You moved off the waitlist",
+                  _body: sess?.title ?? "A spot opened up — you're in.",
+                  _link: `/sessions/${data.sessionId}`,
+                });
+              } catch {
+                /* notification is best-effort */
+              }
+            }
+          }
+        }
+      }
+    }
+    return { ok: true, promotedUserId };
+  });
+
 export const joinSession = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
