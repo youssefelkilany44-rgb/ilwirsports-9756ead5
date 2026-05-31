@@ -1,0 +1,99 @@
+name: DB Migration Preflight
+
+# Runs the migration preflight against every PR that touches database
+# migrations. Fails the build on:
+#   - any sandbox_exec-owned target table,
+#   - any RLS-enabled zero-policy table,
+#   - any missing Data API grant,
+#   - SQLSTATE 42501 ownership errors during a dry-run apply.
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "scripts/migration-preflight-db.mjs"
+      - "scripts/db-blocked-migrations-report.mjs"
+      - ".github/workflows/db-migration-preflight.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PGHOST: ${{ secrets.PGHOST }}
+      PGPORT: ${{ secrets.PGPORT }}
+      PGDATABASE: ${{ secrets.PGDATABASE }}
+      PGUSER: ${{ secrets.PGUSER }}
+      PGPASSWORD: ${{ secrets.PGPASSWORD }}
+      SLACK_DB_MIGRATION_WEBHOOK: ${{ secrets.SLACK_DB_MIGRATION_WEBHOOK }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Run preflight (strict)
+        id: preflight
+        run: |
+          mkdir -p preflight-out
+          node scripts/migration-preflight-db.mjs --strict \
+            | tee preflight-out/preflight.json
+
+      - name: Generate blocked-migrations report
+        if: always()
+        run: node scripts/db-blocked-migrations-report.mjs --out=preflight-out || true
+
+      - name: Detect 42501 errors in PR migrations
+        if: always()
+        run: |
+          set -e
+          fail=0
+          for f in $(git diff --name-only origin/${{ github.base_ref }}...HEAD -- 'supabase/migrations/*.sql' || true); do
+            echo "Dry-run: $f"
+            if ! psql -v ON_ERROR_STOP=1 -1 -c "BEGIN; \i $f; ROLLBACK;" 2> preflight-out/err.log; then
+              if grep -q "42501" preflight-out/err.log; then
+                echo "::error file=$f::SQLSTATE 42501 ownership error during dry-run apply"
+                cat preflight-out/err.log
+                fail=1
+              fi
+            fi
+          done
+          exit $fail
+
+      - name: Upload preflight artifacts
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: db-migration-preflight
+          path: preflight-out/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Comment summary on PR
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let body = '## DB migration preflight\n\n';
+            try {
+              const r = JSON.parse(fs.readFileSync('preflight-out/preflight.json', 'utf8'));
+              body += `- ownership blocks: **${r.ownershipBlocks?.length ?? 0}**\n`;
+              body += `- RLS zero-policy: **${r.rlsZeroPolicies?.length ?? 0}**\n`;
+              body += `- missing grants: **${r.missingGrants?.length ?? 0}**\n`;
+              body += `- strict: ${r.strict}\n`;
+            } catch { body += '_preflight produced no JSON_\n'; }
+            body += '\nArtifact: `db-migration-preflight`';
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body,
+            });
