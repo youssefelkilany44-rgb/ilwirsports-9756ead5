@@ -77,6 +77,18 @@ const ok = blocking === 0;
 
 console.log(JSON.stringify({ ok, ...findings, strict }, null, 2));
 
+const slackCtx = await notifyStart("Migration preflight", { note: strict ? "strict mode" : "default mode" });
+const top = [
+  ...ownership.slice(0, 3).map((o) => `owner≠postgres: ${o.table} (${o.owner})`),
+  ...rls.slice(0, 3).map((r) => `RLS+0 policies: ${r.table}`),
+  ...grants.slice(0, 3).map((g) => `missing grants: ${g.table}`),
+];
+await notifyEnd(slackCtx, {
+  ok,
+  summary: `${ownership.length} ownership / ${rls.length} RLS-zero / ${grants.length} grant gaps`,
+  findings: top,
+});
+
 if (!ok) {
   console.error(`\nPreflight FAILED: ${ownership.length} ownership block(s), ${rls.length} RLS-zero, ${grants.length} grant gap(s).`);
   console.error(`Run: node scripts/support-reassign-owned.mjs --execute  (requires elevated DB role)`);
