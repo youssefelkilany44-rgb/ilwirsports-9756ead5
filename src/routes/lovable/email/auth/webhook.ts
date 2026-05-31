@@ -30,7 +30,7 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
   reauthentication: ReauthenticationEmail,
 }
 
-// Configuration — single verified sender domain for all email (auth + app).
+// Configuration
 const SITE_NAME = "ilwirsports"
 const SENDER_DOMAIN = "mail.ilwirsports.app"
 const ROOT_DOMAIN = "ilwirsports.app"
