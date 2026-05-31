@@ -10,6 +10,7 @@
  *   node scripts/migration-preflight-db.mjs [--tables=achievements,email_send_log] [--strict] [--no-fail]
  */
 import { spawnSync } from "node:child_process";
+import { notifyStart, notifyEnd } from "./lib/slack-notify.mjs";
 
 const args = process.argv.slice(2);
 const tablesArg = args.find((a) => a.startsWith("--tables="))?.slice(9);
