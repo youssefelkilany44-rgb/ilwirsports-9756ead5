@@ -12,6 +12,7 @@
  * SQL companion: docs/support/reassign-sandbox-owned.sql
  */
 import { spawnSync } from "node:child_process";
+import { notifyStart, notifyEnd } from "./lib/slack-notify.mjs";
 
 const args = process.argv.slice(2);
 const execute = args.includes("--execute");
