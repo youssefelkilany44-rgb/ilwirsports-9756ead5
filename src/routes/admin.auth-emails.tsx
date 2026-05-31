@@ -168,7 +168,7 @@ function AuthEmailsPage() {
         <Stat label="OTP" value={byTemplate.otp ?? 0} hint={`Latest: ${latest}`} />
       </section>
 
-      <section className="mb-4 grid gap-2 md:grid-cols-5">
+      <section className="mb-4 grid gap-2 md:grid-cols-4 lg:grid-cols-7">
         <select
           value={filters.template}
           onChange={(e) => setFilters({ ...filters, template: e.target.value as AuthTemplate })}
