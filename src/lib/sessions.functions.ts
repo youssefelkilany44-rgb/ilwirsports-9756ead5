@@ -358,21 +358,86 @@ export const joinSession = createServerFn({ method: "POST" })
     return { status, error: null };
   });
 
+// C-2: leaveSession now delegates to cancelParticipation so the waitlist
+// auto-promotion + notification fire when a seat opens up.
 export const leaveSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    // Soft-leave: keep the participant row so the session stays visible
-    // to the user with a working "Rejoin" CTA until it has actually ended.
-    // The `join_session` RPC flips this row back to joined/waitlist on rejoin.
-    const { error } = await supabase
+    const { userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+
+    const { data: row } = await admin
+      .from("session_participants")
+      .select("status")
+      .eq("session_id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!row) return { ok: true, notFound: true };
+    if ((row.status as string) === "cancelled") return { ok: true, alreadyCancelled: true };
+
+    const wasJoined = row.status === "joined" || row.status === "attended";
+
+    const { error: updErr } = await admin
       .from("session_participants")
       .update({ status: "cancelled" })
       .eq("session_id", data.id)
       .eq("user_id", userId);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    if (updErr) throw new Error(updErr.message);
+
+    let promotedUserId: string | null = null;
+    if (wasJoined) {
+      const { data: sess } = await admin
+        .from("sessions")
+        .select("capacity, title")
+        .eq("id", data.id)
+        .maybeSingle();
+      const cap = sess?.capacity ?? null;
+      if (cap && cap > 0) {
+        const { count: takenCount } = await admin
+          .from("session_participants")
+          .select("user_id", { count: "exact", head: true })
+          .eq("session_id", data.id)
+          .in("status", ["joined", "attended"]);
+        if (typeof takenCount === "number" && takenCount < cap) {
+          const { data: nextRow } = await admin
+            .from("session_participants")
+            .select("user_id")
+            .eq("session_id", data.id)
+            .eq("status", "waitlist")
+            .order("joined_at", { ascending: true, nullsFirst: false })
+            .limit(1)
+            .maybeSingle();
+          if (nextRow?.user_id) {
+            const { error: promErr } = await admin
+              .from("session_participants")
+              .update({ status: "joined" })
+              .eq("session_id", data.id)
+              .eq("user_id", nextRow.user_id)
+              .eq("status", "waitlist");
+            if (!promErr) {
+              promotedUserId = nextRow.user_id;
+              try {
+                await admin.rpc("enqueue_notification", {
+                  _user_id: nextRow.user_id,
+                  _category: "session_reminder",
+                  _type: "waitlist_promoted",
+                  _title: "You moved off the waitlist",
+                  _body: sess?.title ?? "A spot opened up — you're in.",
+                  _link: `/sessions/${data.id}`,
+                  _dedup_key: `waitlist-promote:${data.id}:${nextRow.user_id}`,
+                  _priority: 8,
+                });
+              } catch {
+                /* best-effort */
+              }
+            }
+          }
+        }
+      }
+    }
+    return { ok: true, promotedUserId };
   });
 
 export const checkInWithQr = createServerFn({ method: "POST" })
