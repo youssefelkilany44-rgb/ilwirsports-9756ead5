@@ -97,3 +97,9 @@ const md = [
 writeFileSync(join(outDir, `${base}.md`), md);
 
 console.log(JSON.stringify(report, null, 2));
+
+await notifyEnd(slackCtx, {
+  ok: blocked.length === 0,
+  summary: `${summary.sandbox_relations} sandbox relations, ${summary.sandbox_functions} sandbox fns, ${summary.rls_zero_policy_tables} RLS-zero tables, ${summary.total_policies} policies`,
+  findings: blocked.map((b) => `${b.name}: ${b.reason}`),
+});
