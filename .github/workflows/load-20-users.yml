@@ -1,0 +1,31 @@
+name: Load — 20 user simulation
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # nightly 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      users:
+        description: "Number of simulated users"
+        default: "20"
+      capacity:
+        description: "Session capacity"
+        default: "10"
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install deps
+        run: bun install --frozen-lockfile
+      - name: Run 20-user simulation
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          USERS: ${{ github.event.inputs.users || '20' }}
+          CAPACITY: ${{ github.event.inputs.capacity || '10' }}
+        run: node scripts/load-20-users.mjs
