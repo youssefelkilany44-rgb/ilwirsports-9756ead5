@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { renderAsync } from '@react-email/components'
+import { render } from '@react-email/components'
 import { parseEmailWebhookPayload } from '@lovable.dev/email-js'
 import { WebhookError, verifyWebhookRequest } from '@lovable.dev/webhooks-js'
 import { createClient } from '@supabase/supabase-js'
@@ -16,6 +16,7 @@ const EMAIL_SUBJECTS: Record<string, string> = {
   invite: "You've been invited",
   magiclink: 'Your login link',
   recovery: 'Reset your password',
+  otp: 'Your verification code',
   email_change: 'Confirm your new email',
   reauthentication: 'Your verification code',
 }
@@ -26,6 +27,7 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
   invite: InviteEmail,
   magiclink: MagicLinkEmail,
   recovery: RecoveryEmail,
+  otp: ReauthenticationEmail,
   email_change: EmailChangeEmail,
   reauthentication: ReauthenticationEmail,
 }
@@ -115,7 +117,12 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
 
         // The email action type is in payload.data.action_type (e.g., "signup", "recovery")
         // payload.type is the hook event type ("auth")
-        const emailType = payload.data.action_type
+        const rawEmailType = payload.data.action_type
+        const emailType = rawEmailType === 'password-reset' || rawEmailType === 'reset'
+          ? 'recovery'
+          : rawEmailType === 'email_otp' || rawEmailType === 'signup_otp'
+            ? 'otp'
+            : rawEmailType
         console.log('Received auth event', {
           emailType,
           email_redacted: redactEmail(payload.data.email),
@@ -145,11 +152,11 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
 
         // Render React Email to HTML and plain text
         const element = React.createElement(EmailTemplate, templateProps)
-        const html = await renderAsync(element)
-        const text = await renderAsync(element, { plainText: true })
+        const html = await render(element)
+        const text = await render(element, { plainText: true })
 
         // Enqueue email for async processing by the dispatcher (process-email-queue).
-        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+        const supabaseUrl = process.env.SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL
         const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
         if (!supabaseUrl || !supabaseServiceKey) {
