@@ -51,6 +51,72 @@ export const getStaffRole = createServerFn({ method: "GET" })
     return { roles: staff, isStaff: staff.length > 0 };
   });
 
+export const listAuthEmailSendLog = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: {
+    template?: "recovery" | "signup" | "otp" | "all";
+    status?: "pending" | "sent" | "failed" | "dlq" | "suppressed" | "bounced" | "complained" | "all";
+    recipient?: string;
+    since_hours?: number;
+    limit?: number;
+  }) =>
+    z
+      .object({
+        template: z.enum(["recovery", "signup", "otp", "all"]).optional(),
+        status: z.enum(["pending", "sent", "failed", "dlq", "suppressed", "bounced", "complained", "all"]).optional(),
+        recipient: z.string().max(255).optional(),
+        since_hours: z.number().int().min(1).max(24 * 30).optional(),
+        limit: z.number().int().min(1).max(500).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const since = new Date(Date.now() - (data.since_hours ?? 24 * 7) * 60 * 60_000).toISOString();
+    const authTemplates = ["recovery", "signup", "otp"];
+
+    let q = supabaseAdmin
+      .from("email_send_log" as any)
+      .select("id, message_id, template_name, recipient_email, status, error_message, metadata, created_at")
+      .in("template_name", authTemplates)
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(data.limit ?? 200);
+
+    if (data.template && data.template !== "all") q = q.eq("template_name", data.template);
+    if (data.status && data.status !== "all") q = q.eq("status", data.status);
+    if (data.recipient) q = q.ilike("recipient_email", `%${data.recipient.toLowerCase()}%`);
+
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+
+    let statsQ = supabaseAdmin
+      .from("email_send_log" as any)
+      .select("message_id, template_name, status, created_at")
+      .in("template_name", authTemplates)
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(1000);
+    if (data.recipient) statsQ = statsQ.ilike("recipient_email", `%${data.recipient.toLowerCase()}%`);
+    const { data: statRows } = await statsQ;
+
+    const latestByMessage = new Map<string, any>();
+    for (const row of statRows ?? []) {
+      const key = (row as any).message_id || (row as any).id;
+      if (!latestByMessage.has(key)) latestByMessage.set(key, row);
+    }
+    const counts = { total: 0, pending: 0, sent: 0, failed: 0, dlq: 0, suppressed: 0, bounced: 0, complained: 0 } as Record<string, number>;
+    const byTemplate = { recovery: 0, signup: 0, otp: 0 } as Record<string, number>;
+    for (const row of latestByMessage.values()) {
+      counts.total += 1;
+      if (counts[row.status] !== undefined) counts[row.status] += 1;
+      if (byTemplate[row.template_name] !== undefined) byTemplate[row.template_name] += 1;
+    }
+
+    return { rows: rows ?? [], counts, byTemplate, templates: authTemplates, since };
+  });
+
 // ============ DIAGNOSTICS ============
 
 // Hardcoded admin allow-list (DB user_roles remains source of truth; this list
