@@ -1,47 +1,101 @@
+## Current live database findings
 
-## What's actually missing
+- Lovable Cloud backend is reachable.
+- Public objects still have an ownership blocker:
+  - `130` public tables/views/materialized views are owned by `sandbox_exec`.
+  - `91` public functions are owned by `sandbox_exec`.
+- `88` public tables have RLS enabled with zero policies.
+- Known blocked objects include `achievements`, `email_send_log`, `sessions`, `session_participants`, `session_chat_messages`, and `xp_events`.
+- The requested `REASSIGN OWNED BY sandbox_exec TO postgres;` likely requires elevated database ownership privileges. I can add a support-safe script and attempt it only through the approved database path; if the platform rejects it, the script/report will give support the exact command and before/after counts.
 
-I diffed your uploaded `public-schema.sql` dump against the live database:
+## Implementation plan
 
-| Object | Dump | DB | Status |
-|---|---|---|---|
-| Tables | 127 | 141 | ✅ All present (DB has extras) |
-| Types (enums) | all | all | ✅ Present |
-| Functions | all | all | ✅ Present |
-| Views | all | all | ✅ Present |
-| Triggers | 55 | 62 | ✅ Present |
-| Indexes | 144 | 355 | ✅ Present |
-| **RLS Policies** | **299** | **66** | ❌ **233 missing across 88 tables** |
-| Seed data (achievements, sports, duas, …) | rows | rows | ✅ Present |
+### 1. Generate a complete missing/failing DB checklist
+Create a new read-only report script, for example `scripts/db-recovery-checklist.mjs`, that connects with the existing `PG*`/`DATABASE_URL` environment and outputs JSON, CSV, HTML, and Markdown reports under `/mnt/documents` or a chosen `--out` directory.
 
-So the only real gap is **Row Level Security policies**. This matches `docs/database-access-recovery.md` which already documents the symptom: 88 public tables have RLS enabled but zero policies, which means logged-in users get "permission denied" on most reads/writes even though grants are in place.
+It will list:
+- Objects owned by `sandbox_exec`, grouped by table/view/function/sequence.
+- Tables with RLS enabled and zero policies.
+- Existing policy counts per table.
+- Missing expected Data API grants for `authenticated` and `service_role`.
+- Ownership-sensitive blocked migration categories:
+  - RLS policy restore
+  - email infrastructure setup
+  - match lifecycle migrations
+  - function/trigger replacement migrations
+- Explicit next migration order:
+  1. ownership reassignment
+  2. email infrastructure setup rerun
+  3. RLS policy restore
+  4. match lifecycle hardening
+  5. read/write verification
 
-## Plan
+### 2. Add migration preflight checks
+Create `scripts/migration-preflight-db.mjs` that fails fast before any policy restore or ownership-sensitive migration.
 
-1. **Extract** every `CREATE POLICY ... ON public.<table> ...;` statement from `/tmp/schema.sql` (the dump you uploaded).
-2. **Filter** to only the policies for tables/policy-names that are currently missing in `pg_policies` — this keeps the migration idempotent and avoids "policy already exists" errors on the 66 already-present ones.
-3. **Wrap** each in a guarded block:
-   ```sql
-   DROP POLICY IF EXISTS "<name>" ON public.<table>;
-   CREATE POLICY "<name>" ON public.<table> ...;
-   ```
-   so re-running is safe.
-4. **Submit one migration** containing all missing policies (grouped by table for readability). No table/column/function changes — policies only.
-5. **Verify** after apply:
-   - `pg_policies` count should jump from 66 → ~299.
-   - Re-run `node scripts/audit-db-rls-grants.mjs` — the "RLS_ENABLED_ZERO_POLICIES" finding should drop to 0.
-6. **Smoke test** as a logged-in user: profile read, prayer log create, session list. Confirm the "permission denied" wall is gone.
+Checks:
+- Abort if any target public object is still owned by `sandbox_exec`.
+- Abort if a migration tries to create/replace policies on tables not owned by the migration role.
+- Warn/fail for RLS-enabled tables with zero policies.
+- Verify `authenticated` and `service_role` table grants are present.
+- Accept optional flags such as `--strict`, `--tables=achievements,email_send_log`, and `--out=...`.
 
-## What I will NOT change
+Wire this into `package.json` as a script such as:
+- `preflight:db-migrations`
 
-- No table drops or column changes (your live DB has 14 extra tables I'll leave alone).
-- No seed data inserts (all reference tables already populated).
-- No function/trigger/grant rewrites.
-- No app code edits — this is database-only.
+### 3. Add support-safe ownership reassignment tooling
+Create a support-safe script, for example `scripts/support-reassign-owned.mjs`, plus a plain SQL companion in `docs/support/reassign-sandbox-owned.sql`.
 
-## Out of scope (separately tracked)
+Safety behavior:
+- Default mode is dry-run: prints exactly what would change.
+- `--execute` requires an explicit environment guard such as `ALLOW_OWNERSHIP_REASSIGN=1`.
+- Before execution, it records counts of `sandbox_exec`-owned tables, views, sequences, and functions.
+- It runs:
+  - `REASSIGN OWNED BY sandbox_exec TO postgres;`
+- After execution, it reports:
+  - objects still owned by `sandbox_exec`
+  - objects newly owned by `postgres`
+  - any permission failure message in support-ready wording
+- If the connection lacks privileges, it exits with a clear “support/elevated DB role required” result instead of continuing.
 
-- The `match-lifecycle` ownership blocker (`sandbox_exec` owner issue) documented in `docs/match-lifecycle-ownership-blocker.md` — that's a support-only fix, unrelated to missing policies.
-- The Supabase Send Email Hook activation — separate workflow.
+### 4. Add role-based read/write verification after reassignment
+Extend the existing `scripts/verify-user-admin-data-access.mjs` or add `scripts/verify-db-role-access.mjs` for post-repair checks.
 
-Approve this and I'll generate and submit the policy-restore migration.
+It will verify representative role behavior:
+- `anon`: can only access intended public/read-only surfaces.
+- normal authenticated user: can read/write only their own user-scoped data.
+- admin authenticated user: can read admin diagnostics and operational tables.
+- service role/admin backend: can read repair-critical tables like `email_send_log`, sessions, payments, and audit logs.
+
+For dangerous tables, the script will use safe read checks or temporary rows that it immediately removes.
+
+### 5. Create DB health report for remaining blockers
+Create `scripts/db-health-report.mjs` that combines the checklist/preflight output into one report:
+- ownership summary
+- missing RLS policies summary
+- grants summary
+- functions/views with non-standard owners
+- exact migrations still blocked and why
+- exact post-reassignment commands to run next
+
+Add a package script such as:
+- `report:db-health`
+
+### 6. Update docs/runbook
+Update the existing recovery docs so the flow is unambiguous:
+
+```text
+1. Run db recovery checklist.
+2. Run migration preflight.
+3. Run support ownership reassignment with elevated permissions.
+4. Confirm zero sandbox_exec-owned objects remain.
+5. Rerun Cloud Emails setup.
+6. Apply RLS policy restore.
+7. Apply match lifecycle migrations.
+8. Run role read/write verification.
+9. Generate final DB health report.
+```
+
+## Validation
+
+After implementation I will run the read-only scripts against the current backend and generate the first DB health/checklist report. If the ownership reassignment command is still blocked by privileges, the report will clearly show that the only remaining action is elevated support execution of the generated support-safe script.
