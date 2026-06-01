@@ -1,0 +1,1 @@
+ALTER TABLE public.sessions ADD COLUMN IF NOT EXISTS photographer boolean NOT NULL DEFAULT false;

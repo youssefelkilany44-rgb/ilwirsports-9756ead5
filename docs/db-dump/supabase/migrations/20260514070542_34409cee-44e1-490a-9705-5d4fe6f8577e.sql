@@ -1,0 +1,2 @@
+ALTER TABLE public.preview_cart_items ADD CONSTRAINT preview_cart_items_variant_id_fkey FOREIGN KEY (variant_id) REFERENCES public.product_variants(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_preview_cart_items_variant_id ON public.preview_cart_items(variant_id);

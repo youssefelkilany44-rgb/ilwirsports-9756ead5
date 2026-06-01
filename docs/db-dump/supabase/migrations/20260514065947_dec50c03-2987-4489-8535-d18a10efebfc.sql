@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.process_scheduled_store_publishes() FROM anon, public, authenticated;

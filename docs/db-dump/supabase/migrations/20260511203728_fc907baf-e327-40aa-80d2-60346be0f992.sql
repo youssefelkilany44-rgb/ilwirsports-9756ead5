@@ -1,0 +1,1 @@
+ALTER TABLE public.sessions ADD COLUMN IF NOT EXISTS gender text CHECK (gender IN ('any','male','female'));
