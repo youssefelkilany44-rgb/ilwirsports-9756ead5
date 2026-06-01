@@ -1,71 +1,56 @@
 ## Goal
 
-Add migration-phase observability, safety nets, and richer diagnostics around the ongoing `sandbox_exec` ownership recovery — without touching app UI or business logic.
+Extract the uploaded `supabase.zip` and stage the `public_schema_and_data.sql` dump inside the repo for review only. **No migrations run, no DDL executed** — ownership blocker (`sandbox_exec`-owned objects) means we wait for Lovable support to run `REASSIGN OWNED BY sandbox_exec TO postgres` before any apply.
 
-The underlying ownership reassignment (`REASSIGN OWNED BY sandbox_exec TO postgres`) still requires Lovable support to run as superuser; this plan builds the tooling around it so that the moment support runs it, every downstream step is automated, observable, and reversible.
+## Steps
 
-## Deliverables
+1. **Copy uploads into a review-only location**
+   - `code--copy user-uploads://supabase.zip /tmp/supabase.zip`
+   - `code--copy user-uploads://public_schema_and_data.sql docs/db-dump/public_schema_and_data.sql`
 
-### 1. Slack notifications per migration phase
-New module `scripts/lib/slack-notify.mjs` posting to `SLACK_DB_MIGRATION_WEBHOOK` (no-op if unset, so local runs stay quiet). Each phase script (`db:reassign-owned`, `db:rls-restore`, `email:setup`, `db:match-lifecycle`) gets `notifyStart(phase)` / `notifyEnd(phase, {ok, summary})` calls with run URL when invoked from CI. One shared message format with phase, status emoji, duration, top 5 findings, and a link to the artifact.
+2. **Inspect zip contents safely**
+   - `unzip -l /tmp/supabase.zip` to list entries.
+   - Verify no `.git/` inside before any copy into the repo.
+   - Extract to `/tmp/supabase-extracted/` first.
 
-### 2. Rollback plan + SQL
-New `docs/database-recovery-rollback.md` with a 6-step reverse runbook (verify → revert policies → revert grants → optional ownership revert → re-run verify → notify). Companion `docs/support/rollback-rls-and-grants.sql` containing:
-- `DROP POLICY IF EXISTS …` for every policy added by the restore migration (generated from the same source list as `/tmp/policies.sql`).
-- `REVOKE …` mirrors of the grants added.
-- An explicitly commented-out `REASSIGN OWNED BY postgres TO sandbox_exec` block (support-only, last resort).
+3. **Stage extracted files under `docs/db-dump/supabase/`**
+   - Mirror the `migrations/`, `functions/`, `config.toml` tree under `docs/db-dump/supabase/` (NOT under the live `supabase/` folder) so Lovable's migration runner does not auto-apply anything.
+   - Skip any `.git`, `node_modules`, build artifacts.
 
-### 3. CI preflight job
-New `.github/workflows/db-migration-preflight.yml` triggered on PRs touching `supabase/migrations/**`. Runs `npm run db:preflight -- --strict` against a read-only DB role. Fails the build on:
-- any `sandbox_exec`-owned target table,
-- any RLS-enabled zero-policy table introduced/touched by the PR,
-- any simulated migration apply returning SQLSTATE `42501`.
-Uploads the JSON/MD report as a workflow artifact and posts a PR comment summarizing findings.
+4. **Generate a diff report (read-only)**
+   - New script `scripts/db-dump-diff.mjs` that runs `supabase--read_query` style introspection against the live DB and compares:
+     - tables present in dump vs live
+     - types/enums present in dump vs live
+     - functions present in dump vs live
+     - policies present in dump vs live
+   - Output `/mnt/documents/db-dump-diff-<stamp>.{json,md}` with sections: `missing_in_live`, `extra_in_live`, `ownership_blocked` (cross-referenced with the existing 130-relation sandbox list).
 
-### 4. Targeted blocked-migrations report
-New `scripts/db-blocked-migrations-report.mjs` that produces `/mnt/documents/db-blocked-migrations-<stamp>.{json,md}` containing ONLY still-blocked items, each entry with:
-- migration name,
-- specific tables/functions involved,
-- missing RLS policies (by name),
-- required ownership changes,
-- ordered prerequisite list,
-- exact next command to run.
-Wired as `npm run db:blocked-report`.
+5. **Document the holding pattern**
+   - Add `docs/db-dump/README.md` explaining:
+     - what the dump is, when it was taken,
+     - that nothing is applied,
+     - the exact next command to run **after** support reassigns ownership (`npm run db:preflight -- --strict` then a generated additive migration),
+     - link to `docs/support/reassign-sandbox-owned.sql` and `docs/database-recovery-runbook.md`.
 
-### 5. Enhanced role verification
-Extend `scripts/verify-db-role-access.mjs` to also exercise function/trigger paths for each role:
-- `has_role`, `is_session_participant`, `is_session_chat_open`, `join_session`, `award_session_mvp` via `rpc(...)` as anon / user / admin / service.
-- Trigger-fired side effects: insert a probe row into `sessions` as admin, assert `xp_events` / `session_mvp_awards` rows materialize; rollback in a savepoint so the DB stays clean.
-- Output adds a `functions` and `triggers` section alongside the existing `results` array; non-zero exit when any expected-allowed path fails or any expected-denied path succeeds.
+6. **Wire convenience scripts** (no execution)
+   - `package.json`: add `db:dump-diff` → `node scripts/db-dump-diff.mjs`.
 
-## Out of scope (explicitly)
+## Explicitly out of scope
 
-- Actually executing `REASSIGN OWNED BY sandbox_exec TO postgres` — still blocked on support; this plan does not retry it.
+- Running any SQL from the dump.
+- Creating a `supabase/migrations/*.sql` file from the dump (would auto-apply).
+- Retrying `REASSIGN OWNED BY` — still blocked on support.
 - Any app/UI changes.
-- Re-running the 299-policy restore migration — that remains gated on support's reassignment.
-
-## Technical notes
-
-- All new scripts follow the existing pattern (`#!/usr/bin/env node`, `spawnSync('psql', …)`, JSON-first output, `--out=` flag).
-- Slack helper uses `fetch` (Node 20 native), exits silently when `SLACK_DB_MIGRATION_WEBHOOK` is unset.
-- CI job mirrors the structure of `.github/workflows/db-access-guard.yml` for consistency (same artifact naming, same summary step, same Slack-on-failure block).
-- Rollback SQL is generated from the same `/tmp/policies.sql` source used for the forward migration so the two stay in lockstep.
 
 ## Files to create
 
-- `scripts/lib/slack-notify.mjs`
-- `scripts/db-blocked-migrations-report.mjs`
-- `docs/database-recovery-rollback.md`
-- `docs/support/rollback-rls-and-grants.sql`
-- `.github/workflows/db-migration-preflight.yml`
+- `docs/db-dump/public_schema_and_data.sql` (copy of upload)
+- `docs/db-dump/supabase/...` (extracted zip contents, sanitized)
+- `docs/db-dump/README.md`
+- `scripts/db-dump-diff.mjs`
 
 ## Files to edit
 
-- `scripts/verify-db-role-access.mjs` — add function/trigger probes.
-- `scripts/support-reassign-owned.mjs`, `scripts/migration-preflight-db.mjs`, `scripts/db-health-report.mjs` — add `notifyStart/notifyEnd` hooks.
-- `package.json` — add `db:blocked-report` script.
-- `docs/database-recovery-runbook.md` — link rollback doc + new report step.
+- `package.json` — add `db:dump-diff` script.
 
-## Approval
-
-Approve to implement, or tell me which deliverables to drop/expand.
+Approve to extract + stage + generate the diff report, or tell me to change scope (e.g. also generate a proposed additive migration as a `.sql` file in `docs/db-dump/` for support to run).
