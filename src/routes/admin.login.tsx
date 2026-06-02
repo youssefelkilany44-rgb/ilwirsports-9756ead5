@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getStaffRole } from "@/lib/admin.functions";
+import { recordAdminLoginAttempt } from "@/lib/admin/login-audit.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -16,19 +17,29 @@ export const Route = createFileRoute("/admin/login")({
 function AdminLoginPage() {
   const navigate = useNavigate();
   const checkStaff = useServerFn(getStaffRole);
+  const recordAttempt = useServerFn(recordAdminLoginAttempt);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function verifyAndEnter() {
+  async function verifyAndEnter(method: "password" | "google") {
     try {
       const res = await checkStaff();
       if (!res.isStaff) {
+        await recordAttempt({
+          data: { outcome: "access_denied", method, isStaff: false, roles: res.roles ?? [] },
+        }).catch(() => {});
         await supabase.auth.signOut();
         throw new Error("Access denied");
       }
+      await recordAttempt({
+        data: { outcome: "success", method, isStaff: true, roles: res.roles ?? [], redirectedTo: "/admin" },
+      }).catch(() => {});
       navigate({ to: "/admin" as any });
     } catch (e: any) {
+      await recordAttempt({
+        data: { outcome: "role_check_failed", method, isStaff: false, roles: [] },
+      }).catch(() => {});
       toast.error(e.message ?? "Access denied");
     }
   }
@@ -39,7 +50,7 @@ function AdminLoginPage() {
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      await verifyAndEnter();
+      await verifyAndEnter("password");
     } catch (e: any) {
       toast.error(e.message ?? "Sign-in failed");
     } finally {
@@ -70,8 +81,14 @@ function AdminLoginPage() {
         const res = await checkStaff();
         if (cancelled) return;
         if (res?.isStaff) {
+          await recordAttempt({
+            data: { outcome: "success", method: "google", isStaff: true, roles: res.roles ?? [], redirectedTo: "/admin" },
+          }).catch(() => {});
           navigate({ to: "/admin" as any });
         } else {
+          await recordAttempt({
+            data: { outcome: "access_denied", method: "google", isStaff: false, roles: res.roles ?? [] },
+          }).catch(() => {});
           await supabase.auth.signOut();
           toast.error("Access denied");
         }
