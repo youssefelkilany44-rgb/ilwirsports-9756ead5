@@ -1119,17 +1119,17 @@ export const getAdminAnalytics = createServerFn({ method: "GET" })
     const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
     const today = new Date(Date.now() - 86400000).toISOString();
 
-    async function timed<T extends { count?: number | null; data?: any; error?: any }>(
+    async function timed(
       key: string,
-      run: () => Promise<T>,
-    ): Promise<{ key: string; res: T; ms: number; error: string | null }> {
+      run: () => any,
+    ): Promise<{ key: string; res: { count?: number | null; data?: any; error?: any }; ms: number; error: string | null }> {
       const t0 = Date.now();
       try {
-        const res = await run();
+        const res = await Promise.resolve(run());
         const ms = Date.now() - t0;
         return { key, res, ms, error: (res as any)?.error?.message ?? null };
       } catch (e: any) {
-        return { key, res: { count: 0, data: [], error: e } as any, ms: Date.now() - t0, error: e?.message ?? String(e) };
+        return { key, res: { count: 0, data: [], error: e }, ms: Date.now() - t0, error: e?.message ?? String(e) };
       }
     }
 
