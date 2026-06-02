@@ -1,7 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import { listEmailDispatches } from "@/lib/admin/email-failures.functions";
+import {
+  listRecentEmailSendFailures,
+  listEmailAlerts,
+  acknowledgeEmailAlert,
+  type RecentEmailFailure,
+} from "@/lib/admin/email-send-failures.functions";
+
+const SENDER_DOMAIN = "system.ilwirsports.app";
 
 export const Route = createFileRoute("/admin/email-health")({
   head: () => ({ meta: [{ title: "Email Health · Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
@@ -60,6 +69,29 @@ function EmailHealthPage() {
   const [testResult, setTestResult] = useState<any>(null);
   const [testRunning, setTestRunning] = useState(false);
 
+  // Email-send-log failures + alerts state
+  const [failures, setFailures] = useState<RecentEmailFailure[]>([]);
+  const [sendCounts, setSendCounts] = useState<Record<string, number>>({});
+  const [alerts, setAlerts] = useState<any[]>([]);
+  const [failuresLoading, setFailuresLoading] = useState(false);
+
+  async function loadFailures() {
+    setFailuresLoading(true);
+    try {
+      const [f, a] = await Promise.all([
+        listRecentEmailSendFailures({ data: { sinceHours: 24, limit: 50 } }),
+        listEmailAlerts({ data: { onlyOpen: false, limit: 10 } }),
+      ]);
+      setFailures((f as any).failures ?? []);
+      setSendCounts((f as any).counts ?? {});
+      setAlerts((a as any).alerts ?? []);
+    } catch (e: any) {
+      console.error("loadFailures", e);
+    } finally {
+      setFailuresLoading(false);
+    }
+  }
+
   async function load() {
     setLoading(true);
     try {
@@ -83,8 +115,56 @@ function EmailHealthPage() {
   }
   useEffect(() => {
     load();
+    loadFailures();
+
+    // Realtime: toast on new failure / dlq / bounced and on new alerts.
+    const ch = supabase
+      .channel("admin-email-health")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "email_send_log" },
+        (payload) => {
+          const row: any = payload.new;
+          if (
+            row?.status === "failed" ||
+            row?.status === "dlq" ||
+            row?.status === "bounced"
+          ) {
+            toast.error(
+              `Email ${row.status}: ${row.template_name ?? "unknown"}`,
+              { description: row.error_message ?? row.recipient_email ?? "" },
+            );
+            loadFailures();
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "admin_email_alerts" },
+        (payload) => {
+          const row: any = payload.new;
+          toast.warning(row?.message ?? "New email-send alert", {
+            description: `${row?.failure_count ?? 0} failures in ${row?.window_minutes ?? 15} min`,
+          });
+          loadFailures();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(ch);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function ackAlert(id: string) {
+    try {
+      await acknowledgeEmailAlert({ data: { id } });
+      setAlerts((cur) => cur.map((a) => (a.id === id ? { ...a, acknowledged_at: new Date().toISOString() } : a)));
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to acknowledge");
+    }
+  }
 
   async function runTest() {
     if (!testSessionId) return;
@@ -138,6 +218,122 @@ function EmailHealthPage() {
           </div>
         ))}
       </div>
+
+      {/* Domain status widget */}
+      <section className="mb-6 rounded-xl border border-emerald-900/30 bg-black/40 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-emerald-100">Sender domain</h2>
+            <p className="mt-1 font-mono text-xs text-emerald-200/70">{SENDER_DOMAIN}</p>
+            <p className="mt-2 text-xs text-emerald-200/60">
+              DNS verification status, SPF / DKIM records, and bounce stats are managed by Lovable
+              Emails. Open <span className="font-semibold text-emerald-100">Cloud → Emails</span>{" "}
+              to confirm the domain has reached <span className="font-semibold text-emerald-100">Active</span>{" "}
+              before testing password reset.
+            </p>
+            <ol className="mt-2 list-decimal pl-5 text-[11px] text-emerald-200/50 space-y-0.5">
+              <li>Pending — domain added, awaiting NS delegation</li>
+              <li>Verifying DNS — NS records detected, propagating (up to 72h)</li>
+              <li>Active — DKIM/SPF/MX issued, sending live</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      {/* Alerts (cron-driven failure spikes) */}
+      {alerts.length > 0 && (
+        <section className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+          <h2 className="text-sm font-semibold text-amber-100">Active alerts</h2>
+          <ul className="mt-3 space-y-2">
+            {alerts.map((a) => (
+              <li
+                key={a.id}
+                className={`flex items-start justify-between gap-3 rounded-md border p-3 text-xs ${
+                  a.acknowledged_at
+                    ? "border-emerald-900/30 bg-black/30 text-emerald-200/50"
+                    : a.severity === "critical"
+                      ? "border-rose-500/40 bg-rose-500/10 text-rose-100"
+                      : "border-amber-500/40 bg-amber-500/10 text-amber-100"
+                }`}
+              >
+                <div className="flex-1">
+                  <div className="font-semibold">{a.message}</div>
+                  <div className="mt-0.5 text-[10px] opacity-70">
+                    {new Date(a.created_at).toLocaleString()} · severity: {a.severity}
+                  </div>
+                </div>
+                {!a.acknowledged_at && (
+                  <button
+                    onClick={() => ackAlert(a.id)}
+                    className="rounded-md bg-white/10 px-2 py-1 text-[10px] font-semibold ring-1 ring-white/20 hover:bg-white/20"
+                  >
+                    Dismiss
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Recent email_send_log failures */}
+      <section className="mb-6 rounded-xl border border-rose-500/20 bg-black/40 p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-semibold text-rose-100">Recent email send failures</h2>
+            <p className="mt-0.5 text-[11px] text-emerald-200/50">
+              Latest failed / dlq / bounced rows from <code>email_send_log</code> (last 24h, deduped by message).
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-[11px] text-emerald-200/60">
+            <span>failed: <b className="text-rose-300">{sendCounts.failed ?? 0}</b></span>
+            <span>dlq: <b className="text-rose-300">{sendCounts.dlq ?? 0}</b></span>
+            <span>bounced: <b className="text-amber-300">{sendCounts.bounced ?? 0}</b></span>
+            <button
+              onClick={loadFailures}
+              className="ml-2 rounded-md bg-emerald-500/20 px-2 py-1 text-[10px] font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+            >
+              Refresh
+            </button>
+          </div>
+        </div>
+        <div className="mt-3 overflow-x-auto">
+          <table className="min-w-full text-left text-xs">
+            <thead className="text-emerald-200/50">
+              <tr>
+                <th className="px-2 py-1 font-medium">Time</th>
+                <th className="px-2 py-1 font-medium">Status</th>
+                <th className="px-2 py-1 font-medium">Template</th>
+                <th className="px-2 py-1 font-medium">Recipient</th>
+                <th className="px-2 py-1 font-medium">Error</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-rose-500/10 text-rose-100/90">
+              {failuresLoading && (
+                <tr><td colSpan={5} className="px-2 py-4 text-center text-emerald-200/50">Loading…</td></tr>
+              )}
+              {!failuresLoading && failures.length === 0 && (
+                <tr><td colSpan={5} className="px-2 py-4 text-center text-emerald-200/40">No failures in the last 24h.</td></tr>
+              )}
+              {failures.map((f) => (
+                <tr key={(f.message_id ?? "") + f.created_at}>
+                  <td className="px-2 py-1 whitespace-nowrap text-emerald-200/70">
+                    {new Date(f.created_at).toLocaleString()}
+                  </td>
+                  <td className="px-2 py-1">
+                    <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] ring-1 ring-rose-400/30">
+                      {f.status}
+                    </span>
+                  </td>
+                  <td className="px-2 py-1 font-mono text-[11px]">{f.template_name ?? "—"}</td>
+                  <td className="px-2 py-1 font-mono text-[11px]">{f.recipient_email ?? "—"}</td>
+                  <td className="px-2 py-1 text-[11px] text-rose-200/80">{f.error_message ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       {/* Test runner */}
       <section className="mb-6 rounded-xl border border-emerald-900/30 bg-black/40 p-4">
