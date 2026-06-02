@@ -1103,6 +1103,14 @@ export const broadcastAnnouncement = createServerFn({ method: "POST" })
 
 // ============ ANALYTICS ============
 
+export type AnalyticsCardStat = {
+  key: string;
+  value: number;
+  ms: number;
+  rows: number | null;
+  error: string | null;
+};
+
 export const getAdminAnalytics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -1111,48 +1119,68 @@ export const getAdminAnalytics = createServerFn({ method: "GET" })
     const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
     const today = new Date(Date.now() - 86400000).toISOString();
 
+    async function timed<T extends { count?: number | null; data?: any; error?: any }>(
+      key: string,
+      run: () => Promise<T>,
+    ): Promise<{ key: string; res: T; ms: number; error: string | null }> {
+      const t0 = Date.now();
+      try {
+        const res = await run();
+        const ms = Date.now() - t0;
+        return { key, res, ms, error: (res as any)?.error?.message ?? null };
+      } catch (e: any) {
+        return { key, res: { count: 0, data: [], error: e } as any, ms: Date.now() - t0, error: e?.message ?? String(e) };
+      }
+    }
+
     const [users, clubs, sessions, tournaments, orders, paidOrders, openReports, pendingPayments] =
       await Promise.all([
-        supabaseAdmin.from("profiles").select("*", { count: "exact", head: true }),
-        supabaseAdmin.from("clubs").select("*", { count: "exact", head: true }),
-        supabaseAdmin
-          .from("sessions")
-          .select("*", { count: "exact", head: true })
-          .gte("created_at", since7),
-        supabaseAdmin.from("tournaments").select("*", { count: "exact", head: true }),
-        supabaseAdmin
-          .from("orders")
-          .select("*", { count: "exact", head: true })
-          .gte("created_at", today),
-        supabaseAdmin
-          .from("orders")
-          .select("total_cents")
-          .eq("status", "paid")
-          .gte("created_at", since7),
-        supabaseAdmin
-          .from("reports")
-          .select("*", { count: "exact", head: true })
-          .eq("status", "open"),
-        supabaseAdmin
-          .from("payments")
-          .select("*", { count: "exact", head: true })
-          .eq("status", "pending_review"),
+        timed("total_users", () => supabaseAdmin.from("profiles").select("*", { count: "exact", head: true })),
+        timed("total_clubs", () => supabaseAdmin.from("clubs").select("*", { count: "exact", head: true })),
+        timed("sessions_7d", () =>
+          supabaseAdmin.from("sessions").select("*", { count: "exact", head: true }).gte("created_at", since7),
+        ),
+        timed("total_tournaments", () =>
+          supabaseAdmin.from("tournaments").select("*", { count: "exact", head: true }),
+        ),
+        timed("orders_today", () =>
+          supabaseAdmin.from("orders").select("*", { count: "exact", head: true }).gte("created_at", today),
+        ),
+        timed("gmv_7d_cents", () =>
+          supabaseAdmin.from("orders").select("total_cents").eq("status", "paid").gte("created_at", since7),
+        ),
+        timed("open_reports", () =>
+          supabaseAdmin.from("reports").select("*", { count: "exact", head: true }).eq("status", "open"),
+        ),
+        timed("pending_payments", () =>
+          supabaseAdmin.from("payments").select("*", { count: "exact", head: true }).eq("status", "pending_review"),
+        ),
       ]);
 
-    const gmv7d = ((paidOrders.data ?? []) as any[]).reduce(
-      (s, o) => s + (o.total_cents ?? 0),
-      0,
-    );
+    const gmv7d = ((paidOrders.res.data ?? []) as any[]).reduce((s, o) => s + (o.total_cents ?? 0), 0);
+
+    const stats: AnalyticsCardStat[] = [
+      { key: "total_users", value: users.res.count ?? 0, ms: users.ms, rows: users.res.count ?? null, error: users.error },
+      { key: "total_clubs", value: clubs.res.count ?? 0, ms: clubs.ms, rows: clubs.res.count ?? null, error: clubs.error },
+      { key: "sessions_7d", value: sessions.res.count ?? 0, ms: sessions.ms, rows: sessions.res.count ?? null, error: sessions.error },
+      { key: "total_tournaments", value: tournaments.res.count ?? 0, ms: tournaments.ms, rows: tournaments.res.count ?? null, error: tournaments.error },
+      { key: "orders_today", value: orders.res.count ?? 0, ms: orders.ms, rows: orders.res.count ?? null, error: orders.error },
+      { key: "gmv_7d_cents", value: gmv7d, ms: paidOrders.ms, rows: (paidOrders.res.data ?? []).length, error: paidOrders.error },
+      { key: "open_reports", value: openReports.res.count ?? 0, ms: openReports.ms, rows: openReports.res.count ?? null, error: openReports.error },
+      { key: "pending_payments", value: pendingPayments.res.count ?? 0, ms: pendingPayments.ms, rows: pendingPayments.res.count ?? null, error: pendingPayments.error },
+    ];
 
     return {
-      total_users: users.count ?? 0,
-      total_clubs: clubs.count ?? 0,
-      sessions_7d: sessions.count ?? 0,
-      total_tournaments: tournaments.count ?? 0,
-      orders_today: orders.count ?? 0,
+      total_users: users.res.count ?? 0,
+      total_clubs: clubs.res.count ?? 0,
+      sessions_7d: sessions.res.count ?? 0,
+      total_tournaments: tournaments.res.count ?? 0,
+      orders_today: orders.res.count ?? 0,
       gmv_7d_cents: gmv7d,
-      open_reports: openReports.count ?? 0,
-      pending_payments: pendingPayments.count ?? 0,
+      open_reports: openReports.res.count ?? 0,
+      pending_payments: pendingPayments.res.count ?? 0,
+      stats,
+      generated_at: new Date().toISOString(),
     };
   });
 
