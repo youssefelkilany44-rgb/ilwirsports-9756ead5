@@ -1,7 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import { listEmailDispatches } from "@/lib/admin/email-failures.functions";
+import {
+  listRecentEmailSendFailures,
+  listEmailAlerts,
+  acknowledgeEmailAlert,
+  type RecentEmailFailure,
+} from "@/lib/admin/email-send-failures.functions";
+
+const SENDER_DOMAIN = "system.ilwirsports.app";
 
 export const Route = createFileRoute("/admin/email-health")({
   head: () => ({ meta: [{ title: "Email Health · Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
