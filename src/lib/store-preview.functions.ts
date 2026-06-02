@@ -10,7 +10,7 @@ async function assertAdmin(supabase: any, userId: string) {
     .eq("user_id", userId);
   if (error) throw new Error(error.message);
   const roles = (data ?? []).map((r: any) => r.role);
-  if (!roles.some((r: string) => r === "admin" || r === "super_admin" || r === "store_manager")) {
+  if (!roles.some((r: string) => r === "admin" || r === "store_manager")) {
     throw new Error("Admin access required");
   }
 }

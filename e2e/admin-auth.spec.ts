@@ -6,7 +6,7 @@
  *  2. Unauthenticated navigation never loops between
  *       /admin/login ↔ /login ↔ /admin
  *     (regression test for the redirect loop fixed earlier).
- *  3. The seeded super admin can sign in and reach /admin.
+ *  3. The seeded admin can sign in and reach /admin.
  *
  * Credentials are NEVER hardcoded — read from env vars so CI can inject
  * them from GitHub Secrets:
@@ -90,13 +90,13 @@ test.describe("admin auth — public surface", () => {
   });
 });
 
-test.describe("admin auth — seeded super admin", () => {
+test.describe("admin auth — seeded admin", () => {
   test.skip(
     !ADMIN_EMAIL || !ADMIN_PASSWORD,
     "ADMIN_E2E_EMAIL / ADMIN_E2E_PASSWORD env vars not set",
   );
 
-  test("seeded super admin signs in and reaches /admin", async ({ page }) => {
+  test("seeded admin signs in and reaches /admin", async ({ page }) => {
     await page.goto("/admin/login", { waitUntil: "domcontentloaded" });
     await page.getByPlaceholder("Email").fill(ADMIN_EMAIL!);
     await page.getByPlaceholder("Password").fill(ADMIN_PASSWORD!);

@@ -46,7 +46,7 @@ function AdminRolesPage() {
   const invites = useQuery({ queryKey: ["admin-invites"], queryFn: () => fetchInvites() });
 
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"admin" | "super_admin" | "store_manager" | "moderator">("admin");
+  const [role, setRole] = useState<"admin" | "store_manager" | "moderator">("admin");
 
   const createMut = useMutation({
     mutationFn: (vars: { email: string; role: any }) =>
@@ -140,7 +140,6 @@ function AdminRolesPage() {
             className="rounded-md border border-emerald-900/40 bg-black/40 px-3 text-sm text-emerald-50"
           >
             <option value="admin">admin</option>
-            <option value="super_admin">super_admin</option>
             <option value="store_manager">store_manager</option>
             <option value="moderator">moderator</option>
           </select>
