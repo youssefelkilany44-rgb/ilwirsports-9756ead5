@@ -19,6 +19,7 @@ import {
   Megaphone,
   Receipt,
   Activity,
+  RefreshCw,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/")({
@@ -60,12 +61,15 @@ function money(c: number) {
 
 function AdminDashboard() {
   const fn = useServerFn(getAdminAnalytics);
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch, isFetching, dataUpdatedAt } = useQuery({
     queryKey: ["admin-analytics"],
     queryFn: withLoggedAuthFallback("admin-analytics", () => fn(), null),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
   });
   const activityFn = useServerFn(getRecentActivity);
-  const { data: activity, isLoading: activityLoading } = useQuery({
+  const { data: activity, isLoading: activityLoading, refetch: refetchActivity } = useQuery({
     queryKey: ["admin-activity"],
     queryFn: withLoggedAuthFallback<AdminActivityItem[]>(
       "admin-activity",
@@ -73,6 +77,8 @@ function AdminDashboard() {
       [],
     ),
     refetchInterval: 30_000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
 
 
@@ -123,7 +129,19 @@ function AdminDashboard() {
             A calm overview of the ILWIR platform.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[10px] uppercase tracking-widest text-emerald-200/40">
+            {dataUpdatedAt ? `Updated ${new Date(dataUpdatedAt).toLocaleTimeString()}` : "—"}
+          </span>
+          <button
+            onClick={() => {
+              refetch();
+              refetchActivity();
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/40 bg-black/40 px-3 py-2 text-xs font-medium text-emerald-100/80 transition hover:border-emerald-400/40 hover:bg-emerald-500/10 hover:text-emerald-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
+          </button>
           {quickActions.map((q) => (
             <Link
               key={q.to}
