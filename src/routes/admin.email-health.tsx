@@ -115,8 +115,56 @@ function EmailHealthPage() {
   }
   useEffect(() => {
     load();
+    loadFailures();
+
+    // Realtime: toast on new failure / dlq / bounced and on new alerts.
+    const ch = supabase
+      .channel("admin-email-health")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "email_send_log" },
+        (payload) => {
+          const row: any = payload.new;
+          if (
+            row?.status === "failed" ||
+            row?.status === "dlq" ||
+            row?.status === "bounced"
+          ) {
+            toast.error(
+              `Email ${row.status}: ${row.template_name ?? "unknown"}`,
+              { description: row.error_message ?? row.recipient_email ?? "" },
+            );
+            loadFailures();
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "admin_email_alerts" },
+        (payload) => {
+          const row: any = payload.new;
+          toast.warning(row?.message ?? "New email-send alert", {
+            description: `${row?.failure_count ?? 0} failures in ${row?.window_minutes ?? 15} min`,
+          });
+          loadFailures();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(ch);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function ackAlert(id: string) {
+    try {
+      await acknowledgeEmailAlert({ data: { id } });
+      setAlerts((cur) => cur.map((a) => (a.id === id ? { ...a, acknowledged_at: new Date().toISOString() } : a)));
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to acknowledge");
+    }
+  }
 
   async function runTest() {
     if (!testSessionId) return;
