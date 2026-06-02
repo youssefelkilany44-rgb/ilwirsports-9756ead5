@@ -1766,7 +1766,7 @@ export const createAdminInvite = createServerFn({ method: "POST" })
     await assertAdmin(supabase, userId);
     const email = data.email.trim().toLowerCase();
     const role = data.role ?? "admin";
-    if (role === "admin") await assertSuperAdmin(supabase, userId);
+
 
     const token = genToken();
     const { data: row, error } = await supabaseAdmin
