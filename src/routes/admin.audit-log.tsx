@@ -11,6 +11,20 @@ export const Route = createFileRoute("/admin/audit-log")({
 });
 
 const OUTCOMES = ["all", "success", "access_denied", "role_check_failed", "redirected"] as const;
+const ROLE_RESULTS = ["all", "isStaff:true", "isStaff:false"] as const;
+
+const COMMON_TZS = [
+  "UTC",
+  "Europe/London",
+  "Europe/Berlin",
+  "Europe/Madrid",
+  "America/New_York",
+  "America/Los_Angeles",
+  "Asia/Dubai",
+  "Asia/Kolkata",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+];
 
 function csvEscape(v: unknown): string {
   const s = v == null ? "" : typeof v === "string" ? v : JSON.stringify(v);
@@ -45,11 +59,53 @@ function downloadCsv(filename: string, rows: any[]) {
   URL.revokeObjectURL(url);
 }
 
+/** Interpret a YYYY-MM-DD value as local midnight in the given IANA timezone. */
+function zonedDayBoundaryUtc(dateStr: string, tz: string, endOfDay = false): Date | null {
+  if (!dateStr) return null;
+  // Build "YYYY-MM-DDTHH:mm:00" and resolve offset for that wall-clock in tz.
+  const [y, m, d] = dateStr.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const hh = endOfDay ? 23 : 0;
+  const mm = endOfDay ? 59 : 0;
+  const ss = endOfDay ? 59 : 0;
+  // Compute offset by formatting a UTC date in tz and diffing.
+  const guessUtc = Date.UTC(y, m - 1, d, hh, mm, ss);
+  try {
+    const dtf = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      hour12: false,
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+    });
+    const parts = dtf.formatToParts(new Date(guessUtc)).reduce<Record<string, string>>((a, p) => {
+      if (p.type !== "literal") a[p.type] = p.value;
+      return a;
+    }, {});
+    const asUtcOfTz = Date.UTC(
+      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      Number(parts.hour), Number(parts.minute), Number(parts.second),
+    );
+    const offset = asUtcOfTz - guessUtc;
+    return new Date(guessUtc - offset);
+  } catch {
+    return new Date(guessUtc);
+  }
+}
+
 function AdminAuditLogPage() {
   const fn = useServerFn(listAdminAuditLog);
   const [action, setAction] = useState<string>("admin_login_attempt");
   const [search, setSearch] = useState("");
+  const [user, setUser] = useState("");
   const [outcome, setOutcome] = useState<(typeof OUTCOMES)[number]>("all");
+  const [roleResult, setRoleResult] = useState<(typeof ROLE_RESULTS)[number]>("all");
+  const [redirectDest, setRedirectDest] = useState("");
+  const [tz, setTz] = useState<string>(() => {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; }
+  });
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["admin-audit-log", action],
     queryFn: () => fn({ data: { action: action || undefined, limit: 500 } }),
@@ -60,15 +116,26 @@ function AdminAuditLogPage() {
   const rows = data?.rows ?? [];
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const userQ = user.trim().toLowerCase();
+    const redirQ = redirectDest.trim().toLowerCase();
+    const fromUtc = zonedDayBoundaryUtc(from, tz, false)?.getTime();
+    const toUtc = zonedDayBoundaryUtc(to, tz, true)?.getTime();
     return rows.filter((r: any) => {
       const m = r.metadata ?? {};
+      const ts = new Date(r.created_at).getTime();
+      if (fromUtc != null && ts < fromUtc) return false;
+      if (toUtc != null && ts > toUtc) return false;
       if (outcome !== "all" && m.outcome !== outcome) return false;
+      if (roleResult === "isStaff:true" && m.isStaff !== true) return false;
+      if (roleResult === "isStaff:false" && m.isStaff !== false) return false;
+      if (userQ && ![r.actor_email, r.actor_id].some((v) => String(v ?? "").toLowerCase().includes(userQ))) return false;
+      if (redirQ && !String(m.redirectedTo ?? "").toLowerCase().includes(redirQ)) return false;
       if (!q) return true;
-      return [r.actor_email, r.actor_id, r.action, m.outcome, m.method, (m.roles ?? []).join(",")]
+      return [r.actor_email, r.actor_id, r.action, m.outcome, m.method, (m.roles ?? []).join(","), m.redirectedTo]
         .filter(Boolean)
         .some((v: any) => String(v).toLowerCase().includes(q));
     });
-  }, [rows, search, outcome]);
+  }, [rows, search, user, outcome, roleResult, redirectDest, from, to, tz]);
 
   return (
     <div className="p-5 md:p-8">
@@ -79,33 +146,10 @@ function AdminAuditLogPage() {
             <ScrollText className="h-5 w-5" /> Admin audit log
           </h1>
           <p className="mt-1 text-sm text-emerald-200/50">
-            Admin login attempts, role checks, redirect outcomes. {filtered.length} of {rows.length} entries.
+            Admin login attempts, role checks, redirect outcomes. {filtered.length} of {rows.length} entries · TZ {tz}.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            placeholder="Search email, id, role…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-56 rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100 placeholder:text-emerald-200/30"
-          />
-          <select
-            value={outcome}
-            onChange={(e) => setOutcome(e.target.value as any)}
-            className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
-          >
-            {OUTCOMES.map((o) => (
-              <option key={o} value={o}>{o}</option>
-            ))}
-          </select>
-          <select
-            value={action}
-            onChange={(e) => setAction(e.target.value)}
-            className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
-          >
-            <option value="">All actions</option>
-            <option value="admin_login_attempt">admin_login_attempt</option>
-          </select>
           <button
             onClick={() => refetch()}
             disabled={isFetching}
@@ -123,6 +167,80 @@ function AdminAuditLogPage() {
         </div>
       </div>
 
+      <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-7">
+        <input
+          placeholder="Search any field…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100 placeholder:text-emerald-200/30"
+          data-testid="audit-search"
+        />
+        <input
+          placeholder="User (email or id)"
+          value={user}
+          onChange={(e) => setUser(e.target.value)}
+          className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100 placeholder:text-emerald-200/30"
+          data-testid="audit-user"
+        />
+        <select
+          value={outcome}
+          onChange={(e) => setOutcome(e.target.value as any)}
+          className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
+          data-testid="audit-outcome"
+        >
+          {OUTCOMES.map((o) => <option key={o} value={o}>outcome: {o}</option>)}
+        </select>
+        <select
+          value={roleResult}
+          onChange={(e) => setRoleResult(e.target.value as any)}
+          className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
+          data-testid="audit-role-result"
+        >
+          {ROLE_RESULTS.map((o) => <option key={o} value={o}>role check: {o}</option>)}
+        </select>
+        <input
+          placeholder="Redirect destination"
+          value={redirectDest}
+          onChange={(e) => setRedirectDest(e.target.value)}
+          className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100 placeholder:text-emerald-200/30"
+          data-testid="audit-redirect"
+        />
+        <select
+          value={action}
+          onChange={(e) => setAction(e.target.value)}
+          className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
+        >
+          <option value="">All actions</option>
+          <option value="admin_login_attempt">admin_login_attempt</option>
+        </select>
+        <select
+          value={tz}
+          onChange={(e) => setTz(e.target.value)}
+          className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
+          data-testid="audit-tz"
+        >
+          {[tz, ...COMMON_TZS.filter((t) => t !== tz)].map((t) => (
+            <option key={t} value={t}>{t}</option>
+          ))}
+        </select>
+        <div className="col-span-2 flex items-center gap-1 md:col-span-2 lg:col-span-2">
+          <label className="text-[10px] uppercase tracking-widest text-emerald-200/40">From</label>
+          <input
+            type="date"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+            className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
+          />
+          <label className="text-[10px] uppercase tracking-widest text-emerald-200/40">To</label>
+          <input
+            type="date"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
+          />
+        </div>
+      </div>
+
       {error && (
         <p className="mt-6 rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-300">
           {(error as Error).message}
@@ -135,17 +253,19 @@ function AdminAuditLogPage() {
           <table className="min-w-full text-left text-xs text-emerald-100/80">
             <thead className="bg-emerald-500/[0.04] text-[10px] uppercase tracking-widest text-emerald-200/50">
               <tr>
-                <th className="px-3 py-2">When</th>
+                <th className="px-3 py-2">When ({tz})</th>
                 <th className="px-3 py-2">Actor</th>
                 <th className="px-3 py-2">Action</th>
                 <th className="px-3 py-2">Outcome</th>
+                <th className="px-3 py-2">Role check</th>
+                <th className="px-3 py-2">Redirect</th>
                 <th className="px-3 py-2">Details</th>
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-3 py-6 text-center text-emerald-200/40">
+                  <td colSpan={7} className="px-3 py-6 text-center text-emerald-200/40">
                     No entries match the current filters.
                   </td>
                 </tr>
@@ -158,20 +278,27 @@ function AdminAuditLogPage() {
                       : m.outcome === "access_denied" || m.outcome === "role_check_failed"
                       ? "text-rose-300"
                       : "text-emerald-200/70";
+                  const when = (() => {
+                    try {
+                      return new Date(r.created_at).toLocaleString(undefined, { timeZone: tz });
+                    } catch {
+                      return new Date(r.created_at).toLocaleString();
+                    }
+                  })();
                   return (
                     <tr key={r.id} className="border-t border-emerald-900/30">
-                      <td className="whitespace-nowrap px-3 py-2 text-emerald-200/60">
-                        {new Date(r.created_at).toLocaleString()}
-                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-emerald-200/60">{when}</td>
                       <td className="px-3 py-2">
                         <div>{r.actor_email ?? "—"}</div>
                         <div className="text-[10px] text-emerald-200/40">{r.actor_id?.slice(0, 8)}</div>
                       </td>
                       <td className="px-3 py-2">{r.action}</td>
                       <td className={`px-3 py-2 font-medium ${tone}`}>{m.outcome ?? "—"}</td>
+                      <td className="px-3 py-2">{m.isStaff === true ? "staff" : m.isStaff === false ? "not staff" : "—"}</td>
+                      <td className="px-3 py-2 text-emerald-200/70">{m.redirectedTo ?? "—"}</td>
                       <td className="px-3 py-2">
                         <code className="text-[10px] text-emerald-200/60">
-                          {JSON.stringify({ method: m.method, isStaff: m.isStaff, roles: m.roles, redirectedTo: m.redirectedTo })}
+                          {JSON.stringify({ method: m.method, roles: m.roles })}
                         </code>
                       </td>
                     </tr>
