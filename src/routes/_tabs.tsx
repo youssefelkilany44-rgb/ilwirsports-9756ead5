@@ -70,6 +70,8 @@ function TabsLayout() {
 
 
   // Onboarding check — runs once per authenticated user, not on every nav.
+  // IMPORTANT: only redirect when we can affirmatively read `onboarded === false`.
+  // A query error or RLS/GRANT misconfig must NOT bounce the user to /onboarding.
   useEffect(() => {
     let cancelled = false;
     const check = async () => {
@@ -78,18 +80,48 @@ function TabsLayout() {
       if (!userId) return;
       if (onboardingCheckedFor.current === userId) return;
       onboardingCheckedFor.current = userId;
-      const p = await withTimeout(
+      const started = performance.now();
+      const result = await withTimeout(
         Promise.resolve(
           supabase
             .from("profiles")
             .select("onboarded")
             .eq("id", userId)
             .maybeSingle(),
-        ).then(({ data }) => data ?? { onboarded: false }),
+        ).then((r) => r),
         2500,
         "profile onboarding check",
-      ).catch(() => null);
-      if (!cancelled && p && !p.onboarded) navigate({ to: "/onboarding" });
+      ).catch((err) => ({ data: null, error: err }));
+      const ms = Math.round(performance.now() - started);
+      const { data, error } = (result ?? {}) as {
+        data: { onboarded: boolean } | null;
+        error: any;
+      };
+      if (cancelled) return;
+      if (error) {
+        console.warn("[onboarding-check] query failed — skipping redirect", {
+          userId,
+          table: "profiles",
+          column: "onboarded",
+          ms,
+          error: error?.message ?? String(error),
+        });
+        return;
+      }
+      if (data === null) {
+        console.warn("[onboarding-check] no profile row — skipping redirect", {
+          userId,
+          table: "profiles",
+          ms,
+        });
+        return;
+      }
+      console.info("[onboarding-check] resolved", {
+        userId,
+        onboarded: data.onboarded,
+        ms,
+      });
+      if (data.onboarded === false) navigate({ to: "/onboarding" });
     };
     check();
     return () => {
