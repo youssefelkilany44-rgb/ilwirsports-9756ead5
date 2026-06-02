@@ -69,6 +69,29 @@ function EmailHealthPage() {
   const [testResult, setTestResult] = useState<any>(null);
   const [testRunning, setTestRunning] = useState(false);
 
+  // Email-send-log failures + alerts state
+  const [failures, setFailures] = useState<RecentEmailFailure[]>([]);
+  const [sendCounts, setSendCounts] = useState<Record<string, number>>({});
+  const [alerts, setAlerts] = useState<any[]>([]);
+  const [failuresLoading, setFailuresLoading] = useState(false);
+
+  async function loadFailures() {
+    setFailuresLoading(true);
+    try {
+      const [f, a] = await Promise.all([
+        listRecentEmailSendFailures({ data: { sinceHours: 24, limit: 50 } }),
+        listEmailAlerts({ data: { onlyOpen: false, limit: 10 } }),
+      ]);
+      setFailures((f as any).failures ?? []);
+      setSendCounts((f as any).counts ?? {});
+      setAlerts((a as any).alerts ?? []);
+    } catch (e: any) {
+      console.error("loadFailures", e);
+    } finally {
+      setFailuresLoading(false);
+    }
+  }
+
   async function load() {
     setLoading(true);
     try {
