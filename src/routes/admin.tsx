@@ -115,6 +115,8 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/permissions-test", label: "Permissions Test", icon: ShieldCheck },
       { to: "/admin/diagnostics", label: "Admin Diagnostics", icon: ShieldCheck },
       { to: "/admin/onboarding-diagnostics", label: "Onboarding & Grants", icon: ShieldCheck },
+      { to: "/admin/audit-log", label: "Audit Log", icon: ShieldCheck },
+      { to: "/admin/debug", label: "Debug Panel", icon: ShieldCheck },
       { to: "/admin/errors", label: "Client Errors", icon: Bell },
       { to: "/admin/email-health", label: "Email Health", icon: Bell },
       { to: "/admin/auth-emails", label: "Auth Emails", icon: Bell },

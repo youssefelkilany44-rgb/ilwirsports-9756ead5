@@ -120,10 +120,12 @@ import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
 import { Route as AdminEmailHealthRouteImport } from './routes/admin.email-health'
 import { Route as AdminEmailDomainsRouteImport } from './routes/admin.email-domains'
 import { Route as AdminDiagnosticsRouteImport } from './routes/admin.diagnostics'
+import { Route as AdminDebugRouteImport } from './routes/admin.debug'
 import { Route as AdminControlCenterRouteImport } from './routes/admin.control-center'
 import { Route as AdminBrandingRouteImport } from './routes/admin.branding'
 import { Route as AdminAuthEmailsRouteImport } from './routes/admin.auth-emails'
 import { Route as AdminAuthEmailDiagnosticsRouteImport } from './routes/admin.auth-email-diagnostics'
+import { Route as AdminAuditLogRouteImport } from './routes/admin.audit-log'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin.announcements'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
@@ -769,6 +771,11 @@ const AdminDiagnosticsRoute = AdminDiagnosticsRouteImport.update({
   path: '/diagnostics',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminDebugRoute = AdminDebugRouteImport.update({
+  id: '/debug',
+  path: '/debug',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminControlCenterRoute = AdminControlCenterRouteImport.update({
   id: '/control-center',
   path: '/control-center',
@@ -790,6 +797,11 @@ const AdminAuthEmailDiagnosticsRoute =
     path: '/auth-email-diagnostics',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminAuditLogRoute = AdminAuditLogRouteImport.update({
+  id: '/audit-log',
+  path: '/audit-log',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
   id: '/announcements',
   path: '/announcements',
@@ -1274,10 +1286,12 @@ export interface FileRoutesByFullPath {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/control-center': typeof AdminControlCenterRoute
+  '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
   '/admin/email-domains': typeof AdminEmailDomainsRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
@@ -1468,10 +1482,12 @@ export interface FileRoutesByTo {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/control-center': typeof AdminControlCenterRoute
+  '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
   '/admin/email-domains': typeof AdminEmailDomainsRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
@@ -1666,10 +1682,12 @@ export interface FileRoutesById {
   '/_tabs/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/control-center': typeof AdminControlCenterRoute
+  '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
   '/admin/email-domains': typeof AdminEmailDomainsRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
@@ -1866,10 +1884,12 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
     | '/admin/auth-emails'
     | '/admin/branding'
     | '/admin/control-center'
+    | '/admin/debug'
     | '/admin/diagnostics'
     | '/admin/email-domains'
     | '/admin/email-health'
@@ -2060,10 +2080,12 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
     | '/admin/auth-emails'
     | '/admin/branding'
     | '/admin/control-center'
+    | '/admin/debug'
     | '/admin/diagnostics'
     | '/admin/email-domains'
     | '/admin/email-health'
@@ -2257,10 +2279,12 @@ export interface FileRouteTypes {
     | '/_tabs/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
     | '/admin/auth-emails'
     | '/admin/branding'
     | '/admin/control-center'
+    | '/admin/debug'
     | '/admin/diagnostics'
     | '/admin/email-domains'
     | '/admin/email-health'
@@ -3284,6 +3308,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDiagnosticsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/debug': {
+      id: '/admin/debug'
+      path: '/debug'
+      fullPath: '/admin/debug'
+      preLoaderRoute: typeof AdminDebugRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/control-center': {
       id: '/admin/control-center'
       path: '/control-center'
@@ -3310,6 +3341,13 @@ declare module '@tanstack/react-router' {
       path: '/auth-email-diagnostics'
       fullPath: '/admin/auth-email-diagnostics'
       preLoaderRoute: typeof AdminAuthEmailDiagnosticsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/audit-log': {
+      id: '/admin/audit-log'
+      path: '/audit-log'
+      fullPath: '/admin/audit-log'
+      preLoaderRoute: typeof AdminAuditLogRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/announcements': {
@@ -3986,10 +4024,12 @@ const AdminStoreRouteWithChildren = AdminStoreRoute._addFileChildren(
 interface AdminRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
+  AdminAuditLogRoute: typeof AdminAuditLogRoute
   AdminAuthEmailDiagnosticsRoute: typeof AdminAuthEmailDiagnosticsRoute
   AdminAuthEmailsRoute: typeof AdminAuthEmailsRoute
   AdminBrandingRoute: typeof AdminBrandingRoute
   AdminControlCenterRoute: typeof AdminControlCenterRoute
+  AdminDebugRoute: typeof AdminDebugRoute
   AdminDiagnosticsRoute: typeof AdminDiagnosticsRoute
   AdminEmailDomainsRoute: typeof AdminEmailDomainsRoute
   AdminEmailHealthRoute: typeof AdminEmailHealthRoute
@@ -4030,10 +4070,12 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
+  AdminAuditLogRoute: AdminAuditLogRoute,
   AdminAuthEmailDiagnosticsRoute: AdminAuthEmailDiagnosticsRoute,
   AdminAuthEmailsRoute: AdminAuthEmailsRoute,
   AdminBrandingRoute: AdminBrandingRoute,
   AdminControlCenterRoute: AdminControlCenterRoute,
+  AdminDebugRoute: AdminDebugRoute,
   AdminDiagnosticsRoute: AdminDiagnosticsRoute,
   AdminEmailDomainsRoute: AdminEmailDomainsRoute,
   AdminEmailHealthRoute: AdminEmailHealthRoute,
