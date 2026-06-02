@@ -77,6 +77,45 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_email_alerts: {
+        Row: {
+          acknowledged_at: string | null
+          acknowledged_by: string | null
+          alert_type: string
+          created_at: string
+          failure_count: number
+          id: string
+          message: string
+          sample: Json | null
+          severity: string
+          window_minutes: number
+        }
+        Insert: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          alert_type: string
+          created_at?: string
+          failure_count?: number
+          id?: string
+          message: string
+          sample?: Json | null
+          severity: string
+          window_minutes?: number
+        }
+        Update: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          alert_type?: string
+          created_at?: string
+          failure_count?: number
+          id?: string
+          message?: string
+          sample?: Json | null
+          severity?: string
+          window_minutes?: number
+        }
+        Relationships: []
+      }
       admin_invites: {
         Row: {
           created_at: string
@@ -5861,6 +5900,7 @@ export type Database = {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
+      check_email_send_failures: { Args: never; Returns: undefined }
       claim_receipt_ocr: { Args: { _payment_id: string }; Returns: boolean }
       close_session_poll: { Args: { _poll_id: string }; Returns: undefined }
       create_notification: {
