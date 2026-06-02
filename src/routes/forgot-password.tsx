@@ -115,6 +115,7 @@ function ForgotPage() {
               <div>
                 Reset link sent to{" "}
                 <span className="font-semibold text-emerald-glow">{email}</span>.
+              </div>
             </div>
           </div>
 
