@@ -17,7 +17,7 @@ async function getRoles(supabase: any, userId: string): Promise<string[]> {
 
 function permsFor(roles: string[]): Record<StorePerm, boolean> {
   const has = (...r: string[]) => roles.some((x) => r.includes(x));
-  const full = has("admin", "super_admin");
+  const full = has("admin");
   const manager = has("store_manager");
   const mod = has("moderator");
   return {

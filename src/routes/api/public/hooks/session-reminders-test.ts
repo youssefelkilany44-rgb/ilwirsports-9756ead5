@@ -46,7 +46,7 @@ export const Route = createFileRoute("/api/public/hooks/session-reminders-test")
                 .from("user_roles")
                 .select("role")
                 .eq("user_id", uid)
-                .in("role", ["admin", "super_admin"])
+                .in("role", ["admin"])
                 .maybeSingle();
               if (role) isAuthorized = true;
             }

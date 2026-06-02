@@ -75,8 +75,8 @@ test.describe("data-access — admin diagnostics surface", () => {
     await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => {});
     await assertNotBlank(page);
 
-    // Role surface — body mentions admin or super_admin.
-    await expect(page.locator("body")).toContainText(/admin|super_admin/i);
+    // Role surface — body mentions admin.
+    await expect(page.locator("body")).toContainText(/admin|admin/i);
 
     // Each probe must be rendered and report PASS for an authenticated admin
     // (admin's own user has at least RLS-readable rows on session_mvp_awards

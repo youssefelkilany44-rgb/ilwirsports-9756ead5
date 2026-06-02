@@ -37,7 +37,7 @@ export const publishAppIcon = createServerFn({ method: "POST" })
       .from("user_roles")
       .select("role")
       .eq("user_id", userId)
-      .in("role", ["admin", "super_admin"])
+      .in("role", ["admin"])
       .maybeSingle();
     if (roleErr || !roleRow) {
       return { ok: false, error: "Forbidden: admin role required." };

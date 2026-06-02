@@ -16,7 +16,7 @@ async function assertAdmin(userId: string) {
     .from("user_roles")
     .select("role")
     .eq("user_id", userId)
-    .in("role", ["admin", "super_admin"])
+    .in("role", ["admin"])
     .maybeSingle();
   if (!data) throw new Error("Admin access required");
 }

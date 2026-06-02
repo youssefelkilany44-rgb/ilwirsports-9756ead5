@@ -209,7 +209,7 @@ export const getInviteTokenAnalytics = createServerFn({ method: "GET" })
       .from("user_roles")
       .select("role")
       .eq("user_id", userId);
-    const staffRoles = ["admin", "super_admin", "moderator"];
+    const staffRoles = ["admin", "moderator"];
     if (!roles?.some((r) => staffRoles.includes(r.role as string))) {
       throw new Error("Staff access required");
     }

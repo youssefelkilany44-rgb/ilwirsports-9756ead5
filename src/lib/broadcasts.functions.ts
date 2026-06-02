@@ -21,7 +21,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { enqueueMany } from "@/lib/notify.server";
 
-const ADMIN_ROLES = ["admin", "super_admin"] as const;
+const ADMIN_ROLES = ["admin"] as const;
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase
