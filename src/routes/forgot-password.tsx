@@ -115,8 +115,19 @@ function ForgotPage() {
               <div>
                 Reset link sent to{" "}
                 <span className="font-semibold text-emerald-glow">{email}</span>.
-              </div>
             </div>
+          </div>
+
+          <div className="rounded-2xl border border-sky-500/30 bg-sky-500/5 p-4 text-[11px] leading-relaxed text-pearl/90">
+            <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-sky-200">
+              Email not arriving?
+            </div>
+            <p className="mt-1">
+              Our sender domain <span className="font-mono text-sky-100">system.ilwirsports.app</span>{" "}
+              may still be completing DNS verification (this can take up to 72 hours after first
+              setup). If you don't see the email within 10 minutes, check spam, then try again in
+              an hour. We retry sends automatically.
+            </p>
           </div>
 
           <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-[12px] leading-relaxed text-pearl">
