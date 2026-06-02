@@ -82,15 +82,19 @@ function AdminDashboard() {
   });
 
 
+  const statByKey: Record<string, { ms: number; rows: number | null; error: string | null }> = {};
+  for (const s of (data as any)?.stats ?? []) statByKey[s.key] = s;
+
   const cards = data
     ? [
-        { label: "Total users", value: fmt(data.total_users), icon: Users, hint: "All-time" },
-        { label: "Clubs", value: fmt(data.total_clubs), icon: Building2, hint: "Active" },
-        { label: "Sessions", value: fmt(data.sessions_7d), icon: CalendarDays, hint: "Last 7 days" },
-        { label: "Tournaments", value: fmt(data.total_tournaments), icon: Trophy, hint: "All-time" },
-        { label: "Orders today", value: fmt(data.orders_today), icon: ShoppingBag, hint: "Past 24h" },
-        { label: "GMV", value: money(data.gmv_7d_cents), icon: TrendingUp, hint: "Last 7 days" },
+        { key: "total_users", label: "Total users", value: fmt(data.total_users), icon: Users, hint: "All-time" },
+        { key: "total_clubs", label: "Clubs", value: fmt(data.total_clubs), icon: Building2, hint: "Active" },
+        { key: "sessions_7d", label: "Sessions", value: fmt(data.sessions_7d), icon: CalendarDays, hint: "Last 7 days" },
+        { key: "total_tournaments", label: "Tournaments", value: fmt(data.total_tournaments), icon: Trophy, hint: "All-time" },
+        { key: "orders_today", label: "Orders today", value: fmt(data.orders_today), icon: ShoppingBag, hint: "Past 24h" },
+        { key: "gmv_7d_cents", label: "GMV", value: money(data.gmv_7d_cents), icon: TrendingUp, hint: "Last 7 days" },
         {
+          key: "open_reports",
           label: "Open reports",
           value: fmt(data.open_reports),
           icon: Flag,
@@ -98,6 +102,7 @@ function AdminDashboard() {
           accent: data.open_reports > 0,
         },
         {
+          key: "pending_payments",
           label: "Pending payments",
           value: fmt(data.pending_payments),
           icon: CreditCard,
