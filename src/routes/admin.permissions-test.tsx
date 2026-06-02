@@ -517,7 +517,7 @@ function SlotPanel({
               <span
                 key={r}
                 className={`rounded-full px-1.5 py-0.5 text-[10px] ${
-                  r === "admin" || r === "super_admin"
+                  r === "admin"
                     ? "bg-amber-500/15 text-amber-200 ring-1 ring-amber-400/30"
                     : "bg-emerald-500/10 text-emerald-200 ring-1 ring-emerald-400/20"
                 }`}

@@ -165,7 +165,7 @@ test.describe("admin auth — seeded admin", () => {
     }
 
     // The panel must surface the admin role somewhere on screen.
-    await expect(page.locator("body")).toContainText(/admin|super_admin/i);
+    await expect(page.locator("body")).toContainText(/admin|admin/i);
     expect(page.url()).toContain("/admin/diagnostics");
   });
 

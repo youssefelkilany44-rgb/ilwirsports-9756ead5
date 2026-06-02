@@ -43,14 +43,14 @@ export const evaluateVerificationAlerts = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase } = context as any;
 
-    // Only admins / super_admins may run alert evaluation.
+    // Only admins / admins may run alert evaluation.
     const { data: isAdmin } = await supabase.rpc("has_role", {
       _user_id: (context as any).userId,
       _role: "admin",
     });
     const { data: isSuper } = await supabase.rpc("has_role", {
       _user_id: (context as any).userId,
-      _role: "super_admin",
+      _role: "admin",
     });
     if (!isAdmin && !isSuper) throw new Error("Admin only");
 
@@ -111,7 +111,7 @@ export const evaluateVerificationAlerts = createServerFn({ method: "POST" })
     const { data: admins } = await supabaseAdmin
       .from("user_roles")
       .select("user_id")
-      .in("role", ["admin", "super_admin"]);
+      .in("role", ["admin"]);
     const adminIds = Array.from(
       new Set((admins ?? []).map((r: any) => r.user_id as string)),
     );
