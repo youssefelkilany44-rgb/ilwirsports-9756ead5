@@ -258,7 +258,7 @@ export function PlayerShareSheet({
   const statsQ = useQuery({
     enabled: open,
     queryKey: ["community-builder-stats", player.id],
-    queryFn: () => statsFn({ data: undefined as unknown as never }),
+    queryFn: () => statsFn(),
     staleTime: 30_000,
   });
 
