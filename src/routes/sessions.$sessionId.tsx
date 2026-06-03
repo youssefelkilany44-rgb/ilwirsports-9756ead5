@@ -209,6 +209,7 @@ function SessionDetailPageInner() {
   });
 
   const s = data?.session as any | undefined;
+  useVenueBadgeFallbackHint(s ? [s] : null);
   const participants = ((data as any)?.participants ?? []) as any[];
   const joinedCount = participants.filter((p) => p.status === "joined").length;
   const isHost = !!s && me?.id === s.host_id;
