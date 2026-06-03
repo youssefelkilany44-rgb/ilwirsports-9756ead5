@@ -66,6 +66,8 @@ function mapVenue(v: RawVenue): VenueRow {
     sport_slugs: (v.venue_sports ?? [])
       .map((vs) => vs.sports?.slug)
       .filter((s): s is string => !!s),
+    featured: v.featured ?? false,
+    verified: v.verified ?? false,
   };
 }
 
