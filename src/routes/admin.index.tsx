@@ -209,18 +209,32 @@ function AdminDashboard() {
               <p className="mt-1 font-display text-2xl font-bold text-emerald-50 md:text-3xl">
                 {c.value}
               </p>
-              {statByKey[c.key] && (
-                <p
-                  className={`mt-2 text-[10px] tracking-wide ${
-                    statByKey[c.key].error ? "text-rose-300" : "text-emerald-200/40"
-                  }`}
-                  title={statByKey[c.key].error ?? undefined}
-                >
-                  {statByKey[c.key].error
-                    ? `error · ${statByKey[c.key].error}`
-                    : `${statByKey[c.key].ms}ms · ${statByKey[c.key].rows ?? "?"} rows`}
+              {statByKey[c.key]?.error ? (
+                <div className="mt-2 rounded-md border border-rose-500/30 bg-rose-500/5 p-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-rose-300">
+                    Query failed
+                  </p>
+                  <p
+                    className="mt-1 line-clamp-2 text-[10px] text-rose-200/80"
+                    title={statByKey[c.key].error ?? undefined}
+                  >
+                    {statByKey[c.key].error}
+                  </p>
+                  <p className="mt-1 text-[10px] text-rose-200/50">
+                    {statByKey[c.key].ms}ms · {statByKey[c.key].rows ?? "?"} rows
+                  </p>
+                  <button
+                    onClick={() => refetch()}
+                    className="mt-2 inline-flex items-center gap-1 rounded border border-rose-400/40 px-2 py-0.5 text-[10px] text-rose-100 transition hover:bg-rose-500/10"
+                  >
+                    <RefreshCw className={`h-2.5 w-2.5 ${isFetching ? "animate-spin" : ""}`} /> Retry
+                  </button>
+                </div>
+              ) : statByKey[c.key] ? (
+                <p className="mt-2 text-[10px] tracking-wide text-emerald-200/40">
+                  {statByKey[c.key].ms}ms · {statByKey[c.key].rows ?? "?"} rows
                 </p>
-              )}
+              ) : null}
               <div className="pointer-events-none absolute -bottom-12 -right-12 h-32 w-32 rounded-full bg-emerald-500/[0.04] blur-2xl transition group-hover:bg-emerald-400/10" />
             </div>
           ))}
