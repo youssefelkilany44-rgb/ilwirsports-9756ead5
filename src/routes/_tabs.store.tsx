@@ -41,9 +41,36 @@ function toCardProduct(p: ProductRow) {
   };
 }
 
+export const STORE_MAX_RETRIES = 3;
+export function storeRetryDelay(attempt: number) {
+  // Exponential backoff with jitter: 500, 1000, 2000, 4000…  capped at 15s.
+  const base = Math.min(15_000, 500 * 2 ** attempt);
+  return base + Math.floor(Math.random() * 250);
+}
+
 export function StorePage() {
   const list = useServerFn(listProducts);
   const startedAt = useRef<number>(Date.now());
+  const cacheHitRef = useRef<boolean>(false);
+  const retryCountRef = useRef<number>(0);
+
+  // Segmentation context (kept stable across the query lifecycle)
+  const area = useGeoStore((s) => s.area);
+  const lat = useGeoStore((s) => s.lat);
+  const lng = useGeoStore((s) => s.lng);
+  const sort = "new" as const;
+  const limit = 40;
+  const sport: string | null = null;       // future: from category chip
+  const category: string | null = null;    // future: from category chip
+  const filters = { sort, limit, category };
+  const location = {
+    area: area ?? null,
+    lat: lat != null ? Number(lat.toFixed(2)) : null,
+    lng: lng != null ? Number(lng.toFixed(2)) : null,
+  };
+
+  const baseProps = () => ({ sport, filters, location });
+
   const {
     data: products = [],
     isLoading,
@@ -51,31 +78,67 @@ export function StorePage() {
     error,
     refetch,
     isFetching,
+    dataUpdatedAt,
+    failureCount,
   } = useQuery({
-    queryKey: ["store", "products", { sort: "new" }],
-    queryFn: async () => {
+    queryKey: ["store", "products", { sort, limit, category }],
+    queryFn: async ({ client, queryKey }) => {
       startedAt.current = Date.now();
-      track("store_list_products_started", { sort: "new", limit: 40 });
-      return list({ data: { sort: "new", limit: 40 } }) as Promise<ProductRow[]>;
+      // Cache hit = we already have data in the cache for this exact key
+      // before the queryFn actually runs (e.g. a stale-while-revalidate refetch).
+      const cached = client.getQueryData<ProductRow[]>(queryKey);
+      cacheHitRef.current = Array.isArray(cached) && cached.length > 0;
+      track("store_list_products_started", {
+        ...baseProps(),
+        cache_hit: cacheHitRef.current,
+        attempt: retryCountRef.current + 1,
+      });
+      return list({ data: { sort, limit } }) as Promise<ProductRow[]>;
     },
+    // Short-lived cache: 60s fresh, kept in memory for 5 min so back-nav
+    // and pull-to-refresh return instantly from cache while we revalidate.
     staleTime: 60_000,
-    retry: 1,
+    gcTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: true,
+    // Exponential backoff with a hard cap so repeated failures don't hammer the server.
+    retry: (failureCount, _err) => {
+      retryCountRef.current = failureCount;
+      return failureCount < STORE_MAX_RETRIES;
+    },
+    retryDelay: storeRetryDelay,
   });
 
   // Telemetry: success / empty / error
   useEffect(() => {
     if (isLoading || isFetching) return;
-    const duration_ms = Date.now() - startedAt.current;
+    const latency_ms = Date.now() - startedAt.current;
+    const common = {
+      ...baseProps(),
+      latency_ms,
+      cache_hit: cacheHitRef.current,
+      data_age_ms: dataUpdatedAt ? Date.now() - dataUpdatedAt : null,
+    };
     if (isError) {
       track("store_list_products_error", {
-        duration_ms,
+        ...common,
         message: (error as Error)?.message ?? "unknown",
+        attempts: failureCount,
+        retries_exhausted: failureCount >= STORE_MAX_RETRIES,
+        duration_ms: latency_ms,
       });
     } else if (products.length === 0) {
-      track("store_list_products_empty", { duration_ms });
+      track("store_list_products_empty", { ...common, duration_ms: latency_ms });
     } else {
-      track("store_list_products_loaded", { duration_ms, count: products.length });
+      track("store_list_products_loaded", {
+        ...common,
+        count: products.length,
+        duration_ms: latency_ms,
+      });
     }
+    // Reset retry counter after a settled (success or terminal failure) cycle.
+    retryCountRef.current = 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, isFetching, isError, error, products.length]);
 
   // Pull-to-refresh (touch). Triggers refetch when the user drags down past
@@ -98,7 +161,7 @@ export function StorePage() {
     };
     const onEnd = () => {
       if (pullPx >= PULL_THRESHOLD && !isFetching) {
-        track("store_pull_to_refresh", { distance_px: pullPx });
+        track("store_pull_to_refresh", { ...baseProps(), distance_px: pullPx });
         refetch();
       }
       startY.current = null;
@@ -112,7 +175,10 @@ export function StorePage() {
       el.removeEventListener("touchmove", onMove);
       el.removeEventListener("touchend", onEnd);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pullPx, isFetching, refetch]);
+
+
 
   const hero = products[0];
 
