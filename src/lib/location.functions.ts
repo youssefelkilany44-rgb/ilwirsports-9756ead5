@@ -140,7 +140,16 @@ export const listCountriesFn = createServerFn({ method: "GET" }).handler(async (
   if (rows.length === 0) {
     // Regression alarm: publishable-key reads should never return zero countries.
     // Most common cause: missing GRANT SELECT ON public.country_sports TO anon.
-    console.error("[listCountriesFn] REGRESSION: zero countries returned via publishable key — check anon GRANT and RLS on country_sports");
+    const keyTail = key ? key.slice(-8) : "n/a";
+    let userCtx = "anon";
+    try {
+      const req = getRequest();
+      const auth = req?.headers?.get("authorization") ?? "";
+      userCtx = auth.startsWith("Bearer ") ? `bearer:${auth.slice(7, 15)}…` : "anon";
+    } catch { /* noop */ }
+    console.error(
+      `[listCountriesFn] REGRESSION: zero countries returned via publishable key — check anon GRANT and RLS on country_sports (keyTail=…${keyTail}, user=${userCtx}, errCode=${error?.code ?? "none"})`,
+    );
   }
   return { countries: rows };
 });
