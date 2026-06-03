@@ -32,6 +32,7 @@ import { PwaUnsupportedSheet } from "@/components/PwaUnsupportedSheet";
 import { PwaUpdateSheet } from "@/components/PwaUpdateSheet";
 import { PlayerIdentityProvider } from "@/components/identity/PlayerIdentityProvider";
 import { usePresenceHeartbeat } from "@/hooks/use-presence-heartbeat";
+import { installDynamicImportRecovery, safeClientImport } from "@/lib/dynamic-import-recovery";
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
@@ -210,6 +211,8 @@ function RootComponent() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   useTabSwitchTti();
 
+  useEffect(() => installDynamicImportRecovery(), []);
+
   // Apply persisted theme preference (day/night) to <html> on mount and
   // whenever it changes. SSR renders night by default; the .light class is
   // added on the client after hydration if the user picked day mode.
@@ -258,16 +261,21 @@ function RootComponent() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     let cancelled = false;
-    import("@/lib/fcm").then((m) => {
+    safeClientImport(() => import("@/lib/fcm"), "fcm-boot").then((m) => {
+      if (!m) return;
       if (cancelled) return;
       m.bootFcmAfterAuth().catch(() => {});
     });
     let unsub: (() => void) | null = null;
-    import("@/integrations/supabase/client").then(({ supabase }) => {
+    safeClientImport(() => import("@/integrations/supabase/client"), "supabase-auth-listener").then((mod) => {
+      if (!mod) return;
+      const { supabase } = mod;
       if (cancelled) return;
       const { data } = supabase.auth.onAuthStateChange((event) => {
         if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-          import("@/lib/fcm").then((m) => m.bootFcmAfterAuth().catch(() => {}));
+          safeClientImport(() => import("@/lib/fcm"), "fcm-auth-refresh").then((m) =>
+            m?.bootFcmAfterAuth().catch(() => {}),
+          );
         }
       });
       unsub = () => data.subscription.unsubscribe();
@@ -282,7 +290,8 @@ function RootComponent() {
   // "Open in ILWIR app" handoff banner on shared invite/session links.
   useEffect(() => {
     let cancelled = false;
-    import("@/lib/app-handoff").then((m) => {
+    safeClientImport(() => import("@/lib/app-handoff"), "app-handoff").then((m) => {
+      if (!m) return;
       if (cancelled) return;
       m.bindInstallSignals();
     });
@@ -296,7 +305,8 @@ function RootComponent() {
   // network status. Pure no-op on web, SSR, and the Lovable preview iframe.
   useEffect(() => {
     let cancelled = false;
-    import("@/lib/native-bridge").then((m) => {
+    safeClientImport(() => import("@/lib/native-bridge"), "native-bridge").then((m) => {
+      if (!m) return;
       if (cancelled) return;
       m.installNativeBridge(router).catch(() => {});
     });
@@ -317,8 +327,14 @@ function RootComponent() {
       if (busy) return;
       busy = true;
       try {
-        const { supabase } = await import("@/integrations/supabase/client");
-        const { clearAuthLapse } = await import("@/lib/auth-lapse");
+        const supabaseMod = await safeClientImport(
+          () => import("@/integrations/supabase/client"),
+          "auth-lapse-supabase",
+        );
+        const authLapseMod = await safeClientImport(() => import("@/lib/auth-lapse"), "auth-lapse-utils");
+        if (!supabaseMod || !authLapseMod) return;
+        const { supabase } = supabaseMod;
+        const { clearAuthLapse } = authLapseMod;
         const { data: refreshed } = await supabase.auth.refreshSession();
         if (refreshed?.session?.user) {
           clearAuthLapse();
@@ -341,7 +357,9 @@ function RootComponent() {
           // /admin loop).
           const isAdmin = path.startsWith("/admin");
           const target = isAdmin ? "/admin/login" : "/login";
-          const { traceRedirect } = await import("@/lib/redirect-trace");
+          const redirectTrace = await safeClientImport(() => import("@/lib/redirect-trace"), "redirect-trace");
+          if (!redirectTrace) return;
+          const { traceRedirect } = redirectTrace;
           traceRedirect("__root.auth-lapse", target, { pathname: path });
           router.navigate({
             to: target,
