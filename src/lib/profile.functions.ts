@@ -395,6 +395,11 @@ export const completeMission = createServerFn({ method: "POST" })
         _meta: { week_start: ws, category: data.category, title: data.title },
       });
       if (xpErr) {
+        await logXpAwardFailure(xpErr, {
+          userId, amount: data.xp, reason: "weekly_mission", refType: "weekly_mission",
+          metadata: { week_start: ws, category: data.category, title: data.title },
+          source: "completeMission",
+        });
         // Don't silently claim success — the completion row exists but XP write failed.
         return {
           ok: false,
