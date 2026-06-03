@@ -524,7 +524,14 @@ export const togglePlanItem = createServerFn({ method: "POST" })
         _ref_type: "weekly_mission", _ref_id: undefined,
         _meta: { week_start: ws, category: data.category, title: data.title },
       });
-      if (xpErr) return { ok: false, error: `XP award failed: ${xpErr.message}` };
+      if (xpErr) {
+        await logXpAwardFailure(xpErr, {
+          userId, amount: xp, reason: "weekly_mission", refType: "weekly_mission",
+          metadata: { week_start: ws, category: data.category, title: data.title },
+          source: "togglePlanItem",
+        });
+        return { ok: false, error: `XP award failed: ${xpErr.message}` };
+      }
     }
     return { ok: true, error: null };
   });
