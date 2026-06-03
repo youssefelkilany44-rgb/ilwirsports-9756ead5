@@ -56,6 +56,7 @@ import { useGeoStore } from "@/lib/geo";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
 import { SessionChips, toSessionChipInput } from "@/components/sessions/SessionChips";
+import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
 
 export type PremiumSession = {
   id: string;
@@ -91,6 +92,9 @@ export type PremiumSession = {
   sports?: { name?: string | null; slug?: string | null } | null;
   /** Current viewer's participant status, when known (from "my sessions"). */
   _my_part_status?: string | null;
+  /** Optional reputation badge for the venue ("Trending", "Featured", etc.). */
+  venue_badge?: import("@/lib/venues-utils").VenueBadgeKind;
+
 };
 
 type Tone = "emerald" | "gold" | "sky" | "rose" | "violet" | "amber" | "cyan" | "lime";
@@ -594,6 +598,9 @@ function PremiumSessionCardImpl({
             <span className="inline-flex min-w-0 flex-1 items-center gap-1 truncate" aria-label={`Location ${venueName}`}>
               <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
               <span className="truncate font-medium text-pearl/90">{venueName}</span>
+              {s.venue_badge ? (
+                <VenueBadgeChip kind={s.venue_badge} className="ml-1 shrink-0" />
+              ) : null}
             </span>
             <Link
               to="/sessions/map"
