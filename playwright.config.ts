@@ -18,12 +18,12 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:8080",
-    trace: "on-first-retry",
+    // Always retain trace, screenshot, and video on failure so RLS,
+    // onboarding-redirect, and admin-analytics regressions are diagnosable
+    // straight from the uploaded Playwright report.
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
     video: "retain-on-failure",
-    // Forward redirect-trace debug flag into the browser context so
-    // every navigation prints a [redirect] line we can correlate with
-    // server stdout. The dev/preview server should be started with
-    // DEBUG_AUTH_REDIRECTS=1 in the same shell to capture SSR traces.
     extraHTTPHeaders: process.env.DEBUG_AUTH_REDIRECTS
       ? { "x-debug-auth-redirects": "1" }
       : undefined,

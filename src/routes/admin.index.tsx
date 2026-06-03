@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { toast } from "sonner";
 import { getAdminAnalytics, getRecentActivity, type AdminActivityItem } from "@/lib/admin.functions";
 import { withLoggedAuthFallback } from "@/lib/auth-fallback-log";
 import { ActivityTimeline } from "@/components/admin/ActivityTimeline";
@@ -84,6 +86,25 @@ function AdminDashboard() {
 
   const statByKey: Record<string, { ms: number; rows: number | null; error: string | null }> = {};
   for (const s of (data as any)?.stats ?? []) statByKey[s.key] = s;
+
+  // Surface per-card failures as a dismissible toast (once per error signature),
+  // with a Retry action that re-runs the analytics query.
+  const toastedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const failing = Object.values(statByKey).filter((s) => s?.error);
+    for (const s of failing) {
+      const sig = `${(s as any).key ?? s.error}:${s.error}`;
+      if (toastedRef.current.has(sig)) continue;
+      toastedRef.current.add(sig);
+      toast.error(`Analytics query failed: ${s.error}`, {
+        description: `${s.ms}ms · ${s.rows ?? "?"} rows`,
+        action: { label: "Retry", onClick: () => refetch() },
+      });
+    }
+    // Clear memo when all errors resolve so future failures retoast.
+    if (failing.length === 0 && toastedRef.current.size) toastedRef.current.clear();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataUpdatedAt]);
 
   const cards = data
     ? [
