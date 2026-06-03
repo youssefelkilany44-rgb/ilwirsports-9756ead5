@@ -250,12 +250,26 @@ function AdminXpAuditPage() {
             </ul>
           </Section>
 
-          <button
-            onClick={() => audit.refetch()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs hover:border-emerald-400/40"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${audit.isFetching ? "animate-spin" : ""}`} /> Refresh
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => audit.refetch()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs hover:border-emerald-400/40"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${audit.isFetching ? "animate-spin" : ""}`} /> Refresh
+            </button>
+            <button
+              onClick={exportCsv}
+              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs hover:border-emerald-400/40"
+            >
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </button>
+            <button
+              onClick={exportJson}
+              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs hover:border-emerald-400/40"
+            >
+              <Download className="h-3.5 w-3.5" /> Export JSON
+            </button>
+          </div>
         </>
       )}
     </div>
