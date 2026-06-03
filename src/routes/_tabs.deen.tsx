@@ -38,6 +38,8 @@ import {
   Settings as SettingsIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { getFriendlyDataError } from "@/lib/data-errors";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import { AiPlanCard } from "@/routes/_tabs.profile";
 
@@ -246,8 +248,11 @@ function DeenPage() {
       }
       return { prev };
     },
-    onError: (_e, _i, ctx) => {
+    onError: (e, _i, ctx) => {
       if (ctx?.prev) qc.setQueryData(["deen-feed"], ctx.prev);
+      const f = getFriendlyDataError(e);
+      console.error("[deen.togglePrayer]", { code: f.code, raw: f.rawMessage });
+      toast.error("Couldn't save prayer", { description: f.userMessage });
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["deen-feed"] }),
   });
@@ -266,8 +271,11 @@ function DeenPage() {
       }
       return { prev };
     },
-    onError: (_e, _i, ctx) => {
+    onError: (e, _i, ctx) => {
       if (ctx?.prev) qc.setQueryData(["deen-feed"], ctx.prev);
+      const f = getFriendlyDataError(e);
+      console.error("[deen.toggleDuaBookmark]", { code: f.code, raw: f.rawMessage });
+      toast.error("Couldn't update bookmark", { description: f.userMessage });
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["deen-feed"] }),
   });
@@ -286,8 +294,11 @@ function DeenPage() {
       }
       return { prev };
     },
-    onError: (_e, _i, ctx) => {
+    onError: (e, _i, ctx) => {
       if (ctx?.prev) qc.setQueryData(["deen-feed"], ctx.prev);
+      const f = getFriendlyDataError(e);
+      console.error("[deen.updateSettings]", { code: f.code, raw: f.rawMessage });
+      toast.error("Couldn't save settings", { description: f.userMessage });
     },
   });
 

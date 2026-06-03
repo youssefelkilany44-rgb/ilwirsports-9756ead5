@@ -1,6 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { throwFriendlyDataError } from "@/lib/data-errors";
 import { z } from "zod";
+
+function logDbError(scope: string, userId: string, error: any, extra?: Record<string, unknown>) {
+  console.error(`[deen.${scope}] db error`, {
+    userId,
+    message: error?.message,
+    code: error?.code,
+    details: error?.details,
+    hint: error?.hint,
+    ...(extra ?? {}),
+  });
+}
 
 const PRAYERS = ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const;
 type PrayerName = (typeof PRAYERS)[number];
@@ -124,7 +136,10 @@ export const togglePrayer = createServerFn({ method: "POST" })
         { user_id: userId, prayer: data.prayer as PrayerName, prayer_date: today },
         { onConflict: "user_id,prayer,prayer_date", ignoreDuplicates: true },
       );
-      if (error && !String(error.message).includes("duplicate")) throw new Error(error.message);
+      if (error && !String(error.message).includes("duplicate")) {
+        logDbError("togglePrayer.insert", userId, error, { prayer: data.prayer, date: today });
+        throwFriendlyDataError("prayer_logs", error);
+      }
     } else {
       const { error } = await supabase
         .from("prayer_logs")
@@ -132,7 +147,10 @@ export const togglePrayer = createServerFn({ method: "POST" })
         .eq("user_id", userId)
         .eq("prayer", data.prayer)
         .eq("prayer_date", today);
-      if (error) throw new Error(error.message);
+      if (error) {
+        logDbError("togglePrayer.delete", userId, error, { prayer: data.prayer, date: today });
+        throwFriendlyDataError("prayer_logs", error);
+      }
     }
     return { ok: true };
   });
@@ -191,6 +209,9 @@ export const updateDeenSettings = createServerFn({ method: "POST" })
       .upsert({ user_id: userId, ...data }, { onConflict: "user_id" })
       .select("*")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) {
+      logDbError("updateDeenSettings", userId, error, { keys: Object.keys(data) });
+      throwFriendlyDataError("user_deen_settings", error);
+    }
     return row;
   });
