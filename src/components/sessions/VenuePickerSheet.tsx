@@ -117,6 +117,8 @@ export function VenuePickerSheet({
   const [recentQueries, setRecentQueries] = useState<string[]>([]);
   const [showManual, setShowManual] = useState(false);
   const [pinMode, setPinMode] = useState(false);
+  type DiscoveryCategory = "all" | "featured" | "trending" | "popular" | "community" | "host";
+  const [category, setCategory] = useState<DiscoveryCategory>("all");
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
