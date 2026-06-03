@@ -230,9 +230,23 @@ export function VenuePickerSheet({
     staleTime: 60 * 1000,
   });
   const activityById = useMemo(() => {
-    const m = new Map<string, { session_count: number; booking_count: number }>();
+    const m = new Map<string, {
+      session_count: number;
+      booking_count: number;
+      attendance_count: number;
+      favorite_count: number;
+      recent_session_count: number;
+      repeat_host_count: number;
+    }>();
     for (const c of activityData?.counts ?? []) {
-      m.set(c.venue_id, { session_count: c.session_count, booking_count: c.booking_count });
+      m.set(c.venue_id, {
+        session_count: c.session_count,
+        booking_count: c.booking_count,
+        attendance_count: c.attendance_count,
+        favorite_count: c.favorite_count,
+        recent_session_count: c.recent_session_count,
+        repeat_host_count: c.repeat_host_count,
+      });
     }
     return m;
   }, [activityData]);
@@ -240,7 +254,7 @@ export function VenuePickerSheet({
     () =>
       rawVenues.map((v) => {
         const a = activityById.get(v.id);
-        return a ? { ...v, session_count: a.session_count, booking_count: a.booking_count } : v;
+        return a ? { ...v, ...a } : v;
       }),
     [rawVenues, activityById],
   );
