@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Activity, RefreshCw, Search, Wrench, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Activity, RefreshCw, Search, Wrench, AlertTriangle, CheckCircle2, Download } from "lucide-react";
 import { backfillMissionXp, getUserXpAudit } from "@/lib/admin/xp-audit.functions";
 
 export const Route = createFileRoute("/admin/xp-audit")({
@@ -56,6 +56,64 @@ function AdminXpAuditPage() {
     if (!v) return;
     const kind = v.includes("@") ? "email" : /^[0-9a-f-]{36}$/i.test(v) ? "id" : "handle";
     setSubmitted({ kind, value: v });
+  };
+
+  const download = (filename: string, mime: string, content: string) => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const exportJson = () => {
+    if (!audit.data) return;
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const slug = audit.data.user.username ?? audit.data.user.id;
+    download(
+      `xp-audit-${slug}-${stamp}.json`,
+      "application/json",
+      JSON.stringify(audit.data, null, 2),
+    );
+    toast.success("Exported JSON");
+  };
+
+  const exportCsv = () => {
+    if (!audit.data) return;
+    const d = audit.data;
+    const esc = (v: any) => {
+      const s = v == null ? "" : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines: string[] = [];
+    lines.push("section,key,value");
+    lines.push(`user,id,${esc(d.user.id)}`);
+    lines.push(`user,username,${esc(d.user.username)}`);
+    lines.push(`user,display_name,${esc(d.user.display_name)}`);
+    lines.push(`canonical,xpTotal,${d.canonical.xpTotal}`);
+    lines.push(`canonical,level,${d.canonical.level}`);
+    lines.push(`canonical,xpIntoLevel,${d.canonical.xpIntoLevel}`);
+    lines.push(`canonical,xpForNext,${d.canonical.xpForNext}`);
+    lines.push(`counts,xpEventsCount,${d.xpEventsCount}`);
+    lines.push(`counts,planCompletions,${d.planCompletions}`);
+    lines.push(`counts,milestoneUnlocksRecorded,${d.milestoneUnlocksRecorded}`);
+    lines.push(`counts,milestoneWeeksEarned,${d.milestoneWeeksEarned}`);
+    lines.push(`anomalies,missingMissionXp,${d.anomalies.missingMissionXp}`);
+    lines.push(`anomalies,missingMilestoneXp,${d.anomalies.missingMilestoneXp}`);
+    lines.push(`anomalies,xpEventsAtLimit,${d.anomalies.xpEventsAtLimit}`);
+    lines.push("");
+    lines.push("by_reason,reason,count,sum_xp");
+    for (const [r, v] of Object.entries(d.byReason) as [string, { count: number; sum: number }][]) {
+      lines.push(`by_reason,${esc(r)},${v.count},${v.sum}`);
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const slug = d.user.username ?? d.user.id;
+    download(`xp-audit-${slug}-${stamp}.csv`, "text/csv", lines.join("\n"));
+    toast.success("Exported CSV");
   };
 
   return (
@@ -192,12 +250,26 @@ function AdminXpAuditPage() {
             </ul>
           </Section>
 
-          <button
-            onClick={() => audit.refetch()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs hover:border-emerald-400/40"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${audit.isFetching ? "animate-spin" : ""}`} /> Refresh
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => audit.refetch()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs hover:border-emerald-400/40"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${audit.isFetching ? "animate-spin" : ""}`} /> Refresh
+            </button>
+            <button
+              onClick={exportCsv}
+              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs hover:border-emerald-400/40"
+            >
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </button>
+            <button
+              onClick={exportJson}
+              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs hover:border-emerald-400/40"
+            >
+              <Download className="h-3.5 w-3.5" /> Export JSON
+            </button>
+          </div>
         </>
       )}
     </div>

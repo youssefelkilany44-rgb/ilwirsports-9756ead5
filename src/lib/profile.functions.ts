@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { z } from "zod";
 import { levelFromXp } from "@/lib/xp-utils";
+import { logXpAwardFailure } from "@/lib/xp-logger.server";
 
 const REWARDS = [
   { level: 3,  code: "ILWIR5",  percent: 5,  label: "Rising Discount" },
@@ -394,6 +395,11 @@ export const completeMission = createServerFn({ method: "POST" })
         _meta: { week_start: ws, category: data.category, title: data.title },
       });
       if (xpErr) {
+        await logXpAwardFailure(xpErr, {
+          userId, amount: data.xp, reason: "weekly_mission", refType: "weekly_mission",
+          metadata: { week_start: ws, category: data.category, title: data.title },
+          source: "completeMission",
+        });
         // Don't silently claim success — the completion row exists but XP write failed.
         return {
           ok: false,
@@ -429,6 +435,10 @@ export const completeMission = createServerFn({ method: "POST" })
             _meta: { week_start: ws },
           });
           if (mileXpErr) {
+            await logXpAwardFailure(mileXpErr, {
+              userId, amount: MILESTONE_XP, reason: "weekly_milestone", refType: "weekly_milestone",
+              metadata: { week_start: ws }, source: "completeMission",
+            });
             // Mission XP did land; milestone XP failed. Surface partial state.
             return {
               ok: false,
@@ -514,7 +524,14 @@ export const togglePlanItem = createServerFn({ method: "POST" })
         _ref_type: "weekly_mission", _ref_id: undefined,
         _meta: { week_start: ws, category: data.category, title: data.title },
       });
-      if (xpErr) return { ok: false, error: `XP award failed: ${xpErr.message}` };
+      if (xpErr) {
+        await logXpAwardFailure(xpErr, {
+          userId, amount: xp, reason: "weekly_mission", refType: "weekly_mission",
+          metadata: { week_start: ws, category: data.category, title: data.title },
+          source: "togglePlanItem",
+        });
+        return { ok: false, error: `XP award failed: ${xpErr.message}` };
+      }
     }
     return { ok: true, error: null };
   });
