@@ -999,7 +999,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {popular.length > 0 && (() => {
+              {popular.length > 0 && (category === "all" || category === "popular") && (() => {
                 const bucket = geo
                   ? pickProgressiveRadius(popular, 15, 1)
                   : { radiusKm: 15, expanded: false, rows: popular };
