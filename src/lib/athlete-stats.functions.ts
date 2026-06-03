@@ -141,11 +141,14 @@ export const getAthleteStats = createServerFn({ method: "POST" })
     const consistency = joined60 > 0 ? Math.round((attended60 / joined60) * 100) : 0;
 
     // XP last 30d / level
+    // XP last 30d (windowed) and all-time (canonical for level).
     const xp30d = xpEvents
       .filter((e) => new Date(e.created_at).getTime() >= since30Ms)
       .reduce((a, e) => a + (e.amount ?? 0), 0);
-    const xpTotal = xpEvents.reduce((a, e) => a + (e.amount ?? 0), 0);
-    const level = Math.max(1, Math.floor(Math.sqrt(Math.max(xpTotal, 0) / 100)) + 1);
+    const xpTotalAllTime = (xpAllRes.data ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
+    const xpTotal = xpTotalAllTime; // expose all-time to downstream consumers
+    const { level } = levelFromXp(xpTotalAllTime);
+
 
     // Streak (consecutive days with any xp_event)
     const dayKeys = new Set<string>();
