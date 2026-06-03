@@ -123,11 +123,24 @@ export const listCountriesFn = createServerFn({ method: "GET" }).handler(async (
   const { createClient } = await import("@supabase/supabase-js");
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return { countries: [] as Array<{ country: string; name: string; currency: string; default_city: string | null }> };
+  type CountryRow = { country: string; name: string; currency: string; default_city: string | null; top_sports: string[] | null };
+  if (!url || !key) {
+    console.error("[listCountriesFn] Missing SUPABASE_URL or PUBLISHABLE_KEY env");
+    return { countries: [] as CountryRow[] };
+  }
   const sb = createClient(url, key);
-  const { data } = await sb
+  const { data, error } = await sb
     .from("country_sports")
     .select("country,name,currency,default_city,top_sports")
     .order("name");
-  return { countries: (data ?? []) as Array<{ country: string; name: string; currency: string; default_city: string | null; top_sports: string[] | null }> };
+  if (error) {
+    console.error("[listCountriesFn] query error:", error.message, error.code, error.hint);
+  }
+  const rows = (data ?? []) as CountryRow[];
+  if (rows.length === 0) {
+    // Regression alarm: publishable-key reads should never return zero countries.
+    // Most common cause: missing GRANT SELECT ON public.country_sports TO anon.
+    console.error("[listCountriesFn] REGRESSION: zero countries returned via publishable key — check anon GRANT and RLS on country_sports");
+  }
+  return { countries: rows };
 });
