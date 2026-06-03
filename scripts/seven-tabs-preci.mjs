@@ -44,7 +44,7 @@ const REQUIRED = [
   "playwright-report",
 ];
 
-const report = { steps: [], missing: [], regressions: 0, validation: "pending", cached: false, dryRun: DRY, strict: STRICT };
+const report = { steps: [], missing: [], regressions: 0, validation: "pending", cached: false, dryRun: DRY, strict: STRICT, cache: { status: "unknown", reason: "", inputHash: "", trendExists: false } };
 let exitCode = 0;
 
 const step = (name, fn) => {
