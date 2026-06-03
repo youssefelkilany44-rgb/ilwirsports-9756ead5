@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -8,6 +9,7 @@ import { Search, ShoppingBag, Heart } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
+import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/_tabs/store")({
   head: () => ({ meta: [{ title: "Store — ILWIR" }] }),
@@ -40,6 +42,7 @@ function toCardProduct(p: ProductRow) {
 
 export function StorePage() {
   const list = useServerFn(listProducts);
+  const startedAt = useRef<number>(Date.now());
   const {
     data: products = [],
     isLoading,
@@ -49,15 +52,82 @@ export function StorePage() {
     isFetching,
   } = useQuery({
     queryKey: ["store", "products", { sort: "new" }],
-    queryFn: () => list({ data: { sort: "new", limit: 40 } }) as Promise<ProductRow[]>,
+    queryFn: async () => {
+      startedAt.current = Date.now();
+      track("store_list_products_started", { sort: "new", limit: 40 });
+      return list({ data: { sort: "new", limit: 40 } }) as Promise<ProductRow[]>;
+    },
     staleTime: 60_000,
     retry: 1,
   });
 
+  // Telemetry: success / empty / error
+  useEffect(() => {
+    if (isLoading || isFetching) return;
+    const duration_ms = Date.now() - startedAt.current;
+    if (isError) {
+      track("store_list_products_error", {
+        duration_ms,
+        message: (error as Error)?.message ?? "unknown",
+      });
+    } else if (products.length === 0) {
+      track("store_list_products_empty", { duration_ms });
+    } else {
+      track("store_list_products_loaded", { duration_ms, count: products.length });
+    }
+  }, [isLoading, isFetching, isError, error, products.length]);
+
+  // Pull-to-refresh (touch). Triggers refetch when the user drags down past
+  // the threshold while scrolled to the top.
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const startY = useRef<number | null>(null);
+  const [pullPx, setPullPx] = useState(0);
+  const PULL_THRESHOLD = 64;
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onStart = (e: TouchEvent) => {
+      if (window.scrollY > 0) { startY.current = null; return; }
+      startY.current = e.touches[0]?.clientY ?? null;
+    };
+    const onMove = (e: TouchEvent) => {
+      if (startY.current == null) return;
+      const dy = (e.touches[0]?.clientY ?? 0) - startY.current;
+      if (dy > 0) setPullPx(Math.min(dy, 96));
+    };
+    const onEnd = () => {
+      if (pullPx >= PULL_THRESHOLD && !isFetching) {
+        track("store_pull_to_refresh", { distance_px: pullPx });
+        refetch();
+      }
+      startY.current = null;
+      setPullPx(0);
+    };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: true });
+    el.addEventListener("touchend", onEnd);
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+    };
+  }, [pullPx, isFetching, refetch]);
+
   const hero = products[0];
 
+
+
   return (
-    <div className="pb-24">
+    <div ref={containerRef} className="pb-24" style={{ transform: `translateY(${pullPx * 0.5}px)`, transition: pullPx === 0 ? "transform 200ms" : undefined }}>
+      {(pullPx > 0 || isFetching) && (
+        <div
+          data-testid="store-pull-indicator"
+          aria-hidden="true"
+          className="absolute left-0 right-0 top-0 flex h-10 items-center justify-center text-[10px] uppercase tracking-[0.18em] text-mist"
+        >
+          {isFetching ? "Refreshing…" : pullPx >= PULL_THRESHOLD ? "Release to refresh" : "Pull to refresh"}
+        </div>
+      )}
       <section className="px-5 pt-5">
         <div className="flex items-start justify-between">
           <div>
@@ -135,6 +205,8 @@ export function StorePage() {
       {isError ? (
         <div
           role="alert"
+          aria-live="assertive"
+          aria-atomic="true"
           data-testid="store-error"
           className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist"
         >
@@ -142,28 +214,57 @@ export function StorePage() {
           <p className="mt-1 text-xs">{(error as Error)?.message ?? "Please try again."}</p>
           <button
             type="button"
-            onClick={() => refetch()}
+            onClick={() => { track("store_retry_clicked", { from: "error" }); refetch(); }}
             disabled={isFetching}
-            className="mt-3 rounded-full bg-pearl px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx disabled:opacity-60"
+            aria-label="Retry loading store products"
+            aria-busy={isFetching}
+            className="mt-3 min-h-11 rounded-full bg-pearl px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx disabled:opacity-60"
           >
             {isFetching ? "Retrying…" : "Retry"}
           </button>
         </div>
       ) : isLoading ? (
-        <div data-testid="store-loading" className="mt-3 grid grid-cols-2 gap-3 px-5">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-48 rounded-2xl border border-border bg-card/60" />
-          ))}
+        <div
+          data-testid="store-loading"
+          role="status"
+          aria-live="polite"
+          aria-label="Loading store products"
+          className="mt-3 px-5"
+        >
+          {/* Hero-shaped placeholder matches the eventual hero card to avoid CLS */}
+          <div className="overflow-hidden rounded-3xl border border-border bg-card/60">
+            <div className="h-56 w-full bg-graphite/60" />
+            <div className="flex items-center gap-3 p-5">
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-2/3 rounded bg-graphite/60" />
+                <div className="h-3 w-1/2 rounded bg-graphite/40" />
+              </div>
+              <div className="h-8 w-20 rounded-full bg-graphite/60" />
+            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="aspect-[4/5] rounded-2xl border border-border bg-card/60" />
+            ))}
+          </div>
+          <span className="sr-only">Loading…</span>
         </div>
       ) : products.length === 0 ? (
-        <div data-testid="store-empty" className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist">
+        <div
+          data-testid="store-empty"
+          role="status"
+          aria-live="polite"
+          className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist"
+        >
           <p className="font-semibold text-pearl">No products yet</p>
           <p className="mt-1 text-xs">Check back soon — new drops land weekly.</p>
           <button
             type="button"
-            onClick={() => refetch()}
+            onClick={() => { track("store_retry_clicked", { from: "empty" }); refetch(); }}
             disabled={isFetching}
-            className="mt-3 rounded-full border border-border bg-transparent px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-pearl disabled:opacity-60"
+            aria-label="Refresh store products"
+            aria-busy={isFetching}
+            className="mt-3 min-h-11 rounded-full border border-border bg-transparent px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-pearl disabled:opacity-60"
           >
             {isFetching ? "Refreshing…" : "Refresh"}
           </button>
