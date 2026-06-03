@@ -111,9 +111,53 @@ async function ensureUser({ label, email, password, isAdmin }) {
   return userId;
 }
 
+// Deterministic reset: wipe per-user prerequisite data before reseeding so the
+// smoke test always starts from a known-empty state. Enabled by default in CI
+// and via --reset / RESET_E2E_DATA=1. Use --no-reset to skip.
+const RESET = process.argv.includes("--reset")
+  || process.env.RESET_E2E_DATA === "1"
+  || (!!process.env.CI && !process.argv.includes("--no-reset"));
+
+const RESET_TABLES = [
+  "session_participants",
+  "session_messages",
+  "sessions",
+  "chat_messages",
+  "chat_participants",
+  "chats",
+  "match_requests",
+  "club_memberships",
+  "store_cart_items",
+  "store_orders",
+  "store_reviews",
+  "analytics_events",
+  "user_sport_prefs",
+];
+
+async function resetUserData(userId, label) {
+  for (const table of RESET_TABLES) {
+    for (const col of ["user_id", "host_id"]) {
+      const { error } = await admin.from(table).delete().eq(col, userId);
+      if (error && /column .* does not exist/i.test(error.message)) continue;
+      if (error && /relation .* does not exist/i.test(error.message)) break;
+      if (error) console.warn(`  ! reset ${table}.${col} for ${label}: ${error.message}`);
+    }
+  }
+  console.log(`  ✓ reset prerequisite data for ${label}`);
+}
+
 console.log("\nProvisioning E2E test accounts…");
+const userIds = {};
 for (const key of Object.keys(accounts)) {
-  await ensureUser(accounts[key]);
+  userIds[key] = await ensureUser(accounts[key]);
+}
+if (RESET) {
+  console.log("\nResetting per-user prerequisite data (deterministic mode)…");
+  for (const key of Object.keys(accounts)) {
+    await resetUserData(userIds[key], accounts[key].label);
+  }
+} else {
+  console.log("\nSkipping data reset (pass --reset or set RESET_E2E_DATA=1 to enable).");
 }
 
 console.log("\n────────────────────────────────────────────────");
