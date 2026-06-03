@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Flame, Heart, Pin, Star, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { track } from "@/lib/analytics";
+import { trackVenueBadgeClick, trackVenueBadgeView } from "@/lib/venue-badge-analytics";
 import {
   venueBadgeLabel,
   type VenueBadgeKind,
@@ -70,7 +70,7 @@ export function VenueBadgeChip({
         for (const e of entries) {
           if (e.isIntersecting && !seen.current) {
             seen.current = true;
-            track("venue_badge_view", { badge: kind, bucket, session_id: sessionId, venue_id: venueId });
+            trackVenueBadgeView({ badge: kind, bucket, session_id: sessionId, venue_id: venueId });
             io.disconnect();
           }
         }
@@ -106,7 +106,7 @@ export function VenueBadgeChip({
       tabIndex={onClick ? 0 : undefined}
       onClick={() => {
         if (!onClick) return;
-        track("venue_badge_click", { badge: kind, bucket, session_id: sessionId, venue_id: venueId });
+        trackVenueBadgeClick({ badge: kind, bucket, session_id: sessionId, venue_id: venueId });
         onClick();
       }}
       className={cn(
