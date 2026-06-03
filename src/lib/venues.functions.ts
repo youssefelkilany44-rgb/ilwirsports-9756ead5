@@ -161,7 +161,8 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
       venues: ranked.slice(0, data.limit),
       meta: {
         regionFallback,
-        requestedCountry: data.country ?? null,
+        fallbackScope,
+        requestedCountry: normCountry,
         requestedCity: data.city ?? null,
         sportId: data.sportId ?? null,
         primaryCount,
