@@ -808,7 +808,7 @@ export function VenuePickerSheet({
                 { id: "popular", label: "Popular", icon: <Trophy className="h-3 w-3 text-amber-300" /> },
                 { id: "community", label: "Community Favourite", icon: <Heart className="h-3 w-3 text-rose-400" /> },
                 { id: "host", label: "Host Favourite", icon: <Crown className="h-3 w-3 text-amber-300" /> },
-              ] as { id: DiscoveryCategory; label: string; icon: JSX.Element }[]).map((c) => {
+              ] as { id: DiscoveryCategory; label: string; icon: React.ReactNode }[]).map((c) => {
                 const active = category === c.id;
                 return (
                   <button
