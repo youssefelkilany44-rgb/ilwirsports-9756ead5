@@ -28,7 +28,16 @@ export type VenueRow = {
   area_label?: string | null;
   is_favorite?: boolean | null;
   created_by?: string | null;
+  /** Aggregated real activity for this venue. Set by the picker after
+   *  `getVenueActivityCountsFn` resolves; absent on a fresh fetch. */
+  session_count?: number;
+  booking_count?: number;
 };
+
+/** Composite activity signal — sessions count twice as much as bookings. */
+export function venueActivityScore(v: Pick<VenueRow, "session_count" | "booking_count">): number {
+  return (v.session_count ?? 0) * 2 + (v.booking_count ?? 0);
+}
 
 export type RecentVenue = {
   id: string;
@@ -83,7 +92,12 @@ export function searchVenues(rows: VenueRow[], query: string) {
   });
 }
 
-/** Sort: distance asc when geo, otherwise popularity desc then name. */
+/**
+ * Sort: distance asc when geo (with activity score as tiebreaker).
+ * Without geo, sort by real activity (session_count*2 + booking_count) desc,
+ * then popularity_score, then name. Activity is the primary signal whenever
+ * the picker has hydrated counts via getVenueActivityCountsFn.
+ */
 export function rankVenues(
   rows: VenueRow[],
   geo: { lat: number; lng: number } | null,
@@ -99,10 +113,14 @@ export function rankVenues(
       const da = a.distance_km ?? Number.POSITIVE_INFINITY;
       const db = b.distance_km ?? Number.POSITIVE_INFINITY;
       if (da !== db) return da - db;
+      const act = venueActivityScore(b) - venueActivityScore(a);
+      if (act !== 0) return act;
       return (b.popularity_score ?? 0) - (a.popularity_score ?? 0);
     });
   }
   return enriched.sort((a, b) => {
+    const act = venueActivityScore(b) - venueActivityScore(a);
+    if (act !== 0) return act;
     const pop = (b.popularity_score ?? 0) - (a.popularity_score ?? 0);
     if (pop !== 0) return pop;
     return a.name.localeCompare(b.name);

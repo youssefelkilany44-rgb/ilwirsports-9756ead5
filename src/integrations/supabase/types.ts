@@ -4321,6 +4321,7 @@ export type Database = {
           title: string
           updated_at: string
           venue_address: string | null
+          venue_id: string | null
           venue_name: string | null
           venue_type: string
           visibility: Database["public"]["Enums"]["session_visibility"]
@@ -4370,6 +4371,7 @@ export type Database = {
           title: string
           updated_at?: string
           venue_address?: string | null
+          venue_id?: string | null
           venue_name?: string | null
           venue_type?: string
           visibility?: Database["public"]["Enums"]["session_visibility"]
@@ -4419,6 +4421,7 @@ export type Database = {
           title?: string
           updated_at?: string
           venue_address?: string | null
+          venue_id?: string | null
           venue_name?: string | null
           venue_type?: string
           visibility?: Database["public"]["Enums"]["session_visibility"]
@@ -4443,6 +4446,54 @@ export type Database = {
             columns: ["sport_id"]
             isOneToOne: false
             referencedRelation: "sports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sessions_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sessions_venue_backfill_unmatched: {
+        Row: {
+          created_at: string
+          id: string
+          lat: number | null
+          lng: number | null
+          reason: string
+          session_id: string
+          venue_address: string | null
+          venue_name: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          reason: string
+          session_id: string
+          venue_address?: string | null
+          venue_name?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          reason?: string
+          session_id?: string
+          venue_address?: string | null
+          venue_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sessions_venue_backfill_unmatched_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
             referencedColumns: ["id"]
           },
         ]
@@ -6010,6 +6061,14 @@ export type Database = {
         }[]
       }
       get_session_qr_token: { Args: { _session_id: string }; Returns: string }
+      get_venue_activity_counts: {
+        Args: { _sport_id?: string; _venue_ids: string[] }
+        Returns: {
+          booking_count: number
+          session_count: number
+          venue_id: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

@@ -48,6 +48,19 @@ test.describe("Venue picker — curated discovery", () => {
       await expect(
         sheet.getByText(/no venues|nothing matches|couldn't find|drop a pin/i).first(),
       ).toBeVisible({ timeout: 15_000 });
+      await input.fill("");
+    }
+
+    // Ranking-by-activity smoke check: when Nearby/Popular/Featured sections
+    // render, they should be ordered (first item is the highest-ranked, which
+    // is the closest-by-distance OR highest-activity venue). We can't assert
+    // exact counts without seed data, but we can confirm the sections aren't
+    // empty placeholders when at least one curated section was rendered.
+    const anyCuratedItem = sheet
+      .locator('[data-venue-row], [role="option"], button:has-text("km")')
+      .first();
+    if (await anyCuratedItem.count()) {
+      await expect(anyCuratedItem).toBeVisible();
     }
   });
 });

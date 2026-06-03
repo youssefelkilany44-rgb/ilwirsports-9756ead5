@@ -138,6 +138,40 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
     };
   });
 
+/* ───── Venue activity counts (real session + booking signal) ───── */
+
+const ActivityInput = z.object({
+  venueIds: z.array(z.string().uuid()).min(1).max(200),
+  sportId: z.string().uuid().nullish(),
+});
+
+export type VenueActivityCount = {
+  venue_id: string;
+  session_count: number;
+  booking_count: number;
+};
+
+export const getVenueActivityCountsFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ActivityInput.parse(d))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase } = context as any;
+    const { data: rows, error } = await supabase.rpc("get_venue_activity_counts", {
+      _venue_ids: data.venueIds,
+      _sport_id: data.sportId ?? null,
+    });
+    if (error) {
+      console.error("[getVenueActivityCountsFn]", error);
+      return { counts: [] as VenueActivityCount[] };
+    }
+    const counts: VenueActivityCount[] = (rows ?? []).map((r: any) => ({
+      venue_id: r.venue_id,
+      session_count: Number(r.session_count ?? 0),
+      booking_count: Number(r.booking_count ?? 0),
+    }));
+    return { counts };
+  });
+
 /* ───── Hybrid web venue search (Photon → Nominatim) ───── */
 
 const WebSearchInput = z.object({
