@@ -3,20 +3,25 @@
  * Aggregate `retry-stats.json` artifacts across CI runs and print a trend report.
  *
  * Usage:
- *   # 1. Download artifacts (locally via gh CLI):
- *   gh run list --workflow="Seven Tabs Smoke" --limit 20 --json databaseId \
- *     | jq -r '.[].databaseId' \
- *     | xargs -I{} gh run download {} -n seven-tabs-retry-stats -D .trend/{}
- *   # 2. Run the trend report:
- *   node scripts/seven-tabs-retry-trend.mjs .trend
+ *   node scripts/seven-tabs-retry-trend.mjs <dir> [--last N] [--out trend.json]
  *
- * Output: top steps by timeout rate, average attempts, and regression flags
- * (steps whose latest timeout rate is >= 1.5x their historical average).
+ * Env:
+ *   SEVEN_TABS_TREND_LAST_N   defaults to 20 (set to 0 for full history)
+ *   SEVEN_TABS_TREND_OUT      output path for machine-readable trend.json
  */
-import { readdirSync, statSync, readFileSync, existsSync } from "node:fs";
+import { readdirSync, statSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
-const root = process.argv[2] ?? ".trend";
+const args = process.argv.slice(2);
+const positional = args.filter((a) => !a.startsWith("--"));
+const root = positional[0] ?? ".trend";
+const flag = (name) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const LAST_N = Number(flag("last") ?? process.env.SEVEN_TABS_TREND_LAST_N ?? "20");
+const OUT_PATH = flag("out") ?? process.env.SEVEN_TABS_TREND_OUT ?? join(root, "trend.json");
+
 if (!existsSync(root)) {
   console.error(`Directory not found: ${root}`);
   process.exit(2);
@@ -46,9 +51,14 @@ if (!runs.length) {
 }
 runs.sort((a, b) => String(a.generatedAt).localeCompare(String(b.generatedAt)));
 
+// Window to the last N runs (most recent). 0 / negative = full history.
+const windowed = LAST_N > 0 ? runs.slice(-LAST_N) : runs;
+const considered = windowed;
+console.log(`# Considering ${considered.length} of ${runs.length} runs (last N = ${LAST_N || "all"})`);
+
 // Aggregate per-step across all runs.
 const agg = {};
-for (const r of runs) {
+for (const r of considered) {
   for (const [step, s] of Object.entries(r.byStep)) {
     const a = (agg[step] ??= { attempts: 0, timeouts: 0, failures: 0, runs: 0, history: [] });
     a.attempts += s.attempts ?? 0;
@@ -81,11 +91,29 @@ for (const [step, a] of top) {
   );
 }
 
-const regressions = Object.entries(agg).filter(([, a]) => a.regression);
+const regressions = Object.entries(agg)
+  .filter(([, a]) => a.regression)
+  .map(([step, a]) => ({ step, latest: a.latestTimeoutRate, avg: a.avgTimeoutRate, runs: a.runs }));
+
+const trend = {
+  generatedAt: new Date().toISOString(),
+  windowN: LAST_N || null,
+  runsConsidered: considered.length,
+  runsTotal: runs.length,
+  top: top.map(([step, a]) => ({
+    step, runs: a.runs, attempts: a.attempts, timeouts: a.timeouts,
+    avgTimeoutRate: a.avgTimeoutRate, latestTimeoutRate: a.latestTimeoutRate,
+    regression: a.regression,
+  })),
+  regressions,
+};
+writeFileSync(OUT_PATH, JSON.stringify(trend, null, 2));
+console.log(`\nWrote ${OUT_PATH}`);
+
 if (regressions.length) {
   console.log(`\n⚠ Regressions detected (${regressions.length}):`);
-  for (const [step, a] of regressions) {
-    console.log(`  - ${step}: latest ${pct(a.latestTimeoutRate)} vs avg ${pct(a.avgTimeoutRate)} over ${a.runs} runs`);
+  for (const r of regressions) {
+    console.log(`  - ${r.step}: latest ${pct(r.latest)} vs avg ${pct(r.avg)} over ${r.runs} runs`);
   }
   process.exit(1);
 }

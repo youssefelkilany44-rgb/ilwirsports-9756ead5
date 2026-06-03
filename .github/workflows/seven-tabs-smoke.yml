@@ -181,6 +181,24 @@ jobs:
               'test-results/seven-tabs/retry-stats.json',
               JSON.stringify({threshold,byStep,flaky:flaky.map(([k])=>k),top:top.map(([k,s])=>({step:k,timeoutRate:s.timeoutRate})),generatedAt:new Date().toISOString(),runId:process.env.GITHUB_RUN_ID||null,reportUrl},null,2)
             );
+            // Concise markdown summary written by the flaky gate itself.
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              const lines=['### Flaky gate'];
+              lines.push(flaky.length?'> ⚠️ Flaky gate **tripped** ('+flaky.length+' step(s) ≥ '+threshold+' timeouts).':'> ✅ Flaky gate clear.');
+              lines.push('');
+              lines.push('**Top 3 flakiest steps**');
+              lines.push('');
+              lines.push('| Step | Timeout rate | Timeouts/Attempts | Regression flag |');
+              lines.push('| ---- | -----------: | ----------------: | --------------- |');
+              for (const [step,s] of top) {
+                const tripped=flaky.some(([k])=>k===step);
+                lines.push('| '+step+' | '+(s.timeoutRate*100).toFixed(1)+'% | '+s.timeouts+'/'+s.attempts+' | '+(tripped?'⚠ gate':'—')+' |');
+              }
+              lines.push('');
+              lines.push('[Playwright report]('+reportUrl+')');
+              lines.push('');
+              require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n')+'\n');
+            }
           " "$file"
 
       - name: Verify required CI artifacts are present
