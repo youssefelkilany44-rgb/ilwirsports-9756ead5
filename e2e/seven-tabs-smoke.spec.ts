@@ -167,6 +167,7 @@ test.describe("authenticated seven-tab smoke", () => {
     // (5s) that is tighter than the safety budget above — if analytics ever
     // started gating navigation, this would trip first.
     const NAV_BUDGET_MS = Number(process.env.SEVEN_TABS_NAV_BUDGET_MS ?? 5_000);
+    const analyticsTotal = backendErrors.filter((e) => e.isAnalytics).length;
     console.log(`analytics_events failures (non-blocking, counted): ${analyticsTotal}`);
     for (const tab of TAB_STOPS) {
       const analyticsDuring = backendErrors.filter(
