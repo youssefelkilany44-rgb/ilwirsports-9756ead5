@@ -209,6 +209,9 @@ export const updateDeenSettings = createServerFn({ method: "POST" })
       .upsert({ user_id: userId, ...data }, { onConflict: "user_id" })
       .select("*")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) {
+      logDbError("updateDeenSettings", userId, error, { keys: Object.keys(data) });
+      throwFriendlyDataError("user_deen_settings", error);
+    }
     return row;
   });
