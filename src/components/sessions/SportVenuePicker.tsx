@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { ChevronRight, MapPin, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRegionContext } from "@/lib/region-context";
+import { useGeoStore } from "@/lib/geo";
 import { VenuePickerSheet, type SelectedVenue } from "./VenuePickerSheet";
 
 export type SportVenuePickerValue = {
@@ -29,19 +30,16 @@ export function SportVenuePicker({
   onChange: (v: SportVenuePickerValue) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
   const { region } = useRegionContext();
+  // Reuse the globally warmed geolocation (cached + live) so the venue sheet
+  // gets nearby→far ranking without re-prompting for permission.
+  const lat = useGeoStore((s) => s.lat);
+  const lng = useGeoStore((s) => s.lng);
+  const geo = useMemo(
+    () => (lat != null && lng != null ? { lat, lng } : null),
+    [lat, lng],
+  );
   const hasVenue = !!(value.lat != null && value.lng != null);
-
-  // Try to grab geolocation lazily so distance ranking works.
-  useEffect(() => {
-    if (typeof navigator === "undefined" || !navigator.geolocation || geo) return;
-    navigator.geolocation.getCurrentPosition(
-      (p) => setGeo({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => {},
-      { maximumAge: 5 * 60 * 1000, timeout: 4000 },
-    );
-  }, [geo]);
 
   function handleSelect(v: SelectedVenue) {
     onChange({

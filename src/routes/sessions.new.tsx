@@ -44,6 +44,9 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createSession } from "@/lib/sessions.functions";
+import { searchVenuesFn } from "@/lib/venues.functions";
+import { useGeoStore } from "@/lib/geo";
+import { useRegionContext } from "@/lib/region-context";
 import { isAllowedImage } from "@/lib/payment-image-utils";
 import { validatePaymentQr, type QrErrorCode } from "@/lib/qr-validator";
 import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
@@ -337,8 +340,8 @@ function NewSessionPage() {
   }
 
   async function submit() {
-    if (!canAdvance(0)) return toast.error("Title, sport and start time are required");
-    if (!canAdvance(1)) return toast.error("Pick a venue on the map");
+    if (!canAdvance(0)) return toast.error("Title, sport, start time and venue are required");
+    if (!canAdvance(1)) return toast.error("Set capacity and play format");
     if (!minGamesValid()) return toast.error("Min games per team must be between 1 and 50");
     if (!playFormatValid())
       return toast.error(
@@ -472,8 +475,13 @@ function NewSessionPage() {
         host: null,
       });
 
-      // Make the new session chat appear in the Chats tab without a reload.
+      // Make the new session chat appear in the Chats tab without a reload,
+      // and refresh the Home feed + nearby lists so the new session is shown
+      // everywhere the user returns to without a manual pull-to-refresh.
       qc.invalidateQueries({ queryKey: ["chats-overview"] });
+      qc.invalidateQueries({ queryKey: ["home-feed"] });
+      qc.invalidateQueries({ queryKey: ["nearby-sessions"] });
+      qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
 
       setLiveSessionId(row.id);
       setCompletion({ id: row.id, title: form.title });
