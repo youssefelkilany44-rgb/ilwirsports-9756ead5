@@ -211,15 +211,26 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Upload retry stats (machine-readable trend data)
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: seven-tabs-retry-stats
+          path: test-results/seven-tabs/retry-stats.json
+          if-no-files-found: ignore
+          retention-days: 90
+
       - name: Publish workflow summary (report link + backend-errors summary)
         if: always()
         run: |
           run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          report_link="$run_url#artifacts"
           {
             echo "## Seven-tabs smoke"
             echo ""
             echo "- HTML report + traces/videos/screenshots: **seven-tabs-playwright-report** artifact."
             echo "- Per-tab error log: **seven-tabs-backend-errors** artifact (on failure)."
+            echo "- Trend data: **seven-tabs-retry-stats** artifact (\`retry-stats.json\`)."
             echo ""
             if [ "${{ job.status }}" = "failure" ]; then
               echo "### 🔧 Troubleshooting"
@@ -237,11 +248,25 @@ jobs:
                 echo "> ⚠️ **Flaky retry pattern detected** — this run is flagged even if the test eventually passed."
                 echo ""
               fi
-              echo "| Step | Attempts | Failures | Timeouts |"
-              echo "| ---- | -------: | -------: | -------: |"
+              echo "| Step | Attempts | Failures | Timeouts | Timeout rate |"
+              echo "| ---- | -------: | -------: | -------: | -----------: |"
               node -e "
                 const s=require('./test-results/seven-tabs/retry-stats.json').byStep;
-                for (const [k,v] of Object.entries(s)) console.log('| '+k+' | '+v.attempts+' | '+v.failures+' | '+v.timeouts+' |');
+                for (const [k,v] of Object.entries(s)) console.log('| '+k+' | '+v.attempts+' | '+v.failures+' | '+v.timeouts+' | '+(v.timeoutRate*100).toFixed(1)+'% |');
+              "
+              echo ""
+              echo "### Top 3 flakiest steps (by timeout rate)"
+              echo ""
+              echo "| Rank | Step | Timeout rate | Timeouts / Attempts | Artifacts |"
+              echo "| ---: | ---- | -----------: | ------------------: | --------- |"
+              node -e "
+                const s=require('./test-results/seven-tabs/retry-stats.json').byStep;
+                const url=process.env.RUN_URL+'#artifacts';
+                const top=Object.entries(s).sort((a,b)=>b[1].timeoutRate-a[1].timeoutRate).slice(0,3);
+                top.forEach(([k,v],i)=>{
+                  const links='[report]('+url+') · [trace]('+url+')';
+                  console.log('| '+(i+1)+' | '+k+' | '+(v.timeoutRate*100).toFixed(1)+'% | '+v.timeouts+' / '+v.attempts+' | '+links+' |');
+                });
               "
               echo ""
             fi
