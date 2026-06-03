@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   CheckCircle2,
+  Crown,
   ExternalLink,
   Flame,
   Globe,
@@ -16,6 +17,7 @@ import {
   Search,
   Sparkles,
   Star,
+  Trophy,
   Upload,
   Wand2,
   X,
