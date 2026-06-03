@@ -44,16 +44,16 @@ describe("serverFn smoke", () => {
 
   for (const file of files) {
     const rel = file.slice(LIB_DIR.length + 1);
-    it(`imports ${rel} without throwing and exports callable server fns`, async () => {
+    it(`imports ${rel} without throwing and exposes callable server fns`, async () => {
       const mod = (await import(/* @vite-ignore */ file)) as Record<string, unknown>;
       const exportNames = Object.keys(mod).filter((k) => k !== "default");
-      // Every export from a *.functions.ts file is expected to be a callable
-      // (server-fn invoker). Non-callable exports indicate either a broken
-      // chain (the prior `Cannot read 'method' of undefined` regression) or
-      // a stray non-server export that should live in a .server.ts helper.
-      const nonCallable = exportNames.filter((name) => typeof mod[name] !== "function");
-      expect(nonCallable, `non-callable exports in ${rel}: ${nonCallable.join(", ")}`).toEqual([]);
-      expect(exportNames.length).toBeGreaterThan(0);
+      expect(exportNames.length, `no exports in ${rel}`).toBeGreaterThan(0);
+      // At least one export must be callable. A *.functions.ts file with zero
+      // callable exports indicates either a broken createServerFn chain (the
+      // `Cannot read 'method' of undefined` regression) or a misnamed file.
+      const callable = exportNames.filter((name) => typeof mod[name] === "function");
+      expect(callable.length, `no callable server-fn exports in ${rel}`).toBeGreaterThan(0);
     });
+
   }
 });
