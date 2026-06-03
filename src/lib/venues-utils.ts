@@ -74,6 +74,27 @@ export type VenueBadgeKind =
   | null;
 
 /**
+ * Phase 5 — Trending decay tuning.
+ *
+ * `recent_session_count` is computed server-side in `get_venue_activity_counts`
+ * over a rolling 7-day window, so "Trending This Week" naturally decays:
+ * a venue stops trending the moment its last burst of sessions falls outside
+ * the window. The thresholds below are the only knobs we tune client-side.
+ *
+ * Lowered to 2 (from 3) for early-launch when most venues only see a handful
+ * of sessions per week. Raise back to 3+ once the catalogue is busier.
+ */
+export const VENUE_BADGE_THRESHOLDS = {
+  TRENDING_RECENT_SESSIONS: 2,
+  COMMUNITY_FAVORITES: 5,
+  POPULAR_SESSIONS: 8,
+  POPULAR_SCORE: 90,
+  FEATURED_SCORE: 80,
+  FEATURED_ACTIVITY: 6,
+  HOST_REPEAT: 2,
+} as const;
+
+/**
  * Classify a venue into a single best badge for display on session cards and
  * venue rows. Order is intentional — "Trending this week" beats all-time popularity.
  */
@@ -82,11 +103,12 @@ export function classifyVenueBadge(
     Partial<Pick<VenueRow, "featured" | "verified">> &
     VenueActivitySignals,
 ): VenueBadgeKind {
-  if ((v.recent_session_count ?? 0) >= 2) return "trending";
-  if ((v.favorite_count ?? 0) >= 5) return "community";
-  if ((v.session_count ?? 0) >= 8 || (v.popularity_score ?? 0) >= 90) return "popular";
-  if (v.featured === true || (v.popularity_score ?? 0) >= 80 || venueActivityScore(v) >= 6) return "featured";
-  if ((v.repeat_host_count ?? 0) >= 2 || v.source === "host") return "host";
+  const T = VENUE_BADGE_THRESHOLDS;
+  if ((v.recent_session_count ?? 0) >= T.TRENDING_RECENT_SESSIONS) return "trending";
+  if ((v.favorite_count ?? 0) >= T.COMMUNITY_FAVORITES) return "community";
+  if ((v.session_count ?? 0) >= T.POPULAR_SESSIONS || (v.popularity_score ?? 0) >= T.POPULAR_SCORE) return "popular";
+  if (v.featured === true || (v.popularity_score ?? 0) >= T.FEATURED_SCORE || venueActivityScore(v) >= T.FEATURED_ACTIVITY) return "featured";
+  if ((v.repeat_host_count ?? 0) >= T.HOST_REPEAT || v.source === "host") return "host";
   return null;
 }
 
