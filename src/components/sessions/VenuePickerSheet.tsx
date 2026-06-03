@@ -1028,7 +1028,7 @@ export function VenuePickerSheet({
                 );
               })()}
 
-              {hostFavorites.length > 0 && (
+              {hostFavorites.length > 0 && (category === "all" || category === "host") && (
                 <Section
                   title="Host favourites"
                   accentIcon={<Pin className="h-3 w-3 text-amber-300" />}
