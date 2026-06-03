@@ -268,7 +268,7 @@ function NewSessionPage() {
         .in("name", ALLOWED_SPORTS as unknown as string[])
         .order("name");
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []) as { id: string; name: string; slug: string }[];
     }),
     staleTime: 5 * 60 * 1000,
   });
