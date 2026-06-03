@@ -48,6 +48,7 @@ import {
   pushRecentVenue,
   clearRecentQueries,
   rankVenues,
+  venueActivityScore,
   type RecentVenue,
   type VenueRow,
 } from "@/lib/venues-utils";
