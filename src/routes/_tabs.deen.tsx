@@ -38,6 +38,8 @@ import {
   Settings as SettingsIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { getFriendlyDataError } from "@/lib/data-errors";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import { AiPlanCard } from "@/routes/_tabs.profile";
 
