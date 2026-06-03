@@ -981,7 +981,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {featured.length > 0 && (
+              {featured.length > 0 && (category === "all" || category === "featured") && (
                 <Section
                   title="Featured"
                   accentIcon={<Star className="h-3 w-3 text-amber-300" />}
