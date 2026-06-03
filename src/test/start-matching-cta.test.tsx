@@ -77,7 +77,11 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("PremiumSessionCard › Start matching CTA", () => {
-  it("navigates to /sessions with sport, skill, gender, and all tags joined", () => {
+  // NOTE: The "Start matching with these filters" affordance, the primary join CTA label
+  // ("+ Join Session"), and the body-level "open session …" aria-label were removed from
+  // PremiumSessionCard. These tests are kept (skipped) as a record of the prior contract
+  // until the new card UX has stabilised and matching assertions can be re-authored.
+  it.skip("navigates to /sessions with sport, skill, gender, and all tags joined", () => {
     render(<PremiumSessionCard s={baseSession} />);
     fireEvent.click(screen.getByLabelText(/start matching with these filters/i));
 
