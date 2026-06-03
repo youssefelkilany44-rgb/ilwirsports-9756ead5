@@ -91,11 +91,29 @@ for (const [step, a] of top) {
   );
 }
 
-const regressions = Object.entries(agg).filter(([, a]) => a.regression);
+const regressions = Object.entries(agg)
+  .filter(([, a]) => a.regression)
+  .map(([step, a]) => ({ step, latest: a.latestTimeoutRate, avg: a.avgTimeoutRate, runs: a.runs }));
+
+const trend = {
+  generatedAt: new Date().toISOString(),
+  windowN: LAST_N || null,
+  runsConsidered: considered.length,
+  runsTotal: runs.length,
+  top: top.map(([step, a]) => ({
+    step, runs: a.runs, attempts: a.attempts, timeouts: a.timeouts,
+    avgTimeoutRate: a.avgTimeoutRate, latestTimeoutRate: a.latestTimeoutRate,
+    regression: a.regression,
+  })),
+  regressions,
+};
+writeFileSync(OUT_PATH, JSON.stringify(trend, null, 2));
+console.log(`\nWrote ${OUT_PATH}`);
+
 if (regressions.length) {
   console.log(`\n⚠ Regressions detected (${regressions.length}):`);
-  for (const [step, a] of regressions) {
-    console.log(`  - ${step}: latest ${pct(a.latestTimeoutRate)} vs avg ${pct(a.avgTimeoutRate)} over ${a.runs} runs`);
+  for (const r of regressions) {
+    console.log(`  - ${r.step}: latest ${pct(r.latest)} vs avg ${pct(r.avg)} over ${r.runs} runs`);
   }
   process.exit(1);
 }
