@@ -997,3 +997,132 @@ export const refreshVenueSignalsFn = createServerFn({ method: "POST" })
     return { rowsUpserted: data ?? 0, lastRun };
   });
 
+
+/* ───── Admin: list venue_signals_runs history ───── */
+
+const RunsListInput = z.object({
+  limit: z.number().int().min(1).max(200).optional().default(50),
+  status: z.enum(["all", "success", "failure", "skipped", "running"]).optional().default("all"),
+});
+
+export const listVenueSignalsRunsFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => RunsListInput.parse(d ?? {}))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    let q = supabase
+      .from("venue_signals_runs")
+      .select("id,started_at,finished_at,rows_upserted,status,triggered_by,duration_ms,error")
+      .order("started_at", { ascending: false })
+      .limit(data.limit);
+    if (data.status !== "all") q = q.eq("status", data.status);
+    const { data: rows, error } = await q;
+    if (error) {
+      console.error("[listVenueSignalsRunsFn]", error);
+      throw new Error("Could not load runs");
+    }
+    return { runs: rows ?? [] };
+  });
+
+
+/* ───── Admin: preview rerank (no writes) for a filter scope ───── */
+
+const PreviewRerankInput = z.object({
+  ecosystem: z.string().max(20).nullish(),
+  country: z.string().max(8).nullish(),
+  limit: z.number().int().min(1).max(100).optional().default(30),
+});
+
+type RerankRow = {
+  id: string;
+  name: string;
+  city: string | null;
+  country: string | null;
+  ecosystem: string | null;
+  featured: boolean;
+  verified: boolean;
+  popularity_score: number;
+  trending_score: number;
+};
+
+export const previewVenueRerankFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => PreviewRerankInput.parse(d ?? {}))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    let q = supabase
+      .from("venues")
+      .select("id,name,city,country,ecosystem,featured,verified,popularity_score,is_active")
+      .eq("is_active", true)
+      .limit(500);
+    if (data.ecosystem) q = q.eq("ecosystem", data.ecosystem);
+    if (data.country) q = q.eq("country", data.country.toLowerCase());
+
+    const { data: venues, error } = await q;
+    if (error) {
+      console.error("[previewVenueRerankFn]", error);
+      throw new Error("Could not load venues for preview");
+    }
+
+    const ids = (venues ?? []).map((v: any) => v.id);
+    const signals: Record<string, { trending_score: number }> = {};
+    if (ids.length) {
+      const { data: sig } = await supabase
+        .from("venue_signals")
+        .select("venue_id,trending_score")
+        .in("venue_id", ids);
+      for (const r of (sig ?? []) as any[]) signals[r.venue_id] = r;
+    }
+
+    const enriched: RerankRow[] = (venues ?? []).map((v: any) => ({
+      id: v.id,
+      name: v.name,
+      city: v.city,
+      country: v.country,
+      ecosystem: v.ecosystem,
+      featured: !!v.featured,
+      verified: !!v.verified,
+      popularity_score: v.popularity_score ?? 0,
+      trending_score: signals[v.id]?.trending_score ?? 0,
+    }));
+
+    const current = [...enriched].sort((a, b) => {
+      if (a.featured !== b.featured) return a.featured ? -1 : 1;
+      return b.popularity_score - a.popularity_score;
+    });
+
+    const proposed = [...enriched].sort((a, b) => {
+      if (a.featured !== b.featured) return a.featured ? -1 : 1;
+      if (b.trending_score !== a.trending_score) return b.trending_score - a.trending_score;
+      return b.popularity_score - a.popularity_score;
+    });
+
+    const currentTop = current.slice(0, data.limit);
+    const proposedTop = proposed.slice(0, data.limit);
+    const currentRankById = new Map(currentTop.map((v, i) => [v.id, i + 1]));
+
+    const diff = proposedTop.map((v, i) => {
+      const prev = currentRankById.get(v.id);
+      return {
+        ...v,
+        proposedRank: i + 1,
+        currentRank: prev ?? null,
+        delta: prev == null ? null : prev - (i + 1),
+      };
+    });
+
+    const movedCount = diff.filter((d) => d.delta != null && d.delta !== 0).length;
+    const enteredCount = diff.filter((d) => d.currentRank == null).length;
+
+    return {
+      scope: { ecosystem: data.ecosystem ?? null, country: data.country ?? null },
+      totalCandidates: enriched.length,
+      diff,
+      summary: { movedCount, enteredCount, sampleSize: diff.length },
+    };
+  });
+
+
