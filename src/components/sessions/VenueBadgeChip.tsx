@@ -92,6 +92,7 @@ export function VenueBadgeChip({
     featured: { icon: <Star className="h-2.5 w-2.5" />, cls: "bg-amber-400/15 text-amber-300 ring-amber-300/30" },
     community: { icon: <Heart className="h-2.5 w-2.5" />, cls: "bg-rose-500/15 text-rose-300 ring-rose-400/30" },
     host: { icon: <Pin className="h-2.5 w-2.5" />, cls: "bg-amber-300/10 text-amber-200 ring-amber-300/25" },
+    verified: { icon: <Star className="h-2.5 w-2.5" />, cls: "bg-sky-500/15 text-sky-300 ring-sky-400/30" },
   };
   const s = styles[kind];
 
