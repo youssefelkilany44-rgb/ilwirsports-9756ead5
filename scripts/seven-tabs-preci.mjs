@@ -44,7 +44,7 @@ const REQUIRED = [
   "playwright-report",
 ];
 
-const report = { steps: [], missing: [], regressions: 0, validation: "pending", cached: false, dryRun: DRY, strict: STRICT };
+const report = { steps: [], missing: [], regressions: 0, validation: "pending", cached: false, dryRun: DRY, strict: STRICT, cache: { status: "unknown", reason: "", inputHash: "", trendExists: false } };
 let exitCode = 0;
 
 const step = (name, fn) => {
@@ -86,6 +86,7 @@ const writeSummary = () => {
       `- Generated: \`${new Date().toISOString()}\``,
       `- Validation: **${report.validation}**`,
       `- Regressions: **${report.regressions}**`,
+      `- Cache: **${report.cache.status}** — ${report.cache.reason} (trend.json ${report.cache.trendExists ? "present" : "missing"}, hash \`${(report.cache.inputHash || "").slice(0, 12)}\`)`,
       ``,
       `## Steps`,
       ``,
@@ -119,14 +120,26 @@ step("Verify required artifact paths exist", () => {
   if (missing.length) throw new Error(`Missing (run \`npm run e2e:seven-tabs\` first):\n- ${missing.join("\n- ")}`);
 });
 
-// 2. Stage + generate (cached). Skipped in dry-run.
-if (!DRY) {
-  const inputs = [join(ART_DIR, "retry-stats.json"), join(ART_DIR, "backend-errors.json")];
-  const inputHash = hashFiles(inputs);
-  let cache = {};
-  try { cache = JSON.parse(readFileSync(CACHE_FILE, "utf8")); } catch {}
-  const cacheHit = !NO_CACHE && cache.inputHash === inputHash && existsSync(TREND_OUT);
+// 2. Cache evaluation (always runs so dry-run reports hit/miss + reason).
+const inputs = [join(ART_DIR, "retry-stats.json"), join(ART_DIR, "backend-errors.json")];
+const inputHash = hashFiles(inputs);
+let cache = {};
+try { cache = JSON.parse(readFileSync(CACHE_FILE, "utf8")); } catch {}
+const trendExists = existsSync(TREND_OUT);
+const cacheHit = !NO_CACHE && cache.inputHash === inputHash && trendExists;
+const cacheReason = NO_CACHE
+  ? "--no-cache flag"
+  : !cache.inputHash
+    ? "no prior cache entry"
+    : cache.inputHash !== inputHash
+      ? "input hash changed"
+      : !trendExists
+        ? "trend.json missing"
+        : "inputs unchanged + trend.json present";
+report.cache = { status: cacheHit ? "hit" : "miss", reason: cacheReason, inputHash, trendExists };
+report.cached = cacheHit;
 
+if (!DRY) {
   step("Stage retry-stats.json into trend dir", () => {
     if (cacheHit) return "cache hit, skipped";
     mkdirSync(join(TREND_DIR, RUN_ID), { recursive: true });
@@ -134,10 +147,15 @@ if (!DRY) {
   });
 
   step("Generate trend.json", () => {
-    if (cacheHit) { report.cached = true; return "cache hit, reused trend.json"; }
+    if (cacheHit) return "cache hit, reused trend.json";
     run("node", ["scripts/seven-tabs-retry-trend.mjs", TREND_DIR, "--out", TREND_OUT]);
+    mkdirSync(TREND_DIR, { recursive: true });
     writeFileSync(CACHE_FILE, JSON.stringify({ inputHash, generatedAt: new Date().toISOString() }, null, 2));
   });
+} else {
+  step("Evaluate trend.json cache (dry-run)", () =>
+    `${cacheHit ? "would skip regen" : "would regenerate"} — ${cacheReason}`,
+  );
 }
 
 // 3. Validate (strict mode propagates via env to validator).

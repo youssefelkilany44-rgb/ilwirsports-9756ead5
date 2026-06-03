@@ -290,6 +290,7 @@ jobs:
             .trend/trend.json
             .trend/trend-report.md
             .trend/badge/trend-badge.json
+            .trend/preci-summary.md
           if-no-files-found: ignore
           retention-days: 90
 
