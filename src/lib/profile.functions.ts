@@ -435,6 +435,10 @@ export const completeMission = createServerFn({ method: "POST" })
             _meta: { week_start: ws },
           });
           if (mileXpErr) {
+            await logXpAwardFailure(mileXpErr, {
+              userId, amount: MILESTONE_XP, reason: "weekly_milestone", refType: "weekly_milestone",
+              metadata: { week_start: ws }, source: "completeMission",
+            });
             // Mission XP did land; milestone XP failed. Surface partial state.
             return {
               ok: false,
