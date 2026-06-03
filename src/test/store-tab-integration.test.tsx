@@ -264,6 +264,120 @@ describe("Store tab keyboard + focus + announcements", () => {
     expect(focusableInSkeleton.length).toBe(0);
     resolve([]);
   });
+
+  it("transitions loading → empty → error → loaded with proper live regions", async () => {
+    let resolve!: (v: unknown) => void;
+    listProductsMock.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    renderPage();
+    const loading = await screen.findByTestId("store-loading");
+    expect(loading.getAttribute("aria-live")).toBe("polite");
+
+    resolve([]);
+    const empty = await screen.findByTestId("store-empty");
+    expect(empty.getAttribute("aria-live")).toBe("polite");
+    const refreshBtn = screen.getByRole("button", { name: /refresh store products/i });
+    refreshBtn.focus();
+    expect(document.activeElement).toBe(refreshBtn);
+
+    listProductsMock.mockReset();
+    listProductsMock.mockRejectedValue(new Error("boom"));
+    fireEvent.click(refreshBtn);
+    const errEl = await screen.findByTestId("store-error", {}, { timeout: 3000 });
+    expect(errEl.getAttribute("role")).toBe("alert");
+    expect(errEl.getAttribute("aria-live")).toBe("assertive");
+    const retryBtn = screen.getByTestId("store-error-retry");
+    retryBtn.focus();
+    expect(document.activeElement).toBe(retryBtn);
+
+    listProductsMock.mockReset();
+    listProductsMock.mockResolvedValue(sample);
+    fireEvent.click(retryBtn);
+    await waitFor(
+      () => expect(screen.getAllByTestId("product-card")).toHaveLength(2),
+      { timeout: 3000 },
+    );
+  });
+});
+
+describe("Store tab exhausted-retry state", () => {
+  it("disables retry and shows try-again-later after max retries", async () => {
+    listProductsMock.mockRejectedValue(new Error("boom"));
+    const qc = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: (failureCount: number) => failureCount < 3,
+          retryDelay: () => 1,
+        },
+      },
+    });
+    render(
+      React.createElement(QueryClientProvider, { client: qc }, React.createElement(StorePage)),
+    );
+    await waitFor(
+      () => {
+        const el = screen.getByTestId("store-error");
+        expect(el.getAttribute("data-exhausted")).toBe("true");
+      },
+      { timeout: 5000 },
+    );
+
+    const btn = screen.getByTestId("store-error-retry") as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute("aria-disabled")).toBe("true");
+    expect(btn.textContent).toMatch(/try again later/i);
+    expect(screen.getByTestId("store-error").textContent).toMatch(/try again in a moment/i);
+
+    const errEvent = trackMock.mock.calls.find(
+      (c) => c[0] === "store_list_products_error",
+    )?.[1] as any;
+    expect(errEvent?.retries_exhausted).toBe(true);
+    expect(typeof errEvent?.attempts).toBe("number");
+  });
+});
+
+describe("Store analytics payload validation", () => {
+  const REQUIRED_FIELDS = ["filters", "location", "cache_hit", "latency_ms"] as const;
+  const NUMERIC_FIELDS = ["latency_ms", "duration_ms"] as const;
+
+  it("every store_list_products_* event includes required segmentation + numeric fields", async () => {
+    listProductsMock.mockResolvedValueOnce(sample);
+    renderPage();
+    await waitFor(() => expect(screen.getAllByTestId("product-card")).toHaveLength(2));
+
+    const events = trackMock.mock.calls.filter(
+      (c) => typeof c[0] === "string" && (c[0] as string).startsWith("store_list_products_"),
+    );
+    expect(events.length).toBeGreaterThan(0);
+    for (const [name, payload] of events) {
+      if (name === "store_list_products_started") {
+        expect(payload).toHaveProperty("filters");
+        expect(payload).toHaveProperty("location");
+        expect(payload).toHaveProperty("cache_hit");
+        continue;
+      }
+      for (const f of REQUIRED_FIELDS) {
+        expect(payload, `${name} missing ${f}`).toHaveProperty(f);
+      }
+      for (const n of NUMERIC_FIELDS) {
+        if (n in (payload as object)) {
+          expect(typeof (payload as any)[n], `${name}.${n} should be number`).toBe("number");
+        }
+      }
+      expect(typeof (payload as any).cache_hit).toBe("boolean");
+    }
+  });
+
+  it("emits store_perf with cold/cache_hit booleans and numeric ttfb/total", async () => {
+    listProductsMock.mockResolvedValueOnce(sample);
+    renderPage();
+    await waitFor(() => expect(screen.getAllByTestId("product-card")).toHaveLength(2));
+    const perf = trackMock.mock.calls.find((c) => c[0] === "store_perf")?.[1] as any;
+    expect(perf).toBeTruthy();
+    expect(typeof perf.cold).toBe("boolean");
+    expect(typeof perf.cache_hit).toBe("boolean");
+    expect(typeof perf.ttfb_ms).toBe("number");
+    expect(typeof perf.total_ms).toBe("number");
+  });
 });
 
 
