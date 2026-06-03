@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * Validate the machine-readable trend.json produced by
- * scripts/seven-tabs-retry-trend.mjs. Fails fast (exit 2) if required fields
- * are missing or have wrong types — used by CI so silent schema drift
- * cannot slip through.
+ * scripts/seven-tabs-retry-trend.mjs. Fails fast (exit 2) with a clear,
+ * line-by-line error listing the failing field, the actual value, and the
+ * expected type — used by CI so silent schema drift cannot slip through.
  *
  * Usage:
  *   node scripts/validate-trend-json.mjs [path]
@@ -26,37 +26,51 @@ try {
 }
 
 const errs = [];
+const typeOf = (v) =>
+  v === null ? "null" : Array.isArray(v) ? "array" : Number.isFinite(v) && typeof v === "number" ? "number" : typeof v;
+const expect = (cond, fieldPath, expected, value) => {
+  if (!cond) errs.push(`  ✗ ${fieldPath}: expected ${expected}, got ${typeOf(value)} (${JSON.stringify(value)})`);
+};
 const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
-const isArr = Array.isArray;
 const isStr = (v) => typeof v === "string";
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const isBool = (v) => typeof v === "boolean";
 
-if (!isObj(doc)) errs.push("root must be an object");
-if (!isStr(doc.generatedAt)) errs.push("generatedAt must be a string");
-if (doc.windowN !== null && !isNum(doc.windowN)) errs.push("windowN must be number|null");
-if (!isNum(doc.runsConsidered)) errs.push("runsConsidered must be a number");
-if (!isNum(doc.runsTotal)) errs.push("runsTotal must be a number");
-if (!isArr(doc.top)) errs.push("top must be an array");
-else doc.top.forEach((t, i) => {
-  if (!isObj(t)) return errs.push(`top[${i}] must be an object`);
-  if (!isStr(t.step)) errs.push(`top[${i}].step must be a string`);
-  for (const k of ["runs", "attempts", "timeouts", "avgTimeoutRate", "latestTimeoutRate"]) {
-    if (!isNum(t[k])) errs.push(`top[${i}].${k} must be a number`);
+expect(isObj(doc), "$", "object", doc);
+if (isObj(doc)) {
+  expect(isStr(doc.generatedAt), "$.generatedAt", "string (ISO timestamp)", doc.generatedAt);
+  expect(doc.windowN === null || isNum(doc.windowN), "$.windowN", "number | null", doc.windowN);
+  expect(isNum(doc.runsConsidered), "$.runsConsidered", "number", doc.runsConsidered);
+  expect(isNum(doc.runsTotal), "$.runsTotal", "number", doc.runsTotal);
+  expect(Array.isArray(doc.top), "$.top", "array", doc.top);
+  if (Array.isArray(doc.top)) {
+    doc.top.forEach((t, i) => {
+      const p = `$.top[${i}]`;
+      if (!isObj(t)) return expect(false, p, "object", t);
+      expect(isStr(t.step), `${p}.step`, "string", t.step);
+      for (const k of ["runs", "attempts", "timeouts", "avgTimeoutRate", "latestTimeoutRate"]) {
+        expect(isNum(t[k]), `${p}.${k}`, "number", t[k]);
+      }
+      expect(isBool(t.regression), `${p}.regression`, "boolean", t.regression);
+    });
   }
-  if (!isBool(t.regression)) errs.push(`top[${i}].regression must be a boolean`);
-});
-if (!isArr(doc.regressions)) errs.push("regressions must be an array");
-else doc.regressions.forEach((r, i) => {
-  if (!isObj(r)) return errs.push(`regressions[${i}] must be an object`);
-  if (!isStr(r.step)) errs.push(`regressions[${i}].step must be a string`);
-  for (const k of ["latest", "avg", "runs"]) {
-    if (!isNum(r[k])) errs.push(`regressions[${i}].${k} must be a number`);
+  expect(Array.isArray(doc.regressions), "$.regressions", "array", doc.regressions);
+  if (Array.isArray(doc.regressions)) {
+    doc.regressions.forEach((r, i) => {
+      const p = `$.regressions[${i}]`;
+      if (!isObj(r)) return expect(false, p, "object", r);
+      expect(isStr(r.step), `${p}.step`, "string", r.step);
+      for (const k of ["latest", "avg", "runs"]) expect(isNum(r[k]), `${p}.${k}`, "number", r[k]);
+    });
   }
-});
+}
 
 if (errs.length) {
-  console.error(`FATAL: trend.json failed schema validation:\n- ${errs.join("\n- ")}`);
+  console.error(`FATAL: ${path} failed schema validation (${errs.length} error${errs.length === 1 ? "" : "s"}):`);
+  for (const e of errs) console.error(e);
+  console.error(`\nSee README › "Cross-run trend reports" for the full schema, or scripts/validate-trend-json.mjs.`);
   process.exit(2);
 }
-console.log(`OK: trend.json is well-formed (${doc.top.length} steps, ${doc.regressions.length} regressions, considered ${doc.runsConsidered}/${doc.runsTotal} runs).`);
+console.log(
+  `OK: ${path} is well-formed (${doc.top.length} steps, ${doc.regressions.length} regressions, considered ${doc.runsConsidered}/${doc.runsTotal} runs).`,
+);
