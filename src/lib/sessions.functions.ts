@@ -674,6 +674,36 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       }
       if (!session) return { session: null, participants: [], host: null, error: "NOT_FOUND" };
 
+      if (auth) {
+        try {
+          const { data: viewerData, error: viewerError } = await supabase.auth.getUser();
+          const viewerId = viewerData?.user?.id ?? null;
+          if (viewerError) {
+            log("warn", "viewer lookup failed", { message: viewerError.message });
+          } else if (viewerId) {
+            const { error: viewError } = await supabase.from("session_views").insert({
+              session_id: data.id,
+              user_id: viewerId,
+            });
+            if (viewError) {
+              log("warn", "session view tracking failed", {
+                user_id: viewerId,
+                code: (viewError as any).code,
+                message: viewError.message,
+                details: (viewError as any).details,
+                hint: (viewError as any).hint,
+              });
+            } else {
+              log("info", "session view tracked", { user_id: viewerId });
+            }
+          }
+        } catch (viewErr: any) {
+          log("warn", "session view tracking threw", {
+            message: viewErr?.message ?? String(viewErr),
+          });
+        }
+      }
+
       // Lazy slug backfill — guarantees every shareable URL can render as
       // the premium `/session/<slug>` form instead of leaking the raw UUID.
       // Uses the admin client so it works for any viewer, not just the host.
