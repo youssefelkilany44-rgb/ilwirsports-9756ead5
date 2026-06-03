@@ -88,10 +88,10 @@
     "@supabase/supabase-js": "^2.106.2",
     "@tailwindcss/vite": "^4.2.1",
     "@tanstack/react-query": "^5.83.0",
-    "@tanstack/react-router": "^1.170.11",
-    "@tanstack/react-start": "^1.168.19",
+    "@tanstack/react-router": "1.170.8",
+    "@tanstack/react-start": "1.168.14",
     "@tanstack/react-virtual": "^3.13.24",
-    "@tanstack/router-plugin": "^1.168.14",
+    "@tanstack/router-plugin": "1.168.11",
     "@tanstack/zod-adapter": "^1.167.0",
     "@types/leaflet.markercluster": "^1.5.6",
     "@zxing/browser": "^0.2.0",
@@ -158,12 +158,6 @@
       "entities": "4.5.0"
     }
   },
-  "overrides": {
-    "@tanstack/start-client-core": "1.169.4",
-    "@tanstack/start-server-core": "1.169.4"
-  },
-  "resolutions": {
-    "@tanstack/start-client-core": "1.169.4",
-    "@tanstack/start-server-core": "1.169.4"
-  }
+  "overrides": {},
+  "resolutions": {}
 }
