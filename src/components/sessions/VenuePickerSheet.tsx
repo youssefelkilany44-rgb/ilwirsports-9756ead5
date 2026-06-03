@@ -945,7 +945,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {trending.length > 0 && (
+              {trending.length > 0 && (category === "all" || category === "trending") && (
                 <Section
                   title="Trending this week"
                   accentIcon={<Flame className="h-3 w-3 text-orange-400" />}
