@@ -201,6 +201,10 @@ jobs:
             }
           " "$file"
 
+      - name: Preflight dry-run (reports without mutating artifacts)
+        if: always()
+        run: node scripts/seven-tabs-preci.mjs --dry-run --strict || true
+
       - name: Verify required CI artifacts are present
         if: success()
         run: |
