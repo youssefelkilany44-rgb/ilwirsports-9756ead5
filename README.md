@@ -194,6 +194,63 @@ CI uploads `trend.json` as the **seven-tabs-trend** artifact (90-day retention,
 same policy as `seven-tabs-retry-stats`) and the workflow fails fast if it
 drifts out of schema.
 
+### `trend.json` schema
+
+The full schema enforced by [`scripts/validate-trend-json.mjs`](./scripts/validate-trend-json.mjs)
+(CI fails fast with line-by-line errors if any field is missing or the wrong type):
+
+| Field                             | Type                | Notes                                              |
+| --------------------------------- | ------------------- | -------------------------------------------------- |
+| `generatedAt`                     | `string` (ISO)      | Timestamp of report generation.                    |
+| `windowN`                         | `number` \| `null`  | Last N runs considered (`null` = full history).    |
+| `runsConsidered`                  | `number`            | Runs included in this window.                      |
+| `runsTotal`                       | `number`            | Total runs discovered under the trend dir.         |
+| `top[]`                           | `object[]`          | Per-step aggregates, sorted by avg timeout rate.   |
+| `top[].step`                      | `string`            | Step name (e.g. `playwright`).                     |
+| `top[].runs`                      | `number`            | Runs in which this step appeared.                  |
+| `top[].attempts`                  | `number`            | Total attempts across runs.                        |
+| `top[].timeouts`                  | `number`            | Total timeouts across runs.                        |
+| `top[].avgTimeoutRate`            | `number` (0–1)      | Mean per-run timeout rate.                         |
+| `top[].latestTimeoutRate`         | `number` (0–1)      | Most recent run's timeout rate.                    |
+| `top[].regression`                | `boolean`           | `true` if latest ≥ 1.5× avg and > 0.               |
+| `regressions[]`                   | `object[]`          | Steps flagged as regressing.                       |
+| `regressions[].step`              | `string`            | Step name.                                         |
+| `regressions[].latest` / `.avg`   | `number` (0–1)      | Latest and historical avg timeout rates.           |
+| `regressions[].runs`              | `number`            | Runs considered for that step.                     |
+
+A readable Markdown report (with sparkline-style trend column) can be generated
+from any `trend.json`:
+
+```sh
+# Print to stdout
+npm run e2e:seven-tabs:trend:report -- .trend/trend.json
+
+# Write to a file (e.g. $GITHUB_STEP_SUMMARY in CI)
+node scripts/seven-tabs-trend-report.mjs .trend/trend.json --out .trend/trend-report.md
+```
+
+Run the whole local pipeline (generate → validate → ci-check → render report) before pushing:
+
+```sh
+npm run e2e:seven-tabs:trend:all
+```
+
+### Regression badge & GitHub Actions output
+
+The `Generate + validate trend.json` workflow step exposes two outputs:
+
+- `steps.trend.outputs.regressions` — integer count
+- `steps.trend.outputs.has_regressions` — `true` | `false`
+
+It also writes a [shields.io endpoint badge](https://shields.io/endpoint) JSON
+to `.trend/badge/trend-badge.json` (uploaded inside the `seven-tabs-trend`
+artifact). Reference it from your README badge URL once you publish it
+somewhere stable (e.g. GitHub Pages or a gist):
+
+```md
+![trend](https://img.shields.io/endpoint?url=https://<your-host>/trend-badge.json)
+```
+
 ### Pre-push git hook
 
 Install the optional pre-push hook so `git push` blocks on missing artifacts /
