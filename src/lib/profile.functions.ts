@@ -124,7 +124,7 @@ export const getRewards = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
-    const { data: xpRows } = await supabase.from("xp_events").select("amount").eq("user_id", userId);
+    const { data: xpRows } = await supabase.from("xp_events").select("amount").eq("user_id", userId).limit(50000);
     const xp = (xpRows ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
     const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
 
