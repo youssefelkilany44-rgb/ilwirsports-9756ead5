@@ -23,6 +23,7 @@
     "e2e:seven-tabs:trend:report": "node scripts/seven-tabs-trend-report.mjs",
     "e2e:seven-tabs:trend:all": "node scripts/seven-tabs-retry-trend.mjs .trend --out .trend/trend.json && node scripts/validate-trend-json.mjs .trend/trend.json && node scripts/seven-tabs-local-ci-check.mjs && node scripts/seven-tabs-trend-report.mjs .trend/trend.json",
     "e2e:seven-tabs:preci": "node scripts/seven-tabs-preci.mjs",
+    "e2e:seven-tabs:preci:dry": "node scripts/seven-tabs-preci.mjs --dry-run --strict",
     "prepush": "npm run e2e:seven-tabs:ci-check",
     "install:git-hooks": "node scripts/install-git-hooks.mjs",
     "uninstall:git-hooks": "node scripts/install-git-hooks.mjs --uninstall",
