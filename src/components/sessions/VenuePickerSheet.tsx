@@ -908,6 +908,42 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
+              {trending.length > 0 && (
+                <Section
+                  title="Trending this week"
+                  accentIcon={<Flame className="h-3 w-3 text-orange-400" />}
+                >
+                  {trending.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
+              {communityFavorites.length > 0 && (
+                <Section
+                  title="Community favourites"
+                  accentIcon={<Heart className="h-3 w-3 text-rose-400" />}
+                >
+                  {communityFavorites.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
               {featured.length > 0 && (
                 <Section
                   title="Featured"
