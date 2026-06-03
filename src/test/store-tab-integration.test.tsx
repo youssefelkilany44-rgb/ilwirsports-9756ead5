@@ -9,6 +9,11 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const listProductsMock = vi.fn();
+const trackMock = vi.fn();
+
+vi.mock("@/lib/analytics", () => ({
+  track: (...args: unknown[]) => trackMock(...args),
+}));
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => () => ({}),
