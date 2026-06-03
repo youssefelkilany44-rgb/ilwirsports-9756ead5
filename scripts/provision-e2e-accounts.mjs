@@ -134,14 +134,35 @@ const RESET_TABLES = [
   "user_sport_prefs",
 ];
 
+// In CI, a missing prerequisite table is a hard failure — we cannot guarantee
+// a deterministic starting state otherwise. Locally, log and continue.
+const REQUIRED_TABLES_CI = ["sessions", "chat_messages", "analytics_events", "user_sport_prefs"];
+
 async function resetUserData(userId, label) {
+  const missing = new Set();
   for (const table of RESET_TABLES) {
+    let tableMissing = false;
     for (const col of ["user_id", "host_id"]) {
       const { error } = await admin.from(table).delete().eq(col, userId);
       if (error && /column .* does not exist/i.test(error.message)) continue;
-      if (error && /relation .* does not exist/i.test(error.message)) break;
+      if (error && /relation .* does not exist/i.test(error.message)) {
+        tableMissing = true;
+        break;
+      }
       if (error) console.warn(`  ! reset ${table}.${col} for ${label}: ${error.message}`);
     }
+    if (tableMissing) missing.add(table);
+  }
+  if (missing.size) {
+    const required = [...missing].filter((t) => REQUIRED_TABLES_CI.includes(t));
+    if (required.length && process.env.CI) {
+      console.error(
+        `FATAL: required tables missing in CI for ${label}: ${required.join(", ")}. ` +
+          `Apply pending migrations before running the smoke test.`,
+      );
+      process.exit(3);
+    }
+    console.warn(`  ! missing tables for ${label} (skipped): ${[...missing].join(", ")}`);
   }
   console.log(`  ✓ reset prerequisite data for ${label}`);
 }
