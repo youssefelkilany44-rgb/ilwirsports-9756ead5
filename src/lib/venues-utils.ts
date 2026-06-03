@@ -28,6 +28,10 @@ export type VenueRow = {
   area_label?: string | null;
   is_favorite?: boolean | null;
   created_by?: string | null;
+  /** Curated flag set in DB — top-popularity seed venues. */
+  featured?: boolean | null;
+  /** Curated, trusted venue (manually verified). */
+  verified?: boolean | null;
   /** Aggregated real activity for this venue. Set by the picker after
    *  `getVenueActivityCountsFn` resolves; absent on a fresh fetch. */
   session_count?: number;
