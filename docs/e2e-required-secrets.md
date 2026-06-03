@@ -86,3 +86,14 @@ to the `admin` role via `public.user_roles`).
 
 All three land in `test-results/` and are uploaded as the
 `playwright-report` artifact by the workflow.
+
+## LEVEL6_E2E_*
+
+| Variable                | Purpose                                              |
+|-------------------------|------------------------------------------------------|
+| `LEVEL6_E2E_EMAIL`      | Account at level 6 or higher.                        |
+| `LEVEL6_E2E_PASSWORD`   | Password for the above account.                      |
+
+Consumed by `e2e/level-persistence.spec.ts`. Asserts the level chip on
+`/profile` and `/rewards` never drops below 6 across hard refreshes and
+cross-page navigation — the regression that caused the silent XP "reset".
