@@ -189,7 +189,7 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
   const headline = flag.title?.trim() || theme.defaultTitle;
   const subline = flag.message?.trim() || theme.defaultMessage;
 
-  if (!isConfirmedAuthenticated) {
+  if (mounted && !isConfirmedAuthenticated) {
     return (
       <div className="relative isolate min-h-[calc(100dvh-var(--bottom-nav-h)-2rem)] overflow-hidden">
         <SceneBackdrop scene={theme.scene} />
