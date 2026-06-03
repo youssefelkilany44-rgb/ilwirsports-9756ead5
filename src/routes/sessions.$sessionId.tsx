@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
+import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -208,6 +209,7 @@ function SessionDetailPageInner() {
   });
 
   const s = data?.session as any | undefined;
+  useVenueBadgeFallbackHint(s ? [s] : null);
   const participants = ((data as any)?.participants ?? []) as any[];
   const joinedCount = participants.filter((p) => p.status === "joined").length;
   const isHost = !!s && me?.id === s.host_id;
@@ -760,9 +762,14 @@ function SessionDetailPageInner() {
             <Row icon={<MapPin className="h-4 w-4 text-emerald-core" />}>
               <span className="inline-flex flex-wrap items-center gap-1.5">
                 <span>{s.venue_name ?? s.venue_address ?? "Venue TBD"}</span>
-                {(s as any).venue_badge && (
-                  <VenueBadgeChip kind={(s as any).venue_badge} />
-                )}
+                <VenueBadgeChip
+                  kind={(s as any).venue_badge ?? null}
+                  loading={!("venue_badge" in (s as any))}
+                  bucket="session_detail"
+                  sessionId={s.id}
+                  venueId={(s as any).venue_id ?? undefined}
+                  debug={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("debugVenueBadges") === "1"}
+                />
               </span>
             </Row>
             <Row icon={<Users className="h-4 w-4 text-emerald-core" />}>

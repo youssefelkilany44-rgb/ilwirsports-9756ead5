@@ -12,7 +12,7 @@ import { classifyVenueBadge, type VenueBadgeKind } from "@/lib/venues-utils";
 export async function attachVenueBadges<T extends { venue_id?: string | null; sport_id?: string | null }>(
   supabase: any,
   rows: T[],
-): Promise<(T & { venue_badge: VenueBadgeKind })[]> {
+): Promise<(T & { venue_badge: VenueBadgeKind; venue_badge_fallback?: boolean })[]> {
   if (!rows.length) return rows.map((r) => ({ ...r, venue_badge: null }));
 
   const venueIds = Array.from(
@@ -23,6 +23,7 @@ export async function attachVenueBadges<T extends { venue_id?: string | null; sp
 
   let venuesData: any[] = [];
   let activityData: any[] = [];
+  let fallback = false;
   try {
     const [venuesRes, activityRes] = await Promise.all([
       supabase
@@ -35,18 +36,20 @@ export async function attachVenueBadges<T extends { venue_id?: string | null; sp
       }),
     ]);
     if ((venuesRes as any).error) {
+      fallback = true;
       console.warn("[attachVenueBadges] venues query failed, degrading:", (venuesRes as any).error?.message);
     } else {
       venuesData = (venuesRes as any).data ?? [];
     }
     if ((activityRes as any).error) {
+      fallback = true;
       console.warn("[attachVenueBadges] activity RPC failed, degrading:", (activityRes as any).error?.message);
     } else {
       activityData = (activityRes as any).data ?? [];
     }
   } catch (err) {
     console.warn("[attachVenueBadges] unexpected error, degrading:", err);
-    return rows.map((r) => ({ ...r, venue_badge: null }));
+    return rows.map((r) => ({ ...r, venue_badge: null, venue_badge_fallback: true }));
   }
 
   const meta: Record<string, { popularity_score: number; source: "seed" | "host"; featured: boolean; verified: boolean }> = {};
@@ -79,6 +82,6 @@ export async function attachVenueBadges<T extends { venue_id?: string | null; sp
         repeat_host_count: Number(a.repeat_host_count ?? 0),
       });
     }
-    return { ...r, venue_badge };
+    return { ...r, venue_badge, ...(fallback ? { venue_badge_fallback: true } : {}) };
   });
 }

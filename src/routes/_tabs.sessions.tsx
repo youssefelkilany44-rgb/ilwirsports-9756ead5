@@ -42,6 +42,7 @@ import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
 import { HostingBadge } from "@/components/sessions/HostingBadge";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SessionBadgeLegend } from "@/components/sessions/SessionBadgeLegend";
+import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { navLog } from "@/lib/nav-log";
 
@@ -386,6 +387,7 @@ function SessionsPage() {
       if (channel) supabase.removeChannel(channel);
     };
   }, [isMineTab, qc]);
+  useVenueBadgeFallbackHint((data?.pages ?? []).flatMap((p: any) => p?.items ?? []));
   const list = useMemo<any[]>(() => {
     const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
     const filtered = all.filter((s: any) => {
