@@ -51,6 +51,11 @@ if (!runs.length) {
 }
 runs.sort((a, b) => String(a.generatedAt).localeCompare(String(b.generatedAt)));
 
+// Window to the last N runs (most recent). 0 / negative = full history.
+const windowed = LAST_N > 0 ? runs.slice(-LAST_N) : runs;
+const considered = windowed;
+console.log(`# Considering ${considered.length} of ${runs.length} runs (last N = ${LAST_N || "all"})`);
+
 // Aggregate per-step across all runs.
 const agg = {};
 for (const r of runs) {
