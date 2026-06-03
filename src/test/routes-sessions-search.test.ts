@@ -47,12 +47,40 @@ describe("route typing smoke", () => {
     expect(linkProps.to).toBe("/_tabs/profile");
   });
 
-  it("route tree exposes /_tabs/sessions and /_tabs/profile", () => {
+  it("accepts typed search for other validateSearch routes", () => {
+    const links = [
+      { to: "/sessions/map" } as const,
+      { to: "/sessions/mine", search: { highlight: undefined, tab: undefined } } as const,
+      { to: "/login", search: { redirect: "/sessions" } } as const,
+      { to: "/checkout/success" } as const,
+      { to: "/markets" } as const,
+      { to: "/gallery" } as const,
+    ] satisfies ReadonlyArray<LinkProps>;
+    expect(links.length).toBeGreaterThan(0);
+  });
+
+  it("accepts typed navigate for dynamic params", () => {
+    const nav = {
+      to: "/sessions/$sessionId",
+      params: { sessionId: "abc" },
+    } as const satisfies NavigateOptions;
+    expect(nav.params.sessionId).toBe("abc");
+  });
+
+  it("route tree exposes critical route ids", () => {
     const src = readFileSync(
       resolve(__dirname, "..", "routeTree.gen.ts"),
       "utf8",
     );
-    expect(src).toContain("/_tabs/sessions");
-    expect(src).toContain("/_tabs/profile");
+    for (const id of [
+      "/_tabs/sessions",
+      "/_tabs/profile",
+      "/sessions/$sessionId",
+      "/sessions/map",
+      "/sessions/mine",
+      "/login",
+    ]) {
+      expect(src, `missing route id ${id}`).toContain(id);
+    }
   });
 });
