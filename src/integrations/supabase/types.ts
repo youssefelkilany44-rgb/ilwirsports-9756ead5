@@ -5624,25 +5624,34 @@ export type Database = {
       }
       venue_signals_runs: {
         Row: {
+          duration_ms: number | null
           error: string | null
           finished_at: string | null
           id: string
           rows_upserted: number | null
           started_at: string
+          status: string
+          triggered_by: string
         }
         Insert: {
+          duration_ms?: number | null
           error?: string | null
           finished_at?: string | null
           id?: string
           rows_upserted?: number | null
           started_at?: string
+          status?: string
+          triggered_by?: string
         }
         Update: {
+          duration_ms?: number | null
           error?: string | null
           finished_at?: string | null
           id?: string
           rows_upserted?: number | null
           started_at?: string
+          status?: string
+          triggered_by?: string
         }
         Relationships: []
       }
@@ -6285,7 +6294,9 @@ export type Database = {
       }
       record_share_referral: { Args: { _token: string }; Returns: Json }
       redeem_session_invite: { Args: { _token: string }; Returns: string }
-      refresh_venue_signals: { Args: never; Returns: number }
+      refresh_venue_signals:
+        | { Args: never; Returns: number }
+        | { Args: { _triggered_by?: string }; Returns: number }
       report_client_error: {
         Args: {
           _context?: Json
