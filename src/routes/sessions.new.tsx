@@ -3,6 +3,7 @@ import { ALLOWED_SPORTS, SPORT_META, getSportMeta } from "@/lib/allowed-sports";
 import { useApp } from "@/lib/store";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { withAuthFallbackArray } from "@/lib/query-client";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import {
