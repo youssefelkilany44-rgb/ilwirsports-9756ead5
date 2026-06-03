@@ -51,6 +51,7 @@ import {
   type VenueRow,
 } from "@/lib/venues-utils";
 import { sportIconForVenue } from "@/lib/sport-icons";
+import { getSportMeta } from "@/lib/allowed-sports";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
