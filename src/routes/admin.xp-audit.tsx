@@ -164,7 +164,7 @@ function AdminXpAuditPage() {
 
           <Section title="Breakdown by reason">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
-              {Object.entries(audit.data.byReason)
+              {(Object.entries(audit.data.byReason) as [string, { count: number; sum: number }][])
                 .sort((a, b) => b[1].sum - a[1].sum)
                 .map(([reason, v]) => (
                   <div key={reason} className="flex items-center justify-between rounded-md border border-emerald-900/40 bg-black/30 px-3 py-1.5">
@@ -176,6 +176,7 @@ function AdminXpAuditPage() {
                 ))}
             </div>
           </Section>
+
 
           <Section title="Recent events">
             <ul className="divide-y divide-emerald-900/30 text-xs">

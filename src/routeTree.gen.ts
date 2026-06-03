@@ -87,6 +87,7 @@ import { Route as BlogHowToHostYourFirstSportsSessionRouteImport } from './route
 import { Route as BlogBestFutsalCourtsKualaLumpurRouteImport } from './routes/blog.best-futsal-courts-kuala-lumpur'
 import { Route as BlogBadmintonPetalingJayaCourtsRouteImport } from './routes/blog.badminton-petaling-jaya-courts'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AdminXpAuditRouteImport } from './routes/admin.xp-audit'
 import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
@@ -604,6 +605,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminXpAuditRoute = AdminXpAuditRouteImport.update({
+  id: '/xp-audit',
+  path: '/xp-audit',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminSupportRoute = AdminSupportRouteImport.update({
   id: '/support',
@@ -1325,6 +1331,7 @@ export interface FileRoutesByFullPath {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
+  '/admin/xp-audit': typeof AdminXpAuditRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/blog/badminton-petaling-jaya-courts': typeof BlogBadmintonPetalingJayaCourtsRoute
   '/blog/best-futsal-courts-kuala-lumpur': typeof BlogBestFutsalCourtsKualaLumpurRoute
@@ -1521,6 +1528,7 @@ export interface FileRoutesByTo {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
+  '/admin/xp-audit': typeof AdminXpAuditRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/blog/badminton-petaling-jaya-courts': typeof BlogBadmintonPetalingJayaCourtsRoute
   '/blog/best-futsal-courts-kuala-lumpur': typeof BlogBestFutsalCourtsKualaLumpurRoute
@@ -1721,6 +1729,7 @@ export interface FileRoutesById {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
+  '/admin/xp-audit': typeof AdminXpAuditRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/blog/badminton-petaling-jaya-courts': typeof BlogBadmintonPetalingJayaCourtsRoute
   '/blog/best-futsal-courts-kuala-lumpur': typeof BlogBestFutsalCourtsKualaLumpurRoute
@@ -1923,6 +1932,7 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/store'
     | '/admin/support'
+    | '/admin/xp-audit'
     | '/auth/callback'
     | '/blog/badminton-petaling-jaya-courts'
     | '/blog/best-futsal-courts-kuala-lumpur'
@@ -2119,6 +2129,7 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/store'
     | '/admin/support'
+    | '/admin/xp-audit'
     | '/auth/callback'
     | '/blog/badminton-petaling-jaya-courts'
     | '/blog/best-futsal-courts-kuala-lumpur'
@@ -2318,6 +2329,7 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/store'
     | '/admin/support'
+    | '/admin/xp-audit'
     | '/auth/callback'
     | '/blog/badminton-petaling-jaya-courts'
     | '/blog/best-futsal-courts-kuala-lumpur'
@@ -3076,6 +3088,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/auth/callback'
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/xp-audit': {
+      id: '/admin/xp-audit'
+      path: '/xp-audit'
+      fullPath: '/admin/xp-audit'
+      preLoaderRoute: typeof AdminXpAuditRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/support': {
       id: '/admin/support'
@@ -4063,6 +4082,7 @@ interface AdminRouteChildren {
   AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminStoreRoute: typeof AdminStoreRouteWithChildren
   AdminSupportRoute: typeof AdminSupportRoute
+  AdminXpAuditRoute: typeof AdminXpAuditRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminInviteTokenRoute: typeof AdminInviteTokenRoute
 }
@@ -4109,6 +4129,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSponsorsRoute: AdminSponsorsRoute,
   AdminStoreRoute: AdminStoreRouteWithChildren,
   AdminSupportRoute: AdminSupportRoute,
+  AdminXpAuditRoute: AdminXpAuditRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminInviteTokenRoute: AdminInviteTokenRoute,
 }
