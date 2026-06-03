@@ -66,6 +66,33 @@ function NotFoundComponent() {
   );
 }
 
+function extractErrorDetails(error: unknown): { headline: string; detail: string | null } {
+  // TanStack server-fn failures often surface as Error whose message is the raw
+  // Response (renders as "[object Response]") or includes "status: 500". Pull
+  // out the HTTP status when we can, and fall back to a readable summary.
+  const raw = (error as { message?: string } | null)?.message ?? String(error ?? "");
+  const status =
+    (error as { status?: number } | null)?.status ??
+    Number(raw.match(/\b(4\d{2}|5\d{2})\b/)?.[1] ?? NaN);
+  const isResponseShaped =
+    raw.includes("[object Response]") || (error as { name?: string } | null)?.name === "HTTPError";
+
+  if (Number.isFinite(status)) {
+    const reason =
+      status === 401 ? "You're signed out. Please sign in again."
+      : status === 403 ? "You don't have permission to view this."
+      : status === 404 ? "We couldn't find what you were looking for."
+      : status === 429 ? "Too many requests — please slow down and retry."
+      : status >= 500 ? "Our server hit an error. Please try again in a moment."
+      : "Request failed.";
+    return { headline: `Request failed (HTTP ${status})`, detail: reason };
+  }
+  if (isResponseShaped) {
+    return { headline: "Server returned an error", detail: "The server couldn't complete this request. Please try again." };
+  }
+  return { headline: "This page didn't load", detail: raw ? raw.slice(0, 240) : null };
+}
+
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   if (typeof window !== "undefined") {
@@ -77,9 +104,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   }
   const router = useRouter();
   const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
-  const message = isOffline
-    ? "You appear to be offline. Check your connection and try again."
-    : "Something went wrong on our end. You can try again or head back home.";
+  const { headline, detail } = isOffline
+    ? { headline: "No connection", detail: "You appear to be offline. Check your connection and try again." }
+    : extractErrorDetails(error);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -87,15 +114,8 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
         <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full border border-border bg-card text-mist">
           <span aria-hidden className="text-lg">!</span>
         </div>
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          {isOffline ? "No connection" : "This page didn't load"}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">{message}</p>
-        {error?.message && !isOffline && (
-          <p className="mt-3 break-words rounded-md border border-border bg-card px-3 py-2 text-left font-mono text-[11px] text-muted-foreground">
-            {error.message.slice(0, 240)}
-          </p>
-        )}
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">{headline}</h1>
+        {detail && <p className="mt-2 text-sm text-muted-foreground">{detail}</p>}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
@@ -117,6 +137,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
     </div>
   );
 }
+
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
