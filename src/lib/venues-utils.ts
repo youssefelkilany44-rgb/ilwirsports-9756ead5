@@ -71,18 +71,13 @@ export type VenueBadgeKind =
   | "featured"
   | "community"
   | "host"
+  | "verified"
   | null;
 
 /**
- * Phase 5 — Trending decay tuning.
- *
- * `recent_session_count` is computed server-side in `get_venue_activity_counts`
- * over a rolling 7-day window, so "Trending This Week" naturally decays:
- * a venue stops trending the moment its last burst of sessions falls outside
- * the window. The thresholds below are the only knobs we tune client-side.
- *
- * Lowered to 2 (from 3) for early-launch when most venues only see a handful
- * of sessions per week. Raise back to 3+ once the catalogue is busier.
+ * Phase 5 — Trending decay tuning. `recent_session_count` is computed
+ * server-side over a rolling 7-day window so "Trending This Week" decays
+ * naturally. The thresholds below are the only knobs we tune client-side.
  */
 export const VENUE_BADGE_THRESHOLDS = {
   TRENDING_RECENT_SESSIONS: 2,
@@ -96,7 +91,8 @@ export const VENUE_BADGE_THRESHOLDS = {
 
 /**
  * Classify a venue into a single best badge for display on session cards and
- * venue rows. Order is intentional — "Trending this week" beats all-time popularity.
+ * venue rows. Curated `featured` flag wins so editorial picks always read as
+ * "Featured" instead of being masked by transient activity.
  */
 export function classifyVenueBadge(
   v: Pick<VenueRow, "popularity_score" | "source"> &
@@ -104,11 +100,13 @@ export function classifyVenueBadge(
     VenueActivitySignals,
 ): VenueBadgeKind {
   const T = VENUE_BADGE_THRESHOLDS;
+  if (v.featured === true) return "featured";
   if ((v.recent_session_count ?? 0) >= T.TRENDING_RECENT_SESSIONS) return "trending";
   if ((v.favorite_count ?? 0) >= T.COMMUNITY_FAVORITES) return "community";
   if ((v.session_count ?? 0) >= T.POPULAR_SESSIONS || (v.popularity_score ?? 0) >= T.POPULAR_SCORE) return "popular";
-  if (v.featured === true || (v.popularity_score ?? 0) >= T.FEATURED_SCORE || venueActivityScore(v) >= T.FEATURED_ACTIVITY) return "featured";
+  if ((v.popularity_score ?? 0) >= T.FEATURED_SCORE || venueActivityScore(v) >= T.FEATURED_ACTIVITY) return "featured";
   if ((v.repeat_host_count ?? 0) >= T.HOST_REPEAT || v.source === "host") return "host";
+  if (v.verified === true) return "verified";
   return null;
 }
 
@@ -119,6 +117,7 @@ export function venueBadgeLabel(b: VenueBadgeKind): string | null {
     case "featured": return "Featured";
     case "community": return "Community Pick";
     case "host": return "Host Favourite";
+    case "verified": return "Verified";
     default: return null;
   }
 }
