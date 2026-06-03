@@ -612,6 +612,15 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
       toast.error("Could not save");
     },
     onSuccess: (res: any, vars) => {
+      if (res && res.ok === false) {
+        // Server completed the insert but XP award failed (e.g. enum / RLS).
+        toast.error(res.error ?? "XP could not be awarded");
+        setPendingKeys((s) => {
+          const n = new Set(s); n.delete(keyOf(vars.category, vars.title)); return n;
+        });
+        qc.invalidateQueries({ queryKey: ["plan-completions", user?.id] });
+        return;
+      }
       if (res?.milestoneUnlocked) {
         const ws = (completions as any)?.weekStart ?? "";
         try {
@@ -633,6 +642,7 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
       qc.invalidateQueries({ queryKey: ["identity", user?.id] });
       qc.invalidateQueries({ queryKey: ["plan-completions", user?.id] });
     },
+
   });
 
   const plan = data?.plan as any;

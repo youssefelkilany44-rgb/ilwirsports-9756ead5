@@ -385,7 +385,7 @@ export const completeMission = createServerFn({ method: "POST" })
 
     if (!alreadyDone) {
       // Award the mission XP via admin (so RLS-free, idempotent via xp_events).
-      await supabaseAdmin.rpc("award_xp", {
+      const { error: xpErr } = await supabaseAdmin.rpc("award_xp", {
         _user_id: userId,
         _amount: data.xp,
         _reason: "weekly_mission",
@@ -393,6 +393,16 @@ export const completeMission = createServerFn({ method: "POST" })
         _ref_id: undefined,
         _meta: { week_start: ws, category: data.category, title: data.title },
       });
+      if (xpErr) {
+        // Don't silently claim success — the completion row exists but XP write failed.
+        return {
+          ok: false,
+          alreadyDone: false,
+          xpAwarded: 0,
+          milestoneUnlocked: false,
+          error: `XP award failed: ${xpErr.message}`,
+        };
+      }
       xpAwarded = data.xp;
 
       // Check milestone: 6 distinct completions this week
@@ -410,7 +420,7 @@ export const completeMission = createServerFn({ method: "POST" })
           .select("id")
           .maybeSingle();
         if (mile && !mileErr) {
-          await supabaseAdmin.rpc("award_xp", {
+          const { error: mileXpErr } = await supabaseAdmin.rpc("award_xp", {
             _user_id: userId,
             _amount: MILESTONE_XP,
             _reason: "weekly_milestone",
@@ -418,6 +428,16 @@ export const completeMission = createServerFn({ method: "POST" })
             _ref_id: undefined,
             _meta: { week_start: ws },
           });
+          if (mileXpErr) {
+            // Mission XP did land; milestone XP failed. Surface partial state.
+            return {
+              ok: false,
+              alreadyDone: false,
+              xpAwarded,
+              milestoneUnlocked: false,
+              error: `Milestone XP award failed: ${mileXpErr.message}`,
+            };
+          }
           milestoneUnlocked = true;
           xpAwarded += MILESTONE_XP;
         }
@@ -426,6 +446,7 @@ export const completeMission = createServerFn({ method: "POST" })
 
     return { ok: true, alreadyDone, xpAwarded, milestoneUnlocked, error: null };
   });
+
 
 // Read all mission completions for the current week (used by the UI to lock cards).
 export const getPlanCompletions = createServerFn({ method: "GET" })
@@ -488,14 +509,16 @@ export const togglePlanItem = createServerFn({ method: "POST" })
     const dupe = !inserted && (insErr?.code === "23505" || /duplicate key/i.test(insErr?.message ?? ""));
     if (insErr && !dupe) return { ok: false, error: insErr.message };
     if (!dupe) {
-      await supabaseAdmin.rpc("award_xp", {
+      const { error: xpErr } = await supabaseAdmin.rpc("award_xp", {
         _user_id: userId, _amount: xp, _reason: "weekly_mission",
         _ref_type: "weekly_mission", _ref_id: undefined,
         _meta: { week_start: ws, category: data.category, title: data.title },
       });
+      if (xpErr) return { ok: false, error: `XP award failed: ${xpErr.message}` };
     }
     return { ok: true, error: null };
   });
+
 
 // ============== Reminder settings ==============
 
