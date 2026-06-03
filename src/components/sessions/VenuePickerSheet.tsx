@@ -315,7 +315,10 @@ export function VenuePickerSheet({
     () =>
       rankedAll
         .filter(
-          (v) => v.popularity_score >= 80 && !excludedIds.has(v.id) && !nearbyIds.has(v.id),
+          (v) =>
+            (venueActivityScore(v) >= 4 || v.popularity_score >= 80) &&
+            !excludedIds.has(v.id) &&
+            !nearbyIds.has(v.id),
         )
         .slice(0, 4),
     [rankedAll, excludedIds, nearbyIds],
