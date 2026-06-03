@@ -114,8 +114,7 @@ function StorePage() {
               <p className="text-[11px] text-mist">Front · Back · Detail views · Sizes XS–XXL</p>
             </div>
             <Link
-              to="/store/$slug"
-              params={{ slug: hero.slug }}
+              to="/store"
               className="rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-primary-foreground shadow-emerald-soft"
             >
               {hero.currency?.toUpperCase() ?? "USD"} {Math.round(hero.price_cents / 100)}
