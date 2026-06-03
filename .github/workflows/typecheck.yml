@@ -50,5 +50,25 @@ jobs:
             echo "::error::Generated Supabase types differ from src/integrations/supabase/types.ts. Run the type generation checklist in docs/verify-data-access-runbook.md and commit the updated types."
             exit 1
           fi
+      - name: TanStack peer-version alignment
+        run: |
+          if ! node scripts/check-tanstack-alignment.mjs; then
+            echo "::error::@tanstack/react-start and @tanstack/react-router peer versions are misaligned. See script output above for the exact 'bun add' command to run."
+            exit 1
+          fi
       - name: TypeScript typecheck
-        run: npx tsc --noEmit
+        run: |
+          set -o pipefail
+          if ! npx tsc --noEmit 2>&1 | tee /tmp/tsc.log; then
+            echo "::error::tsc --noEmit failed. Common causes: route Link/navigate calls missing required typed search params, stale route ids (e.g. /_tabs/profile), or a TanStack peer-version mismatch. See log above."
+            exit 1
+          fi
+      - name: Route typing smoke tests
+        run: npx vitest run src/test/routes-sessions-search.test.ts
+      - name: Production build (catches bundler/route regressions)
+        run: |
+          set -o pipefail
+          if ! npx vite build 2>&1 | tee /tmp/build.log; then
+            echo "::error::Production build failed. Check for route resolution errors, missing imports, or SSR regressions in the log above."
+            exit 1
+          fi
