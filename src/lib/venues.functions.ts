@@ -145,6 +145,7 @@ const WebSearchInput = z.object({
   lat: z.number().nullish(),
   lng: z.number().nullish(),
   country: z.string().regex(/^[A-Z]{2}$/).nullish(),
+  city: z.string().max(80).nullish(),
   limit: z.number().int().min(1).max(12).optional().default(8),
 });
 
