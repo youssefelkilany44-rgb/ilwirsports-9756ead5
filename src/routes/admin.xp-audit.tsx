@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Activity, RefreshCw, Search, Wrench, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Activity, RefreshCw, Search, Wrench, AlertTriangle, CheckCircle2, Download } from "lucide-react";
 import { backfillMissionXp, getUserXpAudit } from "@/lib/admin/xp-audit.functions";
 
 export const Route = createFileRoute("/admin/xp-audit")({
