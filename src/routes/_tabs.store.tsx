@@ -42,6 +42,7 @@ function toCardProduct(p: ProductRow) {
 
 export function StorePage() {
   const list = useServerFn(listProducts);
+  const startedAt = useRef<number>(Date.now());
   const {
     data: products = [],
     isLoading,
@@ -51,12 +52,70 @@ export function StorePage() {
     isFetching,
   } = useQuery({
     queryKey: ["store", "products", { sort: "new" }],
-    queryFn: () => list({ data: { sort: "new", limit: 40 } }) as Promise<ProductRow[]>,
+    queryFn: async () => {
+      startedAt.current = Date.now();
+      track("store_list_products_started", { sort: "new", limit: 40 });
+      return list({ data: { sort: "new", limit: 40 } }) as Promise<ProductRow[]>;
+    },
     staleTime: 60_000,
     retry: 1,
   });
 
+  // Telemetry: success / empty / error
+  useEffect(() => {
+    if (isLoading || isFetching) return;
+    const duration_ms = Date.now() - startedAt.current;
+    if (isError) {
+      track("store_list_products_error", {
+        duration_ms,
+        message: (error as Error)?.message ?? "unknown",
+      });
+    } else if (products.length === 0) {
+      track("store_list_products_empty", { duration_ms });
+    } else {
+      track("store_list_products_loaded", { duration_ms, count: products.length });
+    }
+  }, [isLoading, isFetching, isError, error, products.length]);
+
+  // Pull-to-refresh (touch). Triggers refetch when the user drags down past
+  // the threshold while scrolled to the top.
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const startY = useRef<number | null>(null);
+  const [pullPx, setPullPx] = useState(0);
+  const PULL_THRESHOLD = 64;
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onStart = (e: TouchEvent) => {
+      if (window.scrollY > 0) { startY.current = null; return; }
+      startY.current = e.touches[0]?.clientY ?? null;
+    };
+    const onMove = (e: TouchEvent) => {
+      if (startY.current == null) return;
+      const dy = (e.touches[0]?.clientY ?? 0) - startY.current;
+      if (dy > 0) setPullPx(Math.min(dy, 96));
+    };
+    const onEnd = () => {
+      if (pullPx >= PULL_THRESHOLD && !isFetching) {
+        track("store_pull_to_refresh", { distance_px: pullPx });
+        refetch();
+      }
+      startY.current = null;
+      setPullPx(0);
+    };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: true });
+    el.addEventListener("touchend", onEnd);
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+    };
+  }, [pullPx, isFetching, refetch]);
+
   const hero = products[0];
+
+
 
   return (
     <div className="pb-24">
