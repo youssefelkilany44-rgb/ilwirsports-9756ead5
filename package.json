@@ -158,14 +158,6 @@
       "entities": "4.5.0"
     }
   },
-  "overrides": {
-    "@tanstack/start-server-core": "1.168.4",
-    "@tanstack/start-client-core": "1.168.2",
-    "@tanstack/router-core": "1.168.18"
-  },
-  "resolutions": {
-    "@tanstack/start-server-core": "1.168.4",
-    "@tanstack/start-client-core": "1.168.2",
-    "@tanstack/router-core": "1.168.18"
-  }
+  "overrides": {},
+  "resolutions": {}
 }
