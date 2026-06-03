@@ -162,17 +162,22 @@ test.describe("authenticated seven-tab smoke", () => {
       contentType: "application/json",
     });
 
-    // Dedicated assertion: analytics_events failures must never block UI
-    // rendering or navigation — every tab rendered inside the render budget
-    // even when analytics writes failed mid-transition.
+    // Dedicated assertion: analytics_events failures are counted and confirmed
+    // non-blocking. We also enforce a strict per-tab navigation/render budget
+    // (5s) that is tighter than the safety budget above — if analytics ever
+    // started gating navigation, this would trip first.
+    const NAV_BUDGET_MS = 5_000;
+    const analyticsTotal = backendErrors.filter((e) => e.isAnalytics).length;
+    console.log(`analytics_events failures (non-blocking, counted): ${analyticsTotal}`);
     for (const tab of TAB_STOPS) {
-      const analyticsDuring =
-        backendErrors.filter((e) => e.isAnalytics && e.tab === tab.label).length;
+      const analyticsDuring = backendErrors.filter(
+        (e) => e.isAnalytics && e.tab === tab.label,
+      ).length;
       const ms = tabRenderMs[tab.label] ?? 0;
       expect(
         ms,
-        `analytics_events must not block ${tab.label} render/navigation (analytics failures on tab: ${analyticsDuring}, render ms: ${ms})`,
-      ).toBeLessThan(15_000);
+        `analytics_events must not delay ${tab.label} render/navigation beyond ${NAV_BUDGET_MS}ms (analytics failures on tab: ${analyticsDuring}, render ms: ${ms})`,
+      ).toBeLessThan(NAV_BUDGET_MS);
     }
 
     const blocking = backendErrors.filter((e) => !e.isAnalytics);
