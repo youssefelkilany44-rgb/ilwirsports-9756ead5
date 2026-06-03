@@ -12,6 +12,8 @@ const navigateMock = vi.fn();
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigateMock,
+  useRouter: () => ({ navigate: navigateMock, invalidate: vi.fn() }),
+  Link: ({ children, ...rest }: any) => React.createElement("a", rest, children),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
