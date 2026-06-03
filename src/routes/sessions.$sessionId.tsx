@@ -757,7 +757,12 @@ function SessionDetailPageInner() {
               {formatSessionRangeLong(s.start_at, s.end_at ?? null)}
             </Row>
             <Row icon={<MapPin className="h-4 w-4 text-emerald-core" />}>
-              {s.venue_name ?? s.venue_address ?? "Venue TBD"}
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <span>{s.venue_name ?? s.venue_address ?? "Venue TBD"}</span>
+                {(s as any).venue_badge && (
+                  <VenueBadgeChip kind={(s as any).venue_badge} />
+                )}
+              </span>
             </Row>
             <Row icon={<Users className="h-4 w-4 text-emerald-core" />}>
               {joinedCount} / {s.capacity} joined
