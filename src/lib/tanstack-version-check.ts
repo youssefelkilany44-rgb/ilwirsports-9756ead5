@@ -12,13 +12,21 @@ import startClientCorePkg from "@tanstack/start-client-core/package.json";
 import reactRouterPkg from "@tanstack/react-router/package.json";
 import reactStartPkg from "@tanstack/react-start/package.json";
 
-const versions: Record<string, string> = {
+export const tanstackVersions: Record<string, string> = {
   "@tanstack/router-core": routerCorePkg.version,
   "@tanstack/start-server-core": startServerCorePkg.version,
   "@tanstack/start-client-core": startClientCorePkg.version,
   "@tanstack/react-router": reactRouterPkg.version,
   "@tanstack/react-start": reactStartPkg.version,
 };
+const versions = tanstackVersions;
+
+export function getTanstackMinorMismatch(): string[] | null {
+  const minors = new Set(
+    Object.values(versions).map(minor).filter((m): m is string => !!m),
+  );
+  return minors.size > 1 ? Array.from(minors) : null;
+}
 
 function minor(v: string): string | null {
   const m = v.match(/^(\d+)\.(\d+)\./);

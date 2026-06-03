@@ -167,6 +167,7 @@ import { Route as ApiPublicSeoCoverageRouteImport } from './routes/api/public/se
 import { Route as ApiPublicPushTrackRouteImport } from './routes/api.public.push-track'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api.public.push-dispatch'
 import { Route as ApiPublicFirebaseConfigRouteImport } from './routes/api.public.firebase-config'
+import { Route as ApiPublicDebugRuntimeRouteImport } from './routes/api/public/debug-runtime'
 import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.versions'
 import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
 import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
@@ -1017,6 +1018,11 @@ const ApiPublicFirebaseConfigRoute = ApiPublicFirebaseConfigRouteImport.update({
   path: '/api/public/firebase-config',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicDebugRuntimeRoute = ApiPublicDebugRuntimeRouteImport.update({
+  id: '/api/public/debug-runtime',
+  path: '/api/public/debug-runtime',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminStoreVersionsRoute = AdminStoreVersionsRouteImport.update({
   id: '/versions',
   path: '/versions',
@@ -1388,6 +1394,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
@@ -1585,6 +1592,7 @@ export interface FileRoutesByTo {
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
@@ -1787,6 +1795,7 @@ export interface FileRoutesById {
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
@@ -1989,6 +1998,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
@@ -2186,6 +2196,7 @@ export interface FileRouteTypes {
     | '/admin/store/homepage'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
@@ -2387,6 +2398,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/versions'
+    | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
@@ -2504,6 +2516,7 @@ export interface RootRouteChildren {
   UHandleRoute: typeof UHandleRoute
   VerifyTierRoute: typeof VerifyTierRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
+  ApiPublicDebugRuntimeRoute: typeof ApiPublicDebugRuntimeRoute
   ApiPublicFirebaseConfigRoute: typeof ApiPublicFirebaseConfigRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
   ApiPublicPushTrackRoute: typeof ApiPublicPushTrackRoute
@@ -3649,6 +3662,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicFirebaseConfigRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/debug-runtime': {
+      id: '/api/public/debug-runtime'
+      path: '/api/public/debug-runtime'
+      fullPath: '/api/public/debug-runtime'
+      preLoaderRoute: typeof ApiPublicDebugRuntimeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/store/versions': {
       id: '/admin/store/versions'
       path: '/versions'
@@ -4363,6 +4383,7 @@ const rootRouteChildren: RootRouteChildren = {
   UHandleRoute: UHandleRoute,
   VerifyTierRoute: VerifyTierRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
+  ApiPublicDebugRuntimeRoute: ApiPublicDebugRuntimeRoute,
   ApiPublicFirebaseConfigRoute: ApiPublicFirebaseConfigRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
   ApiPublicPushTrackRoute: ApiPublicPushTrackRoute,
@@ -4405,3 +4426,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
