@@ -10,6 +10,8 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { levelFromXp } from "@/lib/xp-utils";
+
 
 export type StatKey = "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM";
 
