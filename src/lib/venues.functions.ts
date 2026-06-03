@@ -161,8 +161,46 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
         return bc - ac;
       });
     }
+    const top = ranked.slice(0, data.limit);
+
+    // Enrich with venue_signals (rollup table; refreshed by pg_cron hourly).
+    // Used as a soft re-rank: featured first, then trending_score desc, then
+    // the existing rank. Failures are non-fatal — discovery still returns rows.
+    let signalsById: Record<string, { trending_score: number; popular_score: number; favorites_count: number; sessions_count: number }> = {};
+    try {
+      if (top.length > 0) {
+        const ids = top.map((v) => v.id);
+        const { data: sigRows } = await supabase
+          .from("venue_signals")
+          .select("venue_id,trending_score,popular_score,favorites_count,sessions_count")
+          .in("venue_id", ids);
+        for (const r of (sigRows ?? []) as any[]) {
+          signalsById[r.venue_id] = {
+            trending_score: Number(r.trending_score ?? 0),
+            popular_score: Number(r.popular_score ?? 0),
+            favorites_count: r.favorites_count ?? 0,
+            sessions_count: r.sessions_count ?? 0,
+          };
+        }
+      }
+    } catch (e) {
+      console.warn("[searchVenuesFn] venue_signals enrich failed", e);
+    }
+
+    const indexOrder = new Map(top.map((v, i) => [v.id, i] as const));
+    const reranked = [...top].sort((a, b) => {
+      const af = a.featured ? 1 : 0;
+      const bf = b.featured ? 1 : 0;
+      if (af !== bf) return bf - af;
+      const at = signalsById[a.id]?.trending_score ?? 0;
+      const bt = signalsById[b.id]?.trending_score ?? 0;
+      if (at !== bt) return bt - at;
+      return (indexOrder.get(a.id) ?? 0) - (indexOrder.get(b.id) ?? 0);
+    });
+
     return {
-      venues: ranked.slice(0, data.limit),
+      venues: reranked,
+      signals: signalsById,
       meta: {
         regionFallback,
         fallbackScope,
@@ -171,6 +209,7 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
         sportId: data.sportId ?? null,
         primaryCount,
         fallbackCount,
+        signalsCount: Object.keys(signalsById).length,
       },
     };
   });
