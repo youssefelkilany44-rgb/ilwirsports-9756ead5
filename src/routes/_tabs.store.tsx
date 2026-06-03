@@ -178,8 +178,3 @@ function StorePage() {
     </div>
   );
 }
-
-      <SponsorDock />
-    </div>
-  );
-}
