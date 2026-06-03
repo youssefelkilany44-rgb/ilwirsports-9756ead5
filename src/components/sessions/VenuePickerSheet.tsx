@@ -927,7 +927,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {idleMode && nearby.length > 0 && (
+              {idleMode && nearby.length > 0 && category === "all" && (
                 <Section
                   title={`Nearby${sportLabel ? ` ${sportLabel}` : ""}`}
                   accentIcon={<MapPin className="h-3 w-3 text-emerald-core" />}
