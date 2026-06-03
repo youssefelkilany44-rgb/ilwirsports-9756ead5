@@ -249,22 +249,43 @@ jobs:
 
       - name: Generate + validate trend.json (single-run baseline)
         if: always()
+        id: trend
         env:
           SEVEN_TABS_TREND_LAST_N: ${{ vars.SEVEN_TABS_TREND_LAST_N || '20' }}
         run: |
           set +e
-          [ -f test-results/seven-tabs/retry-stats.json ] || { echo "no retry-stats.json — skipping trend"; exit 0; }
+          [ -f test-results/seven-tabs/retry-stats.json ] || { echo "no retry-stats.json — skipping trend"; echo "regressions=0" >> "$GITHUB_OUTPUT"; echo "has_regressions=false" >> "$GITHUB_OUTPUT"; exit 0; }
           mkdir -p .trend/${{ github.run_id }}
           cp test-results/seven-tabs/retry-stats.json .trend/${{ github.run_id }}/retry-stats.json
           node scripts/seven-tabs-retry-trend.mjs .trend --out .trend/trend.json || true
           node scripts/validate-trend-json.mjs .trend/trend.json
+          # Surface regression count as a job output (consumable by badges, gates, etc.)
+          count=$(node -e "console.log((require('./.trend/trend.json').regressions||[]).length)")
+          echo "regressions=$count" >> "$GITHUB_OUTPUT"
+          if [ "$count" -gt 0 ]; then
+            echo "has_regressions=true" >> "$GITHUB_OUTPUT"
+            color=red; label="$count regression(s)"
+          else
+            echo "has_regressions=false" >> "$GITHUB_OUTPUT"
+            color=brightgreen; label="no regressions"
+          fi
+          # Shields.io endpoint JSON — publish this artifact and reference it from a badge.
+          mkdir -p .trend/badge
+          printf '{"schemaVersion":1,"label":"trend","message":"%s","color":"%s"}\n' "$label" "$color" \
+            > .trend/badge/trend-badge.json
+          # Render the markdown trend report straight into the job summary.
+          node scripts/seven-tabs-trend-report.mjs .trend/trend.json --out .trend/trend-report.md || true
+          [ -f .trend/trend-report.md ] && cat .trend/trend-report.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload trend.json (cross-run trend artifact)
         if: always()
         uses: actions/upload-artifact@v5
         with:
           name: seven-tabs-trend
-          path: .trend/trend.json
+          path: |
+            .trend/trend.json
+            .trend/trend-report.md
+            .trend/badge/trend-badge.json
           if-no-files-found: ignore
           retention-days: 90
 
