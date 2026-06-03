@@ -51,9 +51,12 @@ import {
   clearRecentQueries,
   rankVenues,
   venueActivityScore,
+  classifyVenueBadge,
   type RecentVenue,
   type VenueRow,
 } from "@/lib/venues-utils";
+import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
+import { BadgeCheck, Users, Activity } from "lucide-react";
 import { sportIconForVenue } from "@/lib/sport-icons";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
