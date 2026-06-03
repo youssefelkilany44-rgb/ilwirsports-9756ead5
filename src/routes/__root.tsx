@@ -16,6 +16,7 @@ import { useTabSwitchTti } from "@/lib/perf";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { AnalyticsDebugOverlay } from "@/components/AnalyticsDebugOverlay";
 import { PerfLoggerOverlay } from "@/components/PerfLoggerOverlay";
+import { BackendErrorsOverlay } from "@/components/BackendErrorsOverlay";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { IntroSplash } from "@/components/intro/IntroSplash";
 import { FeatureFlagsProvider } from "@/lib/feature-flags";
