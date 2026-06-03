@@ -1024,7 +1024,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {recentsForSport.length === 0 && nearby.length === 0 && featured.length === 0 && popular.length === 0 && hostFavorites.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
+              {recentsForSport.length === 0 && nearby.length === 0 && trending.length === 0 && communityFavorites.length === 0 && featured.length === 0 && popular.length === 0 && hostFavorites.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
               <EmptyState
                   icon={<MapPin className="h-5 w-5 text-emerald-core" />}
                   title={debouncedQ.length >= 2 ? "Nothing found yet" : (geo ? "Looking for venues near you…" : "Type to search globally")}
