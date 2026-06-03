@@ -230,10 +230,4 @@ jobs:
               node -e "const j=require('./test-results/seven-tabs/backend-errors.json');console.log(JSON.stringify({summary:j.summary,retries:j.retries}, null, 2));" 2>/dev/null || cat test-results/seven-tabs/backend-errors.json
               echo '```'
             fi
-            if [ -f test-results/seven-tabs/backend-errors.json ]; then
-              echo "### backend-errors.json summary"
-              echo '```json'
-              node -e "const j=require('./test-results/seven-tabs/backend-errors.json');console.log(JSON.stringify({summary:j.summary,retries:j.retries}, null, 2));" 2>/dev/null || cat test-results/seven-tabs/backend-errors.json
-              echo '```'
-            fi
           } >> "$GITHUB_STEP_SUMMARY"
