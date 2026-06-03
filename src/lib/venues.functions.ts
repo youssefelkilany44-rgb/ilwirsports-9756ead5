@@ -1126,3 +1126,31 @@ export const previewVenueRerankFn = createServerFn({ method: "POST" })
   });
 
 
+/* ───── Admin: list notification delivery log (email/webhook alerts) ───── */
+
+const AlertsListInput = z.object({
+  limit: z.number().int().min(1).max(200).optional().default(50),
+  alertType: z.string().max(64).optional().default("venue_signals_failure"),
+});
+
+export const listVenueSignalsAlertsFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => AlertsListInput.parse(d ?? {}))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { data: rows, error } = await supabase
+      .from("admin_email_alerts")
+      .select("id,alert_type,severity,message,failure_count,window_minutes,sample,acknowledged_at,acknowledged_by,created_at")
+      .eq("alert_type", data.alertType)
+      .order("created_at", { ascending: false })
+      .limit(data.limit);
+    if (error) {
+      console.error("[listVenueSignalsAlertsFn]", error);
+      throw new Error("Could not load alerts");
+    }
+    return { alerts: rows ?? [] };
+  });
+
+
+
