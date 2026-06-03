@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Flame, Heart, Pin, Star, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { venueBadgeLabel, type VenueBadgeKind } from "@/lib/venues-utils";
