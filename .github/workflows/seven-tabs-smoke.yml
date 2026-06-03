@@ -222,8 +222,10 @@ jobs:
 
       - name: Publish workflow summary (report link + backend-errors summary)
         if: always()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          run_url="$RUN_URL"
           report_link="$run_url#artifacts"
           {
             echo "## Seven-tabs smoke"
