@@ -292,21 +292,31 @@ export function StorePage() {
           aria-live="assertive"
           aria-atomic="true"
           data-testid="store-error"
+          data-exhausted={retriesExhausted ? "true" : "false"}
           className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist"
         >
-          <p className="font-semibold text-pearl">Couldn't load the store</p>
-          <p className="mt-1 text-xs">{(error as Error)?.message ?? "Please try again."}</p>
+          <p className="font-semibold text-pearl">
+            {retriesExhausted ? "We couldn't reach the store" : "Couldn't load the store"}
+          </p>
+          <p className="mt-1 text-xs">
+            {retriesExhausted
+              ? "We tried a few times without luck. Please check your connection and try again in a moment."
+              : (error as Error)?.message ?? "Please try again."}
+          </p>
           <button
             type="button"
-            onClick={() => { track("store_retry_clicked", { from: "error" }); refetch(); }}
-            disabled={isFetching}
-            aria-label="Retry loading store products"
+            onClick={() => { track("store_retry_clicked", { from: "error", retries_exhausted: retriesExhausted }); refetch(); }}
+            disabled={isFetching || retriesExhausted}
+            aria-label={retriesExhausted ? "Retry unavailable, please try again later" : "Retry loading store products"}
             aria-busy={isFetching}
-            className="mt-3 min-h-11 rounded-full bg-pearl px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx disabled:opacity-60"
+            aria-disabled={retriesExhausted}
+            data-testid="store-error-retry"
+            className="mt-3 min-h-11 rounded-full bg-pearl px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            {isFetching ? "Retrying…" : "Retry"}
+            {isFetching ? "Retrying…" : retriesExhausted ? "Try again later" : "Retry"}
           </button>
         </div>
+
       ) : isLoading ? (
         <div
           data-testid="store-loading"
