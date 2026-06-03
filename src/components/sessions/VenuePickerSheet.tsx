@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   CheckCircle2,
+  Crown,
   ExternalLink,
   Flame,
   Globe,
@@ -16,6 +17,7 @@ import {
   Search,
   Sparkles,
   Star,
+  Trophy,
   Upload,
   Wand2,
   X,
@@ -115,6 +117,8 @@ export function VenuePickerSheet({
   const [recentQueries, setRecentQueries] = useState<string[]>([]);
   const [showManual, setShowManual] = useState(false);
   const [pinMode, setPinMode] = useState(false);
+  type DiscoveryCategory = "all" | "featured" | "trending" | "popular" | "community" | "host";
+  const [category, setCategory] = useState<DiscoveryCategory>("all");
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -794,6 +798,39 @@ export function VenuePickerSheet({
             )}
           </label>
 
+          {/* Discovery category chips — global, work for every country */}
+          {sportId && q.length === 0 && (
+            <div className="mt-3 -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {([
+                { id: "all", label: "All", icon: <Globe className="h-3 w-3" /> },
+                { id: "featured", label: "Featured", icon: <Star className="h-3 w-3 text-amber-300" /> },
+                { id: "trending", label: "Trending", icon: <Flame className="h-3 w-3 text-orange-400" /> },
+                { id: "popular", label: "Popular", icon: <Trophy className="h-3 w-3 text-amber-300" /> },
+                { id: "community", label: "Community Favourite", icon: <Heart className="h-3 w-3 text-rose-400" /> },
+                { id: "host", label: "Host Favourite", icon: <Crown className="h-3 w-3 text-amber-300" /> },
+              ] as { id: DiscoveryCategory; label: string; icon: ReactNode }[]).map((c) => {
+                const active = category === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    onClick={() => setCategory(c.id)}
+                    className={cn(
+                      "shrink-0 inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition",
+                      active
+                        ? "border-emerald-core/60 bg-emerald-core/[0.14] text-emerald-glow"
+                        : "border-white/10 bg-white/[0.03] text-muted-foreground hover:text-foreground hover:bg-white/[0.06]",
+                    )}
+                    aria-pressed={active}
+                  >
+                    {c.icon}
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+
           {/* Recent search queries — premium chip rail */}
           {sportId && q.length === 0 && recentQueries.length > 0 && (
             <div className="mt-3 -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -890,7 +927,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {idleMode && nearby.length > 0 && (
+              {idleMode && nearby.length > 0 && category === "all" && (
                 <Section
                   title={`Nearby${sportLabel ? ` ${sportLabel}` : ""}`}
                   accentIcon={<MapPin className="h-3 w-3 text-emerald-core" />}
@@ -908,7 +945,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {trending.length > 0 && (
+              {trending.length > 0 && (category === "all" || category === "trending") && (
                 <Section
                   title="Trending this week"
                   accentIcon={<Flame className="h-3 w-3 text-orange-400" />}
@@ -926,7 +963,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {communityFavorites.length > 0 && (
+              {communityFavorites.length > 0 && (category === "all" || category === "community") && (
                 <Section
                   title="Community favourites"
                   accentIcon={<Heart className="h-3 w-3 text-rose-400" />}
@@ -944,7 +981,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {featured.length > 0 && (
+              {featured.length > 0 && (category === "all" || category === "featured") && (
                 <Section
                   title="Featured"
                   accentIcon={<Star className="h-3 w-3 text-amber-300" />}
@@ -962,7 +999,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {popular.length > 0 && (() => {
+              {popular.length > 0 && (category === "all" || category === "popular") && (() => {
                 const bucket = geo
                   ? pickProgressiveRadius(popular, 15, 1)
                   : { radiusKm: 15, expanded: false, rows: popular };
@@ -991,7 +1028,7 @@ export function VenuePickerSheet({
                 );
               })()}
 
-              {hostFavorites.length > 0 && (
+              {hostFavorites.length > 0 && (category === "all" || category === "host") && (
                 <Section
                   title="Host favourites"
                   accentIcon={<Pin className="h-3 w-3 text-amber-300" />}
@@ -1009,7 +1046,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {all.length > 0 && (
+              {all.length > 0 && category === "all" && (
                 <Section title="All venues">
                   {all.map((v) => (
                     <VenueRowItem
