@@ -205,6 +205,8 @@ export function StorePage() {
       {isError ? (
         <div
           role="alert"
+          aria-live="assertive"
+          aria-atomic="true"
           data-testid="store-error"
           className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist"
         >
@@ -212,28 +214,57 @@ export function StorePage() {
           <p className="mt-1 text-xs">{(error as Error)?.message ?? "Please try again."}</p>
           <button
             type="button"
-            onClick={() => refetch()}
+            onClick={() => { track("store_retry_clicked", { from: "error" }); refetch(); }}
             disabled={isFetching}
-            className="mt-3 rounded-full bg-pearl px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx disabled:opacity-60"
+            aria-label="Retry loading store products"
+            aria-busy={isFetching}
+            className="mt-3 min-h-11 rounded-full bg-pearl px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx disabled:opacity-60"
           >
             {isFetching ? "Retrying…" : "Retry"}
           </button>
         </div>
       ) : isLoading ? (
-        <div data-testid="store-loading" className="mt-3 grid grid-cols-2 gap-3 px-5">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-48 rounded-2xl border border-border bg-card/60" />
-          ))}
+        <div
+          data-testid="store-loading"
+          role="status"
+          aria-live="polite"
+          aria-label="Loading store products"
+          className="mt-3 px-5"
+        >
+          {/* Hero-shaped placeholder matches the eventual hero card to avoid CLS */}
+          <div className="overflow-hidden rounded-3xl border border-border bg-card/60">
+            <div className="h-56 w-full bg-graphite/60" />
+            <div className="flex items-center gap-3 p-5">
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-2/3 rounded bg-graphite/60" />
+                <div className="h-3 w-1/2 rounded bg-graphite/40" />
+              </div>
+              <div className="h-8 w-20 rounded-full bg-graphite/60" />
+            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="aspect-[4/5] rounded-2xl border border-border bg-card/60" />
+            ))}
+          </div>
+          <span className="sr-only">Loading…</span>
         </div>
       ) : products.length === 0 ? (
-        <div data-testid="store-empty" className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist">
+        <div
+          data-testid="store-empty"
+          role="status"
+          aria-live="polite"
+          className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist"
+        >
           <p className="font-semibold text-pearl">No products yet</p>
           <p className="mt-1 text-xs">Check back soon — new drops land weekly.</p>
           <button
             type="button"
-            onClick={() => refetch()}
+            onClick={() => { track("store_retry_clicked", { from: "empty" }); refetch(); }}
             disabled={isFetching}
-            className="mt-3 rounded-full border border-border bg-transparent px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-pearl disabled:opacity-60"
+            aria-label="Refresh store products"
+            aria-busy={isFetching}
+            className="mt-3 min-h-11 rounded-full border border-border bg-transparent px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-pearl disabled:opacity-60"
           >
             {isFetching ? "Refreshing…" : "Refresh"}
           </button>
