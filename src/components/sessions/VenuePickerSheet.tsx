@@ -781,10 +781,10 @@ export function VenuePickerSheet({
               )}
 
               {recentsForSport.length === 0 && popular.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
-                <EmptyState
+              <EmptyState
                   icon={<MapPin className="h-5 w-5 text-emerald-core" />}
-                  title={debouncedQ.length >= 2 ? "Nothing found yet" : "Start typing to search globally"}
-                  hint={debouncedQ.length >= 2 ? "Tap the pin below to use your search as a custom location." : "Type a venue, street, mall, park or area — we search across the whole world."}
+                  title={debouncedQ.length >= 2 ? "Nothing found yet" : (geo ? "Looking for venues near you…" : "Type to search globally")}
+                  hint={debouncedQ.length >= 2 ? "Tap the pin below to use your search as a custom location." : (geo ? "We're pulling nearby spots — or type a venue, mall, park or area." : "Type a venue, street, mall, park or area — we search across the whole world.")}
                 />
               )}
             </>
@@ -795,9 +795,10 @@ export function VenuePickerSheet({
             <div className="mt-4">
               <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
                 <Globe className="h-3 w-3 text-sky-300" />
-                From the world
+                {isNearbyMode ? `Nearby ${sportLabel ?? "venues"}` : "From the world"}
                 {webLoading && <Loader2 className="h-3 w-3 animate-spin ml-1" />}
               </div>
+
               {webLoading && webResults.length === 0 ? (
                 <div className="space-y-1.5 px-1">
                   {Array.from({ length: 3 }).map((_, i) => (
