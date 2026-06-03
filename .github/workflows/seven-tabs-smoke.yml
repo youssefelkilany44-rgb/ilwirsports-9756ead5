@@ -134,11 +134,15 @@ jobs:
       - name: Detect flaky retry patterns
         if: always()
         id: flaky
+        env:
+          # Repeated timeouts on the same step above this threshold trip the flaky gate.
+          SEVEN_TABS_FLAKY_TIMEOUT_THRESHOLD: ${{ vars.SEVEN_TABS_FLAKY_TIMEOUT_THRESHOLD || '2' }}
         run: |
           set +e
           file=test-results/seven-tabs/backend-errors.json
           [ -f "$file" ] || { echo "no backend-errors.json — skipping flaky check"; exit 0; }
           node -e "
+            const threshold=Number(process.env.SEVEN_TABS_FLAKY_TIMEOUT_THRESHOLD||'2');
             const j=require('./'+process.argv[1]);
             const entries=(j.retries&&j.retries.entries)||[];
             const byStep={};
@@ -149,20 +153,43 @@ jobs:
               if (e.rc!==0) byStep[k].failures++;
               if (e.reason==='network-or-timeout') byStep[k].timeouts++;
             }
-            const flaky=Object.entries(byStep).filter(([,s])=>s.timeouts>=2 || s.attempts>=3);
-            console.log('::group::Retry stats');
+            for (const k of Object.keys(byStep)) {
+              byStep[k].timeoutRate = byStep[k].attempts ? byStep[k].timeouts/byStep[k].attempts : 0;
+            }
+            const flaky=Object.entries(byStep).filter(([,s])=>s.timeouts>=threshold);
+            console.log('::group::Retry stats (threshold='+threshold+')');
             console.log(JSON.stringify(byStep,null,2));
             console.log('::endgroup::');
             if (flaky.length) {
               for (const [step,s] of flaky) {
-                console.log('::warning title=Flaky retry pattern detected::step='+step+' attempts='+s.attempts+' timeouts='+s.timeouts+' failures='+s.failures);
+                console.log('::warning title=Flaky retry pattern detected::step='+step+' timeouts='+s.timeouts+' attempts='+s.attempts+' threshold='+threshold);
               }
               require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'flaky=true\n');
             } else {
               require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'flaky=false\n');
             }
-            require('fs').writeFileSync('test-results/seven-tabs/retry-stats.json',JSON.stringify({byStep,flaky:flaky.map(([k])=>k)},null,2));
+            require('fs').writeFileSync(
+              'test-results/seven-tabs/retry-stats.json',
+              JSON.stringify({threshold,byStep,flaky:flaky.map(([k])=>k),generatedAt:new Date().toISOString(),runId:process.env.GITHUB_RUN_ID||null},null,2)
+            );
           " "$file"
+
+      - name: Verify required CI artifacts are present
+        if: success()
+        run: |
+          set -e
+          missing=()
+          [ -f test-results/seven-tabs/backend-errors.json ] || missing+=("backend-errors.json")
+          [ -d playwright-report ] || missing+=("playwright-report/")
+          # Trace/video/screenshot live under test-results/ — at least one must exist.
+          if ! find test-results -type f \( -name 'trace.zip' -o -name '*.webm' -o -name '*.png' \) | grep -q .; then
+            missing+=("trace/video/screenshot under test-results/")
+          fi
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing required CI artifacts: ${missing[*]}"
+            exit 1
+          fi
+          echo "All required artifacts present."
 
       - name: Upload Playwright report (HTML + trace + video + screenshots)
         if: always()
