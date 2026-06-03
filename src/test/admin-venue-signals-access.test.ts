@@ -49,15 +49,18 @@ function buildSupabaseStub() {
 beforeEach(() => {
   hasRoleMock.mockReset();
   fromMock.mockReset();
-  fromMock.mockImplementation(() => ({
-    select: () => ({
-      order: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }),
-      eq: () => ({
-        order: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }),
-      }),
-    }),
-  }));
+  fromMock.mockImplementation(() => {
+    const q: any = {
+      select: () => q,
+      order: () => q,
+      eq: () => q,
+      limit: () => q,
+      then: (resolve: any) => resolve({ data: [], error: null }),
+    };
+    return q;
+  });
 });
+
 
 describe("admin venue-signals access control", () => {
   it("non-admin is blocked from refreshVenueSignalsFn", async () => {
