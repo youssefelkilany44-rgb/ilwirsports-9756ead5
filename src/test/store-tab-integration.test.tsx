@@ -69,8 +69,19 @@ const sample = [
   },
 ];
 
-beforeEach(() => { listProductsMock.mockReset(); });
+beforeEach(() => { listProductsMock.mockReset(); trackMock.mockReset(); });
 afterEach(() => cleanup());
+
+const VIEWPORTS = [
+  { name: "mobile", width: 375, height: 812 },
+  { name: "tablet", width: 768, height: 1024 },
+  { name: "desktop", width: 1440, height: 900 },
+];
+function setViewport(w: number, h: number) {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: w });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: h });
+  window.dispatchEvent(new Event("resize"));
+}
 
 describe("Store tab integration", () => {
   it("renders products from listProducts and uses the first as hero", async () => {
