@@ -32,6 +32,7 @@ import {
   listMyVenuesFn,
   listFavoriteVenuesFn,
   toggleFavoriteVenueFn,
+  getVenueActivityCountsFn,
   type WebVenueResult,
   type AiVenueSuggestion,
 } from "@/lib/venues.functions";
