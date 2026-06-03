@@ -106,7 +106,8 @@ export function StorePage() {
       retryCountRef.current = failureCount;
       return failureCount < STORE_MAX_RETRIES;
     },
-    retryDelay: storeRetryDelay,
+    retryDelay: (attempt) =>
+      import.meta.env.MODE === "test" ? 1 : storeRetryDelay(attempt),
   });
 
   // Telemetry: success / empty / error
