@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import type { FeatureFlag, FeatureKey } from "@/lib/feature-flags";
 import { generateLockedMotivation } from "@/lib/locked-motivation.functions";
+import { useAuth } from "@/lib/auth";
 import { useEtaToastPrefs } from "@/lib/eta-toast-prefs";
 import { evaluateToast, type ToastSuppressionReason } from "@/lib/eta-math";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
