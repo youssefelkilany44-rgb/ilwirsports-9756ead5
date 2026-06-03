@@ -284,12 +284,37 @@ Env vars:
 Output locations:
 
 - `.trend/trend.json` — regenerated trend (or reused from cache)
-- `.trend/preci-summary.md` — Markdown summary (steps, validation status, missing paths, regression count)
-- `.trend/.cache.json` — input-hash cache
+- `.trend/preci-summary.md` — Markdown summary (steps, validation status, missing paths, regression count, cache hit/miss + reason)
+- `.trend/.cache.json` — input-hash cache (sha256 of `retry-stats.json` + `backend-errors.json`)
 
-CI also runs `node scripts/seven-tabs-preci.mjs --dry-run --strict` (non-blocking)
-right before the live artifact gate, so the job summary surfaces preflight
-findings without mutating any uploaded artifact.
+#### Clearing the preflight cache
+
+When inputs look unchanged but you need to force a fresh `trend.json` (e.g. after
+editing the generator or hand-tweaking a staged file), clear the cache:
+
+```sh
+npm run e2e:seven-tabs:preci:clear-cache   # removes .trend/.cache.json + .trend/trend.json
+# or, equivalently:
+rm -f .trend/.cache.json .trend/trend.json
+```
+
+Verify regeneration actually happened on the next run by checking the preflight
+summary — the `Cache:` line should report `**miss**` with a reason such as
+`no prior cache entry` or `trend.json missing`, and the `Generate trend.json`
+step should NOT say `cache hit, reused trend.json`:
+
+```sh
+npm run e2e:seven-tabs:preci:clear-cache
+npm run e2e:seven-tabs:preci
+grep -E '^- Cache:|Generate trend.json' .trend/preci-summary.md
+```
+
+CI also runs `node scripts/seven-tabs-preci.mjs --dry-run --strict` right before
+the live artifact gate. The follow-up `Annotate PR with preflight summary` step
+publishes the summary into the GitHub Actions job summary, emits per-line
+`::error::` annotations on the PR for any failing step / validation failure /
+regression flag, and fails the check when strict validation fails or any
+regressions are detected.
 
 ### Pre-push git hook
 
