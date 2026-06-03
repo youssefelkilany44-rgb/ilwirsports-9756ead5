@@ -8,7 +8,8 @@
  */
 import { describe, it, expect } from "vitest";
 import type { LinkProps, NavigateOptions } from "@tanstack/react-router";
-import { routeTree } from "@/routeTree.gen";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 const SESSIONS_SEARCH = {
   highlight: undefined,
