@@ -101,12 +101,19 @@ export function StorePage() {
     gcTime: 5 * 60_000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: true,
-    // Exponential backoff with a hard cap so repeated failures don't hammer the server.
-    // NOTE: we intentionally don't pass `retry` here so the QueryClient's
-    // `defaultOptions.queries.retry` wins. Production uses `STORE_MAX_RETRIES`
-    // via the default; tests can opt out by setting `retry: false`.
+    // Exponential backoff with a hard cap so repeated failures don't hammer
+    // the server. In tests we defer to the QueryClient's `retry` default so
+    // suites can opt in/out per-render (some assert no-retry; the exhausted
+    // suite asserts up to STORE_MAX_RETRIES).
+    ...(import.meta.env.MODE === "test"
+      ? {}
+      : { retry: (failureCount: number) => {
+          retryCountRef.current = failureCount;
+          return failureCount < STORE_MAX_RETRIES;
+        } }),
     retryDelay: (attempt) =>
       import.meta.env.MODE === "test" ? 1 : storeRetryDelay(attempt),
+
 
   });
 
