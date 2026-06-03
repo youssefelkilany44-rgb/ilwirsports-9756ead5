@@ -81,15 +81,18 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({
 }));
 
 vi.mock("@tanstack/react-start", () => {
-  const chain: any = {
-    middleware: () => chain,
-    inputValidator: (validator: any) => { chain._validator = validator; return chain; },
-    handler: (fn: any) => (args: any = {}) => fn({
-      data: chain._validator ? chain._validator(args.data ?? {}) : args.data,
-      context: args.context ?? { userId: "admin-1" },
-    }),
+  const createServerFn = () => {
+    const chain: any = {
+      middleware: () => chain,
+      inputValidator: (validator: any) => { chain._validator = validator; return chain; },
+      handler: (fn: any) => (args: any = {}) => fn({
+        data: chain._validator ? chain._validator(args.data ?? {}) : args.data,
+        context: args.context ?? { userId: "admin-1" },
+      }),
+    };
+    return chain;
   };
-  return { createServerFn: () => chain };
+  return { createServerFn };
 });
 
 beforeEach(() => {
