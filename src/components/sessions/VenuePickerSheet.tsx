@@ -1046,7 +1046,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {all.length > 0 && (
+              {all.length > 0 && category === "all" && (
                 <Section title="All venues">
                   {all.map((v) => (
                     <VenueRowItem
