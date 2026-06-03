@@ -105,6 +105,9 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
   const theme = THEMES[flag.key];
   const generate = useServerFn(generateLockedMotivation);
   const { isConfirmedAuthenticated } = useAuth();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
 
   // Single source of truth: server returns AI line + level / xp / next / etaDays
   // so the locked screen always reflects the user's real position in the
