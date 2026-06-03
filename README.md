@@ -106,3 +106,41 @@ Run locally (seeds users, resets data, retries, full traces):
 ```sh
 npm run e2e:seven-tabs
 ```
+
+### Sample `backend-errors.json` (CI artifact)
+
+The seven-tabs smoke test writes this file to `test-results/seven-tabs/backend-errors.json`
+and the CI workflow validates it against an inline schema (`scripts/validate-backend-errors-json.mjs`).
+Use this template as a reference for the expected `retries` schema fields:
+
+```json
+{
+  "summary": {
+    "totals": { "backend": 0, "analytics": 0, "blocking": 0, "fatal": 0 },
+    "countsByStatus": { "401": 0, "500": 0 },
+    "countsByTab": { "Sessions": 0 },
+    "analyticsCountsByTab": { "Sessions": 0 },
+    "tabRenderMs": { "Home": 820, "Sessions": 1240 }
+  },
+  "byTab": {
+    "Sessions": [
+      { "tab": "Sessions", "status": 500, "method": "POST", "url": "https://…/_serverFn/foo",
+        "isAnalytics": false, "at": 1733250000000 }
+    ]
+  },
+  "fatalErrors": [],
+  "retries": {
+    "attempts": 2,
+    "entries": [
+      { "step": "playwright", "attempt": 1, "rc": 1, "reason": "network-or-timeout", "action": "retry" },
+      { "step": "playwright", "attempt": 2, "rc": 0, "reason": "ok",                  "action": "none"  }
+    ]
+  }
+}
+```
+
+Tunable flaky-gate threshold (repo / environment variable):
+
+| Variable                              | Default | Purpose                                                      |
+| ------------------------------------- | ------- | ------------------------------------------------------------ |
+| `SEVEN_TABS_FLAKY_TIMEOUT_THRESHOLD`  | `2`     | Per-step timeouts at or above this count flag the run as flaky (even on eventual pass). |
