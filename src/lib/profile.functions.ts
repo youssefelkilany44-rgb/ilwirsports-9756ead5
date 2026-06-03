@@ -509,14 +509,16 @@ export const togglePlanItem = createServerFn({ method: "POST" })
     const dupe = !inserted && (insErr?.code === "23505" || /duplicate key/i.test(insErr?.message ?? ""));
     if (insErr && !dupe) return { ok: false, error: insErr.message };
     if (!dupe) {
-      await supabaseAdmin.rpc("award_xp", {
+      const { error: xpErr } = await supabaseAdmin.rpc("award_xp", {
         _user_id: userId, _amount: xp, _reason: "weekly_mission",
         _ref_type: "weekly_mission", _ref_id: undefined,
         _meta: { week_start: ws, category: data.category, title: data.title },
       });
+      if (xpErr) return { ok: false, error: `XP award failed: ${xpErr.message}` };
     }
     return { ok: true, error: null };
   });
+
 
 // ============== Reminder settings ==============
 
