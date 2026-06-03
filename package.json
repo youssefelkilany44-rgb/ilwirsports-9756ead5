@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "audit:db-access": "node scripts/audit-db-rls-grants.mjs",
+    "check:tanstack": "node scripts/check-tanstack-alignment.mjs",
     "verify:data-access": "node scripts/verify-user-admin-data-access.mjs",
     "verify:db-roles": "node scripts/verify-db-role-access.mjs",
     "provision:e2e-accounts": "node scripts/provision-e2e-accounts.mjs",
