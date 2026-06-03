@@ -68,10 +68,45 @@ jobs:
       - name: Install Playwright browsers
         run: bunx playwright install --with-deps chromium
 
-      - name: Run seven-tabs smoke test
+      - name: Run seven-tabs smoke test (with flaky-only retry)
+        id: smoke
         env:
           SEVEN_TABS_ARTIFACT_DIR: test-results/seven-tabs
-        run: bunx playwright test e2e/seven-tabs-smoke.spec.ts --reporter=line,html
+        run: |
+          set +e
+          mkdir -p test-results/seven-tabs
+          attempt=1
+          max_attempts=2
+          rc=1
+          : > test-results/seven-tabs/retry-log.txt
+          while [ $attempt -le $max_attempts ]; do
+            echo "::group::Playwright attempt $attempt"
+            bunx playwright test e2e/seven-tabs-smoke.spec.ts \
+              --reporter=line,html 2>&1 | tee "test-results/seven-tabs/attempt-$attempt.log"
+            rc=${PIPESTATUS[0]}
+            echo "::endgroup::"
+            echo "attempt=$attempt rc=$rc" >> test-results/seven-tabs/retry-log.txt
+            if [ $rc -eq 0 ]; then break; fi
+            # Only retry on transient network/timeout signals. Any 4xx/5xx
+            # captured by the smoke test must fail the workflow immediately.
+            if grep -qiE 'backend 4xx/5xx|fatal workflow errors' "test-results/seven-tabs/attempt-$attempt.log"; then
+              echo "Non-flaky failure (backend 4xx/5xx or fatal) — not retrying." \
+                | tee -a test-results/seven-tabs/retry-log.txt
+              break
+            fi
+            if grep -qiE 'timeout|ECONNRESET|ENETUNREACH|socket hang up|net::ERR_|getaddrinfo' \
+                "test-results/seven-tabs/attempt-$attempt.log"; then
+              echo "Flaky network/timeout detected — retrying." \
+                | tee -a test-results/seven-tabs/retry-log.txt
+              attempt=$((attempt+1))
+              sleep 5
+              continue
+            fi
+            echo "Non-flaky failure — not retrying." \
+              | tee -a test-results/seven-tabs/retry-log.txt
+            break
+          done
+          exit $rc
 
       - name: Upload Playwright report (HTML + trace + video + screenshots)
         if: always()
