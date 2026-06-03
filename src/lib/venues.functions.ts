@@ -145,6 +145,7 @@ const WebSearchInput = z.object({
   lat: z.number().nullish(),
   lng: z.number().nullish(),
   country: z.string().regex(/^[A-Z]{2}$/).nullish(),
+  city: z.string().max(80).nullish(),
   limit: z.number().int().min(1).max(12).optional().default(8),
 });
 
@@ -333,12 +334,20 @@ export const searchWebVenuesFn = createServerFn({ method: "POST" })
       });
     }
 
-    // Soft country bias: same-country first when caller hinted one
-    if (data.country) {
+    // Soft country + city bias: same-country first, then same-city, then distance.
+    if (data.country || data.city) {
+      const cityLc = data.city?.toLowerCase() ?? null;
       merged.sort((a, b) => {
-        const ac = a.country === data.country ? 0 : 1;
-        const bc = b.country === data.country ? 0 : 1;
-        if (ac !== bc) return ac - bc;
+        if (data.country) {
+          const ac = a.country === data.country ? 0 : 1;
+          const bc = b.country === data.country ? 0 : 1;
+          if (ac !== bc) return ac - bc;
+        }
+        if (cityLc) {
+          const aa = (a.city ?? "").toLowerCase() === cityLc ? 0 : 1;
+          const bb = (b.city ?? "").toLowerCase() === cityLc ? 0 : 1;
+          if (aa !== bb) return aa - bb;
+        }
         const ad = a.distance_km ?? Number.POSITIVE_INFINITY;
         const bd = b.distance_km ?? Number.POSITIVE_INFINITY;
         return ad - bd;

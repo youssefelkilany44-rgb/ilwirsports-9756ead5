@@ -293,6 +293,7 @@ export function VenuePickerSheet({
       geo?.lat ?? null,
       geo?.lng ?? null,
       country ?? null,
+      city ?? null,
     ],
     queryFn: () =>
       searchWeb({
@@ -301,6 +302,7 @@ export function VenuePickerSheet({
           lat: geo?.lat ?? null,
           lng: geo?.lng ?? null,
           country: country ?? null,
+          city: city ?? null,
           limit: 8,
         },
       }),
