@@ -10,7 +10,7 @@ import { classifyVenueBadge, VENUE_BADGE_THRESHOLDS } from "@/lib/venues-utils";
  * tweaks don't silently regress the chip rendered on PremiumSessionCard.
  */
 const T = VENUE_BADGE_THRESHOLDS;
-const baseSeed = { popularity_score: 0, source: "seed" as const, featured: false, verified: true };
+const baseSeed = { popularity_score: 0, source: "seed" as const, featured: false, verified: false };
 
 describe("venue_badge contract per session bucket", () => {
   it("Featured bucket → 'featured' chip", () => {
