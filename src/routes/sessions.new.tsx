@@ -3,6 +3,7 @@ import { ALLOWED_SPORTS, SPORT_META, getSportMeta } from "@/lib/allowed-sports";
 import { useApp } from "@/lib/store";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { withAuthFallbackArray } from "@/lib/query-client";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -259,15 +260,16 @@ function NewSessionPage() {
 
 
   const { data: sports } = useQuery({
-    queryKey: ["sports", "wizard"],
-    queryFn: async () => {
-      const { data } = await supabase
+    queryKey: ["sports"],
+    queryFn: withAuthFallbackArray<{ id: string; name: string; slug: string }>(async () => {
+      const { data, error } = await supabase
         .from("sports")
         .select("id,name,slug")
         .in("name", ALLOWED_SPORTS as unknown as string[])
         .order("name");
-      return data ?? [];
-    },
+      if (error) throw error;
+      return (data ?? []) as { id: string; name: string; slug: string }[];
+    }),
     staleTime: 5 * 60 * 1000,
   });
 

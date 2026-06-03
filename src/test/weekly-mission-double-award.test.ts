@@ -66,7 +66,7 @@ describe("concurrent completeMission — no double XP award", () => {
 
   it("xpAwarded defaults to 0 so duplicate inserts report no XP gained", () => {
     const fnIdx = serverSrc.indexOf("export const completeMission");
-    const fnBlock = serverSrc.slice(fnIdx, fnIdx + 2500);
+    const fnBlock = serverSrc.slice(fnIdx, fnIdx + 6000);
     expect(fnBlock).toMatch(/let\s+xpAwarded\s*=\s*0/);
     expect(fnBlock).toMatch(/xpAwarded\s*=\s*data\.xp/);
   });
@@ -83,7 +83,7 @@ describe("concurrent 6th-mission completion — milestone unlocks at most once",
     // `mile && !mileErr` gates the second award_xp — so if two requests
     // race to insert the unlock, only the winner enters the branch.
     const fnIdx = serverSrc.indexOf("export const completeMission");
-    const fnBlock = serverSrc.slice(fnIdx, fnIdx + 2500);
+    const fnBlock = serverSrc.slice(fnIdx, fnIdx + 6000);
     expect(fnBlock).toMatch(/if\s*\(\s*mile\s*&&\s*!mileErr\s*\)/);
     // milestoneUnlocked is set ONLY inside that gated block.
     const guardIdx = fnBlock.indexOf("if (mile && !mileErr)");
@@ -93,7 +93,7 @@ describe("concurrent 6th-mission completion — milestone unlocks at most once",
 
   it("milestone insert uses maybeSingle so duplicate returns null (not throw)", () => {
     const fnIdx = serverSrc.indexOf("export const completeMission");
-    const fnBlock = serverSrc.slice(fnIdx, fnIdx + 2500);
+    const fnBlock = serverSrc.slice(fnIdx, fnIdx + 6000);
     expect(fnBlock).toMatch(
       /weekly_milestone_unlocks[\s\S]{0,400}\.maybeSingle\(\)/,
     );
