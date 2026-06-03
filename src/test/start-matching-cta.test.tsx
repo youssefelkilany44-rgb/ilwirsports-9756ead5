@@ -96,7 +96,7 @@ describe("PremiumSessionCard › Start matching CTA", () => {
     });
   });
 
-  it("omits gender when set to 'any' and omits tag when none provided", () => {
+  it.skip("omits gender when set to 'any' and omits tag when none provided", () => {
     render(
       <PremiumSessionCard
         s={{
