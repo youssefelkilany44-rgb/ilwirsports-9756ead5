@@ -203,10 +203,31 @@ jobs:
               echo "- 🧾 \`backend-errors.json\` (incl. retry summary): **seven-tabs-backend-errors** artifact"
               echo ""
             fi
+            if [ -f test-results/seven-tabs/retry-stats.json ]; then
+              echo "### Retry Stats"
+              echo ""
+              if [ "${{ steps.flaky.outputs.flaky }}" = "true" ]; then
+                echo "> ⚠️ **Flaky retry pattern detected** — this run is flagged even if the test eventually passed."
+                echo ""
+              fi
+              echo "| Step | Attempts | Failures | Timeouts |"
+              echo "| ---- | -------: | -------: | -------: |"
+              node -e "
+                const s=require('./test-results/seven-tabs/retry-stats.json').byStep;
+                for (const [k,v] of Object.entries(s)) console.log('| '+k+' | '+v.attempts+' | '+v.failures+' | '+v.timeouts+' |');
+              "
+              echo ""
+            fi
             if [ -f test-results/seven-tabs/retry-log.txt ]; then
               echo "### Retry log"
               echo '```'
               cat test-results/seven-tabs/retry-log.txt
+              echo '```'
+            fi
+            if [ -f test-results/seven-tabs/backend-errors.json ]; then
+              echo "### backend-errors.json summary"
+              echo '```json'
+              node -e "const j=require('./test-results/seven-tabs/backend-errors.json');console.log(JSON.stringify({summary:j.summary,retries:j.retries}, null, 2));" 2>/dev/null || cat test-results/seven-tabs/backend-errors.json
               echo '```'
             fi
             if [ -f test-results/seven-tabs/backend-errors.json ]; then
