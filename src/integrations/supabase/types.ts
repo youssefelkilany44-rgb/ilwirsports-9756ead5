@@ -5900,6 +5900,14 @@ export type Database = {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
+      can_chat_in_session: {
+        Args: { _session_id: string; _user_id: string }
+        Returns: boolean
+      }
+      can_view_session: {
+        Args: { _session_id: string; _user_id: string }
+        Returns: boolean
+      }
       check_email_send_failures: { Args: never; Returns: undefined }
       claim_receipt_ocr: { Args: { _payment_id: string }; Returns: boolean }
       close_session_poll: { Args: { _poll_id: string }; Returns: undefined }
@@ -6020,6 +6028,10 @@ export type Database = {
       }
       is_club_member: {
         Args: { _club_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_dm_participant: {
+        Args: { _thread_id: string; _user_id: string }
         Returns: boolean
       }
       is_session_chat_open: {
