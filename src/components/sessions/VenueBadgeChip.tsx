@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Flame, Heart, Pin, Star, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { venueBadgeLabel, type VenueBadgeKind } from "@/lib/venues-utils";
@@ -17,7 +18,7 @@ export function VenueBadgeChip({
   const label = venueBadgeLabel(kind);
   if (!label) return null;
 
-  const styles: Record<Exclude<VenueBadgeKind, null>, { icon: JSX.Element; cls: string }> = {
+  const styles: Record<Exclude<VenueBadgeKind, null>, { icon: ReactNode; cls: string }> = {
     trending: {
       icon: <Flame className="h-2.5 w-2.5" />,
       cls: "bg-orange-500/15 text-orange-300 ring-orange-400/30",
