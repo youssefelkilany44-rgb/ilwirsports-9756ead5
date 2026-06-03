@@ -58,7 +58,7 @@ console.log(`# Considering ${considered.length} of ${runs.length} runs (last N =
 
 // Aggregate per-step across all runs.
 const agg = {};
-for (const r of runs) {
+for (const r of considered) {
   for (const [step, s] of Object.entries(r.byStep)) {
     const a = (agg[step] ??= { attempts: 0, timeouts: 0, failures: 0, runs: 0, history: [] });
     a.attempts += s.attempts ?? 0;
