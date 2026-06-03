@@ -3,20 +3,25 @@
  * Aggregate `retry-stats.json` artifacts across CI runs and print a trend report.
  *
  * Usage:
- *   # 1. Download artifacts (locally via gh CLI):
- *   gh run list --workflow="Seven Tabs Smoke" --limit 20 --json databaseId \
- *     | jq -r '.[].databaseId' \
- *     | xargs -I{} gh run download {} -n seven-tabs-retry-stats -D .trend/{}
- *   # 2. Run the trend report:
- *   node scripts/seven-tabs-retry-trend.mjs .trend
+ *   node scripts/seven-tabs-retry-trend.mjs <dir> [--last N] [--out trend.json]
  *
- * Output: top steps by timeout rate, average attempts, and regression flags
- * (steps whose latest timeout rate is >= 1.5x their historical average).
+ * Env:
+ *   SEVEN_TABS_TREND_LAST_N   defaults to 20 (set to 0 for full history)
+ *   SEVEN_TABS_TREND_OUT      output path for machine-readable trend.json
  */
-import { readdirSync, statSync, readFileSync, existsSync } from "node:fs";
+import { readdirSync, statSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
-const root = process.argv[2] ?? ".trend";
+const args = process.argv.slice(2);
+const positional = args.filter((a) => !a.startsWith("--"));
+const root = positional[0] ?? ".trend";
+const flag = (name) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const LAST_N = Number(flag("last") ?? process.env.SEVEN_TABS_TREND_LAST_N ?? "20");
+const OUT_PATH = flag("out") ?? process.env.SEVEN_TABS_TREND_OUT ?? join(root, "trend.json");
+
 if (!existsSync(root)) {
   console.error(`Directory not found: ${root}`);
   process.exit(2);
