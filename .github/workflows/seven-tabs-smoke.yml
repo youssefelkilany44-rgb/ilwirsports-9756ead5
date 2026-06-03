@@ -72,40 +72,59 @@ jobs:
         id: smoke
         env:
           SEVEN_TABS_ARTIFACT_DIR: test-results/seven-tabs
+          # Tunable thresholds — override at the workflow / repo / env level
+          # without editing the test code.
+          SEVEN_TABS_NAV_BUDGET_MS: ${{ vars.SEVEN_TABS_NAV_BUDGET_MS || '5000' }}
+          SEVEN_TABS_MAX_ATTEMPTS: ${{ vars.SEVEN_TABS_MAX_ATTEMPTS || '2' }}
+          SEVEN_TABS_RETRY_BACKOFF_SEC: ${{ vars.SEVEN_TABS_RETRY_BACKOFF_SEC || '5' }}
         run: |
           set +e
           mkdir -p test-results/seven-tabs
           attempt=1
-          max_attempts=2
+          max_attempts="${SEVEN_TABS_MAX_ATTEMPTS:-2}"
+          backoff="${SEVEN_TABS_RETRY_BACKOFF_SEC:-5}"
           rc=1
           : > test-results/seven-tabs/retry-log.txt
+          : > test-results/seven-tabs/retry-summary.jsonl
           while [ $attempt -le $max_attempts ]; do
             echo "::group::Playwright attempt $attempt"
             bunx playwright test e2e/seven-tabs-smoke.spec.ts \
               --reporter=line,html 2>&1 | tee "test-results/seven-tabs/attempt-$attempt.log"
             rc=${PIPESTATUS[0]}
             echo "::endgroup::"
-            echo "attempt=$attempt rc=$rc" >> test-results/seven-tabs/retry-log.txt
-            if [ $rc -eq 0 ]; then break; fi
-            # Only retry on transient network/timeout signals. Any 4xx/5xx
-            # captured by the smoke test must fail the workflow immediately.
-            if grep -qiE 'backend 4xx/5xx|fatal workflow errors' "test-results/seven-tabs/attempt-$attempt.log"; then
-              echo "Non-flaky failure (backend 4xx/5xx or fatal) — not retrying." \
-                | tee -a test-results/seven-tabs/retry-log.txt
-              break
+            reason="ok"; action="none"
+            if [ $rc -ne 0 ]; then
+              if grep -qiE 'backend 4xx/5xx|fatal workflow errors' "test-results/seven-tabs/attempt-$attempt.log"; then
+                reason="backend-4xx5xx-or-fatal"; action="abort"
+              elif grep -qiE 'timeout|ECONNRESET|ENETUNREACH|socket hang up|net::ERR_|getaddrinfo' \
+                  "test-results/seven-tabs/attempt-$attempt.log"; then
+                reason="network-or-timeout"; action="retry"
+              else
+                reason="other-failure"; action="abort"
+              fi
             fi
-            if grep -qiE 'timeout|ECONNRESET|ENETUNREACH|socket hang up|net::ERR_|getaddrinfo' \
-                "test-results/seven-tabs/attempt-$attempt.log"; then
-              echo "Flaky network/timeout detected — retrying." \
-                | tee -a test-results/seven-tabs/retry-log.txt
-              attempt=$((attempt+1))
-              sleep 5
-              continue
-            fi
-            echo "Non-flaky failure — not retrying." \
+            echo "step=playwright attempt=$attempt rc=$rc reason=$reason action=$action" \
               | tee -a test-results/seven-tabs/retry-log.txt
-            break
+            printf '{"step":"playwright","attempt":%d,"rc":%d,"reason":"%s","action":"%s"}\n' \
+              "$attempt" "$rc" "$reason" "$action" \
+              >> test-results/seven-tabs/retry-summary.jsonl
+            if [ $rc -eq 0 ] || [ "$action" != "retry" ]; then break; fi
+            attempt=$((attempt+1))
+            sleep "$backoff"
           done
+          # Merge structured retry summary into backend-errors.json so a single
+          # artifact contains both backend + retry diagnostics.
+          if [ -f test-results/seven-tabs/backend-errors.json ]; then
+            node -e "
+              const fs=require('fs');
+              const p='test-results/seven-tabs/backend-errors.json';
+              const j=JSON.parse(fs.readFileSync(p,'utf8'));
+              const lines=fs.readFileSync('test-results/seven-tabs/retry-summary.jsonl','utf8')
+                .split('\n').filter(Boolean).map(l=>JSON.parse(l));
+              j.retries={attempts:lines.length,entries:lines};
+              fs.writeFileSync(p,JSON.stringify(j,null,2));
+            "
+          fi
           exit $rc
 
       - name: Upload Playwright report (HTML + trace + video + screenshots)
@@ -131,12 +150,22 @@ jobs:
       - name: Publish workflow summary (report link + backend-errors summary)
         if: always()
         run: |
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           {
             echo "## Seven-tabs smoke"
             echo ""
-            echo "- HTML report + traces/videos/screenshots: see the **seven-tabs-playwright-report** artifact below."
+            echo "- HTML report + traces/videos/screenshots: **seven-tabs-playwright-report** artifact."
             echo "- Per-tab error log: **seven-tabs-backend-errors** artifact (on failure)."
             echo ""
+            if [ "${{ job.status }}" = "failure" ]; then
+              echo "### 🔧 Troubleshooting"
+              echo ""
+              echo "- 📦 [All artifacts for this run]($run_url#artifacts)"
+              echo "- 🧭 HTML report: open \`playwright-report/index.html\` inside **seven-tabs-playwright-report**"
+              echo "- 🎞 Traces / videos / screenshots: \`test-results/\` inside the same artifact"
+              echo "- 🧾 \`backend-errors.json\` (incl. retry summary): **seven-tabs-backend-errors** artifact"
+              echo ""
+            fi
             if [ -f test-results/seven-tabs/retry-log.txt ]; then
               echo "### Retry log"
               echo '```'
@@ -146,8 +175,7 @@ jobs:
             if [ -f test-results/seven-tabs/backend-errors.json ]; then
               echo "### backend-errors.json summary"
               echo '```json'
-              # Pretty-print just the `summary` block for quick scanning.
-              node -e "const j=require('./test-results/seven-tabs/backend-errors.json');console.log(JSON.stringify(j.summary ?? j, null, 2));" 2>/dev/null || cat test-results/seven-tabs/backend-errors.json
+              node -e "const j=require('./test-results/seven-tabs/backend-errors.json');console.log(JSON.stringify({summary:j.summary,retries:j.retries}, null, 2));" 2>/dev/null || cat test-results/seven-tabs/backend-errors.json
               echo '```'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
