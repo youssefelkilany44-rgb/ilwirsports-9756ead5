@@ -127,3 +127,27 @@ jobs:
           path: test-results/seven-tabs/backend-errors.json
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Publish workflow summary (report link + backend-errors summary)
+        if: always()
+        run: |
+          {
+            echo "## Seven-tabs smoke"
+            echo ""
+            echo "- HTML report + traces/videos/screenshots: see the **seven-tabs-playwright-report** artifact below."
+            echo "- Per-tab error log: **seven-tabs-backend-errors** artifact (on failure)."
+            echo ""
+            if [ -f test-results/seven-tabs/retry-log.txt ]; then
+              echo "### Retry log"
+              echo '```'
+              cat test-results/seven-tabs/retry-log.txt
+              echo '```'
+            fi
+            if [ -f test-results/seven-tabs/backend-errors.json ]; then
+              echo "### backend-errors.json summary"
+              echo '```json'
+              # Pretty-print just the `summary` block for quick scanning.
+              node -e "const j=require('./test-results/seven-tabs/backend-errors.json');console.log(JSON.stringify(j.summary ?? j, null, 2));" 2>/dev/null || cat test-results/seven-tabs/backend-errors.json
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
