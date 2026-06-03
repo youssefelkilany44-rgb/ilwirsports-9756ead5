@@ -28,7 +28,16 @@ export type VenueRow = {
   area_label?: string | null;
   is_favorite?: boolean | null;
   created_by?: string | null;
+  /** Aggregated real activity for this venue. Set by the picker after
+   *  `getVenueActivityCountsFn` resolves; absent on a fresh fetch. */
+  session_count?: number;
+  booking_count?: number;
 };
+
+/** Composite activity signal — sessions count twice as much as bookings. */
+export function venueActivityScore(v: Pick<VenueRow, "session_count" | "booking_count">): number {
+  return (v.session_count ?? 0) * 2 + (v.booking_count ?? 0);
+}
 
 export type RecentVenue = {
   id: string;
