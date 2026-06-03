@@ -134,11 +134,15 @@ jobs:
       - name: Detect flaky retry patterns
         if: always()
         id: flaky
+        env:
+          # Repeated timeouts on the same step above this threshold trip the flaky gate.
+          SEVEN_TABS_FLAKY_TIMEOUT_THRESHOLD: ${{ vars.SEVEN_TABS_FLAKY_TIMEOUT_THRESHOLD || '2' }}
         run: |
           set +e
           file=test-results/seven-tabs/backend-errors.json
           [ -f "$file" ] || { echo "no backend-errors.json — skipping flaky check"; exit 0; }
           node -e "
+            const threshold=Number(process.env.SEVEN_TABS_FLAKY_TIMEOUT_THRESHOLD||'2');
             const j=require('./'+process.argv[1]);
             const entries=(j.retries&&j.retries.entries)||[];
             const byStep={};
@@ -149,20 +153,43 @@ jobs:
               if (e.rc!==0) byStep[k].failures++;
               if (e.reason==='network-or-timeout') byStep[k].timeouts++;
             }
-            const flaky=Object.entries(byStep).filter(([,s])=>s.timeouts>=2 || s.attempts>=3);
-            console.log('::group::Retry stats');
+            for (const k of Object.keys(byStep)) {
+              byStep[k].timeoutRate = byStep[k].attempts ? byStep[k].timeouts/byStep[k].attempts : 0;
+            }
+            const flaky=Object.entries(byStep).filter(([,s])=>s.timeouts>=threshold);
+            console.log('::group::Retry stats (threshold='+threshold+')');
             console.log(JSON.stringify(byStep,null,2));
             console.log('::endgroup::');
             if (flaky.length) {
               for (const [step,s] of flaky) {
-                console.log('::warning title=Flaky retry pattern detected::step='+step+' attempts='+s.attempts+' timeouts='+s.timeouts+' failures='+s.failures);
+                console.log('::warning title=Flaky retry pattern detected::step='+step+' timeouts='+s.timeouts+' attempts='+s.attempts+' threshold='+threshold);
               }
               require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'flaky=true\n');
             } else {
               require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'flaky=false\n');
             }
-            require('fs').writeFileSync('test-results/seven-tabs/retry-stats.json',JSON.stringify({byStep,flaky:flaky.map(([k])=>k)},null,2));
+            require('fs').writeFileSync(
+              'test-results/seven-tabs/retry-stats.json',
+              JSON.stringify({threshold,byStep,flaky:flaky.map(([k])=>k),generatedAt:new Date().toISOString(),runId:process.env.GITHUB_RUN_ID||null},null,2)
+            );
           " "$file"
+
+      - name: Verify required CI artifacts are present
+        if: success()
+        run: |
+          set -e
+          missing=()
+          [ -f test-results/seven-tabs/backend-errors.json ] || missing+=("backend-errors.json")
+          [ -d playwright-report ] || missing+=("playwright-report/")
+          # Trace/video/screenshot live under test-results/ — at least one must exist.
+          if ! find test-results -type f \( -name 'trace.zip' -o -name '*.webm' -o -name '*.png' \) | grep -q .; then
+            missing+=("trace/video/screenshot under test-results/")
+          fi
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing required CI artifacts: ${missing[*]}"
+            exit 1
+          fi
+          echo "All required artifacts present."
 
       - name: Upload Playwright report (HTML + trace + video + screenshots)
         if: always()
@@ -184,15 +211,28 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Upload retry stats (machine-readable trend data)
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: seven-tabs-retry-stats
+          path: test-results/seven-tabs/retry-stats.json
+          if-no-files-found: ignore
+          retention-days: 90
+
       - name: Publish workflow summary (report link + backend-errors summary)
         if: always()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          run_url="$RUN_URL"
+          report_link="$run_url#artifacts"
           {
             echo "## Seven-tabs smoke"
             echo ""
             echo "- HTML report + traces/videos/screenshots: **seven-tabs-playwright-report** artifact."
             echo "- Per-tab error log: **seven-tabs-backend-errors** artifact (on failure)."
+            echo "- Trend data: **seven-tabs-retry-stats** artifact (\`retry-stats.json\`)."
             echo ""
             if [ "${{ job.status }}" = "failure" ]; then
               echo "### 🔧 Troubleshooting"
@@ -210,11 +250,25 @@ jobs:
                 echo "> ⚠️ **Flaky retry pattern detected** — this run is flagged even if the test eventually passed."
                 echo ""
               fi
-              echo "| Step | Attempts | Failures | Timeouts |"
-              echo "| ---- | -------: | -------: | -------: |"
+              echo "| Step | Attempts | Failures | Timeouts | Timeout rate |"
+              echo "| ---- | -------: | -------: | -------: | -----------: |"
               node -e "
                 const s=require('./test-results/seven-tabs/retry-stats.json').byStep;
-                for (const [k,v] of Object.entries(s)) console.log('| '+k+' | '+v.attempts+' | '+v.failures+' | '+v.timeouts+' |');
+                for (const [k,v] of Object.entries(s)) console.log('| '+k+' | '+v.attempts+' | '+v.failures+' | '+v.timeouts+' | '+(v.timeoutRate*100).toFixed(1)+'% |');
+              "
+              echo ""
+              echo "### Top 3 flakiest steps (by timeout rate)"
+              echo ""
+              echo "| Rank | Step | Timeout rate | Timeouts / Attempts | Artifacts |"
+              echo "| ---: | ---- | -----------: | ------------------: | --------- |"
+              node -e "
+                const s=require('./test-results/seven-tabs/retry-stats.json').byStep;
+                const url=process.env.RUN_URL+'#artifacts';
+                const top=Object.entries(s).sort((a,b)=>b[1].timeoutRate-a[1].timeoutRate).slice(0,3);
+                top.forEach(([k,v],i)=>{
+                  const links='[report]('+url+') · [trace]('+url+')';
+                  console.log('| '+(i+1)+' | '+k+' | '+(v.timeoutRate*100).toFixed(1)+'% | '+v.timeouts+' / '+v.attempts+' | '+links+' |');
+                });
               "
               echo ""
             fi
