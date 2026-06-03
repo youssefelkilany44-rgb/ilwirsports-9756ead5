@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { ProductCard } from "@/components/cards/ProductCard";
-import { products } from "@/lib/mock";
+import { listProducts } from "@/lib/store.functions";
 import { Search, ShoppingBag, Heart } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
@@ -12,7 +14,40 @@ export const Route = createFileRoute("/_tabs/store")({
   component: () => (<FeatureGate feature="store"><StorePage /></FeatureGate>),
 });
 
+type ProductRow = {
+  id: string;
+  slug: string;
+  title: string;
+  price_cents: number;
+  currency: string;
+  product_images?: { url: string; position: number }[] | null;
+};
+
+function pickImage(p: ProductRow): string {
+  const imgs = (p.product_images ?? []).slice().sort((a, b) => a.position - b.position);
+  return imgs[0]?.url ?? "";
+}
+
+function toCardProduct(p: ProductRow) {
+  return {
+    id: p.id,
+    name: p.title,
+    price: Math.round(p.price_cents / 100),
+    tag: null,
+    image: pickImage(p),
+  };
+}
+
 function StorePage() {
+  const list = useServerFn(listProducts);
+  const { data: products = [] } = useQuery({
+    queryKey: ["store", "products", { sort: "new" }],
+    queryFn: () => list({ data: { sort: "new", limit: 40 } }) as Promise<ProductRow[]>,
+    staleTime: 60_000,
+  });
+
+  const hero = products[0];
+
   return (
     <div className="pb-24">
       <section className="px-5 pt-5">
@@ -55,38 +90,48 @@ function StorePage() {
       </section>
 
       {/* Hero drop */}
-      <section className="mx-5 mt-5 overflow-hidden rounded-3xl border border-gold/30 bg-card shadow-gold-soft">
-        <div className="relative h-56 w-full">
-          <SmartImage
-            src={products[0].image}
-            alt={products[0].name}
-            width={720}
-            sizes="(max-width: 640px) 100vw, 720px"
-            loading="eager"
-            fetchPriority="high"
-            surface="store-hero"
-            className="h-full w-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-card via-card/40 to-transparent" />
-          <span className="absolute left-4 top-4 rounded-full bg-gold px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-onyx">
-            Drop · Limited
-          </span>
-        </div>
-        <div className="flex items-center gap-3 p-5">
-          <div className="flex-1">
-            <p className="font-display text-lg font-bold text-pearl">{products[0].name}</p>
-            <p className="text-[11px] text-mist">Front · Back · Detail views · Sizes XS–XXL</p>
+      {hero && (
+        <section className="mx-5 mt-5 overflow-hidden rounded-3xl border border-gold/30 bg-card shadow-gold-soft">
+          <div className="relative h-56 w-full">
+            <SmartImage
+              src={pickImage(hero)}
+              alt={hero.title}
+              width={720}
+              sizes="(max-width: 640px) 100vw, 720px"
+              loading="eager"
+              fetchPriority="high"
+              surface="store-hero"
+              className="h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-card via-card/40 to-transparent" />
+            <span className="absolute left-4 top-4 rounded-full bg-gold px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-onyx">
+              Drop · Limited
+            </span>
           </div>
-          <button className="rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-primary-foreground shadow-emerald-soft">
-            ${products[0].price}
-          </button>
-        </div>
-      </section>
+          <div className="flex items-center gap-3 p-5">
+            <div className="flex-1">
+              <p className="font-display text-lg font-bold text-pearl">{hero.title}</p>
+              <p className="text-[11px] text-mist">Front · Back · Detail views · Sizes XS–XXL</p>
+            </div>
+            <Link
+              to="/store/$slug"
+              params={{ slug: hero.slug }}
+              className="rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-primary-foreground shadow-emerald-soft"
+            >
+              {hero.currency?.toUpperCase() ?? "USD"} {Math.round(hero.price_cents / 100)}
+            </Link>
+          </div>
+        </section>
+      )}
 
       <h2 className="mt-6 px-5 font-display text-lg font-bold text-pearl">Trending</h2>
-      <div className="mt-3 grid grid-cols-2 gap-3 px-5">
-        {products.map((p) => <ProductCard key={p.id} p={p} />)}
-      </div>
+      {products.length === 0 ? (
+        <p className="mt-3 px-5 text-sm text-mist">No products yet — check back soon.</p>
+      ) : (
+        <div className="mt-3 grid grid-cols-2 gap-3 px-5">
+          {products.map((p) => <ProductCard key={p.id} p={toCardProduct(p)} />)}
+        </div>
+      )}
 
       <SponsorDock />
     </div>
