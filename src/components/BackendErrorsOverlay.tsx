@@ -115,11 +115,25 @@ export function BackendErrorsOverlay() {
 
   if (!isEnabled() || items.length === 0) return null;
 
+  // Group by tab so it's obvious which screen is breaking.
+  const grouped = items.reduce<Record<string, Failure[]>>((acc, it) => {
+    (acc[it.tab] ??= []).push(it);
+    return acc;
+  }, {});
+
+  const retryHint = (status: number) => {
+    if (status === 0) return "Network — check connection, then retry.";
+    if (status === 401 || status === 403) return "Auth/RLS — sign in again.";
+    if (status === 408 || status === 429) return "Throttled — wait a moment and retry.";
+    if (status >= 500) return "Server hiccup — safe to retry.";
+    return null;
+  };
+
   return (
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-auto fixed bottom-24 right-3 z-[9999] max-w-[360px] rounded-lg border border-red-500/40 bg-black/85 text-[11px] text-pearl shadow-xl backdrop-blur-md"
+      className="pointer-events-auto fixed bottom-24 right-3 z-[9999] max-w-[380px] rounded-lg border border-red-500/40 bg-black/85 text-[11px] text-pearl shadow-xl backdrop-blur-md"
     >
       <button
         type="button"
@@ -141,22 +155,35 @@ export function BackendErrorsOverlay() {
         </span>
       </button>
       {open && (
-        <ul className="max-h-[40vh] overflow-auto border-t border-white/10">
-          {items.map((it) => (
-            <li key={it.id} className="border-b border-white/5 px-3 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="rounded bg-red-500/20 px-1.5 py-0.5 font-mono text-[10px] text-red-200">
-                  {it.status || "ERR"}
-                </span>
-                <span className="truncate text-mist">{it.tab}</span>
-              </div>
-              <div className="mt-1 text-pearl">{it.message}</div>
-              <div className="mt-0.5 truncate text-mist/70" title={it.url}>
-                {it.method} {shortUrl(it.url)}
-              </div>
-            </li>
+        <div className="max-h-[45vh] overflow-auto border-t border-white/10">
+          {Object.entries(grouped).map(([tab, list]) => (
+            <section key={tab} className="border-b border-white/10">
+              <header className="sticky top-0 bg-black/90 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-amber-300">
+                {tab} · {list.length}
+              </header>
+              <ul>
+                {list.map((it) => {
+                  const hint = retryHint(it.status);
+                  return (
+                    <li key={it.id} className="border-t border-white/5 px-3 py-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="rounded bg-red-500/20 px-1.5 py-0.5 font-mono text-[10px] text-red-200">
+                          {it.status || "ERR"}
+                        </span>
+                        <span className="truncate text-mist">{it.method}</span>
+                      </div>
+                      <div className="mt-1 text-pearl">{it.message}</div>
+                      <div className="mt-0.5 truncate text-mist/70" title={it.url}>
+                        {shortUrl(it.url)}
+                      </div>
+                      {hint && <div className="mt-0.5 text-emerald-300/90">↻ {hint}</div>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );

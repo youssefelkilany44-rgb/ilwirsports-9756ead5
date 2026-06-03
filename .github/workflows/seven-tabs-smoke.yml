@@ -1,0 +1,83 @@
+name: Seven Tabs Smoke
+
+# Runs the authenticated seven-tab Playwright smoke test (e2e/seven-tabs-smoke.spec.ts)
+# in CI with provisioned credentials so the test never silently skips.
+#
+# Required repo secrets:
+#   SUPABASE_URL
+#   SUPABASE_SERVICE_ROLE_KEY        (used by the seed step to create the user)
+#   VITE_SUPABASE_URL
+#   VITE_SUPABASE_PUBLISHABLE_KEY
+# Optional overrides (otherwise defaults from provision-e2e-accounts.mjs):
+#   NON_STAFF_E2E_EMAIL / NON_STAFF_E2E_PASSWORD
+
+on:
+  pull_request:
+    paths:
+      - "e2e/seven-tabs-smoke.spec.ts"
+      - "src/**"
+      - "supabase/migrations/**"
+      - ".github/workflows/seven-tabs-smoke.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      NON_STAFF_E2E_EMAIL: ${{ secrets.NON_STAFF_E2E_EMAIL }}
+      NON_STAFF_E2E_PASSWORD: ${{ secrets.NON_STAFF_E2E_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Gate on required secrets
+        run: |
+          for v in SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Missing required secret: $v"
+              exit 1
+            fi
+          done
+
+      - name: Seed / reset E2E test users
+        run: node scripts/provision-e2e-accounts.mjs | tee provision.log
+
+      - name: Export seeded credentials for Playwright
+        run: |
+          # provision-e2e-accounts.mjs prints `export NON_STAFF_E2E_EMAIL=... / _PASSWORD=...`
+          # Grep them out and forward to the test as TEST_EMAIL / TEST_PASSWORD.
+          email=$(grep -oE 'NON_STAFF_E2E_EMAIL=[^ ]+' provision.log | tail -1 | cut -d= -f2)
+          pass=$(grep -oE 'NON_STAFF_E2E_PASSWORD=[^ ]+' provision.log | tail -1 | cut -d= -f2)
+          echo "TEST_EMAIL=${email:-$NON_STAFF_E2E_EMAIL}" >> "$GITHUB_ENV"
+          echo "TEST_PASSWORD=${pass:-$NON_STAFF_E2E_PASSWORD}" >> "$GITHUB_ENV"
+
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium
+
+      - name: Run seven-tabs smoke test
+        run: bunx playwright test e2e/seven-tabs-smoke.spec.ts --reporter=line
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: seven-tabs-playwright-report
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 14
