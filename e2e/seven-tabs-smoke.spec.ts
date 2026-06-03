@@ -108,9 +108,13 @@ test.describe("authenticated seven-tab smoke", () => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator("#main-content")).toBeVisible({ timeout: 15_000 });
 
+    const tabRenderMs: Record<string, number> = {};
+    const analyticsBeforeTab: Record<string, number> = {};
+
     for (const tab of TAB_STOPS) {
       currentTab = tab.label;
       const tabStart = Date.now();
+      analyticsBeforeTab[tab.label] = backendErrors.filter((e) => e.isAnalytics).length;
       const nav = page.locator("[data-bottom-nav]");
       await expect(nav).toBeVisible({ timeout: 15_000 });
       await nav.getByRole("link", { name: new RegExp(`^${tab.label}`) }).click();
@@ -118,6 +122,7 @@ test.describe("authenticated seven-tab smoke", () => {
       // Tab content must render within the budget even if analytics_events writes fail.
       await expect(page.locator("body"), `${tab.label} rendered`).toContainText(tab.heading, { timeout: 15_000 });
       const renderMs = Date.now() - tabStart;
+      tabRenderMs[tab.label] = renderMs;
       expect(renderMs, `${tab.label} rendered within budget`).toBeLessThan(15_000);
       await page.waitForTimeout(250);
     }
@@ -125,21 +130,52 @@ test.describe("authenticated seven-tab smoke", () => {
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.locator("#main-content")).toBeVisible({ timeout: 15_000 });
 
-    // Per-tab error log — written on every run, surfaced as a CI artifact.
+    // Structured summary: counts by status + tab, plus per-tab render timings.
     const byTab: Record<string, BackendError[]> = {};
-    for (const e of backendErrors) (byTab[e.tab] ??= []).push(e);
+    const countsByStatus: Record<string, number> = {};
+    const countsByTab: Record<string, number> = {};
+    const analyticsCountsByTab: Record<string, number> = {};
+    for (const e of backendErrors) {
+      (byTab[e.tab] ??= []).push(e);
+      countsByStatus[String(e.status)] = (countsByStatus[String(e.status)] ?? 0) + 1;
+      countsByTab[e.tab] = (countsByTab[e.tab] ?? 0) + 1;
+      if (e.isAnalytics) analyticsCountsByTab[e.tab] = (analyticsCountsByTab[e.tab] ?? 0) + 1;
+    }
+    const summary = {
+      totals: {
+        backend: backendErrors.length,
+        analytics: backendErrors.filter((e) => e.isAnalytics).length,
+        blocking: backendErrors.filter((e) => !e.isAnalytics).length,
+        fatal: fatalErrors.length,
+      },
+      countsByStatus,
+      countsByTab,
+      analyticsCountsByTab,
+      tabRenderMs,
+    };
     mkdirSync(ARTIFACT_DIR, { recursive: true });
     const logPath = join(ARTIFACT_DIR, "backend-errors.json");
-    writeFileSync(logPath, JSON.stringify({ byTab, fatalErrors }, null, 2));
+    writeFileSync(logPath, JSON.stringify({ summary, byTab, fatalErrors }, null, 2));
     await testInfo.attach("backend-errors.json", { path: logPath, contentType: "application/json" });
+    await testInfo.attach("backend-errors-summary.json", {
+      body: JSON.stringify(summary, null, 2),
+      contentType: "application/json",
+    });
 
-    // Analytics writes are fire-and-forget — failures are logged but never fail the test.
-    const blocking = backendErrors.filter((e) => !e.isAnalytics);
-    const analyticsFailures = backendErrors.filter((e) => e.isAnalytics);
-    if (analyticsFailures.length) {
-      console.log(`analytics_events failures (non-blocking): ${analyticsFailures.length}`);
+    // Dedicated assertion: analytics_events failures must never block UI
+    // rendering or navigation — every tab rendered inside the render budget
+    // even when analytics writes failed mid-transition.
+    for (const tab of TAB_STOPS) {
+      const analyticsDuring =
+        backendErrors.filter((e) => e.isAnalytics && e.tab === tab.label).length;
+      const ms = tabRenderMs[tab.label] ?? 0;
+      expect(
+        ms,
+        `analytics_events must not block ${tab.label} render/navigation (analytics failures on tab: ${analyticsDuring}, render ms: ${ms})`,
+      ).toBeLessThan(15_000);
     }
 
+    const blocking = backendErrors.filter((e) => !e.isAnalytics);
     expect(fatalErrors, `fatal workflow errors:\n${fatalErrors.join("\n")}`).toEqual([]);
     expect(
       blocking,
