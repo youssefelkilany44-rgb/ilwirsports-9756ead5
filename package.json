@@ -157,5 +157,13 @@
     "overrides": {
       "entities": "4.5.0"
     }
+  },
+  "overrides": {
+    "@tanstack/start-client-core": "1.169.4",
+    "@tanstack/start-server-core": "1.169.4"
+  },
+  "resolutions": {
+    "@tanstack/start-client-core": "1.169.4",
+    "@tanstack/start-server-core": "1.169.4"
   }
 }
