@@ -186,6 +186,33 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
   const headline = flag.title?.trim() || theme.defaultTitle;
   const subline = flag.message?.trim() || theme.defaultMessage;
 
+  if (!isConfirmedAuthenticated) {
+    return (
+      <div className="relative isolate min-h-[calc(100dvh-var(--bottom-nav-h)-2rem)] overflow-hidden">
+        <SceneBackdrop scene={theme.scene} />
+        <div className="relative z-10 mx-auto flex max-w-md flex-col items-center px-6 pb-16 pt-16 text-center">
+          <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-white/5">
+            <Lock className="h-6 w-6 text-white/80" aria-hidden />
+          </div>
+          <h1 className="font-display text-[1.9rem] font-black leading-[1.05] tracking-tight">
+            <MetallicText accent={theme.accent}>{headline}</MetallicText>
+          </h1>
+          <p className="mt-4 max-w-sm text-balance text-[15px] leading-relaxed text-white/70">
+            Sign in to unlock your personalised journey, level progress, and ETA to the next reward.
+          </p>
+          <Link
+            to="/login"
+            search={{ redirect: typeof window !== "undefined" ? window.location.pathname : "/" }}
+            className="mt-7 inline-flex items-center justify-center rounded-full bg-white px-6 py-3 text-sm font-semibold text-black transition hover:bg-white/90 active:scale-[0.98]"
+          >
+            Sign in to continue
+          </Link>
+          <p className="mt-3 text-xs text-white/50">{subline}</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative isolate min-h-[calc(100dvh-var(--bottom-nav-h)-2rem)] overflow-hidden">
       {/* Scene-specific cinematic backdrop */}
