@@ -58,6 +58,64 @@ function AdminXpAuditPage() {
     setSubmitted({ kind, value: v });
   };
 
+  const download = (filename: string, mime: string, content: string) => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const exportJson = () => {
+    if (!audit.data) return;
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const slug = audit.data.user.username ?? audit.data.user.id;
+    download(
+      `xp-audit-${slug}-${stamp}.json`,
+      "application/json",
+      JSON.stringify(audit.data, null, 2),
+    );
+    toast.success("Exported JSON");
+  };
+
+  const exportCsv = () => {
+    if (!audit.data) return;
+    const d = audit.data;
+    const esc = (v: any) => {
+      const s = v == null ? "" : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines: string[] = [];
+    lines.push("section,key,value");
+    lines.push(`user,id,${esc(d.user.id)}`);
+    lines.push(`user,username,${esc(d.user.username)}`);
+    lines.push(`user,display_name,${esc(d.user.display_name)}`);
+    lines.push(`canonical,xpTotal,${d.canonical.xpTotal}`);
+    lines.push(`canonical,level,${d.canonical.level}`);
+    lines.push(`canonical,xpIntoLevel,${d.canonical.xpIntoLevel}`);
+    lines.push(`canonical,xpForNext,${d.canonical.xpForNext}`);
+    lines.push(`counts,xpEventsCount,${d.xpEventsCount}`);
+    lines.push(`counts,planCompletions,${d.planCompletions}`);
+    lines.push(`counts,milestoneUnlocksRecorded,${d.milestoneUnlocksRecorded}`);
+    lines.push(`counts,milestoneWeeksEarned,${d.milestoneWeeksEarned}`);
+    lines.push(`anomalies,missingMissionXp,${d.anomalies.missingMissionXp}`);
+    lines.push(`anomalies,missingMilestoneXp,${d.anomalies.missingMilestoneXp}`);
+    lines.push(`anomalies,xpEventsAtLimit,${d.anomalies.xpEventsAtLimit}`);
+    lines.push("");
+    lines.push("by_reason,reason,count,sum_xp");
+    for (const [r, v] of Object.entries(d.byReason) as [string, { count: number; sum: number }][]) {
+      lines.push(`by_reason,${esc(r)},${v.count},${v.sum}`);
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const slug = d.user.username ?? d.user.id;
+    download(`xp-audit-${slug}-${stamp}.csv`, "text/csv", lines.join("\n"));
+    toast.success("Exported CSV");
+  };
+
   return (
     <div className="p-5 md:p-8 space-y-6 text-emerald-50">
       <header className="flex flex-wrap items-end justify-between gap-3">
