@@ -210,9 +210,42 @@ export function VenuePickerSheet({
     staleTime: 30 * 1000,
   });
 
-  const venues: VenueRow[] = data?.venues ?? [];
+  const rawVenues: VenueRow[] = data?.venues ?? [];
 
-  // Track region-fallback events: when the backend had to drop the country
+  // Hydrate real activity (sessions + bookings) for the venues we just fetched
+  // so ranking + featured bucketing reflect actual usage, not a static
+  // popularity_score. We re-issue when the venue id set or sport changes.
+  const venueIdsKey = useMemo(
+    () => rawVenues.map((v) => v.id).sort().join(","),
+    [rawVenues],
+  );
+  const getActivityCounts = useServerFn(getVenueActivityCountsFn);
+  const { data: activityData } = useQuery({
+    queryKey: ["venues-activity", venueIdsKey, sportId],
+    queryFn: () =>
+      getActivityCounts({
+        data: { venueIds: rawVenues.map((v) => v.id), sportId: sportId ?? null },
+      }),
+    enabled: open && rawVenues.length > 0,
+    staleTime: 60 * 1000,
+  });
+  const activityById = useMemo(() => {
+    const m = new Map<string, { session_count: number; booking_count: number }>();
+    for (const c of activityData?.counts ?? []) {
+      m.set(c.venue_id, { session_count: c.session_count, booking_count: c.booking_count });
+    }
+    return m;
+  }, [activityData]);
+  const venues: VenueRow[] = useMemo(
+    () =>
+      rawVenues.map((v) => {
+        const a = activityById.get(v.id);
+        return a ? { ...v, session_count: a.session_count, booking_count: a.booking_count } : v;
+      }),
+    [rawVenues, activityById],
+  );
+
+
   // filter to return any venues at all, surface it for funnel analysis.
   const lastFallbackKey = useRef<string | null>(null);
   useEffect(() => {
