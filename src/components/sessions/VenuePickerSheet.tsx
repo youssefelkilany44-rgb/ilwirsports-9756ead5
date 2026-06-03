@@ -797,6 +797,42 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
+              {idleMode && nearby.length > 0 && (
+                <Section
+                  title={`Nearby${sportLabel ? ` ${sportLabel}` : ""}`}
+                  accentIcon={<MapPin className="h-3 w-3 text-emerald-core" />}
+                >
+                  {nearby.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
+              {featured.length > 0 && (
+                <Section
+                  title="Featured"
+                  accentIcon={<Star className="h-3 w-3 text-amber-300" />}
+                >
+                  {featured.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
               {popular.length > 0 && (() => {
                 const bucket = geo
                   ? pickProgressiveRadius(popular, 15, 1)
@@ -826,6 +862,24 @@ export function VenuePickerSheet({
                 );
               })()}
 
+              {hostFavorites.length > 0 && (
+                <Section
+                  title="Host favourites"
+                  accentIcon={<Pin className="h-3 w-3 text-amber-300" />}
+                >
+                  {hostFavorites.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
               {all.length > 0 && (
                 <Section title="All venues">
                   {all.map((v) => (
@@ -841,7 +895,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {recentsForSport.length === 0 && popular.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
+              {recentsForSport.length === 0 && nearby.length === 0 && featured.length === 0 && popular.length === 0 && hostFavorites.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
               <EmptyState
                   icon={<MapPin className="h-5 w-5 text-emerald-core" />}
                   title={debouncedQ.length >= 2 ? "Nothing found yet" : (geo ? "Looking for venues near you…" : "Type to search globally")}
