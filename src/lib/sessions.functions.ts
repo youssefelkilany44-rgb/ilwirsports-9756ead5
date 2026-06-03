@@ -539,7 +539,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       let q = supabase
         .from("sessions")
         .select(
-          "id,title,description,sport_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,game_template,min_games_per_team,include_host,gender,play_format,photographer,sport_settings,sports(name,slug)",
+          "id,title,description,sport_id,venue_id,venue_name,venue_address,lat,lng,start_at,end_at,capacity,fee_cents,currency,visibility,min_skill,host_id,status,club_id,game_template,min_games_per_team,include_host,gender,play_format,photographer,sport_settings,sports(name,slug)",
         )
         .gte("start_at", new Date().toISOString())
         .neq("status", "cancelled")
@@ -581,7 +581,10 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       const hostIds = Array.from(
         new Set((rows ?? []).map((r: any) => r.host_id).filter(Boolean)),
       );
-      const [partsRes, profilesRes] = await Promise.all([
+      const venueIds = Array.from(
+        new Set((rows ?? []).map((r: any) => r.venue_id).filter(Boolean)),
+      ) as string[];
+      const [partsRes, profilesRes, venuesRes, activityRes] = await Promise.all([
         ids.length
           ? supabase
               .from("session_participants")
@@ -595,6 +598,18 @@ export const listNearbySessions = createServerFn({ method: "POST" })
               .select("id,display_name,username,avatar_url")
               .in("id", hostIds)
           : Promise.resolve({ data: [] as any[] }),
+        venueIds.length
+          ? supabase
+              .from("venues")
+              .select("id,popularity_score,source,featured,verified")
+              .in("id", venueIds)
+          : Promise.resolve({ data: [] as any[] }),
+        venueIds.length
+          ? supabase.rpc("get_venue_activity_counts", {
+              _venue_ids: venueIds,
+              _sport_id: data.sport_id ?? null,
+            })
+          : Promise.resolve({ data: [] as any[] }),
       ]);
       const countMap: Record<string, number> = {};
       for (const p of (partsRes as any).data ?? []) {
@@ -607,6 +622,20 @@ export const listNearbySessions = createServerFn({ method: "POST" })
           avatar: pr.avatar_url ?? null,
         };
       }
+      const venueMeta: Record<string, { popularity_score: number; source: "seed" | "host"; featured: boolean; verified: boolean }> = {};
+      for (const v of (venuesRes as any).data ?? []) {
+        venueMeta[v.id] = {
+          popularity_score: Number(v.popularity_score ?? 0),
+          source: (v.source as "seed" | "host") ?? "host",
+          featured: !!v.featured,
+          verified: !!v.verified,
+        };
+      }
+      const activityMap: Record<string, any> = {};
+      for (const a of (activityRes as any).data ?? []) {
+        activityMap[a.venue_id] = a;
+      }
+      const { classifyVenueBadge } = await import("@/lib/venues-utils");
 
       const items = (rows ?? []).map((r: any) => {
         let distance_km: number | null = null;
@@ -614,12 +643,30 @@ export const listNearbySessions = createServerFn({ method: "POST" })
           distance_km = haversine(data.lat, data.lng, r.lat, r.lng);
         }
         const host = r.host_id ? hostMap[r.host_id] : null;
+        let venue_badge: ReturnType<typeof classifyVenueBadge> = null;
+        if (r.venue_id && venueMeta[r.venue_id]) {
+          const meta = venueMeta[r.venue_id];
+          const act = activityMap[r.venue_id] ?? {};
+          venue_badge = classifyVenueBadge({
+            popularity_score: meta.popularity_score,
+            source: meta.source,
+            featured: meta.featured,
+            verified: meta.verified,
+            session_count: Number(act.session_count ?? 0),
+            booking_count: Number(act.booking_count ?? 0),
+            attendance_count: Number(act.attendance_count ?? 0),
+            favorite_count: Number(act.favorite_count ?? 0),
+            recent_session_count: Number(act.recent_session_count ?? 0),
+            repeat_host_count: Number(act.repeat_host_count ?? 0),
+          });
+        }
         return {
           ...r,
           distance_km,
           joined_count: countMap[r.id] ?? 0,
           host_name: host?.name ?? null,
           host_avatar_url: host?.avatar ?? null,
+          venue_badge,
         };
       });
 

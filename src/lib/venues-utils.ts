@@ -28,6 +28,10 @@ export type VenueRow = {
   area_label?: string | null;
   is_favorite?: boolean | null;
   created_by?: string | null;
+  /** Curated flag set in DB — top-popularity seed venues. */
+  featured?: boolean | null;
+  /** Curated, trusted venue (manually verified). */
+  verified?: boolean | null;
   /** Aggregated real activity for this venue. Set by the picker after
    *  `getVenueActivityCountsFn` resolves; absent on a fresh fetch. */
   session_count?: number;
@@ -74,12 +78,14 @@ export type VenueBadgeKind =
  * venue rows. Order is intentional — "Trending this week" beats all-time popularity.
  */
 export function classifyVenueBadge(
-  v: Pick<VenueRow, "popularity_score" | "source"> & VenueActivitySignals,
+  v: Pick<VenueRow, "popularity_score" | "source"> &
+    Partial<Pick<VenueRow, "featured" | "verified">> &
+    VenueActivitySignals,
 ): VenueBadgeKind {
   if ((v.recent_session_count ?? 0) >= 2) return "trending";
   if ((v.favorite_count ?? 0) >= 5) return "community";
   if ((v.session_count ?? 0) >= 8 || (v.popularity_score ?? 0) >= 90) return "popular";
-  if ((v.popularity_score ?? 0) >= 80 || venueActivityScore(v) >= 6) return "featured";
+  if (v.featured === true || (v.popularity_score ?? 0) >= 80 || venueActivityScore(v) >= 6) return "featured";
   if ((v.repeat_host_count ?? 0) >= 2 || v.source === "host") return "host";
   return null;
 }
