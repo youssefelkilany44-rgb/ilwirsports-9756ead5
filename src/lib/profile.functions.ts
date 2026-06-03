@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { z } from "zod";
+import { levelFromXp } from "@/lib/xp-utils";
 
 const REWARDS = [
   { level: 3,  code: "ILWIR5",  percent: 5,  label: "Rising Discount" },
@@ -11,11 +12,6 @@ const REWARDS = [
   { level: 30, code: "LGND25",  percent: 25, label: "Legend Status" },
 ] as const;
 
-function levelFromXp(xp: number) {
-  let level = 1, need = 200, acc = 0;
-  while (acc + need <= xp) { acc += need; level += 1; need = Math.round(need * 1.25); }
-  return { level, xpIntoLevel: xp - acc, xpForNext: need };
-}
 
 function tierFromLevel(level: number) {
   if (level >= 30) return { name: "Legend", grad: "from-amber-400 via-yellow-300 to-amber-500" };
