@@ -31,6 +31,8 @@ export const getClubPublicPreview = createServerFn({ method: "GET" })
 
 
 const slugRe = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$/;
+const CLUB_LIST_COLUMNS =
+  "id, name, slug, logo_url, banner_url, region, member_count, sport_id, is_recruiting, description";
 
 export const createClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -93,15 +95,43 @@ export const leaveClub = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const deleteClub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ clubId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: club, error: lookupError } = await supabase
+      .from("clubs")
+      .select("id, owner_id")
+      .eq("id", data.clubId)
+      .maybeSingle();
+    if (lookupError) throw new Error(lookupError.message);
+    if (!club || club.owner_id !== userId) {
+      throw new Error("You can only delete clubs you own.");
+    }
+
+    const { error, count } = await supabase
+      .from("clubs")
+      .delete({ count: "exact" })
+      .eq("id", data.clubId)
+      .eq("owner_id", userId);
+    if (error) throw new Error(error.message);
+    if (count !== 1) throw new Error("Club delete was not completed.");
+    return { ok: true, deletedClubId: data.clubId };
+  });
+
 export const listMyClubs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    const { data: mems } = await supabase
+    const { data: mems, error } = await supabase
       .from("club_members")
       .select("role, club:clubs(id, name, slug, logo_url, banner_url, region, member_count)")
       .eq("user_id", userId);
-    return (mems ?? []).map((m) => ({ ...(m.club as object), role: m.role }));
+    if (error) throw new Error(error.message);
+    return (mems ?? [])
+      .filter((m) => m.club)
+      .map((m) => ({ ...(m.club as object), role: m.role }));
   });
 
 export const listClubs = createServerFn({ method: "GET" })
@@ -116,20 +146,24 @@ export const listClubs = createServerFn({ method: "GET" })
       .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const { supabase } = context;
-    let q = supabase
-      .from("clubs")
-      .select(
-        "id, name, slug, logo_url, banner_url, region, member_count, sport_id, is_recruiting, description",
-      )
-      .order("member_count", { ascending: false })
+    const { supabase, userId } = context;
+    const { data: memberships, error } = await supabase
+      .from("club_members")
+      .select(`club:clubs(${CLUB_LIST_COLUMNS})`)
+      .eq("user_id", userId)
+      .order("joined_at", { ascending: false })
       .limit(60);
-    if (data.search) q = q.ilike("name", `%${data.search}%`);
-    if (data.sport_id) q = q.eq("sport_id", data.sport_id);
-    if (data.region) q = q.eq("region", data.region);
-    const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    let rows = (memberships ?? []).map((m) => m.club).filter(Boolean) as any[];
+    if (data.search) {
+      const needle = data.search.toLowerCase();
+      rows = rows.filter((club) => String(club.name ?? "").toLowerCase().includes(needle));
+    }
+    if (data.sport_id) rows = rows.filter((club) => club.sport_id === data.sport_id);
+    if (data.region) rows = rows.filter((club) => club.region === data.region);
+    return rows
+      .sort((a, b) => Number(b.member_count ?? 0) - Number(a.member_count ?? 0))
+      .slice(0, 60);
   });
 
 const UUID_RE_CLUB = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createClub } from "@/lib/clubs.functions";
 import { CompletionScene } from "@/components/ui/ilwir";
+import { FeatureGate } from "@/components/feature/FeatureGate";
 
 export const Route = createFileRoute("/clubs/new")({
   beforeLoad: async () => {
@@ -16,7 +17,11 @@ export const Route = createFileRoute("/clubs/new")({
     if (!data.session) throw redirect({ to: "/login" });
   },
   head: () => ({ meta: [{ title: "Create Club — ILWIR" }] }),
-  component: NewClubPage,
+  component: () => (
+    <FeatureGate feature="clubs">
+      <NewClubPage />
+    </FeatureGate>
+  ),
 });
 
 function NewClubPage() {
