@@ -69,9 +69,11 @@ jobs:
         run: bunx playwright install --with-deps chromium
 
       - name: Run seven-tabs smoke test
-        run: bunx playwright test e2e/seven-tabs-smoke.spec.ts --reporter=line
+        env:
+          SEVEN_TABS_ARTIFACT_DIR: test-results/seven-tabs
+        run: bunx playwright test e2e/seven-tabs-smoke.spec.ts --reporter=line,html
 
-      - name: Upload Playwright report
+      - name: Upload Playwright report (HTML + trace + video + screenshots)
         if: always()
         uses: actions/upload-artifact@v5
         with:
@@ -79,5 +81,14 @@ jobs:
           path: |
             playwright-report
             test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload per-tab backend error log
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: seven-tabs-backend-errors
+          path: test-results/seven-tabs/backend-errors.json
           if-no-files-found: ignore
           retention-days: 14
