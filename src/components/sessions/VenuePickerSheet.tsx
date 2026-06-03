@@ -272,23 +272,42 @@ export function VenuePickerSheet({
   );
 
   // Web (Photon + Nominatim) — fires for any non-trivial query so we feel
-  // Google-Maps-instant, not gated on local DB hits.
-  const shouldSearchWeb = debouncedQ.trim().length >= 2;
+  // Google-Maps-instant, not gated on local DB hits. When the user hasn't
+  // typed yet, fall back to a sport-aware nearby query so the modal shows
+  // immediate results (e.g. "Football field" near you) instead of an empty
+  // "Start typing" state.
+  const typedQuery = debouncedQ.trim();
+  const sportHint = useMemo(() => {
+    const meta = getSportMeta(sportLabel);
+    const hint = meta?.venueHints?.[0] ?? "venue";
+    return sportLabel ? `${sportLabel} ${hint}` : hint;
+  }, [sportLabel]);
+  const effectiveWebQuery = typedQuery.length >= 2 ? typedQuery : sportHint;
+  const isNearbyMode = typedQuery.length < 2;
+  const shouldSearchWeb =
+    !!sportId && (typedQuery.length >= 2 || (isNearbyMode && !!geo));
   const { data: webData, isFetching: webLoading } = useQuery({
-    queryKey: ["venues-web", debouncedQ, geo?.lat ?? null, geo?.lng ?? null, country ?? null],
+    queryKey: [
+      "venues-web",
+      effectiveWebQuery,
+      geo?.lat ?? null,
+      geo?.lng ?? null,
+      country ?? null,
+    ],
     queryFn: () =>
       searchWeb({
         data: {
-          q: debouncedQ,
+          q: effectiveWebQuery,
           lat: geo?.lat ?? null,
           lng: geo?.lng ?? null,
           country: country ?? null,
           limit: 8,
         },
       }),
-    enabled: open && !!sportId && shouldSearchWeb,
+    enabled: open && shouldSearchWeb,
     staleTime: 60 * 1000,
   });
+
   const webResults: WebVenueResultWithDistance[] = useMemo(() => {
     const list = (webData?.results ?? []).filter(
       (w) =>
