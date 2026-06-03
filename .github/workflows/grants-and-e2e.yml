@@ -1,0 +1,75 @@
+name: Grants + Playwright
+
+# Runs the onboarding GRANT verifier and the full Playwright suite on
+# every PR and every push to main. Guards against silent regressions in:
+#   - Data API GRANTs on onboarding-critical tables (profiles, user_roles)
+#   - Row-level security on user_sport_prefs
+#   - Onboarding redirect logic (onboarded vs incomplete users)
+#   - Admin auth and analytics flows
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-grants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Verify onboarding-critical GRANTs
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: node scripts/verify-onboarding-grants.mjs
+
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: verify-grants
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium
+      - name: Start dev server
+        run: |
+          bun run dev > /tmp/dev.log 2>&1 &
+          echo $! > /tmp/dev.pid
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/ > /dev/null && break || sleep 2
+          done
+      - name: Run Playwright suite
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          NON_STAFF_E2E_EMAIL: ${{ secrets.NON_STAFF_E2E_EMAIL }}
+          NON_STAFF_E2E_PASSWORD: ${{ secrets.NON_STAFF_E2E_PASSWORD }}
+          INCOMPLETE_E2E_EMAIL: ${{ secrets.INCOMPLETE_E2E_EMAIL }}
+          INCOMPLETE_E2E_PASSWORD: ${{ secrets.INCOMPLETE_E2E_PASSWORD }}
+          ADMIN_E2E_EMAIL: ${{ secrets.ADMIN_E2E_EMAIL }}
+          ADMIN_E2E_PASSWORD: ${{ secrets.ADMIN_E2E_PASSWORD }}
+        run: bunx playwright test --project=chromium
+      - name: Stop dev server
+        if: always()
+        run: kill $(cat /tmp/dev.pid) || true
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
