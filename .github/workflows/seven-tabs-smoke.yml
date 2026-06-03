@@ -203,7 +203,49 @@ jobs:
 
       - name: Preflight dry-run (reports without mutating artifacts)
         if: always()
-        run: node scripts/seven-tabs-preci.mjs --dry-run --strict || true
+        id: preflight
+        run: |
+          set +e
+          node scripts/seven-tabs-preci.mjs --dry-run --strict
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Annotate PR with preflight summary (fail on strict errors / regressions)
+        if: always()
+        env:
+          PREFLIGHT_EXIT: ${{ steps.preflight.outputs.exit_code }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -e
+          SUMMARY=".trend/preci-summary.md"
+          if [ ! -f "$SUMMARY" ]; then
+            echo "::warning::$SUMMARY missing — preflight did not produce a summary."
+            exit 0
+          fi
+          # Always surface the summary in the job summary panel.
+          {
+            echo "## Seven-tabs preflight (strict, dry-run)"
+            echo ""
+            echo "Run: $RUN_URL"
+            echo ""
+            cat "$SUMMARY"
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Per-line annotations for validation failures + regression flags.
+          grep -nE '^\| .* \| (fail|would-fail) \|' "$SUMMARY" | while IFS= read -r line; do
+            msg=$(echo "$line" | sed 's/|/ /g' | tr -s ' ')
+            echo "::error file=$SUMMARY::Preflight step failed: $msg"
+          done
+          if grep -qE '^- Validation: \*\*failed\*\*' "$SUMMARY"; then
+            echo "::error file=$SUMMARY::trend.json failed strict schema validation — see preci-summary.md."
+          fi
+          regressions=$(grep -E '^- Regressions: \*\*[0-9]+\*\*' "$SUMMARY" | grep -oE '[0-9]+' | head -n1 || echo 0)
+          if [ "${regressions:-0}" -gt 0 ]; then
+            echo "::error file=$SUMMARY::Detected $regressions regression flag(s) in trend.json."
+          fi
+          if [ "${PREFLIGHT_EXIT:-0}" != "0" ] || [ "${regressions:-0}" -gt 0 ]; then
+            echo "Failing check: preflight exit=$PREFLIGHT_EXIT regressions=$regressions"
+            exit 1
+          fi
 
       - name: Verify required CI artifacts are present
         if: success()
