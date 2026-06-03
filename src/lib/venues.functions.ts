@@ -829,3 +829,43 @@ export const updateHostVenueFn = createServerFn({ method: "POST" })
     return { venue: mapVenue(updated as RawVenue) };
   });
 
+
+/* ───── Admin: toggle Featured / Verified flags (Phase 4) ───── */
+
+const AdminFlagInput = z.object({
+  venueId: z.string().uuid(),
+  featured: z.boolean().optional(),
+  verified: z.boolean().optional(),
+});
+
+export const setVenueAdminFlagsFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => AdminFlagInput.parse(d))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+
+    const { data: isAdmin, error: roleErr } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
+    if (roleErr || !isAdmin) {
+      throw new Error("Forbidden: admin role required");
+    }
+
+    const patch: { featured?: boolean; verified?: boolean } = {};
+    if (typeof data.featured === "boolean") patch.featured = data.featured;
+    if (typeof data.verified === "boolean") patch.verified = data.verified;
+    if (Object.keys(patch).length === 0) {
+      return { ok: true, venueId: data.venueId, patch };
+    }
+
+    const { error } = await supabase
+      .from("venues")
+      .update(patch)
+      .eq("id", data.venueId);
+    if (error) {
+      console.error("[setVenueAdminFlagsFn]", error);
+      throw new Error("Could not update venue flags");
+    }
+    return { ok: true, venueId: data.venueId, patch };
+  });
