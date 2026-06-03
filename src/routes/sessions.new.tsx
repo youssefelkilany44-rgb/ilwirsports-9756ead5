@@ -44,6 +44,9 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createSession } from "@/lib/sessions.functions";
+import { searchVenuesFn } from "@/lib/venues.functions";
+import { useGeoStore } from "@/lib/geo";
+import { useRegionContext } from "@/lib/region-context";
 import { isAllowedImage } from "@/lib/payment-image-utils";
 import { validatePaymentQr, type QrErrorCode } from "@/lib/qr-validator";
 import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
@@ -171,6 +174,39 @@ function NewSessionPage() {
   // payment QR, etc. Each step remounts on transition for animation, but
   // its inputs read straight from this parent state.
   const update = (p: Partial<typeof form>) => setForm((f: any) => ({ ...f, ...p }));
+
+  // ---- Venue preloading ----
+  // Reuse the globally warmed geolocation + region so the venues query key
+  // matches what VenuePickerSheet uses. We prefetch:
+  //   1. The "all sports" list on mount (instant, ready-to-show baseline).
+  //   2. The sport-specific list as soon as the user picks a sport.
+  // Both populate the same query cache that VenuePickerSheet reads, so the
+  // first tap on "Pick a venue" never blocks on a network round-trip.
+  const geoLat = useGeoStore((s) => s.lat);
+  const geoLng = useGeoStore((s) => s.lng);
+  const { region } = useRegionContext();
+  const searchVenues = useServerFn(searchVenuesFn);
+
+  useEffect(() => {
+    const country = region.country ?? null;
+    const city = region.city ?? null;
+    const lat = geoLat ?? null;
+    const lng = geoLng ?? null;
+    const prefetch = (sportId: string | null) =>
+      qc.prefetchQuery({
+        queryKey: ["venues", sportId, "", lat, lng, country, city],
+        queryFn: () =>
+          searchVenues({
+            data: { sportId, q: "", lat, lng, country, city, limit: 40 },
+          }),
+        staleTime: 30 * 1000,
+      });
+    // Baseline: all sports.
+    prefetch(null);
+    // Sport-specific (only once a sport is chosen).
+    if (form.sport_id) prefetch(form.sport_id);
+  }, [qc, searchVenues, form.sport_id, geoLat, geoLng, region.country, region.city]);
+
 
   // Restore draft on mount
   useEffect(() => {
@@ -337,8 +373,8 @@ function NewSessionPage() {
   }
 
   async function submit() {
-    if (!canAdvance(0)) return toast.error("Title, sport and start time are required");
-    if (!canAdvance(1)) return toast.error("Pick a venue on the map");
+    if (!canAdvance(0)) return toast.error("Title, sport, start time and venue are required");
+    if (!canAdvance(1)) return toast.error("Set capacity and play format");
     if (!minGamesValid()) return toast.error("Min games per team must be between 1 and 50");
     if (!playFormatValid())
       return toast.error(
@@ -472,8 +508,13 @@ function NewSessionPage() {
         host: null,
       });
 
-      // Make the new session chat appear in the Chats tab without a reload.
+      // Make the new session chat appear in the Chats tab without a reload,
+      // and refresh the Home feed + nearby lists so the new session is shown
+      // everywhere the user returns to without a manual pull-to-refresh.
       qc.invalidateQueries({ queryKey: ["chats-overview"] });
+      qc.invalidateQueries({ queryKey: ["home-feed"] });
+      qc.invalidateQueries({ queryKey: ["nearby-sessions"] });
+      qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
 
       setLiveSessionId(row.id);
       setCompletion({ id: row.id, title: form.title });
