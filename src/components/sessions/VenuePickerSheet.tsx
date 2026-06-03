@@ -253,22 +253,81 @@ export function VenuePickerSheet({
     [favoriteVenues, myVenues],
   );
 
+  // Curated buckets — Nearby (≤25km), Featured (popularity ≥80),
+  // Host favourites (community-pinned, source='host'), Popular, then long tail.
+  // All sport-aware + geo-aware via rankVenues.
+  const rankedAll = useMemo(
+    () => rankVenues(filterVenuesForSport(venues, sportSlug), geo),
+    [venues, sportSlug, geo],
+  );
+  const excludedIds = useMemo(
+    () => new Set([...recentsForSport.map((r) => r.id), ...personalIds]),
+    [recentsForSport, personalIds],
+  );
+  const nearby = useMemo(
+    () =>
+      geo
+        ? rankedAll
+            .filter(
+              (v) => v.distance_km != null && v.distance_km <= 25 && !excludedIds.has(v.id),
+            )
+            .slice(0, 5)
+        : [],
+    [rankedAll, geo, excludedIds],
+  );
+  const nearbyIds = useMemo(() => new Set(nearby.map((v) => v.id)), [nearby]);
+  const featured = useMemo(
+    () =>
+      rankedAll
+        .filter(
+          (v) => v.popularity_score >= 80 && !excludedIds.has(v.id) && !nearbyIds.has(v.id),
+        )
+        .slice(0, 4),
+    [rankedAll, excludedIds, nearbyIds],
+  );
+  const featuredIds = useMemo(() => new Set(featured.map((v) => v.id)), [featured]);
+  const hostFavorites = useMemo(
+    () =>
+      rankedAll
+        .filter(
+          (v) =>
+            v.source === "host" &&
+            !excludedIds.has(v.id) &&
+            !nearbyIds.has(v.id) &&
+            !featuredIds.has(v.id),
+        )
+        .slice(0, 4),
+    [rankedAll, excludedIds, nearbyIds, featuredIds],
+  );
+  const hostFavoriteIds = useMemo(
+    () => new Set(hostFavorites.map((v) => v.id)),
+    [hostFavorites],
+  );
   const popular = useMemo(
     () =>
-      rankVenues(filterVenuesForSport(venues, sportSlug), geo)
-        .filter((v) => !recentsForSport.find((r) => r.id === v.id) && !personalIds.has(v.id))
+      rankedAll
+        .filter(
+          (v) =>
+            !excludedIds.has(v.id) &&
+            !nearbyIds.has(v.id) &&
+            !featuredIds.has(v.id) &&
+            !hostFavoriteIds.has(v.id),
+        )
         .slice(0, 4),
-    [venues, sportSlug, geo, recentsForSport, personalIds],
+    [rankedAll, excludedIds, nearbyIds, featuredIds, hostFavoriteIds],
   );
+  const popularIds = useMemo(() => new Set(popular.map((v) => v.id)), [popular]);
   const all = useMemo(
     () =>
-      rankVenues(filterVenuesForSport(venues, sportSlug), geo).filter(
+      rankedAll.filter(
         (v) =>
-          !popular.find((p) => p.id === v.id) &&
-          !recentsForSport.find((r) => r.id === v.id) &&
-          !personalIds.has(v.id),
+          !excludedIds.has(v.id) &&
+          !nearbyIds.has(v.id) &&
+          !featuredIds.has(v.id) &&
+          !hostFavoriteIds.has(v.id) &&
+          !popularIds.has(v.id),
       ),
-    [venues, sportSlug, geo, popular, recentsForSport, personalIds],
+    [rankedAll, excludedIds, nearbyIds, featuredIds, hostFavoriteIds, popularIds],
   );
 
   // Web (Photon + Nominatim) — fires for any non-trivial query so we feel
@@ -738,6 +797,42 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
+              {idleMode && nearby.length > 0 && (
+                <Section
+                  title={`Nearby${sportLabel ? ` ${sportLabel}` : ""}`}
+                  accentIcon={<MapPin className="h-3 w-3 text-emerald-core" />}
+                >
+                  {nearby.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
+              {featured.length > 0 && (
+                <Section
+                  title="Featured"
+                  accentIcon={<Star className="h-3 w-3 text-amber-300" />}
+                >
+                  {featured.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
               {popular.length > 0 && (() => {
                 const bucket = geo
                   ? pickProgressiveRadius(popular, 15, 1)
@@ -767,6 +862,24 @@ export function VenuePickerSheet({
                 );
               })()}
 
+              {hostFavorites.length > 0 && (
+                <Section
+                  title="Host favourites"
+                  accentIcon={<Pin className="h-3 w-3 text-amber-300" />}
+                >
+                  {hostFavorites.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
               {all.length > 0 && (
                 <Section title="All venues">
                   {all.map((v) => (
@@ -782,7 +895,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {recentsForSport.length === 0 && popular.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
+              {recentsForSport.length === 0 && nearby.length === 0 && featured.length === 0 && popular.length === 0 && hostFavorites.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
               <EmptyState
                   icon={<MapPin className="h-5 w-5 text-emerald-core" />}
                   title={debouncedQ.length >= 2 ? "Nothing found yet" : (geo ? "Looking for venues near you…" : "Type to search globally")}
