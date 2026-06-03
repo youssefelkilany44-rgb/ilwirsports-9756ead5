@@ -259,15 +259,16 @@ function NewSessionPage() {
 
 
   const { data: sports } = useQuery({
-    queryKey: ["sports", "wizard"],
-    queryFn: async () => {
-      const { data } = await supabase
+    queryKey: ["sports"],
+    queryFn: withAuthFallbackArray<{ id: string; name: string; slug: string }>(async () => {
+      const { data, error } = await supabase
         .from("sports")
         .select("id,name,slug")
         .in("name", ALLOWED_SPORTS as unknown as string[])
         .order("name");
+      if (error) throw error;
       return data ?? [];
-    },
+    }),
     staleTime: 5 * 60 * 1000,
   });
 
