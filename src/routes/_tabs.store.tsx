@@ -40,10 +40,18 @@ function toCardProduct(p: ProductRow) {
 
 function StorePage() {
   const list = useServerFn(listProducts);
-  const { data: products = [] } = useQuery({
+  const {
+    data: products = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery({
     queryKey: ["store", "products", { sort: "new" }],
     queryFn: () => list({ data: { sort: "new", limit: 40 } }) as Promise<ProductRow[]>,
     staleTime: 60_000,
+    retry: 1,
   });
 
   const hero = products[0];
