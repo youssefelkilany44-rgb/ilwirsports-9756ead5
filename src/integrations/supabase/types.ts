@@ -5625,6 +5625,7 @@ export type Database = {
           country: string
           created_at: string
           created_by: string | null
+          featured: boolean
           id: string
           image_url: string | null
           indoor: boolean
@@ -5642,6 +5643,7 @@ export type Database = {
           source: Database["public"]["Enums"]["venue_source"]
           state: string | null
           updated_at: string
+          verified: boolean
         }
         Insert: {
           address?: string | null
@@ -5650,6 +5652,7 @@ export type Database = {
           country?: string
           created_at?: string
           created_by?: string | null
+          featured?: boolean
           id?: string
           image_url?: string | null
           indoor?: boolean
@@ -5667,6 +5670,7 @@ export type Database = {
           source?: Database["public"]["Enums"]["venue_source"]
           state?: string | null
           updated_at?: string
+          verified?: boolean
         }
         Update: {
           address?: string | null
@@ -5675,6 +5679,7 @@ export type Database = {
           country?: string
           created_at?: string
           created_by?: string | null
+          featured?: boolean
           id?: string
           image_url?: string | null
           indoor?: boolean
@@ -5692,6 +5697,7 @@ export type Database = {
           source?: Database["public"]["Enums"]["venue_source"]
           state?: string | null
           updated_at?: string
+          verified?: boolean
         }
         Relationships: []
       }
