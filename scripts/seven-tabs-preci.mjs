@@ -86,6 +86,7 @@ const writeSummary = () => {
       `- Generated: \`${new Date().toISOString()}\``,
       `- Validation: **${report.validation}**`,
       `- Regressions: **${report.regressions}**`,
+      `- Cache: **${report.cache.status}** — ${report.cache.reason} (trend.json ${report.cache.trendExists ? "present" : "missing"}, hash \`${(report.cache.inputHash || "").slice(0, 12)}\`)`,
       ``,
       `## Steps`,
       ``,
