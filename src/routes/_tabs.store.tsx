@@ -110,7 +110,10 @@ export function StorePage() {
       import.meta.env.MODE === "test" ? 1 : storeRetryDelay(attempt),
   });
 
-  // Telemetry: success / empty / error
+  // Track whether the failing query has burned through every retry.
+  const retriesExhausted = isError && failureCount >= STORE_MAX_RETRIES;
+
+  // Telemetry: success / empty / error + perf (cold vs cached)
   useEffect(() => {
     if (isLoading || isFetching) return;
     const latency_ms = Date.now() - startedAt.current;
@@ -137,10 +140,23 @@ export function StorePage() {
         duration_ms: latency_ms,
       });
     }
+    // Perf signal — cold (network) vs cached (in-memory hit). ttfb_ms is the
+    // time until queryFn resolved; total_ms includes React render settle.
+    if (!isError) {
+      track("store_perf", {
+        ...baseProps(),
+        cold: !cacheHitRef.current,
+        cache_hit: cacheHitRef.current,
+        ttfb_ms: latency_ms,
+        total_ms: latency_ms,
+        count: products.length,
+      });
+    }
     // Reset retry counter after a settled (success or terminal failure) cycle.
     retryCountRef.current = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, isFetching, isError, error, products.length]);
+
 
   // Pull-to-refresh (touch). Triggers refetch when the user drags down past
   // the threshold while scrolled to the top.
