@@ -251,6 +251,46 @@ somewhere stable (e.g. GitHub Pages or a gist):
 ![trend](https://img.shields.io/endpoint?url=https://<your-host>/trend-badge.json)
 ```
 
+### Local preflight (`e2e:seven-tabs:preci`)
+
+Runs the full local verification pipeline before you push: checks expected
+artifact paths exist, stages `retry-stats.json`, regenerates `trend.json`
+(input-hash cached — instant if `retry-stats.json` / `backend-errors.json`
+haven't changed), validates the schema, and runs the local CI artifact check.
+
+```sh
+npm run e2e:seven-tabs:preci             # full run (uses cache when possible)
+npm run e2e:seven-tabs:preci:dry         # dry-run + strict: report only, no writes
+node scripts/seven-tabs-preci.mjs --no-cache --strict
+```
+
+Flags:
+
+| Flag         | Purpose                                                     |
+| ------------ | ----------------------------------------------------------- |
+| `--dry-run`  | Report what would fail without staging or regenerating.     |
+| `--strict`   | Treat validator warnings (empty `top`, 0 runs) as fatal.    |
+| `--no-cache` | Bypass the input-hash cache at `.trend/.cache.json`.        |
+
+Env vars:
+
+| Variable                      | Default                          | Purpose                                    |
+| ----------------------------- | -------------------------------- | ------------------------------------------ |
+| `SEVEN_TABS_ARTIFACT_DIR`     | `test-results/seven-tabs`        | Where `backend-errors.json` etc. live.     |
+| `SEVEN_TABS_TREND_DIR`        | `.trend`                         | Output dir for trend artifacts + cache.    |
+| `SEVEN_TABS_PRECI_SUMMARY`    | `.trend/preci-summary.md`        | Markdown summary written every run.        |
+| `SEVEN_TABS_VALIDATE_STRICT`  | unset                            | Forwarded to the validator when `--strict`.|
+
+Output locations:
+
+- `.trend/trend.json` — regenerated trend (or reused from cache)
+- `.trend/preci-summary.md` — Markdown summary (steps, validation status, missing paths, regression count)
+- `.trend/.cache.json` — input-hash cache
+
+CI also runs `node scripts/seven-tabs-preci.mjs --dry-run --strict` (non-blocking)
+right before the live artifact gate, so the job summary surfaces preflight
+findings without mutating any uploaded artifact.
+
 ### Pre-push git hook
 
 Install the optional pre-push hook so `git push` blocks on missing artifacts /
