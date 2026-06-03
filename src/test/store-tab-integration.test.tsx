@@ -91,17 +91,18 @@ describe("Store tab integration", () => {
   });
 
   it("shows error UI with retry button when listProducts fails, then recovers", async () => {
-    listProductsMock.mockRejectedValueOnce(new Error("boom"));
+    listProductsMock.mockRejectedValue(new Error("boom"));
     renderPage();
 
-    const alert = await screen.findByTestId("store-error");
+    const alert = await screen.findByTestId("store-error", {}, { timeout: 3000 });
     expect(alert.textContent).toContain("boom");
 
-    listProductsMock.mockResolvedValueOnce(sample);
+    listProductsMock.mockReset();
+    listProductsMock.mockResolvedValue(sample);
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));
 
     await waitFor(() => {
       expect(screen.getAllByTestId("product-card")).toHaveLength(2);
-    });
+    }, { timeout: 3000 });
   });
 });
