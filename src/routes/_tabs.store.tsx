@@ -118,7 +118,16 @@ export function StorePage() {
 
 
   return (
-    <div className="pb-24">
+    <div ref={containerRef} className="pb-24" style={{ transform: `translateY(${pullPx * 0.5}px)`, transition: pullPx === 0 ? "transform 200ms" : undefined }}>
+      {(pullPx > 0 || isFetching) && (
+        <div
+          data-testid="store-pull-indicator"
+          aria-hidden="true"
+          className="absolute left-0 right-0 top-0 flex h-10 items-center justify-center text-[10px] uppercase tracking-[0.18em] text-mist"
+        >
+          {isFetching ? "Refreshing…" : pullPx >= PULL_THRESHOLD ? "Release to refresh" : "Pull to refresh"}
+        </div>
+      )}
       <section className="px-5 pt-5">
         <div className="flex items-start justify-between">
           <div>
