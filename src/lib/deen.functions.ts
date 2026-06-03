@@ -1,6 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { throwFriendlyDataError } from "@/lib/data-errors";
 import { z } from "zod";
+
+function logDbError(scope: string, userId: string, error: any, extra?: Record<string, unknown>) {
+  console.error(`[deen.${scope}] db error`, {
+    userId,
+    message: error?.message,
+    code: error?.code,
+    details: error?.details,
+    hint: error?.hint,
+    ...(extra ?? {}),
+  });
+}
 
 const PRAYERS = ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const;
 type PrayerName = (typeof PRAYERS)[number];
