@@ -10,6 +10,8 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { levelFromXp } from "@/lib/xp-utils";
+
 
 export type StatKey = "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM";
 
@@ -79,7 +81,7 @@ export const getAthleteStats = createServerFn({ method: "POST" })
     const todayStart = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
     const todayEnd = new Date(new Date().setHours(23, 59, 59, 999)).toISOString();
 
-    const [xpRes, partsRes, todayRes] = await Promise.all([
+    const [xpRes, xpAllRes, partsRes, todayRes] = await Promise.all([
       supabase
         .from("xp_events")
         .select("amount,reason,created_at")
@@ -87,6 +89,12 @@ export const getAthleteStats = createServerFn({ method: "POST" })
         .gte("created_at", since90)
         .order("created_at", { ascending: false })
         .limit(800),
+      // All-time XP sum for canonical level (matches profile/rewards).
+      supabase
+        .from("xp_events")
+        .select("amount")
+        .eq("user_id", userId)
+        .limit(50000),
       supabase
         .from("session_participants")
         .select("status,joined_at,attended_at,session:session_id(starts_at)")
@@ -101,6 +109,7 @@ export const getAthleteStats = createServerFn({ method: "POST" })
         .lte("session.starts_at", todayEnd)
         .limit(5),
     ]);
+
 
     const xpEvents: any[] = xpRes.data ?? [];
     const parts: any[] = partsRes.data ?? [];
@@ -132,11 +141,14 @@ export const getAthleteStats = createServerFn({ method: "POST" })
     const consistency = joined60 > 0 ? Math.round((attended60 / joined60) * 100) : 0;
 
     // XP last 30d / level
+    // XP last 30d (windowed) and all-time (canonical for level).
     const xp30d = xpEvents
       .filter((e) => new Date(e.created_at).getTime() >= since30Ms)
       .reduce((a, e) => a + (e.amount ?? 0), 0);
-    const xpTotal = xpEvents.reduce((a, e) => a + (e.amount ?? 0), 0);
-    const level = Math.max(1, Math.floor(Math.sqrt(Math.max(xpTotal, 0) / 100)) + 1);
+    const xpTotalAllTime = (xpAllRes.data ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
+    const xpTotal = xpTotalAllTime; // expose all-time to downstream consumers
+    const { level } = levelFromXp(xpTotalAllTime);
+
 
     // Streak (consecutive days with any xp_event)
     const dayKeys = new Set<string>();

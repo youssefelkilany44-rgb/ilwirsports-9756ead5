@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { z } from "zod";
+import { levelFromXp } from "@/lib/xp-utils";
 
 const REWARDS = [
   { level: 3,  code: "ILWIR5",  percent: 5,  label: "Rising Discount" },
@@ -11,11 +12,6 @@ const REWARDS = [
   { level: 30, code: "LGND25",  percent: 25, label: "Legend Status" },
 ] as const;
 
-function levelFromXp(xp: number) {
-  let level = 1, need = 200, acc = 0;
-  while (acc + need <= xp) { acc += need; level += 1; need = Math.round(need * 1.25); }
-  return { level, xpIntoLevel: xp - acc, xpForNext: need };
-}
 
 function tierFromLevel(level: number) {
   if (level >= 30) return { name: "Legend", grad: "from-amber-400 via-yellow-300 to-amber-500" };
@@ -47,7 +43,7 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
     supabase.from("prayer_logs").select("prayer_date").eq("user_id", userId).gte("prayer_date", sinceIso.slice(0,10)),
     supabase.from("club_members").select("club_id,role,clubs(name,logo_url,slug)").eq("user_id", userId).limit(6),
     supabase.from("club_rankings").select("points,wins,losses,mvp_count").eq("user_id", userId),
-    supabase.from("xp_events").select("amount").eq("user_id", userId),
+    supabase.from("xp_events").select("amount").eq("user_id", userId).limit(50000),
     supabase.from("xp_events").select("id,amount,reason,ref_type,ref_id,metadata,created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
     supabase.from("dua_bookmarks").select("created_at,duas(title,category)").eq("user_id", userId).order("created_at", { ascending: false }).limit(3),
   ]);
@@ -128,7 +124,7 @@ export const getRewards = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
-    const { data: xpRows } = await supabase.from("xp_events").select("amount").eq("user_id", userId);
+    const { data: xpRows } = await supabase.from("xp_events").select("amount").eq("user_id", userId).limit(50000);
     const xp = (xpRows ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
     const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
 
