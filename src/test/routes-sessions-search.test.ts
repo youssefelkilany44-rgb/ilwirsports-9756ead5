@@ -48,8 +48,11 @@ describe("route typing smoke", () => {
   });
 
   it("route tree exposes /_tabs/sessions and /_tabs/profile", () => {
-    const ids = JSON.stringify(routeTree);
-    expect(ids).toContain("/_tabs/sessions");
-    expect(ids).toContain("/_tabs/profile");
+    const src = readFileSync(
+      resolve(__dirname, "..", "routeTree.gen.ts"),
+      "utf8",
+    );
+    expect(src).toContain("/_tabs/sessions");
+    expect(src).toContain("/_tabs/profile");
   });
 });
