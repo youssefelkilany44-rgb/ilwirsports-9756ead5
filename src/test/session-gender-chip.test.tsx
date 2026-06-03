@@ -14,6 +14,8 @@ import React from "react";
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
+  useRouter: () => ({ navigate: vi.fn(), invalidate: vi.fn() }),
+  Link: ({ children, ...rest }: any) => React.createElement("a", rest, children),
 }));
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: unknown) => fn,
