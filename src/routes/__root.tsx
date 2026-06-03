@@ -437,6 +437,7 @@ function RootComponent() {
         <Toaster theme="dark" position="top-center" richColors />
         <AnalyticsDebugOverlay />
         <PerfLoggerOverlay />
+        <BackendErrorsOverlay />
         <IntroSplash />
         <RealtimeNotifications />
         <I18nDirEffect />
