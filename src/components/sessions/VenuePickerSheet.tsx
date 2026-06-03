@@ -51,6 +51,7 @@ import {
   type VenueRow,
 } from "@/lib/venues-utils";
 import { sportIconForVenue } from "@/lib/sport-icons";
+import { getSportMeta } from "@/lib/allowed-sports";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -271,23 +272,42 @@ export function VenuePickerSheet({
   );
 
   // Web (Photon + Nominatim) — fires for any non-trivial query so we feel
-  // Google-Maps-instant, not gated on local DB hits.
-  const shouldSearchWeb = debouncedQ.trim().length >= 2;
+  // Google-Maps-instant, not gated on local DB hits. When the user hasn't
+  // typed yet, fall back to a sport-aware nearby query so the modal shows
+  // immediate results (e.g. "Football field" near you) instead of an empty
+  // "Start typing" state.
+  const typedQuery = debouncedQ.trim();
+  const sportHint = useMemo(() => {
+    const meta = getSportMeta(sportLabel);
+    const hint = meta?.venueHints?.[0] ?? "venue";
+    return sportLabel ? `${sportLabel} ${hint}` : hint;
+  }, [sportLabel]);
+  const effectiveWebQuery = typedQuery.length >= 2 ? typedQuery : sportHint;
+  const isNearbyMode = typedQuery.length < 2;
+  const shouldSearchWeb =
+    !!sportId && (typedQuery.length >= 2 || (isNearbyMode && !!geo));
   const { data: webData, isFetching: webLoading } = useQuery({
-    queryKey: ["venues-web", debouncedQ, geo?.lat ?? null, geo?.lng ?? null, country ?? null],
+    queryKey: [
+      "venues-web",
+      effectiveWebQuery,
+      geo?.lat ?? null,
+      geo?.lng ?? null,
+      country ?? null,
+    ],
     queryFn: () =>
       searchWeb({
         data: {
-          q: debouncedQ,
+          q: effectiveWebQuery,
           lat: geo?.lat ?? null,
           lng: geo?.lng ?? null,
           country: country ?? null,
           limit: 8,
         },
       }),
-    enabled: open && !!sportId && shouldSearchWeb,
+    enabled: open && shouldSearchWeb,
     staleTime: 60 * 1000,
   });
+
   const webResults: WebVenueResultWithDistance[] = useMemo(() => {
     const list = (webData?.results ?? []).filter(
       (w) =>
@@ -761,10 +781,10 @@ export function VenuePickerSheet({
               )}
 
               {recentsForSport.length === 0 && popular.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
-                <EmptyState
+              <EmptyState
                   icon={<MapPin className="h-5 w-5 text-emerald-core" />}
-                  title={debouncedQ.length >= 2 ? "Nothing found yet" : "Start typing to search globally"}
-                  hint={debouncedQ.length >= 2 ? "Tap the pin below to use your search as a custom location." : "Type a venue, street, mall, park or area — we search across the whole world."}
+                  title={debouncedQ.length >= 2 ? "Nothing found yet" : (geo ? "Looking for venues near you…" : "Type to search globally")}
+                  hint={debouncedQ.length >= 2 ? "Tap the pin below to use your search as a custom location." : (geo ? "We're pulling nearby spots — or type a venue, mall, park or area." : "Type a venue, street, mall, park or area — we search across the whole world.")}
                 />
               )}
             </>
@@ -775,9 +795,10 @@ export function VenuePickerSheet({
             <div className="mt-4">
               <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
                 <Globe className="h-3 w-3 text-sky-300" />
-                From the world
+                {isNearbyMode ? `Nearby ${sportLabel ?? "venues"}` : "From the world"}
                 {webLoading && <Loader2 className="h-3 w-3 animate-spin ml-1" />}
               </div>
+
               {webLoading && webResults.length === 0 ? (
                 <div className="space-y-1.5 px-1">
                   {Array.from({ length: 3 }).map((_, i) => (
