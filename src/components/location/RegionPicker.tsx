@@ -309,6 +309,39 @@ function RegionPickerSheet({
           </div>
         )}
 
+        {/* Popular ecosystems — always-on, populated on first open */}
+        {!q && popularRows.length > 0 && (
+          <div className="mt-3">
+            <p className="mb-1.5 flex items-center gap-1.5 px-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
+              <Flame className="h-3 w-3 text-emerald" /> Popular ecosystems
+            </p>
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+              {popularRows.map((c) => {
+                const active = c.country === currentCountry;
+                return (
+                  <button
+                    key={`pop-${c.country}`}
+                    type="button"
+                    onClick={() => onSelect(c.country, c.default_city)}
+                    className={
+                      "flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors " +
+                      (active
+                        ? "border-[var(--border-active-emerald)] bg-emerald/15 text-pearl glow-emerald-sm"
+                        : "border-border bg-card text-pearl hover:bg-card/70")
+                    }
+                  >
+                    <span aria-hidden className="text-sm leading-none">{flagEmoji(c.country)}</span>
+                    <span className="truncate max-w-[110px]">{c.name}</span>
+                    <span className="text-[9px] font-mono uppercase tracking-[0.18em] text-mist">{c.currency}</span>
+                    {active && <Check className="h-3 w-3 text-emerald" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+
         <div className="mt-3 -mx-2 max-h-[52vh] overflow-y-auto px-2 pb-24">
           <AnimatePresence initial={false}>
             {list.map((c, i) => {
