@@ -122,3 +122,94 @@ describe("Store tab integration", () => {
     }, { timeout: 3000 });
   });
 });
+
+describe("Store tab accessibility", () => {
+  it("error state exposes alert role, live region, and labeled retry button", async () => {
+    listProductsMock.mockRejectedValue(new Error("boom"));
+    renderPage();
+    const alert = await screen.findByTestId("store-error", {}, { timeout: 3000 });
+    expect(alert.getAttribute("role")).toBe("alert");
+    expect(alert.getAttribute("aria-live")).toBe("assertive");
+    const btn = screen.getByRole("button", { name: /retry loading store products/i });
+    expect(btn.getAttribute("aria-label")).toMatch(/retry/i);
+    expect(btn.className).toMatch(/min-h-11/);
+  });
+
+  it("empty state exposes status role and a labeled refresh button", async () => {
+    listProductsMock.mockResolvedValueOnce([]);
+    renderPage();
+    const empty = await screen.findByTestId("store-empty");
+    expect(empty.getAttribute("role")).toBe("status");
+    expect(empty.getAttribute("aria-live")).toBe("polite");
+    const btn = screen.getByRole("button", { name: /refresh store products/i });
+    expect(btn).toBeTruthy();
+  });
+
+  it("loading state is a polite status with an accessible label", async () => {
+    let resolve!: (v: unknown) => void;
+    listProductsMock.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    renderPage();
+    const loading = await screen.findByTestId("store-loading");
+    expect(loading.getAttribute("role")).toBe("status");
+    expect(loading.getAttribute("aria-live")).toBe("polite");
+    expect(loading.getAttribute("aria-label")).toMatch(/loading/i);
+    resolve([]);
+  });
+});
+
+describe("Store tab analytics", () => {
+  it("emits started + loaded events on success", async () => {
+    listProductsMock.mockResolvedValueOnce(sample);
+    renderPage();
+    await waitFor(() => expect(screen.getAllByTestId("product-card")).toHaveLength(2));
+    const names = trackMock.mock.calls.map((c) => c[0]);
+    expect(names).toContain("store_list_products_started");
+    expect(names).toContain("store_list_products_loaded");
+    const loaded = trackMock.mock.calls.find((c) => c[0] === "store_list_products_loaded");
+    expect(loaded?.[1]).toMatchObject({ count: 2 });
+  });
+
+  it("emits empty event when result is []", async () => {
+    listProductsMock.mockResolvedValueOnce([]);
+    renderPage();
+    await screen.findByTestId("store-empty");
+    expect(trackMock.mock.calls.map((c) => c[0])).toContain("store_list_products_empty");
+  });
+
+  it("emits error event when listProducts fails", async () => {
+    listProductsMock.mockRejectedValue(new Error("boom"));
+    renderPage();
+    await screen.findByTestId("store-error", {}, { timeout: 3000 });
+    const err = trackMock.mock.calls.find((c) => c[0] === "store_list_products_error");
+    expect(err).toBeTruthy();
+    expect(err?.[1]).toMatchObject({ message: "boom" });
+  });
+});
+
+describe("Store tab visual regression (DOM snapshots across viewports)", () => {
+  for (const vp of VIEWPORTS) {
+    it(`hero snapshot @ ${vp.name} (${vp.width}x${vp.height})`, async () => {
+      setViewport(vp.width, vp.height);
+      listProductsMock.mockResolvedValueOnce(sample);
+      const { container } = renderPage();
+      await screen.findAllByTestId("product-card");
+      expect(container.innerHTML).toMatchSnapshot();
+    });
+
+    it(`empty snapshot @ ${vp.name} (${vp.width}x${vp.height})`, async () => {
+      setViewport(vp.width, vp.height);
+      listProductsMock.mockResolvedValueOnce([]);
+      const { container } = renderPage();
+      await screen.findByTestId("store-empty");
+      expect(container.innerHTML).toMatchSnapshot();
+    });
+
+    it(`error snapshot @ ${vp.name} (${vp.width}x${vp.height})`, async () => {
+      setViewport(vp.width, vp.height);
+      listProductsMock.mockRejectedValue(new Error("boom"));
+      const { container } = renderPage();
+      await screen.findByTestId("store-error", {}, { timeout: 3000 });
+      expect(container.innerHTML).toMatchSnapshot();
+    });
+  }
+});
