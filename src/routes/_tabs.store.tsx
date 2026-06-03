@@ -102,12 +102,12 @@ export function StorePage() {
     refetchOnWindowFocus: false,
     refetchOnReconnect: true,
     // Exponential backoff with a hard cap so repeated failures don't hammer the server.
-    retry: (failureCount, _err) => {
-      retryCountRef.current = failureCount;
-      return failureCount < STORE_MAX_RETRIES;
-    },
+    // NOTE: we intentionally don't pass `retry` here so the QueryClient's
+    // `defaultOptions.queries.retry` wins. Production uses `STORE_MAX_RETRIES`
+    // via the default; tests can opt out by setting `retry: false`.
     retryDelay: (attempt) =>
       import.meta.env.MODE === "test" ? 1 : storeRetryDelay(attempt),
+
   });
 
   // Track whether the failing query has burned through every retry.
