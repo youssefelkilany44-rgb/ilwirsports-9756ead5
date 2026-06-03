@@ -387,6 +387,7 @@ function SessionsPage() {
       if (channel) supabase.removeChannel(channel);
     };
   }, [isMineTab, qc]);
+  useVenueBadgeFallbackHint((data?.pages ?? []).flatMap((p: any) => p?.items ?? []));
   const list = useMemo<any[]>(() => {
     const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
     const filtered = all.filter((s: any) => {
