@@ -77,9 +77,11 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
       ? `${VENUE_COLS},venue_sports!inner(sports!inner(slug))`
       : `${VENUE_COLS},venue_sports(sports(slug))`;
 
+    const normCountry = data.country ? data.country.toLowerCase() : null;
+
     let query = supabase.from("venues").select(baseSelect).eq("is_active", true);
     if (data.sportId) query = query.eq("venue_sports.sport_id", data.sportId);
-    if (data.country) query = query.eq("country", data.country);
+    if (normCountry) query = query.eq("country", normCountry);
 
     let { data: rows, error } = await query.limit(200);
     if (error) {
@@ -88,7 +90,7 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
         venues: [] as VenueRow[],
         meta: {
           regionFallback: false,
-          requestedCountry: data.country ?? null,
+          requestedCountry: normCountry,
           requestedCity: data.city ?? null,
           sportId: data.sportId ?? null,
           primaryCount: 0,
@@ -100,14 +102,44 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
     const primaryCount = rows?.length ?? 0;
     let regionFallback = false;
     let fallbackCount = 0;
+    let fallbackScope: "ecosystem" | "global" | null = null;
 
-    if (data.country && primaryCount === 0) {
-      let fb = supabase.from("venues").select(baseSelect).eq("is_active", true);
-      if (data.sportId) fb = fb.eq("venue_sports.sport_id", data.sportId);
-      const { data: fbRows } = await fb.limit(200);
-      rows = fbRows ?? [];
-      regionFallback = true;
-      fallbackCount = rows.length;
+    // Cascade: country → ecosystem → global. No hardcoded country list.
+    if (normCountry && primaryCount === 0) {
+      const { data: ecoRow } = await supabase
+        .from("venues")
+        .select("ecosystem")
+        .eq("country", normCountry)
+        .not("ecosystem", "is", null)
+        .limit(1)
+        .maybeSingle();
+      const ecosystem = (ecoRow as any)?.ecosystem ?? null;
+
+      if (ecosystem) {
+        let eco = supabase
+          .from("venues")
+          .select(baseSelect)
+          .eq("is_active", true)
+          .eq("ecosystem", ecosystem);
+        if (data.sportId) eco = eco.eq("venue_sports.sport_id", data.sportId);
+        const { data: ecoRows } = await eco.limit(200);
+        if (ecoRows && ecoRows.length > 0) {
+          rows = ecoRows;
+          regionFallback = true;
+          fallbackCount = ecoRows.length;
+          fallbackScope = "ecosystem";
+        }
+      }
+
+      if (!fallbackScope) {
+        let fb = supabase.from("venues").select(baseSelect).eq("is_active", true);
+        if (data.sportId) fb = fb.eq("venue_sports.sport_id", data.sportId);
+        const { data: fbRows } = await fb.limit(200);
+        rows = fbRows ?? [];
+        regionFallback = true;
+        fallbackCount = rows.length;
+        fallbackScope = "global";
+      }
     }
 
     let mapped = (rows as RawVenue[]).map(mapVenue);
@@ -129,7 +161,8 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
       venues: ranked.slice(0, data.limit),
       meta: {
         regionFallback,
-        requestedCountry: data.country ?? null,
+        fallbackScope,
+        requestedCountry: normCountry,
         requestedCity: data.city ?? null,
         sportId: data.sportId ?? null,
         primaryCount,
