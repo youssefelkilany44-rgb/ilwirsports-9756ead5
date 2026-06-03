@@ -807,7 +807,7 @@ export const updateHostVenueFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
-    const patch: { featured?: boolean; verified?: boolean } = {};
+    const patch: Record<string, unknown> = {};
     if (data.nickname !== undefined) patch.nickname = data.nickname?.trim() || null;
     if (data.name !== undefined) patch.name = data.name.trim();
     if (data.area_label !== undefined) patch.area_label = data.area_label?.trim() || null;
