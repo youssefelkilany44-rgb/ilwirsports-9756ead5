@@ -963,7 +963,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {communityFavorites.length > 0 && (
+              {communityFavorites.length > 0 && (category === "all" || category === "community") && (
                 <Section
                   title="Community favourites"
                   accentIcon={<Heart className="h-3 w-3 text-rose-400" />}
