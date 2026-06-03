@@ -108,13 +108,22 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
     const sortDesc = (a: any, b: any) =>
       new Date(b.start_at).getTime() - new Date(a.start_at).getTime();
 
+    // Attach venue_badge to every bucket so PremiumSessionCard renders the
+    // reputation chip on My Sessions too.
+    const { attachVenueBadges } = await import("@/lib/venue-badge.server");
+    const allBuckets = [active, upcoming, hosting, invited, pending, completed, archived];
+    const flat = allBuckets.flat();
+    const enriched = await attachVenueBadges(supabase, flat);
+    const badgeById = new Map(enriched.map((r) => [r.id, r.venue_badge]));
+    const withBadge = (arr: any[]) => arr.map((s) => ({ ...s, venue_badge: badgeById.get(s.id) ?? null }));
+
     return {
-      active: active.sort(sortAsc),
-      upcoming: upcoming.sort(sortAsc),
-      hosting: hosting.sort(sortAsc),
-      invited: invited.sort(sortAsc),
-      pending: pending.sort(sortAsc),
-      completed: completed.sort(sortDesc),
-      archived: archived.sort(sortDesc),
+      active: withBadge(active).sort(sortAsc),
+      upcoming: withBadge(upcoming).sort(sortAsc),
+      hosting: withBadge(hosting).sort(sortAsc),
+      invited: withBadge(invited).sort(sortAsc),
+      pending: withBadge(pending).sort(sortAsc),
+      completed: withBadge(completed).sort(sortDesc),
+      archived: withBadge(archived).sort(sortDesc),
     };
   });
