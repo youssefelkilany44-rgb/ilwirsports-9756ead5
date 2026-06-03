@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const source = readFileSync("src/lib/clubs.functions.ts", "utf8");
 const latestPolicy = readFileSync(
-  "supabase/migrations/20260603102832_9ddf781a-ea78-45dc-884e-c57c7089cc3c.sql",
+  "supabase/migrations/20260603103532_eb8e6f41-12d3-42a6-a51e-5051faf67b7d.sql",
   "utf8",
 );
 
@@ -22,8 +22,9 @@ describe("club authorization guards", () => {
     expect(source).toContain('.eq("owner_id", userId)');
   });
 
-  it("uses restrictive RLS so club deletes cannot match another user's rows", () => {
-    expect(latestPolicy).toMatch(/CREATE POLICY "clubs delete own only"/);
+  it("uses owner-only RLS so club deletes cannot match another user's rows", () => {
+    expect(latestPolicy).toMatch(/CREATE POLICY "clubs delete own allow"/);
+    expect(latestPolicy).toMatch(/CREATE POLICY "clubs delete own guard"/);
     expect(latestPolicy).toMatch(/AS RESTRICTIVE/);
     expect(latestPolicy).toMatch(/FOR DELETE\s+TO authenticated/i);
     expect(latestPolicy).toContain("USING (owner_id = auth.uid())");
