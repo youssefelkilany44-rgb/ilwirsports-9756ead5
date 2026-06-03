@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Search, Globe2, Check, Info, Sparkles, Bookmark } from "lucide-react";
+import { MapPin, Search, Globe2, Check, Info, Sparkles, Bookmark, Flame } from "lucide-react";
 import {
   flagEmoji,
   COUNTRY_NAMES,
