@@ -555,14 +555,14 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
 
   const { data, isFetching, refetch } = useQuery({
     queryKey: ["ai-plan", user?.id],
-    queryFn: () => fn({}),
+    queryFn: () => fn(),
     enabled: !!user,
     staleTime: 1000 * 60 * 60,
     refetchOnWindowFocus: false,
   });
   const { data: completions } = useQuery({
     queryKey: ["plan-completions", user?.id],
-    queryFn: () => completionsFn({}),
+    queryFn: () => completionsFn(),
     enabled: !!user,
     staleTime: 30_000,
   });
