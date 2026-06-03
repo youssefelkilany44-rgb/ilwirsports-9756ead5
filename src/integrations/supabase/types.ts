@@ -5584,6 +5584,68 @@ export type Database = {
         }
         Relationships: []
       }
+      venue_signals: {
+        Row: {
+          favorites_count: number
+          popular_score: number
+          sessions_30d: number
+          sessions_count: number
+          trending_score: number
+          updated_at: string
+          venue_id: string
+        }
+        Insert: {
+          favorites_count?: number
+          popular_score?: number
+          sessions_30d?: number
+          sessions_count?: number
+          trending_score?: number
+          updated_at?: string
+          venue_id: string
+        }
+        Update: {
+          favorites_count?: number
+          popular_score?: number
+          sessions_30d?: number
+          sessions_count?: number
+          trending_score?: number
+          updated_at?: string
+          venue_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_signals_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: true
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      venue_signals_runs: {
+        Row: {
+          error: string | null
+          finished_at: string | null
+          id: string
+          rows_upserted: number | null
+          started_at: string
+        }
+        Insert: {
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          rows_upserted?: number | null
+          started_at?: string
+        }
+        Update: {
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          rows_upserted?: number | null
+          started_at?: string
+        }
+        Relationships: []
+      }
       venue_sports: {
         Row: {
           id: string
@@ -6223,6 +6285,7 @@ export type Database = {
       }
       record_share_referral: { Args: { _token: string }; Returns: Json }
       redeem_session_invite: { Args: { _token: string }; Returns: string }
+      refresh_venue_signals: { Args: never; Returns: number }
       report_client_error: {
         Args: {
           _context?: Json
