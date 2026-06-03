@@ -807,7 +807,7 @@ export const updateHostVenueFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
-    const patch: Record<string, unknown> = {};
+    const patch: { featured?: boolean; verified?: boolean } = {};
     if (data.nickname !== undefined) patch.nickname = data.nickname?.trim() || null;
     if (data.name !== undefined) patch.name = data.name.trim();
     if (data.area_label !== undefined) patch.area_label = data.area_label?.trim() || null;
@@ -852,7 +852,7 @@ export const setVenueAdminFlagsFn = createServerFn({ method: "POST" })
       throw new Error("Forbidden: admin role required");
     }
 
-    const patch: Record<string, unknown> = {};
+    const patch: { featured?: boolean; verified?: boolean } = {};
     if (typeof data.featured === "boolean") patch.featured = data.featured;
     if (typeof data.verified === "boolean") patch.verified = data.verified;
     if (Object.keys(patch).length === 0) {
