@@ -219,6 +219,13 @@ function RegionPickerSheet({
     } as CountryRow))
     .filter(Boolean);
 
+  // Curated popular ecosystems — always rendered immediately on first open
+  // so the sheet feels populated even before the user has any saved regions.
+  const POPULAR_CC = ["MY", "ID", "SG", "AE", "GB", "US", "IN", "AU"];
+  const popularRows = POPULAR_CC
+    .map((cc) => byCode.get(cc))
+    .filter((c): c is CountryRow => Boolean(c));
+
   const clearSaved = useCallback(() => {
     try {
       localStorage.removeItem(SAVED_KEY);
