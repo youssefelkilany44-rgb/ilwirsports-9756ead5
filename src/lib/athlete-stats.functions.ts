@@ -81,7 +81,7 @@ export const getAthleteStats = createServerFn({ method: "POST" })
     const todayStart = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
     const todayEnd = new Date(new Date().setHours(23, 59, 59, 999)).toISOString();
 
-    const [xpRes, partsRes, todayRes] = await Promise.all([
+    const [xpRes, xpAllRes, partsRes, todayRes] = await Promise.all([
       supabase
         .from("xp_events")
         .select("amount,reason,created_at")
@@ -89,6 +89,12 @@ export const getAthleteStats = createServerFn({ method: "POST" })
         .gte("created_at", since90)
         .order("created_at", { ascending: false })
         .limit(800),
+      // All-time XP sum for canonical level (matches profile/rewards).
+      supabase
+        .from("xp_events")
+        .select("amount")
+        .eq("user_id", userId)
+        .limit(50000),
       supabase
         .from("session_participants")
         .select("status,joined_at,attended_at,session:session_id(starts_at)")
@@ -103,6 +109,7 @@ export const getAthleteStats = createServerFn({ method: "POST" })
         .lte("session.starts_at", todayEnd)
         .limit(5),
     ]);
+
 
     const xpEvents: any[] = xpRes.data ?? [];
     const parts: any[] = partsRes.data ?? [];
