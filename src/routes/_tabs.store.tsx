@@ -38,12 +38,20 @@ function toCardProduct(p: ProductRow) {
   };
 }
 
-function StorePage() {
+export function StorePage() {
   const list = useServerFn(listProducts);
-  const { data: products = [] } = useQuery({
+  const {
+    data: products = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery({
     queryKey: ["store", "products", { sort: "new" }],
     queryFn: () => list({ data: { sort: "new", limit: 40 } }) as Promise<ProductRow[]>,
     staleTime: 60_000,
+    retry: 1,
   });
 
   const hero = products[0];
@@ -124,8 +132,42 @@ function StorePage() {
       )}
 
       <h2 className="mt-6 px-5 font-display text-lg font-bold text-pearl">Trending</h2>
-      {products.length === 0 ? (
-        <p className="mt-3 px-5 text-sm text-mist">No products yet — check back soon.</p>
+      {isError ? (
+        <div
+          role="alert"
+          data-testid="store-error"
+          className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist"
+        >
+          <p className="font-semibold text-pearl">Couldn't load the store</p>
+          <p className="mt-1 text-xs">{(error as Error)?.message ?? "Please try again."}</p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="mt-3 rounded-full bg-pearl px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx disabled:opacity-60"
+          >
+            {isFetching ? "Retrying…" : "Retry"}
+          </button>
+        </div>
+      ) : isLoading ? (
+        <div data-testid="store-loading" className="mt-3 grid grid-cols-2 gap-3 px-5">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-48 rounded-2xl border border-border bg-card/60" />
+          ))}
+        </div>
+      ) : products.length === 0 ? (
+        <div data-testid="store-empty" className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist">
+          <p className="font-semibold text-pearl">No products yet</p>
+          <p className="mt-1 text-xs">Check back soon — new drops land weekly.</p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="mt-3 rounded-full border border-border bg-transparent px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-pearl disabled:opacity-60"
+          >
+            {isFetching ? "Refreshing…" : "Refresh"}
+          </button>
+        </div>
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-3 px-5">
           {products.map((p) => <ProductCard key={p.id} p={toCardProduct(p)} />)}
