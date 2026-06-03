@@ -78,3 +78,31 @@ Keep the post-snapshot migration files in `supabase/migrations/` so the history 
 ---
 
 For background on the original incident and audit tooling, see [`docs/database-access-recovery.md`](./docs/database-access-recovery.md).
+
+## Seven-tabs smoke test — env vars
+
+The authenticated seven-tab Playwright smoke test (`e2e/seven-tabs-smoke.spec.ts`)
+and its GitHub Actions workflow (`.github/workflows/seven-tabs-smoke.yml`) are
+tunable via these env vars / repo variables — no test code changes needed.
+
+| Variable                       | Default | Purpose                                                      |
+| ------------------------------ | ------- | ------------------------------------------------------------ |
+| `SEVEN_TABS_NAV_BUDGET_MS`     | `5000`  | Per-tab navigation/render budget. Analytics failures must not push any tab above this. |
+| `SEVEN_TABS_MAX_ATTEMPTS`      | `2`     | Max Playwright attempts in CI (only network/timeout failures retry). |
+| `SEVEN_TABS_RETRY_BACKOFF_SEC` | `5`     | Seconds to wait between retries.                             |
+| `SEVEN_TABS_ARTIFACT_DIR`      | `test-results/seven-tabs` | Where `backend-errors.json` + retry logs are written. |
+| `RESET_E2E_DATA`               | `1` in CI | Force a full per-user data wipe before reseeding.          |
+
+Override in CI via repo/environment variables (Settings → Variables):
+
+```yaml
+env:
+  SEVEN_TABS_NAV_BUDGET_MS: "3000"   # stricter budget
+  SEVEN_TABS_MAX_ATTEMPTS:  "3"      # one extra retry slot
+```
+
+Run locally (seeds users, resets data, retries, full traces):
+
+```sh
+npm run e2e:seven-tabs
+```
