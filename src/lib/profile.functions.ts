@@ -43,7 +43,7 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
     supabase.from("prayer_logs").select("prayer_date").eq("user_id", userId).gte("prayer_date", sinceIso.slice(0,10)),
     supabase.from("club_members").select("club_id,role,clubs(name,logo_url,slug)").eq("user_id", userId).limit(6),
     supabase.from("club_rankings").select("points,wins,losses,mvp_count").eq("user_id", userId),
-    supabase.from("xp_events").select("amount").eq("user_id", userId),
+    supabase.from("xp_events").select("amount").eq("user_id", userId).limit(50000),
     supabase.from("xp_events").select("id,amount,reason,ref_type,ref_id,metadata,created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
     supabase.from("dua_bookmarks").select("created_at,duas(title,category)").eq("user_id", userId).order("created_at", { ascending: false }).limit(3),
   ]);
