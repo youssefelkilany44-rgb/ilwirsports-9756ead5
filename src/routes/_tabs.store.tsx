@@ -38,7 +38,7 @@ function toCardProduct(p: ProductRow) {
   };
 }
 
-function StorePage() {
+export function StorePage() {
   const list = useServerFn(listProducts);
   const {
     data: products = [],
