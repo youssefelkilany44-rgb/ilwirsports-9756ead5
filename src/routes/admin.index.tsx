@@ -87,6 +87,25 @@ function AdminDashboard() {
   const statByKey: Record<string, { ms: number; rows: number | null; error: string | null }> = {};
   for (const s of (data as any)?.stats ?? []) statByKey[s.key] = s;
 
+  // Surface per-card failures as a dismissible toast (once per error signature),
+  // with a Retry action that re-runs the analytics query.
+  const toastedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const failing = Object.values(statByKey).filter((s) => s?.error);
+    for (const s of failing) {
+      const sig = `${(s as any).key ?? s.error}:${s.error}`;
+      if (toastedRef.current.has(sig)) continue;
+      toastedRef.current.add(sig);
+      toast.error(`Analytics query failed: ${s.error}`, {
+        description: `${s.ms}ms · ${s.rows ?? "?"} rows`,
+        action: { label: "Retry", onClick: () => refetch() },
+      });
+    }
+    // Clear memo when all errors resolve so future failures retoast.
+    if (failing.length === 0 && toastedRef.current.size) toastedRef.current.clear();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataUpdatedAt]);
+
   const cards = data
     ? [
         { key: "total_users", label: "Total users", value: fmt(data.total_users), icon: Users, hint: "All-time" },
