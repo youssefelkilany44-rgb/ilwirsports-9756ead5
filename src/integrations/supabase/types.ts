@@ -5622,9 +5622,10 @@ export type Database = {
           address: string | null
           area_label: string | null
           city: string | null
-          country: string
+          country: string | null
           created_at: string
           created_by: string | null
+          ecosystem: string | null
           featured: boolean
           id: string
           image_url: string | null
@@ -5635,10 +5636,12 @@ export type Database = {
           lng: number | null
           maps_link: string | null
           name: string
+          neighborhood: string | null
           nickname: string | null
           photo_url: string | null
           popularity_score: number
           precision: string
+          region: string | null
           slug: string
           source: Database["public"]["Enums"]["venue_source"]
           state: string | null
@@ -5649,9 +5652,10 @@ export type Database = {
           address?: string | null
           area_label?: string | null
           city?: string | null
-          country?: string
+          country?: string | null
           created_at?: string
           created_by?: string | null
+          ecosystem?: string | null
           featured?: boolean
           id?: string
           image_url?: string | null
@@ -5662,10 +5666,12 @@ export type Database = {
           lng?: number | null
           maps_link?: string | null
           name: string
+          neighborhood?: string | null
           nickname?: string | null
           photo_url?: string | null
           popularity_score?: number
           precision?: string
+          region?: string | null
           slug: string
           source?: Database["public"]["Enums"]["venue_source"]
           state?: string | null
@@ -5676,9 +5682,10 @@ export type Database = {
           address?: string | null
           area_label?: string | null
           city?: string | null
-          country?: string
+          country?: string | null
           created_at?: string
           created_by?: string | null
+          ecosystem?: string | null
           featured?: boolean
           id?: string
           image_url?: string | null
@@ -5689,10 +5696,12 @@ export type Database = {
           lng?: number | null
           maps_link?: string | null
           name?: string
+          neighborhood?: string | null
           nickname?: string | null
           photo_url?: string | null
           popularity_score?: number
           precision?: string
+          region?: string | null
           slug?: string
           source?: Database["public"]["Enums"]["venue_source"]
           state?: string | null
