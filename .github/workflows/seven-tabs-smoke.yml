@@ -137,12 +137,14 @@ jobs:
         env:
           # Repeated timeouts on the same step above this threshold trip the flaky gate.
           SEVEN_TABS_FLAKY_TIMEOUT_THRESHOLD: ${{ vars.SEVEN_TABS_FLAKY_TIMEOUT_THRESHOLD || '2' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set +e
           file=test-results/seven-tabs/backend-errors.json
           [ -f "$file" ] || { echo "no backend-errors.json — skipping flaky check"; exit 0; }
           node -e "
             const threshold=Number(process.env.SEVEN_TABS_FLAKY_TIMEOUT_THRESHOLD||'2');
+            const reportUrl=(process.env.RUN_URL||'')+'#artifacts';
             const j=require('./'+process.argv[1]);
             const entries=(j.retries&&j.retries.entries)||[];
             const byStep={};
@@ -160,17 +162,24 @@ jobs:
             console.log('::group::Retry stats (threshold='+threshold+')');
             console.log(JSON.stringify(byStep,null,2));
             console.log('::endgroup::');
-            if (flaky.length) {
-              for (const [step,s] of flaky) {
-                console.log('::warning title=Flaky retry pattern detected::step='+step+' timeouts='+s.timeouts+' attempts='+s.attempts+' threshold='+threshold);
-              }
-              require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'flaky=true\n');
-            } else {
-              require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'flaky=false\n');
+            // Top-3 flakiest by timeout rate get one annotation each (even if
+            // they're below the gate threshold, so we surface emerging flakes).
+            const top=Object.entries(byStep).filter(([,s])=>s.timeouts>0)
+              .sort((a,b)=>b[1].timeoutRate-a[1].timeoutRate).slice(0,3);
+            for (const [step,s] of top) {
+              const rate=(s.timeoutRate*100).toFixed(1)+'%';
+              const tripped=flaky.some(([k])=>k===step);
+              const level=tripped?'error':'warning';
+              const title=(tripped?'Flaky step (gate tripped)':'Flakiest step')+': '+step;
+              const msg='step='+step+' timeoutRate='+rate+' timeouts='+s.timeouts+'/'+s.attempts+
+                ' threshold='+threshold+' · Playwright report: '+reportUrl;
+              console.log('::'+level+' title='+title+'::'+msg);
             }
+            if (flaky.length) require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'flaky=true\n');
+            else require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'flaky=false\n');
             require('fs').writeFileSync(
               'test-results/seven-tabs/retry-stats.json',
-              JSON.stringify({threshold,byStep,flaky:flaky.map(([k])=>k),generatedAt:new Date().toISOString(),runId:process.env.GITHUB_RUN_ID||null},null,2)
+              JSON.stringify({threshold,byStep,flaky:flaky.map(([k])=>k),top:top.map(([k,s])=>({step:k,timeoutRate:s.timeoutRate})),generatedAt:new Date().toISOString(),runId:process.env.GITHUB_RUN_ID||null,reportUrl},null,2)
             );
           " "$file"
 
