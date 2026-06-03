@@ -38,7 +38,7 @@ type RawVenue = {
 
 const VENUE_COLS =
   "id,name,slug,address,city,state,country,lat,lng,indoor,popularity_score,image_url,source," +
-  "nickname,is_private,photo_url,precision,area_label,created_by";
+  "nickname,is_private,photo_url,precision,area_label,created_by,featured,verified";
 
 function mapVenue(v: RawVenue): VenueRow {
   return {
