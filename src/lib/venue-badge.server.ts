@@ -2,6 +2,10 @@
  * Server-only helper: enrich a list of session rows with a `venue_badge`
  * computed from venues + activity counts. Anonymous-safe — uses the caller's
  * supabase client (publishable key + RPC granted to PUBLIC).
+ *
+ * Failure-safe: if the venues query or activity-count RPC fails (network,
+ * permission, schema drift), we log and degrade gracefully — every row gets
+ * `venue_badge: null` rather than throwing. The session list always loads.
  */
 import { classifyVenueBadge, type VenueBadgeKind } from "@/lib/venues-utils";
 
@@ -17,19 +21,36 @@ export async function attachVenueBadges<T extends { venue_id?: string | null; sp
 
   if (!venueIds.length) return rows.map((r) => ({ ...r, venue_badge: null }));
 
-  const [venuesRes, activityRes] = await Promise.all([
-    supabase
-      .from("venues")
-      .select("id,popularity_score,source,featured,verified")
-      .in("id", venueIds),
-    supabase.rpc("get_venue_activity_counts", {
-      _venue_ids: venueIds,
-      _sport_id: null,
-    }),
-  ]);
+  let venuesData: any[] = [];
+  let activityData: any[] = [];
+  try {
+    const [venuesRes, activityRes] = await Promise.all([
+      supabase
+        .from("venues")
+        .select("id,popularity_score,source,featured,verified")
+        .in("id", venueIds),
+      supabase.rpc("get_venue_activity_counts", {
+        _venue_ids: venueIds,
+        _sport_id: null,
+      }),
+    ]);
+    if ((venuesRes as any).error) {
+      console.warn("[attachVenueBadges] venues query failed, degrading:", (venuesRes as any).error?.message);
+    } else {
+      venuesData = (venuesRes as any).data ?? [];
+    }
+    if ((activityRes as any).error) {
+      console.warn("[attachVenueBadges] activity RPC failed, degrading:", (activityRes as any).error?.message);
+    } else {
+      activityData = (activityRes as any).data ?? [];
+    }
+  } catch (err) {
+    console.warn("[attachVenueBadges] unexpected error, degrading:", err);
+    return rows.map((r) => ({ ...r, venue_badge: null }));
+  }
 
   const meta: Record<string, { popularity_score: number; source: "seed" | "host"; featured: boolean; verified: boolean }> = {};
-  for (const v of (venuesRes as any).data ?? []) {
+  for (const v of venuesData) {
     meta[v.id] = {
       popularity_score: Number(v.popularity_score ?? 0),
       source: (v.source as "seed" | "host") ?? "host",
@@ -38,7 +59,7 @@ export async function attachVenueBadges<T extends { venue_id?: string | null; sp
     };
   }
   const activity: Record<string, any> = {};
-  for (const a of (activityRes as any).data ?? []) activity[a.venue_id] = a;
+  for (const a of activityData) activity[a.venue_id] = a;
 
   return rows.map((r) => {
     let venue_badge: VenueBadgeKind = null;
