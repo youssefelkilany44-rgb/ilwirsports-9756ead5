@@ -144,3 +144,72 @@ Tunable flaky-gate threshold (repo / environment variable):
 | Variable                              | Default | Purpose                                                      |
 | ------------------------------------- | ------- | ------------------------------------------------------------ |
 | `SEVEN_TABS_FLAKY_TIMEOUT_THRESHOLD`  | `2`     | Per-step timeouts at or above this count flag the run as flaky (even on eventual pass). |
+
+### Cross-run trend reports (`seven-tabs-retry-trend.mjs`)
+
+Aggregate the `seven-tabs-retry-stats` CI artifacts across multiple runs into a
+single trend report. Download artifacts into a directory (one subfolder per run,
+each containing `retry-stats.json`) and point the script at it:
+
+```sh
+# Download last N runs' retry-stats artifacts into ./.trend/<run-id>/
+gh run download --name seven-tabs-retry-stats --dir .trend
+
+# Console report + machine-readable .trend/trend.json
+npm run e2e:seven-tabs:trend -- .trend
+
+# Last 20 runs, custom output path
+node scripts/seven-tabs-retry-trend.mjs .trend --last 20 --out artifacts/trend.json
+
+# Validate the generated trend.json against its schema
+npm run e2e:seven-tabs:trend:validate -- .trend/trend.json
+```
+
+CLI flags / env vars:
+
+| Flag       | Env var                   | Default                | Purpose                                                |
+| ---------- | ------------------------- | ---------------------- | ------------------------------------------------------ |
+| `--last N` | `SEVEN_TABS_TREND_LAST_N` | `20` (0 = full)        | Window to the last N runs (most recent).               |
+| `--out P`  | `SEVEN_TABS_TREND_OUT`    | `<dir>/trend.json`     | Output path for the machine-readable trend.json.       |
+
+Sample `trend.json`:
+
+```json
+{
+  "generatedAt": "2026-06-03T10:00:00.000Z",
+  "windowN": 20,
+  "runsConsidered": 14,
+  "runsTotal": 47,
+  "top": [
+    { "step": "playwright", "runs": 14, "attempts": 28, "timeouts": 9,
+      "avgTimeoutRate": 0.32, "latestTimeoutRate": 0.5, "regression": true }
+  ],
+  "regressions": [
+    { "step": "playwright", "latest": 0.5, "avg": 0.32, "runs": 14 }
+  ]
+}
+```
+
+CI uploads `trend.json` as the **seven-tabs-trend** artifact (90-day retention,
+same policy as `seven-tabs-retry-stats`) and the workflow fails fast if it
+drifts out of schema.
+
+### Pre-push git hook
+
+Install the optional pre-push hook so `git push` blocks on missing artifacts /
+schema failures locally:
+
+```sh
+npm run install:git-hooks       # installs .git/hooks/pre-push
+npm run uninstall:git-hooks     # removes it
+```
+
+The installer detects missing `git`/`npm` and prints clear errors instead of
+silently writing a broken hook. To bypass the hook for a single push without
+uninstalling:
+
+```sh
+SEVEN_TABS_SKIP_PREPUSH=1 git push
+# or
+git push --no-verify
+```

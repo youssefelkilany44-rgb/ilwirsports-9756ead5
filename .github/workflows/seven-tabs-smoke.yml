@@ -247,6 +247,27 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
+      - name: Generate + validate trend.json (single-run baseline)
+        if: always()
+        env:
+          SEVEN_TABS_TREND_LAST_N: ${{ vars.SEVEN_TABS_TREND_LAST_N || '20' }}
+        run: |
+          set +e
+          [ -f test-results/seven-tabs/retry-stats.json ] || { echo "no retry-stats.json — skipping trend"; exit 0; }
+          mkdir -p .trend/${{ github.run_id }}
+          cp test-results/seven-tabs/retry-stats.json .trend/${{ github.run_id }}/retry-stats.json
+          node scripts/seven-tabs-retry-trend.mjs .trend --out .trend/trend.json || true
+          node scripts/validate-trend-json.mjs .trend/trend.json
+
+      - name: Upload trend.json (cross-run trend artifact)
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: seven-tabs-trend
+          path: .trend/trend.json
+          if-no-files-found: ignore
+          retention-days: 90
+
       - name: Publish workflow summary (report link + backend-errors summary)
         if: always()
         env:
