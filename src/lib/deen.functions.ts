@@ -136,7 +136,10 @@ export const togglePrayer = createServerFn({ method: "POST" })
         { user_id: userId, prayer: data.prayer as PrayerName, prayer_date: today },
         { onConflict: "user_id,prayer,prayer_date", ignoreDuplicates: true },
       );
-      if (error && !String(error.message).includes("duplicate")) throw new Error(error.message);
+      if (error && !String(error.message).includes("duplicate")) {
+        logDbError("togglePrayer.insert", userId, error, { prayer: data.prayer, date: today });
+        throwFriendlyDataError("prayer_logs", error);
+      }
     } else {
       const { error } = await supabase
         .from("prayer_logs")
@@ -144,7 +147,10 @@ export const togglePrayer = createServerFn({ method: "POST" })
         .eq("user_id", userId)
         .eq("prayer", data.prayer)
         .eq("prayer_date", today);
-      if (error) throw new Error(error.message);
+      if (error) {
+        logDbError("togglePrayer.delete", userId, error, { prayer: data.prayer, date: today });
+        throwFriendlyDataError("prayer_logs", error);
+      }
     }
     return { ok: true };
   });
