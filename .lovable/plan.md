@@ -1,6 +1,16 @@
+## Status (as of last build)
+
+- Phase 1 — Schema (ecosystem/region/neighborhood + indexes + trigger): DONE
+- Phase 2 — Cascade resolver in `searchVenuesFn` (country → ecosystem → global): DONE
+- Phase 3 — Scope badge in `VenuePickerSheet` (`meta.fallbackScope`): DONE
+- Phase 4 — Admin Featured/Verified toggle server fn (`setVenueAdminFlagsFn`, has_role gated): DONE
+- Phase 5 — Cascade meta contract test (`src/test/venues-cascade-meta.test.ts`): DONE
+- Remaining (deferred): `venue_signals` rollup table + pg_cron job; admin UI surface that calls `setVenueAdminFlagsFn`.
+
 ## Goal
 
 Make venue discovery global by default (ecosystem → country → region → city → neighborhood), and surface curated rails (Featured, Trending, Popular, Community Favorite, Host Favorite) alongside search — no Malaysia-specific assumptions.
+
 
 ## Phase 1 — Data model (global geo + curation)
 
