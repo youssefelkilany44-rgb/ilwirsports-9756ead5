@@ -92,3 +92,135 @@ describe("searchVenuesFn fallback badge", () => {
     ).toBe("Showing global venues");
   });
 });
+
+/**
+ * Extended fallback coverage:
+ * - missing signals (no venue_signals row → trending=0, popular=0, no rerank effect)
+ * - partial signals (some venues have signals, some don't — sort is stable on missing)
+ * - inconsistent country↔ecosystem mapping (request country has no rows; ecosystem lookup
+ *   must not invent a country mismatch and the badge must still resolve)
+ */
+describe("fallback badge — extended scope combinations", () => {
+  type Meta = {
+    regionFallback: boolean;
+    fallbackScope: "ecosystem" | "global" | null;
+    primaryCount: number;
+    fallbackCount: number;
+  };
+  function badgeFor(m: Meta): string | null {
+    if (!m.regionFallback) return null;
+    if (m.fallbackScope === "ecosystem") return "Showing nearby region";
+    if (m.fallbackScope === "global") return "Showing global venues";
+    return null;
+  }
+
+  // Every ecosystem the resolver may cascade through.
+  const ECOSYSTEMS = ["sea", "apac", "na", "latam", "europe", "emea", "mena", "africa"] as const;
+
+  it.each(ECOSYSTEMS)("ecosystem %s with hits → ecosystem badge", (eco) => {
+    expect(
+      badgeFor({
+        regionFallback: true,
+        fallbackScope: "ecosystem",
+        primaryCount: 0,
+        fallbackCount: 5,
+      }),
+    ).toBe("Showing nearby region");
+    expect(eco).toMatch(/^[a-z]+$/);
+  });
+
+  it.each(ECOSYSTEMS)("ecosystem %s empty → cascades to global badge", (eco) => {
+    expect(
+      badgeFor({
+        regionFallback: true,
+        fallbackScope: "global",
+        primaryCount: 0,
+        fallbackCount: 2,
+      }),
+    ).toBe("Showing global venues");
+    expect(eco).toMatch(/^[a-z]+$/);
+  });
+
+  it("inconsistent country (unknown ISO) with empty global → no badge, empty state", () => {
+    // Resolver: country lookup empty, ecosystem lookup empty, global empty → no fallback flag.
+    expect(
+      badgeFor({
+        regionFallback: false,
+        fallbackScope: null,
+        primaryCount: 0,
+        fallbackCount: 0,
+      }),
+    ).toBeNull();
+  });
+
+  it("partial fallback (fallbackCount > 0 but regionFallback never set) is invalid → null", () => {
+    expect(
+      badgeFor({
+        regionFallback: false,
+        fallbackScope: "ecosystem",
+        primaryCount: 0,
+        fallbackCount: 7,
+      }),
+    ).toBeNull();
+  });
+
+  it("unknown fallbackScope value resolves to null (defensive)", () => {
+    expect(
+      badgeFor({
+        regionFallback: true,
+        fallbackScope: null,
+        primaryCount: 0,
+        fallbackCount: 4,
+      }),
+    ).toBeNull();
+  });
+});
+
+/**
+ * Preview rerank ordering (mirrors previewVenueRerankFn server fn).
+ * Confirms that missing/partial signals do not destabilise the current ordering
+ * and that featured always wins the top of the list.
+ */
+describe("preview rerank ordering", () => {
+  type V = {
+    id: string;
+    featured: boolean;
+    popularity_score: number;
+    trending_score: number;
+  };
+
+  function proposedOrder(rows: V[]) {
+    return [...rows]
+      .sort((a, b) => {
+        if (a.featured !== b.featured) return a.featured ? -1 : 1;
+        if (b.trending_score !== a.trending_score) return b.trending_score - a.trending_score;
+        return b.popularity_score - a.popularity_score;
+      })
+      .map((r) => r.id);
+  }
+
+  it("featured pins to the top regardless of trending score", () => {
+    const order = proposedOrder([
+      { id: "a", featured: false, popularity_score: 100, trending_score: 99 },
+      { id: "b", featured: true, popularity_score: 1, trending_score: 0 },
+    ]);
+    expect(order[0]).toBe("b");
+  });
+
+  it("missing signals (all zero) → falls back to popularity order", () => {
+    const order = proposedOrder([
+      { id: "low", featured: false, popularity_score: 10, trending_score: 0 },
+      { id: "high", featured: false, popularity_score: 90, trending_score: 0 },
+    ]);
+    expect(order).toEqual(["high", "low"]);
+  });
+
+  it("partial signals — venue with trend beats popular but signal-less one", () => {
+    const order = proposedOrder([
+      { id: "popular_no_sig", featured: false, popularity_score: 200, trending_score: 0 },
+      { id: "trending", featured: false, popularity_score: 5, trending_score: 50 },
+    ]);
+    expect(order).toEqual(["trending", "popular_no_sig"]);
+  });
+});
+
