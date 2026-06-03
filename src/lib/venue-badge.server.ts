@@ -82,6 +82,6 @@ export async function attachVenueBadges<T extends { venue_id?: string | null; sp
         repeat_host_count: Number(a.repeat_host_count ?? 0),
       });
     }
-    return { ...r, venue_badge };
+    return { ...r, venue_badge, ...(fallback ? { venue_badge_fallback: true } : {}) };
   });
 }
