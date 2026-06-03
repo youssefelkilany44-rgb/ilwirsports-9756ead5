@@ -513,6 +513,33 @@ export type Database = {
           },
         ]
       }
+      club_delete_audit: {
+        Row: {
+          club_id: string
+          created_at: string
+          id: string
+          outcome: string
+          reason: string | null
+          user_id: string
+        }
+        Insert: {
+          club_id: string
+          created_at?: string
+          id?: string
+          outcome: string
+          reason?: string | null
+          user_id: string
+        }
+        Update: {
+          club_id?: string
+          created_at?: string
+          id?: string
+          outcome?: string
+          reason?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       club_members: {
         Row: {
           club_id: string

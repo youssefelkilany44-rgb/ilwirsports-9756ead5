@@ -100,13 +100,34 @@ export const deleteClub = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ clubId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+
+    const logAudit = async (
+      outcome: "success" | "blocked" | "error",
+      reason?: string,
+    ) => {
+      try {
+        await supabaseAdmin.from("club_delete_audit").insert({
+          user_id: userId,
+          club_id: data.clubId,
+          outcome,
+          reason: reason ?? null,
+        });
+      } catch (e) {
+        console.error("[deleteClub] audit log failed", e);
+      }
+    };
+
     const { data: club, error: lookupError } = await supabase
       .from("clubs")
       .select("id, owner_id")
       .eq("id", data.clubId)
       .maybeSingle();
-    if (lookupError) throw new Error(lookupError.message);
+    if (lookupError) {
+      await logAudit("error", lookupError.message);
+      throw new Error(lookupError.message);
+    }
     if (!club || club.owner_id !== userId) {
+      await logAudit("blocked", "not owner");
       throw new Error("You can only delete clubs you own.");
     }
 
@@ -115,8 +136,15 @@ export const deleteClub = createServerFn({ method: "POST" })
       .delete({ count: "exact" })
       .eq("id", data.clubId)
       .eq("owner_id", userId);
-    if (error) throw new Error(error.message);
-    if (count !== 1) throw new Error("Club delete was not completed.");
+    if (error) {
+      await logAudit("error", error.message);
+      throw new Error(error.message);
+    }
+    if (count !== 1) {
+      await logAudit("error", `unexpected count=${count}`);
+      throw new Error("Club delete was not completed.");
+    }
+    await logAudit("success");
     return { ok: true, deletedClubId: data.clubId };
   });
 
