@@ -798,6 +798,21 @@ export function VenuePickerSheet({
             )}
           </label>
 
+          {/* Scope badge — shows which cascade level the results came from */}
+          {(() => {
+            const meta = (data as any)?.meta;
+            if (!meta?.regionFallback) return null;
+            const scope = meta.fallbackScope === "ecosystem"
+              ? "Showing nearby region — no venues yet in your country"
+              : "Showing global venues — none yet in your area";
+            return (
+              <div className="mt-2 flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-muted-foreground">
+                <Globe className="h-3 w-3 text-emerald-core" />
+                <span className="truncate">{scope}</span>
+              </div>
+            );
+          })()}
+
           {/* Discovery category chips — global, work for every country */}
           {sportId && q.length === 0 && (
             <div className="mt-3 -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
