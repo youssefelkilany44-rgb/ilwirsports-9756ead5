@@ -80,7 +80,7 @@ function ProfilePage() {
   const fn = useServerFn(getIdentity);
   const { data, isLoading } = useQuery({
     queryKey: ["identity", user?.id],
-    queryFn: () => fn({}),
+    queryFn: () => fn(),
     enabled: !!user,
     staleTime: 30_000,
   });
@@ -152,25 +152,25 @@ function ProfilePage() {
   const fetchLatestLink = useServerFn(getLatestReferralLink);
   const builderQ = useQuery({
     queryKey: ["community-builder-stats", user?.id],
-    queryFn: () => fetchBuilderStats({ data: undefined as unknown as never }),
+    queryFn: () => fetchBuilderStats(),
     enabled: !!user?.id,
     staleTime: 60_000,
   });
   const breakdownQ = useQuery({
     queryKey: ["community-builder-breakdown", user?.id],
-    queryFn: () => fetchBreakdown({ data: undefined as unknown as never }),
+    queryFn: () => fetchBreakdown(),
     enabled: !!user?.id,
     staleTime: 60_000,
   });
   const timelineQ = useQuery({
     queryKey: ["community-builder-timeline", user?.id],
-    queryFn: () => fetchTimeline({ data: undefined as unknown as never }),
+    queryFn: () => fetchTimeline(),
     enabled: !!user?.id,
     staleTime: 30_000,
   });
   const latestLinkQ = useQuery({
     queryKey: ["community-builder-latest-link", user?.id],
-    queryFn: () => fetchLatestLink({ data: undefined as unknown as never }),
+    queryFn: () => fetchLatestLink(),
     enabled: !!user?.id,
     staleTime: 60_000,
   });
@@ -181,14 +181,14 @@ function ProfilePage() {
   const fetchPlan = useServerFn(getAiIdentityPlan);
   const planQ = useQuery({
     queryKey: ["ai-plan", user?.id],
-    queryFn: () => fetchPlan({}),
+    queryFn: () => fetchPlan(),
     enabled: !!user,
     staleTime: 1000 * 60 * 60,
     refetchOnWindowFocus: false,
   });
   const completionsQ = useQuery({
     queryKey: ["plan-completions", user?.id],
-    queryFn: () => fetchPlanCompletions({}),
+    queryFn: () => fetchPlanCompletions(),
     enabled: !!user,
     staleTime: 30_000,
   });
