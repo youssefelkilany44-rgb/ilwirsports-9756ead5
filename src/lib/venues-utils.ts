@@ -32,11 +32,67 @@ export type VenueRow = {
    *  `getVenueActivityCountsFn` resolves; absent on a fresh fetch. */
   session_count?: number;
   booking_count?: number;
+  attendance_count?: number;
+  favorite_count?: number;
+  /** Sessions hosted in the last 7 days — drives "Trending this week". */
+  recent_session_count?: number;
+  /** Hosts who have run >1 session here — drives Host favourites bucket. */
+  repeat_host_count?: number;
 };
 
-/** Composite activity signal — sessions count twice as much as bookings. */
-export function venueActivityScore(v: Pick<VenueRow, "session_count" | "booking_count">): number {
-  return (v.session_count ?? 0) * 2 + (v.booking_count ?? 0);
+export type VenueActivitySignals = Pick<
+  VenueRow,
+  | "session_count"
+  | "booking_count"
+  | "attendance_count"
+  | "favorite_count"
+  | "recent_session_count"
+  | "repeat_host_count"
+>;
+
+/** Composite activity signal blending sessions, attendance, favourites and host loyalty. */
+export function venueActivityScore(v: VenueActivitySignals): number {
+  return (
+    (v.session_count ?? 0) * 2 +
+    (v.booking_count ?? 0) +
+    (v.attendance_count ?? 0) * 2 +
+    (v.favorite_count ?? 0) * 3 +
+    (v.repeat_host_count ?? 0) * 2
+  );
+}
+
+export type VenueBadgeKind =
+  | "trending"
+  | "popular"
+  | "featured"
+  | "community"
+  | "host"
+  | null;
+
+/**
+ * Classify a venue into a single best badge for display on session cards and
+ * venue rows. Order is intentional — "Trending this week" beats all-time popularity.
+ */
+export function classifyVenueBadge(
+  v: Pick<VenueRow, "popularity_score" | "source"> & VenueActivitySignals,
+): VenueBadgeKind {
+  if ((v.recent_session_count ?? 0) >= 2) return "trending";
+  if ((v.favorite_count ?? 0) >= 5) return "community";
+  if ((v.session_count ?? 0) >= 8 || (v.popularity_score ?? 0) >= 90) return "popular";
+  if ((v.popularity_score ?? 0) >= 80 || venueActivityScore(v) >= 6) return "featured";
+  if ((v.repeat_host_count ?? 0) >= 2 || v.source === "host") return "host";
+  return null;
+}
+
+export function venueBadgeLabel(b: VenueBadgeKind): string | null {
+  switch (b) {
+    case "trending": return "Trending";
+    case "popular": return "Most Popular";
+    case "featured": return "Featured";
+    case "community": return "Community Pick";
+    case "host": return "Host Favourite";
+    default: return null;
+  }
 }
 
 export type RecentVenue = {

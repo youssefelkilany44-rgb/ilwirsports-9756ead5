@@ -149,6 +149,10 @@ export type VenueActivityCount = {
   venue_id: string;
   session_count: number;
   booking_count: number;
+  attendance_count: number;
+  favorite_count: number;
+  recent_session_count: number;
+  repeat_host_count: number;
 };
 
 export const getVenueActivityCountsFn = createServerFn({ method: "POST" })
@@ -168,6 +172,10 @@ export const getVenueActivityCountsFn = createServerFn({ method: "POST" })
       venue_id: r.venue_id,
       session_count: Number(r.session_count ?? 0),
       booking_count: Number(r.booking_count ?? 0),
+      attendance_count: Number(r.attendance_count ?? 0),
+      favorite_count: Number(r.favorite_count ?? 0),
+      recent_session_count: Number(r.recent_session_count ?? 0),
+      repeat_host_count: Number(r.repeat_host_count ?? 0),
     }));
     return { counts };
   });

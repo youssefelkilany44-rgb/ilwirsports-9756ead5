@@ -6064,7 +6064,11 @@ export type Database = {
       get_venue_activity_counts: {
         Args: { _sport_id?: string; _venue_ids: string[] }
         Returns: {
+          attendance_count: number
           booking_count: number
+          favorite_count: number
+          recent_session_count: number
+          repeat_host_count: number
           session_count: number
           venue_id: string
         }[]

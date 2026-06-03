@@ -230,9 +230,23 @@ export function VenuePickerSheet({
     staleTime: 60 * 1000,
   });
   const activityById = useMemo(() => {
-    const m = new Map<string, { session_count: number; booking_count: number }>();
+    const m = new Map<string, {
+      session_count: number;
+      booking_count: number;
+      attendance_count: number;
+      favorite_count: number;
+      recent_session_count: number;
+      repeat_host_count: number;
+    }>();
     for (const c of activityData?.counts ?? []) {
-      m.set(c.venue_id, { session_count: c.session_count, booking_count: c.booking_count });
+      m.set(c.venue_id, {
+        session_count: c.session_count,
+        booking_count: c.booking_count,
+        attendance_count: c.attendance_count,
+        favorite_count: c.favorite_count,
+        recent_session_count: c.recent_session_count,
+        repeat_host_count: c.repeat_host_count,
+      });
     }
     return m;
   }, [activityData]);
@@ -240,7 +254,7 @@ export function VenuePickerSheet({
     () =>
       rawVenues.map((v) => {
         const a = activityById.get(v.id);
-        return a ? { ...v, session_count: a.session_count, booking_count: a.booking_count } : v;
+        return a ? { ...v, ...a } : v;
       }),
     [rawVenues, activityById],
   );
@@ -311,6 +325,38 @@ export function VenuePickerSheet({
     [rankedAll, geo, excludedIds],
   );
   const nearbyIds = useMemo(() => new Set(nearby.map((v) => v.id)), [nearby]);
+  const trending = useMemo(
+    () =>
+      rankedAll
+        .filter(
+          (v) =>
+            (v.recent_session_count ?? 0) >= 1 &&
+            !excludedIds.has(v.id) &&
+            !nearbyIds.has(v.id),
+        )
+        .sort((a, b) => (b.recent_session_count ?? 0) - (a.recent_session_count ?? 0))
+        .slice(0, 4),
+    [rankedAll, excludedIds, nearbyIds],
+  );
+  const trendingIds = useMemo(() => new Set(trending.map((v) => v.id)), [trending]);
+  const communityFavorites = useMemo(
+    () =>
+      rankedAll
+        .filter(
+          (v) =>
+            (v.favorite_count ?? 0) >= 1 &&
+            !excludedIds.has(v.id) &&
+            !nearbyIds.has(v.id) &&
+            !trendingIds.has(v.id),
+        )
+        .sort((a, b) => (b.favorite_count ?? 0) - (a.favorite_count ?? 0))
+        .slice(0, 4),
+    [rankedAll, excludedIds, nearbyIds, trendingIds],
+  );
+  const communityFavoriteIds = useMemo(
+    () => new Set(communityFavorites.map((v) => v.id)),
+    [communityFavorites],
+  );
   const featured = useMemo(
     () =>
       rankedAll
@@ -318,10 +364,12 @@ export function VenuePickerSheet({
           (v) =>
             (venueActivityScore(v) >= 4 || v.popularity_score >= 80) &&
             !excludedIds.has(v.id) &&
-            !nearbyIds.has(v.id),
+            !nearbyIds.has(v.id) &&
+            !trendingIds.has(v.id) &&
+            !communityFavoriteIds.has(v.id),
         )
         .slice(0, 4),
-    [rankedAll, excludedIds, nearbyIds],
+    [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds],
   );
   const featuredIds = useMemo(() => new Set(featured.map((v) => v.id)), [featured]);
   const hostFavorites = useMemo(
@@ -329,13 +377,15 @@ export function VenuePickerSheet({
       rankedAll
         .filter(
           (v) =>
-            v.source === "host" &&
+            (v.source === "host" || (v.repeat_host_count ?? 0) >= 2) &&
             !excludedIds.has(v.id) &&
             !nearbyIds.has(v.id) &&
+            !trendingIds.has(v.id) &&
+            !communityFavoriteIds.has(v.id) &&
             !featuredIds.has(v.id),
         )
         .slice(0, 4),
-    [rankedAll, excludedIds, nearbyIds, featuredIds],
+    [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds, featuredIds],
   );
   const hostFavoriteIds = useMemo(
     () => new Set(hostFavorites.map((v) => v.id)),
@@ -348,11 +398,14 @@ export function VenuePickerSheet({
           (v) =>
             !excludedIds.has(v.id) &&
             !nearbyIds.has(v.id) &&
+            !trendingIds.has(v.id) &&
+            !communityFavoriteIds.has(v.id) &&
             !featuredIds.has(v.id) &&
             !hostFavoriteIds.has(v.id),
         )
+        .sort((a, b) => (b.session_count ?? 0) - (a.session_count ?? 0))
         .slice(0, 4),
-    [rankedAll, excludedIds, nearbyIds, featuredIds, hostFavoriteIds],
+    [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds, featuredIds, hostFavoriteIds],
   );
   const popularIds = useMemo(() => new Set(popular.map((v) => v.id)), [popular]);
   const all = useMemo(
@@ -361,11 +414,13 @@ export function VenuePickerSheet({
         (v) =>
           !excludedIds.has(v.id) &&
           !nearbyIds.has(v.id) &&
+          !trendingIds.has(v.id) &&
+          !communityFavoriteIds.has(v.id) &&
           !featuredIds.has(v.id) &&
           !hostFavoriteIds.has(v.id) &&
           !popularIds.has(v.id),
       ),
-    [rankedAll, excludedIds, nearbyIds, featuredIds, hostFavoriteIds, popularIds],
+    [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds, featuredIds, hostFavoriteIds, popularIds],
   );
 
   // Web (Photon + Nominatim) — fires for any non-trivial query so we feel
@@ -853,6 +908,42 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
+              {trending.length > 0 && (
+                <Section
+                  title="Trending this week"
+                  accentIcon={<Flame className="h-3 w-3 text-orange-400" />}
+                >
+                  {trending.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
+              {communityFavorites.length > 0 && (
+                <Section
+                  title="Community favourites"
+                  accentIcon={<Heart className="h-3 w-3 text-rose-400" />}
+                >
+                  {communityFavorites.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
               {featured.length > 0 && (
                 <Section
                   title="Featured"
@@ -933,7 +1024,7 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {recentsForSport.length === 0 && nearby.length === 0 && featured.length === 0 && popular.length === 0 && hostFavorites.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
+              {recentsForSport.length === 0 && nearby.length === 0 && trending.length === 0 && communityFavorites.length === 0 && featured.length === 0 && popular.length === 0 && hostFavorites.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
               <EmptyState
                   icon={<MapPin className="h-5 w-5 text-emerald-core" />}
                   title={debouncedQ.length >= 2 ? "Nothing found yet" : (geo ? "Looking for venues near you…" : "Type to search globally")}
