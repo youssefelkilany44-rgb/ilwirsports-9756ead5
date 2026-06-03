@@ -760,9 +760,14 @@ function SessionDetailPageInner() {
             <Row icon={<MapPin className="h-4 w-4 text-emerald-core" />}>
               <span className="inline-flex flex-wrap items-center gap-1.5">
                 <span>{s.venue_name ?? s.venue_address ?? "Venue TBD"}</span>
-                {(s as any).venue_badge && (
-                  <VenueBadgeChip kind={(s as any).venue_badge} />
-                )}
+                <VenueBadgeChip
+                  kind={(s as any).venue_badge ?? null}
+                  loading={!("venue_badge" in (s as any))}
+                  bucket="session_detail"
+                  sessionId={s.id}
+                  venueId={(s as any).venue_id ?? undefined}
+                  debug={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("debugVenueBadges") === "1"}
+                />
               </span>
             </Row>
             <Row icon={<Users className="h-4 w-4 text-emerald-core" />}>
