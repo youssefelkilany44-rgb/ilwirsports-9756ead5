@@ -325,6 +325,38 @@ export function VenuePickerSheet({
     [rankedAll, geo, excludedIds],
   );
   const nearbyIds = useMemo(() => new Set(nearby.map((v) => v.id)), [nearby]);
+  const trending = useMemo(
+    () =>
+      rankedAll
+        .filter(
+          (v) =>
+            (v.recent_session_count ?? 0) >= 1 &&
+            !excludedIds.has(v.id) &&
+            !nearbyIds.has(v.id),
+        )
+        .sort((a, b) => (b.recent_session_count ?? 0) - (a.recent_session_count ?? 0))
+        .slice(0, 4),
+    [rankedAll, excludedIds, nearbyIds],
+  );
+  const trendingIds = useMemo(() => new Set(trending.map((v) => v.id)), [trending]);
+  const communityFavorites = useMemo(
+    () =>
+      rankedAll
+        .filter(
+          (v) =>
+            (v.favorite_count ?? 0) >= 1 &&
+            !excludedIds.has(v.id) &&
+            !nearbyIds.has(v.id) &&
+            !trendingIds.has(v.id),
+        )
+        .sort((a, b) => (b.favorite_count ?? 0) - (a.favorite_count ?? 0))
+        .slice(0, 4),
+    [rankedAll, excludedIds, nearbyIds, trendingIds],
+  );
+  const communityFavoriteIds = useMemo(
+    () => new Set(communityFavorites.map((v) => v.id)),
+    [communityFavorites],
+  );
   const featured = useMemo(
     () =>
       rankedAll
@@ -332,10 +364,12 @@ export function VenuePickerSheet({
           (v) =>
             (venueActivityScore(v) >= 4 || v.popularity_score >= 80) &&
             !excludedIds.has(v.id) &&
-            !nearbyIds.has(v.id),
+            !nearbyIds.has(v.id) &&
+            !trendingIds.has(v.id) &&
+            !communityFavoriteIds.has(v.id),
         )
         .slice(0, 4),
-    [rankedAll, excludedIds, nearbyIds],
+    [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds],
   );
   const featuredIds = useMemo(() => new Set(featured.map((v) => v.id)), [featured]);
   const hostFavorites = useMemo(
@@ -343,13 +377,15 @@ export function VenuePickerSheet({
       rankedAll
         .filter(
           (v) =>
-            v.source === "host" &&
+            (v.source === "host" || (v.repeat_host_count ?? 0) >= 2) &&
             !excludedIds.has(v.id) &&
             !nearbyIds.has(v.id) &&
+            !trendingIds.has(v.id) &&
+            !communityFavoriteIds.has(v.id) &&
             !featuredIds.has(v.id),
         )
         .slice(0, 4),
-    [rankedAll, excludedIds, nearbyIds, featuredIds],
+    [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds, featuredIds],
   );
   const hostFavoriteIds = useMemo(
     () => new Set(hostFavorites.map((v) => v.id)),
@@ -362,11 +398,14 @@ export function VenuePickerSheet({
           (v) =>
             !excludedIds.has(v.id) &&
             !nearbyIds.has(v.id) &&
+            !trendingIds.has(v.id) &&
+            !communityFavoriteIds.has(v.id) &&
             !featuredIds.has(v.id) &&
             !hostFavoriteIds.has(v.id),
         )
+        .sort((a, b) => (b.session_count ?? 0) - (a.session_count ?? 0))
         .slice(0, 4),
-    [rankedAll, excludedIds, nearbyIds, featuredIds, hostFavoriteIds],
+    [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds, featuredIds, hostFavoriteIds],
   );
   const popularIds = useMemo(() => new Set(popular.map((v) => v.id)), [popular]);
   const all = useMemo(
@@ -375,11 +414,13 @@ export function VenuePickerSheet({
         (v) =>
           !excludedIds.has(v.id) &&
           !nearbyIds.has(v.id) &&
+          !trendingIds.has(v.id) &&
+          !communityFavoriteIds.has(v.id) &&
           !featuredIds.has(v.id) &&
           !hostFavoriteIds.has(v.id) &&
           !popularIds.has(v.id),
       ),
-    [rankedAll, excludedIds, nearbyIds, featuredIds, hostFavoriteIds, popularIds],
+    [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds, featuredIds, hostFavoriteIds, popularIds],
   );
 
   // Web (Photon + Nominatim) — fires for any non-trivial query so we feel
