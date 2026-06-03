@@ -912,3 +912,88 @@ export const setVenueAdminFlagsFn = createServerFn({ method: "POST" })
     }
     return { ok: true, venueId: data.venueId, patch };
   });
+
+
+/* ───── Admin: list venues with signals + flags (Phase 4 UI) ───── */
+
+const AdminListInput = z.object({
+  q: z.string().max(120).optional().default(""),
+  country: z.string().max(8).nullish(),
+  filter: z.enum(["all", "featured", "verified", "unverified"]).optional().default("all"),
+  limit: z.number().int().min(1).max(200).optional().default(100),
+});
+
+async function assertAdmin(supabase: any, userId: string) {
+  const { data: isAdmin, error } = await supabase.rpc("has_role", {
+    _user_id: userId,
+    _role: "admin",
+  });
+  if (error || !isAdmin) throw new Error("Forbidden: admin role required");
+}
+
+export const listAdminVenuesFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => AdminListInput.parse(d ?? {}))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    let q = supabase
+      .from("venues")
+      .select(
+        "id,name,slug,city,country,ecosystem,featured,verified,is_active,source,popularity_score",
+      )
+      .order("featured", { ascending: false })
+      .order("popularity_score", { ascending: false })
+      .limit(data.limit);
+
+    if (data.q) {
+      const term = data.q.trim();
+      if (term.length) q = q.ilike("name", `%${term}%`);
+    }
+    if (data.country) q = q.eq("country", data.country.toLowerCase());
+    if (data.filter === "featured") q = q.eq("featured", true);
+    if (data.filter === "verified") q = q.eq("verified", true);
+    if (data.filter === "unverified") q = q.eq("verified", false);
+
+    const { data: rows, error } = await q;
+    if (error) {
+      console.error("[listAdminVenuesFn]", error);
+      throw new Error("Could not load venues");
+    }
+
+    const ids = (rows ?? []).map((r: any) => r.id);
+    let signals: Record<string, any> = {};
+    if (ids.length) {
+      const { data: sig } = await supabase
+        .from("venue_signals")
+        .select("venue_id,trending_score,popular_score,favorites_count,sessions_count,sessions_30d,updated_at")
+        .in("venue_id", ids);
+      for (const r of (sig ?? []) as any[]) signals[r.venue_id] = r;
+    }
+    return { venues: rows ?? [], signals };
+  });
+
+
+/* ───── Admin: trigger venue_signals refresh on demand ───── */
+
+export const refreshVenueSignalsFn = createServerFn({ method: "POST" })
+  .inputValidator(() => ({}))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { data, error } = await supabase.rpc("refresh_venue_signals");
+    if (error) {
+      console.error("[refreshVenueSignalsFn]", error);
+      throw new Error(error.message ?? "Refresh failed");
+    }
+    const { data: lastRun } = await supabase
+      .from("venue_signals_runs")
+      .select("id,started_at,finished_at,rows_upserted,error")
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    return { rowsUpserted: data ?? 0, lastRun };
+  });
+
