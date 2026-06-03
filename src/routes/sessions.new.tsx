@@ -175,6 +175,39 @@ function NewSessionPage() {
   // its inputs read straight from this parent state.
   const update = (p: Partial<typeof form>) => setForm((f: any) => ({ ...f, ...p }));
 
+  // ---- Venue preloading ----
+  // Reuse the globally warmed geolocation + region so the venues query key
+  // matches what VenuePickerSheet uses. We prefetch:
+  //   1. The "all sports" list on mount (instant, ready-to-show baseline).
+  //   2. The sport-specific list as soon as the user picks a sport.
+  // Both populate the same query cache that VenuePickerSheet reads, so the
+  // first tap on "Pick a venue" never blocks on a network round-trip.
+  const geoLat = useGeoStore((s) => s.lat);
+  const geoLng = useGeoStore((s) => s.lng);
+  const { region } = useRegionContext();
+  const searchVenues = useServerFn(searchVenuesFn);
+
+  useEffect(() => {
+    const country = region.country ?? null;
+    const city = region.city ?? null;
+    const lat = geoLat ?? null;
+    const lng = geoLng ?? null;
+    const prefetch = (sportId: string | null) =>
+      qc.prefetchQuery({
+        queryKey: ["venues", sportId, "", lat, lng, country, city],
+        queryFn: () =>
+          searchVenues({
+            data: { sportId, q: "", lat, lng, country, city, limit: 40 },
+          }),
+        staleTime: 30 * 1000,
+      });
+    // Baseline: all sports.
+    prefetch(null);
+    // Sport-specific (only once a sport is chosen).
+    if (form.sport_id) prefetch(form.sport_id);
+  }, [qc, searchVenues, form.sport_id, geoLat, geoLng, region.country, region.city]);
+
+
   // Restore draft on mount
   useEffect(() => {
     if (typeof window === "undefined" || hydratedRef.current) return;
