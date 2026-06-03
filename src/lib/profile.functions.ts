@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { z } from "zod";
 import { levelFromXp } from "@/lib/xp-utils";
+import { logXpAwardFailure } from "@/lib/xp-logger.server";
 
 const REWARDS = [
   { level: 3,  code: "ILWIR5",  percent: 5,  label: "Rising Discount" },
