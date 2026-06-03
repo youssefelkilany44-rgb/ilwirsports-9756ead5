@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import type { FeatureFlag, FeatureKey } from "@/lib/feature-flags";
 import { generateLockedMotivation } from "@/lib/locked-motivation.functions";
+import { useAuth } from "@/lib/auth";
 import { useEtaToastPrefs } from "@/lib/eta-toast-prefs";
 import { evaluateToast, type ToastSuppressionReason } from "@/lib/eta-math";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
@@ -103,6 +104,7 @@ const THEMES: Record<FeatureKey, Theme> = {
 export function LockedExperience({ flag }: { flag: FeatureFlag }) {
   const theme = THEMES[flag.key];
   const generate = useServerFn(generateLockedMotivation);
+  const { isConfirmedAuthenticated } = useAuth();
 
   // Single source of truth: server returns AI line + level / xp / next / etaDays
   // so the locked screen always reflects the user's real position in the
@@ -112,6 +114,8 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
     queryFn: () => generate({ data: { feature: flag.key } }),
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
+    enabled: isConfirmedAuthenticated,
+    retry: false,
   });
 
   const xp = ai?.xp ?? 0;
