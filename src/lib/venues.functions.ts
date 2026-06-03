@@ -33,6 +33,8 @@ type RawVenue = {
   precision?: string | null;
   area_label?: string | null;
   created_by?: string | null;
+  featured?: boolean | null;
+  verified?: boolean | null;
   venue_sports: { sports: { slug: string } | null }[] | null;
 };
 
