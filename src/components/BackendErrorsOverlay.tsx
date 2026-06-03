@@ -1,0 +1,163 @@
+import { useEffect, useState } from "react";
+
+/**
+ * Dev-only "live preview verification" overlay.
+ *
+ * Intercepts `window.fetch` and surfaces any backend call that returns a
+ * 4xx/5xx status code, with a user-readable message, the HTTP status, and
+ * the route path the call originated on. Helps diagnose per-tab breakage
+ * (RLS, 403, 401, 5xx) without needing devtools open.
+ *
+ * Activation:
+ *   - Always mounted in `import.meta.env.DEV`
+ *   - In any env when `localStorage.ilwir.debug.backend === "1"` or the URL
+ *     contains `?debug=backend`
+ */
+
+type Failure = {
+  id: number;
+  status: number;
+  method: string;
+  url: string;
+  path: string;
+  tab: string;
+  message: string;
+  ts: number;
+};
+
+const MAX = 12;
+let counter = 0;
+
+function shortUrl(u: string) {
+  try {
+    const url = new URL(u, typeof location !== "undefined" ? location.href : undefined);
+    return url.pathname + (url.search ? "?…" : "");
+  } catch {
+    return u.slice(0, 80);
+  }
+}
+
+function tabFromPath(p: string) {
+  const seg = p.split("/").filter(Boolean)[0];
+  return seg ? `/${seg}` : "/";
+}
+
+function isEnabled() {
+  if (typeof window === "undefined") return false;
+  if (import.meta.env?.DEV) return true;
+  try {
+    if (localStorage.getItem("ilwir.debug.backend") === "1") return true;
+    if (new URLSearchParams(location.search).get("debug") === "backend") return true;
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+export function BackendErrorsOverlay() {
+  const [items, setItems] = useState<Failure[]>([]);
+  const [open, setOpen] = useState(true);
+
+  useEffect(() => {
+    if (!isEnabled() || typeof window === "undefined") return;
+    const orig = window.fetch;
+    if ((orig as any).__ilwirWrapped) return;
+
+    const wrapped: typeof fetch = async (input, init) => {
+      const method = (init?.method ?? (typeof input !== "string" && "method" in (input as any) ? (input as Request).method : "GET")) || "GET";
+      const url = typeof input === "string" ? input : (input as Request).url ?? String(input);
+      let res: Response;
+      try {
+        res = await orig(input as any, init);
+      } catch (err) {
+        push({
+          status: 0,
+          method,
+          url,
+          message: err instanceof Error ? err.message : "Network error",
+        });
+        throw err;
+      }
+      if (!res.ok && res.status >= 400) {
+        const isAuth = res.status === 401 || res.status === 403;
+        push({
+          status: res.status,
+          method,
+          url,
+          message: isAuth
+            ? "Backend rejected the request (auth or row-level security)"
+            : res.status >= 500
+              ? "Backend error — try again"
+              : `Request failed (${res.status})`,
+        });
+      }
+      return res;
+    };
+    (wrapped as any).__ilwirWrapped = true;
+    window.fetch = wrapped;
+
+    function push(f: Omit<Failure, "id" | "ts" | "path" | "tab">) {
+      const path = location.pathname;
+      const entry: Failure = {
+        ...f,
+        id: ++counter,
+        ts: Date.now(),
+        path,
+        tab: tabFromPath(path),
+      };
+      setItems((prev) => [entry, ...prev].slice(0, MAX));
+    }
+
+    return () => {
+      // Don't restore — leaving wrapped is harmless and avoids re-wrap races.
+    };
+  }, []);
+
+  if (!isEnabled() || items.length === 0) return null;
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-auto fixed bottom-24 right-3 z-[9999] max-w-[360px] rounded-lg border border-red-500/40 bg-black/85 text-[11px] text-pearl shadow-xl backdrop-blur-md"
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-2 px-3 py-2 font-semibold uppercase tracking-wider text-red-300"
+      >
+        <span>Backend errors · {items.length}</span>
+        <span className="flex gap-2">
+          <span
+            onClick={(e) => {
+              e.stopPropagation();
+              setItems([]);
+            }}
+            className="text-mist hover:text-pearl"
+          >
+            clear
+          </span>
+          <span>{open ? "−" : "+"}</span>
+        </span>
+      </button>
+      {open && (
+        <ul className="max-h-[40vh] overflow-auto border-t border-white/10">
+          {items.map((it) => (
+            <li key={it.id} className="border-b border-white/5 px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="rounded bg-red-500/20 px-1.5 py-0.5 font-mono text-[10px] text-red-200">
+                  {it.status || "ERR"}
+                </span>
+                <span className="truncate text-mist">{it.tab}</span>
+              </div>
+              <div className="mt-1 text-pearl">{it.message}</div>
+              <div className="mt-0.5 truncate text-mist/70" title={it.url}>
+                {it.method} {shortUrl(it.url)}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
