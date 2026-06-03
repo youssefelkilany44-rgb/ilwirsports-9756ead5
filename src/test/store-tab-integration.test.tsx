@@ -183,6 +183,8 @@ describe("Store tab analytics", () => {
     const err = trackMock.mock.calls.find((c) => c[0] === "store_list_products_error");
     expect(err).toBeTruthy();
     expect(err?.[1]).toMatchObject({ message: "boom" });
+  });
+
 
   it("attaches segmentation props (filters, location, cache_hit, latency_ms)", async () => {
     listProductsMock.mockResolvedValueOnce(sample);
