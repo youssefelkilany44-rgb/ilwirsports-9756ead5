@@ -28,6 +28,13 @@ const DEFAULTS: FlagMap = FEATURE_KEYS.reduce((acc, k) => {
   acc[k] = { key: k, enabled: true, status: "coming_soon", title: null, message: null };
   return acc;
 }, {} as FlagMap);
+DEFAULTS.clubs = {
+  key: "clubs",
+  enabled: false,
+  status: "coming_soon",
+  title: "Clubs",
+  message: "Clubs are being refined.",
+};
 
 const Ctx = createContext<FlagMap>(DEFAULTS);
 
