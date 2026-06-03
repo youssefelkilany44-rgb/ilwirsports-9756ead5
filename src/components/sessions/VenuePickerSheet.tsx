@@ -1346,7 +1346,20 @@ function VenueRowItem({
         </div>
         {sub && <div className="text-[11px] text-muted-foreground/80 truncate">{sub}</div>}
         <div className="text-[12px] text-muted-foreground truncate">{loc}</div>
-        <div className="mt-1 flex flex-wrap gap-1">
+        <div className="mt-1 flex flex-wrap items-center gap-1">
+          {(() => {
+            const kind = classifyVenueBadge(v);
+            return kind ? <VenueBadgeChip kind={kind} venueId={v.id} /> : null;
+          })()}
+          {v.verified && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em]"
+              title="Verified venue"
+            >
+              <BadgeCheck className="h-2.5 w-2.5" />
+              Verified
+            </span>
+          )}
           {v.precision && v.precision !== "exact" && (
             <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/5 text-muted-foreground">
               {v.precision === "approximate" ? "Approx." : "Area"}
@@ -1360,12 +1373,35 @@ function VenueRowItem({
               {s.replace("-", " ")}
             </span>
           ))}
-          {v.popularity_score >= 80 && (
-            <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-amber-300/10 text-amber-300">
-              Trending
-            </span>
-          )}
         </div>
+        {(() => {
+          const sessions = v.session_count ?? 0;
+          const players = v.favorite_count ?? 0;
+          const week = v.recent_session_count ?? 0;
+          if (sessions + players + week === 0) return null;
+          return (
+            <div className="mt-1 flex items-center gap-3 text-[10.5px] text-muted-foreground">
+              {sessions > 0 && (
+                <span className="inline-flex items-center gap-1">
+                  <Activity className="h-3 w-3 text-emerald-core" />
+                  {sessions} {sessions === 1 ? "session" : "sessions"}
+                </span>
+              )}
+              {players > 0 && (
+                <span className="inline-flex items-center gap-1">
+                  <Users className="h-3 w-3 text-rose-300" />
+                  {players}
+                </span>
+              )}
+              {week > 0 && (
+                <span className="inline-flex items-center gap-1">
+                  <Flame className="h-3 w-3 text-orange-300" />
+                  {week} this week
+                </span>
+              )}
+            </div>
+          );
+        })()}
       </div>
       <div className="flex flex-col items-end gap-1 shrink-0">
         {dist && (
