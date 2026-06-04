@@ -157,10 +157,14 @@ export function VenuePickerSheet({
   };
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+  const [pinNavigating, setPinNavigating] = useState(false);
+  const [pinNavError, setPinNavError] = useState<string | null>(null);
 
   /** Hand off to the fullscreen Drop-Pin route; on confirm it returns via
    * sessionStorage and SportVenuePicker re-applies the venue. */
   function goToPinDrop(prefillName: string) {
+    if (pinNavigating) return; // prevent duplicate clicks
+    const TARGET = "/sessions/new/pin";
     try {
       sessionStorage.setItem(
         "ilwir.pinReturnTo",
@@ -173,18 +177,49 @@ export function VenuePickerSheet({
       );
     } catch {}
     track("venues.drop_pin_opened", { sport_id: sportId ?? null, has_prefill: !!prefillName });
-    // Navigate FIRST so a router/chunk-load failure surfaces immediately
-    // instead of being swallowed by the closing sheet. Fall back to a
-    // hard navigation if the SPA router throws (stale dev chunk, etc.).
-    try {
-      const p = navigate({ to: "/sessions/new/pin" }) as unknown as Promise<unknown> | undefined;
-      if (p && typeof (p as any).then === "function") {
-        (p as Promise<unknown>).catch(() => {
-          window.location.assign("/sessions/new/pin");
-        });
+    setPinNavigating(true);
+    setPinNavError(null);
+
+    const reportFailure = (err: unknown) => {
+      const name = (err as any)?.name ?? "NavigationError";
+      const message = (err as any)?.message ?? String(err ?? "unknown");
+      track("venues.drop_pin_navigation_failed", {
+        target_route: TARGET,
+        error_name: name,
+        error_message: message,
+        sport_id: sportId ?? null,
+        has_prefill: !!prefillName,
+      });
+      setPinNavError("Map is taking longer than expected — opening the fullscreen map now.");
+      try {
+        window.location.assign(TARGET);
+      } catch {
+        // last-ditch: do nothing; user can retry
       }
-    } catch {
-      window.location.assign("/sessions/new/pin");
+    };
+
+    // Safety net: if SPA navigation hasn't moved us off this URL in 1.5s,
+    // assume a stuck route chunk and hard-navigate.
+    const startedAt = window.location.pathname;
+    const watchdog = window.setTimeout(() => {
+      if (window.location.pathname === startedAt) {
+        reportFailure(new Error("SPA navigation timeout"));
+      }
+    }, 1500);
+
+    try {
+      const p = navigate({ to: TARGET }) as unknown as Promise<unknown> | undefined;
+      if (p && typeof (p as any).then === "function") {
+        (p as Promise<unknown>)
+          .then(() => window.clearTimeout(watchdog))
+          .catch((err) => {
+            window.clearTimeout(watchdog);
+            reportFailure(err);
+          });
+      }
+    } catch (err) {
+      window.clearTimeout(watchdog);
+      reportFailure(err);
       return;
     }
     // Close the sheet on the next tick so the navigation isn't cancelled
@@ -1339,14 +1374,29 @@ export function VenuePickerSheet({
             <button
               type="button"
               data-testid="venue-picker-drop-pin"
-              aria-label="Drop a pin on the map"
+              aria-label="See fullscreen map to drop a pin"
+              aria-busy={pinNavigating || undefined}
+              disabled={pinNavigating}
               onClick={() => goToPinDrop(pinPrefillName || debouncedQ.trim())}
-              className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)]"
+              className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)] disabled:opacity-70 disabled:cursor-wait"
             >
-
-              <MapIcon className="h-4 w-4 text-emerald-glow" aria-hidden="true" />
-              Drop a pin on the map
+              {pinNavigating ? (
+                <Loader2 className="h-4 w-4 text-emerald-glow animate-spin" aria-hidden="true" />
+              ) : (
+                <MapIcon className="h-4 w-4 text-emerald-glow" aria-hidden="true" />
+              )}
+              {pinNavigating ? "Opening map…" : "Drop a pin on the map"}
             </button>
+            {pinNavError && (
+              <div
+                role="alert"
+                aria-live="assertive"
+                data-testid="venue-picker-drop-pin-fallback"
+                className="rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-[11px] text-amber-200"
+              >
+                {pinNavError}
+              </div>
+            )}
 
             {/* Secondary actions tucked under a disclosure — keeps the
                 picker focused on suggestions rather than admin forms. */}

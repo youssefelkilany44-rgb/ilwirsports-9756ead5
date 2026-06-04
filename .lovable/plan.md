@@ -1,91 +1,73 @@
-# Premium Venue Picker Redesign
+## Gatekeeper impact check
 
-Reshapes `VenuePickerSheet` and introduces a dedicated `/sessions/new/pin` route so location selection feels like a maps/ride‑hailing app instead of an admin form.
+**Frontend impact**
+- Venue picker sheet CTA currently uses router navigation from inside a Radix Sheet.
+- Fullscreen map route is `/sessions/new/pin` and already renders `VenueMapPicker`.
+- Add clear loading/disabled state and a visible fallback message if the navigation promise fails.
 
-## 1. New route: `/sessions/new/pin`
+**Backend/database/auth/storage/RLS impact**
+- No database, auth, storage, or RLS changes required for this click/navigation fix.
+- Existing pin confirmation still uses the existing venue save backend function; this plan does not change that flow.
 
-Create `src/routes/sessions/new/pin.tsx` (TanStack file route).
-
-Contents:
-- Full-viewport Google Map (existing `VenueMapPicker` extracted/lifted) with user GPS marker + draggable selected pin marker.
-- Top safe-area bar: back arrow, "Drop a pin", reverse-geocoded address line, distance from user.
-- Bottom sticky CTA card: venue name input, ETA + distance chips, **Confirm venue** button.
-- Reads `?return=/sessions/new&sportId=...&name=...` search params; on confirm calls `addHostVenueFn`, then `router.navigate` back with the new venue id passed via a tiny `sessionStorage` handoff (`ilwir.pendingPinVenue`).
-- Browser/mobile back works natively; no nested overlays.
-
-Search params validated with Zod via `validateSearch`.
-
-## 2. Picker structure (`VenuePickerSheet.tsx`)
-
-New top-to-bottom order inside the sheet:
-
-```text
-┌─ GPS header (sticky) ───────────────────────────┐
-│ • Pulse dot + "City, Country · ~12 venues nearby"│
-│ • Sport chip · location confidence badge        │
-└──────────────────────────────────────────────────┘
-[ All | Featured | Trending | Popular | Community | Host | Nearby ]
-─────────────────────────────────────────────────────
-(All tab only) Search input — secondary, single line
-─────────────────────────────────────────────────────
-Section feeds (per active chip):
-  ⭐ Featured Near You
-  🔥 Trending This Week
-  🏆 Popular Venues
-  ❤️ Community Favourites
-  👑 Host Favourites
-  📍 Nearby
-─────────────────────────────────────────────────────
-Footer (collapsed under "More options ▾"):
-  • Use "<query>" as custom venue
-  • Drop pin on map → navigates to /sessions/new/pin
-  • Add manually
-```
-
-- Drop‑Pin inline panel (`PinDropPanel`) and `VenueMapPicker` are removed from the sheet. The "Drop pin" button becomes a `<Link to="/sessions/new/pin" search={...}>` that closes the sheet first.
-- "Add manually" + "Use as custom" hidden behind a single secondary `<details>` disclosure labeled **More options**.
-- Search only renders on the **All** tab (already the case).
-
-## 3. Premium venue row
-
-New `VenueHeroCard` component used in all feed sections:
-- 64×64 rounded image (fallback gradient with sport icon).
-- Title + verified badge (✓ when `is_verified`), city · distance pill.
-- Stats strip: ⭐ rating · 🗓 sessions hosted · 👥 players joined.
-- Tap target ≥ 64px; chevron on the right.
-- Cascade exclusion already in `computeVenueBuckets` keeps rows from repeating.
-
-Skeleton variant uses existing static `<Shimmer/>` per project memory — no per‑row Framer.
-
-## 4. GPS header
-
-New `<PickerLocationHeader/>`:
-- Reads existing `useGeo()` hook (or the picker's current geo state).
-- Reverse-geocodes once via the Google Maps connector gateway (`/maps/api/geocode/json`) and caches in React Query (`['reverse-geocode', round(lat,2), round(lng,2)]`, 1h stale).
-- Renders: green dot (no looping pulse — per motion policy), "Kuala Lumpur, MY", small `±50m` confidence badge derived from `position.coords.accuracy`, and the active sport name.
-- Falls back to "Set your location" + tap-to-request when GPS denied.
-
-## 5. Distance / ETA
-
-- Distance: Haversine helper already in `src/lib/geo.ts`; show as `1.2 km` / `850 m`.
-- ETA: lightweight estimate (`distanceKm / 30 * 60` rounded) shown as `~6 min drive`. No Routes API call from the sheet (cheap + offline-friendly); the dedicated `/pin` route uses the real Routes API for accuracy.
-
-## 6. Files
-
-Created:
-- `src/routes/sessions/new/pin.tsx`
-- `src/components/sessions/PickerLocationHeader.tsx`
-- `src/components/sessions/VenueHeroCard.tsx`
-
-Edited:
-- `src/components/sessions/VenuePickerSheet.tsx` — remove inline `PinDropPanel`/`VenueMapPicker`, add header, swap rows to `VenueHeroCard`, collapse manual/custom under disclosure, route Drop‑Pin button to new page.
+**Affected files**
+- `src/components/sessions/VenuePickerSheet.tsx`
+- `e2e/venue-picker-premium-redesign.spec.ts` or the extended venue picker spec
+- `e2e/_helpers/venue-picker-analytics.ts` if shared assertion coverage is needed
 - `public/version.json`
 
-Removed from sheet (kept as exported components for the new route):
-- Inline `<PinDropPanel/>` usage.
+**Affected routes**
+- Source: `/sessions/new` Venue picker sheet
+- Target: `/sessions/new/pin`
 
-## 7. Out of scope (this pass)
+**Affected user journey**
+- Open Create Session
+- Open Venue picker
+- Click “See” / “Drop a pin on the map”
+- App must navigate to `/sessions/new/pin`
+- Fullscreen map must appear
+- If SPA navigation/chunk load fails, user sees a clear fallback and the app still hard-routes to `/sessions/new/pin`
 
-- No changes to `computeVenueBuckets` ranking math — feeds already populate via `ensureFilled`.
-- No changes to analytics event names; existing `venue_picker_*` events stay.
-- E2E tests for the new route — can follow once the structure lands.
+## Implementation plan
+
+1. **Make the CTA reliably navigable**
+   - Add local navigation state to the Venue picker sheet, e.g. `pinNavigating` and `pinNavigationError`.
+   - Update `goToPinDrop()` to:
+     - prevent duplicate clicks while navigation is already in progress,
+     - write the existing handoff to `sessionStorage`,
+     - track the normal open/click analytics event,
+     - set the loading state immediately,
+     - attempt `navigate({ to: "/sessions/new/pin" })`,
+     - verify/fallback to `window.location.assign("/sessions/new/pin")` on thrown/rejected navigation.
+
+2. **Add user-facing fallback + instrumentation**
+   - If navigation throws/rejects, show an inline `role="alert"` message near the CTA such as “Map is taking longer than expected — opening the fullscreen map now.”
+   - Track a dedicated failure event, e.g. `venues.drop_pin_navigation_failed`, with:
+     - `target_route: "/sessions/new/pin"`
+     - `error_name`
+     - `error_message`
+     - `sport_id`
+     - `has_prefill`
+   - Keep analytics fire-and-forget so it never blocks navigation.
+
+3. **Improve the CTA state and hooks**
+   - Keep the button discoverable by both current label and “See” language in tests.
+   - Add/confirm stable hooks and accessibility:
+     - `data-testid="venue-picker-drop-pin"`
+     - `aria-label="See fullscreen map to drop a pin"` or equivalent
+     - `aria-busy` while navigating
+     - disabled only during the actual in-flight navigation, not permanently.
+   - Change visible CTA copy during navigation to a loading state like “Opening map…” with a spinner.
+
+4. **Add Gatekeeper E2E regression coverage**
+   - Add a test that opens the Venue picker, clicks the “See” / drop-pin CTA, and asserts URL becomes `/sessions/new/pin` and the fullscreen map UI appears.
+   - Add a test assertion that immediately after click the CTA exposes a loading/disabled state (`aria-busy`, disabled, and/or “Opening map…”), then navigation succeeds.
+   - Add a failure-path E2E test by stubbing the client router failure path or forcing the injected navigation failure hook if practical, then assert:
+     - fallback alert appears,
+     - failure analytics event includes exact target route and error fields,
+     - the app still attempts hard navigation to `/sessions/new/pin`.
+
+5. **Validation**
+   - Run the targeted venue picker Playwright spec only.
+   - Verify the existing no-embedded-map assertions still pass.
+   - Verify the fullscreen route renders `VenueMapPicker` after navigation.
+   - Report what passed/failed, remaining risk, and rollback plan per Gatekeeper.
