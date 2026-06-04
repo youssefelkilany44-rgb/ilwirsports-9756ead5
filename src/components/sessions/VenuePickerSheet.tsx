@@ -160,6 +160,13 @@ export function VenuePickerSheet({
   const [pinNavigating, setPinNavigating] = useState(false);
   const [pinNavError, setPinNavError] = useState<string | null>(null);
   const [pinRetryName, setPinRetryName] = useState("");
+  const pinWatchdogRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
+    };
+  }, []);
 
   /** Hand off to the fullscreen Drop-Pin route; on confirm it returns via
    * sessionStorage and SportVenuePicker re-applies the venue. */
