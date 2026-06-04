@@ -206,39 +206,26 @@ export function VenuePickerSheet({
       setPinNavError("Map is taking longer than expected — opening the fullscreen map now.");
     };
 
-    // Primary path: hard navigation. The Drop-Pin route takes the entire
-    // viewport, so SPA preservation buys us nothing while a stale router
-    // chunk would leave the user stuck on "Opening map…" indefinitely.
-    // We still try SPA first to keep history clean, but fall back to a
-    // hard navigation after a short watchdog.
-    const startedAtPath = window.location.pathname;
-    const watchdog = window.setTimeout(() => {
-      if (window.location.pathname === startedAtPath) {
-        reportFailure(new Error("SPA navigation timeout"));
-        try { window.location.assign(TARGET); } catch {}
+    // Hard navigation is the contract. The Drop-Pin route is fullscreen, so
+    // SPA preservation buys nothing and a stale router/chunk could leave the
+    // user stuck on "Opening map…". Close the sheet first so portal/focus
+    // teardown doesn't cancel the navigation, then assign on the next tick.
+    onOpenChange(false);
+    window.setTimeout(() => {
+      try {
+        window.location.assign(TARGET);
+      } catch (err) {
+        reportFailure(err);
+        try { window.location.href = TARGET; } catch {}
       }
-    }, 600);
-
-    try {
-      const p = navigate({ to: TARGET }) as unknown as Promise<unknown> | undefined;
-      if (p && typeof (p as any).then === "function") {
-        (p as Promise<unknown>)
-          .then(() => window.clearTimeout(watchdog))
-          .catch((err) => {
-            window.clearTimeout(watchdog);
-            reportFailure(err);
-            try { window.location.assign(TARGET); } catch {}
-          });
+    }, 0);
+    // Last-resort watchdog: if assign was intercepted by something, force it.
+    window.setTimeout(() => {
+      if (window.location.pathname !== TARGET) {
+        reportFailure(new Error("Navigation did not occur"));
+        try { window.location.href = TARGET; } catch {}
       }
-    } catch (err) {
-      window.clearTimeout(watchdog);
-      reportFailure(err);
-      try { window.location.assign(TARGET); } catch {}
-      return;
-    }
-    // Close the sheet on the next tick so the navigation isn't cancelled
-    // by the dialog unmount tearing down focus / portal state.
-    setTimeout(() => onOpenChange(false), 0);
+    }, 800);
   }
 
 
