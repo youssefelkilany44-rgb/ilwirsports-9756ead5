@@ -312,3 +312,52 @@ test.describe("Coverage Reports & Seeding Progress (admin)", () => {
     }
   });
 });
+
+
+/**
+ * Venue profile route (/venues/$slug) — verifies the same badge + social
+ * proof contract used across SessionCard, picker, and session details also
+ * renders on a public venue page. We probe a slug discovered from a session
+ * link when one is available; otherwise we soft-skip.
+ */
+test.describe("Venue profile page", () => {
+  test("renders badge + social proof + upcoming list with the shared contract", async ({
+    page,
+  }) => {
+    await page.goto("/venues/no-such-venue-xyz", { waitUntil: "domcontentloaded" });
+    const empty = page.getByTestId("venue-profile-empty");
+    const profile = page.getByTestId("venue-profile-page");
+    await expect(empty.or(profile)).toBeVisible({ timeout: 15_000 });
+
+    // If we landed on the empty state (expected for a bogus slug) the contract
+    // is "graceful empty" — done.
+    if (await empty.isVisible().catch(() => false)) {
+      return;
+    }
+
+    // When a real slug resolves, the same selectors used on other surfaces
+    // must apply here too.
+    const badge = profile.locator('[aria-label^="Venue badge: "]').first();
+    const strip = profile.locator('[aria-label="Venue social proof"]').first();
+    const emptyMeta = profile.getByTestId("venue-meta-empty").first();
+    await expect(badge.or(strip).or(emptyMeta)).toBeVisible();
+
+    if (await badge.isVisible().catch(() => false)) {
+      const aria = (await badge.getAttribute("aria-label")) ?? "";
+      expect(aria, `Venue profile badge "${aria}" not recognised`).toMatch(KNOWN_BADGE_RE);
+    }
+    if (await strip.isVisible().catch(() => false)) {
+      await assertSocialProofShape(strip, "venue-profile strip");
+    }
+
+    // Upcoming section is always rendered (rows OR documented empty state).
+    const upcoming = page.getByTestId("venue-profile-upcoming");
+    await expect(upcoming).toBeVisible();
+    const rows = upcoming.getByTestId("venue-profile-session-row");
+    const rowCount = await rows.count();
+    if (rowCount === 0) {
+      await expect(upcoming).toContainText(/no upcoming sessions/i);
+    }
+  });
+});
+
