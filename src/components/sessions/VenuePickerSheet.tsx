@@ -1433,16 +1433,19 @@ function EmptyState({
   icon,
   title,
   hint,
+  action,
 }: {
   icon: React.ReactNode;
   title: string;
   hint: string;
+  action?: React.ReactNode;
 }) {
   return (
     <div className="mt-10 mx-3 rounded-2xl border border-dashed border-white/10 px-5 py-8 text-center">
       <div className="mx-auto h-10 w-10 rounded-2xl bg-white/5 grid place-items-center">{icon}</div>
       <div className="mt-3 text-sm font-medium text-foreground">{title}</div>
       <div className="mt-1 text-xs text-muted-foreground max-w-[28ch] mx-auto">{hint}</div>
+      {action ? <div>{action}</div> : null}
     </div>
   );
 }
