@@ -15,13 +15,18 @@ import {
   readEvents,
 } from "./_helpers/venue-picker-analytics";
 
-test.beforeEach(async ({ page }, testInfo) => {
+test.beforeEach(async ({ page }) => {
   const lines: string[] = [];
+  (page as any).__dropPinConsoleLines = lines;
   page.on("console", (msg) => lines.push(`[${msg.type()}] ${msg.text()}`));
   page.on("pageerror", (error) => lines.push(`[pageerror] ${error.stack || error.message}`));
   page.on("requestfailed", (request) => {
     lines.push(`[requestfailed] ${request.method()} ${request.url()} :: ${request.failure()?.errorText ?? "unknown"}`);
   });
+});
+
+test.afterEach(async ({ page }, testInfo) => {
+  const lines = ((page as any).__dropPinConsoleLines ?? []) as string[];
   testInfo.attach("page-console.log", {
     contentType: "text/plain",
     body: Buffer.from(lines.join("\n") || "No page console logs captured."),
