@@ -173,9 +173,25 @@ export function VenuePickerSheet({
       );
     } catch {}
     track("venues.drop_pin_opened", { sport_id: sportId ?? null, has_prefill: !!prefillName });
-    onOpenChange(false);
-    navigate({ to: "/sessions/new/pin" as any });
+    // Navigate FIRST so a router/chunk-load failure surfaces immediately
+    // instead of being swallowed by the closing sheet. Fall back to a
+    // hard navigation if the SPA router throws (stale dev chunk, etc.).
+    try {
+      const p = navigate({ to: "/sessions/new/pin" }) as unknown as Promise<unknown> | undefined;
+      if (p && typeof (p as any).then === "function") {
+        (p as Promise<unknown>).catch(() => {
+          window.location.assign("/sessions/new/pin");
+        });
+      }
+    } catch {
+      window.location.assign("/sessions/new/pin");
+      return;
+    }
+    // Close the sheet on the next tick so the navigation isn't cancelled
+    // by the dialog unmount tearing down focus / portal state.
+    setTimeout(() => onOpenChange(false), 0);
   }
+
 
 
   const gpsHeaderFiredRef = useRef(false);
