@@ -217,4 +217,85 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
     const events = await readEvents(page);
     expect(events.find((e) => e.name === "venues.drop_pin_opened")).toBeTruthy();
   });
+
+  test("forced fullscreen Leaflet failure retries and eventually mounts", async ({ page }) => {
+    await installAnalyticsCollector(page);
+    await gotoOrSkip(page, "/sessions/new");
+    await page.evaluate(() => {
+      (window as any).__ILWIR_FORCE_LEAFLET_FAILURES = 5;
+    });
+    const sheet = await openPicker(page);
+    const cta = sheet.locator('[data-testid="venue-picker-drop-pin"]');
+    if (!(await cta.count())) test.skip(true, "Drop-Pin CTA not rendered");
+
+    await cta.click();
+    await page.waitForURL(/\/sessions\/new\/pin$/, { timeout: 8_000 });
+    await expect(page.locator('[data-testid="venue-pin-map-fallback"]')).toBeVisible({ timeout: 8_000 });
+
+    const retry = page.locator('[data-testid="venue-pin-map-retry"]');
+    await expect(retry).toBeFocused({ timeout: 3_000 });
+    await retry.click();
+
+    await expect(page.locator(".leaflet-container").first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('[data-testid="venue-pin-map-fallback"]')).toBeHidden({ timeout: 5_000 });
+    await expect(page.getByText("The map did not finish loading")).toBeHidden({ timeout: 5_000 });
+
+    const events = await readEvents(page);
+    expect(events.find((e) => e.name === "venues.pin_route_map_failed")).toBeTruthy();
+    expect(
+      events.find(
+        (e) =>
+          e.name === "venues.pin_route_leaflet_reinit_finished" &&
+          e.props?.triggered_by === "retry" &&
+          e.props?.success === true &&
+          e.props?.mounted_after_retry === true,
+      ),
+    ).toBeTruthy();
+  });
+
+  test("route chunk/network failure recovers loading state and reports diagnostics", async ({ page }) => {
+    await installAnalyticsCollector(page);
+    await gotoOrSkip(page, "/sessions/new");
+    await page.route("**/assets/sessions-new-pin-route-chunk.js**", (route) => route.abort("failed"));
+    await page.evaluate(() => {
+      (window as any).__ILWIR_FORCE_DROP_PIN_ROUTE_CHUNK_FAILURES = 1;
+      (window as any).__ILWIR_TEST_DISABLE_DROP_PIN_HARD_NAV = true;
+    });
+    const sheet = await openPicker(page);
+    const cta = sheet.locator('[data-testid="venue-picker-drop-pin"]');
+    if (!(await cta.count())) test.skip(true, "Drop-Pin CTA not rendered");
+
+    await cta.click();
+    await expect(cta).toBeDisabled({ timeout: 2_000 });
+    await expect(sheet.locator('[data-testid="venue-picker-drop-pin-fallback"]')).toBeVisible({ timeout: 5_000 });
+    await expect(cta).toBeEnabled({ timeout: 5_000 });
+    await expect(cta).toHaveText(/drop a pin on the map/i);
+
+    const fail = await page
+      .waitForFunction(() => {
+        const events = ((window as any).__events ?? []) as Array<{ name: string; props: Record<string, any> }>;
+        return events.find((e) => e.name === "venues.drop_pin_navigation_failed") ?? null;
+      }, null, { timeout: 5_000 })
+      .then((handle) => handle.jsonValue() as Promise<{ name: string; props: Record<string, any> }>);
+    expect(fail.props).toEqual(
+      expect.objectContaining({
+        target_route: "/sessions/new/pin",
+        phase: "router_navigate",
+        router_error_message: expect.stringContaining("Forced route chunk/network failure"),
+        network_failures: expect.any(Array),
+        duration_ms: expect.any(Number),
+        clicked_at: expect.any(Number),
+        current_url: expect.any(String),
+        sheet_was_open: expect.any(Boolean),
+      }),
+    );
+    expect(fail.props.network_failures.length).toBeGreaterThan(0);
+
+    await page.evaluate(() => {
+      (window as any).__ILWIR_TEST_DISABLE_DROP_PIN_HARD_NAV = false;
+    });
+    await sheet.locator('[data-testid="venue-picker-drop-pin-fallback"] button').click();
+    await page.waitForURL(/\/sessions\/new\/pin$/, { timeout: 8_000 });
+    await expect(page.locator(".leaflet-container").first()).toBeVisible({ timeout: 10_000 });
+  });
 });

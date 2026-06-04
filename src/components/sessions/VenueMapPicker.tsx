@@ -87,6 +87,11 @@ export function VenueMapPicker({
         return;
       }
       try {
+        const forcedFailures = Number((window as any).__ILWIR_FORCE_LEAFLET_FAILURES ?? 0);
+        if (forcedFailures > 0) {
+          (window as any).__ILWIR_FORCE_LEAFLET_FAILURES = forcedFailures - 1;
+          throw new Error("Forced Leaflet render failure");
+        }
         const [{ default: L }] = await Promise.all([
           import("leaflet"),
           import("leaflet/dist/leaflet.css"),

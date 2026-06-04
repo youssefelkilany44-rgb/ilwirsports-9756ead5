@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, CheckCircle2, Loader2, MapPin, Navigation, RefreshCw } from "lucide-react";
@@ -34,6 +34,18 @@ type Handoff = {
   name: string;
 };
 
+const MAP_FAILURE_TOAST_ID = "venue-pin-map-failure";
+const MAP_RETRY_TOAST_ID = "venue-pin-map-retry";
+
+type MapReinitCycle = {
+  retryKey: number;
+  startedAt: number;
+  triggeredBy: "initial" | "retry";
+  hadFailure: boolean;
+  ended: boolean;
+  failureReported: boolean;
+};
+
 function readHandoff(): Handoff | null {
   if (typeof window === "undefined") return null;
   try {
@@ -61,6 +73,9 @@ function DropPinPage() {
   const [mapRetryKey, setMapRetryKey] = useState(0);
   const [mapFailed, setMapFailed] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [mapFailureMessage, setMapFailureMessage] = useState<string | null>(null);
+  const retryButtonRef = useRef<HTMLButtonElement | null>(null);
+  const reinitCycleRef = useRef<MapReinitCycle | null>(null);
 
   useEffect(() => {
     const h = readHandoff();
@@ -69,31 +84,97 @@ function DropPinPage() {
     track("venues.pin_route_opened", { sport_id: h?.sportId ?? null });
   }, []);
 
+  function finishReinitCycle(success: boolean, error?: unknown) {
+    const cycle = reinitCycleRef.current;
+    if (!cycle || cycle.ended) return;
+    cycle.ended = true;
+    const endedAt = Date.now();
+    track("venues.pin_route_leaflet_reinit_finished", {
+      route: "/sessions/new/pin",
+      retry_key: cycle.retryKey,
+      triggered_by: cycle.triggeredBy,
+      started_at: cycle.startedAt,
+      ended_at: endedAt,
+      duration_ms: endedAt - cycle.startedAt,
+      success,
+      mounted_after_retry: cycle.triggeredBy === "retry" && success,
+      had_failure: cycle.hadFailure,
+      current_url: window.location.href,
+      error_message: error instanceof Error ? error.message : error ? String(error) : null,
+      stack_trace: error instanceof Error ? error.stack ?? null : null,
+    });
+  }
+
+  function markMapFailure(error: unknown, phase: "timeout" | "init_error") {
+    const cycle = reinitCycleRef.current;
+    if (cycle?.failureReported) return;
+    if (cycle) cycle.hadFailure = true;
+    if (cycle) cycle.failureReported = true;
+    finishReinitCycle(false, error);
+    const message = "The map did not finish loading. Retry to open it again.";
+    setMapFailed(true);
+    setMapReady(false);
+    setMapFailureMessage(message);
+    toast.error(message, {
+      id: MAP_FAILURE_TOAST_ID,
+      duration: Infinity,
+      action: { label: "Retry map", onClick: retryMap },
+    });
+    track("venues.pin_route_map_failed", {
+      route: "/sessions/new/pin",
+      retry_key: mapRetryKey,
+      phase,
+      duration_ms: cycle ? Date.now() - cycle.startedAt : null,
+      current_url: window.location.href,
+      error_message: error instanceof Error ? error.message : String(error),
+      stack_trace: error instanceof Error ? error.stack ?? null : null,
+    });
+  }
+
   useEffect(() => {
+    const startedAt = Date.now();
+    const triggeredBy = mapRetryKey > 0 ? "retry" : "initial";
+    reinitCycleRef.current = {
+      retryKey: mapRetryKey,
+      startedAt,
+      triggeredBy,
+      hadFailure: mapFailed,
+      ended: false,
+      failureReported: false,
+    };
     setMapReady(false);
     setMapFailed(false);
-    const startedAt = Date.now();
+    setMapFailureMessage(null);
+    track("venues.pin_route_leaflet_reinit_started", {
+      route: "/sessions/new/pin",
+      retry_key: mapRetryKey,
+      triggered_by: triggeredBy,
+      started_at: startedAt,
+      previous_failure: mapFailed,
+      current_url: window.location.href,
+    });
     const timer = window.setTimeout(() => {
       if (!document.querySelector(".leaflet-container")) {
-        setMapFailed(true);
-        const message = "The map did not finish loading. Retry to open it again.";
-        toast.error(message);
-        track("venues.pin_route_map_failed", {
-          route: "/sessions/new/pin",
-          retry_key: mapRetryKey,
-          duration_ms: Date.now() - startedAt,
-          current_url: window.location.href,
-        });
+        markMapFailure(new Error("Leaflet container did not mount before watchdog timeout"), "timeout");
       }
     }, 3500);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapRetryKey]);
 
+  useEffect(() => {
+    if (!mapFailed) return;
+    const id = window.setTimeout(() => retryButtonRef.current?.focus(), 0);
+    return () => window.clearTimeout(id);
+  }, [mapFailed]);
+
   function retryMap() {
+    toast.dismiss(MAP_FAILURE_TOAST_ID);
     setMapFailed(false);
     setMapReady(false);
+    setMapFailureMessage(null);
+    toast.message("Retrying map…", { id: MAP_RETRY_TOAST_ID, duration: 1200 });
     setMapRetryKey((k) => k + 1);
-    toast.message("Retrying map…");
   }
 
   const distanceKm =
@@ -223,32 +304,39 @@ function DropPinPage() {
             setPin({ lat: v.lat, lng: v.lng, address: v.address ?? null })
           }
           onReady={() => {
+            finishReinitCycle(true);
+            toast.dismiss(MAP_FAILURE_TOAST_ID);
+            toast.dismiss(MAP_RETRY_TOAST_ID);
             setMapReady(true);
             setMapFailed(false);
+            setMapFailureMessage(null);
           }}
           onInitError={(error) => {
-            setMapFailed(true);
-            toast.error("The map did not finish loading. Retry to open it again.");
-            track("venues.pin_route_map_failed", {
-              route: "/sessions/new/pin",
-              retry_key: mapRetryKey,
-              current_url: window.location.href,
-              error_message: error instanceof Error ? error.message : String(error),
-              stack_trace: error instanceof Error ? error.stack ?? null : null,
-            });
+            markMapFailure(error, "init_error");
           }}
         />
         {mapFailed && (
-          <div className="absolute inset-0 z-[10] grid place-items-center bg-background/90 px-6" role="alert" data-testid="venue-pin-map-fallback">
+          <div
+            className="absolute inset-0 z-[10] grid place-items-center bg-background/90 px-6"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="venue-pin-map-fallback-title"
+            aria-describedby="venue-pin-map-fallback-desc"
+            data-testid="venue-pin-map-fallback"
+          >
             <div className="max-w-sm rounded-2xl border border-border bg-card p-5 text-center shadow-emerald-soft">
               <MapPin className="mx-auto h-8 w-8 text-emerald-core" aria-hidden="true" />
-              <p className="mt-3 text-sm font-semibold text-foreground">Map did not load</p>
-              <p className="mt-1 text-xs text-muted-foreground">Retry the fullscreen map. Your session draft is still safe.</p>
+              <p id="venue-pin-map-fallback-title" className="mt-3 text-sm font-semibold text-foreground">Map did not load</p>
+              <p id="venue-pin-map-fallback-desc" className="mt-1 text-xs text-muted-foreground" aria-live="assertive">
+                {mapFailureMessage ?? "Retry the fullscreen map. Your session draft is still safe."}
+              </p>
               <button
+                ref={retryButtonRef}
                 type="button"
                 onClick={retryMap}
-                className="mt-4 inline-flex items-center gap-2 rounded-full bg-emerald-core px-4 py-2 text-xs font-semibold text-black"
+                className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-emerald-core px-4 py-2 text-xs font-semibold text-black outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 data-testid="venue-pin-map-retry"
+                aria-label="Retry loading fullscreen map"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Retry map
