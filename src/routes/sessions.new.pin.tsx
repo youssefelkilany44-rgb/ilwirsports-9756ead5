@@ -43,6 +43,7 @@ type MapReinitCycle = {
   triggeredBy: "initial" | "retry";
   hadFailure: boolean;
   ended: boolean;
+  failureReported: boolean;
 };
 
 function readHandoff(): Handoff | null {
