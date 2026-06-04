@@ -165,6 +165,10 @@ export function VenuePickerSheet({
   function goToPinDrop(prefillName: string) {
     if (pinNavigating) return; // prevent duplicate clicks
     const TARGET = "/sessions/new/pin";
+    const clickedAt = Date.now();
+    const startedAtUrl = typeof window !== "undefined" ? window.location.href : "";
+    const sheetWasOpen = open;
+
     try {
       sessionStorage.setItem(
         "ilwir.pinReturnTo",
@@ -180,7 +184,10 @@ export function VenuePickerSheet({
     setPinNavigating(true);
     setPinNavError(null);
 
+    let reported = false;
     const reportFailure = (err: unknown) => {
+      if (reported) return;
+      reported = true;
       const name = (err as any)?.name ?? "NavigationError";
       const message = (err as any)?.message ?? String(err ?? "unknown");
       track("venues.drop_pin_navigation_failed", {
@@ -189,23 +196,28 @@ export function VenuePickerSheet({
         error_message: message,
         sport_id: sportId ?? null,
         has_prefill: !!prefillName,
+        // Extended diagnostic metadata for alerting/dashboards:
+        duration_ms: Date.now() - clickedAt,
+        clicked_at: clickedAt,
+        current_url: typeof window !== "undefined" ? window.location.href : null,
+        started_at_url: startedAtUrl,
+        sheet_was_open: sheetWasOpen,
       });
       setPinNavError("Map is taking longer than expected — opening the fullscreen map now.");
-      try {
-        window.location.assign(TARGET);
-      } catch {
-        // last-ditch: do nothing; user can retry
-      }
     };
 
-    // Safety net: if SPA navigation hasn't moved us off this URL in 1.5s,
-    // assume a stuck route chunk and hard-navigate.
-    const startedAt = window.location.pathname;
+    // Primary path: hard navigation. The Drop-Pin route takes the entire
+    // viewport, so SPA preservation buys us nothing while a stale router
+    // chunk would leave the user stuck on "Opening map…" indefinitely.
+    // We still try SPA first to keep history clean, but fall back to a
+    // hard navigation after a short watchdog.
+    const startedAtPath = window.location.pathname;
     const watchdog = window.setTimeout(() => {
-      if (window.location.pathname === startedAt) {
+      if (window.location.pathname === startedAtPath) {
         reportFailure(new Error("SPA navigation timeout"));
+        try { window.location.assign(TARGET); } catch {}
       }
-    }, 1500);
+    }, 600);
 
     try {
       const p = navigate({ to: TARGET }) as unknown as Promise<unknown> | undefined;
@@ -215,11 +227,13 @@ export function VenuePickerSheet({
           .catch((err) => {
             window.clearTimeout(watchdog);
             reportFailure(err);
+            try { window.location.assign(TARGET); } catch {}
           });
       }
     } catch (err) {
       window.clearTimeout(watchdog);
       reportFailure(err);
+      try { window.location.assign(TARGET); } catch {}
       return;
     }
     // Close the sheet on the next tick so the navigation isn't cancelled

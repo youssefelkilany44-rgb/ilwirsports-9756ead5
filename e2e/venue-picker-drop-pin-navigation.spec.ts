@@ -52,8 +52,13 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
     await expect(cta).toHaveAttribute("aria-label", /drop a pin/i);
     await cta.click();
 
-    await page.waitForURL(/\/sessions\/new\/pin/, { timeout: 5_000 });
-    await expect(page.locator('[data-testid="venue-pin-confirm"]')).toBeVisible({
+    await page.waitForURL(/\/sessions\/new\/pin$/, { timeout: 8_000 });
+    expect(page.url()).toMatch(/\/sessions\/new\/pin$/);
+    // Fullscreen map UI must actually render — back button + confirm CTA
+    // + the Leaflet map container — not just a URL change.
+    await expect(page.locator('[data-testid="venue-pin-back"]')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('[data-testid="venue-pin-confirm"]')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('.leaflet-container, [data-testid="venue-map"]').first()).toBeVisible({
       timeout: 10_000,
     });
   });
@@ -177,8 +182,15 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
         error_name: expect.any(String),
         error_message: expect.any(String),
         has_prefill: expect.any(Boolean),
+        // Extended diagnostic metadata used by alerting/dashboards.
+        duration_ms: expect.any(Number),
+        clicked_at: expect.any(Number),
+        current_url: expect.any(String),
+        started_at_url: expect.any(String),
+        sheet_was_open: expect.any(Boolean),
       }),
     );
+    expect(fail.props.duration_ms).toBeGreaterThanOrEqual(0);
 
     // The opened event still fires first — sanity check.
     const events = await readEvents(page);
