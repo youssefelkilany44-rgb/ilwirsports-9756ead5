@@ -285,7 +285,9 @@ export function VenuePickerSheet({
       if (window.location.pathname !== TARGET) {
         reportFailure(new Error("Router navigation timed out"), "watchdog_timeout");
         setPinNavigating(false);
-        try { window.location.assign(TARGET); } catch {}
+        if (!(window as any).__ILWIR_TEST_DISABLE_DROP_PIN_HARD_NAV) {
+          try { window.location.assign(TARGET); } catch {}
+        }
       }
     }, 1800);
 
@@ -304,7 +306,9 @@ export function VenuePickerSheet({
       if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
       reportFailure(err, "router_navigate");
       setPinNavigating(false);
-      try { window.location.assign(TARGET); } catch {}
+      if (!(window as any).__ILWIR_TEST_DISABLE_DROP_PIN_HARD_NAV) {
+        try { window.location.assign(TARGET); } catch {}
+      }
     }
   }
 
