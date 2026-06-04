@@ -256,3 +256,33 @@ test.describe("Venue Coverage Audit (admin)", () => {
   });
 });
 
+
+/**
+ * Coverage Reports & Seeding Progress (admin).
+ *
+ * Verifies the scheduled-report history table and seeding-progress filters
+ * render. Skips cleanly when no admin session is available.
+ */
+test.describe("Coverage Reports & Seeding Progress (admin)", () => {
+  test("renders history table and seeding filters", async ({ page }) => {
+    await page.goto("/admin/venue-coverage-reports", { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
+    if (/\/(admin\/)?(login|auth)/.test(page.url())) {
+      test.skip(true, "Admin session required for coverage reports page.");
+    }
+    const root = page.getByTestId("venue-coverage-reports-page");
+    await expect(root).toBeVisible({ timeout: 15_000 });
+
+    // Scheduled reports: either rows OR the documented empty-state copy.
+    const reportRows = page.getByTestId("coverage-report-row");
+    const reportCount = await reportRows.count();
+    if (reportCount === 0) {
+      await expect(root).toContainText(/No coverage reports yet/i);
+    }
+
+    // Seeding-progress filter buttons must all be reachable.
+    for (const label of ["all", "queued", "running", "completed", "failed"]) {
+      await expect(page.getByRole("button", { name: new RegExp(`^${label}$`, "i") })).toBeVisible();
+    }
+  });
+});

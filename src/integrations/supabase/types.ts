@@ -730,6 +730,42 @@ export type Database = {
         }
         Relationships: []
       }
+      coverage_reports: {
+        Row: {
+          created_at: string
+          error: string | null
+          filters: Json
+          generated_at: string
+          id: string
+          kind: string
+          report: Json | null
+          status: string
+          totals: Json
+        }
+        Insert: {
+          created_at?: string
+          error?: string | null
+          filters?: Json
+          generated_at?: string
+          id?: string
+          kind: string
+          report?: Json | null
+          status?: string
+          totals?: Json
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          filters?: Json
+          generated_at?: string
+          id?: string
+          kind?: string
+          report?: Json | null
+          status?: string
+          totals?: Json
+        }
+        Relationships: []
+      }
       deep_link_test_events: {
         Row: {
           admin_id: string
@@ -5583,6 +5619,59 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      venue_seeding_runs: {
+        Row: {
+          country: string | null
+          ecosystem: string | null
+          error: string | null
+          finished_at: string | null
+          id: string
+          metadata: Json
+          queued_at: string
+          report_id: string | null
+          sport_slug: string | null
+          started_at: string | null
+          status: string
+          venues_added: number
+        }
+        Insert: {
+          country?: string | null
+          ecosystem?: string | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          metadata?: Json
+          queued_at?: string
+          report_id?: string | null
+          sport_slug?: string | null
+          started_at?: string | null
+          status?: string
+          venues_added?: number
+        }
+        Update: {
+          country?: string | null
+          ecosystem?: string | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          metadata?: Json
+          queued_at?: string
+          report_id?: string | null
+          sport_slug?: string | null
+          started_at?: string | null
+          status?: string
+          venues_added?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_seeding_runs_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "coverage_reports"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       venue_signals: {
         Row: {

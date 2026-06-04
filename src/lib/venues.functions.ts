@@ -1297,3 +1297,74 @@ export const getVenueCoverageAuditFn = createServerFn({ method: "POST" })
     };
   });
 
+/* ───── Admin: coverage report history + seeding run progress ───── */
+
+export type CoverageReportRow = {
+  id: string;
+  kind: string;
+  status: string;
+  filters: any;
+  totals: any;
+  error: string | null;
+  generated_at: string;
+  created_at: string;
+};
+
+export const listCoverageReportsFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ limit: z.number().int().min(1).max(200).default(50) }).parse(d ?? {}))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }): Promise<{ reports: CoverageReportRow[] }> => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { data: rows, error } = await supabase
+      .from("coverage_reports" as any)
+      .select("id,kind,status,filters,totals,error,generated_at,created_at")
+      .order("generated_at", { ascending: false })
+      .limit(data.limit);
+    if (error) {
+      console.error("[listCoverageReportsFn]", error);
+      throw new Error("Could not load coverage reports");
+    }
+    return { reports: (rows ?? []) as any };
+  });
+
+export type SeedingRunRow = {
+  id: string;
+  ecosystem: string | null;
+  country: string | null;
+  sport_slug: string | null;
+  status: string;
+  queued_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  venues_added: number;
+  error: string | null;
+  report_id: string | null;
+};
+
+export const listSeedingRunsFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({
+      status: z.enum(["all", "queued", "running", "completed", "failed"]).default("all"),
+      limit: z.number().int().min(1).max(200).default(100),
+    }).parse(d ?? {}),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }): Promise<{ runs: SeedingRunRow[] }> => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    let q = supabase
+      .from("venue_seeding_runs" as any)
+      .select("id,ecosystem,country,sport_slug,status,queued_at,started_at,finished_at,venues_added,error,report_id")
+      .order("queued_at", { ascending: false })
+      .limit(data.limit);
+    if (data.status !== "all") q = q.eq("status", data.status);
+    const { data: rows, error } = await q;
+    if (error) {
+      console.error("[listSeedingRunsFn]", error);
+      throw new Error("Could not load seeding runs");
+    }
+    return { runs: (rows ?? []) as any };
+  });
+
+

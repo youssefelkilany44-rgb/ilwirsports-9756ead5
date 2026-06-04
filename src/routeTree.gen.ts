@@ -90,6 +90,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AdminXpAuditRouteImport } from './routes/admin.xp-audit'
 import { Route as AdminVenuesRouteImport } from './routes/admin.venues'
 import { Route as AdminVenueSignalsRouteImport } from './routes/admin.venue-signals'
+import { Route as AdminVenueCoverageReportsRouteImport } from './routes/admin.venue-coverage-reports'
 import { Route as AdminVenueCoverageRouteImport } from './routes/admin.venue-coverage'
 import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
@@ -196,6 +197,7 @@ import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/em
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
 import { Route as ApiPublicHooksWeatherCheckRouteImport } from './routes/api/public/hooks/weather-check'
+import { Route as ApiPublicHooksVenueCoverageSnapshotRouteImport } from './routes/api/public/hooks/venue-coverage-snapshot'
 import { Route as ApiPublicHooksStorageCleanupRouteImport } from './routes/api/public/hooks/storage-cleanup'
 import { Route as ApiPublicHooksSitemapHealthRouteImport } from './routes/api/public/hooks/sitemap-health'
 import { Route as ApiPublicHooksSessionRemindersTestRouteImport } from './routes/api/public/hooks/session-reminders-test'
@@ -625,6 +627,12 @@ const AdminVenueSignalsRoute = AdminVenueSignalsRouteImport.update({
   path: '/venue-signals',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminVenueCoverageReportsRoute =
+  AdminVenueCoverageReportsRouteImport.update({
+    id: '/venue-coverage-reports',
+    path: '/venue-coverage-reports',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminVenueCoverageRoute = AdminVenueCoverageRouteImport.update({
   id: '/venue-coverage',
   path: '/venue-coverage',
@@ -1175,6 +1183,12 @@ const ApiPublicHooksWeatherCheckRoute =
     path: '/api/public/hooks/weather-check',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksVenueCoverageSnapshotRoute =
+  ApiPublicHooksVenueCoverageSnapshotRouteImport.update({
+    id: '/api/public/hooks/venue-coverage-snapshot',
+    path: '/api/public/hooks/venue-coverage-snapshot',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksStorageCleanupRoute =
   ApiPublicHooksStorageCleanupRouteImport.update({
     id: '/api/public/hooks/storage-cleanup',
@@ -1356,6 +1370,7 @@ export interface FileRoutesByFullPath {
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
   '/admin/venue-coverage': typeof AdminVenueCoverageRoute
+  '/admin/venue-coverage-reports': typeof AdminVenueCoverageReportsRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
@@ -1454,6 +1469,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
+  '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -1557,6 +1573,7 @@ export interface FileRoutesByTo {
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
   '/admin/venue-coverage': typeof AdminVenueCoverageRoute
+  '/admin/venue-coverage-reports': typeof AdminVenueCoverageReportsRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
@@ -1655,6 +1672,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
+  '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -1762,6 +1780,7 @@ export interface FileRoutesById {
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
   '/admin/venue-coverage': typeof AdminVenueCoverageRoute
+  '/admin/venue-coverage-reports': typeof AdminVenueCoverageReportsRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
@@ -1861,6 +1880,7 @@ export interface FileRoutesById {
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
+  '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -1969,6 +1989,7 @@ export interface FileRouteTypes {
     | '/admin/store'
     | '/admin/support'
     | '/admin/venue-coverage'
+    | '/admin/venue-coverage-reports'
     | '/admin/venue-signals'
     | '/admin/venues'
     | '/admin/xp-audit'
@@ -2067,6 +2088,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-reminders-test'
     | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/storage-cleanup'
+    | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/auth/preview'
@@ -2170,6 +2192,7 @@ export interface FileRouteTypes {
     | '/admin/store'
     | '/admin/support'
     | '/admin/venue-coverage'
+    | '/admin/venue-coverage-reports'
     | '/admin/venue-signals'
     | '/admin/venues'
     | '/admin/xp-audit'
@@ -2268,6 +2291,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-reminders-test'
     | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/storage-cleanup'
+    | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/auth/preview'
@@ -2374,6 +2398,7 @@ export interface FileRouteTypes {
     | '/admin/store'
     | '/admin/support'
     | '/admin/venue-coverage'
+    | '/admin/venue-coverage-reports'
     | '/admin/venue-signals'
     | '/admin/venues'
     | '/admin/xp-audit'
@@ -2473,6 +2498,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-reminders-test'
     | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/storage-cleanup'
+    | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/auth/preview'
@@ -2575,6 +2601,7 @@ export interface RootRouteChildren {
   ApiPublicHooksSessionRemindersTestRoute: typeof ApiPublicHooksSessionRemindersTestRoute
   ApiPublicHooksSitemapHealthRoute: typeof ApiPublicHooksSitemapHealthRoute
   ApiPublicHooksStorageCleanupRoute: typeof ApiPublicHooksStorageCleanupRoute
+  ApiPublicHooksVenueCoverageSnapshotRoute: typeof ApiPublicHooksVenueCoverageSnapshotRoute
   ApiPublicHooksWeatherCheckRoute: typeof ApiPublicHooksWeatherCheckRoute
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
@@ -3157,6 +3184,13 @@ declare module '@tanstack/react-router' {
       path: '/venue-signals'
       fullPath: '/admin/venue-signals'
       preLoaderRoute: typeof AdminVenueSignalsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/venue-coverage-reports': {
+      id: '/admin/venue-coverage-reports'
+      path: '/venue-coverage-reports'
+      fullPath: '/admin/venue-coverage-reports'
+      preLoaderRoute: typeof AdminVenueCoverageReportsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/venue-coverage': {
@@ -3901,6 +3935,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksWeatherCheckRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/venue-coverage-snapshot': {
+      id: '/api/public/hooks/venue-coverage-snapshot'
+      path: '/api/public/hooks/venue-coverage-snapshot'
+      fullPath: '/api/public/hooks/venue-coverage-snapshot'
+      preLoaderRoute: typeof ApiPublicHooksVenueCoverageSnapshotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/storage-cleanup': {
       id: '/api/public/hooks/storage-cleanup'
       path: '/api/public/hooks/storage-cleanup'
@@ -4160,6 +4201,7 @@ interface AdminRouteChildren {
   AdminStoreRoute: typeof AdminStoreRouteWithChildren
   AdminSupportRoute: typeof AdminSupportRoute
   AdminVenueCoverageRoute: typeof AdminVenueCoverageRoute
+  AdminVenueCoverageReportsRoute: typeof AdminVenueCoverageReportsRoute
   AdminVenueSignalsRoute: typeof AdminVenueSignalsRoute
   AdminVenuesRoute: typeof AdminVenuesRoute
   AdminXpAuditRoute: typeof AdminXpAuditRoute
@@ -4210,6 +4252,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminStoreRoute: AdminStoreRouteWithChildren,
   AdminSupportRoute: AdminSupportRoute,
   AdminVenueCoverageRoute: AdminVenueCoverageRoute,
+  AdminVenueCoverageReportsRoute: AdminVenueCoverageReportsRoute,
   AdminVenueSignalsRoute: AdminVenueSignalsRoute,
   AdminVenuesRoute: AdminVenuesRoute,
   AdminXpAuditRoute: AdminXpAuditRoute,
@@ -4471,6 +4514,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksSessionRemindersTestRoute,
   ApiPublicHooksSitemapHealthRoute: ApiPublicHooksSitemapHealthRoute,
   ApiPublicHooksStorageCleanupRoute: ApiPublicHooksStorageCleanupRoute,
+  ApiPublicHooksVenueCoverageSnapshotRoute:
+    ApiPublicHooksVenueCoverageSnapshotRoute,
   ApiPublicHooksWeatherCheckRoute: ApiPublicHooksWeatherCheckRoute,
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
