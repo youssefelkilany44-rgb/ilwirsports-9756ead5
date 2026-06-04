@@ -94,6 +94,13 @@ export type PremiumSession = {
   _my_part_status?: string | null;
   /** Optional reputation badge for the venue ("Trending", "Featured", etc.). */
   venue_badge?: import("@/lib/venues-utils").VenueBadgeKind;
+  /** Optional venue social-proof signals attached server-side. */
+  venue_social?: {
+    session_count?: number | null;
+    favorite_count?: number | null;
+    recent_session_count?: number | null;
+  } | null;
+
 
 };
 
