@@ -163,6 +163,7 @@ import { Route as SessionsSessionIdPaymentsRouteImport } from './routes/sessions
 import { Route as SessionsSessionIdInfoRouteImport } from './routes/sessions_.$sessionId.info'
 import { Route as SessionsSessionIdHostRouteImport } from './routes/sessions_.$sessionId.host'
 import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions_.$sessionId.chat'
+import { Route as SessionsNewPinRouteImport } from './routes/sessions.new.pin'
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
@@ -1004,6 +1005,11 @@ const SessionsSessionIdChatRoute = SessionsSessionIdChatRouteImport.update({
   path: '/sessions/$sessionId/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SessionsNewPinRoute = SessionsNewPinRouteImport.update({
+  id: '/pin',
+  path: '/pin',
+  getParentRoute: () => SessionsNewRoute,
+} as any)
 const SessionsSessionIdQrRoute = SessionsSessionIdQrRouteImport.update({
   id: '/qr',
   path: '/qr',
@@ -1404,7 +1410,7 @@ export interface FileRoutesByFullPath {
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
-  '/sessions/new': typeof SessionsNewRoute
+  '/sessions/new': typeof SessionsNewRouteWithChildren
   '/settings/account': typeof SettingsAccountRouteWithChildren
   '/settings/barakah': typeof SettingsBarakahRoute
   '/settings/data': typeof SettingsDataRouteWithChildren
@@ -1447,6 +1453,7 @@ export interface FileRoutesByFullPath {
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
+  '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions/$sessionId/info': typeof SessionsSessionIdInfoRoute
@@ -1608,7 +1615,7 @@ export interface FileRoutesByTo {
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
-  '/sessions/new': typeof SessionsNewRoute
+  '/sessions/new': typeof SessionsNewRouteWithChildren
   '/settings/account': typeof SettingsAccountRouteWithChildren
   '/settings/barakah': typeof SettingsBarakahRoute
   '/settings/data': typeof SettingsDataRouteWithChildren
@@ -1651,6 +1658,7 @@ export interface FileRoutesByTo {
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
+  '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions/$sessionId/info': typeof SessionsSessionIdInfoRoute
@@ -1816,7 +1824,7 @@ export interface FileRoutesById {
   '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
-  '/sessions/new': typeof SessionsNewRoute
+  '/sessions/new': typeof SessionsNewRouteWithChildren
   '/settings/account': typeof SettingsAccountRouteWithChildren
   '/settings/barakah': typeof SettingsBarakahRoute
   '/settings/data': typeof SettingsDataRouteWithChildren
@@ -1860,6 +1868,7 @@ export interface FileRoutesById {
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
+  '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions_/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions_/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions_/$sessionId/info': typeof SessionsSessionIdInfoRoute
@@ -2069,6 +2078,7 @@ export interface FileRouteTypes {
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
+    | '/sessions/new/pin'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/host'
     | '/sessions/$sessionId/info'
@@ -2273,6 +2283,7 @@ export interface FileRouteTypes {
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
+    | '/sessions/new/pin'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/host'
     | '/sessions/$sessionId/info'
@@ -2481,6 +2492,7 @@ export interface FileRouteTypes {
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
+    | '/sessions/new/pin'
     | '/sessions_/$sessionId/chat'
     | '/sessions_/$sessionId/host'
     | '/sessions_/$sessionId/info'
@@ -2583,7 +2595,7 @@ export interface RootRouteChildren {
   SessionsSessionIdRoute: typeof SessionsSessionIdRouteWithChildren
   SessionsMapRoute: typeof SessionsMapRoute
   SessionsMineRoute: typeof SessionsMineRoute
-  SessionsNewRoute: typeof SessionsNewRoute
+  SessionsNewRoute: typeof SessionsNewRouteWithChildren
   TournamentIdRoute: typeof TournamentIdRoute
   TournamentsTournamentIdRoute: typeof TournamentsTournamentIdRouteWithChildren
   TournamentsNewRoute: typeof TournamentsNewRoute
@@ -3710,6 +3722,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sessions/new/pin': {
+      id: '/sessions/new/pin'
+      path: '/pin'
+      fullPath: '/sessions/new/pin'
+      preLoaderRoute: typeof SessionsNewPinRouteImport
+      parentRoute: typeof SessionsNewRoute
+    }
     '/sessions/$sessionId/qr': {
       id: '/sessions/$sessionId/qr'
       path: '/qr'
@@ -4433,6 +4452,18 @@ const SessionsSessionIdRouteChildren: SessionsSessionIdRouteChildren = {
 const SessionsSessionIdRouteWithChildren =
   SessionsSessionIdRoute._addFileChildren(SessionsSessionIdRouteChildren)
 
+interface SessionsNewRouteChildren {
+  SessionsNewPinRoute: typeof SessionsNewPinRoute
+}
+
+const SessionsNewRouteChildren: SessionsNewRouteChildren = {
+  SessionsNewPinRoute: SessionsNewPinRoute,
+}
+
+const SessionsNewRouteWithChildren = SessionsNewRoute._addFileChildren(
+  SessionsNewRouteChildren,
+)
+
 interface TournamentsTournamentIdRouteChildren {
   TournamentsTournamentIdMatchesMatchIdRoute: typeof TournamentsTournamentIdMatchesMatchIdRoute
 }
@@ -4502,7 +4533,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsSessionIdRoute: SessionsSessionIdRouteWithChildren,
   SessionsMapRoute: SessionsMapRoute,
   SessionsMineRoute: SessionsMineRoute,
-  SessionsNewRoute: SessionsNewRoute,
+  SessionsNewRoute: SessionsNewRouteWithChildren,
   TournamentIdRoute: TournamentIdRoute,
   TournamentsTournamentIdRoute: TournamentsTournamentIdRouteWithChildren,
   TournamentsNewRoute: TournamentsNewRoute,
