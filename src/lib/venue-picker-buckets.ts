@@ -28,7 +28,16 @@ export type BucketOptions = {
   geo?: boolean;
   /** Per-bucket cap. */
   limit?: number;
+  /**
+   * When true, curated buckets left empty by strict signal thresholds are
+   * back-filled from the top of `rankedAll` so the venue picker never opens
+   * empty in markets where signal rollups (favorites/sessions) haven't
+   * landed yet. Cascade exclusion is preserved — each venue still claims
+   * exactly one bucket.
+   */
+  ensureFilled?: boolean;
 };
+
 
 /**
  * Compute curated venue buckets from a ranked venue list.
