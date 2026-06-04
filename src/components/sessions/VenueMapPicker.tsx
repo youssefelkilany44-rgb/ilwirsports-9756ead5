@@ -17,9 +17,21 @@ type Suggestion = {
 export function VenueMapPicker({
   value,
   onChange,
+  className = "space-y-3",
+  mapClassName = "relative z-0 h-72 w-full overflow-hidden rounded-3xl border border-border",
+  hintClassName = "text-[11px] text-mist",
+  retryKey = 0,
+  onReady,
+  onInitError,
 }: {
   value: { lat: number | null; lng: number | null; address?: string | null };
   onChange: (v: { lat: number; lng: number; address?: string | null }) => void;
+  className?: string;
+  mapClassName?: string;
+  hintClassName?: string;
+  retryKey?: number;
+  onReady?: (map: LeafletNS.Map) => void;
+  onInitError?: (error: unknown) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletNS.Map | null>(null);
@@ -27,6 +39,10 @@ export function VenueMapPicker({
   const LRef = useRef<typeof LeafletNS | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const valueRef = useRef(value);
+  const onChangeRef = useRef(onChange);
+  const onReadyRef = useRef(onReady);
+  const onInitErrorRef = useRef(onInitError);
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -36,45 +52,89 @@ export function VenueMapPicker({
   const [highlight, setHighlight] = useState(0);
   const [userLoc, setUserLoc] = useState<{ lat: number; lng: number } | null>(null);
 
+  useEffect(() => {
+    valueRef.current = value;
+    onChangeRef.current = onChange;
+    onReadyRef.current = onReady;
+    onInitErrorRef.current = onInitError;
+  }, [value, onChange, onReady, onInitError]);
+
   // Map init
   useEffect(() => {
     if (typeof window === "undefined") return;
     let cancelled = false;
-    (async () => {
-      const [{ default: L }] = await Promise.all([
-        import("leaflet"),
-        import("leaflet/dist/leaflet.css"),
-      ]);
-      if (cancelled || !ref.current || mapRef.current) return;
-      LRef.current = L;
-      const start: [number, number] =
-        value.lat != null && value.lng != null ? [value.lat, value.lng] : [3.139, 101.6869];
-      const map = L.map(ref.current).setView(start, 12);
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "© OSM",
-        maxZoom: 19,
-      }).addTo(map);
-      mapRef.current = map;
-      if (value.lat != null && value.lng != null) {
-        markerRef.current = L.marker([value.lat, value.lng]).addTo(map);
+    const timers: number[] = [];
+    const schedule = (fn: () => void, delay: number) => {
+      const id = window.setTimeout(fn, delay);
+      timers.push(id);
+    };
+    const cleanupMap = () => {
+      try { mapRef.current?.remove(); } catch { /* already gone */ }
+      mapRef.current = null;
+      markerRef.current = null;
+    };
+    const init = async (attempt = 0) => {
+      const el = ref.current;
+      if (cancelled) return;
+      if (!el) {
+        if (attempt < 10) schedule(() => void init(attempt + 1), 50 + attempt * 30);
+        return;
       }
-      map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
-        const { lat, lng } = e.latlng;
-        track("venue_map_pin_drop", { lat, lng });
-        placeMarker(lat, lng);
-        onChange({ lat, lng, address: value.address });
-        reverseGeocode(lat, lng).then((addr) => {
-          if (addr) onChange({ lat, lng, address: addr });
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 16 || rect.height < 16) {
+        if (attempt < 14) schedule(() => void init(attempt + 1), 60 + attempt * 40);
+        else onInitErrorRef.current?.(new Error("Leaflet map container never received a usable size"));
+        return;
+      }
+      try {
+        const [{ default: L }] = await Promise.all([
+          import("leaflet"),
+          import("leaflet/dist/leaflet.css"),
+        ]);
+        if (cancelled || !ref.current) return;
+        LRef.current = L;
+        cleanupMap();
+        try { delete (el as unknown as { _leaflet_id?: number })._leaflet_id; } catch { /* stale Leaflet id */ }
+        const current = valueRef.current;
+        const start: [number, number] =
+          current.lat != null && current.lng != null ? [current.lat, current.lng] : [3.139, 101.6869];
+        const map = L.map(el, { preferCanvas: true }).setView(start, 12);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "© OSM",
+          maxZoom: 19,
+        }).addTo(map);
+        mapRef.current = map;
+        if (current.lat != null && current.lng != null) {
+          markerRef.current = L.marker([current.lat, current.lng]).addTo(map);
+        }
+        map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
+          const { lat, lng } = e.latlng;
+          track("venue_map_pin_drop", { lat, lng });
+          placeMarker(lat, lng);
+          onChangeRef.current({ lat, lng, address: valueRef.current.address });
+          reverseGeocode(lat, lng).then((addr) => {
+            if (addr) onChangeRef.current({ lat, lng, address: addr });
+          });
         });
-      });
-    })();
+        map.whenReady(() => {
+          schedule(() => { try { map.invalidateSize(false); } catch {} }, 0);
+          schedule(() => { try { map.invalidateSize(false); } catch {} }, 120);
+          schedule(() => onReadyRef.current?.(map), 180);
+        });
+      } catch (error) {
+        cleanupMap();
+        if (!cancelled && attempt < 4) schedule(() => void init(attempt + 1), 120 * (attempt + 1));
+        else if (!cancelled) onInitErrorRef.current?.(error);
+      }
+    };
+    schedule(() => void init(), 0);
     return () => {
       cancelled = true;
-      mapRef.current?.remove();
-      mapRef.current = null;
+      timers.forEach((id) => window.clearTimeout(id));
+      cleanupMap();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [retryKey]);
 
   // rAF-batched resize + body.modal-open driven Leaflet input lock so the
   // picker map is never panned/zoomed by trackpad gestures while a sheet
