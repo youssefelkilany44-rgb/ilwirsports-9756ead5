@@ -751,7 +751,11 @@ export function VenuePickerSheet({
 
           {/* Discovery category chips — global, work for every country */}
           {sportId && q.length === 0 && (
-            <div className="mt-3 -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div
+              role="group"
+              aria-label="Filter venues by category"
+              className="mt-3 -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
               {([
                 { id: "all", label: "All", icon: <Globe className="h-3 w-3" /> },
                 { id: "featured", label: "Featured", icon: <Star className="h-3 w-3 text-amber-300" /> },
@@ -764,11 +768,13 @@ export function VenuePickerSheet({
                 return (
                   <button
                     key={c.id}
+                    type="button"
                     data-testid={`venue-picker-cat-${c.id}`}
                     title={c.id === "trending" ? "Based on sessions hosted in the last 7 days" : undefined}
+                    aria-label={`Filter: ${c.label}${c.id === "trending" ? " (based on sessions in the last 7 days)" : ""}`}
                     onClick={() => setCategory(c.id, "chip")}
                     className={cn(
-                      "shrink-0 inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition",
+                      "shrink-0 inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60",
                       active
                         ? "border-emerald-core/60 bg-emerald-core/[0.14] text-emerald-glow"
                         : "border-white/10 bg-white/[0.03] text-muted-foreground hover:text-foreground hover:bg-white/[0.06]",
