@@ -756,7 +756,12 @@ export function VenuePickerSheet({
         )}
       >
         {/* Header — GPS-aware, premium */}
-        <div className="relative px-5 pt-5 pb-3 border-b border-white/5">
+        <div
+          className="relative px-5 pt-5 pb-3 border-b border-white/5"
+          data-testid="venue-picker-gps-header"
+          data-gps-state={geo ? "ready" : "missing"}
+        >
+
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-2xl bg-emerald-core/15 grid place-items-center relative">
               <MapPin className="h-5 w-5 text-emerald-core" />
