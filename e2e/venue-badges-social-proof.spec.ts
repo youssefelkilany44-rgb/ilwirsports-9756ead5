@@ -149,6 +149,8 @@ test.describe("Venue badges + social proof", () => {
       await page.goBack();
       await page.waitForLoadState("domcontentloaded");
     }
+  });
+
   test("VenueMeta empty-state placeholder renders when no signal exists", async ({ page }) => {
     await gotoOrSkip(page, "/sessions");
     const metas = page.getByTestId("venue-meta");
@@ -164,8 +166,6 @@ test.describe("Venue badges + social proof", () => {
         hasBadge || hasSocial || hasEmpty,
         `[venue-meta #${i}] rendered with no badge, social, or placeholder. Text="${txt}"`,
       ).toBeTruthy();
-      // The unified contract: an empty placeholder NEVER coexists with a real
-      // badge/social inside the same VenueMeta block.
       if (hasEmpty) {
         expect(
           hasBadge || hasSocial,
@@ -175,7 +175,6 @@ test.describe("Venue badges + social proof", () => {
     }
   });
 
-});
 
 
   test("social-proof empty contract: strip is absent when no signal is present", async ({
