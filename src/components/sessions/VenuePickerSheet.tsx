@@ -573,7 +573,8 @@ export function VenuePickerSheet({
         });
         toast.message("Couldn't auto-locate — drop a pin to confirm");
         setPinPrefillName(s.name);
-        setPinMode(true);
+        goToPinDrop(s.name);
+
       }
     } catch (e: any) {
       track("venues.geocode_cascade_error", {
