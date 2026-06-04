@@ -25,7 +25,7 @@ export async function attachVenueBadges<T extends { venue_id?: string | null; sp
     new Set(rows.map((r) => r.venue_id).filter(Boolean)),
   ) as string[];
 
-  if (!venueIds.length) return rows.map((r) => ({ ...r, venue_badge: null }));
+  if (!venueIds.length) return rows.map((r) => ({ ...r, venue_badge: null, venue_social: null }));
 
   let venuesData: any[] = [];
   let activityData: any[] = [];
