@@ -1334,10 +1334,14 @@ export function VenuePickerSheet({
 
             {/* Secondary actions tucked under a disclosure — keeps the
                 picker focused on suggestions rather than admin forms. */}
-            <details className="group rounded-2xl border border-white/5 bg-white/[0.02]">
-              <summary className="list-none cursor-pointer px-4 py-2.5 text-[11px] text-muted-foreground flex items-center justify-between hover:text-foreground transition">
+            <details className="group rounded-2xl border border-white/5 bg-white/[0.02]" data-testid="venue-picker-more-options">
+              <summary
+                className="list-none cursor-pointer px-4 py-2.5 text-[11px] text-muted-foreground flex items-center justify-between hover:text-foreground transition"
+                data-testid="venue-picker-more-options-summary"
+                aria-label="More venue options"
+              >
                 <span className="flex items-center gap-1.5">
-                  <Plus className="h-3 w-3" />
+                  <Plus className="h-3 w-3" aria-hidden="true" />
                   More options
                 </span>
                 <span className="text-[10px] opacity-60 group-open:hidden">Manual · Custom</span>
