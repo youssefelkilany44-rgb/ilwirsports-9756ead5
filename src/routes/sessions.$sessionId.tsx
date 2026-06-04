@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
+import { VenueSocialProof } from "@/components/sessions/VenueSocialProof";
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useEffect, useRef, useState } from "react";
