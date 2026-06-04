@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -156,9 +156,10 @@ export function VenuePickerSheet({
     });
   };
   const inputRef = useRef<HTMLInputElement>(null);
-  const navigate = useNavigate();
+  const router = useRouter();
   const [pinNavigating, setPinNavigating] = useState(false);
   const [pinNavError, setPinNavError] = useState<string | null>(null);
+  const [pinRetryName, setPinRetryName] = useState("");
 
   /** Hand off to the fullscreen Drop-Pin route; on confirm it returns via
    * sessionStorage and SportVenuePicker re-applies the venue. */
