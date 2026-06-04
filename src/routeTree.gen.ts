@@ -90,6 +90,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AdminXpAuditRouteImport } from './routes/admin.xp-audit'
 import { Route as AdminVenuesRouteImport } from './routes/admin.venues'
 import { Route as AdminVenueSignalsRouteImport } from './routes/admin.venue-signals'
+import { Route as AdminVenueCoverageRouteImport } from './routes/admin.venue-coverage'
 import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
@@ -622,6 +623,11 @@ const AdminVenuesRoute = AdminVenuesRouteImport.update({
 const AdminVenueSignalsRoute = AdminVenueSignalsRouteImport.update({
   id: '/venue-signals',
   path: '/venue-signals',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminVenueCoverageRoute = AdminVenueCoverageRouteImport.update({
+  id: '/venue-coverage',
+  path: '/venue-coverage',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSupportRoute = AdminSupportRouteImport.update({
@@ -1349,6 +1355,7 @@ export interface FileRoutesByFullPath {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
+  '/admin/venue-coverage': typeof AdminVenueCoverageRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
@@ -1549,6 +1556,7 @@ export interface FileRoutesByTo {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
+  '/admin/venue-coverage': typeof AdminVenueCoverageRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
@@ -1753,6 +1761,7 @@ export interface FileRoutesById {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
+  '/admin/venue-coverage': typeof AdminVenueCoverageRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
@@ -1959,6 +1968,7 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/store'
     | '/admin/support'
+    | '/admin/venue-coverage'
     | '/admin/venue-signals'
     | '/admin/venues'
     | '/admin/xp-audit'
@@ -2159,6 +2169,7 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/store'
     | '/admin/support'
+    | '/admin/venue-coverage'
     | '/admin/venue-signals'
     | '/admin/venues'
     | '/admin/xp-audit'
@@ -2362,6 +2373,7 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/store'
     | '/admin/support'
+    | '/admin/venue-coverage'
     | '/admin/venue-signals'
     | '/admin/venues'
     | '/admin/xp-audit'
@@ -3145,6 +3157,13 @@ declare module '@tanstack/react-router' {
       path: '/venue-signals'
       fullPath: '/admin/venue-signals'
       preLoaderRoute: typeof AdminVenueSignalsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/venue-coverage': {
+      id: '/admin/venue-coverage'
+      path: '/venue-coverage'
+      fullPath: '/admin/venue-coverage'
+      preLoaderRoute: typeof AdminVenueCoverageRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/support': {
@@ -4140,6 +4159,7 @@ interface AdminRouteChildren {
   AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminStoreRoute: typeof AdminStoreRouteWithChildren
   AdminSupportRoute: typeof AdminSupportRoute
+  AdminVenueCoverageRoute: typeof AdminVenueCoverageRoute
   AdminVenueSignalsRoute: typeof AdminVenueSignalsRoute
   AdminVenuesRoute: typeof AdminVenuesRoute
   AdminXpAuditRoute: typeof AdminXpAuditRoute
@@ -4189,6 +4209,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSponsorsRoute: AdminSponsorsRoute,
   AdminStoreRoute: AdminStoreRouteWithChildren,
   AdminSupportRoute: AdminSupportRoute,
+  AdminVenueCoverageRoute: AdminVenueCoverageRoute,
   AdminVenueSignalsRoute: AdminVenueSignalsRoute,
   AdminVenuesRoute: AdminVenuesRoute,
   AdminXpAuditRoute: AdminXpAuditRoute,
