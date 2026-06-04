@@ -1469,6 +1469,13 @@ export function VenuePickerSheet({
                 className="rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-[11px] text-amber-200"
               >
                 {pinNavError}
+                <button
+                  type="button"
+                  onClick={() => goToPinDrop(pinRetryName)}
+                  className="mt-2 block rounded-full border border-amber-300/30 px-3 py-1 text-[10px] font-semibold text-amber-100"
+                >
+                  Retry map
+                </button>
               </div>
             )}
 
