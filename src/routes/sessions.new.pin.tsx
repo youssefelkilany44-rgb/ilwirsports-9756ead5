@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, CheckCircle2, Loader2, MapPin, Navigation } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, MapPin, Navigation, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
 import { addHostVenueFn } from "@/lib/venues.functions";
@@ -58,6 +58,9 @@ function DropPinPage() {
     address: string | null;
   }>({ lat: null, lng: null, address: null });
   const [saving, setSaving] = useState(false);
+  const [mapRetryKey, setMapRetryKey] = useState(0);
+  const [mapFailed, setMapFailed] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
 
   useEffect(() => {
     const h = readHandoff();
@@ -65,6 +68,33 @@ function DropPinPage() {
     setName(h?.name ?? "");
     track("venues.pin_route_opened", { sport_id: h?.sportId ?? null });
   }, []);
+
+  useEffect(() => {
+    setMapReady(false);
+    setMapFailed(false);
+    const startedAt = Date.now();
+    const timer = window.setTimeout(() => {
+      if (!document.querySelector(".leaflet-container")) {
+        setMapFailed(true);
+        const message = "The map did not finish loading. Retry to open it again.";
+        toast.error(message);
+        track("venues.pin_route_map_failed", {
+          route: "/sessions/new/pin",
+          retry_key: mapRetryKey,
+          duration_ms: Date.now() - startedAt,
+          current_url: window.location.href,
+        });
+      }
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [mapRetryKey]);
+
+  function retryMap() {
+    setMapFailed(false);
+    setMapReady(false);
+    setMapRetryKey((k) => k + 1);
+    toast.message("Retrying map…");
+  }
 
   const distanceKm =
     userLat != null && userLng != null && pin.lat != null && pin.lng != null
@@ -174,12 +204,58 @@ function DropPinPage() {
 
       {/* Map */}
       <div className="flex-1 min-h-0 relative">
+        {!mapReady && !mapFailed && (
+          <div className="absolute inset-0 z-[5] grid place-items-center bg-background/80" data-testid="venue-pin-map-loading">
+            <div className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin text-emerald-core" aria-hidden="true" />
+              Loading map…
+            </div>
+          </div>
+        )}
         <VenueMapPicker
+          key={mapRetryKey}
+          retryKey={mapRetryKey}
+          className="relative h-full w-full overflow-hidden"
+          mapClassName="absolute inset-0 z-0 h-full w-full"
+          hintClassName="sr-only"
           value={{ lat: pin.lat, lng: pin.lng, address: pin.address }}
           onChange={(v) =>
             setPin({ lat: v.lat, lng: v.lng, address: v.address ?? null })
           }
+          onReady={() => {
+            setMapReady(true);
+            setMapFailed(false);
+          }}
+          onInitError={(error) => {
+            setMapFailed(true);
+            toast.error("The map did not finish loading. Retry to open it again.");
+            track("venues.pin_route_map_failed", {
+              route: "/sessions/new/pin",
+              retry_key: mapRetryKey,
+              current_url: window.location.href,
+              error_message: error instanceof Error ? error.message : String(error),
+              stack_trace: error instanceof Error ? error.stack ?? null : null,
+            });
+          }}
         />
+        {mapFailed && (
+          <div className="absolute inset-0 z-[10] grid place-items-center bg-background/90 px-6" role="alert" data-testid="venue-pin-map-fallback">
+            <div className="max-w-sm rounded-2xl border border-border bg-card p-5 text-center shadow-emerald-soft">
+              <MapPin className="mx-auto h-8 w-8 text-emerald-core" aria-hidden="true" />
+              <p className="mt-3 text-sm font-semibold text-foreground">Map did not load</p>
+              <p className="mt-1 text-xs text-muted-foreground">Retry the fullscreen map. Your session draft is still safe.</p>
+              <button
+                type="button"
+                onClick={retryMap}
+                className="mt-4 inline-flex items-center gap-2 rounded-full bg-emerald-core px-4 py-2 text-xs font-semibold text-black"
+                data-testid="venue-pin-map-retry"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Retry map
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Bottom sticky CTA */}

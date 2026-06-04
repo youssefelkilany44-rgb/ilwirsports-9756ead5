@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useNavigate, useRouter, Link } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate, useRouter, Link, Outlet } from "@tanstack/react-router";
 import { ALLOWED_SPORTS, SPORT_META, getSportMeta } from "@/lib/allowed-sports";
 import { useApp } from "@/lib/store";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -568,6 +568,7 @@ function NewSessionPage() {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+      <Outlet />
       {/* Ambient atmosphere */}
       <div
         className={cn(

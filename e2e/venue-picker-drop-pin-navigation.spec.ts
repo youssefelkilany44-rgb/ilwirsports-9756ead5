@@ -15,6 +15,24 @@ import {
   readEvents,
 } from "./_helpers/venue-picker-analytics";
 
+test.beforeEach(async ({ page }) => {
+  const lines: string[] = [];
+  (page as any).__dropPinConsoleLines = lines;
+  page.on("console", (msg) => lines.push(`[${msg.type()}] ${msg.text()}`));
+  page.on("pageerror", (error) => lines.push(`[pageerror] ${error.stack || error.message}`));
+  page.on("requestfailed", (request) => {
+    lines.push(`[requestfailed] ${request.method()} ${request.url()} :: ${request.failure()?.errorText ?? "unknown"}`);
+  });
+});
+
+test.afterEach(async ({ page }, testInfo) => {
+  const lines = ((page as any).__dropPinConsoleLines ?? []) as string[];
+  testInfo.attach("page-console.log", {
+    contentType: "text/plain",
+    body: Buffer.from(lines.join("\n") || "No page console logs captured."),
+  });
+});
+
 async function gotoOrSkip(page: Page, path: string) {
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
@@ -58,7 +76,7 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
     // + the Leaflet map container — not just a URL change.
     await expect(page.locator('[data-testid="venue-pin-back"]')).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('[data-testid="venue-pin-confirm"]')).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('.leaflet-container, [data-testid="venue-map"]').first()).toBeVisible({
+    await expect(page.locator(".leaflet-container").first()).toBeVisible({
       timeout: 10_000,
     });
   });
@@ -181,6 +199,9 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
         target_route: "/sessions/new/pin",
         error_name: expect.any(String),
         error_message: expect.any(String),
+        router_error_message: expect.any(String),
+        network_failures: expect.any(Array),
+        stack_trace: expect.anything(),
         has_prefill: expect.any(Boolean),
         // Extended diagnostic metadata used by alerting/dashboards.
         duration_ms: expect.any(Number),

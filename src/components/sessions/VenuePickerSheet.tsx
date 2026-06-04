@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -81,6 +81,68 @@ function buildOsmLink(lat: number, lng: number) {
   return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=18/${lat}/${lng}`;
 }
 
+function errorMessage(error: unknown) {
+  return (error as any)?.message ? String((error as any).message) : String(error ?? "unknown");
+}
+
+function errorStack(error: unknown) {
+  return (error as any)?.stack ? String((error as any).stack).slice(0, 4000) : null;
+}
+
+function ensureDropPinDiagnosticsRecorder() {
+  if (typeof window === "undefined") return;
+  const w = window as any;
+  if (w.__ilwirDropPinDiagnosticsInstalled) return;
+  w.__ilwirDropPinDiagnosticsInstalled = true;
+  w.__ilwirDropPinNetworkFailures = w.__ilwirDropPinNetworkFailures ?? [];
+  const push = (entry: Record<string, unknown>) => {
+    const arr = w.__ilwirDropPinNetworkFailures as Array<Record<string, unknown>>;
+    arr.push({ ...entry, at: Date.now(), current_url: window.location.href });
+    if (arr.length > 24) arr.splice(0, arr.length - 24);
+  };
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = async (...args) => {
+    try {
+      const response = await originalFetch(...args);
+      if (!response.ok) push({ type: "fetch", url: String(args[0]), status: response.status, status_text: response.statusText });
+      return response;
+    } catch (error) {
+      push({ type: "fetch", url: String(args[0]), error_message: errorMessage(error), stack_trace: errorStack(error) });
+      throw error;
+    }
+  };
+  window.addEventListener("error", (event) => {
+    const target = event.target as HTMLElement | null;
+    const url = target && (target as any).src ? String((target as any).src) : target && (target as any).href ? String((target as any).href) : null;
+    if (url) push({ type: "resource", url, tag: target?.tagName ?? null, error_message: event.message || "resource failed" });
+  }, true);
+}
+
+function collectDropPinNetworkFailures() {
+  if (typeof window === "undefined") return [];
+  const stored = Array.isArray((window as any).__ilwirDropPinNetworkFailures)
+    ? [...(window as any).__ilwirDropPinNetworkFailures]
+    : [];
+  const resourceFailures = (() => {
+    try {
+      return performance
+        .getEntriesByType("resource")
+        .map((entry) => entry as PerformanceResourceTiming & { responseStatus?: number })
+        .filter((entry) => typeof entry.responseStatus === "number" && entry.responseStatus >= 400)
+        .slice(-12)
+        .map((entry) => ({
+          type: entry.initiatorType || "resource",
+          url: entry.name,
+          status: entry.responseStatus,
+          duration_ms: Math.round(entry.duration),
+        }));
+    } catch {
+      return [];
+    }
+  })();
+  return [...stored, ...resourceFailures].slice(-20);
+}
+
 /** Server already pre-computes distance — alias for readability. */
 type WebVenueResultWithDistance = WebVenueResult;
 
@@ -156,18 +218,29 @@ export function VenuePickerSheet({
     });
   };
   const inputRef = useRef<HTMLInputElement>(null);
-  const navigate = useNavigate();
+  const router = useRouter();
   const [pinNavigating, setPinNavigating] = useState(false);
   const [pinNavError, setPinNavError] = useState<string | null>(null);
+  const [pinRetryName, setPinRetryName] = useState("");
+  const pinWatchdogRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
+    };
+  }, []);
 
   /** Hand off to the fullscreen Drop-Pin route; on confirm it returns via
    * sessionStorage and SportVenuePicker re-applies the venue. */
-  function goToPinDrop(prefillName: string) {
+  async function goToPinDrop(prefillName: string) {
     if (pinNavigating) return; // prevent duplicate clicks
+    ensureDropPinDiagnosticsRecorder();
     const TARGET = "/sessions/new/pin";
     const clickedAt = Date.now();
     const startedAtUrl = typeof window !== "undefined" ? window.location.href : "";
     const sheetWasOpen = open;
+    const stackTrace = new Error("Drop-pin navigation click stack").stack ?? null;
+    setPinRetryName(prefillName);
 
     try {
       sessionStorage.setItem(
@@ -184,16 +257,17 @@ export function VenuePickerSheet({
     setPinNavigating(true);
     setPinNavError(null);
 
-    let reported = false;
-    const reportFailure = (err: unknown) => {
-      if (reported) return;
-      reported = true;
+    const reportFailure = (err: unknown, phase: string) => {
       const name = (err as any)?.name ?? "NavigationError";
-      const message = (err as any)?.message ?? String(err ?? "unknown");
+      const message = errorMessage(err);
       track("venues.drop_pin_navigation_failed", {
         target_route: TARGET,
+        phase,
         error_name: name,
         error_message: message,
+        router_error_message: message,
+        stack_trace: errorStack(err) ?? stackTrace,
+        network_failures: collectDropPinNetworkFailures(),
         sport_id: sportId ?? null,
         has_prefill: !!prefillName,
         // Extended diagnostic metadata for alerting/dashboards:
@@ -206,26 +280,25 @@ export function VenuePickerSheet({
       setPinNavError("Map is taking longer than expected — opening the fullscreen map now.");
     };
 
-    // Hard navigation is the contract. The Drop-Pin route is fullscreen, so
-    // SPA preservation buys nothing and a stale router/chunk could leave the
-    // user stuck on "Opening map…". Close the sheet first so portal/focus
-    // teardown doesn't cancel the navigation, then assign on the next tick.
-    onOpenChange(false);
-    window.setTimeout(() => {
-      try {
-        window.location.assign(TARGET);
-      } catch (err) {
-        reportFailure(err);
-        try { window.location.href = TARGET; } catch {}
-      }
-    }, 0);
-    // Last-resort watchdog: if assign was intercepted by something, force it.
-    window.setTimeout(() => {
+    if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
+    pinWatchdogRef.current = window.setTimeout(() => {
       if (window.location.pathname !== TARGET) {
-        reportFailure(new Error("Navigation did not occur"));
-        try { window.location.href = TARGET; } catch {}
+        reportFailure(new Error("Router navigation timed out"), "watchdog_timeout");
+        setPinNavigating(false);
+        try { window.location.assign(TARGET); } catch {}
       }
-    }, 800);
+    }, 1800);
+
+    try {
+      await router.navigate({ to: TARGET });
+      if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
+      onOpenChange(false);
+      setPinNavigating(false);
+    } catch (err) {
+      if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
+      reportFailure(err, "router_navigate");
+      setPinNavigating(false);
+    }
   }
 
 
@@ -1396,6 +1469,13 @@ export function VenuePickerSheet({
                 className="rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-[11px] text-amber-200"
               >
                 {pinNavError}
+                <button
+                  type="button"
+                  onClick={() => goToPinDrop(pinRetryName)}
+                  className="mt-2 block rounded-full border border-amber-300/30 px-3 py-1 text-[10px] font-semibold text-amber-100"
+                >
+                  Retry map
+                </button>
               </div>
             )}
 
