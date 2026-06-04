@@ -759,21 +759,26 @@ export function VenuePickerSheet({
             </button>
           </div>
 
-          <label className="mt-4 flex items-center gap-2 rounded-2xl border border-white/10 bg-black/40 px-3 h-11 focus-within:border-emerald-core/60 focus-within:shadow-[0_0_0_3px_rgba(16,185,129,0.18)] transition">
-            <Search className="h-4 w-4 text-muted-foreground shrink-0" />
-            <input
-              ref={inputRef}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search any venue, city, or area"
-              className="bg-transparent outline-none text-sm flex-1 text-foreground placeholder:text-muted-foreground"
-            />
-            {q && (
-              <button onClick={() => setQ("")} aria-label="Clear" className="text-muted-foreground">
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </label>
+          {/* Search is only meaningful on the All tab — recommendation feeds
+              (Featured/Trending/Popular/Community/Host) are curated and must
+              not be driven by user query state. */}
+          {category === "all" && (
+            <label className="mt-4 flex items-center gap-2 rounded-2xl border border-white/10 bg-black/40 px-3 h-11 focus-within:border-emerald-core/60 focus-within:shadow-[0_0_0_3px_rgba(16,185,129,0.18)] transition">
+              <Search className="h-4 w-4 text-muted-foreground shrink-0" />
+              <input
+                ref={inputRef}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search any venue, city, or area"
+                className="bg-transparent outline-none text-sm flex-1 text-foreground placeholder:text-muted-foreground"
+              />
+              {q && (
+                <button onClick={() => setQ("")} aria-label="Clear" className="text-muted-foreground">
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </label>
+          )}
 
           {/* Scope badge — shows which cascade level the results came from */}
           {(() => {
@@ -1181,6 +1186,10 @@ export function VenuePickerSheet({
             </div>
           )}
 
+          {/* Search-only affordances (AI fuzzy, custom location, drop pin,
+              manual entry) are exclusive to the All tab. Recommendation
+              feeds must never collapse into manual-venue mode. */}
+          {category === "all" && (<>
           {/* AI fuzzy fallback — only when geocoders + DB returned nothing */}
           {sportId && shouldAskAi && (aiLoading || aiSuggestions.length > 0) && (
             <div className="mt-4">
@@ -1319,6 +1328,7 @@ export function VenuePickerSheet({
               />
             )}
           </div>
+          </>)}
         </div>
       </SheetContent>
     </Sheet>
