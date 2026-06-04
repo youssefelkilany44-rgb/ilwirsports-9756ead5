@@ -5,6 +5,9 @@ import { cn } from "@/lib/utils";
 import { useRegionContext } from "@/lib/region-context";
 import { useGeoStore } from "@/lib/geo";
 import { VenuePickerSheet, type SelectedVenue } from "./VenuePickerSheet";
+import { VenueBadgeChip } from "./VenueBadgeChip";
+import { VenueSocialProof, type VenueSocial } from "./VenueSocialProof";
+import { classifyVenueBadge, formatDistance, formatDriveTime, type VenueBadgeKind } from "@/lib/venues-utils";
 
 export type SportVenuePickerValue = {
   venue_id: string | null;
