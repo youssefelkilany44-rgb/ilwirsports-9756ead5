@@ -1480,7 +1480,7 @@ function RecentRow({
 
 function Skeletons() {
   return (
-    <div className="mt-4 space-y-1.5 px-1">
+    <div className="mt-4 space-y-1.5 px-1" data-testid="venue-picker-skeletons" aria-busy="true" aria-label="Loading venues">
       {Array.from({ length: 6 }).map((_, i) => (
         <div
           key={i}
