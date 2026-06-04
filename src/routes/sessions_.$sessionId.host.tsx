@@ -205,6 +205,10 @@ function HostDashboard() {
         </Link>
       </header>
 
+      <HostVenueStrip sessionId={sessionId} />
+
+
+
       <div className="flex gap-1 overflow-x-auto px-5 pt-3">
         {(
           [
