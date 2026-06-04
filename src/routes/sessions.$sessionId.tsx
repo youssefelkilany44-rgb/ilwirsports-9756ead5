@@ -773,6 +773,11 @@ function SessionDetailPageInner() {
                 />
               </span>
             </Row>
+            {(s as any).venue_social ? (
+              <div className="pl-6">
+                <VenueSocialProof social={(s as any).venue_social} size="md" />
+              </div>
+            ) : null}
             <Row icon={<Users className="h-4 w-4 text-emerald-core" />}>
               {joinedCount} / {s.capacity} joined
             </Row>
