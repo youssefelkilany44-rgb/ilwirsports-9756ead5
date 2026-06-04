@@ -132,6 +132,7 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/venues", label: "Venues", icon: Building2 },
       { to: "/admin/venue-signals", label: "Venue Signals", icon: Building2 },
       { to: "/admin/venue-coverage", label: "Venue Coverage", icon: Building2 },
+      { to: "/admin/venue-coverage-reports", label: "Coverage Reports", icon: BarChart3 },
       { to: "/admin/featured", label: "Featured", icon: Star },
       { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
       { to: "/admin/mvp", label: "MVP Audit", icon: Star },
