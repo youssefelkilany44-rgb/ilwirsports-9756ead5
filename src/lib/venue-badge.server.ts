@@ -55,7 +55,7 @@ export async function attachVenueBadges<T extends { venue_id?: string | null; sp
     }
   } catch (err) {
     console.warn("[attachVenueBadges] unexpected error, degrading:", err);
-    return rows.map((r) => ({ ...r, venue_badge: null, venue_badge_fallback: true }));
+    return rows.map((r) => ({ ...r, venue_badge: null, venue_social: null, venue_badge_fallback: true }));
   }
 
   const meta: Record<string, { popularity_score: number; source: "seed" | "host"; featured: boolean; verified: boolean }> = {};
