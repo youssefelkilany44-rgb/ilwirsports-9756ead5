@@ -1153,4 +1153,147 @@ export const listVenueSignalsAlertsFn = createServerFn({ method: "POST" })
   });
 
 
+/* ───── Admin: global venue coverage audit ─────
+ *
+ * Returns ecosystem → country → state → city venue counts AND the explicit
+ * empty-state lists (countries-with-zero, cities-with-zero) for the selected
+ * target market. The target market = union of country_sports rows ∪
+ * countries that already have at least one venue, so the audit always
+ * tells the seeding team where the holes are.
+ */
+
+const CoverageInput = z.object({
+  country: z.string().regex(/^[A-Z]{2}$/i).nullish(),
+  ecosystem: z.string().max(64).nullish(),
+  sportSlug: z.string().max(64).nullish(),
+});
+
+export type VenueCoverageCity = {
+  ecosystem: string | null;
+  country: string;
+  state: string | null;
+  city: string | null;
+  venue_count: number;
+};
+
+export type VenueCoverageReport = {
+  generated_at: string;
+  filters: { country: string | null; ecosystem: string | null; sportSlug: string | null };
+  totals: {
+    venues: number;
+    cities_covered: number;
+    countries_covered: number;
+    countries_in_target_market: number;
+    countries_with_zero_coverage: number;
+    cities_with_zero_coverage: number;
+  };
+  rows: VenueCoverageCity[];
+  empty_countries: Array<{ country: string; name: string | null; ecosystem: string | null }>;
+  empty_cities: Array<{ country: string; city: string; ecosystem: string | null }>;
+};
+
+export const getVenueCoverageAuditFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => CoverageInput.parse(d ?? {}))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }): Promise<VenueCoverageReport> => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    const country = data.country ? data.country.toLowerCase() : null;
+    const ecosystem = data.ecosystem ?? null;
+
+    let q = supabase
+      .from("venues")
+      .select("id,ecosystem,country,state,city")
+      .eq("is_active", true)
+      .limit(10_000);
+    if (country) q = q.eq("country", country);
+    if (ecosystem) q = q.eq("ecosystem", ecosystem);
+
+    if (data.sportSlug) {
+      const { data: sportRow } = await supabase
+        .from("sports").select("id").eq("slug", data.sportSlug).maybeSingle();
+      const sportId = (sportRow as any)?.id;
+      if (sportId) {
+        const { data: vs } = await supabase
+          .from("venue_sports").select("venue_id").eq("sport_id", sportId).limit(10_000);
+        const ids = (vs ?? []).map((r: any) => r.venue_id);
+        if (!ids.length) {
+          q = supabase.from("venues").select("id,ecosystem,country,state,city")
+            .eq("id", "00000000-0000-0000-0000-000000000000");
+        } else {
+          q = q.in("id", ids);
+        }
+      }
+    }
+
+    const { data: venueRows, error } = await q;
+    if (error) {
+      console.error("[getVenueCoverageAuditFn] venues", error);
+      throw new Error("Could not load venues for coverage audit");
+    }
+
+    const cityBucket = new Map<string, VenueCoverageCity>();
+    for (const v of (venueRows ?? []) as any[]) {
+      const eco = (v.ecosystem ?? null) as string | null;
+      const c = (v.country ?? "").toString().toLowerCase() || "unknown";
+      const st = (v.state ?? null) as string | null;
+      const city = (v.city ?? null) as string | null;
+      const key = `${eco ?? ""}|${c}|${st ?? ""}|${city ?? ""}`;
+      const cur = cityBucket.get(key);
+      if (cur) cur.venue_count += 1;
+      else cityBucket.set(key, { ecosystem: eco, country: c, state: st, city, venue_count: 1 });
+    }
+    const rows = [...cityBucket.values()].sort((a, b) => {
+      if (a.country !== b.country) return a.country.localeCompare(b.country);
+      return b.venue_count - a.venue_count;
+    });
+
+    const coveredCountries = new Set(rows.map((r) => r.country));
+    const coveredCities = new Set(
+      rows.filter((r) => r.city).map((r) => `${r.country}|${(r.city as string).toLowerCase()}`),
+    );
+
+    const { data: targets } = await supabase
+      .from("country_sports").select("country,name,default_city").limit(500);
+
+    const targetCountries = new Map<string, { name: string | null }>();
+    for (const r of (targets ?? []) as any[]) {
+      const code = String(r.country ?? "").toLowerCase();
+      if (code) targetCountries.set(code, { name: r.name ?? null });
+    }
+    for (const c of coveredCountries) {
+      if (!targetCountries.has(c)) targetCountries.set(c, { name: null });
+    }
+    if (country && !targetCountries.has(country)) targetCountries.set(country, { name: null });
+
+    const empty_countries = [...targetCountries.entries()]
+      .filter(([code]) => !coveredCountries.has(code))
+      .map(([code, meta]) => ({ country: code, name: meta.name, ecosystem: null }));
+
+    const empty_cities: Array<{ country: string; city: string; ecosystem: string | null }> = [];
+    for (const r of (targets ?? []) as any[]) {
+      const code = String(r.country ?? "").toLowerCase();
+      const city = (r.default_city ?? "").toString().trim();
+      if (!code || !city) continue;
+      const k = `${code}|${city.toLowerCase()}`;
+      if (!coveredCities.has(k)) empty_cities.push({ country: code, city, ecosystem: null });
+    }
+
+    return {
+      generated_at: new Date().toISOString(),
+      filters: { country, ecosystem, sportSlug: data.sportSlug ?? null },
+      totals: {
+        venues: (venueRows ?? []).length,
+        cities_covered: coveredCities.size,
+        countries_covered: coveredCountries.size,
+        countries_in_target_market: targetCountries.size,
+        countries_with_zero_coverage: empty_countries.length,
+        cities_with_zero_coverage: empty_cities.length,
+      },
+      rows,
+      empty_countries,
+      empty_cities,
+    };
+  });
 
