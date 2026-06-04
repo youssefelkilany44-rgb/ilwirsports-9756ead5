@@ -1,17 +1,18 @@
 name: E2E — Venue picker visual regression
 
 # Locks in the "no embedded map" invariant for the Venue Picker via
-# Playwright visual snapshots. Any pixel-level regression where an
-# embedded Leaflet/Canvas map sneaks back into the picker sheet (or the
-# More-options disclosure remounts a map) fails the build immediately.
+# Playwright visual snapshots. Pixel-diff thresholds are configurable
+# via repo/environment variables:
 #
-# Baselines live next to the spec under:
+#   VENUE_PICKER_MAX_DIFF_RATIO  per-test soft tolerance (default 0.02)
+#   VENUE_PICKER_FAIL_THRESHOLD  job hard-fail threshold (default 0.05)
+#
+# Failures post a summary to the GitHub Actions step summary, a sticky
+# PR comment, and (optionally) Slack via SLACK_VISUAL_REGRESSION_WEBHOOK.
+#
+# Baselines live next to the spec under
 #   e2e/venue-picker-premium-redesign-extended.spec.ts-snapshots/
-#
-# To refresh baselines after an INTENTIONAL UI change, run locally:
-#   bunx playwright test e2e/venue-picker-premium-redesign-extended.spec.ts \
-#     --update-snapshots --project=chromium
-# and commit the updated PNGs.
+# Refresh them via the companion workflow "Venue picker baselines".
 
 on:
   push:
@@ -25,6 +26,7 @@ on:
       - "src/components/sessions/SportVenuePicker.tsx"
       - "src/components/sessions/VenueMapPicker.tsx"
       - "src/routes/sessions.new.pin.tsx"
+      - "scripts/venue-picker-visual-summary.mjs"
       - ".github/workflows/venue-picker-visual-regression.yml"
   pull_request:
     paths:
@@ -36,16 +38,25 @@ on:
       - "src/components/sessions/SportVenuePicker.tsx"
       - "src/components/sessions/VenueMapPicker.tsx"
       - "src/routes/sessions.new.pin.tsx"
+      - "scripts/venue-picker-visual-summary.mjs"
+      - ".github/workflows/venue-picker-visual-regression.yml"
   workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
 
 jobs:
   visual:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       PLAYWRIGHT_BASE_URL: ${{ secrets.STAGING_URL || 'https://project--30f83fcd-12f5-4c50-9ee3-df47d5332543-dev.lovable.app' }}
       E2E_HOST_EMAIL: ${{ secrets.E2E_HOST_EMAIL }}
       E2E_HOST_PASSWORD: ${{ secrets.E2E_HOST_PASSWORD }}
+      VENUE_PICKER_MAX_DIFF_RATIO: ${{ vars.VENUE_PICKER_MAX_DIFF_RATIO || '0.02' }}
+      VENUE_PICKER_FAIL_THRESHOLD: ${{ vars.VENUE_PICKER_FAIL_THRESHOLD || '0.05' }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -53,14 +64,52 @@ jobs:
       - run: bunx playwright install --with-deps chromium
 
       - name: Run venue-picker visual regression suite
+        id: pw
         run: |
           bunx playwright test \
             e2e/venue-picker-premium-redesign-extended.spec.ts \
             e2e/venue-picker-premium-redesign.spec.ts \
             --project=chromium \
-            --reporter=github
+            --reporter=list,json,github
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
 
-      - name: Upload Playwright report (including snapshot diffs)
+      - name: Summarize visual-regression results
+        id: summary
+        if: always()
+        run: node scripts/venue-picker-visual-summary.mjs
+
+      - name: Comment summary on PR
+        if: always() && github.event_name == 'pull_request'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: venue-picker-visual
+          message: |
+            <!-- venue-picker-visual -->
+            **Venue Picker visual regression** — `${{ steps.pw.outcome }}`
+
+            - Failed tests: `${{ steps.summary.outputs.failed }}`
+            - Snapshot/pixel failures: `${{ steps.summary.outputs.snapshot_failed }}`
+            - Worst diff ratio: `${{ steps.summary.outputs.worst_ratio }}`
+            - Per-test tolerance: `${{ env.VENUE_PICKER_MAX_DIFF_RATIO }}` · Hard fail threshold: `${{ env.VENUE_PICKER_FAIL_THRESHOLD }}`
+            - Exceeded threshold: `${{ steps.summary.outputs.exceeded_threshold }}`
+
+            [Open Playwright run](${{ steps.summary.outputs.run_url }}) · download `playwright-report-venue-picker-visual` and `venue-picker-snapshot-diffs` from the run artifacts.
+
+            To approve intentional UI changes, run the **Venue picker baselines** workflow on this branch to regenerate snapshots.
+
+      - name: Notify Slack on failure
+        if: failure() && env.SLACK_WEBHOOK != ''
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_VISUAL_REGRESSION_WEBHOOK }}
+        run: |
+          curl -sS -X POST -H 'Content-Type: application/json' \
+            --data "$(jq -n \
+              --arg text "*Venue Picker visual regression failed* on \`${{ github.ref_name }}\`\n• Failed: ${{ steps.summary.outputs.failed }} · Snapshot: ${{ steps.summary.outputs.snapshot_failed }} · Worst ratio: ${{ steps.summary.outputs.worst_ratio }}\n• Threshold exceeded: ${{ steps.summary.outputs.exceeded_threshold }}\n• <${{ steps.summary.outputs.run_url }}|Open Playwright run>" \
+              '{text: $text}')" \
+            "$SLACK_WEBHOOK"
+
+      - name: Upload Playwright HTML report
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -68,7 +117,7 @@ jobs:
           path: playwright-report/
           retention-days: 14
 
-      - name: Upload snapshot diffs (test-results)
+      - name: Upload snapshot diffs
         if: failure()
         uses: actions/upload-artifact@v4
         with:

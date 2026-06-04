@@ -151,7 +151,9 @@ test.describe("Venue picker — visual regression (no embedded map)", () => {
     // Visual baseline — generated on first run, asserted thereafter.
     // Mask volatile regions (skeletons, GPS distance text).
     await expect(sheet).toHaveScreenshot("venue-picker-more-options-expanded.png", {
-      maxDiffPixelRatio: 0.02,
+      // Per-test tolerance is configurable via env so CI can tighten or
+      // relax it without editing the spec. Default 0.02 matches local dev.
+      maxDiffPixelRatio: Number(process.env.VENUE_PICKER_MAX_DIFF_RATIO ?? 0.02),
       animations: "disabled",
       mask: [
         sheet.locator('[data-testid="venue-picker-skeletons"]'),
