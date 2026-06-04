@@ -2,9 +2,10 @@ import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { MapPin, Users, Clock, Flame } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
-import { VenueSocialProof, type VenueSocial } from "@/components/sessions/VenueSocialProof";
+import { VenueMeta } from "@/components/sessions/VenueMeta";
+import type { VenueSocial } from "@/components/sessions/VenueSocialProof";
 import type { VenueBadgeKind } from "@/lib/venues-utils";
+
 
 type Session = {
   id: string;
@@ -69,21 +70,31 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
           <span className="flex min-w-0 items-center gap-1.5">
             <MapPin className="h-3 w-3 shrink-0 text-emerald-core" />
             <span className="truncate">{s.venue.split(",")[0]}</span>
-            {s.venue_badge ? (
-              <VenueBadgeChip
-                kind={s.venue_badge}
-                className="ml-1 shrink-0"
-                sessionId={s.id}
-                venueId={s.venue_id}
-                bucket="session-card"
-              />
-            ) : null}
+            <VenueMeta
+              venue_badge={s.venue_badge}
+              venue_social={undefined}
+              sessionId={s.id}
+              venueId={s.venue_id}
+              bucket="session-card"
+              showSocial={false}
+              fallback="none"
+              className="ml-1 shrink-0"
+            />
           </span>
           <span className="flex items-center gap-1.5"><Clock className="h-3 w-3 text-emerald-core" />{s.starts}</span>
           <span className="flex items-center gap-1.5"><Users className="h-3 w-3 text-emerald-core" />{s.spots.taken}/{s.spots.total} joined</span>
           <span className="flex items-center gap-1.5"><Flame className="h-3 w-3 text-gold" />{s.skill}</span>
         </div>
-        {s.venue_social ? <VenueSocialProof social={s.venue_social} /> : null}
+        <VenueMeta
+          venue_badge={undefined}
+          venue_social={s.venue_social}
+          sessionId={s.id}
+          venueId={s.venue_id}
+          bucket="session-card"
+          showBadge={false}
+          fallback="placeholder"
+        />
+
 
         <div className="space-y-1">
           <div className="h-1 overflow-hidden rounded-full bg-muted">

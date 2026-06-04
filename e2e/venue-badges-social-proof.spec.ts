@@ -151,6 +151,32 @@ test.describe("Venue badges + social proof", () => {
     }
   });
 
+  test("VenueMeta empty-state placeholder renders when no signal exists", async ({ page }) => {
+    await gotoOrSkip(page, "/sessions");
+    const metas = page.getByTestId("venue-meta");
+    const count = await metas.count();
+    if (count === 0) test.skip(true, "No venue-meta nodes on screen.");
+    for (let i = 0; i < count; i++) {
+      const meta = metas.nth(i);
+      const hasBadge = (await meta.locator('[aria-label^="Venue badge: "]').count()) > 0;
+      const hasSocial = (await meta.locator('[aria-label="Venue social proof"]').count()) > 0;
+      const hasEmpty = (await meta.locator('[data-testid="venue-meta-empty"]').count()) > 0;
+      const txt = (await meta.innerText()).trim();
+      expect(
+        hasBadge || hasSocial || hasEmpty,
+        `[venue-meta #${i}] rendered with no badge, social, or placeholder. Text="${txt}"`,
+      ).toBeTruthy();
+      if (hasEmpty) {
+        expect(
+          hasBadge || hasSocial,
+          `[venue-meta #${i}] empty placeholder leaked alongside a real signal`,
+        ).toBeFalsy();
+      }
+    }
+  });
+
+
+
   test("social-proof empty contract: strip is absent when no signal is present", async ({
     page,
   }) => {
