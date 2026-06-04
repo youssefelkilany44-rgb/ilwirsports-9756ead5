@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { classifyVenueBadge } from "@/lib/venues-utils";
+import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
