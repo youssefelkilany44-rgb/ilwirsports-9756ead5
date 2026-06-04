@@ -256,6 +256,7 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
   test("route chunk/network failure recovers loading state and reports diagnostics", async ({ page }) => {
     await installAnalyticsCollector(page);
     await gotoOrSkip(page, "/sessions/new");
+    await page.route("**/assets/sessions-new-pin-route-chunk.js**", (route) => route.abort("failed"));
     await page.evaluate(() => {
       (window as any).__ILWIR_FORCE_DROP_PIN_ROUTE_CHUNK_FAILURES = 1;
       (window as any).__ILWIR_TEST_DISABLE_DROP_PIN_HARD_NAV = true;
@@ -288,6 +289,7 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
         sheet_was_open: expect.any(Boolean),
       }),
     );
+    expect(fail.props.network_failures.length).toBeGreaterThan(0);
 
     await page.evaluate(() => {
       (window as any).__ILWIR_TEST_DISABLE_DROP_PIN_HARD_NAV = false;
