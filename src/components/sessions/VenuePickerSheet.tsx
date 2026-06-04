@@ -122,7 +122,29 @@ export function VenuePickerSheet({
   const [showManual, setShowManual] = useState(false);
   const [pinMode, setPinMode] = useState(false);
   type DiscoveryCategory = "all" | "featured" | "trending" | "popular" | "community" | "host";
-  const [category, setCategory] = useState<DiscoveryCategory>("all");
+  const CATEGORY_STORAGE_KEY = "ilwir:venue-picker:category";
+  const [category, setCategoryRaw] = useState<DiscoveryCategory>(() => {
+    if (typeof window === "undefined") return "all";
+    try {
+      const saved = window.localStorage.getItem(CATEGORY_STORAGE_KEY);
+      if (saved && ["all", "featured", "trending", "popular", "community", "host"].includes(saved)) {
+        return saved as DiscoveryCategory;
+      }
+    } catch {}
+    return "all";
+  });
+  const setCategory = (next: DiscoveryCategory, source: "chip" | "empty_fallback" = "chip") => {
+    setCategoryRaw((prev) => {
+      if (prev !== next) {
+        try { window.localStorage.setItem(CATEGORY_STORAGE_KEY, next); } catch {}
+        track("venue_picker_category_change", { from: prev, to: next, source, sport_id: sportId ?? null });
+        if (source === "empty_fallback") {
+          track("venue_picker_show_all_from_empty", { from: prev, sport_id: sportId ?? null });
+        }
+      }
+      return next;
+    });
+  };
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
