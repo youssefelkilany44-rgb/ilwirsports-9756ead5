@@ -241,7 +241,7 @@ export function VenuePickerSheet({
       toast.error(err?.message || "Couldn't update favourite");
     }
   }
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["venues", sportId, debouncedQ, geo?.lat ?? null, geo?.lng ?? null, country ?? null, city ?? null],
     queryFn: () =>
       search({
@@ -257,7 +257,22 @@ export function VenuePickerSheet({
       }),
     enabled: open,
     staleTime: 30 * 1000,
+    retry: 0,
   });
+  // Emit one error analytics event per (sport × query × category) transition
+  // so dashboards can attribute Retry funnel drop-off cleanly.
+  const lastErrorKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!error) { lastErrorKeyRef.current = null; return; }
+    const k = `${sportId ?? "_"}|${debouncedQ}|${category}`;
+    if (lastErrorKeyRef.current === k) return;
+    lastErrorKeyRef.current = k;
+    track("venue_picker_bucket_error", {
+      category,
+      sport_id: sportId ?? null,
+      message: (error as Error)?.message ?? "unknown",
+    });
+  }, [error, sportId, debouncedQ, category]);
 
   const rawVenues: VenueRow[] = data?.venues ?? [];
 
