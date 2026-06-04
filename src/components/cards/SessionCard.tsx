@@ -18,6 +18,9 @@ type Session = {
   skill: string;
   live?: boolean;
   image: string;
+  venue_badge?: VenueBadgeKind;
+  venue_social?: VenueSocial;
+  venue_id?: string;
 };
 
 function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean }) {
