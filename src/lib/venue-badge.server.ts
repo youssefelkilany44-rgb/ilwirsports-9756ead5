@@ -72,22 +72,29 @@ export async function attachVenueBadges<T extends { venue_id?: string | null; sp
 
   return rows.map((r) => {
     let venue_badge: VenueBadgeKind = null;
+    let venue_social: VenueSocialProof = null;
     if (r.venue_id && meta[r.venue_id]) {
       const m = meta[r.venue_id];
       const a = activity[r.venue_id] ?? {};
+      const session_count = Number(a.session_count ?? 0);
+      const favorite_count = Number(a.favorite_count ?? 0);
+      const recent_session_count = Number(a.recent_session_count ?? 0);
       venue_badge = classifyVenueBadge({
         popularity_score: m.popularity_score,
         source: m.source,
         featured: m.featured,
         verified: m.verified,
-        session_count: Number(a.session_count ?? 0),
+        session_count,
         booking_count: Number(a.booking_count ?? 0),
         attendance_count: Number(a.attendance_count ?? 0),
-        favorite_count: Number(a.favorite_count ?? 0),
-        recent_session_count: Number(a.recent_session_count ?? 0),
+        favorite_count,
+        recent_session_count,
         repeat_host_count: Number(a.repeat_host_count ?? 0),
       });
+      if (session_count > 0 || favorite_count > 0 || recent_session_count > 0) {
+        venue_social = { session_count, favorite_count, recent_session_count };
+      }
     }
-    return { ...r, venue_badge, ...(fallback ? { venue_badge_fallback: true } : {}) };
+    return { ...r, venue_badge, venue_social, ...(fallback ? { venue_badge_fallback: true } : {}) };
   });
 }
