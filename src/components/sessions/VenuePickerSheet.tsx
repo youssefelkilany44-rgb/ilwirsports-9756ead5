@@ -364,21 +364,31 @@ export function VenuePickerSheet({
     () => new Set(communityFavorites.map((v) => v.id)),
     [communityFavorites],
   );
+  // Featured: editorial picks (featured flag) or high popularity_score.
+  // Sort: featured flag first, then popularity_score desc.
   const featured = useMemo(
     () =>
       rankedAll
         .filter(
           (v) =>
-            (venueActivityScore(v) >= 4 || v.popularity_score >= 80) &&
+            (v.featured === true || (v.popularity_score ?? 0) >= 80) &&
             !excludedIds.has(v.id) &&
             !nearbyIds.has(v.id) &&
             !trendingIds.has(v.id) &&
             !communityFavoriteIds.has(v.id),
         )
+        .sort((a, b) => {
+          const fa = a.featured === true ? 1 : 0;
+          const fb = b.featured === true ? 1 : 0;
+          if (fa !== fb) return fb - fa;
+          return (b.popularity_score ?? 0) - (a.popularity_score ?? 0);
+        })
         .slice(0, 4),
     [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds],
   );
   const featuredIds = useMemo(() => new Set(featured.map((v) => v.id)), [featured]);
+  // Host Favourites: community-pinned (source='host') or repeat-hosted venues.
+  // Sort: repeat_host_count desc, then session_count desc.
   const hostFavorites = useMemo(
     () =>
       rankedAll
@@ -391,6 +401,12 @@ export function VenuePickerSheet({
             !communityFavoriteIds.has(v.id) &&
             !featuredIds.has(v.id),
         )
+        .sort((a, b) => {
+          const ra = a.repeat_host_count ?? 0;
+          const rb = b.repeat_host_count ?? 0;
+          if (ra !== rb) return rb - ra;
+          return (b.session_count ?? 0) - (a.session_count ?? 0);
+        })
         .slice(0, 4),
     [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds, featuredIds],
   );
@@ -398,6 +414,9 @@ export function VenuePickerSheet({
     () => new Set(hostFavorites.map((v) => v.id)),
     [hostFavorites],
   );
+  // Popular: all-time activity. Sort: session_count desc, then
+  // popularity_score desc as tie-breaker so the bucket still ranks something
+  // when signals are missing (e.g. fresh markets pre-seed).
   const popular = useMemo(
     () =>
       rankedAll
@@ -408,9 +427,15 @@ export function VenuePickerSheet({
             !trendingIds.has(v.id) &&
             !communityFavoriteIds.has(v.id) &&
             !featuredIds.has(v.id) &&
-            !hostFavoriteIds.has(v.id),
+            !hostFavoriteIds.has(v.id) &&
+            ((v.session_count ?? 0) > 0 || (v.popularity_score ?? 0) >= 40),
         )
-        .sort((a, b) => (b.session_count ?? 0) - (a.session_count ?? 0))
+        .sort((a, b) => {
+          const sa = a.session_count ?? 0;
+          const sb = b.session_count ?? 0;
+          if (sa !== sb) return sb - sa;
+          return (b.popularity_score ?? 0) - (a.popularity_score ?? 0);
+        })
         .slice(0, 4),
     [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds, featuredIds, hostFavoriteIds],
   );
