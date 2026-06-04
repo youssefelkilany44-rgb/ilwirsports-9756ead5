@@ -1015,29 +1015,36 @@ export function VenuePickerSheet({
               )}
 
               {category !== "all" && (() => {
-                const map: Record<string, { rows: unknown[]; label: string }> = {
-                  trending: { rows: trending, label: "trending venues this week" },
-                  featured: { rows: featured, label: "featured venues" },
-                  popular: { rows: popular, label: "popular venues" },
-                  community: { rows: communityFavorites, label: "community favourites" },
-                  host: { rows: hostFavorites, label: "host favourites" },
+                const map: Record<string, { rows: unknown[]; label: string; hint: string }> = {
+                  trending: {
+                    rows: trending,
+                    label: "trending venues this week",
+                    hint: "Trending is based on sessions hosted in the last 7 days. Try another filter or tap All to see every venue we found.",
+                  },
+                  featured: { rows: featured, label: "featured venues", hint: "Featured venues are hand-picked by our team. Try another filter or tap All to see every venue we found." },
+                  popular: { rows: popular, label: "popular venues", hint: "Popular venues have the most sessions overall. Try another filter or tap All to see every venue we found." },
+                  community: { rows: communityFavorites, label: "community favourites", hint: "Community favourites are the most-saved venues. Try another filter or tap All to see every venue we found." },
+                  host: { rows: hostFavorites, label: "host favourites", hint: "Host favourites are venues hosts return to often. Try another filter or tap All to see every venue we found." },
                 };
                 const entry = map[category];
                 if (!entry || entry.rows.length > 0) return null;
                 return (
-                  <EmptyState
-                    icon={<Sparkles className="h-5 w-5 text-amber-300" />}
-                    title={`No ${entry.label} yet`}
-                    hint="Try another filter or tap All to see every venue we found."
-                    action={
-                      <button
-                        onClick={() => setCategory("all")}
-                        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/[0.08] px-3 py-1.5 text-[12px] text-emerald-glow hover:bg-emerald-core/[0.16] transition"
-                      >
-                        Show all venues
-                      </button>
-                    }
-                  />
+                  <div data-testid={`venue-picker-empty-${category}`}>
+                    <EmptyState
+                      icon={<Sparkles className="h-5 w-5 text-amber-300" />}
+                      title={`No ${entry.label} yet`}
+                      hint={entry.hint}
+                      action={
+                        <button
+                          data-testid="venue-picker-show-all"
+                          onClick={() => setCategory("all", "empty_fallback")}
+                          className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/[0.08] px-3 py-1.5 text-[12px] text-emerald-glow hover:bg-emerald-core/[0.16] transition"
+                        >
+                          Show all venues
+                        </button>
+                      }
+                    />
+                  </div>
                 );
               })()}
 
