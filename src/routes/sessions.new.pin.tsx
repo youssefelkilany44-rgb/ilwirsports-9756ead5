@@ -141,11 +141,13 @@ function DropPinPage() {
       <header className="relative px-4 pt-[max(env(safe-area-inset-top),12px)] pb-3 bg-gradient-to-b from-black/70 to-transparent">
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={goBack}
             className="h-10 w-10 grid place-items-center rounded-full bg-black/50 backdrop-blur-md border border-white/10 hover:bg-black/70"
-            aria-label="Back"
+            aria-label="Back to venue picker"
+            data-testid="venue-pin-back"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
           <div className="flex-1 min-w-0">
             <h1 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
