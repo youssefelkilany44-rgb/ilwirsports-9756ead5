@@ -1037,16 +1037,22 @@ export function VenuePickerSheet({
                 const entry = map[category];
                 if (!entry || entry.rows.length > 0) return null;
                 return (
-                  <div data-testid={`venue-picker-empty-${category}`}>
+                  <div
+                    data-testid={`venue-picker-empty-${category}`}
+                    role="status"
+                    aria-live="polite"
+                  >
                     <EmptyState
                       icon={<Sparkles className="h-5 w-5 text-amber-300" />}
                       title={`No ${entry.label} yet`}
                       hint={entry.hint}
                       action={
                         <button
+                          type="button"
                           data-testid="venue-picker-show-all"
+                          aria-label="Show all venues"
                           onClick={() => setCategory("all", "empty_fallback")}
-                          className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/[0.08] px-3 py-1.5 text-[12px] text-emerald-glow hover:bg-emerald-core/[0.16] transition"
+                          className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/[0.08] px-3 py-1.5 text-[12px] text-emerald-glow hover:bg-emerald-core/[0.16] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
                         >
                           Show all venues
                         </button>
