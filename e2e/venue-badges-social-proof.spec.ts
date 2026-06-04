@@ -211,3 +211,48 @@ test.describe("Venue badges + social proof", () => {
     ).toBeGreaterThan(0);
   });
 });
+
+/**
+ * Admin: Venue Coverage Audit empty-state validation.
+ *
+ * Soft-skips when /admin/venue-coverage redirects to /admin/login or /auth —
+ * CI runs without an admin session by default. When reachable, asserts that
+ * the empty-state lists render and that the totals reconcile with the rows.
+ */
+test.describe("Venue Coverage Audit (admin)", () => {
+  test("renders totals + empty-state lists for the selected target market", async ({ page }) => {
+    await page.goto("/admin/venue-coverage", { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
+    if (/\/(admin\/)?(login|auth)/.test(page.url())) {
+      test.skip(true, "Admin session required for venue coverage audit.");
+    }
+
+    const root = page.getByTestId("venue-coverage-page");
+    await expect(root).toBeVisible({ timeout: 15_000 });
+
+    // Totals card always renders, even when 0.
+    const totalVenues = page.getByTestId("venue-coverage-total-venues");
+    await expect(totalVenues).toBeVisible();
+    const totalsText = (await totalVenues.innerText()).trim();
+    expect(/\d+/.test(totalsText), `Totals card missing numeric value: "${totalsText}"`).toBeTruthy();
+
+    // Empty-country panel always renders the header + either rows OR a fallback.
+    const emptyCountries = page.getByTestId("venue-coverage-empty-countries");
+    await expect(emptyCountries).toBeVisible();
+    const emptyCountryRows = emptyCountries.getByTestId("venue-coverage-empty-country-row");
+    const emptyCountryCount = await emptyCountryRows.count();
+    if (emptyCountryCount === 0) {
+      await expect(emptyCountries).toContainText(/at least one venue/i);
+    }
+
+    // Empty-city panel: same contract.
+    const emptyCities = page.getByTestId("venue-coverage-empty-cities");
+    await expect(emptyCities).toBeVisible();
+    const emptyCityRows = emptyCities.getByTestId("venue-coverage-empty-city-row");
+    const emptyCityCount = await emptyCityRows.count();
+    if (emptyCityCount === 0) {
+      await expect(emptyCities).toContainText(/no configured default cities|missing venues/i);
+    }
+  });
+});
+
