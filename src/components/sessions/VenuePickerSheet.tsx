@@ -50,7 +50,7 @@ import {
   pushRecentVenue,
   clearRecentQueries,
   rankVenues,
-  venueActivityScore,
+  venueActivityScore: _unusedVenueActivityScore,
   classifyVenueBadge,
   type RecentVenue,
   type VenueRow,
