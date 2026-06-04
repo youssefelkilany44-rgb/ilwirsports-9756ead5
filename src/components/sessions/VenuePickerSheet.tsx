@@ -178,10 +178,20 @@ export function VenuePickerSheet({
   }
 
 
+  const gpsHeaderFiredRef = useRef(false);
   useEffect(() => {
     if (open) {
       setRecents(loadRecentVenues());
       setRecentQueries(loadRecentQueries());
+      if (!gpsHeaderFiredRef.current) {
+        gpsHeaderFiredRef.current = true;
+        track("venue_picker_gps_header_shown", {
+          gps_state: geo ? "ready" : "missing",
+          has_city: !!city,
+          has_country: !!country,
+          sport_id: sportId ?? null,
+        });
+      }
       if (!restoreFiredRef.current && category !== "all") {
         restoreFiredRef.current = true;
         let source: "deep_link" | "local_storage" = "local_storage";
@@ -195,8 +205,11 @@ export function VenuePickerSheet({
           sport_id: sportId ?? null,
         });
       }
+    } else {
+      gpsHeaderFiredRef.current = false;
     }
-  }, [open, category, sportId]);
+  }, [open, category, sportId, geo, city, country]);
+
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(q), 180);
