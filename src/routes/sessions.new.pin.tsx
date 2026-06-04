@@ -134,6 +134,7 @@ function DropPinPage() {
       triggeredBy,
       hadFailure: mapFailed,
       ended: false,
+      failureReported: false,
     };
     setMapReady(false);
     setMapFailed(false);
