@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { AlertTriangle, Globe2, MapPinOff, RefreshCw } from "lucide-react";
+import { AlertTriangle, Globe2, MapPinOff, RefreshCw, Download, FileText } from "lucide-react";
+import { exportVenueCoverageCsv, exportVenueCoveragePdf } from "@/lib/venue-coverage-export";
 
 /**
  * Global Venue Coverage Audit (admin).
