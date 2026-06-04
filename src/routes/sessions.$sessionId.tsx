@@ -785,7 +785,40 @@ function SessionDetailPageInner() {
                 size="md"
                 fallback="placeholder"
               />
+              {(() => {
+                const count = Number((s as any).venue_social?.session_count ?? 0);
+                const venueSlug = (s as any).venue_slug as string | undefined;
+                if (count <= 0) return null;
+                const txt = `${count} session${count === 1 ? "" : "s"} hosted here`;
+                return (
+                  <p
+                    className="mt-1 text-[11px] text-mist"
+                    data-testid="session-detail-trust-line"
+                  >
+                    {venueSlug ? (
+                      <Link
+                        to="/venues/$slug"
+                        params={{ slug: venueSlug }}
+                        className="text-emerald-glow hover:underline"
+                      >
+                        {txt} →
+                      </Link>
+                    ) : (
+                      txt
+                    )}
+                  </p>
+                );
+              })()}
+              {(s as any).venue_radius_expanded ? (
+                <p
+                  className="mt-1 text-[11px] text-amber-200/80"
+                  data-testid="session-detail-radius-notice"
+                >
+                  Showing this venue from a wider search radius — nothing closer matched your sport yet.
+                </p>
+              ) : null}
             </div>
+
 
             <Row icon={<Users className="h-4 w-4 text-emerald-core" />}>
               {joinedCount} / {s.capacity} joined
