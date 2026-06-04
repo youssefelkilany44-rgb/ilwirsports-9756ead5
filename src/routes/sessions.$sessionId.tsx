@@ -801,6 +801,15 @@ function SessionDetailPageInner() {
                         to="/venues/$slug"
                         params={{ slug: venueSlug }}
                         className="text-emerald-glow hover:underline"
+                        onClick={() =>
+                          trackVenueTrustLineClick({
+                            surface: "session_detail",
+                            session_id: s.id,
+                            venue_id: (s as any).venue_id ?? undefined,
+                            venue_slug: venueSlug,
+                            session_count: count,
+                          })
+                        }
                       >
                         {txt} →
                       </Link>
