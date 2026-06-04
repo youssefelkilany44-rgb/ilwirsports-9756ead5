@@ -5,6 +5,9 @@ import { cn } from "@/lib/utils";
 import { useRegionContext } from "@/lib/region-context";
 import { useGeoStore } from "@/lib/geo";
 import { VenuePickerSheet, type SelectedVenue } from "./VenuePickerSheet";
+import { VenueBadgeChip } from "./VenueBadgeChip";
+import { VenueSocialProof, type VenueSocial } from "./VenueSocialProof";
+import { formatDriveTime, type VenueBadgeKind } from "@/lib/venues-utils";
 
 export type SportVenuePickerValue = {
   venue_id: string | null;
@@ -14,6 +17,8 @@ export type SportVenuePickerValue = {
   venue_sport_slugs?: string[];
   lat: number | null;
   lng: number | null;
+  venue_badge?: VenueBadgeKind;
+  venue_social?: VenueSocial;
 };
 
 export function SportVenuePicker({
@@ -78,12 +83,45 @@ export function SportVenuePicker({
         <div className="flex-1 min-w-0">
           {hasVenue ? (
             <>
-              <div className="text-sm font-medium text-foreground truncate">
-                {value.venue_name || "Selected venue"}
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-sm font-medium text-foreground truncate">
+                  {value.venue_name || "Selected venue"}
+                </span>
+                {value.venue_badge ? (
+                  <VenueBadgeChip
+                    kind={value.venue_badge}
+                    venueId={value.venue_id ?? undefined}
+                    bucket="picker-selected"
+                    className="shrink-0"
+                  />
+                ) : null}
               </div>
               <div className="text-[12px] text-muted-foreground truncate">
-                {value.venue_city || value.venue_address || "Tap to change"}
+                {[
+                  value.venue_city || value.venue_address,
+                  geo && value.lat != null && value.lng != null
+                    ? formatDriveTime(
+                        ((): number => {
+                          const R = 6371;
+                          const toRad = (n: number) => (n * Math.PI) / 180;
+                          const dLat = toRad((value.lat ?? 0) - geo.lat);
+                          const dLng = toRad((value.lng ?? 0) - geo.lng);
+                          const a =
+                            Math.sin(dLat / 2) ** 2 +
+                            Math.cos(toRad(geo.lat)) *
+                              Math.cos(toRad(value.lat ?? 0)) *
+                              Math.sin(dLng / 2) ** 2;
+                          return 2 * R * Math.asin(Math.sqrt(a));
+                        })(),
+                      )
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Tap to change"}
               </div>
+              {value.venue_social ? (
+                <VenueSocialProof social={value.venue_social} className="mt-0.5" />
+              ) : null}
             </>
           ) : (
             <>
