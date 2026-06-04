@@ -28,7 +28,16 @@ export type BucketOptions = {
   geo?: boolean;
   /** Per-bucket cap. */
   limit?: number;
+  /**
+   * When true, curated buckets left empty by strict signal thresholds are
+   * back-filled from the top of `rankedAll` so the venue picker never opens
+   * empty in markets where signal rollups (favorites/sessions) haven't
+   * landed yet. Cascade exclusion is preserved — each venue still claims
+   * exactly one bucket.
+   */
+  ensureFilled?: boolean;
 };
+
 
 /**
  * Compute curated venue buckets from a ranked venue list.
@@ -142,5 +151,47 @@ export function computeVenueBuckets(
     })
     .slice(0, limit);
 
-  return { nearby, trending, community, featured, host, popular };
+  if (!opts.ensureFilled) {
+    return { nearby, trending, community, featured, host, popular };
+  }
+
+  // Backfill empty buckets from the top of rankedAll while preserving
+  // cascade exclusion. This guarantees the picker shows content immediately
+  // for fresh markets (no favorites, no sessions yet).
+  const claimed = new Set<string>([
+    ...nearbyIds,
+    ...trendingIds,
+    ...communityIds,
+    ...featuredIds,
+    ...hostIds,
+    ...popular.map((v) => v.id),
+  ]);
+  const pool = rankedAll.filter(
+    (v) => !excludedIds.has(v.id) && !claimed.has(v.id),
+  );
+  const take = (n: number): VenueRow[] => {
+    const out: VenueRow[] = [];
+    while (out.length < n && pool.length > 0) {
+      const v = pool.shift()!;
+      claimed.add(v.id);
+      out.push(v);
+    }
+    return out;
+  };
+
+  const featuredOut = featured.length > 0 ? featured : take(limit);
+  const popularOut = popular.length > 0 ? popular : take(limit);
+  const trendingOut = trending.length > 0 ? trending : take(limit);
+  const communityOut = community.length > 0 ? community : take(limit);
+  const hostOut = host.length > 0 ? host : take(limit);
+
+  return {
+    nearby,
+    trending: trendingOut,
+    community: communityOut,
+    featured: featuredOut,
+    host: hostOut,
+    popular: popularOut,
+  };
 }
+

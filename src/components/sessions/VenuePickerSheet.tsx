@@ -378,9 +378,16 @@ export function VenuePickerSheet({
     [recentsForSport, personalIds],
   );
   const buckets = useMemo(
-    () => computeVenueBuckets(rankedAll, { excludedIds, geo: !!geo, limit: 4 }),
+    () =>
+      computeVenueBuckets(rankedAll, {
+        excludedIds,
+        geo: !!geo,
+        limit: 4,
+        ensureFilled: true,
+      }),
     [rankedAll, excludedIds, geo],
   );
+
   const { nearby, trending, community: communityFavorites, featured, host: hostFavorites, popular } = buckets;
   const usedIds = useMemo(() => {
     const s = new Set<string>();
