@@ -57,6 +57,7 @@ import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
 import { SessionChips, toSessionChipInput } from "@/components/sessions/SessionChips";
 import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
+import { VenueSocialProof } from "@/components/sessions/VenueSocialProof";
 
 export type PremiumSession = {
   id: string;
