@@ -81,6 +81,68 @@ function buildOsmLink(lat: number, lng: number) {
   return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=18/${lat}/${lng}`;
 }
 
+function errorMessage(error: unknown) {
+  return (error as any)?.message ? String((error as any).message) : String(error ?? "unknown");
+}
+
+function errorStack(error: unknown) {
+  return (error as any)?.stack ? String((error as any).stack).slice(0, 4000) : null;
+}
+
+function ensureDropPinDiagnosticsRecorder() {
+  if (typeof window === "undefined") return;
+  const w = window as any;
+  if (w.__ilwirDropPinDiagnosticsInstalled) return;
+  w.__ilwirDropPinDiagnosticsInstalled = true;
+  w.__ilwirDropPinNetworkFailures = w.__ilwirDropPinNetworkFailures ?? [];
+  const push = (entry: Record<string, unknown>) => {
+    const arr = w.__ilwirDropPinNetworkFailures as Array<Record<string, unknown>>;
+    arr.push({ ...entry, at: Date.now(), current_url: window.location.href });
+    if (arr.length > 24) arr.splice(0, arr.length - 24);
+  };
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = async (...args) => {
+    try {
+      const response = await originalFetch(...args);
+      if (!response.ok) push({ type: "fetch", url: String(args[0]), status: response.status, status_text: response.statusText });
+      return response;
+    } catch (error) {
+      push({ type: "fetch", url: String(args[0]), error_message: errorMessage(error), stack_trace: errorStack(error) });
+      throw error;
+    }
+  };
+  window.addEventListener("error", (event) => {
+    const target = event.target as HTMLElement | null;
+    const url = target && (target as any).src ? String((target as any).src) : target && (target as any).href ? String((target as any).href) : null;
+    if (url) push({ type: "resource", url, tag: target?.tagName ?? null, error_message: event.message || "resource failed" });
+  }, true);
+}
+
+function collectDropPinNetworkFailures() {
+  if (typeof window === "undefined") return [];
+  const stored = Array.isArray((window as any).__ilwirDropPinNetworkFailures)
+    ? [...(window as any).__ilwirDropPinNetworkFailures]
+    : [];
+  const resourceFailures = (() => {
+    try {
+      return performance
+        .getEntriesByType("resource")
+        .map((entry) => entry as PerformanceResourceTiming & { responseStatus?: number })
+        .filter((entry) => typeof entry.responseStatus === "number" && entry.responseStatus >= 400)
+        .slice(-12)
+        .map((entry) => ({
+          type: entry.initiatorType || "resource",
+          url: entry.name,
+          status: entry.responseStatus,
+          duration_ms: Math.round(entry.duration),
+        }));
+    } catch {
+      return [];
+    }
+  })();
+  return [...stored, ...resourceFailures].slice(-20);
+}
+
 /** Server already pre-computes distance — alias for readability. */
 type WebVenueResultWithDistance = WebVenueResult;
 
