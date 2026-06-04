@@ -945,6 +945,55 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
+              {/* Curated trust signals shown BEFORE Nearby so users see
+                  Featured + Popular venues first — premium discovery. */}
+              {featured.length > 0 && (category === "all" || category === "featured") && (
+                <Section
+                  title="Featured & Trusted"
+                  accentIcon={<Star className="h-3 w-3 text-amber-300" />}
+                >
+                  {featured.map((v) => (
+                    <VenueRowItem
+                      key={v.id}
+                      v={v}
+                      selected={selectedId === v.id}
+                      isFavorite={favIds.has(v.id)}
+                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                      onClick={() => pickRow(v)}
+                    />
+                  ))}
+                </Section>
+              )}
+
+              {popular.length > 0 && (category === "all" || category === "popular") && (() => {
+                const bucket = geo
+                  ? pickProgressiveRadius(popular, 15, 1)
+                  : { radiusKm: 15, expanded: false, rows: popular };
+                const shown = geo && bucket.rows.length > 0 ? bucket.rows : popular;
+                return (
+                  <Section title={geo ? "Popular nearby" : "Popular venues"} accent>
+                    {geo && (
+                      <div className="mb-2 flex items-center gap-2 rounded-xl border border-emerald-core/20 bg-emerald-core/[0.06] px-3 py-1.5 text-[11px] text-emerald-core">
+                        <MapPin className="h-3 w-3" />
+                        {bucket.expanded
+                          ? `Expanding beyond 15 km — showing within ${bucket.radiusKm} km`
+                          : `Showing venues within ${bucket.radiusKm} km of you`}
+                      </div>
+                    )}
+                    {shown.map((v) => (
+                      <VenueRowItem
+                        key={v.id}
+                        v={v}
+                        selected={selectedId === v.id}
+                        isFavorite={favIds.has(v.id)}
+                        onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                        onClick={() => pickRow(v)}
+                      />
+                    ))}
+                  </Section>
+                );
+              })()}
+
               {idleMode && nearby.length > 0 && category === "all" && (
                 <Section
                   title={`Nearby${sportLabel ? ` ${sportLabel}` : ""}`}
@@ -998,53 +1047,6 @@ export function VenuePickerSheet({
                   ))}
                 </Section>
               )}
-
-              {featured.length > 0 && (category === "all" || category === "featured") && (
-                <Section
-                  title="Featured"
-                  accentIcon={<Star className="h-3 w-3 text-amber-300" />}
-                >
-                  {featured.map((v) => (
-                    <VenueRowItem
-                      key={v.id}
-                      v={v}
-                      selected={selectedId === v.id}
-                      isFavorite={favIds.has(v.id)}
-                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
-                      onClick={() => pickRow(v)}
-                    />
-                  ))}
-                </Section>
-              )}
-
-              {popular.length > 0 && (category === "all" || category === "popular") && (() => {
-                const bucket = geo
-                  ? pickProgressiveRadius(popular, 15, 1)
-                  : { radiusKm: 15, expanded: false, rows: popular };
-                const shown = geo && bucket.rows.length > 0 ? bucket.rows : popular;
-                return (
-                  <Section title={geo ? "Popular nearby" : "Popular venues"} accent>
-                    {geo && (
-                      <div className="mb-2 flex items-center gap-2 rounded-xl border border-emerald-core/20 bg-emerald-core/[0.06] px-3 py-1.5 text-[11px] text-emerald-core">
-                        <MapPin className="h-3 w-3" />
-                        {bucket.expanded
-                          ? `Expanding beyond 15 km — showing within ${bucket.radiusKm} km`
-                          : `Showing venues within ${bucket.radiusKm} km of you`}
-                      </div>
-                    )}
-                    {shown.map((v) => (
-                      <VenueRowItem
-                        key={v.id}
-                        v={v}
-                        selected={selectedId === v.id}
-                        isFavorite={favIds.has(v.id)}
-                        onToggleFavorite={(e) => handleToggleFavorite(v, e)}
-                        onClick={() => pickRow(v)}
-                      />
-                    ))}
-                  </Section>
-                );
-              })()}
 
               {hostFavorites.length > 0 && (category === "all" || category === "host") && (
                 <Section
