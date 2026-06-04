@@ -57,6 +57,7 @@ import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
 import { SessionChips, toSessionChipInput } from "@/components/sessions/SessionChips";
 import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
+import { VenueSocialProof } from "@/components/sessions/VenueSocialProof";
 
 export type PremiumSession = {
   id: string;
@@ -94,6 +95,13 @@ export type PremiumSession = {
   _my_part_status?: string | null;
   /** Optional reputation badge for the venue ("Trending", "Featured", etc.). */
   venue_badge?: import("@/lib/venues-utils").VenueBadgeKind;
+  /** Optional venue social-proof signals attached server-side. */
+  venue_social?: {
+    session_count?: number | null;
+    favorite_count?: number | null;
+    recent_session_count?: number | null;
+  } | null;
+
 
 };
 
@@ -619,6 +627,7 @@ function PremiumSessionCardImpl({
               <ChevronRight className="h-3 w-3" />
             </Link>
           </p>
+          <VenueSocialProof social={s.venue_social} />
           {s.host_name && (
             <p className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-mist">
               {s.host_avatar_url ? (

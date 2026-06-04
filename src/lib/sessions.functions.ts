@@ -644,21 +644,28 @@ export const listNearbySessions = createServerFn({ method: "POST" })
         }
         const host = r.host_id ? hostMap[r.host_id] : null;
         let venue_badge: ReturnType<typeof classifyVenueBadge> = null;
+        let venue_social: { session_count: number; favorite_count: number; recent_session_count: number } | null = null;
         if (r.venue_id && venueMeta[r.venue_id]) {
           const meta = venueMeta[r.venue_id];
           const act = activityMap[r.venue_id] ?? {};
+          const session_count = Number(act.session_count ?? 0);
+          const favorite_count = Number(act.favorite_count ?? 0);
+          const recent_session_count = Number(act.recent_session_count ?? 0);
           venue_badge = classifyVenueBadge({
             popularity_score: meta.popularity_score,
             source: meta.source,
             featured: meta.featured,
             verified: meta.verified,
-            session_count: Number(act.session_count ?? 0),
+            session_count,
             booking_count: Number(act.booking_count ?? 0),
             attendance_count: Number(act.attendance_count ?? 0),
-            favorite_count: Number(act.favorite_count ?? 0),
-            recent_session_count: Number(act.recent_session_count ?? 0),
+            favorite_count,
+            recent_session_count,
             repeat_host_count: Number(act.repeat_host_count ?? 0),
           });
+          if (session_count > 0 || favorite_count > 0 || recent_session_count > 0) {
+            venue_social = { session_count, favorite_count, recent_session_count };
+          }
         }
         return {
           ...r,
@@ -667,6 +674,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
           host_name: host?.name ?? null,
           host_avatar_url: host?.avatar ?? null,
           venue_badge,
+          venue_social,
         };
       });
 
@@ -824,14 +832,16 @@ export const getSessionDetail = createServerFn({ method: "POST" })
 
       // Attach venue_badge so the detail page can show the reputation chip.
       let venue_badge: import("@/lib/venues-utils").VenueBadgeKind = null;
+      let venue_social: { session_count: number; favorite_count: number; recent_session_count: number } | null = null;
       try {
         const { attachVenueBadges } = await import("@/lib/venue-badge.server");
         const [withBadge] = await attachVenueBadges(supabase, [session as any]);
         venue_badge = withBadge?.venue_badge ?? null;
+        venue_social = (withBadge as any)?.venue_social ?? null;
       } catch (badgeErr: any) {
         log("warn", "venue badge attach failed", { message: badgeErr?.message ?? String(badgeErr) });
       }
-      return { session: { ...(session as any), venue_badge }, participants, host: hostError ? null : host };
+      return { session: { ...(session as any), venue_badge, venue_social }, participants, host: hostError ? null : host };
     } catch (err: any) {
       log("error", "unhandled", { message: err?.message ?? String(err), name: err?.name });
       return { session: null, participants: [], host: null, error: "SERVICE_FAILED" };

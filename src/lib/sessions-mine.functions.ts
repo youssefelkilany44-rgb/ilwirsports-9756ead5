@@ -115,7 +115,8 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
     const flat = allBuckets.flat();
     const enriched = await attachVenueBadges(supabase, flat);
     const badgeById = new Map(enriched.map((r) => [r.id, r.venue_badge]));
-    const withBadge = (arr: any[]) => arr.map((s) => ({ ...s, venue_badge: badgeById.get(s.id) ?? null }));
+    const socialById = new Map(enriched.map((r) => [r.id, (r as any).venue_social ?? null]));
+    const withBadge = (arr: any[]) => arr.map((s) => ({ ...s, venue_badge: badgeById.get(s.id) ?? null, venue_social: socialById.get(s.id) ?? null }));
 
     return {
       active: withBadge(active).sort(sortAsc),
