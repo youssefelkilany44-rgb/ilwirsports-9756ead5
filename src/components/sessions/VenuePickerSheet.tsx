@@ -232,12 +232,15 @@ export function VenuePickerSheet({
 
   /** Hand off to the fullscreen Drop-Pin route; on confirm it returns via
    * sessionStorage and SportVenuePicker re-applies the venue. */
-  function goToPinDrop(prefillName: string) {
+  async function goToPinDrop(prefillName: string) {
     if (pinNavigating) return; // prevent duplicate clicks
+    ensureDropPinDiagnosticsRecorder();
     const TARGET = "/sessions/new/pin";
     const clickedAt = Date.now();
     const startedAtUrl = typeof window !== "undefined" ? window.location.href : "";
     const sheetWasOpen = open;
+    const stackTrace = new Error("Drop-pin navigation click stack").stack ?? null;
+    setPinRetryName(prefillName);
 
     try {
       sessionStorage.setItem(
@@ -254,16 +257,17 @@ export function VenuePickerSheet({
     setPinNavigating(true);
     setPinNavError(null);
 
-    let reported = false;
-    const reportFailure = (err: unknown) => {
-      if (reported) return;
-      reported = true;
+    const reportFailure = (err: unknown, phase: string) => {
       const name = (err as any)?.name ?? "NavigationError";
-      const message = (err as any)?.message ?? String(err ?? "unknown");
+      const message = errorMessage(err);
       track("venues.drop_pin_navigation_failed", {
         target_route: TARGET,
+        phase,
         error_name: name,
         error_message: message,
+        router_error_message: message,
+        stack_trace: errorStack(err) ?? stackTrace,
+        network_failures: collectDropPinNetworkFailures(),
         sport_id: sportId ?? null,
         has_prefill: !!prefillName,
         // Extended diagnostic metadata for alerting/dashboards:
@@ -276,26 +280,25 @@ export function VenuePickerSheet({
       setPinNavError("Map is taking longer than expected — opening the fullscreen map now.");
     };
 
-    // Hard navigation is the contract. The Drop-Pin route is fullscreen, so
-    // SPA preservation buys nothing and a stale router/chunk could leave the
-    // user stuck on "Opening map…". Close the sheet first so portal/focus
-    // teardown doesn't cancel the navigation, then assign on the next tick.
-    onOpenChange(false);
-    window.setTimeout(() => {
-      try {
-        window.location.assign(TARGET);
-      } catch (err) {
-        reportFailure(err);
-        try { window.location.href = TARGET; } catch {}
-      }
-    }, 0);
-    // Last-resort watchdog: if assign was intercepted by something, force it.
-    window.setTimeout(() => {
+    if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
+    pinWatchdogRef.current = window.setTimeout(() => {
       if (window.location.pathname !== TARGET) {
-        reportFailure(new Error("Navigation did not occur"));
-        try { window.location.href = TARGET; } catch {}
+        reportFailure(new Error("Router navigation timed out"), "watchdog_timeout");
+        setPinNavigating(false);
+        try { window.location.assign(TARGET); } catch {}
       }
-    }, 800);
+    }, 1800);
+
+    try {
+      await router.navigate({ to: TARGET });
+      if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
+      onOpenChange(false);
+      setPinNavigating(false);
+    } catch (err) {
+      if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
+      reportFailure(err, "router_navigate");
+      setPinNavigating(false);
+    }
   }
 
 
