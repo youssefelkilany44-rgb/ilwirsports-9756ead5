@@ -47,6 +47,34 @@ export function SportVenuePicker({
   );
   const hasVenue = !!(value.lat != null && value.lng != null);
 
+  // Re-apply a venue created via the fullscreen /sessions/new/pin route.
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("ilwir.pendingPinVenue");
+      if (!raw) return;
+      const v = JSON.parse(raw) as {
+        id: string;
+        name: string;
+        address: string | null;
+        city: string | null;
+        lat: number;
+        lng: number;
+        sport_slugs: string[];
+      };
+      sessionStorage.removeItem("ilwir.pendingPinVenue");
+      onChange({
+        venue_id: v.id,
+        venue_name: v.name,
+        venue_address: v.address ?? "",
+        venue_city: v.city,
+        venue_sport_slugs: v.sport_slugs,
+        lat: v.lat,
+        lng: v.lng,
+      });
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function handleSelect(v: SelectedVenue) {
     onChange({
       venue_id: v.id,
@@ -58,6 +86,7 @@ export function SportVenuePicker({
       lng: v.lng,
     });
   }
+
 
   return (
     <div>
