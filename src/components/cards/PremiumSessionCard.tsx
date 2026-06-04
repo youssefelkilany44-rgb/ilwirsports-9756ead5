@@ -627,6 +627,7 @@ function PremiumSessionCardImpl({
               <ChevronRight className="h-3 w-3" />
             </Link>
           </p>
+          <VenueSocialProof social={s.venue_social} />
           {s.host_name && (
             <p className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-mist">
               {s.host_avatar_url ? (
