@@ -1418,8 +1418,8 @@ export const getVenueProfileBySlugFn = createServerFn({ method: "POST" })
     try {
       const { data: cnts } = await supabase.rpc("get_venue_activity_counts", {
         _venue_ids: [venue.id],
-        _sport_id: null,
-      });
+      } as any);
+
       const r = (cnts ?? [])[0] as any;
       if (r) {
         signals = {
