@@ -2,9 +2,10 @@ import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { MapPin, Users, Clock, Flame } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
-import { VenueSocialProof, type VenueSocial } from "@/components/sessions/VenueSocialProof";
+import { VenueMeta } from "@/components/sessions/VenueMeta";
+import type { VenueSocial } from "@/components/sessions/VenueSocialProof";
 import type { VenueBadgeKind } from "@/lib/venues-utils";
+
 
 type Session = {
   id: string;
