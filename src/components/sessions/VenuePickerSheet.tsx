@@ -1321,21 +1321,27 @@ export function VenuePickerSheet({
               so map interaction never lives inside a sheet-in-sheet. */}
           <div className="mt-4 mx-2 space-y-2">
             <button
+              type="button"
               data-testid="venue-picker-drop-pin"
+              aria-label="Drop a pin on the map"
               onClick={() => goToPinDrop(pinPrefillName || debouncedQ.trim())}
               className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)]"
             >
 
-              <MapIcon className="h-4 w-4 text-emerald-glow" />
+              <MapIcon className="h-4 w-4 text-emerald-glow" aria-hidden="true" />
               Drop a pin on the map
             </button>
 
             {/* Secondary actions tucked under a disclosure — keeps the
                 picker focused on suggestions rather than admin forms. */}
-            <details className="group rounded-2xl border border-white/5 bg-white/[0.02]">
-              <summary className="list-none cursor-pointer px-4 py-2.5 text-[11px] text-muted-foreground flex items-center justify-between hover:text-foreground transition">
+            <details className="group rounded-2xl border border-white/5 bg-white/[0.02]" data-testid="venue-picker-more-options">
+              <summary
+                className="list-none cursor-pointer px-4 py-2.5 text-[11px] text-muted-foreground flex items-center justify-between hover:text-foreground transition"
+                data-testid="venue-picker-more-options-summary"
+                aria-label="More venue options"
+              >
                 <span className="flex items-center gap-1.5">
-                  <Plus className="h-3 w-3" />
+                  <Plus className="h-3 w-3" aria-hidden="true" />
                   More options
                 </span>
                 <span className="text-[10px] opacity-60 group-open:hidden">Manual · Custom</span>

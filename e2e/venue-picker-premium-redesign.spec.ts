@@ -84,6 +84,12 @@ test.describe("Premium venue picker — map + drop-pin contracts", () => {
         has_country: expect.any(Boolean),
       }),
     );
+    // Strict type assertions — funnels group on booleans, not stringified flags.
+    expect(typeof fired[0].props.has_city).toBe("boolean");
+    expect(typeof fired[0].props.has_country).toBe("boolean");
+    expect(Object.keys(fired[0].props).sort()).toEqual(
+      expect.arrayContaining(["gps_state", "has_city", "has_country"]),
+    );
   });
 
   test("Drop-Pin tap navigates to /sessions/new/pin and fires drop_pin_opened", async ({ page }) => {
@@ -144,5 +150,55 @@ test.describe("Premium venue picker — map + drop-pin contracts", () => {
       sessionStorage.getItem("ilwir.pendingPinVenue"),
     );
     expect(remaining).toBeNull();
+  });
+
+  test("opening More options does not mount an embedded map", async ({ page }) => {
+    await installAnalyticsCollector(page);
+    await gotoOrSkip(page, "/sessions/new");
+    const sheet = await openPicker(page);
+
+    const more = sheet.locator('[data-testid="venue-picker-more-options-summary"]');
+    if (!(await more.count())) test.skip(true, "More options disclosure not rendered");
+
+    await more.click();
+    await expect(
+      sheet.locator('[data-testid="venue-picker-more-options"]'),
+    ).toHaveJSProperty("open", true);
+
+    // Map invariant still holds — no embedded map after expanding the disclosure.
+    await expect(sheet.locator(".leaflet-container")).toHaveCount(0);
+    await expect(sheet.locator("canvas")).toHaveCount(0);
+    await expect(sheet).toBeVisible();
+  });
+
+  test("Drop-Pin analytics payload and a11y contracts", async ({ page }) => {
+    await installAnalyticsCollector(page);
+    await gotoOrSkip(page, "/sessions/new");
+    const sheet = await openPicker(page);
+    const dropPin = sheet.locator('[data-testid="venue-picker-drop-pin"]');
+    if (!(await dropPin.count())) test.skip(true, "Drop-Pin CTA not rendered");
+
+    await expect(dropPin).toHaveAttribute("aria-label", /drop a pin/i);
+    await dropPin.click();
+    await page.waitForURL(/\/sessions\/new\/pin/, { timeout: 5_000 });
+
+    const events = await readEvents(page);
+    const opened = events.find((e) => e.name === "venues.drop_pin_opened");
+    expect(opened).toBeTruthy();
+    expect(opened!.props).toEqual(
+      expect.objectContaining({
+        sport_id: expect.anything(),
+        has_prefill: expect.any(Boolean),
+      }),
+    );
+    expect(typeof opened!.props.has_prefill).toBe("boolean");
+
+    const confirm = page.locator('[data-testid="venue-pin-confirm"]');
+    await expect(confirm).toBeVisible({ timeout: 10_000 });
+    await expect(confirm).toHaveAttribute("aria-label", /tap the map|confirm venue/i);
+    await expect(confirm).toBeDisabled();
+
+    const back = page.locator('[data-testid="venue-pin-back"]');
+    await expect(back).toHaveAttribute("aria-label", /back/i);
   });
 });
