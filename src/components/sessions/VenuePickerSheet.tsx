@@ -861,9 +861,37 @@ export function VenuePickerSheet({
             />
           )}
 
-          {sportId && isLoading && <Skeletons />}
+          {sportId && isLoading && !error && <Skeletons />}
 
-          {sportId && !isLoading && (
+          {sportId && error && !isLoading && (
+            <div data-testid="venue-picker-error" role="alert" aria-live="assertive">
+              <EmptyState
+                icon={<Sparkles className="h-5 w-5 text-rose-400" />}
+                title="Couldn't load venues"
+                hint={`We hit a snag fetching ${category === "all" ? "venues" : category} for you. Check your connection and try again.`}
+                action={
+                  <button
+                    type="button"
+                    data-testid="venue-picker-retry"
+                    aria-label="Retry loading venues"
+                    onClick={() => {
+                      track("venue_picker_retry", {
+                        category,
+                        sport_id: sportId ?? null,
+                        source: "error_state",
+                      });
+                      void refetch();
+                    }}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/[0.08] px-3 py-1.5 text-[12px] text-emerald-glow hover:bg-emerald-core/[0.16] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
+                  >
+                    Retry
+                  </button>
+                }
+              />
+            </div>
+          )}
+
+          {sportId && !isLoading && !error && (
             <>
               {idleMode && favoriteVenues.length > 0 && (
                 <Section title="Favourites" accentIcon={<Star className="h-3 w-3 text-amber-300 fill-amber-300" />}>
