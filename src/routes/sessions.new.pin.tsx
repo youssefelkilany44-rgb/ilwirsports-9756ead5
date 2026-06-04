@@ -115,7 +115,11 @@ function DropPinPage() {
     setMapFailed(true);
     setMapReady(false);
     setMapFailureMessage(message);
-    toast.error(message, { id: MAP_FAILURE_TOAST_ID, duration: 8000 });
+    toast.error(message, {
+      id: MAP_FAILURE_TOAST_ID,
+      duration: Infinity,
+      action: { label: "Retry map", onClick: retryMap },
+    });
     track("venues.pin_route_map_failed", {
       route: "/sessions/new/pin",
       retry_key: mapRetryKey,
