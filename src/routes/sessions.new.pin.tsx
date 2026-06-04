@@ -72,6 +72,9 @@ function DropPinPage() {
   const [mapRetryKey, setMapRetryKey] = useState(0);
   const [mapFailed, setMapFailed] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [mapFailureMessage, setMapFailureMessage] = useState<string | null>(null);
+  const retryButtonRef = useRef<HTMLButtonElement | null>(null);
+  const reinitCycleRef = useRef<MapReinitCycle | null>(null);
 
   useEffect(() => {
     const h = readHandoff();
@@ -80,31 +83,90 @@ function DropPinPage() {
     track("venues.pin_route_opened", { sport_id: h?.sportId ?? null });
   }, []);
 
+  function finishReinitCycle(success: boolean, error?: unknown) {
+    const cycle = reinitCycleRef.current;
+    if (!cycle || cycle.ended) return;
+    cycle.ended = true;
+    const endedAt = Date.now();
+    track("venues.pin_route_leaflet_reinit_finished", {
+      route: "/sessions/new/pin",
+      retry_key: cycle.retryKey,
+      triggered_by: cycle.triggeredBy,
+      started_at: cycle.startedAt,
+      ended_at: endedAt,
+      duration_ms: endedAt - cycle.startedAt,
+      success,
+      mounted_after_retry: cycle.triggeredBy === "retry" && success,
+      had_failure: cycle.hadFailure,
+      current_url: window.location.href,
+      error_message: error instanceof Error ? error.message : error ? String(error) : null,
+      stack_trace: error instanceof Error ? error.stack ?? null : null,
+    });
+  }
+
+  function markMapFailure(error: unknown, phase: "timeout" | "init_error") {
+    const cycle = reinitCycleRef.current;
+    if (cycle) cycle.hadFailure = true;
+    finishReinitCycle(false, error);
+    const message = "The map did not finish loading. Retry to open it again.";
+    setMapFailed(true);
+    setMapReady(false);
+    setMapFailureMessage(message);
+    toast.error(message, { id: MAP_FAILURE_TOAST_ID, duration: 8000 });
+    track("venues.pin_route_map_failed", {
+      route: "/sessions/new/pin",
+      retry_key: mapRetryKey,
+      phase,
+      duration_ms: cycle ? Date.now() - cycle.startedAt : null,
+      current_url: window.location.href,
+      error_message: error instanceof Error ? error.message : String(error),
+      stack_trace: error instanceof Error ? error.stack ?? null : null,
+    });
+  }
+
   useEffect(() => {
+    const startedAt = Date.now();
+    const triggeredBy = mapRetryKey > 0 ? "retry" : "initial";
+    reinitCycleRef.current = {
+      retryKey: mapRetryKey,
+      startedAt,
+      triggeredBy,
+      hadFailure: mapFailed,
+      ended: false,
+    };
     setMapReady(false);
     setMapFailed(false);
-    const startedAt = Date.now();
+    setMapFailureMessage(null);
+    track("venues.pin_route_leaflet_reinit_started", {
+      route: "/sessions/new/pin",
+      retry_key: mapRetryKey,
+      triggered_by: triggeredBy,
+      started_at: startedAt,
+      previous_failure: mapFailed,
+      current_url: window.location.href,
+    });
     const timer = window.setTimeout(() => {
       if (!document.querySelector(".leaflet-container")) {
-        setMapFailed(true);
-        const message = "The map did not finish loading. Retry to open it again.";
-        toast.error(message);
-        track("venues.pin_route_map_failed", {
-          route: "/sessions/new/pin",
-          retry_key: mapRetryKey,
-          duration_ms: Date.now() - startedAt,
-          current_url: window.location.href,
-        });
+        markMapFailure(new Error("Leaflet container did not mount before watchdog timeout"), "timeout");
       }
     }, 3500);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapRetryKey]);
 
+  useEffect(() => {
+    if (!mapFailed) return;
+    const id = window.setTimeout(() => retryButtonRef.current?.focus(), 0);
+    return () => window.clearTimeout(id);
+  }, [mapFailed]);
+
   function retryMap() {
+    toast.dismiss(MAP_FAILURE_TOAST_ID);
     setMapFailed(false);
     setMapReady(false);
+    setMapFailureMessage(null);
+    toast.message("Retrying map…", { id: MAP_RETRY_TOAST_ID, duration: 1200 });
     setMapRetryKey((k) => k + 1);
-    toast.message("Retrying map…");
   }
 
   const distanceKm =
