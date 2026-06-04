@@ -157,8 +157,21 @@ export function VenuePickerSheet({
     if (open) {
       setRecents(loadRecentVenues());
       setRecentQueries(loadRecentQueries());
+      if (!restoreFiredRef.current && category !== "all") {
+        restoreFiredRef.current = true;
+        let source: "deep_link" | "local_storage" = "local_storage";
+        try {
+          const url = new URL(window.location.href);
+          if (url.searchParams.get("venue_cat") === category) source = "deep_link";
+        } catch {}
+        track("venue_picker_category_restored", {
+          category,
+          source,
+          sport_id: sportId ?? null,
+        });
+      }
     }
-  }, [open]);
+  }, [open, category, sportId]);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(q), 180);
