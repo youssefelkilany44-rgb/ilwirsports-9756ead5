@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, CheckCircle2, Loader2, MapPin, Navigation, RefreshCw } from "lucide-react";
@@ -32,6 +32,17 @@ type Handoff = {
   sportId: string | null;
   sportSlug: string | null;
   name: string;
+};
+
+const MAP_FAILURE_TOAST_ID = "venue-pin-map-failure";
+const MAP_RETRY_TOAST_ID = "venue-pin-map-retry";
+
+type MapReinitCycle = {
+  retryKey: number;
+  startedAt: number;
+  triggeredBy: "initial" | "retry";
+  hadFailure: boolean;
+  ended: boolean;
 };
 
 function readHandoff(): Handoff | null {
