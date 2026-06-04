@@ -298,6 +298,7 @@ export function VenuePickerSheet({
       if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
       reportFailure(err, "router_navigate");
       setPinNavigating(false);
+      try { window.location.assign(TARGET); } catch {}
     }
   }
 
