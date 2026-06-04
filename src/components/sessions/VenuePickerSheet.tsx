@@ -729,25 +729,36 @@ export function VenuePickerSheet({
           "rounded-t-[28px] max-h-[88vh] overflow-hidden flex flex-col",
         )}
       >
-        {/* Header */}
+        {/* Header — GPS-aware, premium */}
         <div className="relative px-5 pt-5 pb-3 border-b border-white/5">
           <div className="flex items-center gap-3">
-            <motion.div
-              initial={false}
-              animate={reduced ? undefined : { boxShadow: ["0 0 0 0 rgba(16,185,129,0.0)", "0 0 0 8px rgba(16,185,129,0.10)", "0 0 0 0 rgba(16,185,129,0.0)"] }}
-              transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
-              className="h-10 w-10 rounded-2xl bg-emerald-core/15 grid place-items-center"
-            >
+            <div className="h-10 w-10 rounded-2xl bg-emerald-core/15 grid place-items-center relative">
               <MapPin className="h-5 w-5 text-emerald-core" />
-            </motion.div>
+              {geo && (
+                <span
+                  className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-core border-2 border-[hsl(var(--background))]"
+                  aria-label="Location available"
+                />
+              )}
+            </div>
             <div className="flex-1 min-w-0">
               <h2 className="text-base font-semibold text-foreground truncate">
                 {sportLabel ? `Pick a ${sportLabel} venue` : "Pick a venue"}
               </h2>
-              <p className="text-xs text-muted-foreground truncate">
-                {sportLabel
-                  ? `Showing only venues that host ${sportLabel.toLowerCase()}.`
-                  : "Tap to choose your spot."}
+              <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1">
+                {geo ? (
+                  <>
+                    <span className="text-emerald-glow">●</span>
+                    <span className="truncate">
+                      {[city, country].filter(Boolean).join(", ") || "Using your location"}
+                    </span>
+                  </>
+                ) : (
+                  <span className="truncate">Enable location for nearby picks</span>
+                )}
+                {sportLabel && (
+                  <span className="text-muted-foreground/60">· {sportLabel}</span>
+                )}
               </p>
             </div>
             <button
@@ -758,6 +769,7 @@ export function VenuePickerSheet({
               <X className="h-4 w-4" />
             </button>
           </div>
+
 
           {/* Search is only meaningful on the All tab — recommendation feeds
               (Featured/Trending/Popular/Community/Host) are curated and must
