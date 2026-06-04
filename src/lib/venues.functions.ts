@@ -1368,3 +1368,113 @@ export const listSeedingRunsFn = createServerFn({ method: "POST" })
   });
 
 
+/* ───── Public: Venue profile by slug (badge + social + upcoming sessions) ───── */
+
+const VenueProfileInput = z.object({ slug: z.string().min(1).max(120) });
+
+export type VenueProfileSession = {
+  id: string;
+  title: string;
+  start_at: string;
+  end_at: string | null;
+  capacity: number | null;
+  joined_count: number;
+  sport_slug: string | null;
+};
+
+export type VenueProfileResult = {
+  venue: VenueRow | null;
+  signals: {
+    session_count: number;
+    favorite_count: number;
+    recent_session_count: number;
+    repeat_host_count: number;
+    popularity_score: number;
+  } | null;
+  upcoming: VenueProfileSession[];
+  past_count: number;
+};
+
+export const getVenueProfileBySlugFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => VenueProfileInput.parse(d))
+  .handler(async ({ data }): Promise<VenueProfileResult> => {
+    // Public endpoint — anon client so unauthenticated visitors can land on
+    // /venues/$slug from social shares. RLS still applies to row visibility.
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data: row, error } = await supabase
+      .from("venues")
+      .select(`${VENUE_COLS},venue_sports(sports(slug))`)
+      .eq("slug", data.slug)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (error) {
+      console.error("[getVenueProfileBySlugFn]", error);
+      return { venue: null, signals: null, upcoming: [], past_count: 0 };
+    }
+    if (!row) return { venue: null, signals: null, upcoming: [], past_count: 0 };
+    const venue = mapVenue(row as RawVenue);
+
+    let signals: VenueProfileResult["signals"] = null;
+    try {
+      const { data: cnts } = await supabase.rpc("get_venue_activity_counts", {
+        _venue_ids: [venue.id],
+      } as any);
+
+      const r = (cnts ?? [])[0] as any;
+      if (r) {
+        signals = {
+          session_count: Number(r.session_count ?? 0),
+          favorite_count: Number(r.favorite_count ?? 0),
+          recent_session_count: Number(r.recent_session_count ?? 0),
+          repeat_host_count: Number(r.repeat_host_count ?? 0),
+          popularity_score: venue.popularity_score ?? 0,
+        };
+      }
+    } catch (e) {
+      console.warn("[getVenueProfileBySlugFn] activity counts failed", e);
+    }
+
+    const nowIso = new Date().toISOString();
+    const { data: sessRows } = await supabase
+      .from("sessions")
+      .select("id,title,start_at,end_at,capacity,sport_id,sports(slug)")
+      .eq("venue_id", venue.id)
+      .gte("start_at", nowIso)
+      .order("start_at", { ascending: true })
+      .limit(12);
+
+    const upcomingIds = (sessRows ?? []).map((s: any) => s.id);
+    const joinedBy: Record<string, number> = {};
+    if (upcomingIds.length) {
+      const { data: parts } = await supabase
+        .from("session_participants")
+        .select("session_id,status")
+        .in("session_id", upcomingIds);
+      for (const p of (parts ?? []) as any[]) {
+        if (p.status === "joined" || p.status === "confirmed" || p.status === "going") {
+          joinedBy[p.session_id] = (joinedBy[p.session_id] ?? 0) + 1;
+        }
+      }
+    }
+
+    const upcoming: VenueProfileSession[] = (sessRows ?? []).map((s: any) => ({
+      id: s.id,
+      title: s.title,
+      start_at: s.start_at,
+      end_at: s.end_at ?? null,
+      capacity: s.capacity ?? null,
+      joined_count: joinedBy[s.id] ?? 0,
+      sport_slug: s.sports?.slug ?? null,
+    }));
+
+    const { count: pastCount } = await supabase
+      .from("sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("venue_id", venue.id)
+      .lt("start_at", nowIso);
+
+    return { venue, signals, upcoming, past_count: Number(pastCount ?? 0) };
+  });
+
+
+

@@ -21,7 +21,11 @@ import {
   History,
   X,
   Send,
+  MapPin,
 } from "lucide-react";
+import { VenueMeta } from "@/components/sessions/VenueMeta";
+import { classifyVenueBadge } from "@/lib/venues-utils";
+
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
@@ -204,6 +208,10 @@ function HostDashboard() {
           Scan
         </Link>
       </header>
+
+      <HostVenueStrip sessionId={sessionId} />
+
+
 
       <div className="flex gap-1 overflow-x-auto px-5 pt-3">
         {(
@@ -1443,3 +1451,123 @@ function PollCard({
     </div>
   );
 }
+
+/**
+ * Compact venue summary rendered at the top of the host dashboard so the
+ * host instantly sees the venue's badge + recent activity without leaving
+ * the page. Lightweight client query — keeps the host server fn unchanged.
+ */
+function HostVenueStrip({ sessionId }: { sessionId: string }) {
+  const { data } = useQuery({
+    queryKey: ["host-venue-strip", sessionId],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data: sess } = await supabase
+        .from("sessions")
+        .select("venue_id, venue_name, venue_address, venues(slug,name,city,popularity_score,source,featured,verified)")
+        .eq("id", sessionId)
+        .maybeSingle();
+      if (!sess) return null;
+      const v: any = (sess as any).venues;
+      let signals: any = null;
+      if ((sess as any).venue_id) {
+        const { data: cnts } = await supabase.rpc("get_venue_activity_counts", {
+          _venue_ids: [(sess as any).venue_id],
+        } as any);
+        signals = (cnts ?? [])[0] ?? null;
+      }
+      return {
+        venue_id: (sess as any).venue_id as string | null,
+        slug: v?.slug ?? null,
+        name: v?.name ?? (sess as any).venue_name ?? null,
+        city: v?.city ?? null,
+        address: (sess as any).venue_address ?? null,
+        popularity_score: Number(v?.popularity_score ?? 0),
+        source: (v?.source ?? "seed") as "seed" | "host",
+        featured: !!v?.featured,
+        verified: !!v?.verified,
+        signals,
+      };
+    },
+  });
+  if (!data || (!data.name && !data.address)) return null;
+  const badge = classifyVenueBadge({
+
+    popularity_score: data.popularity_score,
+    source: data.source,
+    featured: data.featured,
+    verified: data.verified,
+    session_count: Number(data.signals?.session_count ?? 0),
+    favorite_count: Number(data.signals?.favorite_count ?? 0),
+    recent_session_count: Number(data.signals?.recent_session_count ?? 0),
+    repeat_host_count: Number(data.signals?.repeat_host_count ?? 0),
+  });
+  const sessionsHosted = Number(data.signals?.session_count ?? 0);
+
+  const inner = (
+    <div
+      className="flex items-center gap-3 rounded-2xl border border-white/10 bg-card/70 px-3 py-2"
+      data-testid="host-venue-strip"
+    >
+      <div className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-core/10 text-emerald-core">
+        <MapPin className="h-4 w-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <span className="truncate text-sm font-medium text-pearl">
+            {data.name || "Venue"}
+          </span>
+          <VenueMeta
+            venue_badge={badge}
+            venue_social={undefined}
+            venueId={data.venue_id ?? undefined}
+            bucket="host-dashboard"
+            showSocial={false}
+            fallback="none"
+          />
+        </div>
+        <div className="truncate text-[11px] text-mist">
+          {data.city || data.address || "Location pending"}
+          {sessionsHosted > 0 && (
+            <>
+              {" · "}
+              <span data-testid="host-venue-trust-line">
+                {sessionsHosted} session{sessionsHosted === 1 ? "" : "s"} hosted here
+              </span>
+            </>
+          )}
+        </div>
+        <VenueMeta
+          venue_badge={undefined}
+          venue_social={
+            data.signals
+              ? {
+                  session_count: Number(data.signals.session_count ?? 0),
+                  favorite_count: Number(data.signals.favorite_count ?? 0),
+                  recent_session_count: Number(data.signals.recent_session_count ?? 0),
+                }
+              : null
+          }
+          venueId={data.venue_id ?? undefined}
+          bucket="host-dashboard"
+          showBadge={false}
+          fallback="placeholder"
+          className="mt-0.5"
+        />
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="px-5 pt-3">
+      {data.slug ? (
+        <Link to="/venues/$slug" params={{ slug: data.slug }} className="block">
+          {inner}
+        </Link>
+      ) : (
+        inner
+      )}
+    </div>
+  );
+}
+

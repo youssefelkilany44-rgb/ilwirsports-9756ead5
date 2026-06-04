@@ -50,6 +50,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
 import { Route as LocaleIndexRouteImport } from './routes/$locale.index'
 import { Route as VerifyTierRouteImport } from './routes/verify.$tier'
+import { Route as VenuesSlugRouteImport } from './routes/venues.$slug'
 import { Route as UHandleRouteImport } from './routes/u.$handle'
 import { Route as TournamentsNewRouteImport } from './routes/tournaments.new'
 import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments.$tournamentId'
@@ -417,6 +418,11 @@ const LocaleIndexRoute = LocaleIndexRouteImport.update({
 const VerifyTierRoute = VerifyTierRouteImport.update({
   id: '/verify/$tier',
   path: '/verify/$tier',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VenuesSlugRoute = VenuesSlugRouteImport.update({
+  id: '/venues/$slug',
+  path: '/venues/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UHandleRoute = UHandleRouteImport.update({
@@ -1411,6 +1417,7 @@ export interface FileRoutesByFullPath {
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/u/$handle': typeof UHandleRoute
+  '/venues/$slug': typeof VenuesSlugRoute
   '/verify/$tier': typeof VerifyTierRoute
   '/$locale/': typeof LocaleIndexRoute
   '/admin/': typeof AdminIndexRoute
@@ -1614,6 +1621,7 @@ export interface FileRoutesByTo {
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/u/$handle': typeof UHandleRoute
+  '/venues/$slug': typeof VenuesSlugRoute
   '/verify/$tier': typeof VerifyTierRoute
   '/$locale': typeof LocaleIndexRoute
   '/': typeof TabsIndexRoute
@@ -1821,6 +1829,7 @@ export interface FileRoutesById {
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
   '/u/$handle': typeof UHandleRoute
+  '/venues/$slug': typeof VenuesSlugRoute
   '/verify/$tier': typeof VerifyTierRoute
   '/$locale/': typeof LocaleIndexRoute
   '/_tabs/': typeof TabsIndexRoute
@@ -2030,6 +2039,7 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
     | '/u/$handle'
+    | '/venues/$slug'
     | '/verify/$tier'
     | '/$locale/'
     | '/admin/'
@@ -2233,6 +2243,7 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
     | '/u/$handle'
+    | '/venues/$slug'
     | '/verify/$tier'
     | '/$locale'
     | '/'
@@ -2439,6 +2450,7 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
     | '/u/$handle'
+    | '/venues/$slug'
     | '/verify/$tier'
     | '/$locale/'
     | '/_tabs/'
@@ -2576,6 +2588,7 @@ export interface RootRouteChildren {
   TournamentsTournamentIdRoute: typeof TournamentsTournamentIdRouteWithChildren
   TournamentsNewRoute: typeof TournamentsNewRoute
   UHandleRoute: typeof UHandleRoute
+  VenuesSlugRoute: typeof VenuesSlugRoute
   VerifyTierRoute: typeof VerifyTierRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
   ApiPublicDebugRuntimeRoute: typeof ApiPublicDebugRuntimeRoute
@@ -2904,6 +2917,13 @@ declare module '@tanstack/react-router' {
       path: '/verify/$tier'
       fullPath: '/verify/$tier'
       preLoaderRoute: typeof VerifyTierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/venues/$slug': {
+      id: '/venues/$slug'
+      path: '/venues/$slug'
+      fullPath: '/venues/$slug'
+      preLoaderRoute: typeof VenuesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/u/$handle': {
@@ -4487,6 +4507,7 @@ const rootRouteChildren: RootRouteChildren = {
   TournamentsTournamentIdRoute: TournamentsTournamentIdRouteWithChildren,
   TournamentsNewRoute: TournamentsNewRoute,
   UHandleRoute: UHandleRoute,
+  VenuesSlugRoute: VenuesSlugRoute,
   VerifyTierRoute: VerifyTierRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
   ApiPublicDebugRuntimeRoute: ApiPublicDebugRuntimeRoute,
