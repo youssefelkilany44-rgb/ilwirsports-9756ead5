@@ -5,9 +5,10 @@ import { cn } from "@/lib/utils";
 import { useRegionContext } from "@/lib/region-context";
 import { useGeoStore } from "@/lib/geo";
 import { VenuePickerSheet, type SelectedVenue } from "./VenuePickerSheet";
-import { VenueBadgeChip } from "./VenueBadgeChip";
-import { VenueSocialProof, type VenueSocial } from "./VenueSocialProof";
+import { VenueMeta } from "./VenueMeta";
+import type { VenueSocial } from "./VenueSocialProof";
 import { formatDriveTime, type VenueBadgeKind } from "@/lib/venues-utils";
+
 
 export type SportVenuePickerValue = {
   venue_id: string | null;
@@ -87,14 +88,15 @@ export function SportVenuePicker({
                 <span className="text-sm font-medium text-foreground truncate">
                   {value.venue_name || "Selected venue"}
                 </span>
-                {value.venue_badge ? (
-                  <VenueBadgeChip
-                    kind={value.venue_badge}
-                    venueId={value.venue_id ?? undefined}
-                    bucket="picker-selected"
-                    className="shrink-0"
-                  />
-                ) : null}
+                <VenueMeta
+                  venue_badge={value.venue_badge}
+                  venue_social={undefined}
+                  venueId={value.venue_id ?? undefined}
+                  bucket="picker-selected"
+                  showSocial={false}
+                  fallback="none"
+                  className="shrink-0"
+                />
               </div>
               <div className="text-[12px] text-muted-foreground truncate">
                 {[
@@ -119,9 +121,16 @@ export function SportVenuePicker({
                   .filter(Boolean)
                   .join(" · ") || "Tap to change"}
               </div>
-              {value.venue_social ? (
-                <VenueSocialProof social={value.venue_social} className="mt-0.5" />
-              ) : null}
+              <VenueMeta
+                venue_badge={undefined}
+                venue_social={value.venue_social}
+                venueId={value.venue_id ?? undefined}
+                bucket="picker-selected"
+                showBadge={false}
+                fallback="placeholder"
+                className="mt-0.5"
+              />
+
             </>
           ) : (
             <>

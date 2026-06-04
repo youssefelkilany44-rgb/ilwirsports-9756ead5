@@ -1,7 +1,7 @@
 import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
-import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
-import { VenueSocialProof } from "@/components/sessions/VenueSocialProof";
+import { VenueMeta } from "@/components/sessions/VenueMeta";
+
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useEffect, useRef, useState } from "react";
@@ -763,21 +763,30 @@ function SessionDetailPageInner() {
             <Row icon={<MapPin className="h-4 w-4 text-emerald-core" />}>
               <span className="inline-flex flex-wrap items-center gap-1.5">
                 <span>{s.venue_name ?? s.venue_address ?? "Venue TBD"}</span>
-                <VenueBadgeChip
-                  kind={(s as any).venue_badge ?? null}
-                  loading={!("venue_badge" in (s as any))}
-                  bucket="session_detail"
+                <VenueMeta
+                  venue_badge={(s as any).venue_badge}
+                  venue_social={undefined}
                   sessionId={s.id}
                   venueId={(s as any).venue_id ?? undefined}
-                  debug={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("debugVenueBadges") === "1"}
+                  bucket="session_detail"
+                  showSocial={false}
+                  fallback="none"
                 />
               </span>
             </Row>
-            {(s as any).venue_social ? (
-              <div className="pl-6">
-                <VenueSocialProof social={(s as any).venue_social} size="md" />
-              </div>
-            ) : null}
+            <div className="pl-6">
+              <VenueMeta
+                venue_badge={undefined}
+                venue_social={(s as any).venue_social}
+                sessionId={s.id}
+                venueId={(s as any).venue_id ?? undefined}
+                bucket="session_detail"
+                showBadge={false}
+                size="md"
+                fallback="placeholder"
+              />
+            </div>
+
             <Row icon={<Users className="h-4 w-4 text-emerald-core" />}>
               {joinedCount} / {s.capacity} joined
             </Row>
