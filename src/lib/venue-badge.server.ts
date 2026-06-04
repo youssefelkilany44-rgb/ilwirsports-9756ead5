@@ -9,11 +9,17 @@
  */
 import { classifyVenueBadge, type VenueBadgeKind } from "@/lib/venues-utils";
 
+export type VenueSocialProof = {
+  session_count: number;
+  favorite_count: number;
+  recent_session_count: number;
+} | null;
+
 export async function attachVenueBadges<T extends { venue_id?: string | null; sport_id?: string | null }>(
   supabase: any,
   rows: T[],
-): Promise<(T & { venue_badge: VenueBadgeKind; venue_badge_fallback?: boolean })[]> {
-  if (!rows.length) return rows.map((r) => ({ ...r, venue_badge: null }));
+): Promise<(T & { venue_badge: VenueBadgeKind; venue_social?: VenueSocialProof; venue_badge_fallback?: boolean })[]> {
+  if (!rows.length) return rows.map((r) => ({ ...r, venue_badge: null, venue_social: null }));
 
   const venueIds = Array.from(
     new Set(rows.map((r) => r.venue_id).filter(Boolean)),
