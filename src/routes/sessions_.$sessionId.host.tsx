@@ -21,7 +21,11 @@ import {
   History,
   X,
   Send,
+  MapPin,
 } from "lucide-react";
+import { VenueMeta } from "@/components/sessions/VenueMeta";
+import { classifyVenueBadge } from "@/lib/venues-utils";
+
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
