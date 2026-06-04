@@ -304,7 +304,7 @@ export function VenueMapPicker({
   }
 
   return (
-    <div className="space-y-3">
+    <div className={className} data-testid="venue-map">
       <div ref={wrapRef} className="relative z-[600]">
         <div
           className={
@@ -478,9 +478,9 @@ export function VenueMapPicker({
 
       <div
         ref={ref}
-        className="relative z-0 h-72 w-full overflow-hidden rounded-3xl border border-border"
+        className={mapClassName}
       />
-      <p className="text-[11px] text-mist">Tap on the map to drop a pin.</p>
+      <p className={hintClassName}>Tap on the map to drop a pin.</p>
     </div>
   );
 }
