@@ -832,14 +832,16 @@ export const getSessionDetail = createServerFn({ method: "POST" })
 
       // Attach venue_badge so the detail page can show the reputation chip.
       let venue_badge: import("@/lib/venues-utils").VenueBadgeKind = null;
+      let venue_social: { session_count: number; favorite_count: number; recent_session_count: number } | null = null;
       try {
         const { attachVenueBadges } = await import("@/lib/venue-badge.server");
         const [withBadge] = await attachVenueBadges(supabase, [session as any]);
         venue_badge = withBadge?.venue_badge ?? null;
+        venue_social = (withBadge as any)?.venue_social ?? null;
       } catch (badgeErr: any) {
         log("warn", "venue badge attach failed", { message: badgeErr?.message ?? String(badgeErr) });
       }
-      return { session: { ...(session as any), venue_badge }, participants, host: hostError ? null : host };
+      return { session: { ...(session as any), venue_badge, venue_social }, participants, host: hostError ? null : host };
     } catch (err: any) {
       log("error", "unhandled", { message: err?.message ?? String(err), name: err?.name });
       return { session: null, participants: [], host: null, error: "SERVICE_FAILED" };
