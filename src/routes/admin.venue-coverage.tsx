@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { AlertTriangle, Globe2, MapPinOff, RefreshCw } from "lucide-react";
+import { AlertTriangle, Globe2, MapPinOff, RefreshCw, Download, FileText } from "lucide-react";
+import { exportVenueCoverageCsv, exportVenueCoveragePdf } from "@/lib/venue-coverage-export";
 
 /**
  * Global Venue Coverage Audit (admin).
@@ -83,10 +84,32 @@ function AdminVenueCoveragePage() {
             Ecosystem → Country → State → City venue counts with explicit empty-state rows.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-          <RefreshCw className={isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-          Refresh
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => data && exportVenueCoverageCsv(data, { country, ecosystem, sportSlug })}
+            disabled={!data || isFetching}
+            data-testid="venue-coverage-export-csv"
+          >
+            <Download className="h-4 w-4" />
+            CSV
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => data && exportVenueCoveragePdf(data, { country, ecosystem, sportSlug })}
+            disabled={!data || isFetching}
+            data-testid="venue-coverage-export-pdf"
+          >
+            <FileText className="h-4 w-4" />
+            PDF
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw className={isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+            Refresh
+          </Button>
+        </div>
       </header>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
