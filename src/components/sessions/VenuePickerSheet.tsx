@@ -992,7 +992,34 @@ export function VenuePickerSheet({
                 </Section>
               )}
 
-              {recentsForSport.length === 0 && nearby.length === 0 && trending.length === 0 && communityFavorites.length === 0 && featured.length === 0 && popular.length === 0 && hostFavorites.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
+              {category !== "all" && (() => {
+                const map: Record<string, { rows: unknown[]; label: string }> = {
+                  trending: { rows: trending, label: "trending venues this week" },
+                  featured: { rows: featured, label: "featured venues" },
+                  popular: { rows: popular, label: "popular venues" },
+                  community: { rows: communityFavorites, label: "community favourites" },
+                  host: { rows: hostFavorites, label: "host favourites" },
+                };
+                const entry = map[category];
+                if (!entry || entry.rows.length > 0) return null;
+                return (
+                  <EmptyState
+                    icon={<Sparkles className="h-5 w-5 text-amber-300" />}
+                    title={`No ${entry.label} yet`}
+                    hint="Try another filter or tap All to see every venue we found."
+                    action={
+                      <button
+                        onClick={() => setCategory("all")}
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/[0.08] px-3 py-1.5 text-[12px] text-emerald-glow hover:bg-emerald-core/[0.16] transition"
+                      >
+                        Show all venues
+                      </button>
+                    }
+                  />
+                );
+              })()}
+
+              {category === "all" && recentsForSport.length === 0 && nearby.length === 0 && trending.length === 0 && communityFavorites.length === 0 && featured.length === 0 && popular.length === 0 && hostFavorites.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
               <EmptyState
                   icon={<MapPin className="h-5 w-5 text-emerald-core" />}
                   title={debouncedQ.length >= 2 ? "Nothing found yet" : (geo ? "Looking for venues near you…" : "Type to search globally")}
@@ -1406,16 +1433,19 @@ function EmptyState({
   icon,
   title,
   hint,
+  action,
 }: {
   icon: React.ReactNode;
   title: string;
   hint: string;
+  action?: React.ReactNode;
 }) {
   return (
     <div className="mt-10 mx-3 rounded-2xl border border-dashed border-white/10 px-5 py-8 text-center">
       <div className="mx-auto h-10 w-10 rounded-2xl bg-white/5 grid place-items-center">{icon}</div>
       <div className="mt-3 text-sm font-medium text-foreground">{title}</div>
       <div className="mt-1 text-xs text-muted-foreground max-w-[28ch] mx-auto">{hint}</div>
+      {action ? <div>{action}</div> : null}
     </div>
   );
 }
