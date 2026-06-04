@@ -764,7 +764,9 @@ export function VenuePickerSheet({
                 return (
                   <button
                     key={c.id}
-                    onClick={() => setCategory(c.id)}
+                    data-testid={`venue-picker-cat-${c.id}`}
+                    title={c.id === "trending" ? "Based on sessions hosted in the last 7 days" : undefined}
+                    onClick={() => setCategory(c.id, "chip")}
                     className={cn(
                       "shrink-0 inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition",
                       active
