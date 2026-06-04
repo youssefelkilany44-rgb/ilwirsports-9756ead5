@@ -182,8 +182,15 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
         error_name: expect.any(String),
         error_message: expect.any(String),
         has_prefill: expect.any(Boolean),
+        // Extended diagnostic metadata used by alerting/dashboards.
+        duration_ms: expect.any(Number),
+        clicked_at: expect.any(Number),
+        current_url: expect.any(String),
+        started_at_url: expect.any(String),
+        sheet_was_open: expect.any(Boolean),
       }),
     );
+    expect(fail.props.duration_ms).toBeGreaterThanOrEqual(0);
 
     // The opened event still fires first — sanity check.
     const events = await readEvents(page);
