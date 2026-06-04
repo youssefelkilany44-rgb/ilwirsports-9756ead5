@@ -1,0 +1,77 @@
+name: E2E — Venue picker visual regression
+
+# Locks in the "no embedded map" invariant for the Venue Picker via
+# Playwright visual snapshots. Any pixel-level regression where an
+# embedded Leaflet/Canvas map sneaks back into the picker sheet (or the
+# More-options disclosure remounts a map) fails the build immediately.
+#
+# Baselines live next to the spec under:
+#   e2e/venue-picker-premium-redesign-extended.spec.ts-snapshots/
+#
+# To refresh baselines after an INTENTIONAL UI change, run locally:
+#   bunx playwright test e2e/venue-picker-premium-redesign-extended.spec.ts \
+#     --update-snapshots --project=chromium
+# and commit the updated PNGs.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "e2e/venue-picker-premium-redesign-extended.spec.ts"
+      - "e2e/venue-picker-premium-redesign.spec.ts"
+      - "e2e/_helpers/venue-picker-analytics.ts"
+      - "e2e/venue-picker-premium-redesign-extended.spec.ts-snapshots/**"
+      - "src/components/sessions/VenuePickerSheet.tsx"
+      - "src/components/sessions/SportVenuePicker.tsx"
+      - "src/components/sessions/VenueMapPicker.tsx"
+      - "src/routes/sessions.new.pin.tsx"
+      - ".github/workflows/venue-picker-visual-regression.yml"
+  pull_request:
+    paths:
+      - "e2e/venue-picker-premium-redesign-extended.spec.ts"
+      - "e2e/venue-picker-premium-redesign.spec.ts"
+      - "e2e/_helpers/venue-picker-analytics.ts"
+      - "e2e/venue-picker-premium-redesign-extended.spec.ts-snapshots/**"
+      - "src/components/sessions/VenuePickerSheet.tsx"
+      - "src/components/sessions/SportVenuePicker.tsx"
+      - "src/components/sessions/VenueMapPicker.tsx"
+      - "src/routes/sessions.new.pin.tsx"
+  workflow_dispatch:
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PLAYWRIGHT_BASE_URL: ${{ secrets.STAGING_URL || 'https://project--30f83fcd-12f5-4c50-9ee3-df47d5332543-dev.lovable.app' }}
+      E2E_HOST_EMAIL: ${{ secrets.E2E_HOST_EMAIL }}
+      E2E_HOST_PASSWORD: ${{ secrets.E2E_HOST_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+
+      - name: Run venue-picker visual regression suite
+        run: |
+          bunx playwright test \
+            e2e/venue-picker-premium-redesign-extended.spec.ts \
+            e2e/venue-picker-premium-redesign.spec.ts \
+            --project=chromium \
+            --reporter=github
+
+      - name: Upload Playwright report (including snapshot diffs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-venue-picker-visual
+          path: playwright-report/
+          retention-days: 14
+
+      - name: Upload snapshot diffs (test-results)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: venue-picker-snapshot-diffs
+          path: test-results/
+          retention-days: 14
