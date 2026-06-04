@@ -55,6 +55,7 @@ import {
   type RecentVenue,
   type VenueRow,
 } from "@/lib/venues-utils";
+import { computeVenueBuckets } from "@/lib/venue-picker-buckets";
 import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
 import { BadgeCheck, Users, Activity } from "lucide-react";
 import { sportIconForVenue } from "@/lib/sport-icons";
