@@ -157,10 +157,14 @@ export function VenuePickerSheet({
   };
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+  const [pinNavigating, setPinNavigating] = useState(false);
+  const [pinNavError, setPinNavError] = useState<string | null>(null);
 
   /** Hand off to the fullscreen Drop-Pin route; on confirm it returns via
    * sessionStorage and SportVenuePicker re-applies the venue. */
   function goToPinDrop(prefillName: string) {
+    if (pinNavigating) return; // prevent duplicate clicks
+    const TARGET = "/sessions/new/pin";
     try {
       sessionStorage.setItem(
         "ilwir.pinReturnTo",
@@ -173,18 +177,49 @@ export function VenuePickerSheet({
       );
     } catch {}
     track("venues.drop_pin_opened", { sport_id: sportId ?? null, has_prefill: !!prefillName });
-    // Navigate FIRST so a router/chunk-load failure surfaces immediately
-    // instead of being swallowed by the closing sheet. Fall back to a
-    // hard navigation if the SPA router throws (stale dev chunk, etc.).
-    try {
-      const p = navigate({ to: "/sessions/new/pin" }) as unknown as Promise<unknown> | undefined;
-      if (p && typeof (p as any).then === "function") {
-        (p as Promise<unknown>).catch(() => {
-          window.location.assign("/sessions/new/pin");
-        });
+    setPinNavigating(true);
+    setPinNavError(null);
+
+    const reportFailure = (err: unknown) => {
+      const name = (err as any)?.name ?? "NavigationError";
+      const message = (err as any)?.message ?? String(err ?? "unknown");
+      track("venues.drop_pin_navigation_failed", {
+        target_route: TARGET,
+        error_name: name,
+        error_message: message,
+        sport_id: sportId ?? null,
+        has_prefill: !!prefillName,
+      });
+      setPinNavError("Map is taking longer than expected — opening the fullscreen map now.");
+      try {
+        window.location.assign(TARGET);
+      } catch {
+        // last-ditch: do nothing; user can retry
       }
-    } catch {
-      window.location.assign("/sessions/new/pin");
+    };
+
+    // Safety net: if SPA navigation hasn't moved us off this URL in 1.5s,
+    // assume a stuck route chunk and hard-navigate.
+    const startedAt = window.location.pathname;
+    const watchdog = window.setTimeout(() => {
+      if (window.location.pathname === startedAt) {
+        reportFailure(new Error("SPA navigation timeout"));
+      }
+    }, 1500);
+
+    try {
+      const p = navigate({ to: TARGET }) as unknown as Promise<unknown> | undefined;
+      if (p && typeof (p as any).then === "function") {
+        (p as Promise<unknown>)
+          .then(() => window.clearTimeout(watchdog))
+          .catch((err) => {
+            window.clearTimeout(watchdog);
+            reportFailure(err);
+          });
+      }
+    } catch (err) {
+      window.clearTimeout(watchdog);
+      reportFailure(err);
       return;
     }
     // Close the sheet on the next tick so the navigation isn't cancelled
