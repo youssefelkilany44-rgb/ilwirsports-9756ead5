@@ -196,6 +196,8 @@ function DropPinPage() {
             name.trim().length < 2
           }
           onClick={confirm}
+          data-testid="venue-pin-confirm"
+
           className="w-full h-12 rounded-xl bg-emerald-core text-black text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-emerald-core/90 transition"
         >
           {saving ? (
