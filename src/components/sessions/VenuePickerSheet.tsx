@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
+
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
@@ -152,6 +154,27 @@ export function VenuePickerSheet({
     });
   };
   const inputRef = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
+
+  /** Hand off to the fullscreen Drop-Pin route; on confirm it returns via
+   * sessionStorage and SportVenuePicker re-applies the venue. */
+  function goToPinDrop(prefillName: string) {
+    try {
+      sessionStorage.setItem(
+        "ilwir.pinReturnTo",
+        JSON.stringify({
+          path: window.location.pathname + window.location.search,
+          sportId,
+          sportSlug,
+          name: prefillName,
+        }),
+      );
+    } catch {}
+    track("venues.drop_pin_opened", { sport_id: sportId ?? null, has_prefill: !!prefillName });
+    onOpenChange(false);
+    navigate({ to: "/sessions/new/pin" as any });
+  }
+
 
   useEffect(() => {
     if (open) {
@@ -550,7 +573,8 @@ export function VenuePickerSheet({
         });
         toast.message("Couldn't auto-locate — drop a pin to confirm");
         setPinPrefillName(s.name);
-        setPinMode(true);
+        goToPinDrop(s.name);
+
       }
     } catch (e: any) {
       track("venues.geocode_cascade_error", {
@@ -729,25 +753,36 @@ export function VenuePickerSheet({
           "rounded-t-[28px] max-h-[88vh] overflow-hidden flex flex-col",
         )}
       >
-        {/* Header */}
+        {/* Header — GPS-aware, premium */}
         <div className="relative px-5 pt-5 pb-3 border-b border-white/5">
           <div className="flex items-center gap-3">
-            <motion.div
-              initial={false}
-              animate={reduced ? undefined : { boxShadow: ["0 0 0 0 rgba(16,185,129,0.0)", "0 0 0 8px rgba(16,185,129,0.10)", "0 0 0 0 rgba(16,185,129,0.0)"] }}
-              transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
-              className="h-10 w-10 rounded-2xl bg-emerald-core/15 grid place-items-center"
-            >
+            <div className="h-10 w-10 rounded-2xl bg-emerald-core/15 grid place-items-center relative">
               <MapPin className="h-5 w-5 text-emerald-core" />
-            </motion.div>
+              {geo && (
+                <span
+                  className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-core border-2 border-[hsl(var(--background))]"
+                  aria-label="Location available"
+                />
+              )}
+            </div>
             <div className="flex-1 min-w-0">
               <h2 className="text-base font-semibold text-foreground truncate">
                 {sportLabel ? `Pick a ${sportLabel} venue` : "Pick a venue"}
               </h2>
-              <p className="text-xs text-muted-foreground truncate">
-                {sportLabel
-                  ? `Showing only venues that host ${sportLabel.toLowerCase()}.`
-                  : "Tap to choose your spot."}
+              <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1">
+                {geo ? (
+                  <>
+                    <span className="text-emerald-glow">●</span>
+                    <span className="truncate">
+                      {[city, country].filter(Boolean).join(", ") || "Using your location"}
+                    </span>
+                  </>
+                ) : (
+                  <span className="truncate">Enable location for nearby picks</span>
+                )}
+                {sportLabel && (
+                  <span className="text-muted-foreground/60">· {sportLabel}</span>
+                )}
               </p>
             </div>
             <button
@@ -758,6 +793,7 @@ export function VenuePickerSheet({
               <X className="h-4 w-4" />
             </button>
           </div>
+
 
           {/* Search is only meaningful on the All tab — recommendation feeds
               (Featured/Trending/Popular/Community/Host) are curated and must
@@ -1261,73 +1297,63 @@ export function VenuePickerSheet({
           )}
 
 
-          {/* Pin-on-map (premium primary) + Manual fallback */}
+          {/* Drop pin — primary CTA. Opens a dedicated fullscreen route
+              so map interaction never lives inside a sheet-in-sheet. */}
           <div className="mt-4 mx-2 space-y-2">
-            {!showManual && !pinMode && (
-              <>
-                <button
-                  onClick={() => setPinMode(true)}
-                  className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)]"
-                >
-                  <MapIcon className="h-4 w-4 text-emerald-glow" />
-                  Drop a pin on the map
-                </button>
-                <button
-                  onClick={() => setShowManual(true)}
-                  className="w-full rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-2.5 text-xs text-muted-foreground hover:bg-white/[0.05] transition flex items-center justify-center gap-2"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Or add manually with address / coordinates
-                </button>
-              </>
-            )}
+            <button
+              onClick={() => goToPinDrop(pinPrefillName || debouncedQ.trim())}
+              className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)]"
+            >
+              <MapIcon className="h-4 w-4 text-emerald-glow" />
+              Drop a pin on the map
+            </button>
 
-            {pinMode && (
-              <PinDropPanel
-                sportId={sportId}
-                sportSlug={sportSlug}
-                initialName={pinPrefillName || debouncedQ.trim()}
-                addHost={addHost}
-                onCancel={() => setPinMode(false)}
-                onCreated={(row) => {
-                  if (row.lat != null && row.lng != null) {
-                    commit({
-                      id: row.id,
-                      name: row.name,
-                      address: row.address,
-                      city: row.city,
-                      lat: row.lat,
-                      lng: row.lng,
-                      sport_slugs: row.sport_slugs,
-                    });
-                  }
-                }}
-              />
-            )}
-
-            {showManual && (
-              <ManualForm
-                sportId={sportId}
-                sportSlug={sportSlug}
-                onCancel={() => setShowManual(false)}
-                onCreated={(row) => {
-                  setShowManual(false);
-                  if (row.lat != null && row.lng != null) {
-                    commit({
-                      id: row.id,
-                      name: row.name,
-                      address: row.address,
-                      city: row.city,
-                      lat: row.lat,
-                      lng: row.lng,
-                      sport_slugs: row.sport_slugs,
-                    });
-                  }
-                }}
-                addHost={addHost}
-              />
-            )}
+            {/* Secondary actions tucked under a disclosure — keeps the
+                picker focused on suggestions rather than admin forms. */}
+            <details className="group rounded-2xl border border-white/5 bg-white/[0.02]">
+              <summary className="list-none cursor-pointer px-4 py-2.5 text-[11px] text-muted-foreground flex items-center justify-between hover:text-foreground transition">
+                <span className="flex items-center gap-1.5">
+                  <Plus className="h-3 w-3" />
+                  More options
+                </span>
+                <span className="text-[10px] opacity-60 group-open:hidden">Manual · Custom</span>
+              </summary>
+              <div className="px-2 pb-2 space-y-2 border-t border-white/5">
+                {!showManual && (
+                  <button
+                    onClick={() => setShowManual(true)}
+                    className="mt-2 w-full rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-2.5 text-xs text-muted-foreground hover:bg-white/[0.05] transition flex items-center justify-center gap-2"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add manually with address / coordinates
+                  </button>
+                )}
+                {showManual && (
+                  <ManualForm
+                    sportId={sportId}
+                    sportSlug={sportSlug}
+                    onCancel={() => setShowManual(false)}
+                    onCreated={(row) => {
+                      setShowManual(false);
+                      if (row.lat != null && row.lng != null) {
+                        commit({
+                          id: row.id,
+                          name: row.name,
+                          address: row.address,
+                          city: row.city,
+                          lat: row.lat,
+                          lng: row.lng,
+                          sport_slugs: row.sport_slugs,
+                        });
+                      }
+                    }}
+                    addHost={addHost}
+                  />
+                )}
+              </div>
+            </details>
           </div>
+
           </>)}
         </div>
       </SheetContent>

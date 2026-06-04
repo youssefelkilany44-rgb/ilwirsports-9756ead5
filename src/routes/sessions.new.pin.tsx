@@ -1,0 +1,211 @@
+import { useEffect, useState } from "react";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowLeft, CheckCircle2, Loader2, MapPin, Navigation } from "lucide-react";
+import { toast } from "sonner";
+import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
+import { addHostVenueFn } from "@/lib/venues.functions";
+import { useGeoStore } from "@/lib/geo";
+import { haversine } from "@/lib/geo";
+import { formatDistance, formatDriveTime } from "@/lib/venues-utils";
+import { track } from "@/lib/analytics";
+
+/**
+ * Dedicated fullscreen Drop-Pin flow.
+ *
+ * Opened from VenuePickerSheet via `goToPinDrop()`. The picker writes a
+ * handoff object to `sessionStorage.ilwir.pinReturnTo`; on Confirm we
+ * create the venue, stash the result under `ilwir.pendingPinVenue`, and
+ * navigate back. `SportVenuePicker` re-applies it on mount.
+ *
+ * Why a separate route (not an in-sheet overlay):
+ * - Real browser/mobile back works naturally
+ * - No nested modal-in-modal stacking
+ * - Full viewport = real maps-app feel
+ */
+export const Route = createFileRoute("/sessions/new/pin")({
+  component: DropPinPage,
+});
+
+type Handoff = {
+  path: string;
+  sportId: string | null;
+  sportSlug: string | null;
+  name: string;
+};
+
+function readHandoff(): Handoff | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem("ilwir.pinReturnTo");
+    return raw ? (JSON.parse(raw) as Handoff) : null;
+  } catch {
+    return null;
+  }
+}
+
+function DropPinPage() {
+  const router = useRouter();
+  const addHost = useServerFn(addHostVenueFn);
+  const userLat = useGeoStore((s) => s.lat);
+  const userLng = useGeoStore((s) => s.lng);
+
+  const [handoff, setHandoff] = useState<Handoff | null>(null);
+  const [name, setName] = useState("");
+  const [pin, setPin] = useState<{
+    lat: number | null;
+    lng: number | null;
+    address: string | null;
+  }>({ lat: null, lng: null, address: null });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const h = readHandoff();
+    setHandoff(h);
+    setName(h?.name ?? "");
+    track("venues.pin_route_opened", { sport_id: h?.sportId ?? null });
+  }, []);
+
+  const distanceKm =
+    userLat != null && userLng != null && pin.lat != null && pin.lng != null
+      ? haversine(userLat, userLng, pin.lat, pin.lng)
+      : null;
+
+  function goBack() {
+    if (handoff?.path) {
+      router.navigate({ to: handoff.path as any });
+    } else {
+      router.history.back();
+    }
+  }
+
+  async function confirm() {
+    if (!handoff?.sportId) {
+      toast.error("Sport context lost — re-open from the venue picker");
+      return;
+    }
+    if (name.trim().length < 2) {
+      toast.error("Venue name is too short");
+      return;
+    }
+    if (pin.lat == null || pin.lng == null) {
+      toast.error("Drop a pin on the map first");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await addHost({
+        data: {
+          name: name.trim(),
+          address: pin.address ?? null,
+          city: null,
+          lat: pin.lat,
+          lng: pin.lng,
+          maps_link: `https://www.google.com/maps/search/?api=1&query=${pin.lat},${pin.lng}`,
+          sportId: handoff.sportId,
+        },
+      });
+      const venue = res.venue as any;
+      try {
+        sessionStorage.setItem(
+          "ilwir.pendingPinVenue",
+          JSON.stringify({
+            id: venue.id,
+            name: venue.name,
+            address: venue.address ?? null,
+            city: venue.city ?? null,
+            lat: pin.lat,
+            lng: pin.lng,
+            sport_slugs: handoff.sportSlug ? [handoff.sportSlug] : venue.sport_slugs ?? [],
+          }),
+        );
+        sessionStorage.removeItem("ilwir.pinReturnTo");
+      } catch {}
+      track("venues.pin_route_confirmed", {
+        sport_id: handoff.sportId,
+        has_address: !!pin.address,
+        distance_km: distanceKm,
+      });
+      toast.success("Venue saved");
+      goBack();
+    } catch (e: any) {
+      toast.error(e?.message || "Could not save venue");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-[hsl(var(--background))]">
+      {/* Top bar */}
+      <header className="relative px-4 pt-[max(env(safe-area-inset-top),12px)] pb-3 bg-gradient-to-b from-black/70 to-transparent">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={goBack}
+            className="h-10 w-10 grid place-items-center rounded-full bg-black/50 backdrop-blur-md border border-white/10 hover:bg-black/70"
+            aria-label="Back"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div className="flex-1 min-w-0">
+            <h1 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+              <MapPin className="h-4 w-4 text-emerald-core" />
+              Drop a pin
+            </h1>
+            <p className="text-[11px] text-muted-foreground truncate">
+              {pin.address ?? "Tap the map to mark your venue"}
+            </p>
+          </div>
+          {distanceKm != null && (
+            <div className="text-right">
+              <div className="text-[11px] text-emerald-glow flex items-center gap-1">
+                <Navigation className="h-3 w-3" />
+                {formatDistance(distanceKm)}
+              </div>
+              <div className="text-[10px] text-muted-foreground">
+                {formatDriveTime(distanceKm)}
+              </div>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* Map */}
+      <div className="flex-1 min-h-0 relative">
+        <VenueMapPicker
+          value={{ lat: pin.lat, lng: pin.lng, address: pin.address }}
+          onChange={(v) =>
+            setPin({ lat: v.lat, lng: v.lng, address: v.address ?? null })
+          }
+        />
+      </div>
+
+      {/* Bottom sticky CTA */}
+      <div className="px-4 pt-3 pb-[max(env(safe-area-inset-bottom),16px)] bg-gradient-to-t from-black/80 via-black/60 to-transparent space-y-3 border-t border-white/5">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Venue name (e.g. The corner court)"
+          className="w-full h-11 rounded-xl bg-white/[0.04] border border-white/10 px-4 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-emerald-core/60"
+        />
+        <button
+          disabled={
+            saving ||
+            pin.lat == null ||
+            pin.lng == null ||
+            name.trim().length < 2
+          }
+          onClick={confirm}
+          className="w-full h-12 rounded-xl bg-emerald-core text-black text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-emerald-core/90 transition"
+        >
+          {saving ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4" />
+          )}
+          {pin.lat == null ? "Tap the map to drop a pin" : "Confirm venue"}
+        </button>
+      </div>
+    </div>
+  );
+}
