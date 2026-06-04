@@ -17,6 +17,8 @@ export type SportVenuePickerValue = {
   venue_sport_slugs?: string[];
   lat: number | null;
   lng: number | null;
+  venue_badge?: VenueBadgeKind;
+  venue_social?: VenueSocial;
 };
 
 export function SportVenuePicker({
