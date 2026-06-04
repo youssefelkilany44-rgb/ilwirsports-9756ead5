@@ -1297,73 +1297,63 @@ export function VenuePickerSheet({
           )}
 
 
-          {/* Pin-on-map (premium primary) + Manual fallback */}
+          {/* Drop pin — primary CTA. Opens a dedicated fullscreen route
+              so map interaction never lives inside a sheet-in-sheet. */}
           <div className="mt-4 mx-2 space-y-2">
-            {!showManual && !pinMode && (
-              <>
-                <button
-                  onClick={() => setPinMode(true)}
-                  className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)]"
-                >
-                  <MapIcon className="h-4 w-4 text-emerald-glow" />
-                  Drop a pin on the map
-                </button>
-                <button
-                  onClick={() => setShowManual(true)}
-                  className="w-full rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-2.5 text-xs text-muted-foreground hover:bg-white/[0.05] transition flex items-center justify-center gap-2"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Or add manually with address / coordinates
-                </button>
-              </>
-            )}
+            <button
+              onClick={() => goToPinDrop(pinPrefillName || debouncedQ.trim())}
+              className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)]"
+            >
+              <MapIcon className="h-4 w-4 text-emerald-glow" />
+              Drop a pin on the map
+            </button>
 
-            {pinMode && (
-              <PinDropPanel
-                sportId={sportId}
-                sportSlug={sportSlug}
-                initialName={pinPrefillName || debouncedQ.trim()}
-                addHost={addHost}
-                onCancel={() => setPinMode(false)}
-                onCreated={(row) => {
-                  if (row.lat != null && row.lng != null) {
-                    commit({
-                      id: row.id,
-                      name: row.name,
-                      address: row.address,
-                      city: row.city,
-                      lat: row.lat,
-                      lng: row.lng,
-                      sport_slugs: row.sport_slugs,
-                    });
-                  }
-                }}
-              />
-            )}
-
-            {showManual && (
-              <ManualForm
-                sportId={sportId}
-                sportSlug={sportSlug}
-                onCancel={() => setShowManual(false)}
-                onCreated={(row) => {
-                  setShowManual(false);
-                  if (row.lat != null && row.lng != null) {
-                    commit({
-                      id: row.id,
-                      name: row.name,
-                      address: row.address,
-                      city: row.city,
-                      lat: row.lat,
-                      lng: row.lng,
-                      sport_slugs: row.sport_slugs,
-                    });
-                  }
-                }}
-                addHost={addHost}
-              />
-            )}
+            {/* Secondary actions tucked under a disclosure — keeps the
+                picker focused on suggestions rather than admin forms. */}
+            <details className="group rounded-2xl border border-white/5 bg-white/[0.02]">
+              <summary className="list-none cursor-pointer px-4 py-2.5 text-[11px] text-muted-foreground flex items-center justify-between hover:text-foreground transition">
+                <span className="flex items-center gap-1.5">
+                  <Plus className="h-3 w-3" />
+                  More options
+                </span>
+                <span className="text-[10px] opacity-60 group-open:hidden">Manual · Custom</span>
+              </summary>
+              <div className="px-2 pb-2 space-y-2 border-t border-white/5">
+                {!showManual && (
+                  <button
+                    onClick={() => setShowManual(true)}
+                    className="mt-2 w-full rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-2.5 text-xs text-muted-foreground hover:bg-white/[0.05] transition flex items-center justify-center gap-2"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add manually with address / coordinates
+                  </button>
+                )}
+                {showManual && (
+                  <ManualForm
+                    sportId={sportId}
+                    sportSlug={sportSlug}
+                    onCancel={() => setShowManual(false)}
+                    onCreated={(row) => {
+                      setShowManual(false);
+                      if (row.lat != null && row.lng != null) {
+                        commit({
+                          id: row.id,
+                          name: row.name,
+                          address: row.address,
+                          city: row.city,
+                          lat: row.lat,
+                          lng: row.lng,
+                          sport_slugs: row.sport_slugs,
+                        });
+                      }
+                    }}
+                    addHost={addHost}
+                  />
+                )}
+              </div>
+            </details>
           </div>
+
           </>)}
         </div>
       </SheetContent>
