@@ -50,7 +50,7 @@ import {
   pushRecentVenue,
   clearRecentQueries,
   rankVenues,
-  venueActivityScore: _unusedVenueActivityScore,
+  // venueActivityScore removed — bucket logic now lives in venue-picker-buckets.ts
   classifyVenueBadge,
   type RecentVenue,
   type VenueRow,
