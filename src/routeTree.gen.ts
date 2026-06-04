@@ -90,6 +90,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AdminXpAuditRouteImport } from './routes/admin.xp-audit'
 import { Route as AdminVenuesRouteImport } from './routes/admin.venues'
 import { Route as AdminVenueSignalsRouteImport } from './routes/admin.venue-signals'
+import { Route as AdminVenueCoverageReportsRouteImport } from './routes/admin.venue-coverage-reports'
 import { Route as AdminVenueCoverageRouteImport } from './routes/admin.venue-coverage'
 import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
@@ -626,6 +627,12 @@ const AdminVenueSignalsRoute = AdminVenueSignalsRouteImport.update({
   path: '/venue-signals',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminVenueCoverageReportsRoute =
+  AdminVenueCoverageReportsRouteImport.update({
+    id: '/venue-coverage-reports',
+    path: '/venue-coverage-reports',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminVenueCoverageRoute = AdminVenueCoverageRouteImport.update({
   id: '/venue-coverage',
   path: '/venue-coverage',
@@ -1363,6 +1370,7 @@ export interface FileRoutesByFullPath {
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
   '/admin/venue-coverage': typeof AdminVenueCoverageRoute
+  '/admin/venue-coverage-reports': typeof AdminVenueCoverageReportsRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
@@ -1565,6 +1573,7 @@ export interface FileRoutesByTo {
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
   '/admin/venue-coverage': typeof AdminVenueCoverageRoute
+  '/admin/venue-coverage-reports': typeof AdminVenueCoverageReportsRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
@@ -1771,6 +1780,7 @@ export interface FileRoutesById {
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
   '/admin/venue-coverage': typeof AdminVenueCoverageRoute
+  '/admin/venue-coverage-reports': typeof AdminVenueCoverageReportsRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
@@ -1979,6 +1989,7 @@ export interface FileRouteTypes {
     | '/admin/store'
     | '/admin/support'
     | '/admin/venue-coverage'
+    | '/admin/venue-coverage-reports'
     | '/admin/venue-signals'
     | '/admin/venues'
     | '/admin/xp-audit'
@@ -2181,6 +2192,7 @@ export interface FileRouteTypes {
     | '/admin/store'
     | '/admin/support'
     | '/admin/venue-coverage'
+    | '/admin/venue-coverage-reports'
     | '/admin/venue-signals'
     | '/admin/venues'
     | '/admin/xp-audit'
@@ -2386,6 +2398,7 @@ export interface FileRouteTypes {
     | '/admin/store'
     | '/admin/support'
     | '/admin/venue-coverage'
+    | '/admin/venue-coverage-reports'
     | '/admin/venue-signals'
     | '/admin/venues'
     | '/admin/xp-audit'
@@ -3171,6 +3184,13 @@ declare module '@tanstack/react-router' {
       path: '/venue-signals'
       fullPath: '/admin/venue-signals'
       preLoaderRoute: typeof AdminVenueSignalsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/venue-coverage-reports': {
+      id: '/admin/venue-coverage-reports'
+      path: '/venue-coverage-reports'
+      fullPath: '/admin/venue-coverage-reports'
+      preLoaderRoute: typeof AdminVenueCoverageReportsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/venue-coverage': {
@@ -4181,6 +4201,7 @@ interface AdminRouteChildren {
   AdminStoreRoute: typeof AdminStoreRouteWithChildren
   AdminSupportRoute: typeof AdminSupportRoute
   AdminVenueCoverageRoute: typeof AdminVenueCoverageRoute
+  AdminVenueCoverageReportsRoute: typeof AdminVenueCoverageReportsRoute
   AdminVenueSignalsRoute: typeof AdminVenueSignalsRoute
   AdminVenuesRoute: typeof AdminVenuesRoute
   AdminXpAuditRoute: typeof AdminXpAuditRoute
@@ -4231,6 +4252,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminStoreRoute: AdminStoreRouteWithChildren,
   AdminSupportRoute: AdminSupportRoute,
   AdminVenueCoverageRoute: AdminVenueCoverageRoute,
+  AdminVenueCoverageReportsRoute: AdminVenueCoverageReportsRoute,
   AdminVenueSignalsRoute: AdminVenueSignalsRoute,
   AdminVenuesRoute: AdminVenuesRoute,
   AdminXpAuditRoute: AdminXpAuditRoute,
