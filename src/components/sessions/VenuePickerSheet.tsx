@@ -62,7 +62,9 @@ import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
 import { BadgeCheck, Users, Activity } from "lucide-react";
 import { sportIconForVenue } from "@/lib/sport-icons";
 import { getSportMeta } from "@/lib/allowed-sports";
-import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
+// VenueMapPicker intentionally NOT imported here — the picker never
+// renders a map. Drop-pin lives at /sessions/new/pin.
+
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
