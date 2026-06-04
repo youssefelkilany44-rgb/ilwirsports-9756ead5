@@ -1328,6 +1328,7 @@ export function VenuePickerSheet({
               />
             )}
           </div>
+          </>)}
         </div>
       </SheetContent>
     </Sheet>
