@@ -127,6 +127,19 @@ test.describe("Venue badges + social proof", () => {
     if (await detailsStrip.isVisible().catch(() => false)) {
       await assertSocialProofShape(detailsStrip, "details strip");
     }
+
+    // Attendee-only trust artifacts: when present they must match the
+    // host-view contract (testid + numeric "N session(s) hosted here" copy).
+    const trust = page.getByTestId("session-detail-trust-line").first();
+    if (await trust.isVisible().catch(() => false)) {
+      const txt = (await trust.innerText()).trim();
+      expect(/\d+\s+session(s)?\s+hosted here/i.test(txt), `Trust line copy off: "${txt}"`).toBeTruthy();
+      assertPluralisationOk(txt, "details trust line");
+    }
+    const radius = page.getByTestId("session-detail-radius-notice").first();
+    if (await radius.isVisible().catch(() => false)) {
+      await expect(radius).toContainText(/wider search radius/i);
+    }
   });
 
   test("switching sessions never leaves stale social-proof counts on screen", async ({ page }) => {

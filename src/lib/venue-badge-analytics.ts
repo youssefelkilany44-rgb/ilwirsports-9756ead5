@@ -58,8 +58,26 @@ export function trackVenueBadgeClick(payload: {
   track("venue_badge_click", payload);
 }
 
+const trustSeen = new Map<string, number>();
+export function trackVenueTrustLineClick(payload: {
+  surface: "session_detail" | "host_dashboard" | "venue_profile";
+  session_id?: string;
+  venue_id?: string;
+  venue_slug?: string;
+  session_count?: number;
+}) {
+  const k = `${payload.surface}|${payload.venue_id ?? payload.venue_slug ?? payload.session_id ?? "_"}`;
+  const now = Date.now();
+  const last = trustSeen.get(k) ?? 0;
+  if (now - last < CLICK_WINDOW_MS) return;
+  trustSeen.set(k, now);
+  gc(trustSeen, CLICK_WINDOW_MS);
+  track("venue_trust_line_click", payload);
+}
+
 /** Test-only: reset internal rate-limit state. */
 export function __resetVenueBadgeAnalytics() {
   viewSeen.clear();
   clickSeen.clear();
+  trustSeen.clear();
 }

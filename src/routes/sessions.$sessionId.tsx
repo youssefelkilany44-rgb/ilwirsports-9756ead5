@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
+import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
@@ -800,6 +801,15 @@ function SessionDetailPageInner() {
                         to="/venues/$slug"
                         params={{ slug: venueSlug }}
                         className="text-emerald-glow hover:underline"
+                        onClick={() =>
+                          trackVenueTrustLineClick({
+                            surface: "session_detail",
+                            session_id: s.id,
+                            venue_id: (s as any).venue_id ?? undefined,
+                            venue_slug: venueSlug,
+                            session_count: count,
+                          })
+                        }
                       >
                         {txt} →
                       </Link>

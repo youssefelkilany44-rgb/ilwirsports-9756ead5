@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { classifyVenueBadge } from "@/lib/venues-utils";
+import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
@@ -1561,7 +1562,20 @@ function HostVenueStrip({ sessionId }: { sessionId: string }) {
   return (
     <div className="px-5 pt-3">
       {data.slug ? (
-        <Link to="/venues/$slug" params={{ slug: data.slug }} className="block">
+        <Link
+          to="/venues/$slug"
+          params={{ slug: data.slug }}
+          className="block"
+          onClick={() =>
+            trackVenueTrustLineClick({
+              surface: "host_dashboard",
+              session_id: sessionId,
+              venue_id: data.venue_id ?? undefined,
+              venue_slug: data.slug ?? undefined,
+              session_count: sessionsHosted,
+            })
+          }
+        >
           {inner}
         </Link>
       ) : (
