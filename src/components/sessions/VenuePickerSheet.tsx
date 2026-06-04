@@ -1186,6 +1186,10 @@ export function VenuePickerSheet({
             </div>
           )}
 
+          {/* Search-only affordances (AI fuzzy, custom location, drop pin,
+              manual entry) are exclusive to the All tab. Recommendation
+              feeds must never collapse into manual-venue mode. */}
+          {category === "all" && (<>
           {/* AI fuzzy fallback — only when geocoders + DB returned nothing */}
           {sportId && shouldAskAi && (aiLoading || aiSuggestions.length > 0) && (
             <div className="mt-4">
