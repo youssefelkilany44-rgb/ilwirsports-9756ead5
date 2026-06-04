@@ -122,7 +122,29 @@ export function VenuePickerSheet({
   const [showManual, setShowManual] = useState(false);
   const [pinMode, setPinMode] = useState(false);
   type DiscoveryCategory = "all" | "featured" | "trending" | "popular" | "community" | "host";
-  const [category, setCategory] = useState<DiscoveryCategory>("all");
+  const CATEGORY_STORAGE_KEY = "ilwir:venue-picker:category";
+  const [category, setCategoryRaw] = useState<DiscoveryCategory>(() => {
+    if (typeof window === "undefined") return "all";
+    try {
+      const saved = window.localStorage.getItem(CATEGORY_STORAGE_KEY);
+      if (saved && ["all", "featured", "trending", "popular", "community", "host"].includes(saved)) {
+        return saved as DiscoveryCategory;
+      }
+    } catch {}
+    return "all";
+  });
+  const setCategory = (next: DiscoveryCategory, source: "chip" | "empty_fallback" = "chip") => {
+    setCategoryRaw((prev) => {
+      if (prev !== next) {
+        try { window.localStorage.setItem(CATEGORY_STORAGE_KEY, next); } catch {}
+        track("venue_picker_category_change", { from: prev, to: next, source, sport_id: sportId ?? null });
+        if (source === "empty_fallback") {
+          track("venue_picker_show_all_from_empty", { from: prev, sport_id: sportId ?? null });
+        }
+      }
+      return next;
+    });
+  };
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -742,7 +764,9 @@ export function VenuePickerSheet({
                 return (
                   <button
                     key={c.id}
-                    onClick={() => setCategory(c.id)}
+                    data-testid={`venue-picker-cat-${c.id}`}
+                    title={c.id === "trending" ? "Based on sessions hosted in the last 7 days" : undefined}
+                    onClick={() => setCategory(c.id, "chip")}
                     className={cn(
                       "shrink-0 inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition",
                       active
@@ -993,29 +1017,36 @@ export function VenuePickerSheet({
               )}
 
               {category !== "all" && (() => {
-                const map: Record<string, { rows: unknown[]; label: string }> = {
-                  trending: { rows: trending, label: "trending venues this week" },
-                  featured: { rows: featured, label: "featured venues" },
-                  popular: { rows: popular, label: "popular venues" },
-                  community: { rows: communityFavorites, label: "community favourites" },
-                  host: { rows: hostFavorites, label: "host favourites" },
+                const map: Record<string, { rows: unknown[]; label: string; hint: string }> = {
+                  trending: {
+                    rows: trending,
+                    label: "trending venues this week",
+                    hint: "Trending is based on sessions hosted in the last 7 days. Try another filter or tap All to see every venue we found.",
+                  },
+                  featured: { rows: featured, label: "featured venues", hint: "Featured venues are hand-picked by our team. Try another filter or tap All to see every venue we found." },
+                  popular: { rows: popular, label: "popular venues", hint: "Popular venues have the most sessions overall. Try another filter or tap All to see every venue we found." },
+                  community: { rows: communityFavorites, label: "community favourites", hint: "Community favourites are the most-saved venues. Try another filter or tap All to see every venue we found." },
+                  host: { rows: hostFavorites, label: "host favourites", hint: "Host favourites are venues hosts return to often. Try another filter or tap All to see every venue we found." },
                 };
                 const entry = map[category];
                 if (!entry || entry.rows.length > 0) return null;
                 return (
-                  <EmptyState
-                    icon={<Sparkles className="h-5 w-5 text-amber-300" />}
-                    title={`No ${entry.label} yet`}
-                    hint="Try another filter or tap All to see every venue we found."
-                    action={
-                      <button
-                        onClick={() => setCategory("all")}
-                        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/[0.08] px-3 py-1.5 text-[12px] text-emerald-glow hover:bg-emerald-core/[0.16] transition"
-                      >
-                        Show all venues
-                      </button>
-                    }
-                  />
+                  <div data-testid={`venue-picker-empty-${category}`}>
+                    <EmptyState
+                      icon={<Sparkles className="h-5 w-5 text-amber-300" />}
+                      title={`No ${entry.label} yet`}
+                      hint={entry.hint}
+                      action={
+                        <button
+                          data-testid="venue-picker-show-all"
+                          onClick={() => setCategory("all", "empty_fallback")}
+                          className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/[0.08] px-3 py-1.5 text-[12px] text-emerald-glow hover:bg-emerald-core/[0.16] transition"
+                        >
+                          Show all venues
+                        </button>
+                      }
+                    />
+                  </div>
                 );
               })()}
 
