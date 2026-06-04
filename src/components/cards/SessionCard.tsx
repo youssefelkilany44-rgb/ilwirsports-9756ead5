@@ -66,11 +66,24 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
           {s.title}
         </h3>
         <div className="grid grid-cols-2 gap-y-1.5 text-[11px] text-mist">
-          <span className="flex items-center gap-1.5"><MapPin className="h-3 w-3 text-emerald-core" />{s.venue.split(",")[0]}</span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <MapPin className="h-3 w-3 shrink-0 text-emerald-core" />
+            <span className="truncate">{s.venue.split(",")[0]}</span>
+            {s.venue_badge ? (
+              <VenueBadgeChip
+                kind={s.venue_badge}
+                className="ml-1 shrink-0"
+                sessionId={s.id}
+                venueId={s.venue_id}
+                bucket="session-card"
+              />
+            ) : null}
+          </span>
           <span className="flex items-center gap-1.5"><Clock className="h-3 w-3 text-emerald-core" />{s.starts}</span>
           <span className="flex items-center gap-1.5"><Users className="h-3 w-3 text-emerald-core" />{s.spots.taken}/{s.spots.total} joined</span>
           <span className="flex items-center gap-1.5"><Flame className="h-3 w-3 text-gold" />{s.skill}</span>
         </div>
+        {s.venue_social ? <VenueSocialProof social={s.venue_social} /> : null}
 
         <div className="space-y-1">
           <div className="h-1 overflow-hidden rounded-full bg-muted">
