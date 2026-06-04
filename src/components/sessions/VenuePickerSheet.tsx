@@ -154,6 +154,27 @@ export function VenuePickerSheet({
     });
   };
   const inputRef = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
+
+  /** Hand off to the fullscreen Drop-Pin route; on confirm it returns via
+   * sessionStorage and SportVenuePicker re-applies the venue. */
+  function goToPinDrop(prefillName: string) {
+    try {
+      sessionStorage.setItem(
+        "ilwir.pinReturnTo",
+        JSON.stringify({
+          path: window.location.pathname + window.location.search,
+          sportId,
+          sportSlug,
+          name: prefillName,
+        }),
+      );
+    } catch {}
+    track("venues.drop_pin_opened", { sport_id: sportId ?? null, has_prefill: !!prefillName });
+    onOpenChange(false);
+    navigate({ to: "/sessions/new/pin" as any });
+  }
+
 
   useEffect(() => {
     if (open) {
