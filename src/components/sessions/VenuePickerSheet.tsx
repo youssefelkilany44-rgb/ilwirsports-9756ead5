@@ -50,11 +50,12 @@ import {
   pushRecentVenue,
   clearRecentQueries,
   rankVenues,
-  venueActivityScore,
+  // venueActivityScore removed — bucket logic now lives in venue-picker-buckets.ts
   classifyVenueBadge,
   type RecentVenue,
   type VenueRow,
 } from "@/lib/venues-utils";
+import { computeVenueBuckets } from "@/lib/venue-picker-buckets";
 import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
 import { BadgeCheck, Users, Activity } from "lucide-react";
 import { sportIconForVenue } from "@/lib/sport-icons";
@@ -320,139 +321,24 @@ export function VenuePickerSheet({
     () => new Set([...recentsForSport.map((r) => r.id), ...personalIds]),
     [recentsForSport, personalIds],
   );
-  const nearby = useMemo(
-    () =>
-      geo
-        ? rankedAll
-            .filter(
-              (v) => v.distance_km != null && v.distance_km <= 25 && !excludedIds.has(v.id),
-            )
-            .slice(0, 5)
-        : [],
-    [rankedAll, geo, excludedIds],
+  const buckets = useMemo(
+    () => computeVenueBuckets(rankedAll, { excludedIds, geo: !!geo, limit: 4 }),
+    [rankedAll, excludedIds, geo],
   );
-  const nearbyIds = useMemo(() => new Set(nearby.map((v) => v.id)), [nearby]);
-  const trending = useMemo(
-    () =>
-      rankedAll
-        .filter(
-          (v) =>
-            (v.recent_session_count ?? 0) >= 1 &&
-            !excludedIds.has(v.id) &&
-            !nearbyIds.has(v.id),
-        )
-        .sort((a, b) => (b.recent_session_count ?? 0) - (a.recent_session_count ?? 0))
-        .slice(0, 4),
-    [rankedAll, excludedIds, nearbyIds],
-  );
-  const trendingIds = useMemo(() => new Set(trending.map((v) => v.id)), [trending]);
-  const communityFavorites = useMemo(
-    () =>
-      rankedAll
-        .filter(
-          (v) =>
-            (v.favorite_count ?? 0) >= 1 &&
-            !excludedIds.has(v.id) &&
-            !nearbyIds.has(v.id) &&
-            !trendingIds.has(v.id),
-        )
-        .sort((a, b) => (b.favorite_count ?? 0) - (a.favorite_count ?? 0))
-        .slice(0, 4),
-    [rankedAll, excludedIds, nearbyIds, trendingIds],
-  );
-  const communityFavoriteIds = useMemo(
-    () => new Set(communityFavorites.map((v) => v.id)),
-    [communityFavorites],
-  );
-  // Featured: editorial picks (featured flag) or high popularity_score.
-  // Sort: featured flag first, then popularity_score desc.
-  const featured = useMemo(
-    () =>
-      rankedAll
-        .filter(
-          (v) =>
-            (v.featured === true || (v.popularity_score ?? 0) >= 80) &&
-            !excludedIds.has(v.id) &&
-            !nearbyIds.has(v.id) &&
-            !trendingIds.has(v.id) &&
-            !communityFavoriteIds.has(v.id),
-        )
-        .sort((a, b) => {
-          const fa = a.featured === true ? 1 : 0;
-          const fb = b.featured === true ? 1 : 0;
-          if (fa !== fb) return fb - fa;
-          return (b.popularity_score ?? 0) - (a.popularity_score ?? 0);
-        })
-        .slice(0, 4),
-    [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds],
-  );
-  const featuredIds = useMemo(() => new Set(featured.map((v) => v.id)), [featured]);
-  // Host Favourites: community-pinned (source='host') or repeat-hosted venues.
-  // Sort: repeat_host_count desc, then session_count desc.
-  const hostFavorites = useMemo(
-    () =>
-      rankedAll
-        .filter(
-          (v) =>
-            (v.source === "host" || (v.repeat_host_count ?? 0) >= 2) &&
-            !excludedIds.has(v.id) &&
-            !nearbyIds.has(v.id) &&
-            !trendingIds.has(v.id) &&
-            !communityFavoriteIds.has(v.id) &&
-            !featuredIds.has(v.id),
-        )
-        .sort((a, b) => {
-          const ra = a.repeat_host_count ?? 0;
-          const rb = b.repeat_host_count ?? 0;
-          if (ra !== rb) return rb - ra;
-          return (b.session_count ?? 0) - (a.session_count ?? 0);
-        })
-        .slice(0, 4),
-    [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds, featuredIds],
-  );
-  const hostFavoriteIds = useMemo(
-    () => new Set(hostFavorites.map((v) => v.id)),
-    [hostFavorites],
-  );
-  // Popular: all-time activity. Sort: session_count desc, then
-  // popularity_score desc as tie-breaker so the bucket still ranks something
-  // when signals are missing (e.g. fresh markets pre-seed).
-  const popular = useMemo(
-    () =>
-      rankedAll
-        .filter(
-          (v) =>
-            !excludedIds.has(v.id) &&
-            !nearbyIds.has(v.id) &&
-            !trendingIds.has(v.id) &&
-            !communityFavoriteIds.has(v.id) &&
-            !featuredIds.has(v.id) &&
-            !hostFavoriteIds.has(v.id) &&
-            ((v.session_count ?? 0) > 0 || (v.popularity_score ?? 0) >= 40),
-        )
-        .sort((a, b) => {
-          const sa = a.session_count ?? 0;
-          const sb = b.session_count ?? 0;
-          if (sa !== sb) return sb - sa;
-          return (b.popularity_score ?? 0) - (a.popularity_score ?? 0);
-        })
-        .slice(0, 4),
-    [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds, featuredIds, hostFavoriteIds],
-  );
-  const popularIds = useMemo(() => new Set(popular.map((v) => v.id)), [popular]);
+  const { nearby, trending, community: communityFavorites, featured, host: hostFavorites, popular } = buckets;
+  const usedIds = useMemo(() => {
+    const s = new Set<string>();
+    for (const v of nearby) s.add(v.id);
+    for (const v of trending) s.add(v.id);
+    for (const v of communityFavorites) s.add(v.id);
+    for (const v of featured) s.add(v.id);
+    for (const v of hostFavorites) s.add(v.id);
+    for (const v of popular) s.add(v.id);
+    return s;
+  }, [nearby, trending, communityFavorites, featured, hostFavorites, popular]);
   const all = useMemo(
-    () =>
-      rankedAll.filter(
-        (v) =>
-          !excludedIds.has(v.id) &&
-          !nearbyIds.has(v.id) &&
-          !trendingIds.has(v.id) &&
-          !communityFavoriteIds.has(v.id) &&
-          !featuredIds.has(v.id) &&
-          !hostFavoriteIds.has(v.id) &&
-          !popularIds.has(v.id),
-      ),
-    [rankedAll, excludedIds, nearbyIds, trendingIds, communityFavoriteIds, featuredIds, hostFavoriteIds, popularIds],
+    () => rankedAll.filter((v) => !excludedIds.has(v.id) && !usedIds.has(v.id)),
+    [rankedAll, excludedIds, usedIds],
   );
 
   // Web (Photon + Nominatim) — fires for any non-trivial query so we feel
