@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, CheckCircle2, Loader2, MapPin, Navigation } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, MapPin, Navigation, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
 import { addHostVenueFn } from "@/lib/venues.functions";
@@ -58,6 +58,9 @@ function DropPinPage() {
     address: string | null;
   }>({ lat: null, lng: null, address: null });
   const [saving, setSaving] = useState(false);
+  const [mapRetryKey, setMapRetryKey] = useState(0);
+  const [mapFailed, setMapFailed] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
 
   useEffect(() => {
     const h = readHandoff();
@@ -65,6 +68,33 @@ function DropPinPage() {
     setName(h?.name ?? "");
     track("venues.pin_route_opened", { sport_id: h?.sportId ?? null });
   }, []);
+
+  useEffect(() => {
+    setMapReady(false);
+    setMapFailed(false);
+    const startedAt = Date.now();
+    const timer = window.setTimeout(() => {
+      if (!document.querySelector(".leaflet-container")) {
+        setMapFailed(true);
+        const message = "The map did not finish loading. Retry to open it again.";
+        toast.error(message);
+        track("venues.pin_route_map_failed", {
+          route: "/sessions/new/pin",
+          retry_key: mapRetryKey,
+          duration_ms: Date.now() - startedAt,
+          current_url: window.location.href,
+        });
+      }
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [mapRetryKey]);
+
+  function retryMap() {
+    setMapFailed(false);
+    setMapReady(false);
+    setMapRetryKey((k) => k + 1);
+    toast.message("Retrying map…");
+  }
 
   const distanceKm =
     userLat != null && userLng != null && pin.lat != null && pin.lng != null
