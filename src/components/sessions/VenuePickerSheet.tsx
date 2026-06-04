@@ -290,6 +290,12 @@ export function VenuePickerSheet({
     }, 1800);
 
     try {
+      const forcedChunkFailures = Number((window as any).__ILWIR_FORCE_DROP_PIN_ROUTE_CHUNK_FAILURES ?? 0);
+      if (forcedChunkFailures > 0) {
+        (window as any).__ILWIR_FORCE_DROP_PIN_ROUTE_CHUNK_FAILURES = forcedChunkFailures - 1;
+        await fetch(`/assets/sessions-new-pin-route-chunk.js?forced=${clickedAt}`).catch(() => {});
+        throw new Error("Forced route chunk/network failure while loading /sessions/new/pin");
+      }
       await router.navigate({ to: TARGET });
       if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
       onOpenChange(false);
