@@ -125,14 +125,20 @@ export function VenuePickerSheet({
   const CATEGORY_STORAGE_KEY = "ilwir:venue-picker:category";
   const [category, setCategoryRaw] = useState<DiscoveryCategory>(() => {
     if (typeof window === "undefined") return "all";
+    const VALID = ["all", "featured", "trending", "popular", "community", "host"];
+    // Deep link wins over localStorage so shared URLs always land on the right filter.
+    try {
+      const url = new URL(window.location.href);
+      const fromUrl = url.searchParams.get("venue_cat");
+      if (fromUrl && VALID.includes(fromUrl)) return fromUrl as DiscoveryCategory;
+    } catch {}
     try {
       const saved = window.localStorage.getItem(CATEGORY_STORAGE_KEY);
-      if (saved && ["all", "featured", "trending", "popular", "community", "host"].includes(saved)) {
-        return saved as DiscoveryCategory;
-      }
+      if (saved && VALID.includes(saved)) return saved as DiscoveryCategory;
     } catch {}
     return "all";
   });
+  const restoreFiredRef = useRef(false);
   const setCategory = (next: DiscoveryCategory, source: "chip" | "empty_fallback" = "chip") => {
     setCategoryRaw((prev) => {
       if (prev !== next) {
