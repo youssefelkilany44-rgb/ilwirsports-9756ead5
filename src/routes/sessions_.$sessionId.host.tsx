@@ -1491,8 +1491,8 @@ function HostVenueStrip({ sessionId }: { sessionId: string }) {
     },
   });
   if (!data || (!data.name && !data.address)) return null;
-  const { default: classify } = { default: classifyVenueBadge };
-  const badge = classify({
+  const badge = classifyVenueBadge({
+
     popularity_score: data.popularity_score,
     source: data.source,
     featured: data.featured,
