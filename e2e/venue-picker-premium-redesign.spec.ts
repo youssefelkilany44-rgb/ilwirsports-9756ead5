@@ -84,6 +84,12 @@ test.describe("Premium venue picker — map + drop-pin contracts", () => {
         has_country: expect.any(Boolean),
       }),
     );
+    // Strict type assertions — funnels group on booleans, not stringified flags.
+    expect(typeof fired[0].props.has_city).toBe("boolean");
+    expect(typeof fired[0].props.has_country).toBe("boolean");
+    expect(Object.keys(fired[0].props).sort()).toEqual(
+      expect.arrayContaining(["gps_state", "has_city", "has_country"]),
+    );
   });
 
   test("Drop-Pin tap navigates to /sessions/new/pin and fires drop_pin_opened", async ({ page }) => {
