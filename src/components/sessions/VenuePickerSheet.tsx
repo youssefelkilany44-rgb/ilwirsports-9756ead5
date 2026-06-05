@@ -2379,7 +2379,31 @@ function WebConfirmForm({
                   ))}
                 </div>
               </section>
-            ) : null}
+            ) : (
+              <section
+                data-testid="venue-picker-similar-empty"
+                aria-label="No similar venues nearby"
+                className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-3 py-3 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="text-[12px] font-medium text-foreground">
+                    No close alternatives nearby
+                  </div>
+                  <div className="text-[11px] text-muted-foreground truncate">
+                    Confirm this venue, or keep searching for another.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onCancel}
+                  data-testid="venue-picker-similar-empty-search"
+                  className="shrink-0 h-8 px-3 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-[11px] font-medium text-foreground"
+                >
+                  Keep searching
+                </button>
+              </section>
+            )}
+
 
 
             <details ref={editDetailsRef} data-testid="venue-picker-confirm-edit-details" className="group rounded-2xl border border-white/10 bg-white/[0.02] open:bg-white/[0.03]">
