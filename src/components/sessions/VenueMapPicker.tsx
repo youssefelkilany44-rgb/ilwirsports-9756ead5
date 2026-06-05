@@ -496,12 +496,13 @@ export function VenueMapPicker({
           )}
         </AnimatePresence>
       </div>
+      )}
 
       <div
         ref={ref}
         className={mapClassName}
       />
-      <p className={hintClassName}>Tap on the map to drop a pin.</p>
+      {!chromeless && <p className={hintClassName}>Tap on the map to drop a pin.</p>}
     </div>
   );
 }
