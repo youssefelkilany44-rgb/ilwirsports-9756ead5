@@ -794,6 +794,56 @@ function DropPinPage() {
         </div>
       </header>
 
+      {/* ───── Search suggestions (live) ───── */}
+      {queryLower.length >= 2 && (
+        <section
+          aria-label="Search results"
+          className="px-4 pt-2 pb-3 border-b border-white/5"
+          data-testid="venue-pin-search-results"
+        >
+          <div className="flex items-center justify-between mb-1.5">
+            <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+              {searchLoading ? "Searching…" : `Results for “${query.trim()}”`}
+            </p>
+            {!searchLoading && (
+              <span className="text-[10px] text-muted-foreground">{searchResults.length} match{searchResults.length === 1 ? "" : "es"}</span>
+            )}
+          </div>
+          {searchResults.length === 0 && !searchLoading ? (
+            <p className="text-[12px] text-muted-foreground">
+              No venues match yet. Keep typing, or drop a pin on the map below.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              {searchResults.slice(0, 6).map((v: any) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => pickNearby(v)}
+                  data-testid="venue-pin-search-card"
+                  className="w-full text-left rounded-xl border border-white/10 bg-white/[0.03] hover:border-emerald-core/40 hover:bg-emerald-core/[0.05] active:scale-[0.99] transition px-3 py-2.5 flex items-center gap-3"
+                >
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-core/15 border border-emerald-core/25 text-emerald-glow shrink-0">
+                    <MapPin className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] font-semibold text-pearl truncate">{v.name}</p>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      {[v.address, v.city].filter(Boolean).join(" · ") || "Tap to use"}
+                    </p>
+                  </div>
+                  {v.distance_km != null && (
+                    <span className="text-[11px] text-emerald-glow font-semibold shrink-0">
+                      {formatDistance(v.distance_km)}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* ───── Nearby venues strip (priority before the map) ───── */}
       {filteredNearby.length > 0 && (
         <section
@@ -803,9 +853,9 @@ function DropPinPage() {
           <div className="flex items-center justify-between mb-1.5">
             <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-1.5">
               <Sparkles className="h-3 w-3 text-gold" aria-hidden="true" />
-              Recommended nearby
+              Nearby venues
             </p>
-            <span className="text-[10px] text-emerald-glow font-semibold">{nearbyCount} found</span>
+            <span className="text-[10px] text-muted-foreground">{nearbyCount} found</span>
           </div>
           <div className="flex gap-2.5 overflow-x-auto -mx-4 px-4 snap-x snap-mandatory scrollbar-none">
             {filteredNearby.map((v: any) => (
@@ -814,7 +864,7 @@ function DropPinPage() {
                 type="button"
                 onClick={() => pickNearby(v)}
                 data-testid="venue-pin-nearby-card"
-                className="snap-start shrink-0 w-[220px] text-left rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.05] via-white/[0.02] to-transparent hover:border-emerald-core/40 hover:shadow-[0_10px_30px_-12px_rgba(16,185,129,0.35)] active:scale-[0.98] transition p-3"
+                className="snap-start shrink-0 w-[220px] text-left rounded-2xl border border-white/10 bg-white/[0.03] hover:border-emerald-core/40 active:scale-[0.98] transition p-3"
               >
                 <div className="flex items-start gap-2.5">
                   <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-core/15 border border-emerald-core/25 text-emerald-glow shrink-0">
