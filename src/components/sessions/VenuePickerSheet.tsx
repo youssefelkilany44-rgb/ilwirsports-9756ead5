@@ -2068,6 +2068,10 @@ function WebConfirmForm({
     return () => window.clearTimeout(t);
   }, [isLoading]);
 
+  const locationLine =
+    [address || initial.address, city || initial.city].filter(Boolean).join(", ") ||
+    "Location details unavailable";
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
@@ -2078,125 +2082,171 @@ function WebConfirmForm({
       aria-labelledby={headingId}
       aria-busy={isLoading}
     >
-      {/* Sticky hero — venue identity + selected state, always visible */}
-      <div
-        className="sticky top-0 z-10 px-4 pt-3 pb-3 bg-gradient-onyx border-b border-emerald-core/30"
-        data-testid="venue-picker-confirm-hero"
-        aria-live="polite"
-        aria-atomic="true"
-      >
+      {/* Header bar */}
+      <div className="px-4 pt-3 pb-2 flex items-center justify-between border-b border-white/5">
+        <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.18em] text-emerald-glow font-semibold">
+          <CheckCircle2 className="h-3 w-3" /> Selected Venue
+        </span>
+        <button
+          onClick={onCancel}
+          className="h-8 w-8 grid place-items-center rounded-full bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10"
+          aria-label="Back to results"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Scrollable body */}
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {isLoading ? (
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 flex items-start gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-white/10 shrink-0" />
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 flex items-start gap-3">
+            <div className="h-16 w-16 rounded-2xl bg-white/10 shrink-0" />
             <div className="flex-1 min-w-0 space-y-2">
-              <div className="h-3 w-20 rounded bg-white/10" />
               <div className="h-4 w-3/4 rounded bg-white/10" />
               <div className="h-3 w-1/2 rounded bg-white/10" />
+              <div className="h-3 w-2/5 rounded bg-white/10" />
               <span className="sr-only">Loading venue details…</span>
             </div>
           </div>
         ) : (
-        <div className="rounded-2xl border border-emerald-core/50 bg-emerald-core/[0.08] glow-emerald-sm p-3 flex items-start gap-3">
-          <div className="h-11 w-11 rounded-2xl grid place-items-center shrink-0 bg-emerald-core/20 text-emerald-core relative">
-            <MapPin className="h-5 w-5" />
-            <span className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-emerald-core grid place-items-center border-2 border-[hsl(var(--background))]">
-              <CheckCircle2 className="h-2.5 w-2.5 text-black" />
-            </span>
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] uppercase tracking-[0.18em] text-emerald-glow font-semibold">Selected</span>
-              <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-sky-300">
-                <Globe className="h-2.5 w-2.5" /> Web
-              </span>
+          <>
+            {/* Premium selected venue card */}
+            <div
+              className="rounded-3xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/[0.10] via-emerald-core/[0.04] to-transparent p-4"
+              data-testid="venue-picker-confirm-hero"
+            >
+              <div className="flex items-start gap-3">
+                <div className="relative h-16 w-16 rounded-2xl shrink-0 overflow-hidden bg-gradient-to-br from-emerald-core/30 to-emerald-core/5 grid place-items-center">
+                  <MapPin className="h-7 w-7 text-emerald-core" />
+                  <span className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-emerald-core grid place-items-center border-2 border-[hsl(var(--background))]">
+                    <CheckCircle2 className="h-3 w-3 text-black" />
+                  </span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h2 id={headingId} className="text-base font-semibold text-foreground leading-tight truncate">
+                    {name || initial.name}
+                  </h2>
+                  <p className="mt-1 text-[12px] text-muted-foreground truncate">{locationLine}</p>
+                  {(dist || drive) && (
+                    <p className="mt-1.5 text-[12px] text-emerald-glow">
+                      {[dist, drive].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-amber-300/10 text-amber-300">
+                  <Sparkles className="h-2.5 w-2.5" /> New on ILWIR
+                </span>
+                <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-sky-300/10 text-sky-300">
+                  <Globe className="h-2.5 w-2.5" /> Public listing
+                </span>
+              </div>
+
+              <div className="mt-3 flex items-center gap-2">
+                <a
+                  href={mapsLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 h-9 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 text-foreground"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" /> Open in Google Maps
+                </a>
+                <button
+                  onClick={onCancel}
+                  className="h-9 px-4 rounded-xl border border-white/10 hover:bg-white/5 text-[12px] font-medium text-foreground"
+                  aria-label="Change venue"
+                >
+                  Change
+                </button>
+              </div>
             </div>
-            <h2 id={headingId} className="text-sm font-semibold text-foreground truncate mt-0.5">
-              {name || initial.name}
-            </h2>
-            <div className="text-[11px] text-muted-foreground truncate">
-              {[address || initial.address, city || initial.city].filter(Boolean).join(" · ") || "Edit details below"}
-            </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
-              {dist && <span className="text-emerald-glow">{dist}{drive ? ` · ${drive}` : ""}</span>}
-              <span className="inline-flex items-center gap-1 text-amber-300">
-                <Star className="h-3 w-3 fill-amber-300" /> New on ILWIR
-              </span>
-            </div>
-          </div>
-          <button
-            onClick={onCancel}
-            className="h-7 w-7 grid place-items-center rounded-full bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10 shrink-0"
-            aria-label="Back to results"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+
+            <details className="group rounded-2xl border border-white/10 bg-white/[0.02] open:bg-white/[0.03]">
+              <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between text-[13px] text-foreground">
+                <span className="font-medium">Fix venue name or address</span>
+                <span className="text-[11px] text-muted-foreground">Optional</span>
+              </summary>
+              <div className="px-4 pb-4 space-y-2">
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Venue name"
+                  className="premium-input w-full"
+                  aria-label="Venue name"
+                />
+                <input
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Address"
+                  className="premium-input w-full"
+                  aria-label="Address"
+                />
+                <input
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="City"
+                  className="premium-input w-full"
+                  aria-label="City"
+                />
+              </div>
+            </details>
+
+            <details className="group rounded-2xl border border-white/5 bg-transparent">
+              <summary className="list-none cursor-pointer px-4 py-2.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground">
+                <span>Advanced details</span>
+                <span className="text-[10px] normal-case tracking-normal">{initial.lat.toFixed(4)}, {initial.lng.toFixed(4)}</span>
+              </summary>
+              <div className="px-4 pb-4 space-y-2">
+                <input
+                  value={mapsLink}
+                  onChange={(e) => setMapsLink(e.target.value)}
+                  placeholder="Google Maps link"
+                  className="premium-input w-full text-[12px]"
+                  aria-label="Google Maps link"
+                />
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>Coordinates: {initial.lat.toFixed(5)}, {initial.lng.toFixed(5)}</span>
+                  <a
+                    href={osmLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-emerald-core hover:text-emerald-300"
+                  >
+                    View on OSM <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+            </details>
+          </>
         )}
       </div>
 
-      {/* Editable details */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
-        <div className="text-[11px] text-muted-foreground">
-          Review name and address before adding this venue to ILWIR.
+      {/* Sticky confirmation bar */}
+      <div className="sticky bottom-0 z-10 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] bg-gradient-onyx border-t border-white/10">
+        <div className="mb-2 flex items-center justify-between text-[11px]">
+          <span className="text-muted-foreground truncate pr-2">
+            Selected: <span className="text-foreground font-medium">{name || initial.name}</span>
+          </span>
+          <button
+            onClick={onCancel}
+            disabled={saving}
+            className="text-emerald-glow hover:text-emerald-core disabled:opacity-50"
+          >
+            Change
+          </button>
         </div>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Venue name"
-          className="premium-input w-full"
-        />
-        <input
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          placeholder="Address"
-          className="premium-input w-full"
-        />
-        <input
-          value={city}
-          onChange={(e) => setCity(e.target.value)}
-          placeholder="City"
-          className="premium-input w-full"
-        />
-        <input
-          value={mapsLink}
-          onChange={(e) => setMapsLink(e.target.value)}
-          placeholder="Google Maps link"
-          className="premium-input w-full"
-        />
-        <div className="flex items-center justify-between text-[11px] pt-1">
-          <div className="text-muted-foreground">
-            {initial.lat.toFixed(5)}, {initial.lng.toFixed(5)}
-          </div>
-          <div className="flex items-center gap-2">
-            <a href={mapsLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sky-300 hover:text-sky-200">
-              Google <ExternalLink className="h-3 w-3" />
-            </a>
-            <a href={osmLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-emerald-core hover:text-emerald-300">
-              OSM <ExternalLink className="h-3 w-3" />
-            </a>
-          </div>
-        </div>
-      </div>
-
-      {/* Sticky CTA — always visible, no scrolling required */}
-      <div className="sticky bottom-0 z-10 px-4 py-3 bg-gradient-onyx border-t border-white/10 flex gap-2 pb-[max(env(safe-area-inset-bottom),12px)]">
-        <button
-          onClick={onCancel}
-          disabled={saving}
-          className="h-12 px-4 rounded-2xl border border-white/10 text-sm hover:bg-white/5 disabled:opacity-60"
-        >
-          Back
-        </button>
         <button
           ref={ctaRef}
           onClick={submit}
           disabled={saving || isLoading}
           data-testid="venue-picker-confirm-cta"
-          aria-label={`Confirm and add venue ${name || initial.name}`}
-          className="flex-1 h-12 rounded-2xl bg-gradient-emerald text-sm font-semibold text-black flex items-center justify-center gap-2 disabled:opacity-60 glow-emerald-sm"
+          aria-label={`Confirm venue ${name || initial.name}`}
+          className="w-full h-12 rounded-2xl bg-gradient-emerald text-sm font-semibold text-black flex items-center justify-center gap-2 disabled:opacity-60"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-          Confirm & add venue
+          {saving ? "Saving venue…" : "Confirm Venue"}
         </button>
       </div>
     </motion.div>
