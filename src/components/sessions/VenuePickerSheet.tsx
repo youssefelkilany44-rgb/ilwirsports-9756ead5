@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Shimmer } from "@/components/ui/Shimmer";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import {
@@ -363,6 +364,10 @@ export function VenuePickerSheet({
       const t = setTimeout(() => inputRef.current?.focus(), 250);
       return () => clearTimeout(t);
     }
+    setWebSaveError(null);
+    setWebSaving(false);
+    webSavingRef.current = false;
+    setEditingWeb(null);
   }, [open]);
 
   const search = useServerFn(searchVenuesFn);
@@ -372,6 +377,7 @@ export function VenuePickerSheet({
   const listFavoriteVenues = useServerFn(listFavoriteVenuesFn);
   const toggleFavorite = useServerFn(toggleFavoriteVenueFn);
   const [webSaving, setWebSaving] = useState(false);
+  const webSavingRef = useRef(false);
   const [webSaveError, setWebSaveError] = useState<unknown | null>(null);
   const [editingWeb, setEditingWeb] = useState<WebVenueResultWithDistance | null>(null);
   const webSelectedAtRef = useRef<number | null>(null);
@@ -849,6 +855,7 @@ export function VenuePickerSheet({
   // Step 1: tapping a web result opens the "edit before saving" panel.
   function startEditWeb(w: WebVenueResultWithDistance) {
     webSelectedAtRef.current = Date.now();
+    setWebSaveError(null);
     setEditingWeb(w);
     track("venues.web_selected", {
       sport_id: sportId ?? null,
@@ -870,10 +877,12 @@ export function VenuePickerSheet({
     lng: number;
     maps_link: string;
   }) {
+    if (webSavingRef.current) return;
     if (!sportId) {
       toast.error("Pick a sport first");
       return;
     }
+    webSavingRef.current = true;
     setWebSaving(true);
     setWebSaveError(null);
     try {
@@ -925,6 +934,7 @@ export function VenuePickerSheet({
         reason,
       });
     } finally {
+      webSavingRef.current = false;
       setWebSaving(false);
     }
   }
@@ -2064,6 +2074,65 @@ function humanizeSaveError(e: unknown): { title: string; hint: string } {
   return { title: "Couldn't save this venue", hint: "Tap Retry, or edit the details and try again." };
 }
 
+function pickVenueImage(value: unknown): string | null {
+  const v = (value ?? {}) as {
+    photo_url?: unknown;
+    logo_url?: unknown;
+    image_url?: unknown;
+    facility_images?: unknown;
+  };
+  const direct = [v.photo_url, v.logo_url, v.image_url].find(
+    (value): value is string => typeof value === "string" && value.trim().length > 0,
+  );
+  if (direct) return direct;
+  const facility = Array.isArray(v.facility_images)
+    ? v.facility_images.find((value): value is string => typeof value === "string" && value.trim().length > 0)
+    : null;
+  return facility ?? null;
+}
+
+function VenueThumb({
+  src,
+  alt,
+  className,
+  fallbackIconClassName = "h-4 w-4",
+  testId,
+}: {
+  src?: string | null;
+  alt: string;
+  className?: string;
+  fallbackIconClassName?: string;
+  testId?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const showImage = !!src && !failed;
+  return (
+    <span
+      data-testid={testId}
+      className={cn("relative grid shrink-0 place-items-center overflow-hidden bg-white/[0.05]", className)}
+      aria-busy={showImage && !loaded}
+    >
+      {showImage ? (
+        <>
+          {!loaded ? <Shimmer tint={16} /> : null}
+          <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            decoding="async"
+            onLoad={() => setLoaded(true)}
+            onError={() => setFailed(true)}
+            className={cn("absolute inset-0 h-full w-full object-cover transition-opacity", loaded ? "opacity-100" : "opacity-0")}
+          />
+        </>
+      ) : (
+        <MapPin className={cn("text-emerald-core", fallbackIconClassName)} aria-hidden="true" />
+      )}
+    </span>
+  );
+}
+
 function WebConfirmForm({
   initial,
   saving,
@@ -2089,19 +2158,18 @@ function WebConfirmForm({
     lat: number;
     lng: number;
     maps_link: string;
-  }) => void;
+  }) => void | Promise<void>;
 }) {
   const [name, setName] = useState(initial.name);
   const [address, setAddress] = useState(initial.address ?? "");
   const [city, setCity] = useState(initial.city ?? "");
   const [mapsLink, setMapsLink] = useState(buildMapsLink(initial.lat, initial.lng, initial.name));
   const osmLink = buildOsmLink(initial.lat, initial.lng);
-  const [imgFailed, setImgFailed] = useState(false);
-  const [imgLoaded, setImgLoaded] = useState(false);
 
   const editDetailsRef = useRef<HTMLDetailsElement | null>(null);
 
   function submit() {
+    if (saving) return;
     if (name.trim().length < 2) {
       toast.error("Venue name is too short");
       return;
@@ -2122,12 +2190,7 @@ function WebConfirmForm({
   // Best-effort thumbnail source order. WebVenueResult doesn't yet carry a
   // photo URL, but the slot + fallback path keep the layout premium and ready
   // for future enrichment (Foursquare, Mapillary, host-uploaded logos).
-  const imageUrl: string | null =
-    (initial as any).photo_url ??
-    (initial as any).logo_url ??
-    (Array.isArray((initial as any).facility_images) ? (initial as any).facility_images[0] : null) ??
-    null;
-  const showImage = !!imageUrl && !imgFailed;
+  const imageUrl = pickVenueImage(initial);
 
   const dist = formatDistance(initial.distance_km ?? null);
   const drive = formatDriveTime(initial.distance_km ?? null);
@@ -2167,7 +2230,8 @@ function WebConfirmForm({
         </span>
         <button
           onClick={onCancel}
-          className="h-8 w-8 grid place-items-center rounded-full bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10"
+          disabled={saving}
+          className="h-10 w-10 grid place-items-center rounded-full bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
           aria-label="Back to results"
         >
           <X className="h-4 w-4" />
@@ -2198,27 +2262,13 @@ function WebConfirmForm({
                   className="relative h-16 w-16 rounded-2xl shrink-0 overflow-hidden bg-gradient-to-br from-emerald-core/30 to-emerald-core/5 grid place-items-center"
                   data-testid="venue-picker-confirm-thumb"
                 >
-                  {showImage ? (
-                    <>
-                      {!imgLoaded ? (
-                        <div
-                          aria-hidden
-                          className="absolute inset-0 bg-white/[0.06] animate-pulse"
-                        />
-                      ) : null}
-                      <img
-                        src={imageUrl!}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        onLoad={() => setImgLoaded(true)}
-                        onError={() => setImgFailed(true)}
-                        className="absolute inset-0 h-full w-full object-cover"
-                      />
-                    </>
-                  ) : (
-                    <MapPin className="h-7 w-7 text-emerald-core" aria-hidden />
-                  )}
+                  <VenueThumb
+                    src={imageUrl}
+                    alt={`${name || initial.name} venue image`}
+                    className="h-full w-full rounded-2xl"
+                    fallbackIconClassName="h-7 w-7"
+                    testId="venue-picker-confirm-thumb-media"
+                  />
                   <span
                     aria-hidden
                     className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-emerald-core grid place-items-center border-2 border-[hsl(var(--background))]"
@@ -2298,13 +2348,14 @@ function WebConfirmForm({
                   href={mapsLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 h-9 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 text-foreground"
+                  className="flex-1 h-11 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
                 >
                   <ExternalLink className="h-3.5 w-3.5" /> Open in Google Maps
                 </a>
                 <button
                   onClick={onCancel}
-                  className="h-9 px-4 rounded-xl border border-white/10 hover:bg-white/5 text-[12px] font-medium text-foreground"
+                  disabled={saving}
+                  className="h-11 px-4 rounded-xl border border-white/10 hover:bg-white/5 text-[12px] font-medium text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
                   aria-label="Change venue"
                 >
                   Change
@@ -2312,8 +2363,8 @@ function WebConfirmForm({
               </div>
             </div>
 
-            {/* Nearby similar venues — quick-switch tiles. Hidden when there
-                isn't enough variety to make the rail useful. */}
+            {/* Nearby similar venues — quick-switch tiles, plus a no-dead-end
+                limited state when the recommendation engine has little nearby. */}
             {similar && similar.length >= 2 && onPickSimilar ? (
               <section
                 data-testid="venue-picker-similar-nearby"
@@ -2333,25 +2384,17 @@ function WebConfirmForm({
                       type="button"
                       data-testid="venue-picker-similar-tile"
                       onClick={() => onPickSimilar(v)}
-                      className="shrink-0 w-[180px] text-left rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] active:scale-[0.99] p-2.5 transition"
+                      disabled={saving}
+                      aria-label={`Switch to ${v.name}`}
+                      className="shrink-0 w-[180px] text-left rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] active:scale-[0.99] p-2.5 transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
                     >
                       <div className="flex items-center gap-2">
-                        <div className="h-10 w-10 rounded-xl overflow-hidden bg-white/[0.05] grid place-items-center shrink-0">
-                          {v.photo_url ? (
-                            <img
-                              src={v.photo_url}
-                              alt=""
-                              loading="lazy"
-                              decoding="async"
-                              className="h-full w-full object-cover"
-                              onError={(e) => {
-                                (e.currentTarget as HTMLImageElement).style.display = "none";
-                              }}
-                            />
-                          ) : (
-                            <MapPin className="h-4 w-4 text-emerald-core" />
-                          )}
-                        </div>
+                        <VenueThumb
+                          src={pickVenueImage(v as unknown as Record<string, unknown>)}
+                          alt={`${v.name} venue image`}
+                          className="h-10 w-10 rounded-xl"
+                          testId="venue-picker-similar-thumb"
+                        />
                         <div className="min-w-0 flex-1">
                           <div className="text-[12px] font-medium text-foreground truncate">
                             {v.name}
@@ -2382,22 +2425,36 @@ function WebConfirmForm({
             ) : (
               <section
                 data-testid="venue-picker-similar-empty"
-                aria-label="No similar venues nearby"
+                aria-label={similar && similar.length === 1 ? "Limited similar venues nearby" : "No similar venues nearby"}
                 className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-3 py-3 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <div className="text-[12px] font-medium text-foreground">
-                    No close alternatives nearby
+                    {similar && similar.length === 1 ? "Limited alternatives nearby" : "No close alternatives nearby"}
                   </div>
                   <div className="text-[11px] text-muted-foreground truncate">
-                    Confirm this venue, or keep searching for another.
+                    {similar && similar.length === 1
+                      ? "One nearby option is available, or keep searching."
+                      : "Confirm this venue, or keep searching for another."}
                   </div>
                 </div>
+                {similar && similar.length === 1 && onPickSimilar ? (
+                  <button
+                    type="button"
+                    onClick={() => onPickSimilar(similar[0])}
+                    data-testid="venue-picker-similar-limited-switch"
+                    disabled={saving}
+                    className="shrink-0 h-10 max-w-[120px] truncate px-3 rounded-lg border border-emerald-core/30 bg-emerald-core/[0.08] text-[11px] font-medium text-emerald-glow disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
+                  >
+                    Switch
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={onCancel}
                   data-testid="venue-picker-similar-empty-search"
-                  className="shrink-0 h-8 px-3 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-[11px] font-medium text-foreground"
+                  disabled={saving}
+                  className="shrink-0 h-10 px-3 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-[11px] font-medium text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
                 >
                   Keep searching
                 </button>
@@ -2437,9 +2494,9 @@ function WebConfirmForm({
             </details>
 
             <details className="group rounded-2xl border border-white/5 bg-transparent">
-              <summary className="list-none cursor-pointer px-4 py-2.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground">
+              <summary className="list-none cursor-pointer px-4 py-2.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70">
                 <span>Advanced details</span>
-                <span className="text-[10px] normal-case tracking-normal">{initial.lat.toFixed(4)}, {initial.lng.toFixed(4)}</span>
+                <span className="text-[10px] normal-case tracking-normal">Optional</span>
               </summary>
               <div className="px-4 pb-4 space-y-2">
                 <input
