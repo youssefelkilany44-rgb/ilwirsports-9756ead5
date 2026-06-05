@@ -921,9 +921,21 @@ function DropPinPage() {
               <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
                 {hasSelection ? "Selected location" : "No location yet"}
               </p>
-              <p className="text-[14px] font-semibold text-pearl truncate">
-                {pin.address ?? (hasSelection ? "Pinned location" : "Tap the map or pick a venue above")}
-              </p>
+              {pin.address ? (
+                <p className="text-[14px] font-semibold text-pearl truncate">{pin.address}</p>
+              ) : geocoding && hasSelection ? (
+                <p
+                  className="text-[14px] font-semibold text-pearl/70 truncate"
+                  aria-live="polite"
+                  data-testid="venue-pin-address-loading"
+                >
+                  Resolving address<span className="inline-block animate-pulse">…</span>
+                </p>
+              ) : (
+                <p className="text-[14px] font-semibold text-pearl truncate">
+                  {hasSelection ? "Pinned location" : "Tap the map or pick a venue above"}
+                </p>
+              )}
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
                 {hasSelection && (
                   <span data-testid="venue-pin-coords" className="font-mono">
