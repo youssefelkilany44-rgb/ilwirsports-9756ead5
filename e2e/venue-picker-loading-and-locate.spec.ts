@@ -46,7 +46,7 @@ test("panning shows loading placeholder then success or error", async ({ page })
     .catch(() => {});
 
   // Eventually either the address renders OR the error UI appears with retry.
-  const errorRetry = page.getByTestId("venue-pin-address-retry");
+  const errorRetry = page.getByTestId("venue-pin-location-retry");
   await Promise.race([
     page.getByTestId("venue-pin-coords").waitFor({ state: "visible", timeout: 15_000 }),
     errorRetry.waitFor({ state: "visible", timeout: 15_000 }),
