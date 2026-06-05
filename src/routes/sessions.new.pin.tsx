@@ -125,12 +125,50 @@ function DropPinPage() {
     setHandoff(h);
     setName(h?.name ?? "");
     track("venues.pin_route_opened", { sport_id: h?.sportId ?? null });
-    // Ask the platform for a fresh fix when we land here.
     requestGeo();
-    // Refresh the "last update" label every 15s.
     const id = window.setInterval(() => forceTick((n) => n + 1), 15_000);
     return () => window.clearInterval(id);
   }, [requestGeo]);
+
+  // Reverse-geocode the selected pin so the card always shows an address.
+  useEffect(() => {
+    if (pin.lat == null || pin.lng == null) return;
+    if (pin.address) return;
+    let cancelled = false;
+    const lat = pin.lat;
+    const lng = pin.lng;
+    reverseGeocode(lat, lng).then((addr) => {
+      if (cancelled || !addr) return;
+      setPin((cur) =>
+        cur.lat === lat && cur.lng === lng && !cur.address
+          ? { ...cur, address: addr }
+          : cur,
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pin.lat, pin.lng, pin.address]);
+
+  // Emit a pin-selected analytics event whenever the user drops/moves the pin.
+  const lastPinTrackRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (pin.lat == null || pin.lng == null) return;
+    const key = `${pin.lat.toFixed(5)},${pin.lng.toFixed(5)}`;
+    if (lastPinTrackRef.current === key) return;
+    lastPinTrackRef.current = key;
+    track("venues.pin_route_pin_selected", {
+      lat: pin.lat,
+      lng: pin.lng,
+      has_address: !!pin.address,
+      distance_km:
+        userLat != null && userLng != null
+          ? haversine(userLat, userLng, pin.lat, pin.lng)
+          : null,
+      gps_accuracy_m: accuracy,
+      gps_confidence: confidence,
+    });
+  }, [pin.lat, pin.lng, pin.address, userLat, userLng, accuracy, confidence]);
 
   function finishReinitCycle(success: boolean, error?: unknown) {
     const cycle = reinitCycleRef.current;
