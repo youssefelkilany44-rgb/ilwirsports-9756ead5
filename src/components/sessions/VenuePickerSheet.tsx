@@ -366,6 +366,7 @@ export function VenuePickerSheet({
     }
     setWebSaveError(null);
     setWebSaving(false);
+    webSavingRef.current = false;
     setEditingWeb(null);
   }, [open]);
 
@@ -376,6 +377,7 @@ export function VenuePickerSheet({
   const listFavoriteVenues = useServerFn(listFavoriteVenuesFn);
   const toggleFavorite = useServerFn(toggleFavoriteVenueFn);
   const [webSaving, setWebSaving] = useState(false);
+  const webSavingRef = useRef(false);
   const [webSaveError, setWebSaveError] = useState<unknown | null>(null);
   const [editingWeb, setEditingWeb] = useState<WebVenueResultWithDistance | null>(null);
   const webSelectedAtRef = useRef<number | null>(null);
