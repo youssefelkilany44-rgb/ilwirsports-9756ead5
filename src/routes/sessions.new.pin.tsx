@@ -23,7 +23,7 @@ import { addHostVenueFn, searchVenuesFn } from "@/lib/venues.functions";
 import { useGeoStore, haversine } from "@/lib/geo";
 import { formatDistance, formatDriveTime } from "@/lib/venues-utils";
 import { track } from "@/lib/analytics";
-import { copyTextWithFallback } from "@/lib/clipboard";
+// debug overlay removed — consumer build never shows internal coords/state.
 
 /**
  * Premium Drop-Pin flow.
