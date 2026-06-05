@@ -1376,15 +1376,8 @@ export function VenuePickerSheet({
                 </div>
               ) : null}
 
-              {editingWeb && (
-                <WebConfirmForm
-                  key={editingWeb.place_id}
-                  initial={editingWeb}
-                  saving={webSaving}
-                  onCancel={() => setEditingWeb(null)}
-                  onConfirm={confirmSaveWeb}
-                />
-              )}
+              {/* WebConfirmForm rendered as full-takeover above the list — see top of SheetContent body. */}
+
             </div>
           )}
 
