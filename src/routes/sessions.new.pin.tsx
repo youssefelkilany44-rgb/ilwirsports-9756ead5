@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  AlertCircle,
   ArrowLeft,
   CheckCircle2,
   Crosshair,
@@ -69,16 +70,13 @@ function readHandoff(): Handoff | null {
 }
 
 async function reverseGeocode(lat: number, lng: number): Promise<string | null> {
-  try {
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
-      { headers: { "Accept-Language": "en" } },
-    );
-    const data = await res.json();
-    return data?.display_name ?? null;
-  } catch {
-    return null;
-  }
+  const res = await fetch(
+    `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
+    { headers: { "Accept-Language": "en" } },
+  );
+  if (!res.ok) throw new Error(`Reverse geocode failed (${res.status})`);
+  const data = await res.json();
+  return data?.display_name ?? null;
 }
 
 function formatAgo(ts: number | null): string {
@@ -122,11 +120,21 @@ function DropPinPage() {
   const reinitCycleRef = useRef<MapReinitCycle | null>(null);
   const mapInstanceRef = useRef<any>(null);
   const programmaticMoveRef = useRef(false);
+  const centerFrameRef = useRef<number | null>(null);
   const satelliteLayerRef = useRef<any>(null);
   const [mapMode, setMapMode] = useState<"dark" | "satellite">("dark");
   const [geocoding, setGeocoding] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [geocodeRetryKey, setGeocodeRetryKey] = useState(0);
+  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [, forceTick] = useState(0);
   const debugPin = (import.meta.env?.DEV ?? false) as boolean;
+
+  useEffect(() => {
+    return () => {
+      if (centerFrameRef.current != null) window.cancelAnimationFrame(centerFrameRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const h = readHandoff();
@@ -149,17 +157,26 @@ function DropPinPage() {
     const lat = pin.lat;
     const lng = pin.lng;
     setGeocoding(true);
+    setLocationError(null);
     if (debugPin) console.debug("[pin] reverseGeocode →", { lat, lng });
     reverseGeocode(lat, lng)
       .then((addr) => {
         if (cancelled) return;
         if (debugPin) console.debug("[pin] reverseGeocode ←", { lat, lng, addr });
-        if (!addr) return;
+        if (!addr) {
+          setLocationError("Address lookup returned no readable result for this pin.");
+          return;
+        }
         setPin((cur) =>
           cur.lat === lat && cur.lng === lng && !cur.address
             ? { ...cur, address: addr }
             : cur,
         );
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        if (debugPin) console.debug("[pin] reverseGeocode failed", { lat, lng, error });
+        setLocationError("Address lookup failed. Your coordinates are still selected.");
       })
       .finally(() => {
         if (!cancelled) setGeocoding(false);
@@ -167,7 +184,7 @@ function DropPinPage() {
     return () => {
       cancelled = true;
     };
-  }, [pin.lat, pin.lng, pin.address, debugPin]);
+  }, [pin.lat, pin.lng, pin.address, geocodeRetryKey, debugPin]);
 
   // Emit a pin-selected analytics event whenever the user drops/moves the pin.
   const lastPinTrackRef = useRef<string | null>(null);
@@ -331,10 +348,59 @@ function DropPinPage() {
       .slice(0, 6);
   }, [nearby, queryLower]);
 
-  const distanceKm =
-    userLat != null && userLng != null && pin.lat != null && pin.lng != null
-      ? haversine(userLat, userLng, pin.lat, pin.lng)
-      : null;
+  const hasSelection = pin.lat != null && pin.lng != null;
+  const nearbyCount = nearby.length;
+
+  const distanceResult = useMemo(() => {
+    if (userLat == null || userLng == null || pin.lat == null || pin.lng == null) {
+      return { km: null as number | null, error: null as string | null };
+    }
+    try {
+      const km = haversine(userLat, userLng, pin.lat, pin.lng);
+      if (!Number.isFinite(km)) throw new Error("Distance was not finite");
+      return { km, error: null };
+    } catch {
+      return {
+        km: null,
+        error: "Distance could not be calculated from the current GPS fix.",
+      };
+    }
+  }, [userLat, userLng, pin.lat, pin.lng]);
+  const distanceKm = distanceResult.km;
+  const locationStatus = geocoding
+    ? "resolving"
+    : locationError || distanceResult.error
+      ? "error"
+      : hasSelection
+        ? "ready"
+        : "idle";
+  const activeVenueSection = queryLower
+    ? "search"
+    : hasSelection
+      ? "drop-pin"
+      : nearbyCount > 0
+        ? "nearby"
+        : "manual";
+
+  function selectCoordinates(
+    lat: number,
+    lng: number,
+    source: "pan" | "locate" | "recenter" | "map" = "map",
+    address: string | null = null,
+  ) {
+    setLocationError(null);
+    setMapCenter({ lat, lng });
+    setPin((cur) =>
+      cur.lat != null &&
+      cur.lng != null &&
+      Math.abs(cur.lat - lat) < 1e-6 &&
+      Math.abs(cur.lng - lng) < 1e-6 &&
+      cur.address === address
+        ? cur
+        : { lat, lng, address },
+    );
+    if (debugPin) console.debug("[pin] selectCoordinates", { source, lat, lng, address });
+  }
 
   function locateMe() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -354,7 +420,12 @@ function DropPinPage() {
         const lat = p.coords.latitude;
         const lng = p.coords.longitude;
         setGeo(lat, lng);
-        setPin({ lat, lng, address: null });
+        programmaticMoveRef.current = true;
+        try {
+          const m = mapInstanceRef.current;
+          if (m) m.setView([lat, lng], Math.max(m.getZoom?.() ?? 14, 15));
+        } catch {}
+        selectCoordinates(lat, lng, "locate");
         track("venues.pin_route_gps_locate", {
           outcome: "success",
           lat,
@@ -496,31 +567,32 @@ function DropPinPage() {
             : "No GPS";
   const accuracyLabel = accuracy != null ? `±${Math.round(accuracy)} m` : null;
 
-  const hasSelection = pin.lat != null && pin.lng != null;
   const canConfirm =
     hasSelection && name.trim().length >= 2 && !saving && !!handoff?.sportId;
 
-  const nearbyCount = nearby.length;
-
   async function handleMapReady(map: any) {
     mapInstanceRef.current = map;
+    const syncMapCenter = () => {
+      if (centerFrameRef.current != null) return;
+      centerFrameRef.current = window.requestAnimationFrame(() => {
+        centerFrameRef.current = null;
+        const c = map.getCenter();
+        setMapCenter({ lat: c.lat, lng: c.lng });
+      });
+    };
+    syncMapCenter();
+    map.on("move", syncMapCenter);
     // Uber/Grab-style pan-to-select: pin tracks map center on user pan.
     map.on("moveend", () => {
+      const c = map.getCenter();
+      setMapCenter({ lat: c.lat, lng: c.lng });
       if (programmaticMoveRef.current) {
         programmaticMoveRef.current = false;
         if (debugPin) console.debug("[pin] moveend skipped (programmatic)");
         return;
       }
-      const c = map.getCenter();
       if (debugPin) console.debug("[pin] moveend →", { lat: c.lat, lng: c.lng });
-      setPin((cur) =>
-        cur.lat != null &&
-        cur.lng != null &&
-        Math.abs(cur.lat - c.lat) < 1e-6 &&
-        Math.abs(cur.lng - c.lng) < 1e-6
-          ? cur
-          : { lat: c.lat, lng: c.lng, address: null },
-      );
+      selectCoordinates(c.lat, c.lng, "pan");
     });
     finishReinitCycle(true);
     toast.dismiss(MAP_FAILURE_TOAST_ID);
@@ -540,7 +612,7 @@ function DropPinPage() {
     programmaticMoveRef.current = true;
     try {
       m.setView([userLat, userLng], Math.max(m.getZoom?.() ?? 14, 15));
-      setPin({ lat: userLat, lng: userLng, address: null });
+      selectCoordinates(userLat, userLng, "recenter");
     } catch {}
   }
 
@@ -745,7 +817,7 @@ function DropPinPage() {
           hintClassName="sr-only"
           value={{ lat: pin.lat, lng: pin.lng, address: pin.address }}
           onChange={(v) =>
-            setPin({ lat: v.lat, lng: v.lng, address: v.address ?? null })
+            selectCoordinates(v.lat, v.lng, "map", v.address ?? null)
           }
           onReady={handleMapReady}
           onInitError={(error) => {
@@ -851,6 +923,29 @@ function DropPinPage() {
           </div>
         )}
 
+        {mapReady && (
+          <div
+            className="absolute left-4 top-4 z-[7] max-w-[220px] rounded-2xl border border-white/10 bg-black/75 px-3 py-2 font-mono text-[10px] leading-relaxed text-pearl shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)] backdrop-blur-md"
+            data-testid="venue-pin-debug-overlay"
+            aria-label="Location picker debug overlay"
+          >
+            <p className="font-sans text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow">
+              Picker debug
+            </p>
+            <p data-testid="venue-pin-debug-center">
+              center {mapCenter ? `${mapCenter.lat.toFixed(5)}, ${mapCenter.lng.toFixed(5)}` : "—"}
+            </p>
+            <p data-testid="venue-pin-debug-selected">
+              selected {hasSelection ? `${pin.lat!.toFixed(5)}, ${pin.lng!.toFixed(5)}` : "—"}
+            </p>
+            <p data-testid="venue-pin-debug-distance">
+              distance {distanceKm != null ? formatDistance(distanceKm) : distanceResult.error ? "error" : "—"}
+            </p>
+            <p data-testid="venue-pin-debug-section">section {activeVenueSection}</p>
+            <p data-testid="venue-pin-debug-status">status {locationStatus}</p>
+          </div>
+        )}
+
 
 
         {mapFailed && (
@@ -894,6 +989,7 @@ function DropPinPage() {
         aria-live="polite"
       >
         <div
+          data-location-status={locationStatus}
           className={`relative overflow-hidden rounded-2xl border p-3.5 backdrop-blur-xl transition ${
             hasSelection
               ? "border-emerald-core/40 bg-gradient-to-br from-emerald-core/[0.10] via-emerald-core/[0.04] to-transparent shadow-[0_12px_36px_-12px_rgba(16,185,129,0.45)]"
@@ -915,7 +1011,13 @@ function DropPinPage() {
                   : "bg-white/[0.06] border border-white/10 text-muted-foreground"
               }`}
             >
-              {hasSelection ? <CheckCircle2 className="h-5 w-5" /> : <MapPin className="h-5 w-5" />}
+              {locationStatus === "error" ? (
+                <AlertCircle className="h-5 w-5" />
+              ) : hasSelection ? (
+                <CheckCircle2 className="h-5 w-5" />
+              ) : (
+                <MapPin className="h-5 w-5" />
+              )}
             </span>
             <div className="flex-1 min-w-0">
               <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
@@ -952,6 +1054,31 @@ function DropPinPage() {
                   <span>{nearbyCount} venue{nearbyCount === 1 ? "" : "s"} nearby</span>
                 )}
               </div>
+              {hasSelection && (locationError || distanceResult.error) && (
+                <div
+                  role="alert"
+                  className="mt-2 rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-[11px] text-amber-100"
+                  data-testid="venue-pin-location-error"
+                >
+                  <p>{locationError ?? distanceResult.error}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocationError(null);
+                      if (pin.lat != null && pin.lng != null) {
+                        setPin((cur) => ({ ...cur, address: null }));
+                        setGeocodeRetryKey((n) => n + 1);
+                      }
+                      if (distanceResult.error) requestGeo();
+                    }}
+                    className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-glow"
+                    data-testid="venue-pin-location-retry"
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    Retry
+                  </button>
+                </div>
+              )}
               {hasSelection && nearestLandmark && (
                 <p className="mt-1 text-[11px] text-muted-foreground truncate">
                   Near <span className="text-pearl">{nearestLandmark.name}</span>
