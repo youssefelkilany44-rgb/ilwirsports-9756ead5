@@ -348,10 +348,56 @@ function DropPinPage() {
       .slice(0, 6);
   }, [nearby, queryLower]);
 
-  const distanceKm =
-    userLat != null && userLng != null && pin.lat != null && pin.lng != null
-      ? haversine(userLat, userLng, pin.lat, pin.lng)
-      : null;
+  const distanceResult = useMemo(() => {
+    if (userLat == null || userLng == null || pin.lat == null || pin.lng == null) {
+      return { km: null as number | null, error: null as string | null };
+    }
+    try {
+      const km = haversine(userLat, userLng, pin.lat, pin.lng);
+      if (!Number.isFinite(km)) throw new Error("Distance was not finite");
+      return { km, error: null };
+    } catch {
+      return {
+        km: null,
+        error: "Distance could not be calculated from the current GPS fix.",
+      };
+    }
+  }, [userLat, userLng, pin.lat, pin.lng]);
+  const distanceKm = distanceResult.km;
+  const locationStatus = geocoding
+    ? "resolving"
+    : locationError || distanceResult.error
+      ? "error"
+      : hasSelection
+        ? "ready"
+        : "idle";
+  const activeVenueSection = queryLower
+    ? "search"
+    : hasSelection
+      ? "drop-pin"
+      : nearbyCount > 0
+        ? "nearby"
+        : "manual";
+
+  function selectCoordinates(
+    lat: number,
+    lng: number,
+    source: "pan" | "locate" | "recenter" | "map" = "map",
+    address: string | null = null,
+  ) {
+    setLocationError(null);
+    setMapCenter({ lat, lng });
+    setPin((cur) =>
+      cur.lat != null &&
+      cur.lng != null &&
+      Math.abs(cur.lat - lat) < 1e-6 &&
+      Math.abs(cur.lng - lng) < 1e-6 &&
+      cur.address === address
+        ? cur
+        : { lat, lng, address },
+    );
+    if (debugPin) console.debug("[pin] selectCoordinates", { source, lat, lng, address });
+  }
 
   function locateMe() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -371,7 +417,12 @@ function DropPinPage() {
         const lat = p.coords.latitude;
         const lng = p.coords.longitude;
         setGeo(lat, lng);
-        setPin({ lat, lng, address: null });
+        programmaticMoveRef.current = true;
+        try {
+          const m = mapInstanceRef.current;
+          if (m) m.setView([lat, lng], Math.max(m.getZoom?.() ?? 14, 15));
+        } catch {}
+        selectCoordinates(lat, lng, "locate");
         track("venues.pin_route_gps_locate", {
           outcome: "success",
           lat,
@@ -557,7 +608,7 @@ function DropPinPage() {
     programmaticMoveRef.current = true;
     try {
       m.setView([userLat, userLng], Math.max(m.getZoom?.() ?? 14, 15));
-      setPin({ lat: userLat, lng: userLng, address: null });
+      selectCoordinates(userLat, userLng, "recenter");
     } catch {}
   }
 
