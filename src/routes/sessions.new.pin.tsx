@@ -120,6 +120,10 @@ function DropPinPage() {
   const [mapFailureMessage, setMapFailureMessage] = useState<string | null>(null);
   const retryButtonRef = useRef<HTMLButtonElement | null>(null);
   const reinitCycleRef = useRef<MapReinitCycle | null>(null);
+  const mapInstanceRef = useRef<any>(null);
+  const programmaticMoveRef = useRef(false);
+  const satelliteLayerRef = useRef<any>(null);
+  const [mapMode, setMapMode] = useState<"dark" | "satellite">("dark");
   const [, forceTick] = useState(0);
 
   useEffect(() => {
