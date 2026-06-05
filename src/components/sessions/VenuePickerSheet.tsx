@@ -1089,7 +1089,21 @@ export function VenuePickerSheet({
             key={editingWeb.place_id}
             initial={editingWeb}
             saving={webSaving}
-            onCancel={() => setEditingWeb(null)}
+            saveError={webSaveError}
+            onClearError={() => setWebSaveError(null)}
+            similar={rankedAll
+              .filter((v) => v.lat != null && v.lng != null)
+              .slice(0, 4)
+              .slice(0, 3)}
+            onPickSimilar={(v) => {
+              setWebSaveError(null);
+              setEditingWeb(null);
+              pickRow(v);
+            }}
+            onCancel={() => {
+              setWebSaveError(null);
+              setEditingWeb(null);
+            }}
             onConfirm={confirmSaveWeb}
           />
         ) : (
