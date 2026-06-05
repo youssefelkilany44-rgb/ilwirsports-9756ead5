@@ -847,7 +847,16 @@ export function VenuePickerSheet({
 
   // Step 1: tapping a web result opens the "edit before saving" panel.
   function startEditWeb(w: WebVenueResultWithDistance) {
+    webSelectedAtRef.current = Date.now();
     setEditingWeb(w);
+    track("venues.web_selected", {
+      sport_id: sportId ?? null,
+      place_id: w.place_id ?? null,
+      name: w.name,
+      distance_km: w.distance_km ?? null,
+      rating: (w as any).rating ?? null,
+      has_address: !!w.address,
+    });
   }
 
   // Step 2: user confirms — save with edited fields + stored maps_link.
