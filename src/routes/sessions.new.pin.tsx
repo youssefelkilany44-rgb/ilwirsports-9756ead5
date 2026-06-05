@@ -124,7 +124,9 @@ function DropPinPage() {
   const programmaticMoveRef = useRef(false);
   const satelliteLayerRef = useRef<any>(null);
   const [mapMode, setMapMode] = useState<"dark" | "satellite">("dark");
+  const [geocoding, setGeocoding] = useState(false);
   const [, forceTick] = useState(0);
+  const debugPin = (import.meta.env?.DEV ?? false) as boolean;
 
   useEffect(() => {
     const h = readHandoff();
