@@ -2064,6 +2064,9 @@ function WebConfirmForm({
   // so keyboard / screen-reader users reach it without scrolling.
   useEffect(() => {
     if (isLoading) return;
+    // Dismiss any stale "could not save" toast from a previous attempt so it
+    // never appears alongside a freshly selected, unsaved venue.
+    toast.dismiss();
     const t = window.setTimeout(() => ctaRef.current?.focus(), 50);
     return () => window.clearTimeout(t);
   }, [isLoading]);
