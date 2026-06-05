@@ -989,6 +989,7 @@ function DropPinPage() {
         aria-live="polite"
       >
         <div
+          data-location-status={locationStatus}
           className={`relative overflow-hidden rounded-2xl border p-3.5 backdrop-blur-xl transition ${
             hasSelection
               ? "border-emerald-core/40 bg-gradient-to-br from-emerald-core/[0.10] via-emerald-core/[0.04] to-transparent shadow-[0_12px_36px_-12px_rgba(16,185,129,0.45)]"
@@ -1010,7 +1011,13 @@ function DropPinPage() {
                   : "bg-white/[0.06] border border-white/10 text-muted-foreground"
               }`}
             >
-              {hasSelection ? <CheckCircle2 className="h-5 w-5" /> : <MapPin className="h-5 w-5" />}
+              {locationStatus === "error" ? (
+                <AlertCircle className="h-5 w-5" />
+              ) : hasSelection ? (
+                <CheckCircle2 className="h-5 w-5" />
+              ) : (
+                <MapPin className="h-5 w-5" />
+              )}
             </span>
             <div className="flex-1 min-w-0">
               <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
@@ -1047,6 +1054,31 @@ function DropPinPage() {
                   <span>{nearbyCount} venue{nearbyCount === 1 ? "" : "s"} nearby</span>
                 )}
               </div>
+              {hasSelection && (locationError || distanceResult.error) && (
+                <div
+                  role="alert"
+                  className="mt-2 rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-[11px] text-amber-100"
+                  data-testid="venue-pin-location-error"
+                >
+                  <p>{locationError ?? distanceResult.error}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocationError(null);
+                      if (pin.lat != null && pin.lng != null) {
+                        setPin((cur) => ({ ...cur, address: null }));
+                        setGeocodeRetryKey((n) => n + 1);
+                      }
+                      if (distanceResult.error) requestGeo();
+                    }}
+                    className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-glow"
+                    data-testid="venue-pin-location-retry"
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    Retry
+                  </button>
+                </div>
+              )}
               {hasSelection && nearestLandmark && (
                 <p className="mt-1 text-[11px] text-muted-foreground truncate">
                   Near <span className="text-pearl">{nearestLandmark.name}</span>
