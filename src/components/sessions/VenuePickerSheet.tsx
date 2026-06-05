@@ -2199,20 +2199,33 @@ function WebConfirmForm({
                   data-testid="venue-picker-confirm-thumb"
                 >
                   {showImage ? (
-                    <img
-                      src={imageUrl!}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      onError={() => setImgFailed(true)}
-                      className="absolute inset-0 h-full w-full object-cover"
-                    />
+                    <>
+                      {!imgLoaded ? (
+                        <div
+                          aria-hidden
+                          className="absolute inset-0 bg-white/[0.06] animate-pulse"
+                        />
+                      ) : null}
+                      <img
+                        src={imageUrl!}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        onLoad={() => setImgLoaded(true)}
+                        onError={() => setImgFailed(true)}
+                        className="absolute inset-0 h-full w-full object-cover"
+                      />
+                    </>
                   ) : (
-                    <MapPin className="h-7 w-7 text-emerald-core" />
+                    <MapPin className="h-7 w-7 text-emerald-core" aria-hidden />
                   )}
-                  <span className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-emerald-core grid place-items-center border-2 border-[hsl(var(--background))]">
+                  <span
+                    aria-hidden
+                    className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-emerald-core grid place-items-center border-2 border-[hsl(var(--background))]"
+                  >
                     <CheckCircle2 className="h-3 w-3 text-black" />
                   </span>
+
                 </div>
                 <div className="flex-1 min-w-0">
                   <h2 id={headingId} className="text-base font-semibold text-foreground leading-tight truncate">
