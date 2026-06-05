@@ -1369,7 +1369,7 @@ export function VenuePickerSheet({
                     <WebResultRow
                       key={w.place_id}
                       w={w}
-                      active={editingWeb?.place_id === w.place_id}
+                      active={false}
                       onClick={() => startEditWeb(w)}
                     />
                   ))}
