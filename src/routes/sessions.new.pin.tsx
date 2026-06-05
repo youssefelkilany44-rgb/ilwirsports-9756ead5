@@ -347,15 +347,42 @@ function DropPinPage() {
 
   const nearestLandmark = nearby[0] ?? null;
   const queryLower = query.trim().toLowerCase();
+
+  // Live venue search across the country/global venue DB. Fires after the
+  // user types ≥2 chars so suggestions appear immediately (Sportizza → all
+  // Sportizza locations) and the search box never feels empty.
+  const { data: searchResultsData, isFetching: searchLoading } = useQuery({
+    enabled: !!handoff?.sportId && queryLower.length >= 2,
+    queryKey: ["pin-search", handoff?.sportId, queryLower],
+    queryFn: async () => {
+      const res = await search({
+        data: {
+          sportId: handoff!.sportId!,
+          q: query.trim(),
+          limit: 12,
+        } as any,
+      });
+      return (res?.venues ?? []) as any[];
+    },
+    staleTime: 30_000,
+  });
+
+  const searchResults = useMemo(() => {
+    const list = (searchResultsData ?? []) as any[];
+    if (!list.length) return [] as any[];
+    const origin =
+      userLat != null && userLng != null ? { lat: userLat, lng: userLng } : null;
+    return list
+      .filter((v) => v.lat != null && v.lng != null)
+      .map((v) => ({
+        ...v,
+        distance_km: origin ? haversine(origin.lat, origin.lng, v.lat, v.lng) : null,
+      }));
+  }, [searchResultsData, userLat, userLng]);
+
   const filteredNearby = useMemo(() => {
-    if (!queryLower) return nearby.slice(0, 5);
-    return nearby
-      .filter((v: any) =>
-        (v.name ?? "").toLowerCase().includes(queryLower) ||
-        (v.address ?? "").toLowerCase().includes(queryLower) ||
-        (v.city ?? "").toLowerCase().includes(queryLower),
-      )
-      .slice(0, 6);
+    if (queryLower) return [] as any[];
+    return nearby.slice(0, 6);
   }, [nearby, queryLower]);
 
   const hasSelection = pin.lat != null && pin.lng != null;
