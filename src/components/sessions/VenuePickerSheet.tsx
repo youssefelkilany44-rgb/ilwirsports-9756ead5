@@ -877,10 +877,12 @@ export function VenuePickerSheet({
     lng: number;
     maps_link: string;
   }) {
+    if (webSavingRef.current) return;
     if (!sportId) {
       toast.error("Pick a sport first");
       return;
     }
+    webSavingRef.current = true;
     setWebSaving(true);
     setWebSaveError(null);
     try {
@@ -932,6 +934,7 @@ export function VenuePickerSheet({
         reason,
       });
     } finally {
+      webSavingRef.current = false;
       setWebSaving(false);
     }
   }
