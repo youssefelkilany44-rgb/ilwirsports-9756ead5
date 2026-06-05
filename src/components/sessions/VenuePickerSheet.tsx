@@ -888,6 +888,15 @@ export function VenuePickerSheet({
         },
       });
       const v = res.venue as any;
+      const selectedAt = webSelectedAtRef.current;
+      track("venues.web_confirmed", {
+        sport_id: sportId ?? null,
+        venue_id: v.id,
+        distance_km: (editingWeb as any)?.distance_km ?? null,
+        rating: (editingWeb as any)?.rating ?? null,
+        time_to_confirm_ms: selectedAt ? Date.now() - selectedAt : null,
+      });
+      webSelectedAtRef.current = null;
       setEditingWeb(null);
       commit({
         id: v.id,
