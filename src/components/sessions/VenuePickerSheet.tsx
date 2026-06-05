@@ -2219,7 +2219,8 @@ function WebConfirmForm({
         </span>
         <button
           onClick={onCancel}
-          className="h-8 w-8 grid place-items-center rounded-full bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10"
+          disabled={saving}
+          className="h-10 w-10 grid place-items-center rounded-full bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
           aria-label="Back to results"
         >
           <X className="h-4 w-4" />
@@ -2336,13 +2337,14 @@ function WebConfirmForm({
                   href={mapsLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 h-9 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 text-foreground"
+                  className="flex-1 h-11 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
                 >
                   <ExternalLink className="h-3.5 w-3.5" /> Open in Google Maps
                 </a>
                 <button
                   onClick={onCancel}
-                  className="h-9 px-4 rounded-xl border border-white/10 hover:bg-white/5 text-[12px] font-medium text-foreground"
+                  disabled={saving}
+                  className="h-11 px-4 rounded-xl border border-white/10 hover:bg-white/5 text-[12px] font-medium text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
                   aria-label="Change venue"
                 >
                   Change
@@ -2428,7 +2430,8 @@ function WebConfirmForm({
                     type="button"
                     onClick={() => onPickSimilar(similar[0])}
                     data-testid="venue-picker-similar-limited-switch"
-                    className="shrink-0 h-8 max-w-[120px] truncate px-3 rounded-lg border border-emerald-core/30 bg-emerald-core/[0.08] text-[11px] font-medium text-emerald-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
+                    disabled={saving}
+                    className="shrink-0 h-10 max-w-[120px] truncate px-3 rounded-lg border border-emerald-core/30 bg-emerald-core/[0.08] text-[11px] font-medium text-emerald-glow disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
                   >
                     Switch
                   </button>
@@ -2437,7 +2440,8 @@ function WebConfirmForm({
                   type="button"
                   onClick={onCancel}
                   data-testid="venue-picker-similar-empty-search"
-                  className="shrink-0 h-8 px-3 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-[11px] font-medium text-foreground"
+                  disabled={saving}
+                  className="shrink-0 h-10 px-3 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-[11px] font-medium text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
                 >
                   Keep searching
                 </button>
