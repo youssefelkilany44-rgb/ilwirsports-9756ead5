@@ -531,6 +531,26 @@ function DropPinPage() {
           <span className="shrink-0">Updated {formatAgo(lastUpdated)}</span>
         </div>
 
+        {(geoStatus === "denied" || geoStatus === "unavailable") && (
+          <p
+            role="status"
+            className="mt-2 rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-1.5 text-[11px] text-amber-200"
+            data-testid="venue-pin-gps-fallback"
+          >
+            GPS unavailable — drop a pin manually on the map or pick a nearby venue.
+          </p>
+        )}
+
+        {/* SR-only live region announcing GPS + selected address changes. */}
+        <p className="sr-only" role="status" aria-live="polite" data-testid="venue-pin-sr-status">
+          GPS {gpsLabel}
+          {accuracyLabel ? `, accuracy ${accuracyLabel}` : ""}.
+          {pin.lat != null && pin.lng != null
+            ? ` Selected ${pin.address ?? `coordinates ${pin.lat.toFixed(5)}, ${pin.lng.toFixed(5)}`}.`
+            : " No location selected."}
+        </p>
+
+
         {/* Search bar */}
         <div className="mt-3 flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 focus-within:border-emerald-core/50">
           <Search className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
