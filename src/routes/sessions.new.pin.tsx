@@ -124,7 +124,9 @@ function DropPinPage() {
   const programmaticMoveRef = useRef(false);
   const satelliteLayerRef = useRef<any>(null);
   const [mapMode, setMapMode] = useState<"dark" | "satellite">("dark");
+  const [geocoding, setGeocoding] = useState(false);
   const [, forceTick] = useState(0);
+  const debugPin = (import.meta.env?.DEV ?? false) as boolean;
 
   useEffect(() => {
     const h = readHandoff();
@@ -139,22 +141,33 @@ function DropPinPage() {
   // Reverse-geocode the selected pin so the card always shows an address.
   useEffect(() => {
     if (pin.lat == null || pin.lng == null) return;
-    if (pin.address) return;
+    if (pin.address) {
+      setGeocoding(false);
+      return;
+    }
     let cancelled = false;
     const lat = pin.lat;
     const lng = pin.lng;
-    reverseGeocode(lat, lng).then((addr) => {
-      if (cancelled || !addr) return;
-      setPin((cur) =>
-        cur.lat === lat && cur.lng === lng && !cur.address
-          ? { ...cur, address: addr }
-          : cur,
-      );
-    });
+    setGeocoding(true);
+    if (debugPin) console.debug("[pin] reverseGeocode →", { lat, lng });
+    reverseGeocode(lat, lng)
+      .then((addr) => {
+        if (cancelled) return;
+        if (debugPin) console.debug("[pin] reverseGeocode ←", { lat, lng, addr });
+        if (!addr) return;
+        setPin((cur) =>
+          cur.lat === lat && cur.lng === lng && !cur.address
+            ? { ...cur, address: addr }
+            : cur,
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setGeocoding(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [pin.lat, pin.lng, pin.address]);
+  }, [pin.lat, pin.lng, pin.address, debugPin]);
 
   // Emit a pin-selected analytics event whenever the user drops/moves the pin.
   const lastPinTrackRef = useRef<string | null>(null);
@@ -495,9 +508,11 @@ function DropPinPage() {
     map.on("moveend", () => {
       if (programmaticMoveRef.current) {
         programmaticMoveRef.current = false;
+        if (debugPin) console.debug("[pin] moveend skipped (programmatic)");
         return;
       }
       const c = map.getCenter();
+      if (debugPin) console.debug("[pin] moveend →", { lat: c.lat, lng: c.lng });
       setPin((cur) =>
         cur.lat != null &&
         cur.lng != null &&
@@ -906,9 +921,21 @@ function DropPinPage() {
               <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
                 {hasSelection ? "Selected location" : "No location yet"}
               </p>
-              <p className="text-[14px] font-semibold text-pearl truncate">
-                {pin.address ?? (hasSelection ? "Pinned location" : "Tap the map or pick a venue above")}
-              </p>
+              {pin.address ? (
+                <p className="text-[14px] font-semibold text-pearl truncate">{pin.address}</p>
+              ) : geocoding && hasSelection ? (
+                <p
+                  className="text-[14px] font-semibold text-pearl/70 truncate"
+                  aria-live="polite"
+                  data-testid="venue-pin-address-loading"
+                >
+                  Resolving address<span className="inline-block animate-pulse">…</span>
+                </p>
+              ) : (
+                <p className="text-[14px] font-semibold text-pearl truncate">
+                  {hasSelection ? "Pinned location" : "Tap the map or pick a venue above"}
+                </p>
+              )}
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
                 {hasSelection && (
                   <span data-testid="venue-pin-coords" className="font-mono">
