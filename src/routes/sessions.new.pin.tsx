@@ -147,6 +147,8 @@ function DropPinPage() {
   }, [requestGeo]);
 
   // Reverse-geocode the selected pin so the card always shows an address.
+  // Debounced so rapid map pans don't stack outdated network calls — only the
+  // final coordinate after the user pauses panning is resolved.
   useEffect(() => {
     if (pin.lat == null || pin.lng == null) return;
     if (pin.address) {
@@ -158,31 +160,36 @@ function DropPinPage() {
     const lng = pin.lng;
     setGeocoding(true);
     setLocationError(null);
-    if (debugPin) console.debug("[pin] reverseGeocode →", { lat, lng });
-    reverseGeocode(lat, lng)
-      .then((addr) => {
-        if (cancelled) return;
-        if (debugPin) console.debug("[pin] reverseGeocode ←", { lat, lng, addr });
-        if (!addr) {
-          setLocationError("Address lookup returned no readable result for this pin.");
-          return;
-        }
-        setPin((cur) =>
-          cur.lat === lat && cur.lng === lng && !cur.address
-            ? { ...cur, address: addr }
-            : cur,
-        );
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        if (debugPin) console.debug("[pin] reverseGeocode failed", { lat, lng, error });
-        setLocationError("Address lookup failed. Your coordinates are still selected.");
-      })
-      .finally(() => {
-        if (!cancelled) setGeocoding(false);
-      });
+    if (debugPin) console.debug("[pin] reverseGeocode scheduled", { lat, lng });
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      if (debugPin) console.debug("[pin] reverseGeocode →", { lat, lng });
+      reverseGeocode(lat, lng)
+        .then((addr) => {
+          if (cancelled) return;
+          if (debugPin) console.debug("[pin] reverseGeocode ←", { lat, lng, addr });
+          if (!addr) {
+            setLocationError("Address lookup returned no readable result for this pin.");
+            return;
+          }
+          setPin((cur) =>
+            cur.lat === lat && cur.lng === lng && !cur.address
+              ? { ...cur, address: addr }
+              : cur,
+          );
+        })
+        .catch((error) => {
+          if (cancelled) return;
+          if (debugPin) console.debug("[pin] reverseGeocode failed", { lat, lng, error });
+          setLocationError("Address lookup failed. Your coordinates are still selected.");
+        })
+        .finally(() => {
+          if (!cancelled) setGeocoding(false);
+        });
+    }, 350);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [pin.lat, pin.lng, pin.address, geocodeRetryKey, debugPin]);
 
